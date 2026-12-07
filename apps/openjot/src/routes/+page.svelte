@@ -670,16 +670,19 @@
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
   let recordPreset = $state<RecordSheetPreset | null>(null);
-  // Where the sheet starts: a preset's own slot, else the last wallet used (or Cash).
-  const sheetStart = $derived<WalletSlot>(
-    recordPreset?.accountId === undefined
+  // Where the sheet starts: a preset's own slot, else the last wallet used (or Cash). Each open
+  // reads what was remembered again (showRecordSheet is the trigger), so a save shows on the next open.
+  const sheetStart = $derived.by<WalletSlot>(() => {
+    void showRecordSheet;
+    return recordPreset?.accountId === undefined
       ? defaultRecordSlot(accounts, lastRecordSlot(), pockets)
-      : { accountId: recordPreset.accountId, pocketId: recordPreset.pocketId },
-  );
+      : { accountId: recordPreset.accountId, pocketId: recordPreset.pocketId };
+  });
   // A new transfer with no wallet of its own starts on the pair it was last saved with (#1340).
-  const startTransfer = $derived<TransferPair | null>(
-    recordPreset?.accountId === undefined ? freshTransferPair() : null,
-  );
+  const startTransfer = $derived.by<TransferPair | null>(() => {
+    void showRecordSheet;
+    return recordPreset?.accountId === undefined ? freshTransferPair() : null;
+  });
   function freshTransferPair(): TransferPair | null {
     const last = lastTransferPair();
     return last === null ? null : usableTransfer(last, accounts, pockets);

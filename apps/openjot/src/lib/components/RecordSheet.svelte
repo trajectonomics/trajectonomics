@@ -20,6 +20,8 @@
   import { parseUnitsInput } from "$lib/holdings";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { nowLocalTime } from "$lib/period";
+  import { copiedFlags } from "$lib/recordCopy";
+  import { newHoldingId } from "$lib/rememberedSlots";
   import { t } from "$lib/i18n";
   import { canPickPhoto, pickPhoto, photoSrc } from "$lib/photos";
   import { belowZeroAfter } from "$lib/walletNotice";
@@ -126,6 +128,8 @@
   // A new transfer starts on the pair it was last saved with, and a buy on its holding's
   // pay-from wallet, until the person picks a wallet by hand (#1340).
   let walletPicked = $state<boolean>(false);
+  /** The Spending or Income wallet, kept while the sheet is on Transfers or Invest (#1340). */
+  let spendingSlot: WalletSlot | null = null;
   const startPair = untrack(() => (initial === null ? initialTransfer : null));
   function applyStartPair(pair: TransferPair) {
     accountId = pair.from.accountId;
@@ -144,14 +148,17 @@
     applyPayFrom(initialHolding);
   }
   let unitsText = $state<string>(seed?.units ?? "");
-  let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
+  const seedFlags = copiedFlags(seed);
+  let countsAsIncome = $state<boolean>(seedFlags.countsAsIncome);
   /** Set by hand on a spending record: wholly outside the budget (ADR 0019). */
-  let outOfBudget = $state<boolean>(initial?.outOfBudget ?? false);
+  let outOfBudget = $state<boolean>(seedFlags.outOfBudget);
   let payeeRaw = $state<string>(seed?.payeeRaw ?? "");
   let note = $state<string>(seed?.note ?? "");
-  let selectedTags = $state<string[]>(initial?.tagIds ? [...initial.tagIds] : []);
+  let selectedTags = $state<string[]>(seedFlags.tagIds);
   let recurringFreq = $state<string>("none");
   let showNumpad = $state<boolean>(!initial);
+  // A copied amount starts selected: the first digit replaces it, as the balance check's does (#1340).
+  let replacing = $state<boolean>(untrack(() => copyOf !== null) && initial === null);
   let showCatPicker = $state<boolean>(false);
   let showSlipRaw = $state<boolean>(false);
   let saving = $state<boolean>(false);
@@ -262,6 +269,8 @@
   // ---- Leaving a half-filled form (#1285): ask before discarding edits ----
 
   let leaveAsk = $state<boolean>(false);
+  /** What the prompt's Discard does: close the sheet, or duplicate the saved record without the edits. */
+  let leaveThen = $state<"close" | "duplicate">("close");
 
   /** Everything a discard would lose, as one string that only changes with the form. */
   function formSnapshot(): string {
@@ -296,7 +305,28 @@
     }
     // The pad's Back claim would otherwise sit above the dialog's.
     showNumpad = false;
+    leaveThen = "close";
     leaveAsk = true;
+  }
+
+  /** Duplicate asks first when the edit has unsaved changes, as closing does (#1285). */
+  function requestDuplicate() {
+    if (editing === null || onDuplicate === undefined) return;
+    if (!dirty) {
+      onDuplicate(editing);
+      return;
+    }
+    showNumpad = false;
+    leaveThen = "duplicate";
+    leaveAsk = true;
+  }
+
+  function discardAndLeave() {
+    if (leaveThen === "duplicate" && editing !== null && onDuplicate !== undefined) {
+      onDuplicate(editing);
+    } else {
+      onClose();
+    }
   }
 
   // Android's Back asks what the header's X asks. The pad registers its own claim while it
@@ -312,6 +342,15 @@
 
   function switchKind(next: RecordSheetKind) {
     if (next === tab) return;
+    // Transfers and Invest share the wallet fields with Spending: the spending wallet is kept for the way back.
+    const spendingTab = (value: RecordSheetKind) => value === "spending" || value === "income";
+    if (spendingTab(tab) && !spendingTab(next)) {
+      spendingSlot = { accountId, pocketId };
+    } else if (!spendingTab(tab) && spendingTab(next) && spendingSlot !== null) {
+      accountId = spendingSlot.accountId;
+      pocketId = spendingSlot.pocketId;
+      spendingSlot = null;
+    }
     tab = next;
     if (next === "transfer" && startPair !== null && !walletPicked) applyStartPair(startPair);
     if (next === "transfer" || next === "invest") categoryId = null;
@@ -772,6 +811,22 @@
   });
 
   function tapKey(key: string) {
+    const selected = replacing;
+    replacing = false;
+    if (selected && key !== "AC" && key !== "=") {
+      if (key === "BS") {
+        expr = "0";
+        return;
+      }
+      if (key === ".") {
+        expr = "0.";
+        return;
+      }
+      if (key.length === 1 && key >= "0" && key <= "9") {
+        expr = key;
+        return;
+      }
+    }
     if (key === "AC") {
       expr = "0";
       return;
@@ -807,9 +862,28 @@
     return messageFor(cause, lang);
   }
 
+  /**
+   * After Save and add another, the balances and the people's open amounts are read again, and a
+   * holding the buy just created becomes the holding the form shows (#1340).
+   */
+  async function reloadAfterSave(buy: BuyHoldingInput | null) {
+    try {
+      const [payload, listed] = await Promise.all([api.getWallets(), api.listPeople()]);
+      wallets = payload;
+      people = listed;
+      if (buy?.newHolding) {
+        const holdingId = newHoldingId(payload.wallets, buy.newHolding);
+        if (holdingId !== null) holdingChoice = { holdingId };
+      }
+    } catch (error) {
+      console.warn("reload after save", error);
+    }
+  }
+
   /** Save and add another: the sheet stays a new record of the same kind, date and wallet (#1340). */
   function resetForAnother() {
     expr = "0";
+    replacing = false;
     unitsText = "";
     categoryId = null;
     showCatPicker = false;
@@ -818,6 +892,7 @@
     localTime = nowLocalTime();
     countsAsIncome = true;
     outOfBudget = false;
+    recurringFreq = "none";
     owedOn = false;
     owedTouched = false;
     debtRows = [];
@@ -894,7 +969,11 @@
       if (paybackTouched && paybackPersonId !== null) {
         track("debt_paid_back", { via: "record", partial: false });
       }
-      if (stayOpen) resetForAnother();
+      if (stayOpen) {
+        // The holding choice is part of the form snapshot, so the reload comes before the reset.
+        await reloadAfterSave(buy);
+        resetForAnother();
+      }
     } catch (caught) {
       formError = tab === "invest" ? buyErrorMessage(caught) : messageFor(caught, lang);
     } finally {
@@ -1394,14 +1473,16 @@
             >
               {t(lang, "half")}
             </button>
-            <button
-              type="button"
-              data-debt-split={row.key}
-              onclick={splitEqually}
-              class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
-            >
-              {t(lang, "splitEqually")}
-            </button>
+            {#if withKind}
+              <button
+                type="button"
+                data-debt-split={row.key}
+                onclick={splitEqually}
+                class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+              >
+                {t(lang, "splitEqually")}
+              </button>
+            {/if}
           </div>
 
           {#if canPickPhoto()}
@@ -1766,9 +1847,7 @@
         <button
           type="button"
           data-record-duplicate
-          onclick={() => {
-            if (editing && onDuplicate) onDuplicate(editing);
-          }}
+          onclick={requestDuplicate}
           class="flex-1 py-3.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] font-bold text-base active:opacity-75"
         >
           {t(lang, "duplicate")}
@@ -1802,7 +1881,10 @@
       {satangValue}
       single
       onKey={tapKey}
-      onInput={(value) => (expr = value)}
+      onInput={(value) => {
+        replacing = false;
+        expr = value;
+      }}
       onDone={() => (showNumpad = false)}
     />
   {/if}
@@ -1862,7 +1944,7 @@
           <button
             type="button"
             data-leave-discard
-            onclick={onClose}
+            onclick={discardAndLeave}
             class="w-full rounded-full px-4 py-3 text-sm font-bold text-rose-500 active:bg-rose-500/10"
           >
             {t(lang, "discard")}
