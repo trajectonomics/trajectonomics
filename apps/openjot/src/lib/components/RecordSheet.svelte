@@ -149,11 +149,11 @@
   }
   if (startPair !== null && untrack(() => initialKind) === "transfer") {
     // The slot the sheet was opened with stays the Spending wallet for a switch to Spending.
-    spendingSlot = { accountId, pocketId };
+    spendingSlot = untrack(() => ({ accountId, pocketId }));
     applyStartPair(startPair);
   }
   if (initialHolding !== null && initial === null && untrack(() => copyOf) === null) {
-    spendingSlot = { accountId, pocketId };
+    spendingSlot = untrack(() => ({ accountId, pocketId }));
     applyPayFrom(initialHolding);
   }
   let unitsText = $state<string>(seed?.units ?? "");
