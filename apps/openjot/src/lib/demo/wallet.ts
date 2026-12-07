@@ -619,6 +619,14 @@ function findWallet(state: DemoState, accountId: string): Account {
   return account;
 }
 
+function findWalletOrCard(state: DemoState, accountId: string): Account {
+  const account = state.accounts.find((candidate) => candidate.id === accountId);
+  if (account === undefined || (!isWalletAccount(account) && account.kind !== "card")) {
+    throw new Error("unknown_account");
+  }
+  return account;
+}
+
 export function createPocket(
   state: DemoState,
   accountId: string,
@@ -701,7 +709,11 @@ export function archivePocket(state: DemoState, id: string, today: string): void
 
 /** Hides a wallet; its records and checks stay, so adding it back brings the balance with it. */
 export function removeWallet(state: DemoState, accountId: string, today: string): void {
-  const account = findWallet(state, accountId);
+  const account = findWalletOrCard(state, accountId);
+  // A card that owes money, or is in credit, stays listed (wallet.rs remove_wallet); at 0 or unchecked it goes.
+  if (account.kind === "card" && (slotBalance(state, account.id, null, today).balanceSatang ?? 0) !== 0) {
+    throw new Error("card_has_balance");
+  }
   const touches = (r: { accountId: string | null; toAccountId: string | null }) =>
     r.accountId === account.id || r.toAccountId === account.id;
   if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
@@ -803,7 +815,7 @@ export function reconcileGuess(
   pocketId: string | null,
   today: string,
 ): ReconcileGuess {
-  const account = findWallet(state, accountId);
+  const account = findWalletOrCard(state, accountId);
   if (pocketId !== null) {
     const pocket = findPocket(state, pocketId);
     if (pocket.accountId !== account.id) throw new Error("unknown_pocket");

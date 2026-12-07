@@ -3,7 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildInitialState, localDate } from "../../src/lib/demo/data.ts";
-import { reconcileBalance, slotBalance, walletsPayload } from "../../src/lib/demo/wallet.ts";
+import {
+  reconcileBalance,
+  reconcileGuess,
+  removeWallet,
+  slotBalance,
+  walletsPayload,
+} from "../../src/lib/demo/wallet.ts";
 
 const NOW = new Date(2026, 2, 18, 12);
 const TODAY = localDate(NOW);
@@ -144,4 +150,42 @@ test("a Demo statement record on a bank moves nothing (ADR 0020 section 3)", () 
     countsAsIncome: true,
   });
   assert.equal(slotBalance(state, "kbank", null, TODAY).balanceSatang, before);
+});
+
+test("a Demo card that owes money is refused on removal with the card error, and stays listed", () => {
+  const state = demoState();
+  assert.throws(() => removeWallet(state, "card_ktc", TODAY), /card_has_balance/);
+  assert.equal(state.accounts.find((account) => account.id === "card_ktc").enabled, true);
+});
+
+test("a Demo card paid to 0 can be removed", () => {
+  const state = demoState();
+  // Owing less by 9,850 ฿ is a transfer from a bank, the unrecorded bill payment (ADR 0020 section 5).
+  reconcileBalance(
+    state,
+    {
+      accountId: "card_ktc",
+      pocketId: null,
+      actualSatang: 0,
+      localDate: TODAY,
+      resolution: {
+        kind: "transfer",
+        categoryId: null,
+        countsAsIncome: false,
+        counterpartAccountId: "kbank",
+        counterpartPocketId: null,
+        note: null,
+      },
+    },
+    NOW,
+  );
+  assert.equal(slotBalance(state, "card_ktc", null, TODAY).balanceSatang, 0);
+  removeWallet(state, "card_ktc", TODAY);
+  assert.equal(state.accounts.find((account) => account.id === "card_ktc").enabled, false);
+});
+
+test("Pay the bill's From guess works on a card instead of throwing", () => {
+  const guess = reconcileGuess(demoState(), "card_ktc", null, TODAY);
+  assert.notEqual(guess.counterpartAccountId, "card_ktc");
+  assert.ok(guess.counterpartAccountId !== null, "a Demo card has a counterpart to guess");
 });
