@@ -19,7 +19,10 @@ type EnvelopeRow = {
 export function logStore(
 	db: Database,
 	spaceId: Hex,
-): Pick<SpaceStore, "logEntries" | "headN" | "envelopesOf" | "appendLog" | "dropLog"> {
+): Pick<
+	SpaceStore,
+	"logEntries" | "headN" | "envelopesOf" | "appendLog" | "dropEnvelopes" | "dropLog"
+> {
 	return {
 		logEntries: (afterN, limit) =>
 			db
@@ -45,6 +48,9 @@ export function logStore(
 		appendLog(entry: LogEntry, envelopes: readonly Envelope[], state: LogState) {
 			appendRows(db, spaceId, entry, envelopes)
 			db.run("UPDATE spaces SET state = ? WHERE space_id = ?", [JSON.stringify(state), spaceId])
+		},
+		dropEnvelopes(recipient) {
+			db.run("DELETE FROM envelopes WHERE space_id = ? AND recipient = ?", [spaceId, recipient])
 		},
 		dropLog() {
 			db.run("DELETE FROM log WHERE space_id = ?", [spaceId])

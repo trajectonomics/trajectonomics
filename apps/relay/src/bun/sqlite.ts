@@ -28,7 +28,7 @@ function migrate(db: Database): void {
 	}
 }
 
-/** The count of non-GET requests the database has answered (`meta.writes`), which a clean stop records. */
+/** The count of requests that changed the database (`meta.writes`), which a clean stop records. */
 export function writesOf(db: Database): number {
 	return (
 		db.query<{ value: number }, []>("SELECT value FROM meta WHERE key = 'writes'").get()?.value ?? 0
@@ -38,6 +38,11 @@ export function writesOf(db: Database): number {
 /** Counts one write request, inside the request's own transaction. */
 export function bumpWrites(db: Database): void {
 	db.run("UPDATE meta SET value = value + 1 WHERE key = 'writes'")
+}
+
+/** The rows the connection has inserted, updated or deleted so far (SQLite's `total_changes()`). */
+export function totalChanges(db: Database): number {
+	return db.query<{ n: number }, []>("SELECT total_changes() AS n").get()?.n ?? 0
 }
 
 /** Raises the count to at least `writes`, so a restored database never reads older than the stop it replaces. */

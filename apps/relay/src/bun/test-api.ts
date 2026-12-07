@@ -33,14 +33,17 @@ export function apiAt(base: string, token: string): Api {
 	}
 }
 
-/** A live socket: its messages in order, and a way to wait for the next one. */
-export type Live = { next(): Promise<string>; close(): void }
+/** A live socket: its messages in order, a way to wait for the next one, and the close code once it closes. */
+export type Live = { next(): Promise<string>; close(): void; closed: Promise<number> }
 
 /** Opens a WebSocket with the bearer in its `Authorization` header, and resolves once it is open. */
 export async function openLive(url: string, token: string): Promise<Live> {
 	const socket = new WebSocket(url, { headers: { authorization: `Bearer ${token}` } })
 	const queue: string[] = []
 	const waiting: ((message: string) => void)[] = []
+	const closed = new Promise<number>((resolve) => {
+		socket.onclose = (event) => resolve(event.code)
+	})
 	socket.onmessage = (event) => {
 		const resolve = waiting.shift()
 		if (resolve === undefined) queue.push(String(event.data))
@@ -56,5 +59,6 @@ export async function openLive(url: string, token: string): Promise<Live> {
 				? Promise.resolve(queue.shift() as string)
 				: new Promise((resolve) => waiting.push(resolve)),
 		close: () => socket.close(),
+		closed,
 	}
 }

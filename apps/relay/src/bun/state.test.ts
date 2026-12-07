@@ -1,10 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { makeAccountRootKey, makeIdentity } from "@trajectonomics/sync-core"
+import { counterRandom } from "../core/test-people"
 import { backupDataDir } from "./backup"
 import { configFrom, type ServerConfig } from "./config"
 import { RefusedError } from "./refused"
 import { startRelay } from "./server"
+import { bundleFor } from "./test-sync"
 import { makeTempDir, removeTempDirs } from "./test-temp"
 
 afterAll(removeTempDirs)
@@ -17,13 +20,17 @@ function configIn(dir: string): ServerConfig {
 	return result.config
 }
 
-/** One non-GET request: a body that fails validation still counts as a write. */
+/** One request that changes a row: the local account's key bundle, signed by its own device. */
 async function writeOnce(url: string): Promise<void> {
-	await fetch(`${url}/v1/spaces`, {
-		method: "POST",
+	const identity = makeIdentity(counterRandom("state device"))
+	const ark = makeAccountRootKey(counterRandom("state ark"))
+	const bundle = bundleFor(identity, "local", ark, counterRandom("state draws"))
+	const reply = await fetch(`${url}/v1/me/keys`, {
+		method: "PUT",
 		headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
-		body: "{}",
+		body: JSON.stringify(bundle),
 	})
+	expect(reply.status).toBe(200)
 }
 
 function stateOf(dir: string): unknown {

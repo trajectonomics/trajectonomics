@@ -10,7 +10,7 @@ import {
 	type RelayConfig,
 	type Storage,
 } from "../core/index"
-import { bumpWrites } from "./sqlite"
+import { bumpWrites, totalChanges } from "./sqlite"
 
 export type CallOptions = {
 	readonly config: RelayConfig
@@ -19,7 +19,7 @@ export type CallOptions = {
 	readonly clock: () => number
 }
 
-/** Runs the core, one transaction per call: its membership effects, and the write count for a non-GET. */
+/** Runs the core, one transaction per call: its membership effects, and the write count when the call changed rows. */
 export type Calls = {
 	call(caller: string, request: CoreRequest): Outcome
 	sweep(): void
@@ -28,6 +28,7 @@ export type Calls = {
 /** Relay ADR 0002 decision 11's write count and the core's maintenance, both inside SQLite transactions. */
 export function createCalls(db: Database, storage: Storage, options: CallOptions): Calls {
 	const call = db.transaction((caller: string, request: CoreRequest): Outcome => {
+		const before = totalChanges(db)
 		const outcome = handle(request, {
 			caller,
 			now: options.clock(),
@@ -37,7 +38,7 @@ export function createCalls(db: Database, storage: Storage, options: CallOptions
 			storage,
 		})
 		applyMembership(storage, outcome.effects)
-		if (request.method !== "GET") bumpWrites(db)
+		if (totalChanges(db) > before) bumpWrites(db)
 		return outcome
 	})
 	const sweep = db.transaction(() => maintain(storage, options.clock(), options.config))
