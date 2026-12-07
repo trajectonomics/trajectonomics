@@ -526,6 +526,11 @@
       </div>
     {/if}
 
+    <!-- Right under the difference, so a refusal stays in view above the open pad (ADR 0021). -->
+    {#if submitError}
+      <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
+    {/if}
+
     {#snippet debtSettleCard(kind: "payback" | "repay", title: string)}
       <div
         data-reconcile-paybacks={kind === "payback" ? "" : undefined}
@@ -753,10 +758,6 @@
           <p class="px-1 text-xs font-semibold text-rose-500">{t(lang, "pickDifferentWallet")}</p>
         {/if}
       {/if}
-    {/if}
-
-    {#if submitError}
-      <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
     {/if}
 
     {#if pocket !== null}
