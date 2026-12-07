@@ -78,6 +78,23 @@ never pass through the platform (auth ADR 0001).
    points rejected) in both languages. `@noble/curves` is used with its ZIP-215 mode off, and
    `ed25519-dalek` with `verify_strict`. The vectors include signatures that only one mode
    accepts.
+
+   **Encoding rules for every `‖`** (fixed after slice 1 of #1354 found them unstated):
+   - Strings are UTF-8.
+   - Integers are big-endian (`epoch` is u32).
+   - Ids that are bytes (`space_id`, `blind_id`, `log_head`) have fixed lengths.
+   - **Every variable-length string inside a concatenation** (account id, `author`, recipient
+     id, kit id, the Argon2id parameter string) **is preceded by its byte length as a u16
+     big-endian.** Without the prefix, `"abc6" ‖ "5536:3:1"` and `"abc" ‖ "65536:3:1"` would be
+     the same bytes. Labels are fixed strings and take no prefix.
+   - The one exception is the blind id's `type ‖ 0x00 ‖ id`, which a `type` containing no NUL
+     keeps unambiguous; a `type` with a NUL is rejected.
+
+   **HPKE's ephemeral key** comes from `DeriveKeyPair` (RFC 9180 §7.1.3) applied to 32 random
+   bytes from the caller, so the core stays pure (decision 10). In `@hpke/core` that is its
+   `ekm` input. Both languages prove they implement HPKE correctly with RFC 9180's own
+   known-answer test for DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and ChaCha20-Poly1305 in base
+   mode (Appendix A.2.1), alongside the project's vectors.
 4. **A record is encrypted like this:**
    - The plaintext is the RFC 8785 (JCS) canonical JSON of `{v: 1, type, id, fields, device}`.
      `fields` maps each field name to `[value, clock]` (ADR 0006). JCS is already how `traj`
@@ -105,8 +122,13 @@ never pass through the platform (auth ADR 0001).
    The whole bundle, including `version`, is signed by the identity signing key. Each device
    remembers the highest `version` it has seen, and refuses an older bundle, so the relay can't
    serve back a wrap that was replaced. A device reading Argon2id parameters clamps them: never
-   below suite 1's, and never above 1 GiB and 10 passes. A relay therefore can't make a device
-   hang by inflating them.
+   below suite 1's, and never above 1 GiB, 10 passes and 16 lanes. A relay therefore can't make a
+   device hang by inflating them. The function that opens a wrap without clamping exists only for
+   the vectors, and the package's public entry point doesn't export it.
+
+   Wire formats: the identity private keys are one ciphertext of `X25519 private ‖ Ed25519 seed`
+   (64 bytes); an envelope is `suite ‖ HPKE enc ‖ HPKE ciphertext`; the recovery and kit KEKs use
+   an empty HKDF salt.
 
    The **safety code** of an account is the first 20 bytes of
    `SHA-256(X25519 public ‖ Ed25519 public)`, shown as five groups of eight digits. Two people
@@ -121,6 +143,10 @@ never pass through the platform (auth ADR 0001).
    six words from a 7,776-word list, about 77 bits. The relay holds the password wrap, so a weak
    password could be guessed offline (ADR 0007); score 3 allows passwords that a rented GPU farm
    could guess within days at suite 1's cost.
+
+   **The password is Unicode-normalised to NFC before it is encoded** (as RFC 8265's
+   OpaqueString profile does). Otherwise a Thai password typed on two keyboards could produce
+   different code points, and the same person would be refused on their second device.
 
    *Considered and rejected for now:* mixing a device-held secret into the password, as
    1Password's Secret Key does. It defeats offline guessing, but every new device would need
@@ -160,7 +186,8 @@ never pass through the platform (auth ADR 0001).
       Argon2id (a pure-JS Argon2id at 64 MiB is too slow on a phone browser); `@hpke/core` and
       `@hpke/chacha20poly1305`.
     - **Rust:** `chacha20poly1305`, `x25519-dalek`, `ed25519-dalek`, `hpke`, `argon2`, `hkdf`,
-      `hmac`, `sha2`, `getrandom` and `zxcvbn`; `uuid` gains its `v7` feature (#583).
+      `hmac`, `sha2`, `getrandom`, `zxcvbn` and `unicode-normalization`; `uuid` gains its `v7`
+      feature (#583).
 
     No hand-written primitive.
 
