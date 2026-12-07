@@ -33,7 +33,9 @@ This ADR models a card. The edge cases and the build plan are in
   was owed.
 - **Bill payment**: a transfer from another wallet into a card wallet.
 - **Payment placeholder**: a statement's "payment received" line that matched no bill payment.
-  It is a transfer from Outside into the card, waiting for the person to name the bank.
+  It is a transfer from Outside into the card, unreviewed until the person names the bank.
+- **Check adjustment**: the spending, income or transfer record a balance check writes to explain
+  a difference. From this ADR it carries `adjusts_since`, the date of the check it followed.
 
 ## Decision
 
@@ -83,15 +85,17 @@ not change: card issuers have no slip album and no BOT code.
 
 A bank issuer's card takes the bank's registry colour and badge. KTC and AEON take a generic card
 badge on their brand colour until their icons are drawn (ADR 0011's pipeline). Each entry also
-carries `payee_marks`, the lowercase receiver names that a bank slip paying this card's bill prints
-(section 7). `Issuer::account_id` is replaced by `Issuer::card_account_id`, which returns the card
+carries `payee_marks`, the receiver names that a bank slip paying this card's bill prints
+(section 7). An ASCII mark matches only on word boundaries (`ktc` matches `KTC PAYMENT`, not
+`BKTC`); a Thai mark matches as a substring, so it must be a whole company or product name
+(`อิออน ธนสินทรัพย์`, never the bare brand `อิออน`). `Issuer::account_id` is replaced by `Issuer::card_account_id`, which returns the card
 id from this table and is never `None`.
 
 `is_wallet_kind` gains `card`, so `build_wallets`, `wallet_account`, `reconcile_balance`,
 `remove_wallet` and Add wallet see card wallets. A new `is_card_kind` marks them. Own-account
 learning (ADR 0018) never targets a card: `is_known_wallet` in `commands.rs` returns false for
-`card`. The slip-scanning bank list in Settings and the default wallet for a new record
-(`defaultWallet.ts`) leave cards out.
+`card`. The slip-scanning bank list in Settings, the default wallet for a new record
+(`defaultWallet.ts`) and the new-holding wallet list (`HoldingPicker.svelte`) leave cards out.
 
 ### 3. Which statement records move a balance
 
@@ -133,76 +137,95 @@ the others by balance, so a card that owes money sits below every wallet with mo
 
 The check is ADR 0009's `reconcile_balance`, on the card's main slot:
 
-- the **computed value** is the slot's signed balance carried forward, as for any wallet;
-- `actual_satang` is the signed balance. A negative value is accepted only on a card wallet; any
-  other wallet still refuses it with `negative_balance`;
-- the sheet asks for the **amount owed** (0 or more) and sends `−owed`. A credit balance cannot be
-  typed in this version; it can only be computed;
+- the **computed value** and `actual_satang` are the slot's signed balance. A negative
+  `actual_satang` is accepted only on a card wallet; any other wallet still refuses it with
+  `negative_balance`. Paybacks (ADR 0015) are refused on a card with `invalid_payback`;
+- the sheet's field is the **amount owed**, `owed = −balance`. It opens on `−computed`, so an
+  untouched check confirms the computed balance, and it may go below 0 (typed `−200`) for a card
+  in credit. The sheet sends `actual = −owed`, unclamped;
 - the first check writes the anchor only and enables the card, as for a wallet;
-- a difference is resolved with the same options and the same rules as a wallet. When the person
-  owes more than computed, the default is spending (a missed purchase, a fee, interest). When they
-  owe less, the default is a **transfer from a bank** (a bill payment that was never recorded),
-  with the bank from `reconcile_guess`, which already learns the usual transfer counterpart of an
-  account. Income (a refund) is offered too, with `counts_as_income = 0` preset.
+- a difference is resolved with the same options and rules as a wallet. Owing more defaults to
+  spending (a missed purchase, a fee, interest); owing less defaults to a **transfer from a bank**
+  (an unrecorded bill payment), with the bank from `reconcile_guess`. Income, labelled Refund, is
+  offered with `counts_as_income = 0` preset.
 
-The balance session (#1342) walks card wallets with a known balance like any other wallet, asking
-for the amount owed.
+**A check adjustment is not counted twice.** `reconcile_balance` stores the replaced anchor's
+`local_date` in the adjustment's `adjusts_since` (new nullable column on `records`, on every
+wallet). When a statement import writes card debit lines dated in `(adjusts_since, local_date]`
+of a spending check adjustment on that card, the adjustment shrinks by their sum and is deleted at
+0 or below: the statement has named the purchases the check could only guess at. A credit line
+in the window of a transfer check adjustment into the card is absorbed by it (section 6, rule 1).
+Neither change moves the card's balance: the anchor already covers the adjustment and every line
+dated before the check's day (a line dated on that day is ADR 0009's known same-day limit).
+
+The balance session (#1342, ADR 0021) walks every listed card wallet, a card with no balance
+included, **before** the other wallets, so a bill payment explained on a card moves a bank before
+that bank is checked.
 
 ### 6. The statement importer files lines on the card
 
 `import_statement_text` files every line on `issuer.card_account_id()` and sets the card wallet's
-`enabled = 1` in the same transaction. There is no queue and no card to create, because every
-issuer's card wallet is seeded. Each line becomes:
+`enabled = 1` in the same transaction. Every issuer's card wallet is seeded, so there is no queue.
 
-| Line | Record |
-|---|---|
-| a debit | spending on the card; category from `classify_local`, `needs_review` when none (unchanged) |
-| a payment (`payment…`, `ชำระ…`) | matched against a bill payment first (below); otherwise a payment placeholder |
-| any other credit (refund, cashback, `CR`, an amount in brackets) | income on the card, `counts_as_income = 0`, no category |
+**Duplicates first.** The `stmt:` fingerprint check stays, and `matching_records` (date, amount,
+payee) now counts only records with this card on either side. A record that absorbs a line
+(below) gets the line's fingerprint in a new nullable column, `records.stmt_fingerprint`, and the
+fingerprint check reads that column too. So a re-import writes nothing, and a stamped record never
+absorbs a second line.
 
-`looks_like_payment` splits into `is_payment_line` (the `payment` and `ชำระ` prefixes) and the
-other credit prefixes.
+**Credit lines.** `looks_like_payment` still decides which lines are credits; a new
+`is_payment_line` marks the subset with the `payment` and `ชำระ` prefixes. Every credit line runs
+the two match rules, payment lines first. A credit line of amount `A` posted on
+day `d` is absorbed by the oldest unstamped record `B` with no debt links (ADR 0013) that:
 
-**A payment line never counts twice.** The bank side of a bill payment is usually already in
-OpenJot, from a slip or typed by hand. A payment line of amount `A` posted on day `d` is matched,
-in this order, to the oldest record `B` not already matched in this import with:
+1. is a transfer into this card from a wallet, `amount_satang = A`, `local_date` within `d ± 5`
+   days, `source != 'pdf_statement'`; or a transfer check adjustment into this card whose window
+   `(adjusts_since, local_date]` holds `d` and whose amount still covers `A` after the lines this
+   import already gave it. `B` is not changed beyond its stamp;
+2. else is an unreviewed slip record of kind `spending`, amount `A`, within `d ± 5` days, whose
+   payee matches this card's `payee_marks`. `B` becomes a bill payment: `kind = 'transfer'`,
+   `to_account_id` = the card, `to_pocket_id` and `category_id` cleared (ADR 0018's rule that an
+   unreviewed slip record may be rewritten).
 
-1. a transfer whose `to_account_id` is this card, `amount_satang = A`, `local_date` within
-   `d − 5 … d + 5` days, and `source != 'pdf_statement'`. The line is a duplicate and is not
-   written.
-2. Else, an unreviewed slip record (`source` starting with `slip`, `is_reviewed = 0`) of kind
-   `spending`, amount `A`, within the same window, whose payee matches this card's `payee_marks`.
-   `B` becomes a bill payment: `kind = 'transfer'`, `to_account_id` = the card, `to_pocket_id` and
-   `category_id` cleared. The line is not written. This follows ADR 0018's rule that an
-   unreviewed slip record may be rewritten.
-3. Else the line is written as a **payment placeholder**: a transfer with `account_id = NULL`,
-   `to_account_id` = the card, `parse_status = 'needs_review'` and `is_reviewed = 0`. The card's
-   balance is right at once; the person names the bank when they review it.
+An unmatched payment line is written as a **payment placeholder**: a transfer with
+`account_id = NULL`, `to_account_id` = the card, `parse_status = 'needs_review'`,
+`is_reviewed = 0`. Any other unmatched credit (refund, cashback, `CR`, brackets) is income on the
+card with `counts_as_income = 0` and no category.
 
-**Hand-typed card spending.** A debit line of amount `A` posted on day `d` is a duplicate of the
-oldest record `R` not already matched in this import with `R.account_id` = this card,
-`kind = 'spending'`, `amount_satang = A`, `local_date` within `d − 3 … d`, and
-`source != 'pdf_statement'`. The payee is not compared: what people type rarely matches what the
-statement prints. The line is not written and `R` is not changed. The existing duplicate checks
-(the `stmt:` fingerprint, and `matching_records` on date, amount and payee) stay in front of this
-one. Skipped lines are not stamped, so the same statement imported again pairs the same way and
-writes nothing.
+**Debit lines.** A debit is absorbed by the oldest unstamped record `R` with
+`R.account_id` = this card, `kind = 'spending'`, `amount_satang = A`, `local_date` within
+`d − 3 … d`, `source != 'pdf_statement'` and `adjusts_since IS NULL`; the payee is not compared.
+Otherwise it is written as spending on the card, category from `classify_local`, `needs_review`
+when none. Written debits then shrink a covering check adjustment (section 5).
 
-The statement's summary rows (previous balance, new balance, minimum payment) stay skipped. The
-new balance is not turned into a check in this version.
+**A hand-typed bill payment after the import.** When `save_record` creates a transfer into a card
+from a non-card wallet, it deletes, in the same transaction, the oldest unreviewed placeholder for
+that card with the same amount within 5 days and no debt links. `reconcile_balance`'s own
+adjustment does not do this.
+
+The statement's summary rows stay skipped, and the new balance is not turned into a check.
 
 ### 7. A bank slip that pays a card bill
 
 At slip import, a slip that is not incoming, whose receiver name matches the `payee_marks` of
 **exactly one** card issuer, and whose card wallet is **already enabled**, is saved as a transfer
 from the slip's wallet slot to that card, with no category. A card wallet that is not enabled keeps
-today's behaviour (spending under Loans & cards). That spending is then the person's only record of
-what the card cost them, and turning it into a transfer would hide it. A generic mark such as
-`บัตรเครดิต` names no issuer and converts nothing.
+today's behaviour (spending under Loans & cards): that spending is the person's only record of what
+the card cost them. A generic mark such as `บัตรเครดิต` names no issuer and converts nothing.
 
-When such a slip is imported, an unreviewed payment placeholder for the same card, amount `A`,
-within 5 days of the slip's date, is deleted in the same transaction. The slip's transfer replaces
-it, and a later import of the same statement matches the slip by rule 1 above.
+Before writing that transfer (amount `A`, slip date `d`, card `C`, slip wallet `W`):
+
+- a **completed** placeholder for `C` from `W` (`source = 'pdf_statement'`, `account_id = W`),
+  amount `A`, within `d ± 5` days, is the same payment: the slip's `slips` row points at that
+  record and no new record is written;
+- else an **unreviewed** placeholder for `C`, amount `A`, within `d ± 5` days, with no debt links,
+  is deleted in the same transaction, and the slip's transfer replaces it.
+
+**The slip re-parse never undoes a card transfer.** `run_reparse_slips_inner` runs after every
+import and rewrites unreviewed slip records. It now passes over any record whose `to_account_id`
+is a card wallet, as it passes over a record with debt links, and it never makes a card transfer
+itself: only this section's import and section 6's rule 2 do. This guard ships in the same pull
+request as rule 2, the first code that writes such a transfer.
 
 ### 8. Migrating statement lines already filed on a bank
 
@@ -227,9 +250,12 @@ In one transaction, for each record with `source = 'pdf_statement'`:
    - a transfer with `to_account_id` and `to_holding_id` both `NULL` (an old credit line): when
      `is_payment_line(payee_raw)`, it becomes a payment placeholder (`account_id = NULL`,
      `pocket_id = NULL`, `to_account_id` = the card); otherwise it becomes income on the card with
-     `counts_as_income = 0` and no category;
+     `counts_as_income = 0` and no category. A placeholder dated within 35 days before the
+     migration is set `parse_status = 'needs_review'`, `is_reviewed = 0`, so the person names the
+     bank; an older one stays reviewed, because it predates any card check and moves no bank;
    - any other shape (a transfer the person pointed at a wallet): left alone.
-4. `parse_status`, `is_reviewed` and `updated_at` are not changed. `add_category_confirmed` treats
+4. Apart from those recent placeholders, `parse_status` and `is_reviewed` are not changed, and
+   `updated_at` never is. `add_category_confirmed` treats
    `updated_at = created_at` as "untouched statement line", and a migrated line is still
    untouched.
 5. Each card wallet that received at least one record is set `enabled = 1`. No anchor is written:
@@ -244,9 +270,9 @@ a version bump. On an empty database it finds nothing and writes the key.
 
 ### 9. Backup and sync
 
-- **Backup.** `export_backup_json` needs no new key. `accounts` carries the card wallets with
-  `kind: "card"`, `balanceAnchors` carries their signed anchors (negative when owed), and
-  `records` already carries `accountId` and `toAccountId`. `"app": "MooJot"` and `"version": 1`
+- **Backup.** `accounts` carries the card wallets with `kind: "card"`, `balanceAnchors` carries
+  their signed anchors (negative when owed), and `records` already carries `accountId` and
+  `toAccountId`. Each record gains the optional keys `stmtFingerprint` and `adjustsSince`. `"app": "MooJot"` and `"version": 1`
   stay. A restore, when one lands, reads a card anchor as a signed balance.
 - **CSV export.** Unchanged: a card record is a row with the card's name as its account.
 - **Sync.** `packages/core` has no OpenJot mapping today (no `openjot` or `moojot` reference in
@@ -274,6 +300,11 @@ a version bump. On an empty database it finds nothing and writes the key.
   right and asks for the bank.
 - **Turn every card-bill slip into a transfer, enabling the card.** Rejected: for a person who does
   not track that card, it would hide the only record of what the card cost.
+- **Detect payments only by the `payment…`/`ชำระ…` prefixes.** Rejected: a payment printed under
+  another word would become a refund on the card while the bank's transfer of it also stands, so
+  the card would gain it twice. Every credit line runs the match rules instead.
+- **Let a statement purchase and a check adjustment both stand.** Rejected: the month's spending
+  would count the guessed difference and the named purchases.
 - **Use the statement's new balance as a check.** Deferred. The parser reads neither the closing
   date nor the new balance reliably, and an anchor on the closing date would interact with lines
   imported later under ADR 0009's same-day limit.
