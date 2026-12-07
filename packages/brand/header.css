@@ -113,13 +113,14 @@
 }
 
 /*
- * The mark on its tile: 44 px on a phone, 48 px from 40rem. The path spans about 61 % of the mark's
- * 1024 viewBox, so the SVG is drawn larger than the tile to make the glyph about 70 % of it.
+ * The mark on its tile: 36 px at every width, so the logo stays in proportion to the 12 px nav text
+ * beside it. The path spans about 61 % of the mark's 1024 viewBox, so the SVG is drawn larger than
+ * the tile (42 px in a 36 px tile) to make the glyph about 70 % of it.
  */
 .ds-brand-tile {
 	display: flex;
-	width: 2.75rem;
-	height: 2.75rem;
+	width: 2.25rem;
+	height: 2.25rem;
 	flex: none;
 	align-items: center;
 	justify-content: center;
@@ -129,21 +130,9 @@
 }
 
 .ds-brand-tile > svg {
-	width: 3.25rem;
-	height: 3.25rem;
+	width: 2.625rem;
+	height: 2.625rem;
 	flex: none;
-}
-
-@media (min-width: 40rem) {
-	.ds-brand-tile {
-		width: 3rem;
-		height: 3rem;
-	}
-
-	.ds-brand-tile > svg {
-		width: 3.5rem;
-		height: 3.5rem;
-	}
 }
 
 /* The section marker: the display face, so the header says which part of the site this is. */
