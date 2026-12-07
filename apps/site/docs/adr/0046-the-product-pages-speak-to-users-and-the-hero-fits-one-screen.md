@@ -89,11 +89,11 @@ copy column and under it. There is no separate testers section and no button in 
   centred; from 64 rem it is left-aligned beside the copy.
 - **The three steps run in a row under both columns**, after the phone.
 - **The first-screen rule changes.** Below 64 rem at 360 × 740, 375 × 667, 360 × 780 and 390 × 844 the
-  headline, the lede, the sign-up heading and the goal bar are inside the first screen, and the form
-  follows the goal directly. The phone follows the form, so it may sit below the fold: the 2026-12-06
+  headline, the lede, the sign-up heading, the goal bar and the submit button are inside the first
+  screen, and the form follows the goal. The phone follows the form, so it may sit below the fold: the 2026-12-06
   rule that the first screen shows the phone's top and its facade button no longer applies. From 64 rem
   at 1024 × 768, 1280 × 800 and 1440 × 900 the copy column down to the submit button and the whole phone
-  are inside the first screen. The phone starts at the top of the grid, so a taller copy column (Thai, with
+  are inside the first screen. The phone starts 2.5 rem below the grid's top, so a taller copy column (Thai, with
   its two-line headline) cannot push the phone below the fold.
 - The 2026-12-06 width of the frame (`min(80vw, 20rem)` below 64 rem) and its height formula from 64 rem
   stay. The sign-up's spacing and type are tightened, not the headline.

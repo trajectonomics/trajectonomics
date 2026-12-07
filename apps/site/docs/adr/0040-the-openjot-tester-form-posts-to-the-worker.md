@@ -64,7 +64,7 @@ new tab. The `/openjot/download` Worker route stays live for links that already 
 
 ## Amendment, 2026-12-07: the sign-up is in the hero
 
-The form, the goal counter and the three steps are in the OpenJot hero's copy column, not in a separate
+The form and the goal counter are in the OpenJot hero's copy column, and the three steps run under both columns, not in a separate
 section after it (owner, 2026-12-07; [ADR 0046](./0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md),
 amended the same day). `OpenJotTesters.astro` is now `OpenJotSignup.astro`, which the hero renders, and
 the hero renders the steps. The form's markup, the Worker, the ids (`#testers`, `#tester-thanks`,

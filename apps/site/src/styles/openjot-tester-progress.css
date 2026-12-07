@@ -6,7 +6,7 @@
 .openjot-tester-progress {
 	display: flex;
 	width: 100%;
-	max-width: 26rem;
+	max-width: none;
 	flex-direction: column;
 	gap: 6px;
 	margin: 12px auto 0;

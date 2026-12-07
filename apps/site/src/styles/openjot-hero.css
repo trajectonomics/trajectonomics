@@ -47,7 +47,7 @@
 
 /*
  * The copy band covers the headline, the lede and the sign-up, so their text reads on the ground. The
- * third ellipse is the sign-up's band: it is solid from about 15 to 45 rem, and the ember below it stays
+ * third ellipse is the sign-up's band: it is solid from about 11 to 51 rem, and the ember below it stays
  * visible above the phone.
  */
 @media (width < 40rem) {
@@ -61,7 +61,16 @@
 				transparent 4.5rem
 			),
 			radial-gradient(ellipse 34rem 15rem at 50% 11rem, var(--ink) 62%, transparent 100%),
-			radial-gradient(ellipse 34rem 22rem at 50% 30rem, var(--ink) 70%, transparent 100%);
+			radial-gradient(ellipse 34rem 27rem at 50% 31rem, var(--ink) 74%, transparent 100%);
+	}
+
+	/* The line under the phone sits over the ember, so it takes its own plate. */
+	.openjot-hero .openjot-live-hint {
+		width: fit-content;
+		margin-inline: auto;
+		padding: 4px 10px;
+		border-radius: var(--ds-radius-sm);
+		background: var(--ds-color-background);
 	}
 }
 
@@ -93,7 +102,7 @@
 	.openjot-hero {
 		/*
 		 * The whole phone fits the first screen and takes the height the hero has. The 9 rem the
-		 * formula leaves is the grid's 8 rem top padding and the 16 px the frame's bottom keeps clear
+		 * formula leaves is the frame's 8 rem from the hero's top (the grid's 5.5 rem padding and the phone's 2.5 rem margin) and the 16 px the frame's bottom keeps clear
 		 * of the viewport: at 1024 × 768 and 1280 × 800 the frame's bottom sits exactly 16 px above
 		 * the fold, and at 1280 × 800 and 1440 × 900 the frame is 303 px and 349 px wide. Its top stays
 		 * below the header's bottom plus the mascot's 58 px peek. Below about 704 px of height the
@@ -127,8 +136,8 @@
 	}
 
 	/*
-	 * The phone starts at the top of the grid, so a copy column taller than the phone (Thai, with two-line
-	 * headlines) pushes the copy down, never the phone below the fold.
+	 * The phone starts 2.5 rem below the grid's top, so a copy column taller than the phone (Thai, with
+	 * two-line headlines) grows downward and never pushes the phone below the fold.
 	 */
 	.openjot-hero .hero-app {
 		align-self: start;

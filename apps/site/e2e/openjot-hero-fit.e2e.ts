@@ -34,7 +34,7 @@ function expectStackedFit(m: HeroBoxes, width: number): void {
 	for (const { name, box } of firstScreen) {
 		expect(box?.bottom, `the ${name} is inside the first screen`).toBeLessThanOrEqual(m.innerHeight)
 	}
-	expect(m.email?.top, "the form follows the goal bar directly").toBeGreaterThanOrEqual(
+	expect(m.email?.top, "the form follows the goal bar").toBeGreaterThanOrEqual(
 		m.progress?.bottom ?? Number.POSITIVE_INFINITY,
 	)
 	expect(m.phone?.top, "the frame follows the sign-up's button").toBeGreaterThanOrEqual(
