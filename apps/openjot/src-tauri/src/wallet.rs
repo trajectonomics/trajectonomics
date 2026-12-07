@@ -1469,6 +1469,7 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )?;
     }
@@ -1957,6 +1958,7 @@ pub fn reconcile_balance(
                     counts_as_income: counts,
                     debts: None,
                     payback: None,
+                    legs: None,
                 };
                 // A bank check explained as a transfer into a card replaces the card's unreviewed
                 // placeholder for it (ADR 0020 section 6). A card's own check never does.
@@ -2213,6 +2215,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("insert record");
@@ -2244,6 +2247,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2376,6 +2380,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2483,6 +2488,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2550,6 +2556,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2724,6 +2731,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         };
         let tomorrow = (Local::now() + Duration::days(1))
             .format("%Y-%m-%d")
@@ -2810,6 +2818,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         };
         assert_eq!(
             upsert_record(&conn, &input).unwrap_err(),
@@ -3028,6 +3037,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -3464,6 +3474,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -3927,6 +3938,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save buy");
@@ -3968,6 +3980,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save transfer");
@@ -4367,6 +4380,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("buy paid by card");
@@ -4632,6 +4646,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("point the transfer at the card");

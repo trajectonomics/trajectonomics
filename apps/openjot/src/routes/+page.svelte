@@ -16,6 +16,8 @@
   import SwipeRecordRow from "$lib/components/SwipeRecordRow.svelte";
   import TransferRoute from "$lib/components/TransferRoute.svelte";
   import RecordSheet from "$lib/components/RecordSheet.svelte";
+  import SalarySheet from "$lib/components/SalarySheet.svelte";
+  import { isSalary } from "$lib/salary";
   import SummaryView from "$lib/components/SummaryView.svelte";
   import DebtsView from "$lib/components/DebtsView.svelte";
   import WalletView from "$lib/components/WalletView.svelte";
@@ -202,6 +204,7 @@
     RecordItem,
     RecordKind,
     RecordSheetPreset,
+    SalaryPreset,
     SlipScanCandidate,
     SlipScanReport,
     SummaryPayload,
@@ -681,6 +684,10 @@
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
   let recordPreset = $state<RecordSheetPreset | null>(null);
+  // A new salary, opened from the record sheet's Payslip button (ADR 0022). Editing a salary uses
+  // showRecordSheet with the salary as editingRecord, and the page shows the Salary form for it.
+  let showSalarySheet = $state<boolean>(false);
+  let salarySheetPreset = $state<SalaryPreset | null>(null);
   // Where the sheet starts: a preset's own slot, else the last wallet used (or Cash). Each open
   // reads what was remembered again (showRecordSheet is the trigger), so a save shows on the next open.
   const sheetStart = $derived.by<WalletSlot>(() => {
@@ -853,6 +860,7 @@
 
   const anyModalOpen = $derived(
     showRecordSheet ||
+    showSalarySheet ||
     showRulesModal ||
     showSearch ||
     showFilterSheet ||
@@ -985,6 +993,7 @@
       activeTab === "debts" ||
       activeTab === "settings" ||
       showRecordSheet ||
+      showSalarySheet ||
       showRulesModal ||
       showSearch ||
       recordLightboxOpen;
@@ -2369,6 +2378,10 @@
         recordStartOwe = false;
         return "handled";
       }
+      if (showSalarySheet) {
+        closeSalarySheet();
+        return "handled";
+      }
       if (showRulesModal) {
         showRulesModal = false;
         return "handled";
@@ -2978,6 +2991,8 @@
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
     if (!stayOpen) {
       showRecordSheet = false;
+      showSalarySheet = false;
+      salarySheetPreset = null;
       recordLightboxOpen = false;
       editingRecord = null;
       recordPreset = null;
@@ -3012,6 +3027,8 @@
     const record =
       home?.dayGroups.flatMap((group) => group.records).find((candidate) => candidate.id === id) ??
       null;
+    showSalarySheet = false;
+    salarySheetPreset = null;
     if (record !== null && editingRecord?.id === id) {
       showRecordSheet = false;
       recordLightboxOpen = false;
@@ -3033,6 +3050,29 @@
     debtsRefresh += 1;
     walletRefresh += 1;
     await refreshPeriodData();
+  }
+
+  /** The Payslip button: the record sheet closes and the Salary form opens with its amount, date and wallet. */
+  function openSalarySheet(preset: SalaryPreset) {
+    showRecordSheet = false;
+    editingRecord = null;
+    recordPreset = null;
+    recordLightboxOpen = false;
+    recordStartOwed = false;
+    recordStartOwe = false;
+    salarySheetPreset = preset;
+    showSalarySheet = true;
+  }
+
+  function closeSalarySheet() {
+    showSalarySheet = false;
+    salarySheetPreset = null;
+    showRecordSheet = false;
+    recordLightboxOpen = false;
+    editingRecord = null;
+    recordPreset = null;
+    recordStartOwed = false;
+    recordStartOwe = false;
   }
 
   function openRecordSheet(
@@ -3837,7 +3877,7 @@
                           if (openSwipeId === rec.id) openSwipeId = null;
                         }}
                         onDelete={() => queueSwipeDelete(rec)}
-                        iconAction={suggestion || rec.kind === "transfer"
+                        iconAction={suggestion || rec.kind === "transfer" || (rec.legs?.length ?? 0) > 0
                           ? null
                           : {
                               label: t(lang, "changeCategory"),
@@ -3945,11 +3985,21 @@
                               </div>
                             {:else}
                               <div
-                                class="text-xs truncate {rec.parseStatus !== 'ok'
+                                class="flex min-w-0 items-center gap-1.5 text-xs {rec.parseStatus !== 'ok'
                                   ? 'text-[var(--brand-text)] font-medium'
                                   : 'text-[var(--text-muted)]'}"
                               >
-                                {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                                {#if isSalary(rec)}
+                                  <span
+                                    data-salary-badge
+                                    class="shrink-0 rounded-full border border-emerald-500/40 px-1.5 py-px text-[10px] font-bold text-emerald-500"
+                                  >
+                                    {t(lang, "salary")}
+                                  </span>
+                                {/if}
+                                <span class="truncate">
+                                  {rec.payeeRaw || rec.note || (acc ? (lang === "th" ? acc.nameTh : acc.nameEn) : "")}
+                                </span>
                               </div>
                             {/if}
                           </div>
@@ -4704,7 +4754,7 @@
   </nav>
 
   <!-- Add / Edit Record Modal -->
-  {#if showRecordSheet}
+  {#if showRecordSheet && !(editingRecord !== null && isSalary(editingRecord))}
     <RecordSheet
       {lang}
       {accounts}
@@ -4725,6 +4775,7 @@
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
       onDuplicate={duplicateRecord}
+      onOpenSalary={openSalarySheet}
       onClose={() => {
         showRecordSheet = false;
         recordLightboxOpen = false;
@@ -4733,6 +4784,28 @@
         recordStartOwed = false;
         recordStartOwe = false;
       }}
+    />
+  {/if}
+
+  {#if showRecordSheet && editingRecord !== null && isSalary(editingRecord)}
+    <SalarySheet
+      {lang}
+      {accounts}
+      initial={editingRecord}
+      preset={null}
+      onSave={handleSaveRecord}
+      onDelete={handleDeleteRecord}
+      onClose={closeSalarySheet}
+    />
+  {:else if showSalarySheet}
+    <SalarySheet
+      {lang}
+      {accounts}
+      initial={null}
+      preset={salarySheetPreset}
+      onSave={handleSaveRecord}
+      onDelete={handleDeleteRecord}
+      onClose={closeSalarySheet}
     />
   {/if}
 

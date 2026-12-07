@@ -103,6 +103,7 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "post_due_recurring_records",
   "search_records",
   "get_record",
+  "get_last_salary",
   "get_accounts",
   "toggle_account_enabled",
   "get_wallets",
@@ -642,6 +643,7 @@ function recordFromInput(state: DemoState, input: RecordInput, now: Date): Recor
     countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
     // A hand mark is a spending rule (ADR 0019).
     outOfBudget: input.kind === "spending" ? input.outOfBudget === true : false,
+    legs: (input.legs ?? []).map((leg) => ({ ...leg })),
   };
   if (hasRepeat(input.recurringFrequency)) {
     const rule: DemoRecurringRule = {
@@ -727,6 +729,7 @@ function saveRecord(state: DemoState, input: RecordInput, now: Date): RecordItem
         units: buy.units,
         countsAsIncome: input.kind === "income" ? (input.countsAsIncome ?? true) : true,
         outOfBudget: input.kind === "spending" ? input.outOfBudget === true : false,
+        legs: input.legs === undefined ? existing.legs : input.legs.map((leg) => ({ ...leg })),
       };
       applyDebts(state, updated, input, now);
       applyPayback(state, updated, input, now);
@@ -1315,6 +1318,12 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       const id = text(args, "id");
       const record = state.records.find((candidate) => candidate.id === id);
       return record === undefined ? null : attachDebts(state, record);
+    }
+    case "get_last_salary": {
+      const salary = state.records.find(
+        (record) => record.kind === "income" && (record.legs?.length ?? 0) > 0,
+      );
+      return salary === undefined ? null : attachDebts(state, salary);
     }
     case "search_records": {
       const query = text(args, "query");
