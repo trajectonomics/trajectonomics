@@ -154,6 +154,17 @@
         "text": "trajectonomics sync v1 kit auth",
         "hex": "7472616a6563746f6e6f6d6963732073796e63207631206b69742061757468"
       }
+    },
+    {
+      "name": "label spaceDelete",
+      "op": "label",
+      "inputs": {
+        "name": "spaceDelete"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 space delete",
+        "hex": "7472616a6563746f6e6f6d6963732073796e632076312073706163652064656c657465"
+      }
     }
   ]
 }

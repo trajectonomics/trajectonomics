@@ -17,6 +17,7 @@ export const LABELS = {
 	inviteMac: "trajectonomics sync v1 invite mac",
 	inviteCard: "trajectonomics sync v1 invite card",
 	kitAuth: "trajectonomics sync v1 kit auth",
+	spaceDelete: "trajectonomics sync v1 space delete",
 } as const
 
 export type LabelName = keyof typeof LABELS

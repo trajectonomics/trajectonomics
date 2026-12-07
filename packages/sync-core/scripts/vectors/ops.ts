@@ -5,6 +5,7 @@ import type { Handler, Inputs, VectorCase } from "./helpers"
 import { LOG_DEFS } from "./log-defs"
 import { BUNDLE_OPS } from "./ops-bundle"
 import { CHANGE_OPS } from "./ops-change"
+import { DELETION_OPS } from "./ops-deletion"
 import { ENVELOPE_OPS } from "./ops-envelope"
 import { HOLD_OPS } from "./ops-hold"
 import { KEY_OPS } from "./ops-keys"
@@ -25,6 +26,7 @@ const OPS: Record<string, Handler> = {
 	...HOLD_OPS,
 	...LEDGER_OPS,
 	...SPACE_OPS,
+	...DELETION_OPS,
 }
 
 /** Runs one operation. A `SyncError` is part of the expected output, so it becomes `{ error }`. */
