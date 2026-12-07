@@ -188,6 +188,19 @@ Durable Objects, clocks or randomness.
     `RELAY_ISSUER` (default `https://platform.trajectonomics.com`) for `RELAY_AUDIENCE` (default
     `https://sync.trajectonomics.com`, as root ADR 0002 decision 7 says), against a cached
     `/jwks`, as `apps/data` does. The account id is the token's `sub`.
+    - **A relay with no token answers only its own machine.** It refuses a request whose `Host`
+      is not a loopback name, or that carries an `Origin` header (`403`). The apps' sync engines
+      send no `Origin`, and a web page can't then read or replace the key bundle through DNS
+      rebinding or a cross-site request.
+    - **One server per data directory**, held by a kernel lock for the process's lifetime: an
+      exclusive SQLite lock on `relay.lock`. The kernel releases it when the process dies, so a
+      container restarted after a hard kill starts again, and `restore` can't run beside a live
+      server on the same volume.
+    - **A restore never harms the database it replaces.** `relay restore` first proves the backup:
+      it opens it read-only and checks its schema version, its tables and SQLite's
+      `quick_check`. It then builds the restored database beside the live one, with its new
+      generations, and only then swaps it in, keeping the old database as
+      `relay.sqlite.before-restore`. A backup that fails a check leaves the data as it was.
 
 ## Consequences
 
