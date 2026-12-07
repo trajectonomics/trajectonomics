@@ -20,12 +20,12 @@ export function rollbackScenarios(): Definition[] {
 			id: "t3-seq-rolled-back",
 			threat: "T3",
 			description:
-				"The relay serves pages that roll the device's seq back: one whose first change is behind the highest seq the device has seen, one whose cursor is, and one with no changes and a cursor behind it. The device warns on each and changes nothing, and accepts the next page once it moves forward.",
+				"The relay serves pages that roll the device's seq back: older changes with a cursor behind the highest seq the device has seen, then an empty page with that cursor, then an older change under a cursor ahead of it. The device warns on each, changes nothing and keeps its highest seq, and accepts the next page once it moves forward.",
 			start: baseStart({ highestSeq: 8 }),
 			steps: [
 				pullOf([oldT1(900, 3), oldT1(950, 4)], 4),
-				pullOf([oldT1(900, 3)], 9),
 				pullOf([], 4),
+				pullOf([oldT1(900, 3)], 9),
 				pullOf([rolled.honest(9, "bo", head)]),
 			],
 			verdicts: [

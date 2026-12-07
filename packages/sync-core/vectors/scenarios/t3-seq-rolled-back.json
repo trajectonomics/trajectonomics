@@ -1,7 +1,7 @@
 {
   "id": "t3-seq-rolled-back",
   "threat": "T3",
-  "description": "The relay serves pages that roll the device's seq back: one whose first change is behind the highest seq the device has seen, one whose cursor is, and one with no changes and a cursor behind it. The device warns on each and changes nothing, and accepts the next page once it moves forward.",
+  "description": "The relay serves pages that roll the device's seq back: older changes with a cursor behind the highest seq the device has seen, then an empty page with that cursor, then an older change under a cursor ahead of it. The device warns on each, changes nothing and keeps its highest seq, and accepts the next page once it moves forward.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -83,6 +83,14 @@
     {
       "relay": "pull",
       "response": {
+        "changes": [],
+        "cursor": 4,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
         "changes": [
           {
             "seq": 3,
@@ -95,14 +103,6 @@
           }
         ],
         "cursor": 9,
-        "more": false
-      }
-    },
-    {
-      "relay": "pull",
-      "response": {
-        "changes": [],
-        "cursor": 4,
         "more": false
       }
     },
