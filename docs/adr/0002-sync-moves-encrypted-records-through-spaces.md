@@ -79,9 +79,10 @@ unit of encryption and of sharing is decided now, before any code exists.
      (configurable when self-hosted), and counts toward the space's size.
    - **An owner or admin can restore** a space to a point in time. Their device fetches the
      history, and pushes the old versions as new changes signed by itself.
-   - **A device holds back a pull that would delete or change many records.** More than 20% of a
-     space's records, or more than 500 records, from one author in one sync is held until the
-     person approves it: "Somchai's phone deleted 5,000 records. Apply?"
+   - **A device holds back a pull that would delete or change many records.** Deleting or
+     changing more than 20% of the records the device already holds, or more than 500 of them,
+     from one author in one sync is held until the person approves it. New records never count,
+     because adding can't destroy anything: "Somchai's phone deleted 5,000 records. Apply?"
    - **The relay limits each author** to 10,000 changes an hour per space.
 
    **Three kinds of mass change are deliberate, so they skip the hold and the rate limit:**

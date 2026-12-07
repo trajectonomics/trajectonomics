@@ -52,9 +52,12 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
      `external_ref`
    - `legs`: a list of `{account, amount, currency}` with at least two legs. Amounts are decimal
      strings (cli ADR 0009), debit positive. No leg is zero, and the legs sum to zero in each
-     currency.
+     currency. A leg's currency equals its account's currency, as `traj` already requires.
    - `shape`
    - `deleted`
+
+   **Clearing an optional field sets it to `null`**, which is valid. An absent field can't win a
+   merge against an older value, so `null` is how a memo, a time or a parent is removed.
 
    OpenJot's `amount_satang` 12000 becomes `"120.00"` at the boundary, and the mapper's vectors
    prove the round trip.
@@ -67,7 +70,7 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
    |---|---|---|---|
    | `simple` | One `asset`/`liability` leg and one `income`/`expense` leg | A record, as today | Yes |
    | `transfer` | Two `asset`/`liability` legs | A transfer, as today | Yes |
-   | `salary` | One `income` leg of kind `salary` (gross pay); one `asset` leg (net pay into a wallet); deduction legs on accounts of kind `tax-withheld`, `social-security`, `provident-fund` or `other-deduction` | A record of the net pay with a "Salary" badge | Yes, in the **Salary form** under Income: gross pay, each deduction, and the net pay it works out |
+   | `salary` | One `income` leg of kind `salary` (gross pay); one `asset` leg (net pay into a wallet); one or more positive deduction legs on accounts of kind `tax-withheld`, `social-security`, `provident-fund` or `other-deduction`; a negative deduction makes it `split` | A record of the net pay with a "Salary" badge | Yes, in the **Salary form** under Income: gross pay, each deduction, and the net pay it works out |
    | `split` | Any other valid transaction | One row with its net effect on the wallet and a "Split · N parts" badge | Read-only by default. **Settings → Advanced → "Edit split transactions"** shows a legs editor |
 
    How OpenRetire's tax estimate treats each salary deduction is decided in OpenRetire's tax
@@ -86,6 +89,8 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
        pushes a normal change, which replaces the quarantined one at the relay, because the relay
        keeps only the latest version.
      - Only clocks a device accepted move its own clock forward.
+   - **A local edit always ticks the clock first**, so its clock beats the field's current one.
+     Code that sets a field with a clock that doesn't beat it is a bug and is refused.
    - **Merging keeps the newer clock in each field.** If the phone changes the amount while the
      laptop changes the memo, both edits survive.
    - **`legs` is one field**, so a merge can never mix legs from two versions and break the
