@@ -1,12 +1,13 @@
 import type { JsonObject, Kind } from "@trajectonomics/sync-core"
 import { keysFor, person } from "./test-people"
 
-/** One planned membership entry. `epoch` is the epoch the entry leaves the space in. */
+/** One planned membership entry. `epoch` is the epoch the entry leaves the space in; `to` names who its envelopes are for (ana by default). */
 export type Step = {
 	readonly by: string
 	readonly kind: Kind
 	readonly body: JsonObject
 	readonly epoch: number
+	readonly to?: readonly string[]
 }
 
 export const genesis = (name: string): Step => ({
@@ -16,11 +17,25 @@ export const genesis = (name: string): Step => ({
 	epoch: 1,
 })
 
-export const add = (by: string, name: string, role: string, epoch = 1): Step => ({
+export type AddOptions = { readonly history?: "all" | "from-now"; readonly to?: readonly string[] }
+
+export const add = (
+	by: string,
+	name: string,
+	role: string,
+	epoch = 1,
+	options: AddOptions = {},
+): Step => ({
 	by,
 	kind: "add",
-	body: { account_id: person(name).id, public_keys: keysFor(name), role, history: "all" },
+	body: {
+		account_id: person(name).id,
+		public_keys: keysFor(name),
+		role,
+		history: options.history ?? "all",
+	},
 	epoch,
+	...(options.to === undefined ? {} : { to: options.to }),
 })
 
 export const setRole = (by: string, name: string, role: string, epoch: number): Step => ({

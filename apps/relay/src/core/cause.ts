@@ -1,6 +1,7 @@
 import {
 	type CauseClaim,
 	checkCause,
+	type LogEntry,
 	type PushChange,
 	toBase64url,
 	toHex,
@@ -13,13 +14,17 @@ import { type CoreResponse, type Deps, rejected } from "./request"
 /** Per change: whether its `cause` passed (exempt from the rate limit), and whether it is a re-sign (a log entry number, exempt from the size cap too). */
 export type Causes = { readonly exempt: readonly boolean[]; readonly resign: readonly boolean[] }
 
-/** Checks every `cause` the batch names (relay ADR 0001, decision 6). The first one that fails refuses the batch. */
+/**
+ * Checks every `cause` the batch names (relay ADR 0001, decision 6). The first one that fails refuses
+ * the batch. `checkCause` replays the log, so each distinct claim is checked once per batch.
+ */
 export function causesOf(
 	changes: readonly PushChange[],
 	view: SpaceView,
 	deps: Deps,
 ): Causes | CoreResponse {
 	const entries = changes.some((change) => change.cause !== undefined) ? allEntries(view.store) : []
+	const checked = new Map<string, boolean>()
 	const exempt: boolean[] = []
 	const resign: boolean[] = []
 	for (const [index, change] of changes.entries()) {
@@ -29,13 +34,27 @@ export function causesOf(
 			continue
 		}
 		const claim = claimOf(change, view.store, deps.caller, change.cause)
-		if (claim === undefined || !checkCause(claim, entries)) {
+		if (claim === undefined || !passes(claim, entries, checked)) {
 			return rejected("cause-refused", { index })
 		}
 		exempt.push(true)
 		resign.push(typeof change.cause === "number")
 	}
 	return { exempt, resign }
+}
+
+/** `checkCause` of a claim, memoised by the fields that decide it: the pusher is the same for the whole batch. */
+function passes(
+	claim: CauseClaim,
+	entries: readonly LogEntry[],
+	checked: Map<string, boolean>,
+): boolean {
+	const key = [claim.cause, claim.previousAuthor, claim.previousHeadN, claim.newHeadN].join("|")
+	const known = checked.get(key)
+	if (known !== undefined) return known
+	const ok = checkCause(claim, entries)
+	checked.set(key, ok)
+	return ok
 }
 
 /**

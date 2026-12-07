@@ -32,6 +32,11 @@ export function spaceStore(read: () => MemoryState, spaceId: Hex): SpaceStore {
 			addEntry(data, entry, envelopes)
 			if (data.meta !== undefined) data.meta = { ...data.meta, state }
 		},
+		dropEnvelopes(recipient) {
+			const data = find()
+			if (data !== undefined)
+				data.envelopes = data.envelopes.filter((e) => e.recipient !== recipient)
+		},
 		current: (blindId) => find()?.current.get(blindId),
 		changesAfter: (cursor, limit) =>
 			[...(find()?.current.values() ?? [])]

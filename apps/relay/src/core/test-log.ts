@@ -20,9 +20,13 @@ export type Built = { readonly entry: LogEntry; readonly envelopes: readonly Env
 
 const ENVELOPED: readonly Kind[] = ["genesis", "add", "key-change"]
 
-/** The sealed envelope a new epoch (or an enveloped kind) carries: one recipient, 113 bytes. */
-export function envelopesFor(epoch: number): Envelope[] {
-	return [{ recipient: person("ana").id, epoch, sealed: fixed(`sealed ${epoch}`, 113) }]
+/** The sealed envelopes a new epoch (or an enveloped kind) carries: one 113-byte value for each recipient, ana by default. */
+export function envelopesFor(epoch: number, to: readonly string[] = ["ana"]): Envelope[] {
+	return to.map((name) => ({
+		recipient: person(name).id,
+		epoch,
+		sealed: fixed(`sealed ${epoch}`, 113),
+	}))
 }
 
 /** The key commitment an epoch-starting entry names. The relay checks its shape only. */
@@ -38,7 +42,7 @@ export function buildLog(steps: readonly Step[], base: readonly Built[] = []): B
 function buildStep(step: Step, last: Built | undefined): Built {
 	const previous = last?.entry
 	const commit = step.epoch > (previous?.epoch ?? 0)
-	const envelopes = commit || ENVELOPED.includes(step.kind) ? envelopesFor(step.epoch) : []
+	const envelopes = commit || ENVELOPED.includes(step.kind) ? envelopesFor(step.epoch, step.to) : []
 	const unsigned: UnsignedEntry = {
 		space_id: SPACE_ID,
 		n: previous === undefined ? 0 : previous.n + 1,

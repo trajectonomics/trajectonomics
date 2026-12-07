@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import type { Storage } from "./ports"
-import { change, envelopes, first, metaAt } from "./storage-contract-fixtures"
+import { change, envelopes, first, headOf, metaAt } from "./storage-contract-fixtures"
 import { SPACE_ID } from "./test-people"
 
-/** History, rate buckets, deletion, pruning and tombstones. */
+/** History, rate buckets, deletion and pruning, and tombstones. */
 export function contractRetention(makeStorage: () => Storage): void {
 	describe("history, rate buckets, deletion and pruning", () => {
 		test("history is ordered by history_id and filters by replaced_at and the cursor", () => {
@@ -69,9 +69,10 @@ export function contractRetention(makeStorage: () => Storage): void {
 			space.create(metaAt(0, 0), first?.entry as never, envelopes)
 			const notice = { space_id: SPACE_ID, log_head: "cc".repeat(32), signature: "dd".repeat(64) }
 			space.deleteSpace({ kind: "deleted", at: 900, notice })
+			expect(space.headN(headOf(0))).toBe(0)
 			space.dropLog()
 			expect(space.logEntries(-1, 10)).toEqual([])
-			expect(space.headN("00".repeat(32))).toBeUndefined()
+			expect(space.headN(headOf(0))).toBeUndefined()
 			expect(space.tombstone()).toEqual({ kind: "deleted", at: 900, notice: null })
 		})
 

@@ -14,26 +14,42 @@ function isTestOnly(path: string): boolean {
 	)
 }
 
+/** The only imports a pure file may make: its own modules, and sync-core. `bun:test` is for test files, which this test skips. */
+const ALLOWED_IMPORT = /^(\.\.?\/|@trajectonomics\/sync-core$)/
+
 const FORBIDDEN: ReadonlyArray<[string, RegExp]> = [
 	["Date.now", /Date\.now/],
-	["new Date(", /new Date\(/],
+	["Date(", /\bDate\(/],
 	["Math.random", /Math\.random/],
-	["crypto.getRandomValues", /crypto\.getRandomValues/],
+	["crypto.", /\bcrypto\./],
+	["globalThis.crypto", /globalThis\.crypto\b/],
+	["performance.", /\bperformance\./],
+	["setTimeout", /\bsetTimeout\b/],
+	["setInterval", /\bsetInterval\b/],
 	["Bun.", /\bBun\./],
 	["process.", /\bprocess\./],
 	["fetch(", /\bfetch\(/],
-	["a node: import", /from\s+["']node:/],
-	["a bun: import", /from\s+["']bun:/],
 ]
 
-test("the core and the memory store read no clock, no randomness, no I/O, and no runtime", () => {
+/** The module names a file imports, through `import`, `export ... from`, `import()` or `require()`. */
+function importsOf(text: string): string[] {
+	const pattern = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']([^"']+)["']/g
+	return [...text.matchAll(pattern)].map((match) => match[1] ?? "")
+}
+
+/** Each import the file makes that is not allowed, and each forbidden global it names. */
+function violationsIn(file: string): string[] {
+	const text = readFileSync(file, "utf8")
+	const badImports = importsOf(text)
+		.filter((specifier) => !ALLOWED_IMPORT.test(specifier))
+		.map((specifier) => `${file}: import ${specifier}`)
+	const badGlobals = FORBIDDEN.filter(([, pattern]) => pattern.test(text)).map(
+		([label]) => `${file}: ${label}`,
+	)
+	return [...badImports, ...badGlobals]
+}
+
+test("the core and the memory store import only their own modules and sync-core, and read no clock, no randomness, no I/O, and no runtime", () => {
 	expect(files.length).toBeGreaterThan(30)
-	const violations: string[] = []
-	for (const file of files) {
-		const text = readFileSync(file, "utf8")
-		for (const [label, pattern] of FORBIDDEN) {
-			if (pattern.test(text)) violations.push(`${file}: ${label}`)
-		}
-	}
-	expect(violations).toEqual([])
+	expect(files.flatMap(violationsIn)).toEqual([])
 })

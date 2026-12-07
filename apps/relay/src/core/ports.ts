@@ -70,6 +70,8 @@ export interface SpaceStore {
 	/** The envelopes for `recipient` whose entry has `fromN <= n <= toN`. */
 	envelopesOf(recipient: string, fromN: number, toN: number): StoredEnvelope[]
 	appendLog(entry: LogEntry, envelopes: readonly Envelope[], state: LogState): void
+	/** Drops every envelope addressed to `recipient`, in any entry: a member taken off the list keeps none. */
+	dropEnvelopes(recipient: string): void
 	current(blindId: string): StoredChange | undefined
 	/** Current changes with `seq > cursor`, ascending, at most `limit`. */
 	changesAfter(cursor: number, limit: number): StoredChange[]
@@ -81,7 +83,7 @@ export interface SpaceStore {
 	rateBuckets(author: string, fromMinute: number): { minute: number; count: number }[]
 	addRate(author: string, minute: number, count: number): void
 	setGeneration(generation: Hex): void
-	/** Drops changes, history, envelopes and rate buckets, and sets the tombstone. The log stays. */
+	/** Drops changes, history, envelopes and rate buckets, sets the tombstone and the bytes to 0. The log stays. */
 	deleteSpace(tombstone: Tombstone): void
 	/** Drops the log entries. A deleted tombstone's notice becomes `null`. */
 	dropLog(): void

@@ -31,6 +31,38 @@ function afterRemoval(relay: Relay): { log: Built[]; cause: number } {
 }
 
 describe("a cause: a re-sign after a removal, a key change, or a restore", () => {
+	test("a 500-change re-sign batch over a 20-entry log is handled in under 2 seconds", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const grown = buildLog(
+			Array.from({ length: 16 }, (_, index) => add("ana", `p${index}`, "reader")),
+			team,
+		)
+		for (const built of grown.slice(team.length)) append(relay, "ana", built)
+		const pushed = Array.from({ length: 500 }, (_, index) =>
+			changeOf({ by: "ben", record: `r${index}`, baseSeq: 0, epoch: 1, logHead: headOf(grown) }),
+		)
+		expect(push(relay, "ben", pushed).status).toBe(200)
+		const removed = buildLog([remove("ana", "ben", 2)], grown)
+		append(relay, "ana", last(removed))
+		const cause = last(removed).entry.n
+		const resigns = Array.from({ length: 500 }, (_, index) =>
+			changeOf({
+				by: "ana",
+				record: `r${index}`,
+				baseSeq: index + 1,
+				epoch: 2,
+				logHead: headOf(removed),
+				cause,
+			}),
+		)
+		const started = performance.now()
+		const reply = push(relay, "ana", resigns)
+		const elapsed = performance.now() - started
+		expect(reply).toMatchObject({ status: 200 })
+		expect(elapsed).toBeLessThan(2000)
+	}, 30_000)
+
 	test("the owner's re-sign of a removed writer's record is accepted, under the removal's entry number", () => {
 		const relay = makeRelay()
 		const { log, cause } = afterRemoval(relay)

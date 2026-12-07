@@ -3,6 +3,7 @@ import {
 	add,
 	append,
 	buildLog,
+	forged,
 	keyChange,
 	leave,
 	makeRelay,
@@ -46,12 +47,27 @@ describe("POST /v1/spaces/{id}/log", () => {
 		})
 	})
 
-	test("an entry whose author is not the caller is 403", () => {
+	test("a member may append an entry another member signed: the replay decides, so a valid one is 200", () => {
 		const relay = makeRelay()
 		const team = openTeam(relay)
 		const built = next(team, add("ana", "dee", "writer")).at(-1)
 		if (built === undefined) throw new Error("no entry")
-		expect(append(relay, "ben", built)).toMatchObject({ status: 403 })
+		expect(append(relay, "ben", built)).toMatchObject({ status: 200, body: { n: 3 } })
+		expect(relay.storage.account("acc-dee").spaces()).toEqual([
+			{ space_id: SPACE_ID, role: "writer" },
+		])
+	})
+
+	test("a member's append of another member's forged entry is the replay's verdict, not a 403", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const built = next(team, add("ana", "dee", "writer")).at(-1)
+		if (built === undefined) throw new Error("no entry")
+		const forgedEntry = forged(built, "ben")
+		expect(append(relay, "ben", forgedEntry)).toMatchObject({
+			status: 422,
+			body: { error: "rejected" },
+		})
 	})
 
 	test("a writer's add is 422 with the replay problem", () => {

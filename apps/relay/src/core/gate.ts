@@ -1,8 +1,7 @@
-import type { Role } from "@trajectonomics/sync-core"
+import { memberOf, type Role } from "@trajectonomics/sync-core"
 import { everMember } from "./entries"
 import type { SpaceMeta, SpaceStore, Tombstone } from "./ports"
 import { type CoreResponse, type Deps, refuse } from "./request"
-import { memberOf } from "./roles"
 
 /** Who may make a call on a space: `ever` for any former member (the log read), `any` for any member at the head, or the roles that may. */
 export type Access = "ever" | "any" | readonly Role[]

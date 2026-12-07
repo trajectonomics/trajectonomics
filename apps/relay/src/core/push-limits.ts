@@ -6,7 +6,8 @@ import { type CoreResponse, type Deps, refuse } from "./request"
 
 /**
  * The plan, the size cap and the hourly limit, in that order. A lapsed plan takes only re-signs. A
- * re-sign skips the size cap, and a change whose cause passed skips the hourly limit.
+ * push that adds no bytes (only re-signs) passes the size cap even over it, and a change whose
+ * cause passed skips the hourly limit.
  */
 export function limitRefusal(
 	changes: readonly PushChange[],
@@ -22,7 +23,7 @@ export function limitRefusal(
 		(sum, change, index) => (causes.resign[index] ? sum : sum + change.ciphertext.length),
 		0,
 	)
-	if (plan.sizeCap !== null && view.meta.bytes + sized > plan.sizeCap) {
+	if (sized > 0 && plan.sizeCap !== null && view.meta.bytes + sized > plan.sizeCap) {
 		return refuse(413, "space-full")
 	}
 	const counted = causes.exempt.filter((exempt) => !exempt).length

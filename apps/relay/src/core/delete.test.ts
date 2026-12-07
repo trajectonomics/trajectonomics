@@ -99,6 +99,17 @@ describe("DELETE /v1/spaces/{id}", () => {
 		})
 	})
 
+	test("an admin may not delete, even with the owner's valid notice: 403", () => {
+		const relay = makeRelay()
+		const team = buildLog([add("ana", "adm", "admin")], openTeam(relay))
+		append(relay, "ana", last(team))
+		const notice = noticeOf("ana", last(team))
+		expect(
+			relay.send(person("adm").id, "DELETE", `/v1/spaces/${SPACE_ID}`, { notice }),
+		).toMatchObject({ status: 403 })
+		expect(relay.storage.space(SPACE_ID).tombstone()).toBeUndefined()
+	})
+
 	test("a year later maintenance drops the log, and the log answers 410 with its reason", () => {
 		const relay = makeRelay()
 		deleted(relay)
