@@ -208,7 +208,7 @@
   const canSave = $derived(
     !saving &&
       satangValue >= 0 &&
-      (isFirstBalance ? amountIsReal : true) &&
+      amountIsReal &&
       (explainSatang === null ||
         explainSatang === 0 ||
         (allowedOption !== null && !transferSameSlot))
@@ -289,6 +289,8 @@
   });
 
   function openEdit() {
+    // The pad would cover the form's Save, and its check key saves the balance instead.
+    showNumpad = false;
     if (pocket === null) return;
     const look = pocketLook(pocket, account);
     // A masked account number is not something to edit: show an empty field with the
@@ -321,6 +323,7 @@
   }
 
   function openRemove() {
+    showNumpad = false;
     if (pocket === null) return;
     removeError = null;
     removeOpen = true;
