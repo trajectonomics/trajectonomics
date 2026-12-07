@@ -4782,8 +4782,21 @@ mod tests {
     #[test]
     fn a_bank_check_explained_as_a_transfer_to_an_already_checked_card_writes_one_kept_anchor() {
         let (conn, path) = temp_db();
-        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
-        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+        insert_anchor(
+            &conn,
+            "kbank",
+            None,
+            100_000,
+            "2026-01-01",
+            "2026-01-01T10:00:00+07:00",
+        );
+        insert_placeholder(
+            &conn,
+            "ph",
+            5_000,
+            "2026-01-10",
+            "2026-01-10T12:00:00+07:00",
+        );
         let mut card_check = reconcile_input("card_ktc", None, -7_000);
         card_check.local_date = "2026-01-12".to_string();
         reconcile_balance(&conn, &card_check).unwrap();
@@ -4798,12 +4811,17 @@ mod tests {
 
         assert_eq!(placeholder_count(&conn), 0);
         assert_eq!(
-            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            slot_balance(&conn, "card_ktc", None)
+                .unwrap()
+                .balance_satang,
             Some(-7_000),
             "the card keeps the balance it showed"
         );
         assert_eq!(
-            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            count_rows(
+                &conn,
+                "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"
+            ),
             1
         );
         cleanup(&path);
