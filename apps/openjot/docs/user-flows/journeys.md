@@ -77,10 +77,10 @@ A payee is one more focus tap and one field (`RecordSheet.svelte:1530`).
 Already set up. Three cash, two from a bank wallet (a debit card has no card account; see J3). No other app.
 
 1. Open OpenJot (1).
-2. Each cash item: Add record (1), two amount keys, category (2), Save (1). Six taps, three times.
-3. The first bank item: the same, plus the wallet row and the bank (2). Eight taps. The second starts on the bank (`+page.svelte:659-663`), so six.
+2. Cash item one: Add record (1), two amount keys, category (2), Save and add another (1, `RecordSheet.svelte:1742-1750`). Six taps. Cash items two and three: the same without Add record, so five taps each. The sheet keeps the date and the wallet (`RecordSheet.svelte:781-805`).
+3. Bank item one: the wallet row and the bank (2, since the last wallet saved was Cash), two keys, category (2), Save and add another (1). Seven taps. Bank item two starts on the bank (`+page.svelte:659-663`): two keys, category (2), Save (1). Five taps.
 
-`Taps: 33 · Fields: 0 · Gestures: 0 · App switches: 0` (35 if the two bank items were not one after another, which costs another wallet change).
+`Taps: 29 · Fields: 0 · Gestures: 0 · App switches: 0`
 
 A one-word payee on each adds 5 focus taps and 5 fields.
 
@@ -195,7 +195,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 4. **J1 (1 switch).** The cheap path is real: a slip in the bank album, permission on, last scan at least 10 minutes ago, zero taps after the launcher. The same switch hurts when the picture is a screenshot (never scanned), the album name misses the keywords, or the cooldown has not elapsed. The share target is the reliable one-switch fallback.
 5. **J6 (1 switch).** Share-to-OpenJot is the short path, password included. The import does not update a balance, so anyone who also wants the card's outstanding still has J3's dead end.
 6. **J4 (1 switch).** After Play, the rest is inside OpenJot. The length is taps, not switches.
-7. **J2 (0 switches).** Five expenses are thirty-three taps on one screen. Nothing is remembered across an app.
+7. **J2 (0 switches).** Five expenses are twenty-nine taps on one screen. Nothing is remembered across an app.
 
 ---
 

@@ -32,14 +32,14 @@ xychart-beta
     title "Taps per journey: today (bars) and with the ideas below (line)"
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
-    bar [7, 33, 43, 46, 26, 4, 36]
+    bar [7, 29, 43, 46, 26, 4, 36]
     line [7, 29, 14, 38, 20, 4, 28]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
 |---|---|---|---|
 | J1 Lunch paid by PromptPay, typed by hand | 7 · 0 · 1 (9 when the last wallet was not the bank) | 7 | Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
-| J2 Five expenses from memory, end of day | 33 · 0 · 0 (35 when the bank items are not together) | ~29 | I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
+| J2 Five expenses from memory, end of day | 29 · 0 · 0 | 29 | I8 saves a category tap per item only when a payee is typed, which costs a tap and a field of its own. |
 | J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 26 · 3 · 3 | ~20 | I14 match a payback slip to the debt |
@@ -83,7 +83,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 |---|---|---|---|---|
 | I8 | Show the payee's category guess on the category bar while the person types | 2 taps when the rule matches, net ~1 after the payee field's own tap | J1, J2 | Not built: the sheet has no live guess today; `classify_local` (`categorizer.rs:444`) runs only on slip import and save. Needs a new command and a Demo handler (AGENTS.md rule 9). |
 | I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding with the old value selected: type it or Paste, check, then the next one comes up | ~24 taps and 6 gestures a month (43 → ~19); ~14 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1530`). Pairs with I13. |
-| I12 | **Save and add another.** Keep the sheet open with the same date and wallet after Save | ~1 to 3 taps per extra record | J2 | Also add "Duplicate" on a record for repeat spending (records.md row 29) |
 | I13 | **Share a balance screenshot.** Share one screenshot from a bank or broker app; on-device OCR reads the balance and fills the check | All typing per wallet; removes the need to remember the number across the switch | J3 | OCR is already on the phone (`AksonLocalOcr.kt`). Today shared images go through the slip parser only. Also accept several images in one share (`ACTION_SEND_MULTIPLE`). |
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
 | I15 | Remember the last transfer pair and the last pay-from wallet for each holding | ~2 to 4 taps per transfer or buy | J7 | `RecordSheet.svelte:1044-1092` |

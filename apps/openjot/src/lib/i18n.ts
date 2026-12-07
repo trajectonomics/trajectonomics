@@ -281,6 +281,8 @@ const en = {
 
   // Actions
   save: "Save",
+  saveAndAddAnother: "Save & add another",
+  duplicate: "Duplicate",
   cancel: "Cancel",
   delete: "Delete",
   backspace: "Delete last digit",
@@ -1011,6 +1013,8 @@ const th: Record<I18nKey, string> = {
 
   // Actions
   save: "บันทึก",
+  saveAndAddAnother: "บันทึกและเพิ่มอีก",
+  duplicate: "ทำซ้ำ",
   cancel: "ยกเลิก",
   delete: "ลบ",
   backspace: "ลบตัวเลขตัวสุดท้าย",

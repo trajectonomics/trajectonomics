@@ -36,7 +36,8 @@ Counting: start = Home, unlocked, current month. A new spending or income record
 | 26 | Owed back: split "All", "Half" or "Split equally" | Owed row buttons | Tap All or Half on one row (the first row already takes the rest, so "All" is only needed on later rows). Split equally on any row sets every row to the bill divided by the rows plus one; the payer keeps the rest | 0 extra / 1; Split equally: 1 for every row | 0 | 0 | 0 | `RS:1308-1334` (chips 1310, 1318, 1326), `RS:547-568` (`setRowAll`, `setRowHalf`, `splitEqually`), `debtSplit.ts:6-9` (`equalShareSatang`) |
 | 27 | Attach a photo to a debt row | Owed row photo button | Photo button → Android picker → image → Save | 4 / 5 | 0 | 0 | 1 (gallery picker) | `RS:1296-1332`, `RS:626-630` (`pickRowPhoto`), `photos.ts:43-82`, `MA:699-...` (`pickPhoto`) |
 | 28 | Pay back a person on a spending record | Sheet → "paid back to" chip | Chip → Save (chips show people you owe) | 2 / 2 | 0 | 0 | 0 | `RS:1386-1422`, `RS:643-653` (`choosePaybackPerson`) |
-| 29 | Repeat or duplicate a record | (none) | Not in the app. Recurring (row 8) is only set when creating. Copying a coffee means rows 1-3 again | n/a | n/a | n/a | n/a | grep for duplicate/copy/repeat in `RS` and `P` finds none (the only "repeat" is the recurring icon, `RS:1552`) |
+| 29 | Duplicate a record | Edit sheet → Duplicate (bottom bar, `data-record-duplicate`) | Row tap → Duplicate → (the sheet closes and a new one opens with the same kind, amount, category, wallet or pocket, payee and note, dated today; not saved) → Save. Slip, photo and debts are not copied | 3 / 3 (+ edits) | 0 | 0 | 0 | `RS:1731-1740` (button), `P:2922-2937` (`duplicateRecord`), `P:4580` (`copyOf`), `RS:89` (`seed`), `RS:1752` (Save) |
+| 29a | Save and add another (batch of new records) | Bottom bar of a new record, "Save & add another" | digits → category → Save and add another → (the sheet keeps the kind, date and wallet; clears amount, category, note, payee, debts; the pad opens) → next amount | 0 extra (replaces Save; the next record needs no FAB tap) | 1 per record | 0 | 0 | `RS:1742-1750` (button), `RS:781-805` (`resetForAnother`), `RS:867` (reset after save), `P:2804-2814` (`handleSaveRecord` `stayOpen`, keeps the sheet), `P:2840-2848` (close skipped) |
 
 ## Slip scanning
 
@@ -77,23 +78,21 @@ Counting: start = Home, unlocked, current month. A new spending or income record
 - **Row 20-21, delete has no confirm but needs the undo window.** Swipe plus tap costs 2 actions, and a wrong delete costs an Undo tap within 4.5 s (`P:2946-2977`).
 - **Row 24-25, debt rows are inside the expense.** Owed back costs 2 extra taps (switch, person) even with the rest pre-filled (`RS:474-482`), and a new person needs typing.
 - **Row 10, paste needs the bank app first.** Copying the balance or amount means leaving OpenJot, copying, returning, then Paste (1 app switch, unverified copy taps). `NP:42-44` swallows clipboard errors silently, so a restricted clipboard looks like a dead button.
-- **Row 29, no repeat or copy.** Recurring is set only at creation, so a daily coffee costs rows 1-3 again each time.
+- **Row 29, a repeat is three taps, and a batch still needs the amount and category each time.** Recurring is still set only at creation. Duplicate copies a coffee in three taps (row 29), and Save and add another keeps the date and wallet for the next record in a batch (row 29a).
 
 ## Ideas to cut taps
 
 1. **Pre-select the category from the payee as you type** (row 2, 6). `classify_local` (`categorizer.rs:444`) already gives a guess on save. Show it on the category bar. Saves 2 taps when the rule matches.
-2. **"Save and add another" that keeps the sheet, the date and the wallet** (rows 1, 12). For an end-of-day batch of 5 expenses, this saves the 5 FAB taps and the wallet and date re-picks (about 5 taps, more with a wallet change each time).
-3. **Accept a pasted or copied amount on open** (row 10). The pad is open for new records (`RS:112`), so read `clampPastedAmount` on focus and show "Paste 350.00" as a chip. Saves 1 tap and the bank-app return needs no extra Paste tap.
-4. **Remember the transfer pair** (row 14). A "same as last transfer" chip (cash to KBank) saves 4 taps for a monthly move.
-5. **Remember the investment pay-from wallet and the last holding** (rows 15-16). Default pay-from to the wallet of the last buy. Saves 2 taps for regular investors.
-6. **A "Yesterday" chip next to the date** (row 5). Saves the native dialog (about 3 taps) for late entries.
-7. **Keep the pad open when a wallet or category is chosen** (rows 2-3, 14). Do not hide it on `onOpen` for bars that do not need the pad, or re-show it on close. Saves 1 tap per correction.
-8. **Make a guess a single tap** (row 38). Accept on the dashed guess itself, with "Not this" as a swipe. Saves 1 tap per guessed row: 30 guesses a month is 30 taps.
-9. **Bulk "mark reviewed" and bulk category** (rows 35-37). Multi-select unreviewed slips on Home, then one "Confirm all" sets `is_reviewed = 1` and applies guesses. Saves about 2 taps per slip after a scan, so 20 slips saves about 40 taps. Confirm with the owner: this changes what "reviewed" means.
-10. **Clear the triangle when a guess is accepted** (row 37-38). `set_record_category` leaves `is_reviewed` alone on purpose (`db.rs:1157`). If the owner agrees a confirmed category is a review, that saves 1 tap per guessed slip.
-11. **Scan-start: default to the newest scanned month** (rows 31, 33). Skip the sheet and scan from the last scanned month, with the three options one tap away in a menu. Saves 1 tap on new months.
-12. **Import several slips from the gallery in one picker** (row 36). Use `ACTION_GET_CONTENT` with `EXTRA_ALLOW_MULTIPLE` in `MA:584-612`. Saves about 1 chevron cycle per extra slip.
-13. **Re-read offer: "Update all" on the card** (row 41). Today it is "Review" then "Update N" (2 taps). A single "Update all" with undo saves 1 tap.
-14. **Duplicate a record** (row 29). Add a "copy" on the row's sheet that keeps amount, category, wallet and payee, dated today. A daily coffee goes from 4-5 taps to 2.
-15. **Owed back: default to the last person** (row 24). `suggestPersonFor` already does this (`RS:515-539`); show it as selected and leave the switch at one tap. Saves 1 tap when the suggestion is right.
-16. **Swipe-delete with the undo as the only step** (rows 20-21). The delete button could be the Undo toast itself, saving the reveal tap when the user is sure.
+2. **Accept a pasted or copied amount on open** (row 10). The pad is open for new records (`RS:112`), so read `clampPastedAmount` on focus and show "Paste 350.00" as a chip. Saves 1 tap and the bank-app return needs no extra Paste tap.
+3. **Remember the transfer pair** (row 14). A "same as last transfer" chip (cash to KBank) saves 4 taps for a monthly move.
+4. **Remember the investment pay-from wallet and the last holding** (rows 15-16). Default pay-from to the wallet of the last buy. Saves 2 taps for regular investors.
+5. **A "Yesterday" chip next to the date** (row 5). Saves the native dialog (about 3 taps) for late entries.
+6. **Keep the pad open when a wallet or category is chosen** (rows 2-3, 14). Do not hide it on `onOpen` for bars that do not need the pad, or re-show it on close. Saves 1 tap per correction.
+7. **Make a guess a single tap** (row 38). Accept on the dashed guess itself, with "Not this" as a swipe. Saves 1 tap per guessed row: 30 guesses a month is 30 taps.
+8. **Bulk "mark reviewed" and bulk category** (rows 35-37). Multi-select unreviewed slips on Home, then one "Confirm all" sets `is_reviewed = 1` and applies guesses. Saves about 2 taps per slip after a scan, so 20 slips saves about 40 taps. Confirm with the owner: this changes what "reviewed" means.
+9. **Clear the triangle when a guess is accepted** (row 37-38). `set_record_category` leaves `is_reviewed` alone on purpose (`db.rs:1157`). If the owner agrees a confirmed category is a review, that saves 1 tap per guessed slip.
+10. **Scan-start: default to the newest scanned month** (rows 31, 33). Skip the sheet and scan from the last scanned month, with the three options one tap away in a menu. Saves 1 tap on new months.
+11. **Import several slips from the gallery in one picker** (row 36). Use `ACTION_GET_CONTENT` with `EXTRA_ALLOW_MULTIPLE` in `MA:584-612`. Saves about 1 chevron cycle per extra slip.
+12. **Re-read offer: "Update all" on the card** (row 41). Today it is "Review" then "Update N" (2 taps). A single "Update all" with undo saves 1 tap.
+13. **Owed back: default to the last person** (row 24). `suggestPersonFor` already does this (`RS:515-539`); show it as selected and leave the switch at one tap. Saves 1 tap when the suggestion is right.
+14. **Swipe-delete with the undo as the only step** (rows 20-21). The delete button could be the Undo toast itself, saving the reveal tap when the user is sure.

@@ -2801,7 +2801,11 @@
     searchResults = await api.searchRecords(q);
   }
 
-  async function handleSaveRecord(input: RecordInput, buy: BuyHoldingInput | null = null) {
+  async function handleSaveRecord(
+    input: RecordInput,
+    buy: BuyHoldingInput | null = null,
+    stayOpen = false,
+  ) {
     const beforeDetails: JotDetails | null = editingRecord
       ? {
           kind: editingRecord.kind,
@@ -2841,15 +2845,18 @@
     }
     if (!input.id) noteJotted();
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
-    showRecordSheet = false;
-    recordLightboxOpen = false;
-    editingRecord = null;
-    recordPreset = null;
-    recordStartOwed = false;
-    recordStartOwe = false;
+    if (!stayOpen) {
+      showRecordSheet = false;
+      recordLightboxOpen = false;
+      editingRecord = null;
+      recordPreset = null;
+      recordStartOwed = false;
+      recordStartOwe = false;
+    }
     // The reminder prompt waits until the record sheet is gone, and only the first time.
     if (
       askReminder &&
+      !stayOpen &&
       !showOnboarding &&
       !showLaunchIntro &&
       homeWalkStart === null &&
@@ -2908,6 +2915,24 @@
     recordStartOwed = startOwed;
     recordStartOwe = startOwe;
     showFabMenu = false;
+    showRecordSheet = true;
+  }
+
+  /** Duplicate: the sheet closes, and a new record opens with this one's values, unsaved until Save (#1340). */
+  async function duplicateRecord(record: RecordItem) {
+    showRecordSheet = false;
+    editingRecord = null;
+    recordLightboxOpen = false;
+    recordStartOwed = false;
+    recordStartOwe = false;
+    await tick();
+    recordPreset = {
+      kind: record.toHoldingId ? "invest" : record.kind,
+      accountId: record.accountId,
+      pocketId: record.pocketId,
+      holdingId: record.toHoldingId ?? null,
+      copyOf: record,
+    };
     showRecordSheet = true;
   }
 
@@ -4552,11 +4577,13 @@
       initialAccountId={sheetStart.accountId}
       initialPocketId={sheetStart.pocketId}
       initialHoldingId={recordPreset?.holdingId ?? null}
+      copyOf={recordPreset?.copyOf ?? null}
       startOwed={recordStartOwed}
       startOwe={recordStartOwe}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
+      onDuplicate={duplicateRecord}
       onClose={() => {
         showRecordSheet = false;
         recordLightboxOpen = false;

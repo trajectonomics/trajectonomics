@@ -24,6 +24,8 @@ export interface RecordSheetPreset {
   pocketId: string | null;
   /** The holding the Invest tab opens with (the holding's Record a buy button). */
   holdingId?: string | null;
+  /** A duplicate: the sheet starts from this record's amount, category, payee, note and slots (#1340). */
+  copyOf?: RecordItem;
 }
 
 export type RecordSource =

@@ -47,6 +47,7 @@
     categories,
     tags,
     editing = null,
+    copyOf = null,
     initialKind = null,
     initialAccountId = "cash",
     initialPocketId = null,
@@ -56,6 +57,7 @@
     showLightbox = $bindable(false),
     onSave,
     onDelete,
+    onDuplicate,
     onClose,
   }: {
     lang: "en" | "th";
@@ -63,6 +65,8 @@
     categories: Category[];
     tags: Tag[];
     editing: RecordItem | null;
+    /** A new record that starts from another record's values (Duplicate, #1340). */
+    copyOf?: RecordItem | null;
     initialKind?: RecordSheetKind | null;
     initialAccountId?: string | null;
     initialPocketId?: string | null;
@@ -73,12 +77,16 @@
     /** Open with the "I need to pay this back" section already on (ADR 0015). */
     startOwe?: boolean;
     showLightbox?: boolean;
-    onSave: (input: RecordInput, buy?: BuyHoldingInput | null) => Promise<void>;
+    /** `stayOpen` is Save and add another: the sheet keeps its place for the next record. */
+    onSave: (input: RecordInput, buy?: BuyHoldingInput | null, stayOpen?: boolean) => Promise<void>;
     onDelete?: (id: string) => Promise<void>;
+    onDuplicate?: (record: RecordItem) => void;
     onClose: () => void;
   } = $props();
 
   const initial = untrack(() => editing);
+  // What a field starts from: the record being edited, or the one being duplicated.
+  const seed = untrack(() => initial ?? copyOf);
   // Invest is a tab, not a record kind: it saves a transfer into a holding (ADR 0017).
   const initialTab = untrack((): RecordSheetKind => {
     if (initial?.toHoldingId) return "invest";
@@ -87,31 +95,31 @@
   let tab = $state<RecordSheetKind>(initialTab);
   const kind = $derived<RecordKind>(tab === "invest" ? "transfer" : tab);
   let expr = $state<string>(
-    initial ? (initial.amountSatang / 100).toString() : "0"
+    seed ? (seed.amountSatang / 100).toString() : "0"
   );
   let localDate = $state<string>(initial?.localDate ?? todayYmd());
   // A new record is now unless the person picks a time; an edit keeps the time it was saved
   // with (an old record with none shows "--:--" and saves none unless one is picked).
   let localTime = $state<string>(initial ? (initial.localTime ?? "") : nowLocalTime());
-  let categoryId = $state<string | null>(initial?.categoryId ?? null);
+  let categoryId = $state<string | null>(seed?.categoryId ?? null);
   let accountId = $state<string | null>(
     initial ? initial.accountId : untrack(() => initialAccountId)
   );
   let pocketId = $state<string | null>(
     initial ? initial.pocketId : (untrack(() => initialPocketId) ?? null)
   );
-  let toAccountId = $state<string | null>(initial?.toAccountId ?? null);
-  let toPocketId = $state<string | null>(initial?.toPocketId ?? null);
+  let toAccountId = $state<string | null>(seed?.toAccountId ?? null);
+  let toPocketId = $state<string | null>(seed?.toPocketId ?? null);
   const initialHolding = untrack(() => initial?.toHoldingId ?? initialHoldingId ?? null);
   let holdingChoice = $state<HoldingPick | null>(
     initialHolding === null ? null : { holdingId: initialHolding }
   );
-  let unitsText = $state<string>(initial?.units ?? "");
+  let unitsText = $state<string>(seed?.units ?? "");
   let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
   /** Set by hand on a spending record: wholly outside the budget (ADR 0019). */
   let outOfBudget = $state<boolean>(initial?.outOfBudget ?? false);
-  let payeeRaw = $state<string>(initial?.payeeRaw ?? "");
-  let note = $state<string>(initial?.note ?? "");
+  let payeeRaw = $state<string>(seed?.payeeRaw ?? "");
+  let note = $state<string>(seed?.note ?? "");
   let selectedTags = $state<string[]>(initial?.tagIds ? [...initial.tagIds] : []);
   let recurringFreq = $state<string>("none");
   let showNumpad = $state<boolean>(!initial);
@@ -314,7 +322,7 @@
 
   // Taken before any edit, so a new record that is still blank leaves without a prompt.
   // Below every field the snapshot reads, so none is read before it is declared.
-  const startKey = untrack(() => formSnapshot());
+  let startKey = untrack(() => formSnapshot());
   const dirty = $derived(formSnapshot() !== startKey);
 
   $effect(() => {
@@ -398,6 +406,7 @@
       chosenHolding === null,
   );
   const investReady = $derived(holdingReady && unitsReady);
+  const canSave = $derived(satangValue > 0 && !saving && !sameSlot && (tab !== "invest" || investReady));
 
   // ---- Debts and paybacks (ADR 0013) ----
 
@@ -768,7 +777,33 @@
     return messageFor(cause, lang);
   }
 
-  async function submit() {
+  /** Save and add another: the sheet stays a new record of the same kind, date and wallet (#1340). */
+  function resetForAnother() {
+    expr = "0";
+    unitsText = "";
+    categoryId = null;
+    showCatPicker = false;
+    payeeRaw = "";
+    note = "";
+    localTime = nowLocalTime();
+    countsAsIncome = true;
+    outOfBudget = false;
+    owedOn = false;
+    owedTouched = false;
+    debtRows = [];
+    keepOwedNotice = false;
+    newPersonRow = null;
+    newPersonName = "";
+    movedDirection = false;
+    paybackPersonId = null;
+    paybackTouched = false;
+    countsBeforeLink = true;
+    formError = null;
+    showNumpad = true;
+    startKey = formSnapshot();
+  }
+
+  async function submit(stayOpen = false) {
     if (saving || satangValue <= 0 || sameSlot) return;
     if (tab === "invest" && !investReady) return;
     // A transfer, a buy included, carries no debts and pays nothing back.
@@ -822,13 +857,14 @@
             ? { holdingId: holdingChoice.holdingId, record: input }
             : { newHolding: holdingChoice.newHolding, record: input }
           : null;
-      await onSave(input, buy);
+      await onSave(input, buy, stayOpen);
       if (built.debts !== undefined && built.debts.length > 0) {
         track("debt_marked", { kind: built.debts[0].kind, people: built.debts.length });
       }
       if (paybackTouched && paybackPersonId !== null) {
         track("debt_paid_back", { via: "record", partial: false });
       }
+      if (stayOpen) resetForAnother();
     } catch (caught) {
       formError = tab === "invest" ? buyErrorMessage(caught) : messageFor(caught, lang);
     } finally {
@@ -1688,14 +1724,39 @@
         )}
       </p>
     {/if}
-    <button
-      type="button"
-      onclick={submit}
-      disabled={satangValue <= 0 || saving || sameSlot || (tab === "invest" && !investReady)}
-      class="w-full py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
-    >
-      {saving ? t(lang, "loading") : t(lang, "save")}
-    </button>
+    <div class="flex gap-2">
+      {#if editing && onDuplicate}
+        <button
+          type="button"
+          data-record-duplicate
+          onclick={() => {
+            if (editing && onDuplicate) onDuplicate(editing);
+          }}
+          class="flex-1 py-3.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] font-bold text-base active:opacity-75"
+        >
+          {t(lang, "duplicate")}
+        </button>
+      {:else if !editing}
+        <button
+          type="button"
+          data-record-save-another
+          onclick={() => submit(true)}
+          disabled={!canSave}
+          class="flex-1 py-3.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] font-bold text-base disabled:opacity-40 active:opacity-75"
+        >
+          {t(lang, "saveAndAddAnother")}
+        </button>
+      {/if}
+      <button
+        type="button"
+        data-record-save
+        onclick={() => submit()}
+        disabled={!canSave}
+        class="flex-1 py-3.5 rounded-full bg-[var(--brand)] text-[var(--brand-contrast)] font-bold text-base shadow-lg disabled:opacity-40 active:bg-[var(--brand-deep)]"
+      >
+        {saving ? t(lang, "loading") : t(lang, "save")}
+      </button>
+    </div>
   </div>
 
   {#if showNumpad}
