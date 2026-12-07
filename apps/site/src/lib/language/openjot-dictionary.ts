@@ -42,8 +42,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly featuresHeading: string
 	/** Six feature titles, in order; each is plain text, not a heading (ADR 0012). */
 	readonly featureTitles: readonly string[]
-	/** Six feature sentences, one per title and in the same order. */
-	readonly featureCopies: readonly string[]
 	/** The line before the banking apps' names. */
 	readonly supportedAppsLabel: string
 	/** The banking apps whose slips the app reads. */
@@ -69,7 +67,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	/** The quiet link under the questions: the OpenJot vs MeowJot comparison post. */
 	readonly faqComparisonLink: string
 	readonly closingHeading: string
-	readonly closingLede: string
 }
 
 /** The OpenJot page's build path and words for one Language. */

@@ -38,6 +38,8 @@ test("the Demo loads on click, takes a new record, and a scan imports slips", as
 	page.on("request", (request) => requests.push(request.url()))
 
 	await openPage(page, ENGLISH_OPENJOT)
+	// At 1280 × 720 the first-visit cookie card covers the Demo keypad's centre, so the card moves out of the way.
+	await page.addStyleTag({ content: ".consent { position: static; }" })
 	const start = page.locator("[data-phone-start]")
 	await expect(start).toBeVisible()
 	await expect(start).toHaveAttribute("href", "/openjot/demo/?lang=en")

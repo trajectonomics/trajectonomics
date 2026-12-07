@@ -100,3 +100,10 @@ copy column and under it. There is no separate testers section and no button in 
 
 The browser checks judge this contract in `e2e/openjot-hero-fit.e2e.ts`, and the copy's contrast over
 the ground in `e2e/hero-ground.e2e.ts`.
+
+## Amendment (2026-12-08): less text, a smaller desktop phone
+
+On 2026-12-08 the desktop phone became `clamp(15rem, calc((100svh - 14rem) * 390 / 844), 18rem)`, and the
+three steps row, the sign-up lede, the feature card copy and the closing lede were cut because the page
+carried too much text (owner, 2026-12-08).
+The hero's grid stays 72 rem wide, so its headline still lines up with the sections below. From 64 rem the Demo draws the app at a real phone's 390 px width and scales it down to the frame, so the smaller frame does not squeeze the app's layout. Below 64 rem the phone keeps `min(80vw, 20rem)` and the app runs 1:1, because the 2026-12-06 amendment's "readable first" still holds on phones; the home's hero keeps its own scale.
