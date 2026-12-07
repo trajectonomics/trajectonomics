@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import HoldingAvatar from "./HoldingAvatar.svelte";
@@ -52,6 +53,8 @@
     backHandler = undefined,
     onAddRecord,
     onAccountsChanged = undefined,
+    reopenSession = false,
+    onSessionReopened = undefined,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -62,6 +65,9 @@
     onAddRecord: (preset: RecordSheetPreset) => void;
     /** A holding enabled or hid an investment app, so the page's account lists reload. */
     onAccountsChanged?: () => void;
+    /** The page asks for the stored session to open, as Continue does, once the wallets load. */
+    reopenSession?: boolean;
+    onSessionReopened?: () => void;
   } = $props();
 
   let payload = $state<WalletsPayload | null>(null);
@@ -201,6 +207,14 @@
   $effect(() => {
     void refreshToken;
     void load();
+  });
+
+  $effect(() => {
+    if (!reopenSession || payload === null) return;
+    untrack(() => {
+      openSession();
+      onSessionReopened?.();
+    });
   });
 
   // Removing a wallet's last holding can take the wallet off the list; close its sheet with

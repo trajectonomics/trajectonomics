@@ -144,6 +144,7 @@
   import { dayLabel } from "$lib/dayLabel";
   import { transferCountLabel } from "$lib/transferCount";
   import { defaultRecordSlot } from "$lib/defaultWallet";
+  import { loadSession, shouldReopen } from "$lib/balanceSession";
   import {
     holdingPayFrom,
     lastRecordSlot,
@@ -1878,6 +1879,22 @@
     openGuide("widget", "auto");
   });
 
+  // An unfinished balance session from a moment ago reopens on the Wallet tab, as Continue
+  // would open it, once the launch shot, the tour and every sheet are out of the way. It is
+  // checked once per page load; a widget tap keeps Home and skips the check.
+  let sessionReopenChecked = false;
+  let walletReopen = $state(false);
+  $effect(() => {
+    if (sessionReopenChecked) return;
+    if (showLaunchIntro || homeWalkStart !== null || launchContentAnimates || anyModalOpen) return;
+    if (!firstRunCheckDone || !onboardingDone || whatsNewLaunch === null || pendingWidgetAction !== null) return;
+    sessionReopenChecked = true;
+    const now = new Date();
+    if (!shouldReopen(loadSession(now), now)) return;
+    activeTab = "wallet";
+    walletReopen = true;
+  });
+
   // A widget button opened the app: "+ Jot" opens a new record, "Scan" scans slips. It waits
   // until the app is open (after the lock, if it is on) and the welcome tour is closed.
   let pendingWidgetAction = $state<WidgetAction | null>(null);
@@ -1913,6 +1930,7 @@
     if (lockState !== "open" || showOnboarding || showWhatsNew || !pendingWidgetAction) return;
     const action = pendingWidgetAction;
     pendingWidgetAction = null;
+    sessionReopenChecked = true;
     untrack(() => {
       activeTab = "home";
       if (action === "add") {
@@ -4142,6 +4160,8 @@
       onAccountsChanged={async () => {
         accounts = await api.getAccounts();
       }}
+      reopenSession={walletReopen}
+      onSessionReopened={() => (walletReopen = false)}
     />
   {:else if activeTab === "debts"}
     <DebtsView

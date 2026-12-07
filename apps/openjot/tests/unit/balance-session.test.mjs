@@ -20,6 +20,7 @@ import {
   saveSession,
   sessionItems,
   sessionSummary,
+  shouldReopen,
   slotKey,
   startSession,
   startValue,
@@ -424,6 +425,21 @@ test("loadSession drops another day's session, a finished one, a malformed one a
   clearSession(storage);
   assert.equal(storage.getItem(BALANCE_SESSION_KEY), null);
   assert.equal(loadSession(NOW, null), null);
+});
+
+test("shouldReopen is true within 30 minutes of the last action, false after, false for a finished or yesterday's session", () => {
+  const session = sessionOf([A, B]);
+  const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60 * 1000);
+  assert.equal(shouldReopen(session, NOW), true);
+  assert.equal(shouldReopen(session, new Date(NOW.getTime() + 29 * 60 * 1000)), true);
+  assert.equal(shouldReopen(session, new Date(NOW.getTime() + 30 * 60 * 1000)), true);
+  assert.equal(shouldReopen(session, new Date(NOW.getTime() + 30 * 60 * 1000 + 1)), false);
+  assert.equal(shouldReopen({ ...session, touchedAt: minutesAgo(30).toISOString() }, NOW), true);
+  assert.equal(shouldReopen({ ...session, touchedAt: minutesAgo(31).toISOString() }, NOW), false);
+  assert.equal(shouldReopen({ ...session, touchedAt: "not a date" }, NOW), false);
+  assert.equal(shouldReopen({ ...session, cursor: session.keys.length }, NOW), false);
+  assert.equal(shouldReopen({ ...session, localDate: "2000-01-01" }, NOW), false);
+  assert.equal(shouldReopen(null, NOW), false);
 });
 
 test("the reducer never mutates its input", () => {
