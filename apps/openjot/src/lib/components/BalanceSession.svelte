@@ -47,6 +47,8 @@
   let session = $state<BalanceSession>(untrack(() => initial));
   const padBack: { current: (() => boolean) | null } = { current: null };
   let holdingSheetId = $state<string | null>(null);
+  /** Units changed?'s remove confirm, so Back closes it before the sheet (as WalletView does). */
+  let holdingConfirmOpen = $state(false);
   // True while the reload after the last step runs, so the summary never flashes before
   // endsQuietly is known.
   let settling = $state<boolean>(false);
@@ -97,6 +99,10 @@
     backHandler.current = () => {
       // The open pad, then the remove confirm, then Units changed?, then the session quits.
       if (padBack.current?.()) return true;
+      if (holdingSheetId !== null && holdingConfirmOpen) {
+        holdingConfirmOpen = false;
+        return true;
+      }
       if (holdingSheetId !== null) {
         holdingSheetId = null;
         return true;
@@ -257,8 +263,13 @@
         {lang}
         account={holdingFor.wallet.account}
         holding={holdingFor.holding}
-        onClose={() => (holdingSheetId = null)}
+        bind:confirmOpen={holdingConfirmOpen}
+        onClose={() => {
+          holdingConfirmOpen = false;
+          holdingSheetId = null;
+        }}
         onSaved={() => {
+          holdingConfirmOpen = false;
           holdingSheetId = null;
           void move({ type: "saved", outcome: "updated", adjustmentId: null, at: new Date().toISOString() });
         }}

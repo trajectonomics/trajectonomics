@@ -979,7 +979,8 @@
       class="mx-4 mb-2 flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left text-sm font-bold text-[var(--text-primary)] shadow-xs"
     >
       <span class="truncate">
-        {diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)} · {explainLabel}{explainSatang !== 0 &&
+        <!-- A card reads as the change in what it owes, as the difference line above does (ADR 0020). -->
+        {#if isCard}{diff < 0 ? "↑" : "↓"} {t(lang, "owed")} {diff < 0 ? "+" : "-"}{formatBaht(Math.abs(diff), true)}{:else}{diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)}{/if} · {explainLabel}{explainSatang !== 0 &&
         effectiveOption !== "transfer" &&
         shownCategoryName !== null
           ? ` · ${shownCategoryName}`
