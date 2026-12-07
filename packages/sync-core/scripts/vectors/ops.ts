@@ -4,6 +4,7 @@ import { expandInputs } from "./expand"
 import type { Handler, Inputs, VectorCase } from "./helpers"
 import { LOG_DEFS } from "./log-defs"
 import { BUNDLE_OPS } from "./ops-bundle"
+import { CHANGE_OPS } from "./ops-change"
 import { ENVELOPE_OPS } from "./ops-envelope"
 import { HOLD_OPS } from "./ops-hold"
 import { KEY_OPS } from "./ops-keys"
@@ -18,6 +19,7 @@ const OPS: Record<string, Handler> = {
 	...WRAP_OPS,
 	...BUNDLE_OPS,
 	...RECORD_OPS,
+	...CHANGE_OPS,
 	...ENVELOPE_OPS,
 	...MERGE_OPS,
 	...HOLD_OPS,

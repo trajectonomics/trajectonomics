@@ -18,7 +18,7 @@ export {
 	u32be,
 	utf8,
 } from "./bytes"
-export { changeMessage, signChange, verifyChange } from "./change"
+export { changeMessage, LOG_HEAD_BYTES, signChange, verifyChange } from "./change"
 export { ed25519PublicKey, sign, verify, x25519PublicKey } from "./ed25519"
 export { envelopeInfo, keyCommit, openEnvelope, sealEnvelope } from "./envelope"
 export { SyncError, type SyncErrorCode } from "./errors"

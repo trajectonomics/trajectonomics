@@ -67,6 +67,7 @@ describe("a removed member's change", () => {
 			logHead: fromHex(heads[6] ?? ""),
 			blindId: blind,
 			ciphertext,
+			cause: undefined,
 		})
 		const old = fromHex(publicKeysOf("cam").ed25519)
 		const verified = verifyChange({
@@ -78,6 +79,7 @@ describe("a removed member's change", () => {
 			logHead: fromHex(heads[6] ?? ""),
 			blindId: blind,
 			ciphertext,
+			cause: undefined,
 		})
 		expect(verified).toBe(true)
 		expect(currentKeyOf(stateAt(8), "acc-cam")).toBeUndefined()

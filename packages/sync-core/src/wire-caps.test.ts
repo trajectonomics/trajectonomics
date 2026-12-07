@@ -12,12 +12,14 @@ import {
 const blind = toBase64url(Uint8Array.from({ length: 16 }, (_, i) => i))
 const signature = toBase64url(Uint8Array.from({ length: 64 }, (_, i) => i))
 const ciphertext = toBase64url(Uint8Array.from({ length: 41 }, (_, i) => i))
-const change = { blind_id: blind, base_seq: 0, epoch: 1, ciphertext, signature }
+const logHead = toBase64url(Uint8Array.from({ length: 32 }, (_, i) => i))
+const change = { blind_id: blind, base_seq: 0, epoch: 1, log_head: logHead, ciphertext, signature }
 const pulled = {
 	seq: 1,
 	blind_id: blind,
 	epoch: 1,
 	author: "acc-ana",
+	log_head: logHead,
 	ciphertext,
 	signature,
 }

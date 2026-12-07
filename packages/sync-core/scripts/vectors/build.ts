@@ -5,6 +5,7 @@ import { negativeFile } from "./cases-negative"
 import { recoveryCases } from "./cases-recovery"
 import { signatureFiles } from "./cases-signatures"
 import { causeFile } from "./cause-file"
+import { changeFile } from "./change-file"
 import { currenciesFile } from "./currencies-file"
 import { linedJson } from "./format"
 import { holdFile } from "./hold-file"
@@ -50,6 +51,7 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"validity.json": await validityFile(),
 		"cause.json": await causeFile(),
 		"wire.json": await wireFile(),
+		"change.json": await changeFile(),
 	}
 }
 

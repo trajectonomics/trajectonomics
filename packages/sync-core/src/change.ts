@@ -4,11 +4,15 @@ import { LABELS } from "./labels"
 import { BLIND_ID_BYTES, SPACE_ID_BYTES } from "./record"
 import { sha256 } from "./suite"
 
-const LOG_HEAD_BYTES = 32
+/** The length of a log head: the SHA-256 of a membership log entry. */
+export const LOG_HEAD_BYTES = 32
 
 /**
  * The bytes a change signature covers: change label ‖ space id ‖ u16-prefixed author ‖ epoch ‖ log
- * head ‖ blind id ‖ SHA-256(ciphertext) (ADR 0003, decisions 3 and 4).
+ * head ‖ blind id ‖ SHA-256(ciphertext) ‖ cause (ADR 0003, decisions 3 and 4). A cause is one tag
+ * byte: `0x00` for no cause, `0x01` then `u32be(n)` for a log entry number `n`, `0x02` for
+ * `"restore"`. A number outside 0..0xFFFFFFFF throws `invalid-input`. `cause` is a required key,
+ * so a verifier must say which cause it checks and can't skip one by leaving it out.
  */
 export function changeMessage(input: {
 	readonly spaceId: Uint8Array
@@ -17,6 +21,7 @@ export function changeMessage(input: {
 	readonly logHead: Uint8Array
 	readonly blindId: Uint8Array
 	readonly ciphertext: Uint8Array
+	readonly cause: number | "restore" | undefined
 }): Uint8Array {
 	expectLength("space id", input.spaceId, SPACE_ID_BYTES)
 	expectLength("log head", input.logHead, LOG_HEAD_BYTES)
@@ -29,7 +34,14 @@ export function changeMessage(input: {
 		input.logHead,
 		input.blindId,
 		sha256(input.ciphertext),
+		causeBytes(input.cause),
 	)
+}
+
+function causeBytes(cause: number | "restore" | undefined): Uint8Array {
+	if (cause === undefined) return Uint8Array.of(0x00)
+	if (cause === "restore") return Uint8Array.of(0x02)
+	return concat(Uint8Array.of(0x01), u32be(cause))
 }
 
 /** Signs a change with the author's Ed25519 identity seed. */
@@ -41,6 +53,7 @@ export function signChange(input: {
 	readonly logHead: Uint8Array
 	readonly blindId: Uint8Array
 	readonly ciphertext: Uint8Array
+	readonly cause: number | "restore" | undefined
 }): Uint8Array {
 	return sign({ seed: input.ed25519Seed, message: changeMessage(input) })
 }
@@ -55,6 +68,7 @@ export function verifyChange(input: {
 	readonly logHead: Uint8Array
 	readonly blindId: Uint8Array
 	readonly ciphertext: Uint8Array
+	readonly cause: number | "restore" | undefined
 }): boolean {
 	return verify({
 		publicKey: input.publicKey,

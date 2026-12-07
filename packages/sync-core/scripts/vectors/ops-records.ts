@@ -49,6 +49,7 @@ export const RECORD_OPS: Record<string, Handler> = {
 			logHead,
 			blindId: record.blindId,
 			ciphertext: record.ciphertext,
+			cause: undefined,
 		}
 		const signature = signChange({ ed25519Seed: seed, ...change })
 		const publicKey = ed25519PublicKey(seed)

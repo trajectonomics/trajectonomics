@@ -107,7 +107,9 @@ never pass through the platform (auth ADR 0001).
      epoch and slot, so the relay can't move a change to another record or another space.
    - The stored ciphertext is `suite ‖ nonce ‖ AEAD output`.
    - The signature is Ed25519 by the author's identity key, over
-     `change label ‖ space_id ‖ author ‖ epoch ‖ log_head ‖ blind_id ‖ SHA-256(ciphertext)`.
+     `change label ‖ space_id ‖ author ‖ epoch ‖ log_head ‖ blind_id ‖ SHA-256(ciphertext) ‖ cause`.
+     `cause` is one tag byte: `0x00` for no cause, `0x01` then `u32be(n)` for a log entry number
+     `n`, and `0x02` for `restore`. Changing or adding a cause breaks the signature.
      `log_head` is the hash of the newest membership entry the author's device had applied. A
      device that doesn't know that entry has been shown a different log, and warns (ADR 0004).
    - The blind id is `HMAC-SHA256(index key, type ‖ 0x00 ‖ id)`, first 16 bytes. The index key

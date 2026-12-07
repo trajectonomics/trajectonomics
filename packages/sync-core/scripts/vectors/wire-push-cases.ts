@@ -2,6 +2,7 @@ import { toBase64url } from "../../src/index"
 import type { Inputs, VectorCase } from "./helpers"
 import { fixed } from "./helpers"
 import { BLIND, change, nonCanonical, pushVectors } from "./wire-push-helpers"
+import { pushLogCases } from "./wire-push-log-cases"
 
 /** Push cases for each field: its type, its length, its epoch and the causes it may name. */
 export async function pushCases(): Promise<VectorCase[]> {
@@ -82,5 +83,5 @@ export async function pushCases(): Promise<VectorCase[]> {
 			"changes must be an array: bad-field at changes.",
 		],
 	]
-	return pushVectors(named)
+	return pushVectors([...named, ...pushLogCases])
 }
