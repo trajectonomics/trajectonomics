@@ -563,3 +563,44 @@ test("deleting a split takes each part off its own category", () => {
     [["cat_food", 5000, 1]]
   );
 });
+
+test("deleting an outside-budget split with the tick on takes each part's outside part too", () => {
+  const split = spendingRecord({
+    id: "split",
+    amountSatang: 64000,
+    categoryId: "cat_entertainment",
+    outOfBudget: true,
+    nonBudgetSatang: 64000,
+    legs: [{ kind: "category", categoryId: "cat_food", label: null, amountSatang: 21300 }],
+  });
+  const row = (categoryId, amountSatang, nonBudgetSatang, count) => ({
+    categoryId,
+    nameEn: categoryId,
+    nameTh: "",
+    icon: "",
+    color: "",
+    amountSatang,
+    nonBudgetSatang,
+    count,
+    percentage: 0,
+  });
+  const summary = {
+    incomeSatang: 0,
+    spendingSatang: 69000,
+    transferSatang: 0,
+    remainingSatang: -69000,
+    // As Rust counts it with the tick on (ADR 0022 decision 6): each part is outside the budget.
+    byCategory: [row("cat_entertainment", 42700, 42700, 1), row("cat_food", 26300, 21300, 2)],
+    byTag: [],
+  };
+
+  const out = omitFromSummary(summary, split, "spending", true);
+  assert.equal(out.spendingSatang, 5000);
+  assert.deepEqual(
+    out.byCategory.map((r) => [r.categoryId, r.amountSatang, r.nonBudgetSatang, r.count]),
+    [["cat_food", 5000, 0, 1]]
+  );
+  // With the tick off the record was never counted, so nothing moves.
+  const off = { ...summary, spendingSatang: 5000, byCategory: [row("cat_food", 5000, 0, 1)] };
+  assert.deepEqual(omitFromSummary(off, split, "spending", false).byCategory, off.byCategory.map((r) => ({ ...r, percentage: 100 })));
+});

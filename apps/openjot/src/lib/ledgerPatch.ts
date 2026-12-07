@@ -90,9 +90,11 @@ export function omitFromSummary(
     categoryDeltas.set(id, entry);
   };
   // A split leaves each part with its own category (ADR 0022 decision 6); its record total
-  // still goes to the tags and the outside-budget switch as a whole.
+  // still goes to the tags and the outside-budget switch as a whole. A split carries no debts,
+  // so it is either all inside the budget or all outside it, and each part follows.
   const addParts = () => {
-    for (const part of splitParts(record)) addCategory(part.categoryId, part.satang);
+    const outside = record.amountSatang - budgetAmount > 0;
+    for (const part of splitParts(record)) addCategory(part.categoryId, part.satang, outside ? part.satang : 0);
   };
   if (sameKind) {
     if (record.kind === "spending") {
