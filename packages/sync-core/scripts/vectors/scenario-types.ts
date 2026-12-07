@@ -1,6 +1,6 @@
 import type { Clock } from "../../src/clock"
 import type { DeletionNotice } from "../../src/deletion"
-import type { JsonValue, LogEntry, SignedKeyBundle } from "../../src/index"
+import type { JsonValue, LogEntry } from "../../src/index"
 import type { RecordState } from "../../src/merge"
 
 /** What the device says about one step: a list of verdicts, in seq order where a pull has them. */
@@ -13,6 +13,8 @@ export type Verdict = {
 export type EndState = {
 	readonly records: readonly RecordState[]
 	readonly held: readonly number[]
+	readonly quarantined: readonly number[]
+	readonly pending: readonly number[]
 	readonly highestSeq: number
 	readonly log: { readonly n: number; readonly head: string }
 	readonly epochs: readonly number[]
@@ -55,10 +57,10 @@ export type Step =
 				readonly more: boolean
 			}
 	  }
-	| { readonly relay: "log"; readonly entries: readonly LogEntry[] }
+	| { readonly relay: "log"; readonly entries: unknown }
 	| { readonly relay: "deletion"; readonly notice: DeletionNotice }
-	| { readonly relay: "envelope"; readonly epoch: number; readonly envelope: string }
-	| { readonly relay: "bundle"; readonly bundle: SignedKeyBundle }
+	| { readonly relay: "envelope"; readonly epoch: number; readonly envelope: unknown }
+	| { readonly relay: "bundle"; readonly bundle: unknown }
 	| { readonly relay: "unavailable" | "space-deleted" }
 	| {
 			readonly client: "edit"

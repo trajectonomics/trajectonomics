@@ -226,6 +226,8 @@
         5,
         6
       ],
+      "quarantined": [],
+      "pending": [],
       "highestSeq": 7,
       "log": {
         "n": 1,

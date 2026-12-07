@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-/** A row of ADR 0007's attacker table, which the table indents by three spaces. */
-const THREAT_ROW = /^\s*\| (T\d+) \|/
+/** A row of ADR 0007's attacker table: its first cell is the threat id, with optional spaces and bold. */
+const THREAT_ROW = /^\s*\|\s*(?:\*\*)?\s*(T\d+)\s*(?:\*\*)?\s*\|/
 
 export const THREAT_ADR = "docs/adr/0007-sync-threat-model.md"
 export const SCENARIO_DIRECTORY = "packages/sync-core/vectors/scenarios"

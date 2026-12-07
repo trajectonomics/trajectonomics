@@ -1,13 +1,13 @@
 import { tick } from "../../src/clock"
 import { checkDeletionNotice, type DeletionNotice } from "../../src/deletion"
-import { type LogEntry, replayLog } from "../../src/index"
+import { replayLog } from "../../src/index"
 import { type RecordState, setField } from "../../src/merge"
 import { pull } from "./scenario-pull"
 import { type Device, endStateOf, headOf, keyOf, startDevice } from "./scenario-state"
 import { bundleStep, envelope } from "./scenario-trust"
 import type { Outcome, Scenario, Step, Verdict } from "./scenario-types"
 
-/** Runs a scenario's steps on a device. Pure and deterministic; it throws only on a broken start fixture. */
+/** Runs a scenario's steps on a device. Pure and deterministic. It throws only on a broken start fixture: a hostile step gets a verdict, never a throw. */
 export async function runScenario(scenario: Scenario): Promise<Outcome> {
 	const device = startDevice(scenario.start)
 	const steps: Verdict[][] = []
@@ -36,7 +36,8 @@ async function runStep(device: Device, step: Step): Promise<Verdict[]> {
 }
 
 /** A membership log: adopted when it replays and holds the head the device remembers, else refused or warned. */
-function adoptLog(device: Device, entries: readonly LogEntry[]): Verdict[] {
+function adoptLog(device: Device, entries: unknown): Verdict[] {
+	if (!Array.isArray(entries)) return [{ verdict: "refused", problem: "bad-shape" }]
 	const result = replayLog(entries, {
 		spaceId: device.start.spaceId,
 		remembered: device.remembered,

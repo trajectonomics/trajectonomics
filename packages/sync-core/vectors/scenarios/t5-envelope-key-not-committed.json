@@ -1,7 +1,7 @@
 {
   "id": "t5-envelope-key-not-committed",
   "threat": "T5",
-  "description": "The relay seals keys it made itself to the account, for an epoch whose commitment the log has signed. The device refuses them, because the keys do not match the commitment, and accepts the epoch's real keys.",
+  "description": "The relay seals keys it made itself to the account, for an epoch whose commitment the log has signed, after the epoch's real keys. The device refuses them, because the keys do not match the commitment, and keeps the real keys it already holds, so a change from a writer still applies.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -50,12 +50,12 @@
     {
       "relay": "envelope",
       "epoch": 1,
-      "envelope": "Ad4C7m7gjVX4MI40reVAAYnAhAOVv6kCQn_FRb3uwqFF3rDTU7e85aaGyUJDOTQSNyETYK_-DvXjQW8AjuPilAY3Yqk1q_o6t21Is5IYn50_zOQVl7Bw0wNMsV3xG3uvXmx2EgCPlTxI7zV3nW34V-0"
+      "envelope": "AVld5bV8LoS4AtlCkP7OGkuBDKzi66Dhg-SapSZPlGt_qnQDnlwpaQQdVZ8ckZ1Rz-0pwx5_EIhbyQgz-UTs5UmQ3yltEjbKREch3Wim4BNMtZsa5xKwMvo_rs9crFhgYjfz2LiwnqNCxAARZmJqs1I"
     },
     {
       "relay": "envelope",
       "epoch": 1,
-      "envelope": "AVld5bV8LoS4AtlCkP7OGkuBDKzi66Dhg-SapSZPlGt_qnQDnlwpaQQdVZ8ckZ1Rz-0pwx5_EIhbyQgz-UTs5UmQ3yltEjbKREch3Wim4BNMtZsa5xKwMvo_rs9crFhgYjfz2LiwnqNCxAARZmJqs1I"
+      "envelope": "Ad4C7m7gjVX4MI40reVAAYnAhAOVv6kCQn_FRb3uwqFF3rDTU7e85aaGyUJDOTQSNyETYK_-DvXjQW8AjuPilAY3Yqk1q_o6t21Is5IYn50_zOQVl7Bw0wNMsV3xG3uvXmx2EgCPlTxI7zV3nW34V-0"
     },
     {
       "relay": "pull",
@@ -80,13 +80,13 @@
     "steps": [
       [
         {
-          "verdict": "refused",
-          "problem": "commitment-mismatch"
+          "verdict": "applied"
         }
       ],
       [
         {
-          "verdict": "applied"
+          "verdict": "refused",
+          "problem": "commitment-mismatch"
         }
       ],
       [
@@ -142,6 +142,8 @@
         }
       ],
       "held": [],
+      "quarantined": [],
+      "pending": [],
       "highestSeq": 5,
       "log": {
         "n": 1,

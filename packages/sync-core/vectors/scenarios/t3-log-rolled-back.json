@@ -1,7 +1,7 @@
 {
   "id": "t3-log-rolled-back",
   "threat": "T3",
-  "description": "The relay serves a shorter membership log that does not hold the head the device saw. The device warns that the log forked and keeps its own, and accepts the longer log that still holds that head.",
+  "description": "The relay serves a shorter membership log that does not hold the head the device saw. The device warns that the log forked and keeps its own, so a change from a writer in that log is still accepted.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -60,9 +60,21 @@
       }
     },
     {
-      "relay": "log",
-      "entries": {
-        "log": "ana-bo"
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Ac8Zquw8VsP0nwRgLScrUMXVBrEJarW4rP8vW04uJpbHUC1HXN54MC8y74n9z6Y9wSHl9Er2keBegK_WMnHPxhWa20_IYfpzk0apu29y6rtQOjdTKt3kerGnILwVWIFETNDgOGlILXs23Bz8Yj3582CpMS0D2XZNKpSIotwUh61575YRrukFvZkE9z6qOtvE22SCiDlEbwt-WJiEx1eg7RUX0pjE72NqMmAw3bQ_g-QO6sfSOqeyOeAl4xD_ZuzOQpvRh9gaEfcQlg0vy2lXjAuP93E5TLYuJlwdkO0",
+            "signature": "l3OZgFr8ZLB_maEKHA8S2JbvrjiMwmpo40P6HRHANPC7rK0H6EB45WanYg50hoTvCEsx70pT3Uwp34vhfhbMBw"
+          }
+        ],
+        "cursor": 5,
+        "more": false
       }
     }
   ],
@@ -76,7 +88,8 @@
       ],
       [
         {
-          "verdict": "applied"
+          "verdict": "applied",
+          "seq": 5
         }
       ]
     ],
@@ -109,10 +122,26 @@
               "01a252855700000000000000000000a1"
             ]
           }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
         }
       ],
       "held": [],
-      "highestSeq": 4,
+      "quarantined": [],
+      "pending": [],
+      "highestSeq": 5,
       "log": {
         "n": 1,
         "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
@@ -121,7 +150,7 @@
         1
       ],
       "bundleVersion": null,
-      "clock": "01a252f249a0000000000000000000a1"
+      "clock": "01a252f2bed0000000000000000000a1"
     }
   }
 }

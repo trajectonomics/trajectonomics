@@ -1,7 +1,7 @@
 {
   "id": "t10-clock-ahead",
   "threat": "T10",
-  "description": "A writer stamps a field with a clock more than 24 hours ahead of the device, so nobody could edit it again. The device refuses that change, and accepts a clock exactly 24 hours ahead.",
+  "description": "A writer stamps a field with a clock more than 24 hours ahead of the device, so nobody could edit it again. The device refuses that change and keeps it quarantined, and accepts a clock exactly 24 hours ahead. A field named __proto__ is checked the same way.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -74,9 +74,18 @@
             "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
             "ciphertext": "AZaBRt0Ski1iTAC-VGWSh84MfmHrnaC5_TYmHDBd5lp92lL3SDymkhCugVWmARouddsYhwOpB_gjFkubNbUahse_gbvsTnY9zAld1E96wb80atH9zhBa028AbINiuMXVf4QDFgduNf4FWICJqfimQ8ZFUB2Mwshifj8U72zBH0wCNvy2tkvUDUrhlKGu0Niu0hCObAXLZ8k-MFsyhcHhFTWFzuBGzsrEr8oEwuVTttFvSbc3vfZPqBs5gk4N_HD2HQUA_isSKrco04yUww7WAYwt0CXluXppnLOemY8",
             "signature": "4j6bdpqQ3R8u1bAn6oY5XCs73zIyrtIDSaL0b1ZegnVXj94MONPUPqZ1zf9alSPt1vCDRezyJj46EnRnrintBg"
+          },
+          {
+            "seq": 7,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AUz7cjjwERWGnOHL4_imtZlgQTLl-e3g4XO7yvpQqXnaETIwY32Gp6ASBD9ledFSEB9w3fsHOVZs-7qliToAeZy8kl5Crwor_dFr7t0Ls3mVBGwNHU_E3DkutLnQljobVK6bJGdLMcNB_Mw3Yo-eGiBIobgc2t35xmK-l1PXNgH-AVjstiMubq0-kE4HzqSCuD-PtuJZ0mHhsvDVa42PbQr2txsL4rFnzE7173XmAFh5jpUNgFHVWbEw67-yzT8ITzFcc7e2aY4_2PkOhMUAAI8ZdN0ukK4arkg43oo",
+            "signature": "NJZyAmaMMFQUW4SqFiBYKTdFkpSzbLOa2GsIR7scTpZG6kO9VmYh2xVp37EUjjy35EBVO5S2FRGCBD4h5wO2CA"
           }
         ],
-        "cursor": 6,
+        "cursor": 7,
         "more": false
       }
     }
@@ -92,6 +101,11 @@
         {
           "verdict": "applied",
           "seq": 6
+        },
+        {
+          "verdict": "refused",
+          "seq": 7,
+          "problem": "clock-ahead"
         }
       ]
     ],
@@ -141,7 +155,12 @@
         }
       ],
       "held": [],
-      "highestSeq": 6,
+      "quarantined": [
+        5,
+        7
+      ],
+      "pending": [],
+      "highestSeq": 7,
       "log": {
         "n": 1,
         "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"

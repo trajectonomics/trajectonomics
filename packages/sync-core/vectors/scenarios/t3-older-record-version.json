@@ -197,6 +197,8 @@
         }
       ],
       "held": [],
+      "quarantined": [],
+      "pending": [],
       "highestSeq": 5,
       "log": {
         "n": 1,

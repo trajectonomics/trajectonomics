@@ -12,9 +12,10 @@ export async function envelopeScenarios(): Promise<Definition[]> {
 			id: "t5-envelope-key-not-committed",
 			threat: "T5",
 			description:
-				"The relay seals keys it made itself to the account, for an epoch whose commitment the log has signed. The device refuses them, because the keys do not match the commitment, and accepts the epoch's real keys.",
+				"The relay seals keys it made itself to the account, for an epoch whose commitment the log has signed, after the epoch's real keys. The device refuses them, because the keys do not match the commitment, and keeps the real keys it already holds, so a change from a writer still applies.",
 			start: baseStart({ keys: [] }),
 			steps: [
+				{ relay: "envelope", epoch: 1, envelope: await sealedFor(1, "t5 honest", keysOf(1)) },
 				{
 					relay: "envelope",
 					epoch: 1,
@@ -23,12 +24,11 @@ export async function envelopeScenarios(): Promise<Definition[]> {
 						indexKey: fixed("scenario relay index key", 32),
 					}),
 				},
-				{ relay: "envelope", epoch: 1, envelope: await sealedFor(1, "t5 honest", keysOf(1)) },
 				pullOf([honest.honest(5, "bo", headAt("ana-bo", 1))]),
 			],
 			verdicts: [
-				[{ verdict: "refused", problem: "commitment-mismatch" }],
 				[{ verdict: "applied" }],
+				[{ verdict: "refused", problem: "commitment-mismatch" }],
 				[{ verdict: "applied", seq: 5 }],
 			],
 		},

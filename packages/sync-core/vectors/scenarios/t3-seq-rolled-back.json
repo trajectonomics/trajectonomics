@@ -1,7 +1,7 @@
 {
   "id": "t3-seq-rolled-back",
   "threat": "T3",
-  "description": "The relay serves a page whose cursor is behind the highest seq the device has seen, with older versions of a record. The device warns and changes nothing, and accepts the next page once it moves forward.",
+  "description": "The relay serves pages that roll the device's seq back: one whose first change is behind the highest seq the device has seen, one whose cursor is, and one with no changes and a cursor behind it. The device warns on each and changes nothing, and accepts the next page once it moves forward.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -85,6 +85,32 @@
       "response": {
         "changes": [
           {
+            "seq": 3,
+            "blind_id": "zMxQtmCS8Fb64COIxdY9HQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Aa17nQO2f_j82JMKW8QPr2iRG13MgJq1T5mg7LYTg4VRWBmKRysdhvT5DA9dCnjioJHkauo-hYV0fUi2x1HQvx8kyPHlg7R509bS1pak6yT-QxB9ESMHNgwU1Al6hVdII_quH4-EBPSZIHx9j6Jv_Gq-jDEcDRv_FyL6h_mBRrgQ19XNFvlR-syTxkvhHQFhJV99mnrRibDkrA_bcv1b1jy2adSdjVHH1cCar1g7xsKOcAJ_rC5aq5v0vplHpO8cR9-Nc-zYli_G7KdEeeEbkIBGx31F2oib29Y",
+            "signature": "WcNR6IP1rOpYNPbSx0DrY2S48ZzTnvFDmxDr5nTybQlpspnFZlVwg617ijSeE1UQ1HnBcIR7botPbRxeXD5JCw"
+          }
+        ],
+        "cursor": 9,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [],
+        "cursor": 4,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
             "seq": 9,
             "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
             "epoch": 1,
@@ -101,6 +127,18 @@
   ],
   "expect": {
     "steps": [
+      [
+        {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ],
       [
         {
           "verdict": "warned",
@@ -160,6 +198,8 @@
         }
       ],
       "held": [],
+      "quarantined": [],
+      "pending": [],
       "highestSeq": 9,
       "log": {
         "n": 1,

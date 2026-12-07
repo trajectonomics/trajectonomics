@@ -1,8 +1,10 @@
 import type { Definition } from "./scenario-definition"
-import { baseStart, logStep, pullOf } from "./scenario-helpers"
+import { baseStart, headAt, logStep, pullOf } from "./scenario-helpers"
+import { builderFor } from "./scenario-wire"
 
-/** The T2 rows: a relay that withholds or deletes data, and a shorter log it serves. */
+/** The T2 rows: a relay that withholds or deletes data, and the T3 row of a shorter log it serves. */
 export function relayScenarios(): Definition[] {
+	const honest = builderFor("t3-log-rolled-back")
 	return [
 		{
 			id: "t2-withheld-changes",
@@ -32,10 +34,10 @@ export function relayScenarios(): Definition[] {
 			id: "t3-log-rolled-back",
 			threat: "T3",
 			description:
-				"The relay serves a shorter membership log that does not hold the head the device saw. The device warns that the log forked and keeps its own, and accepts the longer log that still holds that head.",
+				"The relay serves a shorter membership log that does not hold the head the device saw. The device warns that the log forked and keeps its own, so a change from a writer in that log is still accepted.",
 			start: baseStart(),
-			steps: [logStep("ana"), logStep("ana-bo")],
-			verdicts: [[{ verdict: "warned", problem: "forked" }], [{ verdict: "applied" }]],
+			steps: [logStep("ana"), pullOf([honest.honest(5, "bo", headAt("ana-bo", 1))])],
+			verdicts: [[{ verdict: "warned", problem: "forked" }], [{ verdict: "applied", seq: 5 }]],
 		},
 	]
 }

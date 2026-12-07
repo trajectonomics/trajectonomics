@@ -17,4 +17,6 @@ export type Definition = {
 	readonly steps: readonly DefStep[]
 	readonly verdicts: readonly (readonly Verdict[])[]
 	readonly keeps?: readonly string[]
+	/** The end state must hold no records: the space was deleted by its owner. */
+	readonly clears?: boolean
 }

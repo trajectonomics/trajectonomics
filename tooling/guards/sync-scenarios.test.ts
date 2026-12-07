@@ -17,6 +17,11 @@ describe("sync scenarios", () => {
 		expect(threatIds(adr)).toEqual(["T1", "T2", "T18"])
 	})
 
+	it("reads a threat id written with no spaces, or in bold inside its cell", () => {
+		const adr = ["|T19| **Row** | x |", "| **T20** | **Row** | x |"].join("\n")
+		expect(threatIds(adr)).toEqual(["T19", "T20"])
+	})
+
 	it("passes when every threat has a scenario, or a reason, and nothing else", () => {
 		expect(
 			coverageProblems(

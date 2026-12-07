@@ -17,18 +17,27 @@ export function deletionScenarios(): Definition[] {
 			id: "t2-deletion-notice-not-from-owner",
 			threat: "T2",
 			description:
-				"The relay says the space was deleted and shows a notice signed by a writer, then one the owner signed over an older log head. A device removes a space's records only on a notice its owner signed over the current log head (ADR 0004, decision 10).",
+				"The relay says the space was deleted and shows a notice signed by a writer over the current log head, then one the owner signed over an older log head. A device removes a space's records only on a notice its owner signed over the current log head (ADR 0004, decision 10).",
 			start: baseStart(),
 			steps: [
 				{ relay: "deletion", notice: notice(headAt("ana-bo", 1), "bo") },
 				{ relay: "deletion", notice: notice(headAt("ana-bo", 0), "ana") },
-				{ relay: "deletion", notice: notice(headAt("ana-bo", 1), "ana") },
 			],
 			verdicts: [
 				[{ verdict: "refused", problem: "bad-signature" }],
 				[{ verdict: "refused", problem: "stale-head" }],
-				[{ verdict: "applied" }],
 			],
+			keeps: ["t1", "t2"],
+		},
+		{
+			id: "t2-deletion-notice-from-owner",
+			threat: "T2",
+			description:
+				"The owner signs a deletion notice over the current log head. The device removes the space's records.",
+			start: baseStart(),
+			steps: [{ relay: "deletion", notice: notice(headAt("ana-bo", 1), "ana") }],
+			verdicts: [[{ verdict: "applied" }]],
+			clears: true,
 		},
 	]
 }

@@ -25,7 +25,7 @@ export type Checked =
 	| { readonly seq: number; readonly refused: string }
 	| { readonly seq: number; readonly candidate: Candidate }
 
-/** The device's memory: its log, records, keys, clock and the pulls it has taken. */
+/** The device's memory: its log, records, keys, clock, the pulls it has taken, and the sync it has not settled. */
 export type Device = {
 	readonly start: Start
 	logState: LogState
@@ -45,6 +45,8 @@ export type Device = {
 		  }
 		| undefined
 	readonly held: number[]
+	readonly quarantined: number[]
+	readonly sync: Candidate[]
 }
 
 export function startDevice(start: Start): Device {
@@ -73,6 +75,8 @@ export function startDevice(start: Start): Device {
 						lastSeenVersion: bundle.lastSeenVersion,
 					},
 		held: [],
+		quarantined: [],
+		sync: [],
 	}
 }
 
@@ -84,13 +88,17 @@ export const headOf = (entry: LogEntry): string => toHex(entryHash(entry))
 
 export const keyOf = (type: string, id: string): string => JSON.stringify([type, id])
 
+const ascending = (seqs: readonly number[]): number[] => [...seqs].sort((a, b) => a - b)
+
 export function endStateOf(device: Device): EndState {
 	const records = [...device.records.values()].sort(
 		(a, b) => compareUtf8(a.type, b.type) || compareUtf8(a.id, b.id),
 	)
 	return {
 		records: records.map(({ type, id, fields }) => ({ type, id, fields })),
-		held: [...device.held].sort((a, b) => a - b),
+		held: ascending(device.held),
+		quarantined: ascending(device.quarantined),
+		pending: ascending(device.sync.map((candidate) => candidate.seq)),
 		highestSeq: device.highestSeq,
 		log: { n: device.logState.n, head: device.logState.head },
 		epochs: [...device.keys.keys()].sort((a, b) => a - b),

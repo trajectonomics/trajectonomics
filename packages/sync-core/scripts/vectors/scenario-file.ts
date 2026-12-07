@@ -7,6 +7,7 @@ import type { Outcome, Scenario } from "./scenario-types"
 import { bindingScenarios } from "./scenarios-binding"
 import { bundleScenarios } from "./scenarios-bundles"
 import { changeScenarios } from "./scenarios-changes"
+import { clockScenarios } from "./scenarios-clock"
 import { deletionScenarios } from "./scenarios-deletion"
 import { envelopeScenarios } from "./scenarios-envelope"
 import { logScenarios } from "./scenarios-log"
@@ -14,6 +15,7 @@ import { memberScenarios } from "./scenarios-members"
 import { outsiderScenarios } from "./scenarios-outsiders"
 import { relayScenarios } from "./scenarios-relay"
 import { rollbackScenarios } from "./scenarios-rollback"
+import { splitScenarios } from "./scenarios-split"
 import { UNTESTED, UNTESTED_NOTE } from "./scenarios-untested"
 import { writerScenarios } from "./scenarios-writers"
 
@@ -30,6 +32,8 @@ async function definitions(): Promise<Definition[]> {
 		...bindingScenarios(),
 		...outsiderScenarios(),
 		...writerScenarios(),
+		...splitScenarios(),
+		...clockScenarios(),
 	]
 }
 
@@ -62,10 +66,13 @@ export async function scenarioFiles(): Promise<Record<string, object>> {
 	return files
 }
 
-/** What is wrong with a device's run of a definition: other verdicts, or a kept record that changed. */
+/** What is wrong with a device's run of a definition: other verdicts, records that should be gone or kept, or a kept record that changed. */
 function problemOf(def: Definition, result: Outcome): string | undefined {
 	if (!isDeepStrictEqual(result.steps, def.verdicts)) {
 		return `${def.id}: the device's verdicts ${JSON.stringify(result.steps)} are not the hand-written ${JSON.stringify(def.verdicts)}`
+	}
+	if (def.clears === true && result.state.records.length > 0) {
+		return `${def.id}: the device still holds ${result.state.records.length} records after the owner's deletion`
 	}
 	const unkept = (def.keeps ?? []).find((keep) => {
 		const end = result.state.records.find((record) => record.id === keep)
