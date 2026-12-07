@@ -7,6 +7,7 @@ import {
 	memberOf,
 	type Outcome,
 	replaceMember,
+	vouchedByOwner,
 	withLeft,
 	withMembers,
 } from "./log-state"
@@ -44,7 +45,7 @@ export function planKeyChange(state: LogState, entry: LogEntry, role: Role): Out
 	const target = memberOf(state, bodyText(entry.body, "account_id"))
 	if (target === undefined) return "bad-target"
 	if (!mayChangeKeys(entry.author, role, target)) return "forbidden"
-	const moved: Member = { ...target, public_keys: bodyKeys(entry.body) }
+	const moved: Member = { ...target, public_keys: bodyKeys(entry.body), vouchedBy: entry.author }
 	return {
 		state: withMembers(state, replaceMember(state.members, moved)),
 		startsEpoch: false,
@@ -70,6 +71,7 @@ export function planTransfer(state: LogState, entry: LogEntry, role: Role): Outc
 	if (accountId === state.owner || target === undefined || !canReceiveOwnership(target.role)) {
 		return "bad-target"
 	}
+	if (!vouchedByOwner(state, target)) return "forbidden"
 	const members = state.members.map((member): Member => {
 		if (member.account_id === state.owner) return { ...member, role: "admin" }
 		if (member.account_id === accountId) return { ...member, role: "owner" }

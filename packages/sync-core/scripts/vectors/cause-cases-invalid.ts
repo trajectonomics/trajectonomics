@@ -12,6 +12,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-bo",
 			"acc-bo",
 			0,
+			14,
 			"bo is a reader at the head. valid false.",
 		),
 		causeCase(
@@ -21,6 +22,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-cam",
 			"acc-cam",
 			0,
+			14,
 			"cam was removed at entry 7. valid false.",
 		),
 		causeCase(
@@ -30,6 +32,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-cam",
 			6,
+			13,
 			"Entry 7 was written by ana. valid false.",
 		),
 		causeCase(
@@ -39,6 +42,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			6,
+			13,
 			"Entry 7 concerns cam, not bo. valid false.",
 		),
 		causeCase(
@@ -48,6 +52,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			1,
+			13,
 			"An add is not one of the kinds. valid false.",
 		),
 		causeCase(
@@ -57,6 +62,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-dee",
 			4,
+			13,
 			"A promotion takes no writing away. valid false.",
 		),
 		causeCase(
@@ -66,6 +72,7 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			11,
+			14,
 			"The entry before it is a key change, not a leave. valid false.",
 		),
 	])

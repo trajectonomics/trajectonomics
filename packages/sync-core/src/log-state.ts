@@ -9,6 +9,8 @@ export type Member = {
 	readonly account_id: string
 	readonly role: Role
 	readonly public_keys: PublicKeys
+	/** The author of the `add` or `key-change` that last set these keys; the owner at genesis (ADR 0004, decision 2). */
+	readonly vouchedBy: string
 }
 
 export type Commitment = { readonly epoch: number; readonly key_commit: string }
@@ -72,4 +74,14 @@ export function replaceMember(members: readonly Member[], next: Member): Member[
 /** The state with one more member in `rotationPending`, kept in UTF-8 order. */
 export function withLeft(state: LogState, accountId: string): LogState {
 	return { ...state, rotationPending: [...state.rotationPending, accountId].sort(compareUtf8) }
+}
+
+/** The state with a member no longer in `rotationPending`: a member who left and is added again is not a leaver. */
+export function withoutLeft(state: LogState, accountId: string): LogState {
+	return { ...state, rotationPending: state.rotationPending.filter((id) => id !== accountId) }
+}
+
+/** True when the owner vouched for a member's keys, so the owner may promote them or hand them ownership (ADR 0004, decision 2). */
+export function vouchedByOwner(state: LogState, member: Member): boolean {
+	return member.vouchedBy === state.owner
 }

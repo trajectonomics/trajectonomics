@@ -92,6 +92,7 @@ export const SPACE_OPS: Record<string, Handler> = {
 				pusher: str(inputs, "pusher"),
 				previousAuthor: str(inputs, "previousAuthor"),
 				previousHeadN: inputs["previousHeadN"] as number,
+				newHeadN: inputs["newHeadN"] as number,
 			},
 			entriesOf(inputs),
 		),

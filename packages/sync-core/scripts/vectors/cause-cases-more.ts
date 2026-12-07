@@ -12,6 +12,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-cam",
 			7,
+			13,
 			"previousHeadN must be below the cause. valid false.",
 		),
 		causeCase(
@@ -21,6 +22,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-bo",
 			5,
+			14,
 			"al is a writer at head 14 (demoted). valid false.",
 		),
 		causeCase(
@@ -30,6 +32,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-zed",
 			9,
+			14,
 			"al is no admin at head 14. valid false.",
 		),
 		causeCase(
@@ -39,6 +42,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-al",
 			13,
+			14,
 			"admin to writer takes no writing away. valid false.",
 		),
 		causeCase(
@@ -48,6 +52,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-dee",
 			10,
+			13,
 			"Only dee may push a key-change cause. valid false.",
 		),
 		causeCase(
@@ -57,6 +62,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-dee",
 			"acc-al",
 			10,
+			13,
 			"The previous author is al, not dee. valid false.",
 		),
 		causeCase(
@@ -66,6 +72,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-bo",
 			"acc-bo",
 			12,
+			14,
 			"bo is a reader at the head. valid false.",
 		),
 		causeCase(
@@ -75,6 +82,7 @@ export async function causeMoreCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-dee",
 			4,
+			5,
 			"dee never left. valid false.",
 		),
 	])

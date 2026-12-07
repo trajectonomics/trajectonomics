@@ -12,6 +12,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-cam",
 			6,
+			13,
 			"The owner's remove of cam, concerning cam. valid true.",
 		),
 		causeCase(
@@ -21,6 +22,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-bo",
 			5,
+			13,
 			"al, an admin at head 13, takes writing from bo. valid true.",
 		),
 		causeCase(
@@ -30,6 +32,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-zed",
 			9,
+			13,
 			"zed left at entry 9, so the rotate concerns zed. valid true.",
 		),
 		causeCase(
@@ -39,6 +42,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-dee",
 			"acc-dee",
 			10,
+			13,
 			"dee's own keys changed, and dee still writes at head 13. valid true.",
 		),
 		causeCase(
@@ -48,6 +52,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			0,
+			13,
 			"The owner may restore. valid true.",
 		),
 		causeCase(
@@ -57,6 +62,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-al",
 			"acc-bo",
 			0,
+			13,
 			"al is an admin at head 13. valid true.",
 		),
 		causeCase(
@@ -66,6 +72,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			4,
+			5,
 			"bo left at entry 2, before the add between the leaves. valid true.",
 		),
 		causeCase(
@@ -75,6 +82,7 @@ export async function causeValidCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-cam",
 			4,
+			5,
 			"cam left at entry 4. valid true.",
 		),
 	])

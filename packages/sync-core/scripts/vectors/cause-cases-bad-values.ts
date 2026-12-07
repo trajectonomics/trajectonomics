@@ -12,6 +12,7 @@ export async function causeBadValueCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-cam",
 			98,
+			99,
 			"The log has no entry 99. valid false.",
 		),
 		causeCase(
@@ -21,6 +22,7 @@ export async function causeBadValueCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-ana",
 			0,
+			13,
 			"Genesis is none of the kinds. valid false.",
 		),
 		causeCase(
@@ -30,6 +32,7 @@ export async function causeBadValueCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			0,
+			13,
 			"1.5 is not a safe integer. valid false.",
 		),
 		causeCase(
@@ -39,6 +42,7 @@ export async function causeBadValueCases(): Promise<VectorCase[]> {
 			"acc-ana",
 			"acc-bo",
 			0,
+			13,
 			"A cause is a number or restore. valid false.",
 		),
 	])

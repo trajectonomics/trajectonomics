@@ -18,7 +18,15 @@ export type { VectorCase, VectorFile } from "./helpers"
 export { runCase } from "./ops"
 
 /** The files whose cases are written one per line, so the membership log, cause and wire vectors stay small. */
-const LINED = new Set(["cause.json", "log.json", "log-fixtures.json", "validity.json", "wire.json"])
+const LINED = new Set([
+	"cause.json",
+	"log.json",
+	"log-fixtures.json",
+	"validity.json",
+	"wire.json",
+	"ledger.json",
+	"merge.json",
+])
 
 async function buildFiles(): Promise<Record<string, object>> {
 	const basic = await basicCases()

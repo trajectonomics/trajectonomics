@@ -6,29 +6,36 @@ import { canWrite, isAdministrator } from "./log-rules"
 import { type LogState, memberOf } from "./log-state"
 
 /**
- * A push's `cause`: a log entry number or `"restore"`, the pusher, the record's previous author, and
- * the number of the log head that previous change was signed at.
+ * A push's `cause`: a log entry number or `"restore"`, the pusher, the record's previous author, the
+ * number of the log head that previous change was signed at, and the number of the head this change
+ * is signed at.
  */
 export type CauseClaim = {
 	readonly cause: number | "restore"
 	readonly pusher: string
 	readonly previousAuthor: string
 	readonly previousHeadN: number
+	readonly newHeadN: number
 }
 
 /**
  * Whether a push may skip the mass-change hold and the rate limit through its `cause` (ADR 0002,
  * decision 4). A `restore` needs an owner or admin at the head. A log entry number needs the
- * previous change to be signed before that entry, and then one of: a `remove`, a write-removing
- * `set-role` or a `rotate` that the owner or an admin at the head wrote and that concerns the
- * previous author; or a `key-change` of the pusher's own keys by a pusher who writes at the head.
+ * previous change to be signed before that entry and the new change at or after it, so a re-sign
+ * cannot be replayed from before the entry. Then one of: a `remove`, a write-removing `set-role` or
+ * a `rotate` that the owner or an admin at the head wrote and that concerns the previous author; or
+ * a `key-change` of the pusher's own keys by a pusher who writes at the head.
+ *
+ * Callers must first run `replayLog(entries, { spaceId, remembered })`. `checkCause` refuses a log
+ * that does not replay, but it takes the space from the first entry and does not check the
+ * remembered head, so it trusts the caller for both.
  */
 export function checkCause(claim: CauseClaim, entries: readonly LogEntry[]): boolean {
 	const head = stateOf(entries)
 	if (head === undefined) return false
 	if (claim.cause === "restore") return administers(head, claim.pusher)
 	const index = claim.cause
-	if (!isEarlier(claim, index)) return false
+	if (!bracketsEntry(claim, index)) return false
 	const entry = entries[index]
 	if (entry === undefined) return false
 	if (entry.kind === "key-change") return ownKeyChange(entry, claim, head)
@@ -39,11 +46,13 @@ export function checkCause(claim: CauseClaim, entries: readonly LogEntry[]): boo
 	)
 }
 
-function isEarlier(claim: CauseClaim, index: number): boolean {
+function bracketsEntry(claim: CauseClaim, index: number): boolean {
 	return (
 		Number.isSafeInteger(index) &&
 		Number.isSafeInteger(claim.previousHeadN) &&
-		claim.previousHeadN < index
+		claim.previousHeadN < index &&
+		Number.isSafeInteger(claim.newHeadN) &&
+		claim.newHeadN >= index
 	)
 }
 

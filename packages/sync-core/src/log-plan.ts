@@ -10,7 +10,9 @@ import {
 	type Outcome,
 	type Planner,
 	replaceMember,
+	vouchedByOwner,
 	withMembers,
+	withoutLeft,
 } from "./log-state"
 
 /** Genesis: the owner signs it with the key in its own body, and it starts epoch 1 (ADR 0004). */
@@ -18,7 +20,12 @@ export function planGenesis(entry: LogEntry): Outcome {
 	const accountId = bodyText(entry.body, "account_id")
 	const keys = bodyKeys(entry.body)
 	if (entry.author !== accountId || !signedBy(entry, keys.ed25519)) return "bad-signature"
-	const owner: Member = { account_id: accountId, role: "owner", public_keys: keys }
+	const owner: Member = {
+		account_id: accountId,
+		role: "owner",
+		public_keys: keys,
+		vouchedBy: accountId,
+	}
 	const state: LogState = {
 		space_id: entry.space_id,
 		owner: accountId,
@@ -51,9 +58,14 @@ function planAdd(state: LogState, entry: LogEntry, role: Role): Outcome {
 	if (!isAdministrator(role) || (ownerOnly(granted) && role !== "owner")) return "forbidden"
 	const accountId = bodyText(entry.body, "account_id")
 	if (memberOf(state, accountId) !== undefined) return "bad-target"
-	const member: Member = { account_id: accountId, role: granted, public_keys: bodyKeys(entry.body) }
+	const member: Member = {
+		account_id: accountId,
+		role: granted,
+		public_keys: bodyKeys(entry.body),
+		vouchedBy: entry.author,
+	}
 	return {
-		state: withMembers(state, [...state.members, member]),
+		state: withoutLeft(withMembers(state, [...state.members, member]), accountId),
 		startsEpoch: entry.body["history"] === "from-now",
 		envelopes: true,
 	}
@@ -66,6 +78,7 @@ function planSetRole(state: LogState, entry: LogEntry, role: Role): Outcome {
 	const granted = bodyRole(entry.body)
 	if (!isAdministrator(role) || target.role === "owner") return "forbidden"
 	if ((ownerOnly(target.role) || ownerOnly(granted)) && role !== "owner") return "forbidden"
+	if (granted === "admin" && !vouchedByOwner(state, target)) return "forbidden"
 	const startsEpoch = takesRightAway(target.role, granted)
 	const moved: Member = { ...target, role: granted }
 	return {
