@@ -1,0 +1,110 @@
+name: Sync fuzz (nightly)
+
+# The sync-core fuzz (packages/sync-core, `bun run fuzz`) mutates every vector input that a parser or
+# verifier accepts, from seeded inputs, and checks each mutant against the oracles of ADR 0008, layer 5.
+# `check` runs the default budget on every pull request; this run runs a budget that is about a
+# million mutants, with the Argon2id targets on, under a new seed each night, so a rare path is found
+# by a night's run rather than by luck. A failure opens one issue, or comments on the open "Sync fuzz
+# failed" issue, with the seed and the first failing mutants (each carries the command that reproduces
+# it), and uploads the full JSON-line report.
+#
+# It changes nothing: it opens an issue for the owner and triage (or comments on the open one), and it
+# never edits a branch or a vector. A failure is a finding to fix in a pull request, not a red build
+# with no cause.
+#
+# GitHub turns a schedule off after 60 days without repository activity, and a disabled workflow
+# cannot be dispatched; turn it back on with `gh workflow enable sync-fuzz.yml`.
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # daily, 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Run seed (default: a nightly seed from the run id)"
+        required: false
+        type: string
+
+permissions:
+  contents: read # check out the repository and read the vectors
+
+concurrency:
+  group: sync-fuzz-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: Sync fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Job-level permissions replace the workflow's, so contents is restated here.
+    permissions:
+      contents: read # check out the repository
+      issues: write # open the failure issue
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run the sync fuzz at the nightly budget
+        # A hang fails this step, so the failure steps below still run; the job's own limit is 120.
+        timeout-minutes: 100
+        working-directory: packages/sync-core
+        env:
+          SYNC_FUZZ_SEED: ${{ inputs.seed || format('nightly-{0}-{1}', github.run_id, github.run_attempt) }}
+          SYNC_FUZZ_SCALE: "12"
+          SYNC_FUZZ_ARGON2: "1"
+          SYNC_FUZZ_MIN_MUTANTS: "1000000"
+          SYNC_FUZZ_REPORT: fuzz-report.jsonl
+        run: |
+          set -o pipefail
+          bun run fuzz 2>&1 | tee fuzz-output.txt
+
+      - name: Upload the failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sync-fuzz-report
+          path: |
+            packages/sync-core/fuzz-report.jsonl
+            packages/sync-core/fuzz-output.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Open an issue for the failure, or comment on the open one
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEED: ${{ inputs.seed || format('nightly-{0}-{1}', github.run_id, github.run_attempt) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/fuzz-issue.md"
+          {
+            echo "The nightly sync fuzz failed. Run: $RUN_URL"
+            echo
+            echo "Seed: \`$SEED\`"
+            echo
+            echo "First failing mutants (each line is one mutant; the reproduce command is the line after it):"
+            echo
+            echo '```'
+            grep -E '^\{"target"|^reproduce:' packages/sync-core/fuzz-output.txt | head -20 || true
+            echo '```'
+            echo
+            echo "The full report is the \`sync-fuzz-report\` artifact of the run."
+          } > "$body"
+          # One open issue collects the failures: a night that fails again adds a comment to it.
+          open=$(gh issue list --state open --search 'in:title "Sync fuzz failed"' --json number,title \
+            --jq '[.[] | select(.title | startswith("Sync fuzz failed"))][0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$body"
+          else
+            gh issue create --title "Sync fuzz failed (seed $SEED)" --label needs-triage --body-file "$body"
+          fi

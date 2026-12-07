@@ -1,0 +1,22 @@
+/**
+ * The vector operations no fuzz target is the op of, each with why. `coverage.test.ts` fails when a
+ * vector names an op that is neither here nor a target's, and when an entry here is fuzzed or unused.
+ */
+export const NOT_FUZZED: Record<string, string> = {
+	bundle: "a generator; its outputs seed the verifier targets",
+	"change-sign": "a generator; its outputs seed the verifier targets",
+	envelope: "a generator; its outputs seed the verifier targets",
+	record: "a generator; its outputs seed the verifier targets",
+	"recovery-wrap": "a generator; its outputs seed the verifier targets",
+	"emergency-wrap": "a generator; its outputs seed the verifier targets",
+	"blind-id": "a generator; not a parser: no target reads its outputs",
+	label: "a generator; not a parser: no target reads its outputs",
+	"password-kdf": "a generator; not a parser: no target reads its outputs",
+	"password-wrap": "a generator; not a parser: no target reads its outputs",
+	"recovery-key-encode": "a generator; not a parser: no target reads its outputs",
+	"record-key": "a generator; not a parser: no target reads its outputs",
+	"clock-tick": "a generator; not a parser: no target reads its outputs",
+	"deletion-sign": "a generator; not a parser: no target reads its outputs",
+	"log-trace": "prefixes of log-replay, which is fuzzed",
+	"hpke-open": "no accepted vector; HPKE open is fuzzed through envelope-open",
+}

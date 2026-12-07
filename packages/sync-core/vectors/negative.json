@@ -137,6 +137,54 @@
       }
     },
     {
+      "name": "a password wrap with 4 KiB of memory, below 8 KiB per lane, is refused",
+      "op": "password-open",
+      "inputs": {
+        "wrap": {
+          "kind": "password",
+          "argon2": {
+            "m": 8192,
+            "t": 1,
+            "p": 1
+          },
+          "salt": "217f088db6e5d4e6c22c135d3bb26419",
+          "sealed": "015b9dfed3c89fbc9c27664386887215aeb2141758411387a8cf6c3d0c4e38a863ad1a6d9d5db2c8d469c4d3e3c4131811166c07200e4b53010aacb2ac32bd489601d87fe2e2b228ca"
+        },
+        "password": "correct horse battery staple",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "m": 4,
+        "t": 1,
+        "p": 1
+      },
+      "outputs": {
+        "error": "argon2-params"
+      }
+    },
+    {
+      "name": "a password wrap with 2^32 KiB of memory is refused before any derivation",
+      "op": "password-open",
+      "inputs": {
+        "wrap": {
+          "kind": "password",
+          "argon2": {
+            "m": 8192,
+            "t": 1,
+            "p": 1
+          },
+          "salt": "217f088db6e5d4e6c22c135d3bb26419",
+          "sealed": "015b9dfed3c89fbc9c27664386887215aeb2141758411387a8cf6c3d0c4e38a863ad1a6d9d5db2c8d469c4d3e3c4131811166c07200e4b53010aacb2ac32bd489601d87fe2e2b228ca"
+        },
+        "password": "correct horse battery staple",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "m": 4294967296,
+        "t": 1,
+        "p": 1
+      },
+      "outputs": {
+        "error": "argon2-params"
+      }
+    },
+    {
       "name": "small wrap cannot be opened through a device (clamped to suite 1)",
       "op": "password-unwrap",
       "inputs": {
@@ -386,6 +434,206 @@
       },
       "outputs": {
         "error": "invalid-json-value"
+      }
+    },
+    {
+      "name": "a bundle signed over a text version is refused, though its signature verifies",
+      "op": "bundle-verify",
+      "inputs": {
+        "signed": {
+          "version": "1",
+          "suite": 1,
+          "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+          "publicKeys": {
+            "x25519": "13b20585c994691813cba0ca68e7e76b975975629f042b408ba3a456e5dbcc18",
+            "ed25519": "3ce16c151aa2b567d1d0d10f9322e59243ca407ee01a1cedb226992a2e3e798e"
+          },
+          "encryptedIdentity": "01289459b626b2e380cce1af08756cf3bfd4a63ff736ca6b6c7a3330baef01052ebd8a3a865fd212eb00c8402955de614fb851ea71395fd5a0a72e0838fc23cc6f6d09a4c64e77873fdb06fc48213e49bf11eaa7e70db18f39223d8e0243c553346a3647c6e9fc32f8",
+          "wraps": [
+            {
+              "kind": "password",
+              "argon2": {
+                "m": 65536,
+                "t": 3,
+                "p": 1
+              },
+              "salt": "861f0d7aa53880b1881bb387545c4d00",
+              "sealed": "0196348d247ae56cd60eaee5d0b97cfbaab8c4bed4067c9bff77aa61db01a1fe7f4211a5d86487a803e45fe30b3761fa4e7d0402c4d1c61f6a095f9960f12e03f4e331cfbe6c0b1afc"
+            },
+            {
+              "kind": "recovery",
+              "sealed": "01dd3b061d1f50d98ee6034f473b4374e0fdac2171adc5afcb2d28265b5e2cae1327b77f42478700fe74b749e36c516a30f4b57642720051bd9e25826236cea91b39168c11eb17a39f"
+            },
+            {
+              "kind": "emergency",
+              "kitId": "kit-2026-001",
+              "sealed": "0183b0e22235cf52fdf1061b2317c405d5030a39e99bf8e218d3a4dc20f93a9a17aa79b167493720652dd23dab12f778c22327d8af9e8b188c71ebb3e2570d7d92f3c9fe327d362029"
+            }
+          ],
+          "signature": "0f6983d194e9b015f2952379a49e324a5e92346f725b11f5d8dddf6ebce26981eb1cf9fe3d37ebf18c159b236b9c39969d065ddf63022f87acf54be2a187e806"
+        },
+        "trustedSigningKey": "3ce16c151aa2b567d1d0d10f9322e59243ca407ee01a1cedb226992a2e3e798e",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "lastSeenVersion": 1
+      },
+      "outputs": {
+        "verifies": false
+      }
+    },
+    {
+      "name": "a leg whose currency is a list is on no listed account, so the shape is split",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "kbank",
+            "amount": "-120.00",
+            "currency": [
+              "THB"
+            ]
+          },
+          {
+            "account": "food",
+            "amount": "120.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank",
+            "currency": "THB"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank",
+            "currency": "THB"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card",
+            "currency": "THB"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash",
+            "currency": "THB"
+          },
+          "yenCash": {
+            "type": "asset",
+            "kind": "cash",
+            "currency": "JPY"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food",
+            "currency": "THB"
+          },
+          "usdFood": {
+            "type": "expense",
+            "kind": "food",
+            "currency": "USD"
+          },
+          "yenFood": {
+            "type": "expense",
+            "kind": "food",
+            "currency": "JPY"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary",
+            "currency": "THB"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus",
+            "currency": "THB"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld",
+            "currency": "THB"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security",
+            "currency": "THB"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund",
+            "currency": "THB"
+          },
+          "pvdFund": {
+            "type": "asset",
+            "kind": "provident-fund",
+            "currency": "THB"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "split"
+      }
+    },
+    {
+      "name": "a recovery wrap with no sealed value is refused, not thrown",
+      "op": "recovery-unwrap",
+      "inputs": {
+        "wrap": {
+          "kind": "recovery"
+        },
+        "recoveryKey": "0246ed8fb19d7a0760846518a1421a7214a7b334372a1b906bc48c2d35046605"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      }
+    },
+    {
+      "name": "an emergency kit wrap whose kit id is not text is refused, not thrown",
+      "op": "emergency-unwrap",
+      "inputs": {
+        "wrap": {
+          "kind": "emergency",
+          "kitId": 7,
+          "sealed": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "kitKey": "fc792de9b3c0a3535ba638e0d0be0831d86ed46b64e413e4dd743723c5f0eacd"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      }
+    },
+    {
+      "name": "a password wrap whose stored Argon2id parameters are null is refused, not thrown",
+      "op": "password-unwrap",
+      "inputs": {
+        "wrap": {
+          "kind": "password",
+          "argon2": null,
+          "salt": "bc21d02238cfc3abf36725af379da850",
+          "sealed": "018e5710c874af276e689d3a25c74fb87b6a3bf502d53a1a9140155044ef45ca9b5192878668dfa08a7cd62793f4ae8d90f0767ab692ae28040dd23d204aca323dd76ba3c45dd72963"
+        },
+        "password": "correct horse battery staple",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c"
+      },
+      "outputs": {
+        "error": "argon2-params"
+      }
+    },
+    {
+      "name": "a password wrap with no stored Argon2id parameters is refused, not thrown",
+      "op": "password-unwrap",
+      "inputs": {
+        "wrap": {
+          "kind": "password",
+          "salt": "bc21d02238cfc3abf36725af379da850",
+          "sealed": "018e5710c874af276e689d3a25c74fb87b6a3bf502d53a1a9140155044ef45ca9b5192878668dfa08a7cd62793f4ae8d90f0767ab692ae28040dd23d204aca323dd76ba3c45dd72963"
+        },
+        "password": "correct horse battery staple",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c"
+      },
+      "outputs": {
+        "error": "argon2-params"
       }
     }
   ]

@@ -60,6 +60,22 @@ export async function ledgerInvalidCases(): Promise<VectorFile["cases"]> {
 			{ values: dated({ legs: [leg("kbank", "-120.00"), leg("food", "119.99")] }) },
 		],
 		[
+			"an account index entry that is null is an unknown account, not a throw",
+			"ledger-transaction",
+			{
+				values: dated({ legs: [leg("kbank", "-120.00"), leg("food", "120.00")] }),
+				accounts: { ...LEDGER_ACCOUNTS, food: null },
+			},
+		],
+		[
+			"a leg whose account is not text is on no listed account, so the shape is split",
+			"ledger-shape",
+			{
+				legs: [{ account: 3, amount: "-120.00", currency: "THB" }, leg("food", "120.00")],
+				accounts: LEDGER_ACCOUNTS,
+			},
+		],
+		[
 			"unknown-account: a leg on an account that was deleted",
 			"ledger-transaction",
 			{
