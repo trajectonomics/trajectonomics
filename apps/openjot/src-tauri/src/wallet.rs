@@ -4778,4 +4778,34 @@ mod tests {
         );
         cleanup(&path);
     }
+
+    #[test]
+    fn a_bank_check_explained_as_a_transfer_to_an_already_checked_card_writes_one_kept_anchor() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+        let mut card_check = reconcile_input("card_ktc", None, -7_000);
+        card_check.local_date = "2026-01-12".to_string();
+        reconcile_balance(&conn, &card_check).unwrap();
+
+        // The card was confirmed earlier in the session, so the counterpart re-anchor applies to
+        // the same save as the placeholder rule: only one anchor may be written.
+        let mut input = reconcile_input("kbank", None, 95_000);
+        input.local_date = "2026-01-15".to_string();
+        input.resolution = Some(transfer_to("card_ktc"));
+        input.counterpart_already_checked = true;
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-7_000),
+            "the card keeps the balance it showed"
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            1
+        );
+        cleanup(&path);
+    }
 }

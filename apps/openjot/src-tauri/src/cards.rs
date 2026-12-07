@@ -237,6 +237,14 @@ fn mark_in(receiver: &str, mark: &str) -> bool {
     })
 }
 
+/// Whether a receiver name carries one of this card's payee marks (ADR 0020 section 7).
+pub fn receiver_names_card(card: &CardIssuerDef, receiver: &str) -> bool {
+    let normalized = normalize_receiver(receiver);
+    card.payee_marks
+        .iter()
+        .any(|mark| mark_in(&normalized, mark))
+}
+
 /// The card whose payee mark names this receiver, when exactly one card does. A receiver that
 /// matches no card, or two, is no card payee (ADR 0020 section 7).
 pub fn card_for_payee(receiver: &str) -> Option<&'static CardIssuerDef> {
