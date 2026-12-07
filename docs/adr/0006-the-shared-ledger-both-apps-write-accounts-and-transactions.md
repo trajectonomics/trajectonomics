@@ -76,6 +76,16 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
    - **Each field carries a hybrid logical clock:** 12 hex digits of milliseconds, 4 of a
      counter, then 16 of a random per-install device id. Two clocks compare as strings, so every
      device picks the same winner. The clock reading is an argument to the pure core.
+   - **A clock from the future is quarantined.** A device sets aside any change that carries a
+     clock more than 24 hours ahead of its own time. Without this rule, one phone set to 2099 (or a
+     malicious writer) could stamp a field with a clock nobody could ever beat, and the field could
+     never be edited again.
+     - The change is released automatically on a later pull, once the device's own clock is
+       within 24 hours of it. There is no manual "accept", because accepting is the attack.
+     - Meanwhile the record is listed under "Needs review" as "clock ahead". Editing it there
+       pushes a normal change, which replaces the quarantined one at the relay, because the relay
+       keeps only the latest version.
+     - Only clocks a device accepted move its own clock forward.
    - **Merging keeps the newer clock in each field.** If the phone changes the amount while the
      laptop changes the memo, both edits survive.
    - **`legs` is one field**, so a merge can never mix legs from two versions and break the
@@ -87,11 +97,20 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
      OpenJot therefore never erases what a newer OpenRetire added.
 6. **A record that is invalid after a merge is kept and flagged, never dropped.** An example is a
    transaction whose account was deleted on another device at the same moment. Both apps list
-   such records under "Needs review", and the person fixes them.
-7. **Joining a space that already has data.** A device with local data that joins a non-empty
-   space matches its accounts to the space's accounts by type, normalised name and currency. The
-   person confirms the matches; matched local ids are rewritten to the space's ids, and the rest
-   are uploaded as new. Transactions are matched only by `external_ref`.
+   such records under "Needs review", and the person fixes them. Each one's legs still balance,
+   so it counts in balances as stored, and a missing account shows as "(deleted account)". Totals
+   therefore don't jump when a record is flagged.
+7. **Joining a space that already has data.**
+   - **The first device seeds the space.** It uploads its records, then writes a `sync.seed`
+     record marked complete.
+   - **Another device waits for that marker.** Only then does it match its own accounts to the
+     space's accounts, by type, normalised name and currency, so a seed that is still uploading
+     can't make it duplicate everything.
+   - **The person confirms the matches.** Matched local ids are rewritten to the space's ids, and
+     the rest are uploaded as new. Transactions are matched only by `external_ref`.
+   - **Duplicates that slip through can be merged later.** "Merge accounts" moves every leg from
+     account B to account A and sets B's `merged_into` to A. A device that meets a leg on B shows
+     it on A, and rewrites it on the leg's next edit.
 8. **Each type has a contract version.** The `v` in the plaintext (ADR 0003) is per type. Adding a
    field keeps the version. Changing a field's meaning bumps it, and readers accept both versions
    during the change. A later app joins by naming its own `<app>.*` types, reading and writing
@@ -119,3 +138,5 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
   `transfer` shapes and keeps whatever legs it receives.
 - How OpenJot's pockets, balance anchors, debts and holdings map (child accounts, app-owned types
   or shared types) is decided in #583 against this ADR, before its migration.
+- Tombstones are never purged, and a deleted record keeps its fields so it can be restored. The
+  relay can't read them. Erasing a deleted record's fields for good is a later privacy feature.

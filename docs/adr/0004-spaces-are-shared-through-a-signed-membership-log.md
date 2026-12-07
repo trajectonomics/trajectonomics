@@ -35,51 +35,95 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
 
    Anyone may leave a space. A personal space has its owner, and an `emergency` member if the
    owner named a trusted contact.
-2. **Each space has one append-only membership log.** An entry is the JCS canonical JSON of
-   `{space_id, n, prev_hash, author, kind, body, epoch}`, signed by the author's Ed25519 identity
-   key over the log label (ADR 0003) and those bytes. `prev_hash` is the SHA-256 of the previous
-   entry, so the entries form a chain. The kinds of entry:
+2. **Each space has one append-only membership log.**
+   - **An entry** is the JCS canonical JSON of
+     `{space_id, n, prev_hash, author, kind, body, epoch, key_commit, envelopes_hash}`, signed by
+     the author's Ed25519 identity key over the log label (ADR 0003) and those bytes.
+   - **`prev_hash`** is the SHA-256 of the previous entry's bytes and its signature, so the
+     entries form a chain.
+   - **An entry that starts an epoch carries `key_commit`**, the new epoch's key commitment (ADR
+     0003). **Any entry that comes with envelopes carries `envelopes_hash`**: the SHA-256 of the
+     envelopes sorted by recipient and epoch.
+   - **A recipient checks both.** It unwraps its envelope, recomputes the commitment, and rejects
+     a key that doesn't match the signed `key_commit` of that epoch. HPKE base mode doesn't say
+     who sealed an envelope, so without this check a relay could seal a key it made itself and
+     read everything written afterwards.
+
+   The kinds of entry:
 
    | Kind | Body | Who may write it | New epoch? |
    |---|---|---|---|
    | `genesis` | The owner's account id and public keys | The owner | Epoch 1 |
-   | `add` | Account id, public keys, role, `history: all \| from-now` | Owner or admin (owner only for `admin`) | Only if `from-now` |
+   | `add` | Account id, public keys, role, `history: all \| from-now` | Owner or admin; owner only for `admin` and `emergency` | Only if `from-now` |
    | `set-role` | Account id, new role | Same as `add` | **Yes**, when it takes a right away |
    | `remove` | Account id | Owner or admin, never against the owner or (for an admin) another admin | **Yes** |
-   | `leave` | – | The member leaving | No: the next admin device to see it writes a `rotate` |
+   | `leave` | – | Any member but the owner, who must `transfer` first | No: the next admin device to see it writes a `rotate` |
    | `rotate` | – | Owner or admin | **Yes** |
    | `key-change` | Account id, its new public keys | Owner or admin, after the member's safety code changed | No: re-seals the current epoch to the new key |
    | `transfer` | New owner's account id | The owner | No |
 
-   An entry that starts an epoch is posted together with the **key envelopes** for every member
-   who stays, in one request (`POST /v1/spaces/{id}/log`), and the relay accepts it only if
-   `prev_hash` is the current head. Two admins acting at once: one wins, and the other device
-   re-reads the log and decides again.
-3. **Who checks the log:** devices replay it from `genesis` and accept a change only if its author
-   held a writing role in the change's epoch. Because every right taken away starts a new epoch,
-   "a writer in that epoch" is a complete check. A device remembers the head it last saw, so a
-   relay that rewinds or forks the log is caught when the next head doesn't extend it. The relay
-   checks the same rules before storing an entry, as defence in depth.
-4. **Removing someone protects the future, not the past.** A new epoch's key is sealed to the
-   members who stay, and new changes use it. An older record is re-encrypted under the current
-   epoch the next time it changes. A removed member keeps whatever their devices had already
-   synced: no system can take back data someone has already decrypted. The removal screen says
-   this plainly.
+   **Envelopes travel with their entry.** An entry that starts an epoch is posted together with
+   the envelopes for every member who stays, in one request (`POST /v1/spaces/{id}/log`). An `add`
+   with `history: all` comes with an envelope for every epoch so far, and the earlier epochs'
+   commitments are already in the log. With `history: from-now`, the new member sees only records
+   written or re-encrypted after they joined. Records under older epochs are invisible to them, and
+   they never learn those ids.
+
+   The relay accepts an entry only if `prev_hash` is the current head. If two admins act at once,
+   one wins, and the other device re-reads the log and decides again.
+3. **A change is valid only against the current log.** A device replays the log from `genesis`.
+   It accepts a change only if two things hold at the device's **current** head:
+   - the change's author holds a writing role;
+   - the change verifies under the author's current key.
+
+   Checking against the current head, not against the epoch the change claims, matters: a removed
+   member still holds the old epoch's key, and a breached relay could otherwise accept a change
+   they made after removal and call it old.
+
+   So that no valid data is lost, **an entry that takes away someone's right to write is followed
+   by a re-sign**. This covers `remove`, a demoting `set-role`, the `rotate` after a `leave`, and
+   `key-change`. The device that writes the entry pulls the space and re-signs, under the new
+   epoch and its own key, the latest change of every record that person authored.
+   - Until the re-sign arrives, other devices keep the versions they already hold.
+   - A new device shows those records as "waiting for an admin".
+   - The re-sign keeps each record's content as it is, so it vouches for whatever the person
+     last wrote. Before the re-sign, the removal screen offers "Review Somchai's changes from the
+     last 30 days", read from the relay's history (ADR 0002). Anything the admin reverts there is
+     an ordinary edit.
+   - The re-sign's changes skip the mass-change hold and the rate limit through their `cause`
+     (ADR 0002).
+
+   A device remembers the head it last saw, and the `log_head` in every change (ADR 0003). A relay
+   that rewinds or forks the log is caught when a head doesn't extend the one remembered, or when
+   a change names a head the device has never seen. The relay checks the same rules before
+   storing an entry or a change, as defence in depth.
+4. **Removing someone protects the future, not the past.**
+   - A new epoch's key is sealed to the members who stay, and new changes use it.
+   - The removed person's records are re-signed (decision 3). Any other older record is
+     re-encrypted under the current epoch the next time it changes.
+   - A removed member keeps whatever their devices had already synced: no system can take back
+     data someone has already decrypted. The removal screen says this plainly.
 5. **An invite proves whose key it is without trusting the relay:**
    1. The inviter's device makes a 32-byte **invite secret** and registers
-      `invite_id = SHA-256("invite" ‖ secret)`, first 16 bytes, with the space, the role and an
-      expiry of at most 7 days. The secret is saved as a record in the inviter's personal space,
+      `invite_id = SHA-256(invite id label ‖ secret)`, first 16 bytes (ADR 0003's labels), with
+      the space, the role and an expiry of at most 7 days. The secret is saved as a record in the inviter's personal space,
       so any of their devices can finish the invite.
    2. The link carries the secret in its `#fragment`, which browsers never send to a server. It
       is shared however the person likes (LINE, in person).
-   3. The invitee signs in and sends a join request: their account id and public keys,
-      `HMAC-SHA256(secret, …)` over those and the space id, and a **card** (the name they choose to
-      show) encrypted with a key derived from the secret. The relay can't read the card.
+   3. The invitee signs in and sends a join request:
+      - their account id and public keys;
+      - an HMAC-SHA256 over those and the space id, keyed by `HKDF(secret, invite mac label)`;
+      - a **card**, the name they choose to show, encrypted with `HKDF(secret, invite card label)`.
+
+      The relay can't read the card.
    4. The inviter's device checks the HMAC, shows the card and the invitee's safety code, and on
       approval writes the `add` entry with the envelopes. A key the relay swapped in would fail
       the HMAC, because the relay never saw the secret.
 
-   An invite is used once. The default `history` is `all` for a household: a new member sees the
+   The link is a bearer secret: anyone who sees it before the invitee can send a request, and the
+   card is a name they chose. So the approval screen always shows the safety code. When the role
+   is `admin` or `emergency`, the inviter must confirm that the code matches what the invitee
+   reads out to them in person or on a call. An invite is used once. The default `history` is `all` for a household: a new member sees the
    space's past.
 6. **A read-only summary is its own space.** The person creates a space such as "Summary for Mom
    and Dad" and adds readers. Their apps write **summary records** into it:
@@ -100,8 +144,11 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    builds it.
 9. **A member's new identity key needs a person's approval.** When a member rotates their identity
    keys (ADR 0003), the other members' devices show "Somchai's safety code changed". Changes
-   signed by the new key are held back until an admin writes `key-change`. This is the step that
-   stops a relay from silently replacing someone's key after they joined.
+   signed by the new key are held back until an admin writes `key-change`. Then the member's own
+   device re-signs their records under the new key (decision 3). This is the step that stops a
+   relay from silently replacing someone's key after they joined. In a space with no other admin
+   (a personal space, for example), the member's own device writes the `key-change`, signed with
+   the old key, as part of the rotation.
 10. **Deleting a space.** The owner deletes it; the relay drops its changes, log and envelopes at
     once. Members' apps remove its records on their next sync and say so. A copy someone made
     outside the app can't be recalled.
