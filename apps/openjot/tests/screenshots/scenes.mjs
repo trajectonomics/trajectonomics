@@ -961,7 +961,7 @@ export const scenes = [
     fixture: SPLIT,
     run: async (page) => {
       await page.evaluate(
-        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+        `document.querySelector('[data-record-row="rec-16"]').scrollIntoView({ block: "center" })`,
       );
       await page.waitFor("[data-split-badge]");
     },
@@ -972,9 +972,9 @@ export const scenes = [
     fixture: SPLIT,
     run: async (page) => {
       await page.evaluate(
-        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+        `document.querySelector('[data-record-row="rec-16"]').scrollIntoView({ block: "center" })`,
       );
-      await page.click('[data-record-row="rec-15"] button.relative');
+      await page.click('[data-record-row="rec-16"] button.relative');
       await page.waitFor("[data-split-view]");
       await page.waitFor("[data-split-open-settings]");
     },
@@ -1000,9 +1000,9 @@ export const scenes = [
       await page.waitFor('[data-setting="edit-split"] input:checked');
       await openTab(page, "home");
       await page.evaluate(
-        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+        `document.querySelector('[data-record-row="rec-16"]').scrollIntoView({ block: "center" })`,
       );
-      await page.click('[data-record-row="rec-15"] button.relative');
+      await page.click('[data-record-row="rec-16"] button.relative');
       await page.waitFor("[data-record-sheet]");
       await page.waitFor("[data-split-parts]");
     },
