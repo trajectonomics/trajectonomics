@@ -7,9 +7,14 @@ import { SyncError } from "./errors"
  */
 export type Random = (length: number) => Uint8Array
 
-/** Encodes text as UTF-8 bytes. */
+/** Encodes text as UTF-8 bytes. A value that is not text is refused, never coerced. */
 export function utf8(text: string): Uint8Array {
-	return utf8ToBytes(text)
+	return utf8ToBytes(textOf(text))
+}
+
+function textOf(value: string): string {
+	if (typeof value !== "string") throw new SyncError("invalid-input", "expected a string")
+	return value
 }
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
@@ -23,7 +28,8 @@ export function isWellFormed(text: string): boolean {
  * A variable-length string inside a concatenation: its UTF-8 byte length as a u16 big-endian,
  * then the bytes (ADR 0003, decision 3). Labels and fixed-length ids take no prefix.
  */
-export function lengthPrefixed(text: string): Uint8Array {
+export function lengthPrefixed(value: string): Uint8Array {
+	const text = textOf(value)
 	if (!isWellFormed(text)) {
 		throw new SyncError("invalid-input", "a string has a lone surrogate, which has no UTF-8 form")
 	}
@@ -78,7 +84,7 @@ export function toHex(bytes: Uint8Array): string {
 
 /** Parses lowercase or uppercase hexadecimal of even length. */
 export function fromHex(hex: string): Uint8Array {
-	if (hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) {
+	if (typeof hex !== "string" || hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) {
 		throw new SyncError("invalid-input", "expected an even-length hexadecimal string")
 	}
 	const out = new Uint8Array(hex.length / 2)

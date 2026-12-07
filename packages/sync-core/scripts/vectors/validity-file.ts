@@ -38,6 +38,12 @@ export async function validityFile(): Promise<VectorFile> {
 				"dee writes and verifies, and the unseen head is a warning, not a refusal. valid true, warning unknown-head.",
 			],
 			[
+				"a log head that is not 32 bytes is refused, not a warning",
+				"validity-check",
+				{ ...base, author: "acc-dee", logHead: headAt(13).slice(0, 62), verified: true },
+				"A head of 31 bytes cannot be a log head (ADR 0004), so checkChange refuses it: invalid-input.",
+			],
+			[
 				"reader's change",
 				"validity-check",
 				{ ...base, author: "acc-bo", logHead: headAt(13), verified: true },

@@ -1,6 +1,7 @@
 import { type JsonObject, toHex } from "../../src/index"
 import type { BasicResult } from "./cases-basic"
 import type { MainResult } from "./cases-main"
+import { guardCases } from "./cases-negative-guards"
 import type { RecoveryResult } from "./cases-recovery"
 import { FIX, RFC8032_PUBLIC, SMALL } from "./fixtures"
 import { fixed, type VectorCase } from "./helpers"
@@ -23,11 +24,21 @@ export async function keyNegatives(
 		lastSeenVersion: 1,
 	}
 
-	return casesOf([
+	const cases = await casesOf([
 		[
 			"wrong sync password",
 			"password-open",
 			{ wrap: wrapSmall, password: "wrong password", accountId: FIX.accountId, ...SMALL },
+		],
+		[
+			"a password wrap with 4 KiB of memory, below 8 KiB per lane, is refused",
+			"password-open",
+			{ wrap: wrapSmall, password: FIX.password, accountId: FIX.accountId, ...SMALL, m: 4 },
+		],
+		[
+			"a password wrap with 2^32 KiB of memory is refused before any derivation",
+			"password-open",
+			{ wrap: wrapSmall, password: FIX.password, accountId: FIX.accountId, ...SMALL, m: 2 ** 32 },
 		],
 		[
 			"small wrap cannot be opened through a device (clamped to suite 1)",
@@ -84,4 +95,5 @@ export async function keyNegatives(
 		],
 		["JCS refuses a non-integer", "jcs", { value: 0.5 }],
 	])
+	return [...cases, ...(await guardCases(bundleInputs, bundleSigned))]
 }

@@ -236,6 +236,30 @@
       "note": "zoe and ana are over 500; ben is not. The output is sorted, so every device lists them the same way."
     },
     {
+      "name": "an author that is not text is refused, not thrown",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 1000,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": 7,
+            "kind": "delete",
+            "count": 501
+          },
+          {
+            "author": "zoe",
+            "kind": "delete",
+            "count": 501
+          }
+        ]
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "Held authors are sorted by name, and a name that is not text has no UTF-8 form to sort by: invalid-input."
+    },
+    {
       "name": "with no records held, one delete is more than 20% of zero, so it is held",
       "op": "should-hold",
       "inputs": {

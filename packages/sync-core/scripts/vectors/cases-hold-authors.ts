@@ -11,6 +11,12 @@ export async function holdAuthorsCases() {
 			"zoe and ana are over 500; ben is not. The output is sorted, so every device lists them the same way.",
 		],
 		[
+			"an author that is not text is refused, not thrown",
+			"should-hold",
+			pull(1_000, [{ ...run("zoe", "delete", 501), author: 7 }, run("zoe", "delete", 501)]),
+			"Held authors are sorted by name, and a name that is not text has no UTF-8 form to sort by: invalid-input.",
+		],
+		[
 			"with no records held, one delete is more than 20% of zero, so it is held",
 			"should-hold",
 			pull(0, [run("x", "delete", 1)]),

@@ -1,4 +1,6 @@
 import { fromHex } from "./bytes"
+import { SyncError } from "./errors"
+import { hexOfLength } from "./log-entry"
 import { canWrite } from "./log-rules"
 import { type LogState, memberOf } from "./log-state"
 
@@ -31,6 +33,9 @@ export function checkChange(
 	state: LogState,
 	knownHeads: readonly string[],
 ): Validity {
+	if (hexOfLength(claim.logHead, 32) === undefined) {
+		throw new SyncError("invalid-input", "a log head is 32 bytes of hex")
+	}
 	const role = memberOf(state, claim.author)?.role
 	const valid = claim.verified && role !== undefined && canWrite(role)
 	const warnings: "unknown-head"[] = knownHeads.includes(claim.logHead) ? [] : ["unknown-head"]

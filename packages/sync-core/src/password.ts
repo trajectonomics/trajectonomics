@@ -48,6 +48,9 @@ export function checkArgon2Params(params: Argon2Params): void {
 		throw new SyncError("argon2-params", "Argon2id memory is above 1 GiB")
 	if (params.t > MAX_PASSES) throw new SyncError("argon2-params", "Argon2id passes are above 10")
 	if (params.p > MAX_LANES) throw new SyncError("argon2-params", "Argon2id lanes are above 16")
+	if (params.m < 8 * params.p) {
+		throw new SyncError("argon2-params", "Argon2id memory is below 8 KiB per lane")
+	}
 }
 
 /**
