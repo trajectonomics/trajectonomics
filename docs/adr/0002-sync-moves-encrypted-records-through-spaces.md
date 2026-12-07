@@ -79,7 +79,8 @@ unit of encryption and of sharing is decided now, before any code exists.
    - **The relay keeps history.** Every change it replaces moves to a history table for 30 days
      (configurable when self-hosted), and counts toward the space's size.
    - **An owner or admin can restore** a space to a point in time. Their device fetches the
-     history, and pushes the old versions as new changes signed by itself.
+     history, and pushes the old versions as new changes signed by itself. Each restored field
+     gets a clock later than the one it replaces, so the restore wins the merge.
    - **A device holds back a pull that would delete or change many records.** Deleting or
      changing more than 20% of the records the device already holds, or more than 500 of them,
      from one author in one sync is held until the person approves it. New records never count,
@@ -123,14 +124,16 @@ unit of encryption and of sharing is decided now, before any code exists.
    | `POST /v1/spaces` | Create a space from its signed genesis entry (ADR 0004) |
    | `GET /v1/spaces/{id}/log?after=` | Membership log entries and the caller's key envelopes |
    | `POST /v1/spaces/{id}/log` | Append one membership entry, if its `prev_hash` is the log's head |
-   | `POST /v1/spaces/{id}/pull` | `{cursor, limit}` → `{changes: [{seq, blind_id, epoch, author, ciphertext, signature, cause?}], cursor, more}`, in `seq` order. A change keeps the `cause` it was pushed with, so devices can check the exemption too |
-   | `POST /v1/spaces/{id}/push` | `{changes: [{blind_id, base_seq, epoch, ciphertext, signature, cause?}]}` → `{seqs}`, or `409 {stale}`; all or nothing |
+   | `POST /v1/spaces/{id}/pull` | `{cursor, limit}` → `{changes: [{seq, blind_id, epoch, author, log_head, ciphertext, signature, cause?}], cursor, more}`, in `seq` order. A change keeps the `log_head` and `cause` it was pushed with, so devices can check its signature and the exemption too |
+   | `POST /v1/spaces/{id}/push` | `{changes: [{blind_id, base_seq, epoch, log_head, ciphertext, signature, cause?}]}` → `{seqs}`, or `409 {stale}`; all or nothing |
    | `POST /v1/spaces/{id}/history` | `{since, cursor}` → replaced changes from the last 30 days, for a restore (owner and admins only) |
    | `GET /v1/spaces/{id}/live` | WebSocket that sends `{seq}` when the space moves on; the device then pulls |
    | `/v1/invites/…`, `/v1/emergency/…` | ADR 0004 and ADR 0005 |
 
    A membership entry travels as its own JSON with its byte fields in lowercase hex, because its
-   JCS is what is signed and hashed; every other binary field is base64url.
+   JCS is what is signed and hashed; every other binary field is base64url. A change's
+   `log_head` is the 32-byte hash of the log entry it is signed at. Its signature covers its
+   `cause` too, so the relay can't add or change one to skip the hold.
 
    Limits: one ciphertext at least 41 bytes (suite, nonce and tag) and at most 64 KiB, one push at most 500 changes or 4 MiB, a pull page at
    most 1,000 changes. A space's total size is capped by the owner's plan. A breaking change to
