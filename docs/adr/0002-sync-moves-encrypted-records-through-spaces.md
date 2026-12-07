@@ -90,11 +90,13 @@ unit of encryption and of sharing is decided now, before any code exists.
      protect yet.
    - **A re-sign** after a member stops writing (ADR 0004). Each of its changes is pushed with
      `cause`, the number of the log entry that required it. The relay and devices accept the
-     exemption only if:
-     - the pusher wrote that entry;
-     - the entry is a `remove`, a demoting `set-role`, the `rotate` after a `leave`, or a
-       `key-change`;
-     - the record's previous change was authored by the member the entry concerns.
+     exemption only if the record's previous change was authored by the member the entry
+     concerns, and was signed at a log head older than the entry. Two cases:
+     - **After a `remove`, a `set-role` that takes away writing, or the `rotate` after one or
+       more `leave`s:** the pusher wrote that entry and is still an owner or admin at the head.
+       The `rotate` concerns everyone who left since the last new epoch.
+     - **After a `key-change`:** the pusher is the member whose key changed, re-signing their
+       own records under the new key, and still holds a writing role.
    - **A restore** by an owner or admin. Each change carries `cause: restore`, and every member's
      apps show one notice instead: "Somchai restored the space to 3 December".
 
