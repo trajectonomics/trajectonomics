@@ -210,3 +210,10 @@ scratch database with `card_ktc` enabled and then disabled, and print the record
 
 This PR updates `docs/user-flows/records.md`'s slip import row when what a card-bill slip costs
 the person changes.
+
+## Choices the lead made (2026-12-07; the owner may override)
+
+1. **One card wallet per issuer in v1.** Several cards from one issuer share it. The statement parser reads no card number today, so telling cards apart by their last four digits (ADR 0018) waits until it does.
+2. **A statement refund is income that does not count as income.** The app has no negative spending, and a refund must not raise the month's income.
+3. **The headline stays "Total assets"**, now with what is owed on cards taken off, and an "Owed on cards −X" line sits under it. It is not renamed "Net worth".
+4. **Removing a card that still owes money is refused**, so a debt can never be hidden from the total.
