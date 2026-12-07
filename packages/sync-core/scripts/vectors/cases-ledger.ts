@@ -59,5 +59,35 @@ export async function ledgerCases(): Promise<VectorFile["cases"]> {
 				accounts: LEDGER_ACCOUNTS,
 			},
 		],
+		[
+			"a provident fund that is an asset account is a deduction, so the shape is salary",
+			"ledger-shape",
+			{
+				legs: [leg("salary", "-50000.00"), leg("kbank", "48000.00"), leg("pvdFund", "2000.00")],
+				accounts: LEDGER_ACCOUNTS,
+			},
+			"Deductions are picked by kind, whatever the type. pvdFund is an asset account of kind provident-fund, so the one remaining asset leg is kbank (net pay) and the salary leg is the gross. The expected shape is salary.",
+		],
+		[
+			"a negative deduction makes the transaction split",
+			"ledger-shape",
+			{
+				legs: [leg("salary", "-50000.00"), leg("kbank", "50500.00"), leg("tax", "-500.00")],
+				accounts: LEDGER_ACCOUNTS,
+			},
+			"The tax leg is -500.00, not a positive deduction (ADR 0006, decision 4), so the shape is split even though the legs balance.",
+		],
+		[
+			"two legs on one wallet are split, never a transfer",
+			"ledger-shape",
+			{ legs: [leg("kbank", "-100.00"), leg("kbank", "100.00")], accounts: LEDGER_ACCOUNTS },
+			"Two wallet legs would be a transfer, but both are on kbank, so the shape is split.",
+		],
+		[
+			"two wallet-type legs on one card are split, never a transfer",
+			"ledger-shape",
+			{ legs: [leg("card", "-80.50"), leg("card", "80.50")], accounts: LEDGER_ACCOUNTS },
+			"Two liability legs would count as a transfer's two wallets, but both are on card, so the shape is split.",
+		],
 	])
 }

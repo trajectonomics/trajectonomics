@@ -29,6 +29,12 @@ describe("a hybrid logical clock", () => {
 		expect(codeOf(() => parseClock(`${good.slice(0, 31)}g`))).toBe("invalid-clock")
 	})
 
+	test("refuses a value that is not text, so a number or null is never read as a clock", () => {
+		expect(codeOf(() => parseClock(5 as unknown as string))).toBe("invalid-clock")
+		expect(codeOf(() => parseClock(null as unknown as string))).toBe("invalid-clock")
+		expect(codeOf(() => parseClock(undefined as unknown as string))).toBe("invalid-clock")
+	})
+
 	test("refuses a part that does not fit its field when it is written", () => {
 		expect(codeOf(() => at(2 ** 48, 0, PHONE))).toBe("invalid-clock")
 		expect(codeOf(() => at(-1, 0, PHONE))).toBe("invalid-clock")

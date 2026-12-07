@@ -19,9 +19,14 @@ const MAX_COUNTER = 0xffff
 const CLOCK_PATTERN = /^([0-9a-f]{12})([0-9a-f]{4})([0-9a-f]{16})$/
 const DEVICE_PATTERN = /^[0-9a-f]{16}$/
 
-/** Reads a clock into its milliseconds, counter and device id. Throws `invalid-clock` on any other text. */
+/** True for text in the clock format. Anything else, including a value that is not a string, is false. */
+export function isClock(text: unknown): text is Clock {
+	return typeof text === "string" && CLOCK_PATTERN.test(text)
+}
+
+/** Reads a clock into its milliseconds, counter and device id. Throws `invalid-clock` on any other value. */
 export function parseClock(text: Clock): ParsedClock {
-	const match = CLOCK_PATTERN.exec(text)
+	const match = isClock(text) ? CLOCK_PATTERN.exec(text) : null
 	if (match === null) throw new SyncError("invalid-clock", "a clock is 32 lowercase hex characters")
 	return {
 		ms: Number.parseInt(match[1] ?? "", 16),

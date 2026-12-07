@@ -17,6 +17,7 @@ export type VectorCase = {
 	readonly op: string
 	readonly inputs: JsonObject
 	readonly outputs: JsonObject
+	readonly note?: string
 }
 export type VectorFile = { readonly note: string; readonly cases: VectorCase[] }
 

@@ -14,10 +14,13 @@ type Placed = { readonly leg: Leg; readonly info: AccountInfo }
 
 /**
  * Derives a transaction's shape from its legs and their accounts. A leg on an account not in
- * `accounts` makes the shape `split`. The caller reports the unknown account. The stored `shape` is
- * only a hint, so a device uses this result, not the stored one.
+ * `accounts` makes the shape `split`, and so does a second leg on an account the transaction
+ * already uses. The caller reports the unknown account. Callers resolve `merged_into` (ADR 0006,
+ * decision 7) before they call, so a leg on a merged account is judged on its target. The stored
+ * `shape` is only a hint, so a device uses this result, not the stored one.
  */
 export function shapeOf(legs: readonly Leg[], accounts: AccountIndex): Shape {
+	if (new Set(legs.map((leg) => leg.account)).size !== legs.length) return "split"
 	const placed: Placed[] = []
 	for (const leg of legs) {
 		const info = Object.hasOwn(accounts, leg.account) ? accounts[leg.account] : undefined
@@ -36,19 +39,30 @@ function twoLegShape(placed: readonly Placed[]): Shape | undefined {
 	return undefined
 }
 
+/**
+ * A salary: the deduction legs are picked by kind, whatever their type, and must be positive. The
+ * rest is exactly one `asset` leg (net pay) and one `income` leg of kind `salary` (gross pay), which
+ * must be negative.
+ */
 function isSalary(placed: readonly Placed[]): boolean {
-	const income = placed.filter((p) => p.info.type === "income")
-	const pay = placed.filter((p) => p.info.type === "asset")
-	const deductions = placed.filter((p) => p.info.type !== "income" && p.info.type !== "asset")
-	if (income.length !== 1 || pay.length !== 1 || deductions.length === 0) return false
-	const gross = income[0]!
-	const net = pay[0]!
+	const deductions = placed.filter((p) => isDeduction(p.info))
+	const pay = placed.filter((p) => !isDeduction(p.info))
+	const gross = pay.filter((p) => p.info.type === "income")
+	const net = pay.filter((p) => p.info.type === "asset")
+	if (deductions.length === 0 || pay.length !== 2 || gross.length !== 1 || net.length !== 1) {
+		return false
+	}
+	const [grossLeg, netLeg] = [gross[0]!, net[0]!]
 	return (
-		gross.info.kind === "salary" &&
-		signOf(gross.leg) < 0 &&
-		signOf(net.leg) > 0 &&
-		deductions.every((p) => DEDUCTION_KINDS.includes(p.info.kind ?? ""))
+		grossLeg.info.kind === "salary" &&
+		signOf(grossLeg.leg) < 0 &&
+		signOf(netLeg.leg) > 0 &&
+		deductions.every((p) => signOf(p.leg) > 0)
 	)
+}
+
+function isDeduction(info: AccountInfo): boolean {
+	return DEDUCTION_KINDS.includes(info.kind ?? "")
 }
 
 function isWallet(info: AccountInfo): boolean {

@@ -3,6 +3,7 @@ import { SyncError } from "../../src/index"
 import type { Handler, Inputs, VectorCase } from "./helpers"
 import { BUNDLE_OPS } from "./ops-bundle"
 import { ENVELOPE_OPS } from "./ops-envelope"
+import { HOLD_OPS } from "./ops-hold"
 import { KEY_OPS } from "./ops-keys"
 import { LEDGER_OPS } from "./ops-ledger"
 import { MERGE_OPS } from "./ops-merge"
@@ -16,6 +17,7 @@ const OPS: Record<string, Handler> = {
 	...RECORD_OPS,
 	...ENVELOPE_OPS,
 	...MERGE_OPS,
+	...HOLD_OPS,
 	...LEDGER_OPS,
 }
 
@@ -31,11 +33,23 @@ export async function runCase(op: string, inputs: Inputs): Promise<JsonObject> {
 	}
 }
 
-/** Runs each named entry and returns it as a committed case with its derived outputs. */
-export async function casesOf(entries: Array<[string, string, Inputs]>): Promise<VectorCase[]> {
+/**
+ * Runs each named entry and returns it as a committed case with its derived outputs. An entry may
+ * carry a `note` that says why its expected output is right.
+ */
+export async function casesOf(
+	entries: Array<[string, string, Inputs, string?]>,
+): Promise<VectorCase[]> {
 	const out: VectorCase[] = []
-	for (const [name, op, inputs] of entries) {
-		out.push({ name, op, inputs: inputs as JsonObject, outputs: await runCase(op, inputs) })
+	for (const [name, op, inputs, note] of entries) {
+		const outputs = await runCase(op, inputs)
+		out.push({
+			name,
+			op,
+			inputs: inputs as JsonObject,
+			outputs,
+			...(note === undefined ? {} : { note }),
+		})
 	}
 	return out
 }

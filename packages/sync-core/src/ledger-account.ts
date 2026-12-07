@@ -4,7 +4,7 @@ import { type FieldType, type Problem, type Validation, verdict } from "./ledger
 import { checkFieldTypes } from "./ledger-validate"
 
 const ACCOUNT_FIELD_TYPES: Readonly<Record<string, FieldType>> = {
-	names: "object",
+	names: "string-map",
 	kind: "string",
 	parent: "string",
 	archived: "boolean",

@@ -47,10 +47,28 @@ export async function clockCases() {
 			{ local: at(5_000, 2, PHONE), remote: at(4_000, 9, LAPTOP), nowMs: 5_000 },
 		],
 		[
+			"a clock with the same millisecond and a higher remote counter is adopted, with the device's own id",
+			"clock-receive",
+			{ local: at(1_000, 2, PHONE), remote: at(1_000, 5, LAPTOP), nowMs: 1_000 },
+			"Same millisecond, so the counter decides: 5 beats 2. The device keeps its own id (PHONE), so its later ticks never repeat the laptop's clock. Result: 1000 ms, counter 5, PHONE.",
+		],
+		[
+			"a clock with the same millisecond and a lower remote counter moves nothing",
+			"clock-receive",
+			{ local: at(1_000, 2, PHONE), remote: at(1_000, 1, LAPTOP), nowMs: 1_000 },
+			"Same millisecond and a counter of 1, which is behind the device's 2, so the device's own clock is unchanged.",
+		],
+		[
 			"a clock reads back into its milliseconds, counter and device",
 			"clock-parse",
 			{ clock: at(0x1234, 0xabcd, PHONE) },
 		],
 		["a text that is not a clock is refused", "clock-parse", { clock: "not-a-clock" }],
+		[
+			"a clock that is a number, not text, is refused",
+			"clock-parse",
+			{ clock: 5 },
+			"parseClock takes only text in the clock format, so a number is invalid-clock (ADR 0006, decision 5).",
+		],
 	])
 }

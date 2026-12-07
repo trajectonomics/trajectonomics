@@ -1,5 +1,5 @@
 {
-  "note": "The hybrid logical clock (12 hex digits of milliseconds, 4 of a counter, 16 of a device id) and the field-by-field merge (ADR 0006, decision 5). A merge keeps each field's newer clock; equal clocks must carry equal values. A clock more than 24 hours ahead of the device is refused, and a refused clock moves nothing.",
+  "note": "The hybrid logical clock (12 hex digits of milliseconds, 4 of a counter, 16 of a device id) and the field-by-field merge (ADR 0006, decision 5). A merge keeps each field's newer clock. Equal clocks with different values keep the greater canonical JSON and list the field in conflicts. A field that is not a valid [value, clock] pair is refused. A clock more than 24 hours ahead of the device is refused, and a refused clock moves nothing.",
   "cases": [
     {
       "name": "a phone's amount and a laptop's memo both survive",
@@ -81,10 +81,6 @@
               "150.00",
               "00000000000a00000123456789abcdef"
             ],
-            "memo": [
-              "lunch",
-              "00000000000b0000fedcba9876543210"
-            ],
             "deleted": [
               false,
               "00000000000100000123456789abcdef"
@@ -103,9 +99,14 @@
                 }
               ],
               "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "lunch",
+              "00000000000b0000fedcba9876543210"
             ]
           }
-        }
+        },
+        "conflicts": []
       }
     },
     {
@@ -188,10 +189,6 @@
               "200.00",
               "0000000000140000fedcba9876543210"
             ],
-            "memo": [
-              "coffee",
-              "00000000000100000123456789abcdef"
-            ],
             "deleted": [
               false,
               "00000000000100000123456789abcdef"
@@ -210,9 +207,14 @@
                 }
               ],
               "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
             ]
           }
-        }
+        },
+        "conflicts": []
       }
     },
     {
@@ -295,10 +297,6 @@
               "120.00",
               "00000000000100000123456789abcdef"
             ],
-            "memo": [
-              "lunch",
-              "0000000000090000fedcba9876543210"
-            ],
             "deleted": [
               true,
               "00000000000500000123456789abcdef"
@@ -317,9 +315,14 @@
                 }
               ],
               "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "lunch",
+              "0000000000090000fedcba9876543210"
             ]
           }
-        }
+        },
+        "conflicts": []
       }
     },
     {
@@ -402,10 +405,6 @@
               "120.00",
               "00000000000100000123456789abcdef"
             ],
-            "memo": [
-              "coffee",
-              "00000000000100000123456789abcdef"
-            ],
             "deleted": [
               false,
               "0000000000060000fedcba9876543210"
@@ -424,9 +423,14 @@
                 }
               ],
               "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
             ]
           }
-        }
+        },
+        "conflicts": []
       }
     },
     {
@@ -520,13 +524,16 @@
               "120.00",
               "00000000000100000123456789abcdef"
             ],
-            "memo": [
-              "coffee",
-              "00000000000100000123456789abcdef"
-            ],
             "deleted": [
               false,
               "00000000000100000123456789abcdef"
+            ],
+            "future.field": [
+              [
+                1,
+                2
+              ],
+              "00000000000400000123456789abcdef"
             ],
             "legs": [
               [
@@ -543,19 +550,17 @@
               ],
               "00000000000100000123456789abcdef"
             ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
             "openjot.source": [
               "slip",
               "0000000000030000fedcba9876543210"
-            ],
-            "future.field": [
-              [
-                1,
-                2
-              ],
-              "00000000000400000123456789abcdef"
             ]
           }
-        }
+        },
+        "conflicts": []
       }
     },
     {
@@ -638,10 +643,6 @@
               "1.00",
               "00000000000700000123456789abcdef"
             ],
-            "memo": [
-              "coffee",
-              "00000000000100000123456789abcdef"
-            ],
             "deleted": [
               false,
               "00000000000100000123456789abcdef"
@@ -660,13 +661,18 @@
                 }
               ],
               "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
             ]
           }
-        }
+        },
+        "conflicts": []
       }
     },
     {
-      "name": "equal clocks with different values are refused",
+      "name": "equal clocks with different values: the greater canonical value wins and is reported",
       "op": "merge-records",
       "inputs": {
         "a": {
@@ -737,8 +743,44 @@
         }
       },
       "outputs": {
-        "error": "clock-conflict"
-      }
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "2.00",
+              "00000000000700000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "conflicts": [
+          "amount"
+        ]
+      },
+      "note": "The two values are the strings \"1.00\" and \"2.00\" at one clock. Canonical JSON of \"2.00\" is greater, so it wins, and amount is listed in conflicts so the record can be flagged (ADR 0006, decision 5)."
     },
     {
       "name": "two different records are not merged",
@@ -814,6 +856,1210 @@
       "outputs": {
         "error": "invalid-input"
       }
+    },
+    {
+      "name": "a merge decided by the counter: at one millisecond the higher counter wins over a greater device id",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "150.00",
+              "00000000000a00010123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "100.00",
+              "00000000000a0000fedcba9876543210"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "150.00",
+              "00000000000a00010123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "conflicts": []
+      },
+      "note": "Both clocks are at millisecond 10. The counter is compared before the device id, so counter 1 wins even though the laptop's device id (fedc...) is the greater. The winner is 150.00 and no conflict is reported."
+    },
+    {
+      "name": "a merge decided by the device id: at one millisecond and counter the greater device id wins",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "100.00",
+              "00000000000a00000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "200.00",
+              "00000000000a0000fedcba9876543210"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "200.00",
+              "00000000000a0000fedcba9876543210"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "conflicts": []
+      },
+      "note": "Same millisecond and counter, so the device id decides: fedc... is greater than 0123..., so the laptop's 200.00 wins."
+    },
+    {
+      "name": "an equal-clock tie whose deep values differ only in key order is not a conflict",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": {
+                  "b": 2,
+                  "a": [
+                    1,
+                    {
+                      "d": null,
+                      "c": true
+                    }
+                  ]
+                },
+                "y": "s"
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "y": "s",
+                "x": {
+                  "a": [
+                    1,
+                    {
+                      "c": true,
+                      "d": null
+                    }
+                  ],
+                  "b": 2
+                }
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": {
+                  "b": 2,
+                  "a": [
+                    1,
+                    {
+                      "d": null,
+                      "c": true
+                    }
+                  ]
+                },
+                "y": "s"
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        },
+        "conflicts": []
+      },
+      "note": "The two meta values have the same canonical JSON, because JCS sorts keys. So no conflict is reported. The merge keeps the first side's value; key order is not part of a value."
+    },
+    {
+      "name": "an equal-clock tie with two deep values keeps the greater canonical JSON, and reports the field",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": 10
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": 9
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": 9
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        },
+        "conflicts": [
+          "meta"
+        ]
+      },
+      "note": "Canonical JSON is compared as text: '{\"x\":9}' is greater than '{\"x\":10}', because '9' sorts after '1'. So {\"x\":9} wins even though 9 is smaller, and meta is listed as a conflict."
+    },
+    {
+      "name": "the same tie merged the other way round gives the same value",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": 9
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": 10
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "meta": [
+              {
+                "x": 9
+              },
+              "00000000000700000123456789abcdef"
+            ]
+          }
+        },
+        "conflicts": [
+          "meta"
+        ]
+      },
+      "note": "The mirror of the previous case: merging in the other order must give the same value, so the merge is commutative (ADR 0006, decision 5)."
+    },
+    {
+      "name": "a field that is a bare value, not a [value, clock] pair, is refused",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": "lunch",
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A field has to be a two-item array. A bare string is refused with invalid-input before anything merges."
+    },
+    {
+      "name": "a field whose clock is not in the clock format is refused",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "evil",
+              "zzzz"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The clock 'zzzz' is not 32 lowercase hex characters, so the field is not a valid pair, and the merge throws invalid-input."
+    },
+    {
+      "name": "a clock that is a number, not text, is refused",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "150.00",
+              5
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A clock must be text in the clock format. A number is refused, so no coercion can make it match."
+    },
+    {
+      "name": "a field named __proto__, parsed from JSON, survives the merge as an ordinary field",
+      "op": "merge-records",
+      "inputs": {
+        "a": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "__proto__": [
+              "hello",
+              "00000000000300000123456789abcdef"
+            ],
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "b": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "lunch",
+              "0000000000020000fedcba9876543210"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "__proto__": [
+              "hello",
+              "00000000000300000123456789abcdef"
+            ],
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "deleted": [
+              false,
+              "00000000000100000123456789abcdef"
+            ],
+            "legs": [
+              [
+                {
+                  "account": "kbank",
+                  "amount": "-120.00",
+                  "currency": "THB"
+                },
+                {
+                  "account": "food",
+                  "amount": "120.00",
+                  "currency": "THB"
+                }
+              ],
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "lunch",
+              "0000000000020000fedcba9876543210"
+            ]
+          }
+        },
+        "conflicts": []
+      },
+      "note": "A __proto__ field from JSON.parse is an own property. The merge keeps it with its value, so the output's own __proto__ is ['hello', clock] and its prototype is unchanged."
+    },
+    {
+      "name": "a clock that beats the field's clock sets the field",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "amount",
+        "value": "150.00",
+        "clock": "0000000000020000fedcba9876543210"
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "150.00",
+              "0000000000020000fedcba9876543210"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "note": "The new clock is at millisecond 2, after the field's millisecond 1, so the edit is applied."
+    },
+    {
+      "name": "a clock equal to the field's clock is refused",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "amount",
+        "value": "150.00",
+        "clock": "00000000000100000123456789abcdef"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "Equal is not beating: a local edit always ticks first, so an equal clock is a bug and is refused with invalid-input (ADR 0006, decision 5)."
+    },
+    {
+      "name": "a clock behind the field's clock is refused",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "amount",
+        "value": "150.00",
+        "clock": "0000000000000009fedcba9876543210"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "Millisecond 0 is behind millisecond 1, even with a counter of 9, so the edit is refused."
+    },
+    {
+      "name": "a field the record does not have yet takes any clock",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "payee",
+        "value": "Cafe",
+        "clock": "00000000000100000123456789abcdef"
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ],
+            "payee": [
+              "Cafe",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "note": "With no current clock, nothing beats nothing, so the first write of a field is accepted."
+    },
+    {
+      "name": "null clears an optional field",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "memo",
+        "value": null,
+        "clock": "00000000000300000123456789abcdef"
+      },
+      "outputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              null,
+              "00000000000300000123456789abcdef"
+            ]
+          }
+        }
+      },
+      "note": "null is a valid value for an optional field (ADR 0006, decision 3), so memo is cleared at a later clock."
+    },
+    {
+      "name": "a clock that is not in the clock format is refused",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "memo",
+        "value": "x",
+        "clock": "not-a-clock"
+      },
+      "outputs": {
+        "error": "invalid-clock"
+      },
+      "note": "not-a-clock is not 32 lowercase hex characters, so it is invalid-clock, which is checked before the field's clock."
+    },
+    {
+      "name": "a clock that is a number is refused",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "amount": [
+              "120.00",
+              "00000000000100000123456789abcdef"
+            ],
+            "memo": [
+              "coffee",
+              "00000000000100000123456789abcdef"
+            ]
+          }
+        },
+        "name": "memo",
+        "value": "x",
+        "clock": 5
+      },
+      "outputs": {
+        "error": "invalid-clock"
+      },
+      "note": "A clock must be text in the clock format, so a number is refused as invalid-clock."
+    },
+    {
+      "name": "a record with a field that is not a pair is refused before the edit",
+      "op": "set-field",
+      "inputs": {
+        "state": {
+          "type": "ledger.transaction",
+          "id": "t-1",
+          "fields": {
+            "memo": "lunch"
+          }
+        },
+        "name": "amount",
+        "value": "1.00",
+        "clock": "00000000000200000123456789abcdef"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The record's own fields are checked first, so a bare memo makes the whole edit invalid-input."
     },
     {
       "name": "a tick at a later millisecond starts counting again at zero",
@@ -901,6 +2147,34 @@
       }
     },
     {
+      "name": "a clock with the same millisecond and a higher remote counter is adopted, with the device's own id",
+      "op": "clock-receive",
+      "inputs": {
+        "local": "0000000003e800020123456789abcdef",
+        "remote": "0000000003e80005fedcba9876543210",
+        "nowMs": 1000
+      },
+      "outputs": {
+        "accepted": true,
+        "local": "0000000003e800050123456789abcdef"
+      },
+      "note": "Same millisecond, so the counter decides: 5 beats 2. The device keeps its own id (PHONE), so its later ticks never repeat the laptop's clock. Result: 1000 ms, counter 5, PHONE."
+    },
+    {
+      "name": "a clock with the same millisecond and a lower remote counter moves nothing",
+      "op": "clock-receive",
+      "inputs": {
+        "local": "0000000003e800020123456789abcdef",
+        "remote": "0000000003e80001fedcba9876543210",
+        "nowMs": 1000
+      },
+      "outputs": {
+        "accepted": true,
+        "local": "0000000003e800020123456789abcdef"
+      },
+      "note": "Same millisecond and a counter of 1, which is behind the device's 2, so the device's own clock is unchanged."
+    },
+    {
       "name": "a clock reads back into its milliseconds, counter and device",
       "op": "clock-parse",
       "inputs": {
@@ -921,6 +2195,17 @@
       "outputs": {
         "error": "invalid-clock"
       }
+    },
+    {
+      "name": "a clock that is a number, not text, is refused",
+      "op": "clock-parse",
+      "inputs": {
+        "clock": 5
+      },
+      "outputs": {
+        "error": "invalid-clock"
+      },
+      "note": "parseClock takes only text in the clock format, so a number is invalid-clock (ADR 0006, decision 5)."
     }
   ]
 }

@@ -1,0 +1,38 @@
+import { pull, run } from "./hold-runs"
+import { casesOf } from "./ops"
+
+/** Who is held: authors sorted, zero held records, mixed causes, and the refusals. */
+export async function holdAuthorsCases() {
+	return casesOf([
+		[
+			"the held authors come back sorted by name",
+			"should-hold",
+			pull(1_000, [run("zoe", "delete", 501), run("ana", "delete", 501), run("ben", "delete", 3)]),
+			"zoe and ana are over 500; ben is not. The output is sorted, so every device lists them the same way.",
+		],
+		[
+			"with no records held, one delete is more than 20% of zero, so it is held",
+			"should-hold",
+			pull(0, [run("x", "delete", 1)]),
+			"1 * 5 = 5 is more than 0.",
+		],
+		[
+			"caused changes do not count toward the 20%, but uncaused ones do",
+			"should-hold",
+			pull(100, [run("admin", "delete", 400, 12), run("admin", "change", 20)]),
+			"The 400 caused changes are exempt. The 20 uncaused ones are exactly 20% of 100, so nothing is held. Counting all 420 would have held the author.",
+		],
+		[
+			"a change kind that is not create, change or delete is refused, so it cannot slip past the hold",
+			"should-hold",
+			pull(100, [run("x", "update", 1)]),
+			"An unknown kind is invalid-input rather than being treated as exempt.",
+		],
+		[
+			"a negative held count is refused",
+			"should-hold",
+			pull(-1, []),
+			"A held count below zero is not a count of records, so it is invalid-input.",
+		],
+	])
+}

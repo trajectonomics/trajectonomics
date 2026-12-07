@@ -35,12 +35,19 @@ function checkLeg(
 		problems.push({ code: "bad-leg", leg: index })
 		return undefined
 	}
-	if (accounts !== undefined && !Object.hasOwn(accounts, parts.account)) {
+	const account =
+		accounts !== undefined && Object.hasOwn(accounts, parts.account)
+			? accounts[parts.account]
+			: undefined
+	if (accounts !== undefined && account === undefined) {
 		problems.push({ code: "unknown-account", leg: index })
 	}
 	if (!isKnownCurrency(parts.currency)) {
 		problems.push({ code: "unknown-currency", leg: index })
 		return undefined
+	}
+	if (account !== undefined && account.currency !== parts.currency) {
+		problems.push({ code: "currency-mismatch", leg: index })
 	}
 	const minor = parseAmount(parts.amount, parts.currency)
 	if (minor === null) {

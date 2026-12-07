@@ -3,16 +3,17 @@ import type { AccountIndex, Leg } from "./index"
 import { shapeOf } from "./index"
 
 const ACCOUNTS: AccountIndex = {
-	kbank: { type: "asset", kind: "bank" },
-	savings: { type: "asset", kind: "bank" },
-	card: { type: "liability", kind: "card" },
-	food: { type: "expense", kind: "food" },
-	salary: { type: "income", kind: "salary" },
-	bonus: { type: "income", kind: "bonus" },
-	tax: { type: "expense", kind: "tax-withheld" },
-	sso: { type: "expense", kind: "social-security" },
-	pvd: { type: "expense", kind: "provident-fund" },
-	other: { type: "expense", kind: "other-deduction" },
+	kbank: { type: "asset", kind: "bank", currency: "THB" },
+	savings: { type: "asset", kind: "bank", currency: "THB" },
+	card: { type: "liability", kind: "card", currency: "THB" },
+	food: { type: "expense", kind: "food", currency: "THB" },
+	salary: { type: "income", kind: "salary", currency: "THB" },
+	bonus: { type: "income", kind: "bonus", currency: "THB" },
+	tax: { type: "expense", kind: "tax-withheld", currency: "THB" },
+	sso: { type: "expense", kind: "social-security", currency: "THB" },
+	pvd: { type: "expense", kind: "provident-fund", currency: "THB" },
+	pvdFund: { type: "asset", kind: "provident-fund", currency: "THB" },
+	other: { type: "expense", kind: "other-deduction", currency: "THB" },
 }
 
 const leg = (account: string, amount: string, currency = "THB"): Leg => ({
@@ -91,5 +92,21 @@ describe("the shape of a transaction says how an app may show it", () => {
 
 	test("a leg on an account that is not listed makes the shape split", () => {
 		expect(shapeOf([leg("kbank", "-120.00"), leg("gone", "120.00")], ACCOUNTS)).toBe("split")
+	})
+
+	test("deductions are picked by kind, whatever their type: a provident fund that is an asset is a deduction", () => {
+		const legs = [leg("salary", "-50000.00"), leg("kbank", "48000.00"), leg("pvdFund", "2000.00")]
+		expect(shapeOf(legs, ACCOUNTS)).toBe("salary")
+	})
+
+	test("a negative deduction is not a deduction, so the transaction is split", () => {
+		const legs = [leg("salary", "-50000.00"), leg("kbank", "50500.00"), leg("tax", "-500.00")]
+		expect(shapeOf(legs, ACCOUNTS)).toBe("split")
+	})
+
+	test("two legs on one account are split, never a transfer or a simple record", () => {
+		expect(shapeOf([leg("kbank", "-100.00"), leg("kbank", "100.00")], ACCOUNTS)).toBe("split")
+		expect(shapeOf([leg("card", "-80.50"), leg("card", "80.50")], ACCOUNTS)).toBe("split")
+		expect(shapeOf([leg("food", "-120.00"), leg("food", "120.00")], ACCOUNTS)).toBe("split")
 	})
 })

@@ -1,0 +1,317 @@
+{
+  "note": "The mass-change hold (ADR 0002, decision 4). Each input is a pull's held record count, whether it is a first pull, and runs of identical changes (author, kind, count, and an optional cause). An author is held when its deletes and changes, without a numeric or \"restore\" cause, are more than 500 or more than 20% of the held records. Creates never count.",
+  "cases": [
+    {
+      "name": "500 deletes from one author out of 100,000 held records are not held",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100000,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "somchai-phone",
+            "kind": "delete",
+            "count": 500
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "500 is not more than 500, and 500 * 5 = 2,500 is not more than 100,000, so nothing is held."
+    },
+    {
+      "name": "501 deletes from one author are held",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100000,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "somchai-phone",
+            "kind": "delete",
+            "count": 501
+          }
+        ]
+      },
+      "outputs": {
+        "authors": [
+          "somchai-phone"
+        ]
+      },
+      "note": "501 is more than 500, so the author is held, whatever the held count."
+    },
+    {
+      "name": "20 changes out of 100 held records are exactly 20%, so not held",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "phone",
+            "kind": "change",
+            "count": 20
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "The rule is more than 20%: 20 * 5 = 100 is not more than 100."
+    },
+    {
+      "name": "21 changes out of 100 held records are more than 20%, so held",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "phone",
+            "kind": "change",
+            "count": 21
+          }
+        ]
+      },
+      "outputs": {
+        "authors": [
+          "phone"
+        ]
+      },
+      "note": "21 * 5 = 105 is more than 100."
+    },
+    {
+      "name": "creates never count: 1,000 creates against 100 held records hold nothing",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "importer",
+            "kind": "create",
+            "count": 1000
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "A create is a record the device does not hold, and adding can't destroy anything (ADR 0002, decision 4)."
+    },
+    {
+      "name": "a numeric cause exempts the change, however many there are",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "admin",
+            "kind": "delete",
+            "count": 900,
+            "cause": 12
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "A delete with a log-entry number as cause is a re-sign the relay and devices accept (ADR 0002, decision 4), so it does not count."
+    },
+    {
+      "name": "a restore exempts the change",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "admin",
+            "kind": "delete",
+            "count": 900,
+            "cause": "restore"
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "Cause \"restore\" is the owner's or admin's deliberate restore, which shows one notice instead of a hold."
+    },
+    {
+      "name": "a null cause counts: it is neither a log entry nor a restore",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "admin",
+            "kind": "change",
+            "count": 21,
+            "cause": null
+          }
+        ]
+      },
+      "outputs": {
+        "authors": [
+          "admin"
+        ]
+      },
+      "note": "Only a number or \"restore\" is exempt. null is anything else, so the 21 changes count and are held."
+    },
+    {
+      "name": "a text cause counts, even one that looks like a number",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "admin",
+            "kind": "change",
+            "count": 21,
+            "cause": "12"
+          }
+        ]
+      },
+      "outputs": {
+        "authors": [
+          "admin"
+        ]
+      },
+      "note": "The cause \"12\" is text, not the number 12, so it is not a log entry and counts."
+    },
+    {
+      "name": "a first pull holds nothing, however many deletes it brings",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 0,
+        "firstPull": true,
+        "runs": [
+          {
+            "author": "seeder",
+            "kind": "delete",
+            "count": 2000
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "A device's first pull has nothing to protect yet (ADR 0002, decision 4)."
+    },
+    {
+      "name": "the held authors come back sorted by name",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 1000,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "zoe",
+            "kind": "delete",
+            "count": 501
+          },
+          {
+            "author": "ana",
+            "kind": "delete",
+            "count": 501
+          },
+          {
+            "author": "ben",
+            "kind": "delete",
+            "count": 3
+          }
+        ]
+      },
+      "outputs": {
+        "authors": [
+          "ana",
+          "zoe"
+        ]
+      },
+      "note": "zoe and ana are over 500; ben is not. The output is sorted, so every device lists them the same way."
+    },
+    {
+      "name": "with no records held, one delete is more than 20% of zero, so it is held",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 0,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "x",
+            "kind": "delete",
+            "count": 1
+          }
+        ]
+      },
+      "outputs": {
+        "authors": [
+          "x"
+        ]
+      },
+      "note": "1 * 5 = 5 is more than 0."
+    },
+    {
+      "name": "caused changes do not count toward the 20%, but uncaused ones do",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "admin",
+            "kind": "delete",
+            "count": 400,
+            "cause": 12
+          },
+          {
+            "author": "admin",
+            "kind": "change",
+            "count": 20
+          }
+        ]
+      },
+      "outputs": {
+        "authors": []
+      },
+      "note": "The 400 caused changes are exempt. The 20 uncaused ones are exactly 20% of 100, so nothing is held. Counting all 420 would have held the author."
+    },
+    {
+      "name": "a change kind that is not create, change or delete is refused, so it cannot slip past the hold",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 100,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": "x",
+            "kind": "update",
+            "count": 1
+          }
+        ]
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "An unknown kind is invalid-input rather than being treated as exempt."
+    },
+    {
+      "name": "a negative held count is refused",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": -1,
+        "firstPull": false,
+        "runs": []
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A held count below zero is not a count of records, so it is invalid-input."
+    }
+  ]
+}

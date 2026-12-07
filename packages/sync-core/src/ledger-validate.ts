@@ -21,7 +21,8 @@ const TRANSACTION_FIELD_TYPES: Readonly<Record<string, FieldType>> = {
 export function validateTransaction(values: JsonObject, accounts?: AccountIndex): Validation {
 	const problems: Problem[] = []
 	if (!isCalendarDate(values["date"])) problems.push({ code: "bad-date", field: "date" })
-	if (values["time"] !== undefined && !isTimeOfDay(values["time"])) {
+	const time = values["time"]
+	if (time !== undefined && time !== null && !isTimeOfDay(time)) {
 		problems.push({ code: "bad-time", field: "time" })
 	}
 	checkFieldTypes(values, TRANSACTION_FIELD_TYPES, problems)
@@ -29,7 +30,11 @@ export function validateTransaction(values: JsonObject, accounts?: AccountIndex)
 	return verdict(problems)
 }
 
-/** Checks a type table against the values that are present; absent fields pass. */
+/**
+ * Checks a type table against the values that are present. An absent value passes, and so does
+ * `null`, which clears an optional field (ADR 0006, decision 3). A required field is checked by its
+ * caller, so it cannot be null here.
+ */
 export function checkFieldTypes(
 	values: JsonObject,
 	types: Readonly<Record<string, FieldType>>,
@@ -37,7 +42,9 @@ export function checkFieldTypes(
 ): void {
 	for (const [name, type] of Object.entries(types)) {
 		const value = values[name]
-		if (value !== undefined && !fits(value, type)) problems.push({ code: "bad-field", field: name })
+		if (value !== undefined && value !== null && !fits(value, type)) {
+			problems.push({ code: "bad-field", field: name })
+		}
 	}
 }
 

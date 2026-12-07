@@ -4,13 +4,14 @@ import { mergeFile } from "./cases-merge"
 import { negativeFile } from "./cases-negative"
 import { recoveryCases } from "./cases-recovery"
 import { signatureFiles } from "./cases-signatures"
-import type { VectorFile } from "./helpers"
+import { currenciesFile } from "./currencies-file"
+import { holdFile } from "./hold-file"
 import { ledgerFile } from "./ledger-file"
 
 export type { VectorCase, VectorFile } from "./helpers"
 export { runCase } from "./ops"
 
-async function buildFiles(): Promise<Record<string, VectorFile>> {
+async function buildFiles(): Promise<Record<string, object>> {
 	const basic = await basicCases()
 	const recovery = await recoveryCases()
 	const main = await mainCases()
@@ -22,6 +23,8 @@ async function buildFiles(): Promise<Record<string, VectorFile>> {
 		"negative.json": await negativeFile(basic, recovery, main),
 		"merge.json": await mergeFile(),
 		"ledger.json": await ledgerFile(),
+		"hold.json": await holdFile(),
+		"currencies.json": currenciesFile(),
 	}
 }
 

@@ -4,9 +4,10 @@ import { type AccountIndex, validateTransaction } from "./index"
 import type { Validation } from "./ledger-problem"
 
 const ACCOUNTS: AccountIndex = {
-	kbank: { type: "asset", kind: "bank" },
-	food: { type: "expense", kind: "food" },
-	jpy: { type: "asset", kind: "cash" },
+	kbank: { type: "asset", kind: "bank", currency: "THB" },
+	food: { type: "expense", kind: "food", currency: "THB" },
+	jpy: { type: "asset", kind: "cash", currency: "JPY" },
+	usd: { type: "expense", kind: "food", currency: "USD" },
 }
 
 const thb = (account: string, amount: string) => ({ account, amount, currency: "THB" })
@@ -74,7 +75,24 @@ describe("validateTransaction reports each rule by a stable code", () => {
 		expect(validateTransaction(valid({ time: "23:59" }))).toEqual({ ok: true })
 		expect(codesOf(validateTransaction(valid({ time: "24:00" })))).toEqual(["bad-time"])
 		expect(codesOf(validateTransaction(valid({ time: "9:30" })))).toEqual(["bad-time"])
-		expect(codesOf(validateTransaction(valid({ time: null })))).toEqual(["bad-time"])
+		expect(codesOf(validateTransaction(valid({ time: 930 })))).toEqual(["bad-time"])
+	})
+
+	test("null clears an optional field, so a null time, memo or payee is valid", () => {
+		expect(validateTransaction(valid({ time: null, memo: null, payee: null }))).toEqual({
+			ok: true,
+		})
+		expect(codesOf(validateTransaction(valid({ date: null })))).toEqual(["bad-date"])
+		expect(codesOf(validateTransaction({ date: "2026-01-15", legs: null }))).toEqual(["bad-legs"])
+	})
+
+	test("a __proto__ key from JSON is an unknown field, so it does not stand in for a date or legs", () => {
+		const parsed = JSON.parse('{"__proto__":{"memo":"x"}}') as JsonObject
+		expect(codesOf(validateTransaction(parsed))).toEqual(["bad-date", "bad-legs"])
+		const withKey = JSON.parse(
+			`{"date":"2026-01-15","__proto__":{"source":"slip"},"legs":${JSON.stringify(coffee)}}`,
+		) as JsonObject
+		expect(validateTransaction(withKey)).toEqual({ ok: true })
 	})
 
 	test("bad-field: a text field is a string, tags are a list of strings, deleted is a boolean", () => {
@@ -125,6 +143,17 @@ describe("validateTransaction reports each rule by a stable code", () => {
 		expect(codesOf(validateTransaction(valid({ legs: off })))).toEqual(["unbalanced"])
 		const twoCurrencies = [thb("kbank", "-120.00"), thb("food", "120.00"), thb("food", "5.00")]
 		expect(codesOf(validateTransaction(valid({ legs: twoCurrencies })))).toEqual(["unbalanced"])
+	})
+
+	test("currency-mismatch: with an account index, a leg's currency must be its account's", () => {
+		const legs = [thb("kbank", "-100.00"), { account: "usd", amount: "100.00", currency: "THB" }]
+		expect(codesOf(validateTransaction(valid({ legs }), ACCOUNTS))).toEqual(["currency-mismatch"])
+		expect(validateTransaction(valid({ legs: coffee }), ACCOUNTS)).toEqual({ ok: true })
+	})
+
+	test("balances per currency: a THB debit and a USD credit of the same digits do not cancel", () => {
+		const mixed = [thb("kbank", "-100.00"), { account: "usd", amount: "100.00", currency: "USD" }]
+		expect(codesOf(validateTransaction(valid({ legs: mixed })))).toEqual(["unbalanced"])
 	})
 
 	test("unknown-account: with an account index, every leg's account must be in it", () => {

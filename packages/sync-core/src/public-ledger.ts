@@ -21,6 +21,7 @@ export type { Problem, ProblemCode, Validation } from "./ledger-problem"
 export { validateTransaction } from "./ledger-validate"
 export {
 	type FieldValue,
+	type MergeResult,
 	mergeRecords,
 	type RecordState,
 	setField,

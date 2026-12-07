@@ -3,10 +3,30 @@ import { codeOf } from "../scripts/test-support"
 import { validateAccount } from "./index"
 import { MINOR_DIGITS, minorDigits, parseAmount } from "./ledger"
 
-describe("the currencies and their minor units", () => {
-	test("THB, USD, EUR, GBP and SGD have two minor digits, and JPY and KRW have none", () => {
-		expect(MINOR_DIGITS).toEqual({ THB: 2, USD: 2, EUR: 2, GBP: 2, SGD: 2, JPY: 0, KRW: 0 })
+describe("the currencies and their minor units (ISO 4217, ADR 0006, decision 3)", () => {
+	test("the table is the active ISO 4217 codes with a minor-unit count, and is frozen", () => {
+		expect(Object.keys(MINOR_DIGITS)).toHaveLength(165)
 		expect(Object.isFrozen(MINOR_DIGITS)).toBe(true)
+		expect(Object.values(MINOR_DIGITS).every((digits) => digits >= 0 && digits <= 4)).toBe(true)
+	})
+
+	test("checked by hand against ISO 4217: THB 2, JPY 0, KWD 3, CNY 2, BHD 3, CLF 4, KRW 0", () => {
+		expect(MINOR_DIGITS).toMatchObject({
+			THB: 2,
+			JPY: 0,
+			KWD: 3,
+			CNY: 2,
+			USD: 2,
+			BHD: 3,
+			CLF: 4,
+			KRW: 0,
+		})
+	})
+
+	test("codes with no minor-unit count (gold, the SDR, XXX) are not currencies", () => {
+		for (const code of ["XAU", "XDR", "XXX", "XTS", "XBA"]) {
+			expect(codeOf(() => minorDigits(code))).toBe("unknown-currency")
+		}
 	})
 
 	test("a currency with no minor-unit count is a typed error", () => {
@@ -40,8 +60,17 @@ describe("an amount as BigInt minor units", () => {
 		expect(parseAmount("", "THB")).toBeNull()
 	})
 
-	test("never rounds: a large amount stays exact", () => {
-		expect(parseAmount("9007199254740993.01", "THB")).toBe(900719925474099301n)
+	test("never rounds: an amount at the ceiling stays exact", () => {
+		expect(parseAmount("90071992547409.91", "THB")).toBe(9007199254740991n)
+		expect(parseAmount("-90071992547409.91", "THB")).toBe(-9007199254740991n)
+	})
+
+	test("refuses a magnitude above 2^53 - 1 minor units, on either side of zero", () => {
+		expect(parseAmount("90071992547409.92", "THB")).toBeNull()
+		expect(parseAmount("-90071992547409.92", "THB")).toBeNull()
+		expect(parseAmount("9007199254740993.01", "THB")).toBeNull()
+		expect(parseAmount("9007199254740991", "JPY")).toBe(9007199254740991n)
+		expect(parseAmount("9007199254740992", "JPY")).toBeNull()
 	})
 
 	test("an unknown currency is a typed error, not a guess", () => {
@@ -87,6 +116,28 @@ describe("validateAccount", () => {
 		expect(validateAccount({ name: "x", type: "asset", currency: "XYZ" })).toEqual({
 			ok: false,
 			problems: [{ code: "unknown-currency", field: "currency" }],
+		})
+	})
+
+	test("a names map holds text values only", () => {
+		expect(
+			validateAccount({ name: "x", type: "asset", currency: "THB", names: { en: 3 } }),
+		).toEqual({
+			ok: false,
+			problems: [{ code: "bad-field", field: "names" }],
+		})
+		expect(validateAccount({ name: "x", type: "asset", currency: "THB", names: null })).toEqual({
+			ok: true,
+		})
+	})
+
+	test("a required field cannot be null, but an optional one can clear to null", () => {
+		expect(validateAccount({ name: null, type: "asset", currency: "THB" })).toEqual({
+			ok: false,
+			problems: [{ code: "bad-field", field: "name" }],
+		})
+		expect(validateAccount({ name: "x", type: "asset", currency: "THB", kind: null })).toEqual({
+			ok: true,
 		})
 	})
 
