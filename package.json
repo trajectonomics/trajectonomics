@@ -27,6 +27,7 @@
 		"apps/data",
 		"apps/data/collector",
 		"apps/intake",
+		"apps/relay",
 		"apps/openjot",
 		"skills/customer",
 		"skills/internal",

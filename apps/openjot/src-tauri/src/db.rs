@@ -256,6 +256,9 @@ pub struct AppSettings {
     /// frontend that does not send it keeps it on.
     #[serde(default = "default_true")]
     pub price_feed_enabled: bool,
+    /// Lets a person change a split record's parts (ADR 0022). Off by default.
+    #[serde(default)]
+    pub edit_split_transactions: bool,
 }
 
 fn default_reminder_time() -> String {
@@ -288,6 +291,7 @@ impl Default for AppSettings {
             reminder_enabled: false,
             reminder_time: default_reminder_time(),
             price_feed_enabled: true,
+            edit_split_transactions: false,
         }
     }
 }
@@ -378,6 +382,17 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             amount_satang INTEGER NOT NULL,
             PRIMARY KEY (record_id, position)
         );
+
+        DROP VIEW IF EXISTS record_category_parts;
+        CREATE VIEW record_category_parts AS
+          SELECT r.id AS record_id, r.category_id AS category_id,
+                 r.amount_satang - COALESCE((SELECT SUM(ABS(l.amount_satang)) FROM record_legs l
+                                             WHERE l.record_id = r.id AND l.kind = 'category'), 0) AS amount_satang,
+                 EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.kind = 'category') AS is_split
+          FROM records r
+          UNION ALL
+          SELECT l.record_id, l.category_id, ABS(l.amount_satang), 1
+          FROM record_legs l WHERE l.kind = 'category';
 
         CREATE INDEX IF NOT EXISTS idx_records_date ON records(local_date DESC);
         CREATE INDEX IF NOT EXISTS idx_records_kind ON records(kind);
@@ -1169,6 +1184,7 @@ pub fn load_settings(conn: &Connection) -> Result<AppSettings, String> {
                 }
             }
             "price_feed_enabled" => s.price_feed_enabled = v == "true",
+            "edit_split_transactions" => s.edit_split_transactions = v == "true",
             _ => {}
         }
     }
@@ -1196,6 +1212,10 @@ pub fn save_settings(conn: &Connection, s: &AppSettings) -> Result<(), String> {
             valid_reminder_time(&s.reminder_time).unwrap_or_else(default_reminder_time),
         ),
         ("price_feed_enabled", s.price_feed_enabled.to_string()),
+        (
+            "edit_split_transactions",
+            s.edit_split_transactions.to_string(),
+        ),
     ];
     for (k, v) in pairs {
         conn.execute(
@@ -1741,39 +1761,7 @@ pub fn save_typed_record(conn: &Connection, input: &RecordInput) -> Result<Recor
 }
 
 fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
-    let current = match input.id.as_deref().filter(|s| !s.is_empty()) {
-        Some(id) => crate::legs::legs_of(conn, id)?,
-        None => Vec::new(),
-    };
-    let legs = match input.legs.as_deref() {
-        Some(list) => crate::legs::normalise_legs(list)?,
-        None => current,
-    };
-    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
-    let counts_as_income = input.kind != "income" || input.counts_as_income;
-    crate::legs::validate_salary_legs(
-        &input.kind,
-        input.amount_satang,
-        input.category_id.as_deref(),
-        counts_as_income,
-        has_debts,
-        has_payback,
-        &legs,
-    )?;
-    let record = save_record_row(conn, input)?;
-    if input.legs.is_none() {
-        return Ok(record);
-    }
-    crate::legs::replace_legs(conn, &record.id, &legs)?;
-    if !legs.is_empty() {
-        // A Salary category deleted before it could not be (ADR 0022) comes back with its payslips.
-        conn.execute(
-            "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
-            params![crate::legs::SALARY_CATEGORY],
-        )
-        .map_err(|e| format!("restore the Salary category: {e}"))?;
-    }
-    get_record_by_id(conn, &record.id)?.ok_or_else(|| "record disappeared after legs".to_string())
+    save_record_row(conn, input)
 }
 
 fn save_record_row(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
@@ -1908,6 +1896,40 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     };
     // The hand mark is a spending rule only (ADR 0019).
     let out_of_budget = input.kind == "spending" && input.out_of_budget;
+
+    // The legs the record will have after this save, checked before anything is written. A
+    // save without `legs` keeps the record's own legs, so every writer is checked (ADR 0022 7).
+    let legs = match input.legs.as_deref() {
+        Some(list) => crate::legs::normalise_legs(list)?,
+        None => match input.id.as_deref().filter(|s| !s.is_empty()) {
+            Some(existing) => crate::legs::legs_of(conn, existing)?,
+            None => Vec::new(),
+        },
+    };
+    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
+    let is_check_adjustment = match input.id.as_deref().filter(|s| !s.is_empty()) {
+        Some(existing) => conn
+            .query_row(
+                "SELECT adjusts_since IS NOT NULL FROM records WHERE id = ?1",
+                params![existing],
+                |r| r.get::<_, bool>(0),
+            )
+            .optional()
+            .map_err(|e| format!("read check adjustment: {e}"))?
+            .unwrap_or(false),
+        None => false,
+    };
+    let check = crate::legs::LegCheck {
+        kind: input.kind.clone(),
+        amount_satang: input.amount_satang,
+        category_id: input.category_id.clone(),
+        counts_as_income,
+        has_debts,
+        has_payback,
+        to_holding_id: to_holding_id.map(str::to_string),
+        is_check_adjustment,
+    };
+    crate::legs::validate_legs(conn, &check, &legs)?;
 
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
@@ -2107,6 +2129,19 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     // Debts and their paybacks belong to the same write as the record they change.
     crate::debts::apply_debts(conn, &id, input)?;
     crate::debts::apply_payback(conn, &id, input)?;
+
+    if input.legs.is_some() {
+        crate::legs::replace_legs(conn, &id, &legs)?;
+        if input.category_id.as_deref() == Some(crate::legs::SALARY_CATEGORY) {
+            // A Salary category deleted before it could not be (ADR 0022) comes back with the next
+            // record filed under it, a payslip with no deductions included.
+            conn.execute(
+                "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
+                params![crate::legs::SALARY_CATEGORY],
+            )
+            .map_err(|e| format!("restore the Salary category: {e}"))?;
+        }
+    }
 
     get_record_by_id(conn, &id)?.ok_or_else(|| "record disappeared after upsert".to_string())
 }

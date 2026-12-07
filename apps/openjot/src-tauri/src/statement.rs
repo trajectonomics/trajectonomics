@@ -724,6 +724,11 @@ fn file_credit(
             params![record, card],
         )
         .map_err(|error| format!("turn slip into a bill payment: {error}"))?;
+        conn.execute(
+            "DELETE FROM record_legs WHERE record_id = ?1",
+            params![record],
+        )
+        .map_err(|error| format!("clear a bill payment's parts: {error}"))?;
         claim(conn, &claim_key, &record, line.amount_satang)?;
         return Ok(Filed::matched());
     }
@@ -2063,6 +2068,37 @@ CREDIT CARD STATEMENT
         assert_eq!(account.as_deref(), Some("kbank"));
         assert_eq!(category, None);
         assert_eq!(claims(&conn, "slip"), 1);
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_payment_line_drops_the_parts_of_a_bill_slip() {
+        let (conn, path) = temp_db();
+        slip(&conn, "slip", 500_000, "2026-10-18", "KTC", 0);
+        conn.execute(
+            "INSERT INTO record_legs (record_id, position, kind, category_id, label, amount_satang)
+             VALUES ('slip', 0, 'category', 'cat_necessities', NULL, 40000)",
+            [],
+        )
+        .expect("split the slip");
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
+        assert_eq!(report.matched, 1);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM record_legs WHERE record_id = 'slip'"),
+            0
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE id = 'slip' AND kind = 'transfer'"
+            ),
+            1
+        );
         drop(conn);
         cleanup(&path);
     }
