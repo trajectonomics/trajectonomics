@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use chrono::{Datelike, Duration, Local, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::banks::ALL_BANKS;
@@ -1335,7 +1336,7 @@ pub fn learn_payee_category(conn: &Connection, payee_raw: &str, category_id: &st
     if norm.len() < 2 {
         return;
     }
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     let _ = conn.execute(
         "INSERT INTO payee_rules (id, pattern, category_id, hit_count)
          VALUES (?1, ?2, ?3, 1)
@@ -1722,7 +1723,7 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         .id
         .clone()
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
     let payee_norm = input.payee_raw.as_deref().map(normalize_payee);
 
     let pocket_id = input.pocket_id.as_deref().filter(|s| !s.is_empty());
@@ -1804,7 +1805,7 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
     if let Some(freq) = input.recurring_frequency.as_deref().filter(|f| !f.is_empty() && *f != "none") {
-        let rule_id = Uuid::new_v4().to_string();
+        let rule_id = Uuid::now_v7().to_string();
         let base_date = NaiveDate::parse_from_str(&input.local_date, "%Y-%m-%d")
             .unwrap_or_else(|_| Local::now().date_naive());
         let next_date = next_occurrence(base_date, freq, Some(base_date.day() as i32));
@@ -2117,6 +2118,27 @@ struct DueRule {
 /// before `today`, catching up on missed runs, and moves each rule's
 /// `next_run_date` past `today`. Everything happens in one transaction, so a
 /// second call posts nothing new. Returns the number of records posted.
+/// The id of a recurring posting, a UUIDv8 made from its rule and due date. Every install gives
+/// the same id for the same rule and day, so two phones that post the same due rent write one
+/// record (ADR 0023). The first 16 bytes of its SHA-256 are the id's bytes.
+pub fn recurring_posting_id(rule_id: &str, due: NaiveDate) -> String {
+    let digest = Sha256::digest(
+        format!("openjot.recurring-posting\0{rule_id}\0{}", due.format("%Y-%m-%d")).as_bytes(),
+    );
+    let mut bytes = [0_u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string()
+}
+
+fn posting_exists(conn: &Connection, id: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM records WHERE id = ?1)",
+        params![id],
+        |r| r.get(0),
+    )
+    .map_err(|e| format!("check recurring posting: {e}"))
+}
+
 pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, String> {
     let tx = conn
         .unchecked_transaction()
@@ -2177,7 +2199,11 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
             _ => false,
         };
         while due <= today {
-            let id = Uuid::new_v4().to_string();
+            let id = recurring_posting_id(&rule.id, due);
+            if posting_exists(&tx, &id)? {
+                due = next_occurrence(due, &rule.frequency, rule.day_of_month);
+                continue;
+            }
             let post = || -> Result<(), String> {
                 tx.execute(
                     "INSERT INTO records (
@@ -2186,7 +2212,8 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                         source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
                         pocket_id, to_account_id, to_pocket_id, counts_as_income
                      ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
-                               ?12, ?13, ?14, ?15)",
+                               ?12, ?13, ?14, ?15)
+                     ON CONFLICT(id) DO NOTHING",
                     params![
                         id,
                         rule.kind,
@@ -2760,6 +2787,78 @@ mod tests {
         );
         assert_eq!(posted_records(&conn, &rule_id).len(), 4);
         assert_eq!(next_run(&conn, &rule_id), "2026-04-14");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_saved_record_gets_a_uuid_v7_id() {
+        let (conn, path) = temp_db();
+        let saved = save_typed_record(
+            &conn,
+            &typed("spending", None, 5000, "2026-04-02", Some("cash"), None),
+        )
+        .expect("save record");
+        assert_eq!(Uuid::parse_str(&saved.id).expect("a uuid").get_version_num(), 7);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_recurring_posting_id_is_a_stable_uuid_v8_for_its_rule_and_day() {
+        let due = ymd("2026-04-07");
+        let id = recurring_posting_id("rule_a", due);
+        assert_eq!(recurring_posting_id("rule_a", due), id);
+        assert_eq!(Uuid::parse_str(&id).expect("a uuid").get_version_num(), 8);
+        assert_ne!(recurring_posting_id("rule_a", ymd("2026-04-14")), id);
+        assert_ne!(recurring_posting_id("rule_b", due), id);
+    }
+
+    #[test]
+    fn two_installs_post_the_same_due_rent_under_the_same_id() {
+        let mut ids = Vec::new();
+        for _ in 0..2 {
+            let (conn, path) = temp_db();
+            conn.execute(
+                "INSERT INTO recurring_rules (id, kind, amount_satang, category_id, account_id, note,
+                    payee_raw, tag_ids, frequency, day_of_month, next_run_date, active)
+                 VALUES ('rule_rent', 'spending', 800000, 'cat_home', 'cash', 'rent', 'Landlord', '[]',
+                    'monthly', 1, '2026-04-01', 1)",
+                [],
+            )
+            .expect("rule");
+            assert_eq!(post_due_recurring(&conn, ymd("2026-04-01")).expect("post"), 1);
+            let id: String = conn
+                .query_row("SELECT id FROM records WHERE recurring_rule_id = 'rule_rent'", [], |r| r.get(0))
+                .expect("posted record");
+            ids.push(id);
+            cleanup(&path);
+        }
+        assert_eq!(ids[0], ids[1]);
+        assert_eq!(ids[0], recurring_posting_id("rule_rent", ymd("2026-04-01")));
+    }
+
+    #[test]
+    fn a_posting_whose_record_already_exists_is_skipped_without_an_error() {
+        let (conn, path) = temp_db();
+        conn.execute_batch(
+            "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_rent', 'rent', '#000000', 0, 0);
+             INSERT INTO recurring_rules (id, kind, amount_satang, category_id, account_id, note,
+                payee_raw, tag_ids, frequency, day_of_month, next_run_date, active)
+              VALUES ('rule_rent', 'spending', 800000, 'cat_home', 'cash', 'rent', 'Landlord', '[\"tag_rent\"]',
+                'monthly', 1, '2026-04-01', 1);",
+        )
+        .expect("rule and tag");
+        let id = recurring_posting_id("rule_rent", ymd("2026-04-01"));
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, created_at, updated_at, source, recurring_rule_id)
+             VALUES (?1, 'spending', 800000, '2026-04-01', 'x', 'x', 'recurring', 'rule_rent')",
+            params![id],
+        )
+        .expect("existing record");
+
+        assert_eq!(post_due_recurring(&conn, ymd("2026-04-01")).expect("post again"), 0);
+        assert_eq!(next_run(&conn, "rule_rent"), "2026-05-01");
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM records WHERE recurring_rule_id = 'rule_rent'"), 1);
+        assert_eq!(count_rows(&conn, &format!("SELECT COUNT(*) FROM record_tags WHERE record_id = '{id}'")), 0);
         cleanup(&path);
     }
 

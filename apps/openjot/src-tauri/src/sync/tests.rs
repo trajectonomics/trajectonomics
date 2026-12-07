@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rusqlite::types::ValueRef;
 use rusqlite::{Connection, params};
 
 use super::clock::CLOCK_SQL;
@@ -70,7 +71,13 @@ fn rows(conn: &Connection, table: &str) -> Vec<String> {
         .query_map([], |row| {
             let mut parts = Vec::new();
             for i in 0..width {
-                parts.push(format!("{:?}", row.get_ref(i)?));
+                parts.push(match row.get_ref(i)? {
+                    ValueRef::Null => "NULL".to_string(),
+                    ValueRef::Integer(v) => v.to_string(),
+                    ValueRef::Real(v) => v.to_string(),
+                    ValueRef::Text(text) => format!("'{}'", String::from_utf8_lossy(text)),
+                    ValueRef::Blob(blob) => format!("{blob:?}"),
+                });
             }
             Ok(parts.join("|"))
         })
@@ -509,4 +516,224 @@ fn creating_record_legs_then_installing_again_adds_legs_to_the_tombstone() {
     assert_eq!(legs[0]["label"], "food");
     assert_eq!(legs[0]["amount_satang"], 10000);
     assert!(legs[0].get("record_id").is_none());
+}
+
+const RECORD_LEGS_DDL: &str = "CREATE TABLE IF NOT EXISTS record_legs (
+    record_id TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    category_id TEXT,
+    label TEXT,
+    amount_satang INTEGER NOT NULL,
+    PRIMARY KEY (record_id, position)
+);";
+
+fn spending_total(conn: &Connection) -> i64 {
+    let summary =
+        crate::analytics::build_summary_payload(conn, -1, "spending", None, true).unwrap();
+    serde_json::to_value(summary).unwrap()["spendingSatang"]
+        .as_i64()
+        .unwrap()
+}
+
+#[test]
+fn deleting_a_record_tombstones_it_and_hides_it_everywhere() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute_batch(RECORD_LEGS_DDL).unwrap();
+    store::install(&conn).unwrap();
+    insert_record(&conn, "rec_a");
+    insert_record(&conn, "rec_b");
+    insert_record(&conn, "rec_pay");
+    insert_tag(&conn, "tag_a", "Alpha");
+    insert_tag(&conn, "tag_b", "Beta");
+    conn.execute_batch(
+        "INSERT INTO record_tags (record_id, tag_id) VALUES ('rec_a', 'tag_a'), ('rec_a', 'tag_b');
+         INSERT INTO record_legs (record_id, position, kind, category_id, label, amount_satang) VALUES
+            ('rec_a', 1, 'debit', NULL, 'food', 6000),
+            ('rec_a', 2, 'debit', NULL, 'drink', 4000);
+         INSERT INTO slips (id, record_id, content_sha256, parsed_at)
+            VALUES ('slip_a', 'rec_a', 'sha-a', '2026-11-01T00:00:00Z');
+         INSERT INTO slip_corrections (record_id, detected_bank, corrected_to, corrected_at)
+            VALUES ('rec_a', 'scb', 'kbank', '2026-11-01T00:00:00Z');
+         INSERT INTO record_claims (claim_key, record_id, amount_satang) VALUES ('stmt:1', 'rec_a', 10000);
+         INSERT INTO people (id, name, created_at) VALUES ('person_a', 'Ann', '2026-11-01T00:00:00Z');
+         INSERT INTO debts (id, record_id, person_id, kind, amount_satang, created_at)
+            VALUES ('debt_a', 'rec_a', 'person_a', 'lent', 5000, '2026-11-01T00:00:00Z');
+         INSERT INTO debt_payments (id, debt_id, record_id, amount_satang, created_at)
+            VALUES ('dpay_a', 'debt_a', 'rec_pay', 5000, '2026-11-01T00:00:00Z');",
+    )
+    .unwrap();
+    let lines_before = crate::analytics::export_csv(&conn).unwrap().lines().count();
+    let spending_before = spending_total(&conn);
+    let untouched = rows(&conn, "records")
+        .into_iter()
+        .filter(|r| r.contains("'rec_b'"))
+        .collect::<Vec<_>>();
+
+    crate::commands::delete_record_in_db(&conn, "rec_a").unwrap();
+
+    assert!(
+        rows(&conn, "records")
+            .iter()
+            .all(|r| !r.contains("'rec_a'"))
+    );
+    let in_range =
+        crate::analytics::query_records_in_range(&conn, "2026-11-01", "2026-11-30", None).unwrap();
+    assert!(in_range.iter().all(|r| r.id != "rec_a"));
+    assert_eq!(
+        crate::analytics::export_csv(&conn).unwrap().lines().count(),
+        lines_before - 1
+    );
+    let backup = crate::commands::backup_payload(&conn).unwrap();
+    assert!(
+        backup["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["id"] != "rec_a")
+    );
+    assert_eq!(spending_total(&conn), spending_before - 10_000);
+
+    let state = row_state(&conn, "records", "rec_a").unwrap().unwrap();
+    assert!(state.deleted);
+    let tombstone = state.tombstone.unwrap();
+    for column in column_names(&conn, "records") {
+        if column != "id" {
+            assert!(
+                tombstone.get(&column).is_some() || column == "record_id",
+                "{column} is in the tombstone"
+            );
+        }
+    }
+    assert_eq!(tombstone["id"], "rec_a");
+    let tags = tombstone["_tags"].as_array().unwrap();
+    assert_eq!(
+        tags.iter()
+            .map(|t| t["tag_id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["tag_a", "tag_b"]
+    );
+    assert_eq!(tombstone["_claims"].as_array().unwrap().len(), 1);
+    let legs = tombstone["_legs"].as_array().unwrap();
+    assert_eq!(
+        legs.iter()
+            .map(|l| l["label"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["food", "drink"]
+    );
+
+    assert!(
+        row_state(&conn, "slips", "slip_a")
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+    assert!(
+        row_state(&conn, "slip_corrections", r#"rec_a"#)
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+    assert!(
+        row_state(&conn, "debts", "debt_a")
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+    assert!(
+        row_state(&conn, "debt_payments", "dpay_a")
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+
+    assert!(
+        !row_state(&conn, "records", "rec_b")
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+    assert_eq!(
+        rows(&conn, "records")
+            .into_iter()
+            .filter(|r| r.contains("'rec_b'"))
+            .collect::<Vec<_>>(),
+        untouched
+    );
+}
+
+#[test]
+fn deleting_a_category_tombstones_its_payee_rules_and_budgets() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute_batch(
+        "INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
+            VALUES ('cat_x', 'X', 'เอ็กซ์', 'spending', 'star', '#000000', 0, 20, 0);
+         INSERT INTO payee_rules (id, pattern, category_id, hit_count) VALUES ('pr_x', 'pattern x', 'cat_x', 1);
+         INSERT INTO budgets (id, scope_type, scope_id, period_type, limit_satang, alert_threshold_pct, active)
+            VALUES ('bud_x', 'category', 'cat_x', 'monthly', 10000, 80, 1);",
+    )
+    .unwrap();
+    insert_record(&conn, "rec_c");
+    conn.execute(
+        "UPDATE records SET category_id = 'cat_x', category_confirmed = 1 WHERE id = 'rec_c'",
+        [],
+    )
+    .unwrap();
+    let base = row_state(&conn, "records", "rec_c")
+        .unwrap()
+        .unwrap()
+        .base_hlc;
+
+    crate::commands::delete_category_in_db(&conn, "cat_x").unwrap();
+
+    assert!(
+        rows(&conn, "categories")
+            .iter()
+            .all(|r| !r.contains("cat_x"))
+    );
+    let rule = row_state(&conn, "payee_rules", "pr_x").unwrap().unwrap();
+    assert!(rule.deleted);
+    assert_eq!(rule.tombstone.unwrap()["pattern"], "pattern x");
+    let budget = row_state(&conn, "budgets", "bud_x").unwrap().unwrap();
+    assert!(budget.deleted);
+    assert_eq!(budget.tombstone.unwrap()["limit_satang"], 10_000);
+    let record = row_state(&conn, "records", "rec_c").unwrap().unwrap();
+    assert!(!record.deleted);
+    assert!(record.field_clocks.contains_key("category_id"));
+    assert!(record.field_clocks["category_confirmed"] > base);
+    let category: Option<String> = conn
+        .query_row(
+            "SELECT category_id FROM records WHERE id = 'rec_c'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(category, None);
+}
+
+#[test]
+fn deleting_a_holding_tombstones_its_checks() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute_batch(
+        "INSERT INTO holdings (id, account_id, asset_class, market, name, symbol, created_at)
+            VALUES ('hold_a', 'cash', 'fund', NULL, 'Index fund', 'IDX', '2026-11-01T00:00:00Z');
+         INSERT INTO holding_checks (id, holding_id, units, value_satang, cost_satang, local_date, set_at)
+            VALUES ('hc_a', 'hold_a', '10', 100000, NULL, '2026-11-01', '2026-11-01T00:00:00Z');",
+    )
+    .unwrap();
+
+    crate::holdings::remove_holding(&conn, "hold_a").unwrap();
+
+    assert!(
+        row_state(&conn, "holdings", "hold_a")
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+    let check = row_state(&conn, "holding_checks", "hc_a").unwrap().unwrap();
+    assert!(check.deleted);
+    assert_eq!(check.tombstone.unwrap()["units"], "10");
 }

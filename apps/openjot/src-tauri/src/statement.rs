@@ -861,7 +861,7 @@ struct LineRecord<'a> {
 }
 
 fn insert_line_record(conn: &Connection, record: &LineRecord, now: &str) -> Result<(), String> {
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     let reviewed = i64::from(record.parse_status == "ok");
     conn.execute(
         "INSERT INTO records (

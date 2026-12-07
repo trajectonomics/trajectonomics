@@ -139,7 +139,7 @@ pub fn upsert_budget(state: State<'_, DbState>, input: BudgetInput) -> Result<St
     let id = input
         .id
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
     conn.execute(
         "INSERT INTO budgets (id, scope_type, scope_id, period_type, limit_satang, alert_threshold_pct, active)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)
@@ -192,6 +192,12 @@ pub fn set_record_category(
 #[tauri::command]
 pub fn delete_record(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    delete_record_in_db(&conn, &id)
+}
+
+/// A plain delete: the sync triggers keep the record's tombstone, and the foreign keys cascade to
+/// its tags, slips, claims, legs and debts (ADR 0023).
+pub fn delete_record_in_db(conn: &rusqlite::Connection, id: &str) -> Result<(), String> {
     conn.execute("DELETE FROM records WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
     Ok(())
@@ -596,7 +602,7 @@ pub fn create_category(
     input: CategoryInput,
 ) -> Result<Category, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    let id = format!("cat_custom_{}", Uuid::new_v4().simple());
+    let id = format!("cat_custom_{}", Uuid::now_v7().simple());
     conn.execute(
         "INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 100, 0)",
@@ -619,33 +625,40 @@ pub fn create_category(
 #[tauri::command]
 pub fn delete_category(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    conn.execute(
+    delete_category_in_db(&conn, &id)
+}
+
+/// Removes a category with its payee rules and budgets, in one transaction. A system category is
+/// archived instead of deleted.
+pub fn delete_category_in_db(conn: &rusqlite::Connection, id: &str) -> Result<(), String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute(
         // The category is gone, so the person's choice is too: a later rule match must not train.
         "UPDATE records SET category_id = NULL, category_confirmed = 0 WHERE category_id = ?1",
         params![id],
     )
     .map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM payee_rules WHERE category_id = ?1", params![id])
+    tx.execute("DELETE FROM payee_rules WHERE category_id = ?1", params![id])
         .map_err(|e| e.to_string())?;
-    conn.execute(
+    tx.execute(
         "DELETE FROM budgets WHERE scope_type = 'category' AND scope_id = ?1",
         params![id],
     )
     .map_err(|e| e.to_string())?;
-    let deleted = conn
+    let deleted = tx
         .execute(
             "DELETE FROM categories WHERE id = ?1 AND is_system = 0",
             params![id],
         )
         .map_err(|e| e.to_string())?;
     if deleted == 0 {
-        conn.execute(
+        tx.execute(
             "UPDATE categories SET archived = 1 WHERE id = ?1",
             params![id],
         )
         .map_err(|e| e.to_string())?;
     }
-    Ok(())
+    tx.commit().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -665,7 +678,7 @@ pub fn create_tag(
     if trimmed.is_empty() {
         return Err("Tag name cannot be empty".to_string());
     }
-    let id = format!("tag_{}", Uuid::new_v4().simple());
+    let id = format!("tag_{}", Uuid::now_v7().simple());
     let c = color.unwrap_or_else(|| "#3b82f6".to_string());
     conn.execute(
         "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES (?1, ?2, ?3, 0, 50)",
@@ -1073,8 +1086,8 @@ impl SlipOwnHints {
 /// Writes the record and its slip row. Returns `Ok(false)` when the slip is a duplicate.
 fn store_imported_slip(conn: &rusqlite::Connection, slip: &ImportedSlip<'_>) -> Result<bool, String> {
     let now = Local::now().to_rfc3339();
-    let record_id = Uuid::new_v4().to_string();
-    let slip_id = Uuid::new_v4().to_string();
+    let record_id = Uuid::now_v7().to_string();
+    let slip_id = Uuid::now_v7().to_string();
     let payee_norm = slip.payee_raw.map(normalize_payee);
 
     // Check the same (sending_bank, trans_ref) pair the slips row will carry. The earlier

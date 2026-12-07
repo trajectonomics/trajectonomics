@@ -1180,7 +1180,7 @@ fn insert_pocket(
     conn.execute(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
          VALUES (?1, ?2, ?3, 0, ?4, ?5)",
-        params![Uuid::new_v4().to_string(), account_id, id, local_date, set_at],
+        params![Uuid::now_v7().to_string(), account_id, id, local_date, set_at],
     )
     .map_err(|e| format!("insert pocket anchor: {e}"))?;
     conn.execute(
@@ -1222,7 +1222,7 @@ fn insert_pocket_row(
     let color = clean_pocket_color(color)?;
     ensure_pocket_name_free(conn, &account.id, &name, None)?;
 
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     let set_at = Local::now().to_rfc3339();
     let sort_order: i32 = conn
         .query_row(
@@ -1989,7 +1989,7 @@ pub fn reconcile_balance(
                         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
                          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)",
                         params![
-                            Uuid::new_v4().to_string(),
+                            Uuid::now_v7().to_string(),
                             anchor.account_id,
                             anchor.pocket_id,
                             held,
@@ -2030,7 +2030,7 @@ pub fn reconcile_balance(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
-            Uuid::new_v4().to_string(),
+            Uuid::now_v7().to_string(),
             account.id,
             pocket_id,
             input.actual_satang,
