@@ -10,7 +10,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
 
 use crate::statement::Issuer;
-use crate::wallet::{latest_anchor, slot_balance};
+use crate::wallet::{counts_from, latest_anchor, LedgerMovement};
 
 /// One credit-card wallet: the account for one statement issuer.
 #[derive(Debug, Clone)]
@@ -129,14 +129,16 @@ pub fn is_card_account(conn: &Connection, account_id: &str) -> Result<bool, Stri
 /// Runs `write`, a save of a record that stands for a payment a card's placeholder already
 /// shows (ADR 0020 section 6). The oldest unreviewed placeholder of this card and amount, dated
 /// after `dated_after` and through `dated_through`, is deleted first, unless it has debt links.
-/// When the card's computed balance changes, a kept anchor keeps the balance it showed, so the
-/// payment is not counted twice. Returns `write`'s result and whether a placeholder was replaced.
+/// The card's latest anchor decides whether a kept anchor is needed: only the placeholder
+/// (`P`) and the saved record (`R`) are compared, each by whether it counts from that anchor.
+/// Returns `write`'s result and whether a placeholder was replaced.
 pub fn replace_placeholder<T>(
     conn: &Connection,
     card_id: &str,
     amount_satang: i64,
     dated_after: &str,
     dated_through: &str,
+    saved_id: impl Fn(&T) -> String,
     write: impl FnOnce() -> Result<T, String>,
 ) -> Result<(T, bool), String> {
     let Some(placeholder) =
@@ -144,17 +146,46 @@ pub fn replace_placeholder<T>(
     else {
         return Ok((write()?, false));
     };
-    let before = slot_balance(conn, card_id, None)?.balance_satang;
+    let placeholder_movement = movement_of(conn, &placeholder)?;
     conn.execute("DELETE FROM records WHERE id = ?1", params![placeholder])
         .map_err(|e| format!("delete payment placeholder: {e}"))?;
     let value = write()?;
-    let after = slot_balance(conn, card_id, None)?.balance_satang;
-    if let (Some(before), Some(after)) = (before, after)
-        && after != before
-    {
-        keep_balance(conn, card_id, after - before)?;
+    let record_movement = movement_of(conn, &saved_id(&value))?;
+    if let Some(anchor) = latest_anchor(conn, card_id, None)? {
+        match (
+            counts_from(&anchor, &placeholder_movement),
+            counts_from(&anchor, &record_movement),
+        ) {
+            (false, true) => keep_balance(conn, card_id, amount_satang)?,
+            (true, false) => keep_balance(conn, card_id, -amount_satang)?,
+            _ => {}
+        }
     }
     Ok((value, true))
+}
+
+/// One record as the card's balance reads it.
+fn movement_of(conn: &Connection, record_id: &str) -> Result<LedgerMovement, String> {
+    conn.query_row(
+        "SELECT kind, amount_satang, local_date, created_at, account_id, pocket_id,
+                to_account_id, to_pocket_id, to_holding_id
+         FROM records WHERE id = ?1",
+        params![record_id],
+        |r| {
+            Ok(LedgerMovement {
+                kind: r.get(0)?,
+                amount_satang: r.get(1)?,
+                local_date: r.get(2)?,
+                created_at: r.get(3)?,
+                account_id: r.get(4)?,
+                pocket_id: r.get(5)?,
+                to_account_id: r.get(6)?,
+                to_pocket_id: r.get(7)?,
+                to_holding_id: r.get(8)?,
+            })
+        },
+    )
+    .map_err(|e| format!("read record for the card balance: {e}"))
 }
 
 /// The oldest unreviewed payment placeholder for this card and amount that has no debt links.

@@ -216,7 +216,7 @@ pub(crate) fn is_wallet_kind(kind: &str) -> bool {
 /// A record counts for an anchor when it is on a later local date, or on the anchor's
 /// date but created after the check. Stamps are compared as parsed instants, not strings,
 /// because records and anchors may carry different offsets.
-fn counts_from(anchor: &BalanceAnchor, movement: &LedgerMovement) -> bool {
+pub(crate) fn counts_from(anchor: &BalanceAnchor, movement: &LedgerMovement) -> bool {
     if movement.local_date.as_str() > anchor.local_date.as_str() {
         return true;
     }
@@ -1902,6 +1902,7 @@ pub fn reconcile_balance(
                         remainder.abs(),
                         &adjusts_since,
                         &input.local_date,
+                        |record: &RecordItem| record.id.clone(),
                         || write_adjustment(&tx, &adjustment, &adjusts_since),
                     )?,
                     None => (write_adjustment(&tx, &adjustment, &adjusts_since)?, false),
@@ -4666,17 +4667,27 @@ mod tests {
     fn a_cards_own_check_never_deletes_a_placeholder() {
         let (conn, path) = temp_db();
         insert_anchor(&conn, "card_ktc", None, -10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
-        insert_placeholder(&conn, "ph", 5_000, "2026-01-10", "2026-01-10T12:00:00+07:00");
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, to_account_id, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES ('ph_scb', 'transfer', 5000, '2026-01-10', 'card_scb', 'pdf_statement',
+                     'needs_review', 0, '2026-01-10T12:00:00+07:00', '2026-01-10T12:00:00+07:00')",
+            [],
+        )
+        .unwrap();
 
-        // The placeholder counts on the card, so the card owes 5,000 and a check at 0 finds 5,000
-        // more paid. The explanation is a transfer from KBank, which only a bank's check may
-        // replace a placeholder with.
-        let mut input = reconcile_input("card_ktc", None, 0);
+        // The card owes 5,000 more, explained as a transfer to another card whose placeholder is in
+        // the window. Only the rule that a card's own check never replaces a placeholder keeps it.
+        let mut input = reconcile_input("card_ktc", None, -15_000);
         input.local_date = "2026-01-15".to_string();
-        input.resolution = Some(transfer_to("kbank"));
+        input.resolution = Some(transfer_to("card_scb"));
         reconcile_balance(&conn, &input).unwrap();
 
-        assert_eq!(placeholder_count(&conn), 1);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE id = 'ph_scb'"),
+            1,
+            "the other card's placeholder stays"
+        );
         cleanup(&path);
     }
 

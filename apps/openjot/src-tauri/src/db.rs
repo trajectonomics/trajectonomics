@@ -1704,6 +1704,7 @@ fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<Rec
                 input.amount_satang,
                 &after,
                 &through,
+                |record: &RecordItem| record.id.clone(),
                 || upsert_record_inner(conn, input),
             )?;
             Ok(record)
@@ -2214,6 +2215,7 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                         rule.amount_satang,
                         &after,
                         &through,
+                        |_: &()| id.clone(),
                         post,
                     )?;
                 }
@@ -2465,6 +2467,85 @@ mod tests {
             count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
             0,
             "the card's balance did not move, so no anchor is written"
+        );
+        cleanup(&path);
+    }
+
+    fn insert_anchor(conn: &Connection, account: &str, balance: i64, local_date: &str, set_at: &str) {
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+             VALUES (?1, ?2, NULL, ?3, ?4, ?5)",
+            params![Uuid::new_v4().to_string(), account, balance, local_date, set_at],
+        )
+        .expect("insert anchor");
+    }
+
+    fn balance_of(conn: &Connection, account: &str) -> Option<i64> {
+        crate::wallet::slot_balance(conn, account, None)
+            .unwrap()
+            .balance_satang
+    }
+
+    /// The card was checked at 7,000 owed on the 12th, and a statement wrote a 5,000 bill payment
+    /// placeholder dated the 14th. KBank was checked at 10,000 on the 1st (ADR 0020 section 6).
+    fn card_checked_with_a_payment_placeholder(conn: &Connection) {
+        insert_anchor(conn, "kbank", 1_000_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(conn, "card_ktc", -700_000, "2026-01-12", "2026-01-12T10:00:00+07:00");
+        insert_placeholder(conn, "ph", 500_000, "2026-01-14", false);
+    }
+
+    #[test]
+    fn editing_a_card_purchase_into_the_bill_payment_moves_the_card_once() {
+        let (conn, path) = temp_db();
+        card_checked_with_a_payment_placeholder(&conn);
+        upsert_record(
+            &conn,
+            &typed("spending", Some("purchase"), 500_000, "2026-01-14", Some("card_ktc"), None),
+        )
+        .expect("save the mistaken purchase");
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(-700_000));
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("purchase"), 500_000, "2026-01-14", Some("kbank"), Some("card_ktc")),
+        )
+        .expect("edit the purchase into a bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(-200_000), "the card owes 2,000");
+        assert_eq!(balance_of(&conn, "kbank"), Some(500_000), "KBank paid 5,000");
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            0,
+            "the placeholder and the bill payment both count, so no anchor is kept"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn editing_a_card_refund_into_the_bill_payment_moves_the_card_once() {
+        let (conn, path) = temp_db();
+        card_checked_with_a_payment_placeholder(&conn);
+        upsert_record(
+            &conn,
+            &typed("income", Some("refund"), 500_000, "2026-01-14", Some("card_ktc"), None),
+        )
+        .expect("save the mistaken refund");
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(300_000));
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("refund"), 500_000, "2026-01-14", Some("kbank"), Some("card_ktc")),
+        )
+        .expect("edit the refund into a bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(-200_000), "the card owes 2,000");
+        assert_eq!(balance_of(&conn, "kbank"), Some(500_000), "KBank paid 5,000");
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            0,
+            "the placeholder and the bill payment both count, so no anchor is kept"
         );
         cleanup(&path);
     }
