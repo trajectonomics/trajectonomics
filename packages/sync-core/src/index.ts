@@ -38,7 +38,6 @@ export {
 	ARGON2_SALT_BYTES,
 	type Argon2Params,
 	clampArgon2Params,
-	deriveArgon2Key,
 	encodeArgon2Params,
 	SUITE_1_ARGON2,
 } from "./password"

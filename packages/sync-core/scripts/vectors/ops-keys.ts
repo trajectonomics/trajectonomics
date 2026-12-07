@@ -1,7 +1,6 @@
 import {
 	blindId,
 	canonicalize,
-	deriveArgon2Key,
 	type JsonValue,
 	LABELS,
 	type LabelName,
@@ -11,6 +10,7 @@ import {
 	unwrapArkWithPassword,
 	utf8,
 } from "../../src/index"
+import { deriveArgon2Key } from "../../src/password"
 import { openPasswordWrap, wrapArkWithPasswordUnchecked } from "../../src/password-wrap"
 import { asJson, bytesOf, type Handler, paramsOf, str, streamOf } from "./helpers"
 

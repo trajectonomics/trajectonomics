@@ -1,5 +1,5 @@
 import { argon2id } from "hash-wasm"
-import { utf8 } from "./bytes"
+import { isWellFormed, utf8 } from "./bytes"
 import { SyncError } from "./errors"
 
 /**
@@ -84,6 +84,12 @@ export async function deriveArgon2Key(input: {
 	readonly salt: Uint8Array
 	readonly params: Argon2Params
 }): Promise<Uint8Array> {
+	if (!isWellFormed(input.password)) {
+		throw new SyncError(
+			"invalid-input",
+			"the password has a lone surrogate, which has no UTF-8 form",
+		)
+	}
 	const key = await argon2id({
 		password: utf8(input.password.normalize("NFC")),
 		salt: input.salt,

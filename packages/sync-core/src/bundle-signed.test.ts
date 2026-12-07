@@ -69,6 +69,11 @@ describe("signed key bundle", () => {
 		expect(verifyKeyBundle(signed, { ...expected, lastSeenVersion: 3 })).toBe(true)
 	})
 
+	test("returns false, never throws, for a relay bundle with no public keys", () => {
+		const bare = { ...signed, publicKeys: undefined } as unknown as SignedKeyBundle
+		expect(verifyKeyBundle(bare, expected)).toBe(false)
+	})
+
 	test("refuses a bundle for another account or suite", () => {
 		expect(verifyKeyBundle(signed, { ...expected, accountId: "other" })).toBe(false)
 		expect(verifyKeyBundle({ ...signed, suite: 2 } as unknown as SignedKeyBundle, expected)).toBe(

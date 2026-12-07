@@ -12,7 +12,7 @@ const suite = new CipherSuite({
 	aead: new Chacha20Poly1305(),
 })
 
-/** A fixed multiple of 8: X25519 clamps the scalar, so the product is zero only for a low-order point. */
+/** A fixed probe scalar. X25519 clamps it to a multiple of 8, so the product is zero only for a low-order point. */
 const PROBE_SCALAR = new Uint8Array(32).fill(9)
 
 /**

@@ -3,14 +3,13 @@ import { argon2id as nobleArgon2id } from "@noble/hashes/argon2.js"
 import { codeOf } from "../scripts/test-support"
 import {
 	clampArgon2Params,
-	deriveArgon2Key,
 	encodeArgon2Params,
 	fromHex,
 	SUITE_1_ARGON2,
 	toHex,
 	utf8,
 } from "./index"
-import { checkWrapParams } from "./password"
+import { checkWrapParams, deriveArgon2Key } from "./password"
 
 const SMALL = { m: 8192, t: 1, p: 1 }
 const salt = fromHex("000102030405060708090a0b0c0d0e0f")
@@ -82,6 +81,12 @@ describe("Argon2id external anchors", () => {
 })
 
 describe("deriveArgon2Key", () => {
+	test("refuses a password with a lone surrogate instead of turning it into U+FFFD", async () => {
+		await expect(
+			deriveArgon2Key({ password: "pass\uD800word", salt, params: SMALL }),
+		).rejects.toMatchObject({ code: "invalid-input" })
+	})
+
 	test("returns 32 bytes, the same for the same inputs", async () => {
 		const a = await deriveArgon2Key({ password: "correct horse", salt, params: SMALL })
 		const b = await deriveArgon2Key({ password: "correct horse", salt, params: SMALL })

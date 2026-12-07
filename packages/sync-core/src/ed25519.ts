@@ -23,8 +23,9 @@ export function sign(input: {
 }
 
 /**
- * Strict Ed25519 verification, equal to `ed25519-dalek`'s `verify_strict` (RFC 8032 §5.1.7, ADR 0003
- * decision 3). It rejects a non-canonical S, a small-order or non-canonical public key or R, and a
+ * Strict Ed25519 verification, at least as strict as `ed25519-dalek`'s `verify_strict` (RFC 8032
+ * §5.1.7, ADR 0003 decision 3). It also refuses a non-canonical public key, which dalek may accept,
+ * so the Rust client checks that explicitly. It rejects a non-canonical S, a small-order or non-canonical public key or R, and a
  * signature whose R is not the cofactorless `[S]B − [k]A`. That last check refuses a mixed-order
  * R, which the cofactored equation that noble checks would accept. It returns `false` rather than
  * throwing, so a relay's bad input is one more rejected signature.
