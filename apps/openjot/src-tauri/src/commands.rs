@@ -335,6 +335,7 @@ pub fn search_records_in_db(
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
+                legs: Vec::new(),
             })
         })
         .map_err(|e| e.to_string())?;
@@ -346,6 +347,7 @@ pub fn search_records_in_db(
         out.push(rec);
     }
     crate::debts::attach(conn, &mut out)?;
+    crate::legs::attach(conn, &mut out)?;
     Ok(out)
 }
 
@@ -354,6 +356,12 @@ pub fn search_records_in_db(
 pub fn get_record(state: State<'_, DbState>, id: String) -> Result<Option<RecordItem>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     crate::db::get_record_by_id(&conn, &id)
+}
+
+#[tauri::command]
+pub fn get_last_salary(state: State<'_, DbState>) -> Result<Option<RecordItem>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::legs::last_salary(&conn)
 }
 
 #[tauri::command]
@@ -628,9 +636,13 @@ pub fn delete_category(state: State<'_, DbState>, id: String) -> Result<(), Stri
     delete_category_in_db(&conn, &id)
 }
 
-/// Removes a category with its payee rules and budgets, in one transaction. A system category is
-/// archived instead of deleted.
+/// Deletes a person's category, or archives a system one, after taking it off every record, with
+/// its payee rules and budgets, in one transaction (ADR 0023). The Salary category is refused:
+/// every payslip is filed under it (ADR 0022 decision 4).
 pub fn delete_category_in_db(conn: &rusqlite::Connection, id: &str) -> Result<(), String> {
+    if id == crate::legs::SALARY_CATEGORY {
+        return Err("The Salary category holds your payslips, so it can't be deleted.".to_string());
+    }
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     tx.execute(
         // The category is gone, so the person's choice is too: a later rule match must not train.
@@ -2268,6 +2280,7 @@ Ref. 202611211728ABC12";
                 out_of_budget: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save hand mark");
@@ -2324,6 +2337,7 @@ Ref. 202611211728ABC12";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2437,6 +2451,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2804,6 +2819,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3006,6 +3022,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3231,6 +3248,7 @@ Amount:
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3304,6 +3322,7 @@ Amount:
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3613,6 +3632,7 @@ Amount:
                 out_of_budget: false,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save record")

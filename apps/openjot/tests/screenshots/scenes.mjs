@@ -18,6 +18,8 @@ const DARK = { theme: "orange-black" };
 // The Appendix A data set: the full month plus three people who owe money back. The Android
 // bridge is on so their photos (synthetic SVGs) and the photo controls are drawn (ADR 0015).
 const DEBTS = { data: "debts", android: "granted" };
+// The base month plus one payslip with its deductions (ADR 0022): net 44,650.00 on 1 March.
+const SALARY = { data: "salary" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -923,6 +925,32 @@ export const scenes = [
       await openHomeRecord(page, "rec-01");
       await page.click('[data-record-sheet] header button[aria-label="Delete"]');
       await page.waitFor('[role="status"]');
+    },
+  },
+  // ADR 0022: the Payslip button on the Income tab opens the Salary form, prefilled from the
+  // newest salary (its deductions and wallet), with the gross pay selected for typing.
+  {
+    name: "record-salary-new",
+    fixture: SALARY,
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.clickText("Income");
+      await page.click("[data-payslip-button]");
+      await page.waitFor("[data-salary-sheet]");
+      await page.waitForText("−2,100", '[data-salary-row="tax"] span');
+      await page.waitForText("44,650", "[data-salary-net]");
+    },
+  },
+  // ADR 0022: a salary is one Home row of its net pay, with the Salary badge.
+  {
+    name: "home-salary-row",
+    fixture: SALARY,
+    run: async (page) => {
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.waitFor("[data-salary-badge]");
     },
   },
   // ADR 0017: Add record's Invest tab is a buy, an amount paid from a Wallet or Outside

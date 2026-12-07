@@ -39,6 +39,7 @@
     RecordItem,
     RecordKind,
     RecordSheetKind,
+    SalaryPreset,
     Tag,
     WalletSlot,
     WalletsPayload,
@@ -65,6 +66,7 @@
     onSave,
     onDelete,
     onDuplicate,
+    onOpenSalary,
     onClose,
   }: {
     lang: "en" | "th";
@@ -94,6 +96,8 @@
     onSave: (input: RecordInput, buy?: BuyHoldingInput | null, stayOpen?: boolean) => Promise<void>;
     onDelete?: (id: string) => Promise<void>;
     onDuplicate?: (record: RecordItem) => void;
+    /** The Income tab's Payslip button: the salary form opens with this record's values (ADR 0022). */
+    onOpenSalary?: (preset: SalaryPreset) => void;
     onClose: () => void;
   } = $props();
 
@@ -508,6 +512,18 @@
   );
   const investReady = $derived(holdingReady && unitsReady);
   const canSave = $derived(satangValue > 0 && !saving && !sameSlot && (tab !== "invest" || investReady));
+  const showPayslip = $derived(tab === "income" && editing === null && onOpenSalary !== undefined);
+
+  /** The Payslip button: the typed amount becomes the gross pay and the date carries over; the wallet
+   *  carries over unless an earlier salary sets it (ADR 0022 decision 8). */
+  function openPayslip() {
+    onOpenSalary?.({
+      grossSatang: satangValue > 0 ? satangValue : undefined,
+      localDate,
+      accountId,
+      pocketId,
+    });
+  }
 
   // ---- Debts and paybacks (ADR 0013) ----
 
@@ -1090,7 +1106,7 @@
           : 'border-[var(--border-subtle)]'} p-4 transition-colors shadow-xs"
       >
         <div
-          class="flex justify-between gap-2 {kind === 'spending'
+          class="flex justify-between gap-2 {kind === 'spending' || showPayslip
             ? 'min-h-11 items-center pr-36'
             : 'items-baseline'}"
         >
@@ -1145,6 +1161,22 @@
           >
             <Icon name="eye-off" class="size-3.5" />
             {t(lang, "notInBudget")}
+          </span>
+        </button>
+      {/if}
+
+      {#if showPayslip}
+        <button
+          type="button"
+          data-payslip-button
+          onclick={openPayslip}
+          class="absolute right-4 top-4 flex min-h-11 items-center rounded-full"
+        >
+          <span
+            class="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-transparent px-2.5 text-xs font-bold text-[var(--text-muted)]"
+          >
+            <Icon name="receipt" class="size-3.5" />
+            {t(lang, "payslip")}
           </span>
         </button>
       {/if}

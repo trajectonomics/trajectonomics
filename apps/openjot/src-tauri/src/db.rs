@@ -110,6 +110,9 @@ pub struct RecordItem {
     /// to their debts. `None` on every other record.
     #[serde(default)]
     pub payback: Option<RecordPayback>,
+    /// The deductions of a salary (ADR 0022), in position order; empty on every other record.
+    #[serde(default)]
+    pub legs: Vec<crate::legs::RecordLeg>,
 }
 
 /// One debt on a record, as the record sheet and the Debts screen read it.
@@ -205,6 +208,10 @@ pub struct RecordInput {
     /// Link this income record to a Person's debts, or clear the link with `personId: null`.
     #[serde(default)]
     pub payback: Option<PaybackLink>,
+    /// Replace this record's deductions (ADR 0022 decision 7). Absent keeps them; an empty list
+    /// removes them.
+    #[serde(default)]
+    pub legs: Option<Vec<crate::legs::RecordLeg>>,
 }
 
 pub fn default_true() -> bool {
@@ -360,6 +367,16 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             recurring_rule_id TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS record_legs (
+            record_id TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            category_id TEXT,
+            label TEXT,
+            amount_satang INTEGER NOT NULL,
+            PRIMARY KEY (record_id, position)
         );
 
         CREATE INDEX IF NOT EXISTS idx_records_date ON records(local_date DESC);
@@ -1719,6 +1736,42 @@ pub fn save_typed_record(conn: &Connection, input: &RecordInput) -> Result<Recor
 }
 
 fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    let current = match input.id.as_deref().filter(|s| !s.is_empty()) {
+        Some(id) => crate::legs::legs_of(conn, id)?,
+        None => Vec::new(),
+    };
+    let legs = match input.legs.as_deref() {
+        Some(list) => crate::legs::normalise_legs(list)?,
+        None => current,
+    };
+    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
+    let counts_as_income = input.kind != "income" || input.counts_as_income;
+    crate::legs::validate_salary_legs(
+        &input.kind,
+        input.amount_satang,
+        input.category_id.as_deref(),
+        counts_as_income,
+        has_debts,
+        has_payback,
+        &legs,
+    )?;
+    let record = save_record_row(conn, input)?;
+    if input.legs.is_none() {
+        return Ok(record);
+    }
+    crate::legs::replace_legs(conn, &record.id, &legs)?;
+    if !legs.is_empty() {
+        // A Salary category deleted before it could not be (ADR 0022) comes back with its payslips.
+        conn.execute(
+            "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
+            params![crate::legs::SALARY_CATEGORY],
+        )
+        .map_err(|e| format!("restore the Salary category: {e}"))?;
+    }
+    get_record_by_id(conn, &record.id)?.ok_or_else(|| "record disappeared after legs".to_string())
+}
+
+fn save_record_row(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
     let card = input.to_account_id.as_deref().filter(|s| !s.is_empty());
     let from = input.account_id.as_deref().filter(|s| !s.is_empty());
     let date = NaiveDate::parse_from_str(&input.local_date, "%Y-%m-%d").ok();
@@ -2101,6 +2154,7 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
                     debts: Vec::new(),
                     non_budget_satang: 0,
                     payback: None,
+                    legs: Vec::new(),
                 })
             },
         )
@@ -2113,6 +2167,7 @@ pub fn get_record_by_id(conn: &Connection, id: &str) -> Result<Option<RecordItem
             rec.tag_ids = fetch_tags_for_record(conn, &rec.id);
             let mut items = vec![rec];
             crate::debts::attach(conn, &mut items)?;
+            crate::legs::attach(conn, &mut items)?;
             Ok(items.pop())
         }
     }
@@ -2393,6 +2448,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 
@@ -2724,6 +2780,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 
@@ -3126,6 +3183,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 
@@ -3266,6 +3324,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 
@@ -3992,6 +4051,7 @@ mod payee_rule_tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -4175,6 +4235,7 @@ mod slip_feedback_tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save record");
@@ -4379,6 +4440,7 @@ mod slip_feedback_tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 

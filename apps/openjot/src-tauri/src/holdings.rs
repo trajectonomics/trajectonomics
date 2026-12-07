@@ -2055,6 +2055,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 
