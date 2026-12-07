@@ -159,10 +159,18 @@ unit of encryption and of sharing is decided now, before any code exists.
 
    Release 1 already uses spaces, identity keys and the membership log, with one member, so
    releases 2 and 3 migrate nothing.
-10. **Billing (owner, 2026-12-07).** Hosted sync is paid and self-hosting is free (#462). Families get
-   a **separate Family plan** for several accounts, each with their own personal space and any
-   shared spaces between them. Its price and size are the owner's to set (#956). The space's
-   owner's plan decides the space's size cap; a member never pays for someone else's space.
+10. **Billing (owner, 2026-12-07).** Hosted sync is paid and self-hosting is free (#462). There are
+    two plans, and each account on a plan gets its own personal space plus any shared spaces
+    between them:
+
+    | Plan | Accounts | Monthly price |
+    |---|---|---|
+    | **Sync** | 2, for a couple | $6, or ฿99 + VAT |
+    | **Family** | 5 | $10, or ฿169 + VAT |
+
+    Yearly prices and how a plan's holder adds the other accounts are settled in #956. The space
+    owner's plan decides that space's size cap, and a member never pays for someone else's space.
+    Founding Member keeps including Sync.
 
 ## Consequences
 
