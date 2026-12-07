@@ -54,7 +54,8 @@ export function putKeys(body: unknown, deps: Deps): Outcome {
 
 /** A bundle the caller's own key signed, with a well-formed key and version. The key inside it is the one that must verify it. */
 function signedForCaller(bundle: SignedKeyBundle, caller: string): boolean {
-	if (!HEX64.test(bundle.publicKeys.ed25519)) return false
+	const ed25519: unknown = bundle.publicKeys.ed25519
+	if (typeof ed25519 !== "string" || !HEX64.test(ed25519)) return false
 	if (!Number.isSafeInteger(bundle.version) || bundle.version < 1) return false
 	return verified(bundle, caller)
 }

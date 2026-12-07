@@ -36,7 +36,10 @@ export function appendEntry(view: SpaceView, request: CoreRequest, deps: Deps): 
 	if (logRefused(deps, state, entry)) return outcomeOf(refuse(402, "lapsed"))
 	const replay = replayLog([...allEntries(store), entry], { spaceId: meta.space_id })
 	if (!replay.ok) return outcomeOf(rejected(replay.problem))
-	store.appendLog(entry, envelopes, replay.state)
+	const kept = envelopes.filter(
+		(envelope) => memberOf(replay.state, envelope.recipient) !== undefined,
+	)
+	store.appendLog(entry, kept, replay.state)
 	for (const accountId of leftBy(state, replay.state)) store.dropEnvelopes(accountId)
 	const effects: Effect[] = [
 		...roleEffects(meta.space_id, state.members, replay.state.members),

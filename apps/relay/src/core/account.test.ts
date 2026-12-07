@@ -53,6 +53,17 @@ describe("GET /v1/me and PUT /v1/me/keys", () => {
 		})
 	})
 
+	test("a key that is not a string is 422 bad-bundle, never a throw", () => {
+		const relay = makeRelay()
+		for (const ed25519 of [{ toString: 1, valueOf: 1 }, [{ toString: 1, valueOf: 1 }], 7, null]) {
+			const body = { ...bundleOf("ana", 1), publicKeys: { x25519: "", ed25519 } }
+			expect(relay.send(ana, "PUT", "/v1/me/keys", body)).toMatchObject({
+				status: 422,
+				body: { error: "rejected", problem: "bad-bundle" },
+			})
+		}
+	})
+
 	test("a bundle signed by another key is 422 bad-bundle", () => {
 		const relay = makeRelay()
 		const other = { ...bundleOf("ana", 1), signature: bundleOf("ben", 1).signature }

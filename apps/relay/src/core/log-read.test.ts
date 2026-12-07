@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { replayLog } from "@trajectonomics/sync-core"
 import {
 	add,
 	append,
@@ -8,6 +9,7 @@ import {
 	makeRelay,
 	openTeam,
 	remove,
+	rotate,
 	SPACE_ID,
 	spaceCall,
 } from "./test-support"
@@ -15,6 +17,51 @@ import {
 const last = (log: Built[]): Built => log.at(-1) as Built
 
 describe("GET /v1/spaces/{id}/log", () => {
+	test("an entry that seals to a non-member stores no envelope for them, so a re-add gets only its own", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const added = buildLog([add("ana", "dee", "writer", 1, { to: ["dee"] })], team)
+		append(relay, "ana", last(added))
+		const removed = buildLog([remove("ana", "dee", 2)], added)
+		append(relay, "ana", last(removed))
+		const rotated = buildLog([{ ...rotate("ana", 3), to: ["ana", "dee"] }], removed)
+		expect(append(relay, "ana", last(rotated)).status).toBe(200)
+		expect(relay.storage.space(SPACE_ID).envelopesOf("acc-dee", 0, 10)).toEqual([])
+		const readded = buildLog(
+			[add("ana", "dee", "reader", 4, { history: "from-now", to: ["dee"] })],
+			rotated,
+		)
+		expect(append(relay, "ana", last(readded)).status).toBe(200)
+		expect(spaceCall(relay, "dee", "GET", "log").body).toMatchObject({
+			envelopes: [{ n: 6, recipient: "acc-dee", epoch: 4 }],
+		})
+		expect(
+			(spaceCall(relay, "dee", "GET", "log").body as { envelopes: unknown[] }).envelopes,
+		).toHaveLength(1)
+	})
+
+	test("a former member gets no envelopes, even one the store holds for them", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const added = buildLog([add("ana", "dee", "writer", 1, { to: ["dee"] })], team)
+		append(relay, "ana", last(added))
+		const removed = buildLog([remove("ana", "dee", 2)], added)
+		append(relay, "ana", last(removed))
+		const rotated = buildLog([{ ...rotate("ana", 3), to: ["ana", "dee"] }], removed)
+		const built = last(rotated)
+		const replay = replayLog(
+			rotated.map((step) => step.entry),
+			{ spaceId: SPACE_ID },
+		)
+		if (!replay.ok) throw new Error(replay.problem)
+		relay.storage.space(SPACE_ID).appendLog(built.entry, built.envelopes, replay.state)
+		expect(relay.storage.space(SPACE_ID).envelopesOf("acc-dee", 0, 10)).toHaveLength(1)
+		expect(spaceCall(relay, "dee", "GET", "log")).toMatchObject({
+			status: 200,
+			body: { envelopes: [] },
+		})
+	})
+
 	test("an emergency member reads every entry with no envelopes, though envelopes are addressed to them", () => {
 		const relay = makeRelay()
 		const team = openTeam(relay)

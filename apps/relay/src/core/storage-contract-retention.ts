@@ -35,6 +35,7 @@ export function contractRetention(makeStorage: () => Storage): void {
 				{ minute: 12, count: 4 },
 			])
 			expect(space.rateBuckets("acc-ben", 11)).toEqual([{ minute: 12, count: 4 }])
+			expect(space.rateBuckets("acc-ben", 12)).toEqual([{ minute: 12, count: 4 }])
 			expect(space.rateBuckets("acc-ana", 0)).toEqual([])
 		})
 
