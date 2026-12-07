@@ -80,7 +80,7 @@ export function readLog(view: SpaceView, request: CoreRequest, deps: Deps): Outc
 
 /** A former member gets no envelopes, and an emergency member's are held until release (root ADR 0005, decision 1). */
 function holdsEnvelopes(role: Role | undefined): boolean {
-	return role !== "emergency"
+	return role !== undefined && role !== "emergency"
 }
 
 function envelopesIn(view: SpaceView, deps: Deps, entries: readonly LogEntry[]): unknown[] {
