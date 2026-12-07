@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -32,6 +33,7 @@ object MooWidget {
     // keeps the names.
     const val ACTION_ADD = "app.moojot.android.WIDGET_ADD"
     const val ACTION_SCAN = "app.moojot.android.WIDGET_SCAN"
+    private const val SCAN_MIN_HEIGHT_DP = 130
 
     /** Stores the app's snapshot (JSON from $lib/widget.ts), redraws every widget and the shortcuts. */
     fun save(context: Context, snapshotJson: String) {
@@ -107,6 +109,12 @@ object MooWidget {
             views.setContentDescription(R.id.widget_add, addLabel)
             views.setOnClickPendingIntent(R.id.widget_scan, scanTap)
             views.setContentDescription(R.id.widget_scan, scanLabel)
+            // Two stacked buttons need about 130dp; on a shorter widget Scan would run into the
+            // streak text, so only Add stays (0 means the launcher has not measured it yet).
+            views.setViewVisibility(
+                R.id.widget_scan,
+                if (heightDp in 1 until SCAN_MIN_HEIGHT_DP) View.GONE else View.VISIBLE
+            )
             manager.updateAppWidget(id, views)
         }
     }

@@ -72,19 +72,21 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Add and Scan (#1339), in the bottom-end corner, clear of the streak and the robot's head.
-         Each one opens the app on its own intent (MooWidget.kt). -->
+    <!-- Scan above Add (#1339), stacked in the bottom-start corner: every tile keeps the robot
+         centre or right and the top-left for the streak, so the lower-left column is the one
+         place they cover nothing. MooWidget.kt hides Scan on a widget too short for both. -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
+        android:layout_gravity="bottom|start"
         android:layout_margin="8dp"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
         <ImageView
             android:id="@+id/widget_scan"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/widget_button_round"
             android:padding="8dp"
             android:scaleType="fitCenter"
@@ -92,9 +94,8 @@
 
         <ImageView
             android:id="@+id/widget_add"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="8dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="@drawable/widget_button_round"
             android:padding="8dp"
             android:scaleType="fitCenter"

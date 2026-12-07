@@ -48,7 +48,7 @@ The share target exists for `image/*` (`AndroidManifest.xml:25-30`). A shared im
 
 ### Widget
 
-The widget has three targets (#1339). The picture opens the app with `ACTION_MAIN` (`MooWidget.kt:84`, `105`). Its Add and Scan buttons send `WIDGET_ADD` and `WIDGET_SCAN` (`MooWidget.kt:85-86`, `106-109`, `MainActivity.kt:148-158`, `src/routes/+page.svelte:1842-1889`).
+The widget has three targets (#1339). The picture opens the app with `ACTION_MAIN` (`MooWidget.kt:86`, `107`). Its Add and Scan buttons send `WIDGET_ADD` and `WIDGET_SCAN` (`MooWidget.kt:87-88`, `106-109`, `MainActivity.kt:148-158`, `src/routes/+page.svelte:1842-1889`).
 
 1. ⇄ Tap the widget (1).
 2. The same auto-scan rules as above. A scan that is not due still needs the pull or the chevron.
