@@ -76,8 +76,9 @@ never pass through the platform (auth ADR 0001).
 
    **Signatures are strict Ed25519** (RFC 8032 §5.1.7 with canonical encodings and small-order
    points rejected) in both languages. `@noble/curves` is used with its ZIP-215 mode off, and
-   `ed25519-dalek` with `verify_strict`. The vectors include signatures that only one mode
-   accepts.
+   `ed25519-dalek` with `verify_strict` plus an explicit check that the public key's encoding is
+   canonical, which `verify_strict` may not make; the TypeScript side refuses it too. The vectors
+   include signatures that only one mode accepts, among them one with a mixed-order R.
 
    **Encoding rules for every `‖`** (fixed after slice 1 of #1354 found them unstated):
    - Strings are UTF-8.
