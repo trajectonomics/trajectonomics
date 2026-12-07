@@ -1,6 +1,6 @@
 import type { Language } from "../language/language"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
-import { ABSOLUTE_OPENJOT_URL, OPENJOT_DOWNLOAD_URL, OPENJOT_LICENCE_URL } from "../site/openjot"
+import { ABSOLUTE_OPENJOT_URL, OPENJOT_LICENCE_URL } from "../site/openjot"
 import { serializeStructuredData } from "./structured-data"
 import { type FaqPageNode, faqPageFrom } from "./structured-data-faq"
 import {
@@ -46,7 +46,6 @@ export interface MobileApplicationNode {
 	readonly description: string
 	readonly inLanguage: Language
 	readonly license: string
-	readonly downloadUrl: string
 	readonly publisher: { readonly "@id": string }
 }
 
@@ -88,7 +87,6 @@ function application(language: Language): MobileApplicationNode {
 		description: openJotDictionaryFor(language).description,
 		inLanguage: language,
 		license: OPENJOT_LICENCE_URL,
-		downloadUrl: OPENJOT_DOWNLOAD_URL,
 		publisher: Object.freeze({ "@id": ORGANIZATION_ID }),
 	})
 }

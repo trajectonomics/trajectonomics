@@ -68,7 +68,7 @@ for (const underTest of OPENJOT_PAGES) {
 			await page.evaluate(() => document.fonts.ready)
 			const m = await heroBoxes(page)
 			expect(m.headline && m.lede && m.phone && m.header, "the hero is present").toBeTruthy()
-			expect(m.buttons, "both actions are present").toHaveLength(2)
+			expect(m.buttons, "the one action is present").toHaveLength(1)
 			expect(m.label, "the facade button is present").not.toBeNull()
 			expect(m.mascots, "the mascot's peek is present").toHaveLength(1)
 			expect(m.headline?.top, "the headline starts below the header").toBeGreaterThanOrEqual(

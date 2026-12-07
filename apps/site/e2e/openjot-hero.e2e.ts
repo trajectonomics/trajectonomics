@@ -37,16 +37,23 @@ async function heroBoxes(page: Page) {
 	})
 }
 
-/** The tester goal sits in the section the hero's second action reaches, not in the hero (ADR 0046). */
-test("the second action lands on the sign-up section, where the tester goal sits", async ({
+/** The hero's one action and the closing one both reach the sign-up section, not an APK (ADR 0046). */
+test("the hero and closing actions land on the sign-up section, where the tester goal sits", async ({
 	page,
 }) => {
 	await openPage(page, ENGLISH)
 	const link = page.locator('.openjot-actions a[href="#testers"]')
 	await expect(link).toHaveCount(1)
+	await expect(page.locator(".openjot-actions a")).toHaveCount(1)
 	await expect(link).toHaveText(openJotDictionaryFor("en").testerHeroLink)
+	await expect(page.locator('#install a[href="#testers"]')).toHaveText(
+		openJotDictionaryFor("en").testerHeroLink,
+	)
+	await expect(page.locator('a[href*="openjot/download"]')).toHaveCount(0)
 	await expect(page.locator("#testers .openjot-tester-progress")).toHaveCount(1)
 	await expect(page.locator("[data-hero] .openjot-tester-progress")).toHaveCount(0)
+	await link.click()
+	await expect(page.locator("#testers")).toBeInViewport()
 })
 
 test("the copy sits beside a phone whose label is in the first view at 1280 × 800", async ({

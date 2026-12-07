@@ -112,9 +112,15 @@ describe("the OpenJot tester sign-up form", () => {
 				OPENJOT_TESTER_OPT_IN_URL,
 			])
 			expect(links.map((link) => text(page, link))).toEqual([
-				dictionary.testerGroupLink,
-				dictionary.testerOptInLink,
+				`${dictionary.testerGroupLink}${dictionary.testerNewTabHint}`,
+				`${dictionary.testerOptInLink}${dictionary.testerNewTabHint}`,
 			])
+			for (const link of links) {
+				expect({ target: link.attributes["target"], rel: link.attributes["rel"] }).toEqual({
+					target: "_blank",
+					rel: "noopener",
+				})
+			}
 			for (const href of [OPENJOT_TESTER_GROUP_URL, OPENJOT_TESTER_OPT_IN_URL]) {
 				expect(withAttribute(page, "href", href)).toHaveLength(1)
 			}

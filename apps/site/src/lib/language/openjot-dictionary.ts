@@ -25,8 +25,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly testerProgressRemaining: string
 	/** The one sentence under the bar once the goal is reached; `{goal}` is filled. */
 	readonly testerProgressReached: string
-	/** The hero's and the closing section's download action. */
-	readonly downloadCta: string
 	/** The in-app browser note above the hero: how to leave Instagram, LINE or Facebook. */
 	readonly inAppTitle: string
 	readonly inAppText: string
