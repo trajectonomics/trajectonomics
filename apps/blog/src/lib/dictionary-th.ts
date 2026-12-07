@@ -13,7 +13,8 @@ export const TH: Dictionary = Object.freeze({
 	languageSwitchLabel: "ไทย",
 	menuLabel: "เมนู",
 	frontTitle: "บล็อก · Trajectonomics",
-	frontDescription: "บทเปรียบเทียบ อัปเดต คู่มือ มุมมอง และข่าวจาก Trajectonomics ผู้สร้าง traj และ OpenJot",
+	frontDescription:
+		"บทเปรียบเทียบ อัปเดต คู่มือ มุมมอง และข่าวจาก Trajectonomics ผู้สร้าง OpenRetire และ OpenJot",
 	frontHeading: "บทความทั้งหมด",
 	noPosts: "ยังไม่มีบทความ",
 	postTitleSuffix: "บล็อก Trajectonomics",

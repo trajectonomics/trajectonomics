@@ -23,7 +23,7 @@ export interface SyncWebSiteNode {
 	readonly publisher: { readonly "@id": string }
 }
 
-/** The Sync page's Structured data: the page, the Organization that publishes it, and traj. */
+/** The Sync page's Structured data: the page, the Organization that publishes it, and OpenRetire. */
 export interface SyncStructuredData {
 	readonly "@context": string
 	readonly "@graph": readonly [SyncWebSiteNode, OrganizationNode, SoftwareApplicationNode]
@@ -35,14 +35,14 @@ function website(language: Language): SyncWebSiteNode {
 		"@type": "WebSite",
 		"@id": `${ABSOLUTE_SYNC_URL}#website`,
 		url: ABSOLUTE_SYNC_URL,
-		name: "traj Sync",
+		name: "OpenRetire Sync",
 		description: syncDictionaryFor(language).description,
 		inLanguage: language,
 		publisher: Object.freeze({ "@id": ORGANIZATION_ID }),
 	})
 }
 
-/** One Language's Sync page: its WebSite, the Organization, and traj as the program it is about. */
+/** One Language's Sync page: its WebSite, the Organization, and OpenRetire as the program it is about. */
 export function syncStructuredData(language: Language): SyncStructuredData {
 	return Object.freeze({
 		"@context": CONTEXT,

@@ -1,9 +1,9 @@
 ---
 name: verify-traj
-description: "Drive the worktree's own traj CLI build the way a user does, against a scratch ledger: prove a CLI change, reproduce a bug report, or carry out a brief that says 'verify with verify-traj'. Launch, doctor, drive a mapped feature, capture evidence, clean up."
+description: "Drive the worktree's own OpenRetire CLI build (`openretire`, alias `traj`) the way a user does, against a scratch ledger: prove a CLI change, reproduce a bug report, or carry out a brief that says 'verify with verify-traj'. Launch, doctor, drive a mapped feature, capture evidence, clean up."
 ---
 
-# Verify traj
+# Verify the OpenRetire CLI
 
 The surface is the `traj` CLI in `apps/cli`: a compiled binary at `apps/cli/dist/traj`, built with `bunx turbo run build --filter=@trajectonomics/cli --concurrency=2` (wrapped in `systemd-run --user --scope -q -p MemoryMax=6G` when available). A CLI run is short-lived: launch builds once, then each step is its own process with a scratch data directory. Read the [feature map](features/README.md) before driving — it is the maintained list of user paths, and proving one convenient entry point is incomplete when the map lists others.
 

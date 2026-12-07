@@ -69,7 +69,7 @@ export function openJotShareImageAlt(language: Language): string {
 
 /** What the Sync card shows: the page's name, and its one-line summary. */
 export function syncShareImageAlt(language: Language): string {
-	return `traj Sync — ${syncDictionaryFor(language).description}`
+	return `OpenRetire Sync — ${syncDictionaryFor(language).description}`
 }
 
 /** What the organisation home's card shows: its statement, in the home's own words. */
