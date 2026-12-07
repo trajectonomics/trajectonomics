@@ -96,9 +96,9 @@ export const PAGES_UNDER_TEST: readonly PageUnderTest[] = Object.freeze([
 ])
 
 /**
- * The device scheme every check sets before navigation: the dark one. The Site ships the dark
+ * The device scheme every check sets before navigation: the dark one. The Site ships the cream light
  * Theme to every device and every build, so a check that must prove a light device still sees it
- * sets `colorScheme: "light"` itself ([ADR 0043](../docs/adr/0043-the-site-ships-the-dark-theme-only.md)).
+ * sets `colorScheme: "light"` itself ([ADR 0047](../docs/adr/0047-the-site-ships-a-warm-cream-light-theme.md)).
  */
 export const DEVICE_SCHEME = "dark" as const
 

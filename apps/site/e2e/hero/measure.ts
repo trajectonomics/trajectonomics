@@ -71,9 +71,10 @@ export async function measure(
 			return boxes.map((entry) => {
 				const background = backgroundOf(entry)
 				const large = entry.fontSize >= 24 || (entry.fontSize >= 18.66 && entry.fontWeight >= 700)
+				const text = textLuminance(entry.color)
 				return {
 					label: entry.label,
-					ratio: (textLuminance(entry.color) + 0.05) / (background + 0.05),
+					ratio: (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05),
 					background,
 					required: large ? 3 : 4.5,
 				}

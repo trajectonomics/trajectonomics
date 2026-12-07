@@ -4,19 +4,29 @@ import { textBoxes } from "./boxes"
 import { glyphsHidden, HIDE_GLYPHS } from "./glyphs"
 import { measure } from "./measure"
 
-/** Whether the ground painted a shader frame; when it did not, the CSS fallback is asserted instead. */
-export async function expectGroundReady(page: Page): Promise<boolean> {
+/**
+ * What the hero's copy sits on: the shader frame, its CSS fallback, or the page's own surface when the
+ * page has no ground at all (the organisation home, ADR 0047).
+ */
+export type HeroGround = "shader" | "css" | "surface"
+
+/** Which ground the hero paints; when a shader ground did not draw, the CSS fallback is asserted instead. */
+export async function expectGroundReady(page: Page): Promise<HeroGround> {
 	const canvas = page.locator("[data-hero-ground]")
+	if ((await canvas.count()) === 0) {
+		await expect(page.locator(".hero-ground")).toHaveCount(0)
+		return "surface"
+	}
 	await expect(canvas).toHaveCount(1)
 	try {
 		await expect(canvas).toHaveAttribute("data-ready", "", { timeout: 3000 })
-		return true
+		return "shader"
 	} catch {
 		const background = await page
 			.locator(".hero-ground")
 			.evaluate((element) => getComputedStyle(element).backgroundImage)
 		expect(background).toContain("linear-gradient")
-		return false
+		return "css"
 	}
 }
 
@@ -31,12 +41,18 @@ async function settleDrift(page: Page): Promise<void> {
 	})
 }
 
+const GROUND_NAME: Record<HeroGround, string> = {
+	shader: "shader",
+	css: "CSS fallback",
+	surface: "page surface",
+}
+
 /** One sample: wait for the hidden glyphs to reach the screen, then assert every box's ratio. */
 async function expectMomentContrast(
 	page: Page,
 	boxes: Awaited<ReturnType<typeof textBoxes>>,
 	where: string,
-	shader: boolean,
+	ground: HeroGround,
 ): Promise<void> {
 	// The injected style can lose a frame race to the screenshot, so every sample waits for it to
 	// reach the screen instead of trusting the style tag's promise.
@@ -51,7 +67,7 @@ async function expectMomentContrast(
 	}
 	const worst = [...measured].sort((left, right) => left.ratio - right.ratio)[0]
 	console.log(
-		`${where}, ${shader ? "shader" : "CSS fallback"}): ${measured.length} elements, worst ${worst?.ratio.toFixed(2)}:1 ${worst?.label}`,
+		`${where}, ${GROUND_NAME[ground]}): ${measured.length} elements, worst ${worst?.ratio.toFixed(2)}:1 ${worst?.label}`,
 	)
 }
 
@@ -65,7 +81,7 @@ export async function expectHeroTextContrast(
 ): Promise<void> {
 	await page.setViewportSize(viewport)
 	await openPage(page, underTest)
-	const shader = await expectGroundReady(page)
+	const ground = await expectGroundReady(page)
 	// The rise animation settles within its 240 ms delay and 600 ms run, so the elements' boxes are
 	// their final ones before the first sample.
 	if (reducedMotion === "no-preference") await page.waitForTimeout(1000)
@@ -80,7 +96,7 @@ export async function expectHeroTextContrast(
 	const moments = reducedMotion === "reduce" ? ["still"] : ["1s", "4s", "7s"]
 	// The CSS ground's drift takes 24 s one way, so its far end is set, not waited for: it is where
 	// the ember sits nearest the copy.
-	if (reducedMotion === "no-preference" && !shader) moments.push("drift end")
+	if (reducedMotion === "no-preference" && ground === "css") moments.push("drift end")
 	for (const [index, moment] of moments.entries()) {
 		if (moment === "drift end") await settleDrift(page)
 		else if (index > 0) await page.waitForTimeout(3000)
@@ -88,7 +104,7 @@ export async function expectHeroTextContrast(
 			page,
 			boxes,
 			`${underTest.name} at ${viewportName} (${moment}`,
-			shader,
+			ground,
 		)
 	}
 }
