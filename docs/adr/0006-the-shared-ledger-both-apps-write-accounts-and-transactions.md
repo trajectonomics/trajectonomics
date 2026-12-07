@@ -98,7 +98,7 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
    - **Merging keeps the newer clock in each field.** If the phone changes the amount while the
      laptop changes the memo, both edits survive. Two different values with the *same* clock
      happen only through a cloned install or a hostile writer. The value whose canonical JSON is
-     greater wins, so every device still agrees and merging stays associative, and the record is
+     greater by UTF-8 byte order wins (the order Rust's `str` uses, not JavaScript's UTF-16 `<`), so every device still agrees and merging stays associative, and the record is
      flagged under "Needs review".
    - **Every field is checked before it merges:** a two-item `[value, clock]` with a valid clock.
      Field names are kept as plain data, so a field called `__proto__` is just an unknown field.
