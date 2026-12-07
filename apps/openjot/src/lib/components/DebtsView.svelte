@@ -154,6 +154,8 @@
       .filter((record) => record.kind === pickKind)
       // A record that pays a debt back cannot also carry debts (ADR 0015).
       .filter((record) => record.payback == null)
+      // A salary or a split carries no debts (ADR 0022), and its sheet has no debts section.
+      .filter((record) => (record.legs?.length ?? 0) === 0)
       .filter(
         (record) =>
           (record.debts ?? []).reduce((sum, debt) => sum + debt.amountSatang, 0) < record.amountSatang,
