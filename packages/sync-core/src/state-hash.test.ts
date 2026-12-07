@@ -78,4 +78,18 @@ describe("stateHash", () => {
 		} as unknown as RecordState
 		expect(codeOf(() => stateHash([bad]))).toBe("invalid-input")
 	})
+
+	test("hostile input throws invalid-input, never another error (found by the fuzzer)", () => {
+		const shapes: unknown[] = [
+			"not a list",
+			[null],
+			[["a", "list"]],
+			[{ id: "n-1", fields: {} }],
+			[{ type: ["note"], id: "n-1", fields: {} }],
+			[{ type: "note", id: 7, fields: {} }],
+		]
+		for (const shape of shapes) {
+			expect(codeOf(() => stateHash(shape as RecordState[]))).toBe("invalid-input")
+		}
+	})
 })
