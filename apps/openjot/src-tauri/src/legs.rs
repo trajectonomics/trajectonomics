@@ -215,8 +215,13 @@ pub fn legs_of(conn: &Connection, record_id: &str) -> Result<Vec<RecordLeg>, Str
     rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
 
-/// Replaces every leg of a record with `legs`, at positions 0..n.
+/// Replaces every leg of a record with `legs`, at positions 0..n. Unchanged legs are not
+/// written at all: `legs` is one synced field (ADR 0022 decision 1), and #583's triggers stamp
+/// its clock on any write to `record_legs`, so a note-only edit must not look like a legs edit.
 pub fn replace_legs(conn: &Connection, record_id: &str, legs: &[RecordLeg]) -> Result<(), String> {
+    if legs_of(conn, record_id)? == legs {
+        return Ok(());
+    }
     conn.execute(
         "DELETE FROM record_legs WHERE record_id = ?1",
         params![record_id],
@@ -734,6 +739,55 @@ mod tests {
 
         // Any other category still deletes as before.
         crate::commands::delete_category_in_db(&conn, "cat_wages").expect("wages archive");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn saving_unchanged_legs_writes_no_leg_row() {
+        let (conn, path) = temp_db();
+        let saved = save_typed_record(
+            &conn,
+            &salary(None, 4_465_000, "2026-03-01", Some(standard_legs())),
+        )
+        .expect("save");
+        conn.execute_batch(
+            "CREATE TEMP TABLE leg_writes (what TEXT);
+             CREATE TEMP TRIGGER leg_insert AFTER INSERT ON record_legs
+               BEGIN INSERT INTO leg_writes VALUES ('insert'); END;
+             CREATE TEMP TRIGGER leg_delete AFTER DELETE ON record_legs
+               BEGIN INSERT INTO leg_writes VALUES ('delete'); END;
+             CREATE TEMP TRIGGER leg_update AFTER UPDATE ON record_legs
+               BEGIN INSERT INTO leg_writes VALUES ('update'); END;",
+        )
+        .unwrap();
+        let writes = |conn: &Connection| -> i64 {
+            conn.query_row("SELECT COUNT(*) FROM leg_writes", [], |r| r.get(0))
+                .unwrap()
+        };
+
+        // A note-only edit sends the same legs, as the Salary form does.
+        let mut note_only = salary(
+            Some(&saved.id),
+            4_465_000,
+            "2026-03-01",
+            Some(standard_legs()),
+        );
+        note_only.note = Some("March".to_string());
+        let edited = save_typed_record(&conn, &note_only).expect("note-only edit");
+        assert_eq!(edited.note.as_deref(), Some("March"));
+        assert_eq!(edited.legs, standard_legs());
+        assert_eq!(writes(&conn), 0, "unchanged legs are not rewritten");
+
+        // A real change to the legs is written.
+        let mut fewer = standard_legs();
+        fewer.pop();
+        save_typed_record(
+            &conn,
+            &salary(Some(&saved.id), 4_715_000, "2026-03-01", Some(fewer.clone())),
+        )
+        .expect("legs edit");
+        assert!(writes(&conn) > 0, "changed legs are written");
+        assert_eq!(get_record_by_id(&conn, &saved.id).unwrap().unwrap().legs, fewer);
         cleanup(&path);
     }
 }
