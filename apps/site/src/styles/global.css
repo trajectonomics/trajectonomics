@@ -1,8 +1,7 @@
 /*
  * The Web Consumer Contract, in its documented order: Tailwind, the light Prebuilt Theme CSS, then the
  * Tailwind Theme Stylesheet that turns the Semantic Token Roles into utility colours (design-system
- * ADR 0005). This cream demo ships the light Theme (production ships dark only, ADR 0043). There is
- * no `dark:` variant: it would follow the device scheme rather than `data-theme`, and the
+ * ADR 0005). The Site ships the cream light Theme only (ADR 0047). There is no `dark:` variant: it would follow the device scheme rather than `data-theme`, and the
  * colour-literal check rejects one.
  */
 @import "tailwindcss";
@@ -67,14 +66,14 @@
  * Tailwind's automatic source detection reads every file it is not told to skip, and the checks' own
  * fixtures spell classes the Site never ships (a `dark:` variant is what the colour-literal rule
  * forbids). A test file must not become a stylesheet source: it would ship the device-scheme media
- * query every build refuses to answer ([ADR 0043]).
+ * query every build refuses to answer (ADR 0047).
  */
 @source not "../**/*.test.ts";
 
 /*
  * The one Theme states its own `color-scheme`, so the browser's own scrollbars and controls follow
- * the page and not the device: the pinned Theme CSS states no `color-scheme`. This cream demo
- * ships the light Theme (production ships dark only, ADR 0043).
+ * the page and not the device: the pinned Theme CSS states no `color-scheme`. The Site ships the
+ * cream light Theme only (ADR 0047).
  */
 [data-theme="light"] {
 	color-scheme: light;

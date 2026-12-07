@@ -1,5 +1,5 @@
 ---
-status: superseded
+status: superseded by ADR 0047
 ---
 
 # Every build ships the dark Theme only
