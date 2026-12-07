@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { ABSOLUTE_CLEAN_URL } from "../language/languages"
+import { CLEAN_URL, localizedUrl } from "../language/languages"
 import {
 	APPLE_TOUCH_ICON_URL,
 	GITHUB_CLI_URL,
@@ -20,8 +20,8 @@ describe("the Structured data the organisation home carries", () => {
 	it("publishes the Site at the one address, under the brand's name, in the page's Language", () => {
 		for (const language of ["en", "th"] as const) {
 			const [site] = orgStructuredData(language)["@graph"]
-			expect(site.url).toBe(ABSOLUTE_CLEAN_URL)
-			expect(site["@id"]).toBe(`${ABSOLUTE_CLEAN_URL}#website`)
+			expect(site.url).toBe(localizedUrl(language, CLEAN_URL))
+			expect(site["@id"]).toBe(`${localizedUrl(language, CLEAN_URL)}#website`)
 			expect(site.name).toBe(SITE_BRAND_NAME)
 			expect(site.inLanguage).toBe(language)
 		}

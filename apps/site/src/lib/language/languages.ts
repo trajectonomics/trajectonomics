@@ -2,13 +2,13 @@ import { isLanguage, LANGUAGE_CHOICE_PARAM } from "@trajectonomics/language"
 import { SITE_ORIGIN } from "../site"
 import type { Dictionary } from "./dictionary"
 import { ENGLISH } from "./en"
-import { type Language, type LanguageEntry, languageError } from "./language"
+import { type Language, type LanguageEntry, languageError, ROOT_LANGUAGE } from "./language"
 import { THAI } from "./th"
 
 /** Every Language the Site speaks. A further Language is one Dictionary file and one entry here. */
 export const LANGUAGES: readonly LanguageEntry[] = Object.freeze([THAI, ENGLISH])
 
-/** The Site's one address: every Language's home answers here, and every page states it. */
+/** The English home's address, which every Language's home is an alternate of. */
 export const CLEAN_URL = "/"
 
 /** That address on the Site's own origin, the absolute form canonical and `x-default` need. */
@@ -60,7 +60,41 @@ export function languageBuildUrl(language: Language): string {
 	return `${SITE_ORIGIN}${languageHomePath(language)}`
 }
 
-/** The Language choice link: it stores one Language as the visitor's choice, then returns to the address. */
+/**
+ * One page's path in one Language, from its English address (ADR 0047). The English address is the
+ * page's own; every other Language sits under its build path, so `/openjot/` is `/th/openjot/` in Thai.
+ */
+export function localizedPath(language: Language, englishPath: string): string {
+	const { buildPath } = languageEntry(language)
+	return buildPath === "" ? englishPath : `/${buildPath}${englishPath}`
+}
+
+/** The same page in one Language as an absolute URL on the Site's origin: its canonical and `og:url`. */
+export function localizedUrl(language: Language, englishPath: string): string {
+	return `${SITE_ORIGIN}${localizedPath(language, englishPath)}`
+}
+
+/** One `hreflang` alternate of a page: the Language it names and the absolute URL it points at. */
+export interface PageAlternate {
+	readonly hreflang: string
+	readonly href: string
+}
+
+/**
+ * The alternates one page names: one per Language at its own URL, and `x-default` at the English URL,
+ * so a crawler that reads any of them finds every other copy of the page (ADR 0047).
+ */
+export function pageAlternates(englishPath: string): readonly PageAlternate[] {
+	return Object.freeze([
+		...LANGUAGES.map((entry) => ({
+			hreflang: entry.language,
+			href: localizedUrl(entry.language, englishPath),
+		})),
+		{ hreflang: "x-default", href: localizedUrl(ROOT_LANGUAGE, englishPath) },
+	])
+}
+
+/** The Language choice link: it stores one Language as the visitor's choice, then goes to that Language's page. */
 export function languageChoiceLink(language: Language, address: string = CLEAN_URL): string {
-	return `${address}?${LANGUAGE_CHOICE_PARAM}=${encodeURIComponent(language)}`
+	return `${localizedPath(language, address)}?${LANGUAGE_CHOICE_PARAM}=${encodeURIComponent(language)}`
 }

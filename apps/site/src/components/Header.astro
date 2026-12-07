@@ -11,6 +11,7 @@ import {
 	CLEAN_URL,
 	languageChoiceLink,
 	languageEntry,
+	localizedPath,
 	otherLanguages,
 } from "../lib/language/languages"
 import {
@@ -28,7 +29,7 @@ interface Props {
 	readonly dictionary: Dictionary
 	/** A Language home is the page the reading Language points at; a miss is not. */
 	readonly markCurrent: boolean
-	/** The address a Language choice returns to: the page the visitor is reading. */
+	/** The page's English address: a Language choice goes to that page in the chosen Language. */
 	readonly address: string
 	/** The product page this is, whose header link is then the current page. */
 	readonly current?: "openretire" | "openjot" | undefined
@@ -46,7 +47,7 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 ---
 
 <SiteHeader
-	homeHref={CLEAN_URL}
+	homeHref={localizedPath(language, CLEAN_URL)}
 	homeLabel={SITE_NAME}
 	class="site-header fixed inset-x-0 top-0"
 	navLabel="Main"
@@ -55,14 +56,14 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 	<Fragment slot="nav">
 		<a
 			class="ds-nav-link"
-			href={OPENRETIRE_PATH}
+			href={localizedPath(language, OPENRETIRE_PATH)}
 			aria-current={current === "openretire" ? "page" : undefined}
 		>
 			{dictionary.openretireLink}
 		</a>
 		<a
 			class="ds-nav-link"
-			href={OPENJOT_PATH}
+			href={localizedPath(language, OPENJOT_PATH)}
 			aria-current={current === "openjot" ? "page" : undefined}
 		>
 			{dictionary.openjotLink}

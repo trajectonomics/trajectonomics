@@ -5,9 +5,10 @@ import type { PageUnderTest } from "./pages"
 
 /**
  * How a check opens a page a visitor could reach: the Site's address, with the Language choice the
- * visitor stored carried as a cookie. No check navigates to a Language build path, because no
- * visitor is ever given one (ADR 0020). A check that must see a first visit's own cookie handling
- * calls `page.goto` itself, because seeding the choice here would hide what it asserts.
+ * visitor stored carried as a cookie. The address sends a Thai visitor to the Thai copy (ADR 0047),
+ * so a check that judges the Thai copy's own bytes opens its `/th/` path. A check that must see a
+ * first visit's own cookie handling calls `page.goto` itself, because seeding the choice here would
+ * hide what it asserts.
  */
 
 /** Open one page and return the status its real response carried. */

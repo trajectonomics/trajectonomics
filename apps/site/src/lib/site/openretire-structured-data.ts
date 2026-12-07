@@ -1,6 +1,6 @@
 import type { Language } from "../language/language"
-import { dictionaryFor } from "../language/languages"
-import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
+import { dictionaryFor, localizedUrl } from "../language/languages"
+import { OPENRETIRE_PATH } from "../site/openretire"
 import { serializeStructuredData } from "./structured-data"
 import { type SoftwareApplicationNode, softwareApplication } from "./structured-data-application"
 import { type FaqPageNode, faqPageFrom } from "./structured-data-faq"
@@ -31,13 +31,13 @@ export function openRetireStructuredData(language: Language): OpenRetireStructur
 			organization(),
 			softwareApplication(
 				language,
-				ABSOLUTE_OPENRETIRE_URL,
+				localizedUrl(language, OPENRETIRE_PATH),
 				dictionary.description,
 				OPENRETIRE_APPLICATION_NAME,
 			),
 			faqPageFrom(
 				language,
-				ABSOLUTE_OPENRETIRE_URL,
+				localizedUrl(language, OPENRETIRE_PATH),
 				dictionary.faqQuestions,
 				dictionary.faqAnswers,
 			),

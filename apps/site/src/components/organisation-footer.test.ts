@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
 import type { Language } from "../lib/language/language"
-import { LANGUAGES, languageEntry } from "../lib/language/languages"
+import { LANGUAGES, languageEntry, localizedPath } from "../lib/language/languages"
 import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import {
 	blogPathFor,
@@ -58,8 +58,8 @@ describe("the organisation Footer component in every Language", () => {
 				element.attributes["href"],
 			])
 			expect(links).toEqual([
-				[org.openRetireName, OPENRETIRE_PATH],
-				[org.openJotName, OPENJOT_PATH],
+				[org.openRetireName, localizedPath(language, OPENRETIRE_PATH)],
+				[org.openJotName, localizedPath(language, OPENJOT_PATH)],
 				[org.footerLiveDemoLink, DEMO_PATH],
 				[org.footerGithubLink, GITHUB_REPO_URL],
 				[org.footerOrgLink, GITHUB_ORG_URL],
@@ -67,7 +67,7 @@ describe("the organisation Footer component in every Language", () => {
 				[org.footerDocsLink, DOCS_PATH],
 				[org.footerBlogLink, blogPathFor(language)],
 				[org.footerDataLink, DATA_PATH],
-				[org.footerPrivacyLink, PLATFORM_PATH],
+				[org.footerPrivacyLink, localizedPath(language, PLATFORM_PATH)],
 				[dictionary.footerCookieLink, "/?consent=reset"],
 			])
 		})

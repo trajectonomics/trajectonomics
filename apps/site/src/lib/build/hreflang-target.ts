@@ -26,3 +26,12 @@ export function hreflangTarget(href: string | undefined): HreflangTarget | undef
 	}
 	return Object.freeze({ path: url.pathname, origin: absolute ? url.origin : undefined })
 }
+
+/** Whether an href names the expected absolute URL's path, path-absolute or on this Site's origin. */
+export function pointsAt(href: string | undefined, expected: string): boolean {
+	const target = hreflangTarget(href)
+	return (
+		target?.path === new URL(expected).pathname &&
+		(target.origin === undefined || target.origin === SITE_ORIGIN)
+	)
+}

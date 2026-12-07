@@ -1,5 +1,8 @@
 /** Stable codes for every way the head of a built page can fail verification. One code per rule. */
 export type HeadFailureCode =
+	| "CANONICAL_MISSING"
+	| "CANONICAL_DUPLICATE"
+	| "CANONICAL_TARGET"
 	| "HREFLANG_MISSING"
 	| "HREFLANG_DUPLICATE"
 	| "HREFLANG_TARGET"

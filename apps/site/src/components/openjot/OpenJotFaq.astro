@@ -3,7 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { OPENJOT_ALTERNATIVE_URL, openJotComparisonPostUrl } from "../../lib/site/openjot"
+import { openJotComparisonPostUrl } from "../../lib/site/openjot"
 import Mascot from "../Mascot.astro"
 
 interface Props {
@@ -40,7 +40,6 @@ const { dictionary, language } = Astro.props
 				))
 			}
 			<p class="faq-more">
-				<a class="openjot-link" href={OPENJOT_ALTERNATIVE_URL}>{dictionary.faqAlternativeLink}</a>
 				<a class="openjot-link" href={openJotComparisonPostUrl(language)}>{dictionary.faqComparisonLink}</a>
 			</p>
 		</div>

@@ -312,8 +312,8 @@ test("release.js routes the endpoint on the apex host without changing other rou
 		{},
 	);
 	assert.equal(old.status, 405);
-	const asset = await handle(new Request("https://trajectonomics.com/blog/"), env, null, {});
-	assert.equal(await asset.text(), "asset");
+	const blog = await handle(new Request("https://trajectonomics.com/blog/"), env, null, {});
+	assert.equal(blog.status, 404);
 });
 
 let sqlite = null;

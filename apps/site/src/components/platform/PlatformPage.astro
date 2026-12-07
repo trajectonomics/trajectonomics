@@ -3,11 +3,10 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import Layout from "../../layouts/Layout.astro"
 import type { Language } from "../../lib/language/language"
-import { dictionaryFor } from "../../lib/language/languages"
+import { dictionaryFor, localizedPath } from "../../lib/language/languages"
 import { platformDictionaryFor } from "../../lib/language/platform-dictionary"
 import { orgStructuredDataJson } from "../../lib/site/org-structured-data"
 import {
-	ABSOLUTE_PLATFORM_URL,
 	OPENRETIRE_TELEMETRY_URL,
 	openJotPrivacyUrl,
 	PLATFORM_PATH,
@@ -44,7 +43,6 @@ const COMING_SOON = [1, 2] as const
 	description={dictionary.description}
 	indexed={true}
 	pageAddress={PLATFORM_PATH}
-	canonicalUrl={ABSOLUTE_PLATFORM_URL}
 	structuredData={orgStructuredDataJson(language)}
 	footer="organisation"
 >
@@ -285,5 +283,5 @@ const COMING_SOON = [1, 2] as const
 	</section>
 
 	{/* The cookie card (ADR 0028) is fixed to the screen's corner, so it comes last in the reading order. */}
-	<Consent dictionary={home} address={PLATFORM_PATH} />
+	<Consent dictionary={home} address={localizedPath(language, PLATFORM_PATH)} />
 </Layout>

@@ -3,6 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
 import type { Language } from "../lib/language/language"
+import { localizedPath } from "../lib/language/languages"
 import type { OrgDictionary } from "../lib/language/org-dictionary"
 import {
 	DOCS_PATH,
@@ -39,7 +40,7 @@ const productColumns: readonly FooterColumn[] = [
 		label: dictionary.footerProductLabel,
 		links: [
 			{ text: dictionary.footerDocsLink, href: DOCS_PATH },
-			{ text: dictionary.footerPrivacyLink, href: PLATFORM_PATH },
+			{ text: dictionary.footerPrivacyLink, href: localizedPath(language, PLATFORM_PATH) },
 			{ text: dictionary.footerCookieLink, href: `${address}?consent=reset`, rel: "nofollow" },
 		],
 	},

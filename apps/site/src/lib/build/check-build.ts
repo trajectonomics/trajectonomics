@@ -1,5 +1,6 @@
 import type { DesignTokens } from "../design/tokens"
 import type { BuiltFile } from "./built-files"
+import { checkCanonical } from "./canonical"
 import { checkTextContrast } from "./contrast"
 import { checkDemoHome, isDemoFile } from "./demo"
 import { checkDemoHeaders } from "./demo-headers"
@@ -51,6 +52,7 @@ const FILE_RULES = [
 	checkFonts,
 	checkPageWeight,
 	...PAGE_RULES,
+	checkCanonical,
 	checkHreflang,
 	checkSitemap,
 	checkRobots,

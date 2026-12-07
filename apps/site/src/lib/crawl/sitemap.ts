@@ -1,9 +1,16 @@
-import { ABSOLUTE_CLEAN_URL } from "../language/languages"
+import {
+	CLEAN_URL,
+	LANGUAGES,
+	localizedPath,
+	localizedUrl,
+	type PageAlternate,
+	pageAlternates,
+} from "../language/languages"
 import { SITE_ORIGIN } from "../site"
-import { ABSOLUTE_OPENJOT_URL } from "../site/openjot"
-import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
-import { ABSOLUTE_PLATFORM_URL } from "../site/platform"
-import { ABSOLUTE_SYNC_URL } from "../site/sync"
+import { OPENJOT_PATH } from "../site/openjot"
+import { OPENRETIRE_PATH } from "../site/openretire"
+import { PLATFORM_PATH } from "../site/platform"
+import { SYNC_PATH } from "../site/sync"
 
 /** The Sitemap's built path, relative to the Worker's assets root. */
 export const SITEMAP_FILE = "sitemap.xml"
@@ -11,33 +18,51 @@ export const SITEMAP_FILE = "sitemap.xml"
 /** The Sitemap's URL on the Site's own origin, the absolute line the Robots file names. */
 export const SITEMAP_URL = `${SITE_ORIGIN}/${SITEMAP_FILE}`
 
-/** One address the Sitemap lists: the path a visitor reaches and its absolute form. */
+/** One address the Sitemap lists: the path a visitor reaches, its absolute form and the alternates it names. */
 export interface SitemapPage {
 	readonly path: string
 	readonly url: string
+	readonly alternates: readonly PageAlternate[]
 }
 
-/** The Site's addresses: its home, OpenRetire, OpenJot, Sync and the Platform page (ADR 0032, #971, ADR 0045, #1193). */
-export const SITEMAP_PAGES: readonly SitemapPage[] = Object.freeze([
-	Object.freeze({ path: "/", url: ABSOLUTE_CLEAN_URL }),
-	Object.freeze({ path: "/openretire/", url: ABSOLUTE_OPENRETIRE_URL }),
-	Object.freeze({ path: "/openjot/", url: ABSOLUTE_OPENJOT_URL }),
-	Object.freeze({ path: "/sync/", url: ABSOLUTE_SYNC_URL }),
-	Object.freeze({ path: "/platform/", url: ABSOLUTE_PLATFORM_URL }),
+/** The English addresses of the Site's pages, each built in every Language (ADR 0045, ADR 0047). */
+const ENGLISH_PAGES: readonly string[] = Object.freeze([
+	CLEAN_URL,
+	OPENRETIRE_PATH,
+	OPENJOT_PATH,
+	SYNC_PATH,
+	PLATFORM_PATH,
 ])
 
-/** One `<url>`: the address, and `x-default` naming that same address. */
+/** The Site's addresses: every page in every Language, each with its own `hreflang` alternates (ADR 0047). */
+export const SITEMAP_PAGES: readonly SitemapPage[] = Object.freeze(
+	ENGLISH_PAGES.flatMap((english) =>
+		LANGUAGES.map((entry) =>
+			Object.freeze({
+				path: localizedPath(entry.language, english),
+				url: localizedUrl(entry.language, english),
+				alternates: pageAlternates(english),
+			}),
+		),
+	),
+)
+
+/** One `<url>`: the address, then each alternate, `x-default` at the English address among them. */
 function entryOf(page: SitemapPage): string {
+	const links = page.alternates.map(
+		(alternate) =>
+			`    <xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="${alternate.href}" />`,
+	)
 	return `  <url>
     <loc>${page.url}</loc>
-    <xhtml:link rel="alternate" hreflang="x-default" href="${page.url}" />
+${links.join("\n")}
   </url>`
 }
 
 /**
- * The Sitemap: one `<url>` per address, each naming `x-default` at that same address. No per-Language
- * alternate can be listed, because the Site has one address per page. It carries no `lastmod`: the
- * repository holds no truthful last-change date, and a wrong one is worse than none.
+ * The Sitemap: one `<url>` per address, every Language's copy of a page listed with the same three
+ * alternates (`en`, `th` and `x-default`). It carries no `lastmod`: the repository holds no truthful
+ * last-change date, and a wrong one is worse than none.
  */
 export const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

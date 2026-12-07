@@ -82,14 +82,15 @@ test("the Language menu switches and remembers with JavaScript off, at the one a
 	// A first visit stores nothing, so no choice is set before the visitor makes one.
 	expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("traj_lang")
 
-	const menu = page.locator('details[data-header-menu]:has(a[href="/?lang=th"])').first()
+	const menu = page.locator('details[data-header-menu]:has(a[href="/th/?lang=th"])').first()
 	await menu.locator("summary").click()
-	await page.locator('details[data-header-menu] a[href="/?lang=th"]').click()
+	await page.locator('details[data-header-menu] a[href="/th/?lang=th"]').click()
 	await expect(page.locator("html")).toHaveAttribute("lang", "th")
-	expect(page.url()).toBe(`${BASE_URL}/`)
+	expect(page.url()).toBe(`${BASE_URL}/th/`)
 
-	// The next visit is Thai with no click, because the choice was stored on this origin.
+	// The next visit is Thai with no click, because the choice was stored on this origin: the address
+	// sends it to the Thai copy, which is where the menu's choice went.
 	await page.goto("/")
 	await expect(page.locator("html")).toHaveAttribute("lang", "th")
-	expect(page.url()).toBe(`${BASE_URL}/`)
+	expect(page.url()).toBe(`${BASE_URL}/th/`)
 })

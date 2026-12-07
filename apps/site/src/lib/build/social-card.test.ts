@@ -38,14 +38,14 @@ describe("the Social card of a Language home", () => {
 		).toEqual(["SOCIAL_CARD_DUPLICATE"])
 	})
 
-	it("fails a home whose card points somewhere other than the Site's address", () => {
+	it("fails a Thai home whose card points at the English home", () => {
 		expect(
 			codes(
 				checkSocialCard,
 				edited(
 					HOME,
 					propertyPattern("og:url"),
-					'<meta property="og:url" content="https://trajectonomics.com/th/">',
+					'<meta property="og:url" content="https://trajectonomics.com/">',
 				),
 			),
 		).toEqual(["SOCIAL_CARD_WRONG"])

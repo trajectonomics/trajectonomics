@@ -1,5 +1,5 @@
 import type { Language } from "../../language/language"
-import { CLEAN_URL, LANGUAGES, languageEntry } from "../../language/languages"
+import { CLEAN_URL, LANGUAGES, languageEntry, localizedPath } from "../../language/languages"
 import { openRetireBuildFile } from "../../language/openretire-dictionary"
 import {
 	DEMO_PATH,
@@ -43,7 +43,7 @@ export function heroHome(language: Language, parts: HeroParts = {}): BuiltFile {
 	const content = [
 		`<html lang="${language}"><head>${openRetireHeadOf(language)}</head>`,
 		"<body>",
-		`<header><nav><a href="${CLEAN_URL}" aria-label="${SITE_NAME}"><svg></svg></a>`,
+		`<header><nav><a href="${localizedPath(language, CLEAN_URL)}" aria-label="${SITE_NAME}"><svg></svg></a>`,
 		`<a href="${DOCS_PATH}">${dictionary.docsLink}</a>`,
 		`<a href="${GITHUB_REPO_URL}">${dictionary.repoLinkLabel}</a>`,
 		`<details><summary>${dictionary.languageSwitchLabel}</summary><div>${switcher(language)}</div></details>`,

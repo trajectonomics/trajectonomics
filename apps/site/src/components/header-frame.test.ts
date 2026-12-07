@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { HtmlElement } from "../lib/build/html"
 import type { Language } from "../lib/language/language"
-import { LANGUAGES, languageEntry } from "../lib/language/languages"
+import { LANGUAGES, languageEntry, localizedPath } from "../lib/language/languages"
 import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH, SITE_NAME } from "../lib/site"
 import Header from "./Header.astro"
 import { renderComponent } from "./testing/render"
@@ -20,7 +20,7 @@ function sectionLinks(
 	language: Language,
 ): readonly HtmlElement[] {
 	return withClass(page, "ds-nav-link").filter((element) =>
-		[OPENJOT_PATH, DATA_PATH, blogPathFor(language), DOCS_PATH].includes(
+		[localizedPath(language, OPENJOT_PATH), DATA_PATH, blogPathFor(language), DOCS_PATH].includes(
 			element.attributes["href"] ?? "",
 		),
 	)
@@ -46,13 +46,13 @@ describe("the Site's header on the shared three-column frame", () => {
 
 			// The Site has no marker: its start column is the tile alone, named by its link.
 			expect(withClass(page, "ds-marker")).toHaveLength(0)
-			const brand = withAttribute(page, "href", "/")[0]
+			const brand = withAttribute(page, "href", localizedPath(language, "/"))[0]
 			expect(brand?.attributes["aria-label"]).toBe(SITE_NAME)
 			expect(brand?.ancestors.includes(start)).toBe(true)
 
 			const links = sectionLinks(page, language)
 			expect(links.map((link) => link.attributes["href"])).toEqual([
-				OPENJOT_PATH,
+				localizedPath(language, OPENJOT_PATH),
 				DATA_PATH,
 				blogPathFor(language),
 				DOCS_PATH,

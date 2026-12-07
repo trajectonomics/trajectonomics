@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { ABSOLUTE_CLEAN_URL } from "../language/languages"
+import { ABSOLUTE_CLEAN_URL, localizedUrl } from "../language/languages"
 import { SITE_ORIGIN } from "../site"
 import { checkHreflang } from "./hreflang"
 import { codes, edited, entryAt, homes } from "./testing/homes"
@@ -7,11 +7,14 @@ import { codes, edited, entryAt, homes } from "./testing/homes"
 const HOME = entryAt(0).language
 const OTHER = entryAt(1).language
 
-/** The one alternate a home carries, so a test can point it somewhere else. */
+/** The x-default alternate a home carries, so a test can point it somewhere else. */
 const DEFAULT = /<link rel="alternate" hreflang="x-default"[^>]*>/
 
-describe("the alternate of a Language home", () => {
-	it("passes homes that name one x-default at the Site's address", () => {
+/** The alternate a home names for the other Language, so a test can drop or change it. */
+const OTHER_ALTERNATE = new RegExp(`<link rel="alternate" hreflang="${OTHER}"[^>]*>`)
+
+describe("the alternates of a Language home", () => {
+	it("passes homes that name their own canonical and all three alternates", () => {
 		expect(codes(checkHreflang)).toEqual([])
 	})
 
@@ -30,7 +33,20 @@ describe("the alternate of a Language home", () => {
 		expect(
 			codes(
 				checkHreflang,
-				edited(HOME, DEFAULT, '<link rel="alternate" hreflang="x-default" href="/th/">'),
+				edited(HOME, DEFAULT, '<link rel="alternate" hreflang="x-default" href="/nowhere/">'),
+			),
+		).toEqual(["HREFLANG_TARGET"])
+	})
+
+	it("fails an x-default that names the Thai copy rather than the English page", () => {
+		expect(
+			codes(
+				checkHreflang,
+				edited(
+					HOME,
+					DEFAULT,
+					`<link rel="alternate" hreflang="x-default" href="${localizedUrl("th", "/")}">`,
+				),
 			),
 		).toEqual(["HREFLANG_TARGET"])
 	})
@@ -60,13 +76,30 @@ describe("the alternate of a Language home", () => {
 	it("passes a path-absolute alternate, which needs no origin", () => {
 		const pathAbsolute = homes().map((file) => ({
 			path: file.path,
-			content: file.content.replaceAll(ABSOLUTE_CLEAN_URL, "/"),
+			content: file.content.replaceAll(SITE_ORIGIN, ""),
 		}))
 		expect(checkHreflang(pathAbsolute).map((failure) => failure.code)).toEqual([])
 	})
 
-	it("fails a home that advertises a per-Language alternate, because no second URL exists", () => {
-		const extra = `<link rel="alternate" hreflang="${OTHER}" href="${SITE_ORIGIN}/${OTHER}/">`
+	it("fails a home that names no alternate for the other Language", () => {
+		expect(codes(checkHreflang, edited(HOME, OTHER_ALTERNATE, ""))).toEqual(["HREFLANG_MISSING"])
+	})
+
+	it("fails a home whose alternate for the other Language points at the wrong copy", () => {
+		expect(
+			codes(
+				checkHreflang,
+				edited(
+					HOME,
+					OTHER_ALTERNATE,
+					`<link rel="alternate" hreflang="${OTHER}" href="${localizedUrl("th", "/")}">`,
+				),
+			),
+		).toEqual(["HREFLANG_TARGET"])
+	})
+
+	it("fails an alternate for a Language the Site does not build", () => {
+		const extra = `<link rel="alternate" hreflang="fr" href="${SITE_ORIGIN}/fr/">`
 		expect(codes(checkHreflang, edited(HOME, /<head>/, `<head>${extra}`))).toEqual([
 			"HREFLANG_LANGUAGE_ALTERNATE",
 		])

@@ -18,6 +18,5 @@ export const ENGLISH_OPENJOT_FAQ: OpenJotFaqWords = Object.freeze({
 		"No. Slip reading, OCR and categories all run on the phone. When you're online, Google's ML Kit, which reads the English text on slips, sends Google usage stats such as your phone model and the app version, never the photo or its text. If you choose to share anonymous usage stats (never your records or amounts), the app also sends them when you're online.",
 		"No. There are no ads and no subscription, and it's open source under the AGPL-3.0 license.",
 	] as const),
-	faqAlternativeLink: "Using MeowJot? See OpenJot as a MeowJot alternative",
 	faqComparisonLink: "Read the OpenJot vs MeowJot comparison",
 })

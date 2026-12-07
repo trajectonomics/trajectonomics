@@ -3,12 +3,7 @@ import type { OpenJotDictionary } from "./openjot-dictionary"
 /** The FAQ's words, which each Language's own file carries. */
 export type OpenJotFaqWords = Pick<
 	OpenJotDictionary,
-	| "faqEyebrow"
-	| "faqHeading"
-	| "faqQuestions"
-	| "faqAnswers"
-	| "faqAlternativeLink"
-	| "faqComparisonLink"
+	"faqEyebrow" | "faqHeading" | "faqQuestions" | "faqAnswers" | "faqComparisonLink"
 >
 
 /** The closed-test sign-up form's words: three steps, the form's labels and its two results. */

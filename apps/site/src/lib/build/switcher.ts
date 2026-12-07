@@ -12,7 +12,7 @@ function checkSwitcherFor(file: BuiltFile, page: LanguagePage): readonly BuildFa
 	const scanned = scanHtml(file.content)
 	const anchors = elementsByTag(scanned, "a")
 	const failures = otherLanguages(page.language).flatMap((other) => {
-		const href = languageChoiceLink(other.language, page.address)
+		const href = languageChoiceLink(other.language, page.englishAddress)
 		const code = other.language
 		const link = anchors.find(
 			(anchor) => anchor.attributes["href"] === href && anchor.attributes["lang"] === code,
@@ -49,7 +49,7 @@ function checkSwitcherFor(file: BuiltFile, page: LanguagePage): readonly BuildFa
 	const entry = dictionaryFor(page.language)
 	const current = anchors.find(
 		(anchor) =>
-			anchor.attributes["href"] === languageChoiceLink(page.language, page.address) &&
+			anchor.attributes["href"] === languageChoiceLink(page.language, page.englishAddress) &&
 			anchor.attributes["aria-current"] === "page",
 	)
 	if (current === undefined) {
@@ -58,7 +58,7 @@ function checkSwitcherFor(file: BuiltFile, page: LanguagePage): readonly BuildFa
 			buildFailure(
 				"SWITCHER_CURRENT_MISSING",
 				file.path,
-				`no link marks ${languageChoiceLink(page.language, page.address)} as the current Language.`,
+				`no link marks ${languageChoiceLink(page.language, page.englishAddress)} as the current Language.`,
 			),
 		]
 	}

@@ -106,7 +106,7 @@ export function sourceFromReferer(request) {
     ref.hostname === SITE_HOST &&
     (ref.pathname === SITE_LANDING_PATH || ref.pathname.startsWith(`${SITE_LANDING_PATH}/`));
   if (onSiteLanding) {
-    // A download button on the Site's OpenJot page or its comparison page. With
+    // A download button on the Site's OpenJot page. With
     // Referrer-Policy strict-origin-when-cross-origin, same-origin requests carry the full URL.
     const tag = (name) => {
       const value = (ref.searchParams.get(name) ?? "").toLowerCase();

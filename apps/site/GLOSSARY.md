@@ -53,60 +53,57 @@ A release the owner names as no longer alpha. The first was `v0.1.0`, on 2026-11
 _Avoid_: GA, production release, 1.0
 
 **Language home**:
-The page a Language's build writes. English's home is the Site's one address, `/`; Thai's home is written to its Language build path and reaches a visitor at `/` through the Worker.
+The page a Language's build writes: English at `/` and Thai at `/th/` ([ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
 _Avoid_: Language page, variant
 
 **Clean URL**:
-The one address a page is served at, `https://trajectonomics.com/` for the organisation's home,
-`https://trajectonomics.com/openretire/` for OpenRetire and `https://trajectonomics.com/openjot/`
-for OpenJot, with no Language segment. It is what a visitor copies, and what the canonical, the
-`x-default` alternate, the Sitemap and the Answer engine files name.
+The English root address of a page (`https://trajectonomics.com/`, `https://trajectonomics.com/openretire/`, `https://trajectonomics.com/openjot/`), with no Language segment. Each Thai copy has its own crawlable address under `/th/`, and both copies carry self-referencing canonicals and bidirectional `hreflang` alternates ([ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
 _Avoid_: Bare URL, root URL, landing URL
 
 **Page address**:
-One of the paths the Site's Worker answers itself: `/`, `/openretire/`, `/openjot/`, `/sync/` or
-`/platform/`. Each pairs the address with the function that resolves its built file for a Language,
-and each is answered in the resolved Language with the same cache and consent contract.
+One of the paths the Site's Worker answers itself in both Languages: `/`, `/openretire/`, `/openjot/`, `/sync/` or
+`/platform/` (and their `/th/...` copies). Each pairs the English path with the function that resolves its built file for a Language,
+with the same cache and consent contract.
 _Avoid_: Route, page path, mount
 
 **Organisation home**:
-The page at `/`, the Site's one address: the goal Trajectonomics builds for, then one card each for
-OpenRetire and OpenJot, the four build principles and the public links ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md)). It is built at `index.html` and
-`th/index.html`, served at `/` by the Worker, and it carries no product's live window; its structured data names the Organization alone.
+The page at `/` (English) and `/th/` (Thai): the goal Trajectonomics builds for, then one card each for
+OpenRetire and OpenJot, the four build principles and the public links ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md), [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)). It is built at `index.html` and
+`th/index.html`, carries no product's live window, and its structured data names the Organization alone.
 _Avoid_: Root page, company page, landing page
 
 **OpenRetire page**:
-OpenRetire's product home on the Site, at `/openretire/` ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md)).
+OpenRetire's product home on the Site, at `/openretire/` and `/th/openretire/` ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md), [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
 It is the page the root used to be: the hero with the download status and the Live window (the copy
 on the left and the window on the right from 1024 px, so both fit the first screen), the Features, the
 FAQ and the closing call to action, with OpenRetire named in the product's Dictionary. It carries no
-version pill, no CLI button, no agents section and no install prompt ([ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md)). It is built at `openretire/` and `th/openretire/`, and the Worker serves it at one address.
+version pill, no CLI button, no agents section and no install prompt ([ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md)). It is built at `openretire/` and `th/openretire/`.
 _Avoid_: Product page, main page, traj page
 
 **OpenJot page**:
-OpenJot's landing page on the Site, at `/openjot/` ([ADR 0032](docs/adr/0032-the-site-serves-openjot-at-openjot.md)).
-It is built at `openjot/` and `th/openjot/`, served at one address by the Worker, and its hero holds the
+OpenJot's landing page on the Site, at `/openjot/` and `/th/openjot/` ([ADR 0032](docs/adr/0032-the-site-serves-openjot-at-openjot.md), [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
+It is built at `openjot/` and `th/openjot/`, its hero holds the
 tester sign-up (`#testers`), and its closing action goes to it too.
 _Avoid_: App page, OpenJot site, second landing page
 
 **Platform page**:
-The page at `/platform/`: what each app sends Trajectonomics and why, the platform's parts, and how
+The page at `/platform/` and `/th/platform/`: what each app sends Trajectonomics and why, the platform's parts, and how
 to self-host the servers, with the account at `platform.trajectonomics.com/account/` and the one
-platform privacy policy linked from it ([root ADR 0001](../../docs/adr/0001-trajectonomics-is-the-platform.md), #1193). It is built at
-`platform/index.html` and `th/platform/index.html`, served at one address by the Worker, ends with
+platform privacy policy linked from it ([root ADR 0001](../../docs/adr/0001-trajectonomics-is-the-platform.md), #1193, [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)). It is built at
+`platform/index.html` and `th/platform/index.html`, ends with
 the organisation footer, and draws the organisation's Structured data. Both footers link to it as "Privacy".
 _Avoid_: Privacy page, about page, platform docs
 
 **Language build path**:
-The path a Language's home is written to in the build: `/` for English, `th/` for Thai. It is not an address: the Worker serves Thai at `/`, and `/th` answers 301.
-_Avoid_: Locale URL, language prefix, translated URL
+The path a Language's copy is written to in the build and served at: `/` for English, `/th/` for Thai ([ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
+_Avoid_: Locale URL, translated URL
 
 **Language choice**:
 The Language a visitor picked in the Language menu, readable before any page script runs. It is stored in the first-party cookie `traj_lang`, with `Path=/` so every app under the origin reads the same one, and only an explicit choice writes it.
 _Avoid_: Preference, language setting, locale cookie
 
 **Language choice link**:
-The link `/?lang=<code>` a Language menu entry points at. The Worker answers it by writing the Language choice and replying 302 to `/`, so the menu switches and remembers with JavaScript off.
+The link `<page>?lang=<code>` a Language menu entry points at. The Worker answers it by writing the Language choice and replying 302 to that page in the chosen Language, so the menu switches and remembers with JavaScript off.
 _Avoid_: Language switch URL, setter endpoint
 
 **Visitor signal**:
@@ -182,8 +179,7 @@ A built file a crawler reads at the assets root rather than a page: the Sitemap 
 _Avoid_: SEO file, metadata file, static asset
 
 **Sitemap**:
-The Crawler file at `/sitemap.xml`: one `<url>` per page address, each naming `x-default` at that
-same address, which is also what the IndexNow payload submits. It lists only the Site's addresses.
+The Crawler file at `/sitemap.xml`: one `<url>` per Language copy of each page address (10 URLs for 5 pages), each carrying `en`, `th` and `x-default` `xhtml:link` alternates, which is also what the IndexNow payload submits ([ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)). It lists only the Site's addresses.
 The Docs Portal publishes its own at `https://trajectonomics.com/docs/sitemap.xml` and the blog at
 `https://trajectonomics.com/blog/sitemap.xml`, and the Robots file names all three.
 _Avoid_: URL list, page index

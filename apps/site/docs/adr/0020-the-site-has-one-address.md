@@ -2,6 +2,10 @@
 status: accepted
 ---
 
+> Amended on 2026-12-07: each page's Thai copy has a crawlable address under `/th/`, with `hreflang`
+> alternates that name both copies, and a root address follows the visitor's Language instead of answering
+> one copy for everyone; see [ADR 0047](./0047-thai-pages-have-crawlable-urls.md).
+
 > Amended on 2026-12-03: the root is now the organisation's home, and the OpenRetire page has its own address; see [ADR 0045](./0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md).
 
 > Amended on 2026-11-30: when no Visitor signal chooses, the Site now answers in Thai; see

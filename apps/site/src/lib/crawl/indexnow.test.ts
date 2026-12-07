@@ -41,10 +41,15 @@ describe("the body an IndexNow submission carries", () => {
 		const payload = indexNowPayload()
 		expect(payload.urlList).toEqual(SITEMAP_URLS)
 		expect(payload.urlList).toEqual([
+			"https://trajectonomics.com/th/",
 			ABSOLUTE_CLEAN_URL,
+			"https://trajectonomics.com/th/openretire/",
 			ABSOLUTE_OPENRETIRE_URL,
+			"https://trajectonomics.com/th/openjot/",
 			ABSOLUTE_OPENJOT_URL,
+			"https://trajectonomics.com/th/sync/",
 			ABSOLUTE_SYNC_URL,
+			"https://trajectonomics.com/th/platform/",
 			ABSOLUTE_PLATFORM_URL,
 		])
 	})

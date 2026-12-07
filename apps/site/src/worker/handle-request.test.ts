@@ -2,53 +2,63 @@ import { describe, expect, it } from "bun:test"
 import { handleRequest } from "./handle-request"
 import { type Asked, contentOf, fakeAssets, get } from "./testing/fake-assets"
 
-describe("the Worker's answer from the Site's one address", () => {
-	it("answers Thai when no choice and no signal names a Language", async () => {
+const VARY = "Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT"
+
+describe("the Worker's answer at the English root, which follows the visitor", () => {
+	it("sends a visitor with no signal to the Thai copy, the Default Language", async () => {
 		const response = await handleRequest(get("/"), fakeAssets())
-		expect(response.status).toBe(200)
-		expect(await contentOf(response)).toContain('lang="th"')
+		expect(response.status).toBe(302)
+		expect(response.headers.get("location")).toBe("/th/")
+		expect(response.headers.get("cache-control")).toBe("no-store")
+		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry")
+		expect(response.headers.get("clear-site-data")).toBe('"cache"')
 	})
 
 	it("answers English for a visitor abroad whose browser names no Language", async () => {
-		const response = await handleRequest(get("/", { "cf-ipcountry": "US" }), fakeAssets())
+		const asked: Asked[] = []
+		const response = await handleRequest(get("/", { "cf-ipcountry": "US" }), fakeAssets(asked))
+		expect(response.status).toBe(200)
+		expect(await contentOf(response)).toContain('lang="en"')
+		expect(asked.map((one) => one.path)).toEqual(["/"])
+	})
+
+	it("answers English when the browser asks for English", async () => {
+		const response = await handleRequest(get("/", { "accept-language": "en" }), fakeAssets())
+		expect(response.status).toBe(200)
 		expect(await contentOf(response)).toContain('lang="en"')
 	})
 
-	it("answers Thai for a browser Language the Site does not speak", async () => {
-		const response = await handleRequest(get("/", { "accept-language": "ja" }), fakeAssets())
-		expect(await contentOf(response)).toContain('lang="th"')
+	it("sends a browser that asks for Thai to the Thai copy", async () => {
+		const response = await handleRequest(get("/", { "accept-language": "th" }), fakeAssets())
+		expect(response.status).toBe(302)
+		expect(response.headers.get("location")).toBe("/th/")
 	})
 
-	it("answers Thai when the browser asks for Thai", async () => {
-		const asked: Asked[] = []
-		const response = await handleRequest(get("/", { "accept-language": "th" }), fakeAssets(asked))
-		expect(await contentOf(response)).toContain("ไทย")
-		expect(asked.map((one) => one.path)).toEqual(["/th/"])
-	})
-
-	it("answers Thai for a request from Thailand that asks for nothing", async () => {
+	it("sends a request from Thailand that asks for nothing to the Thai copy", async () => {
 		const response = await handleRequest(get("/", { "cf-ipcountry": "TH" }), fakeAssets())
-		expect(await contentOf(response)).toContain("ไทย")
+		expect(response.headers.get("location")).toBe("/th/")
 	})
 
-	it("answers Thai when the visitor stored the choice", async () => {
-		const response = await handleRequest(get("/", { cookie: "traj_lang=th" }), fakeAssets())
-		expect(await contentOf(response)).toContain("ไทย")
+	it("sends a browser Language the Site does not speak to the default, Thai", async () => {
+		const response = await handleRequest(get("/", { "accept-language": "ja" }), fakeAssets())
+		expect(response.headers.get("location")).toBe("/th/")
 	})
 
-	it("lets the stored choice beat the browser's Language", async () => {
+	it("sends a stored Thai choice to the Thai copy, whatever the browser asks", async () => {
 		const response = await handleRequest(
 			get("/", { cookie: "traj_lang=th", "accept-language": "en" }),
 			fakeAssets(),
 		)
-		expect(await contentOf(response)).toContain("ไทย")
+		expect(response.status).toBe(302)
+		expect(response.headers.get("location")).toBe("/th/")
 	})
 
-	it("lets a stored English choice beat a Thai browser", async () => {
+	it("keeps a stored English choice over a Thai browser", async () => {
 		const response = await handleRequest(
 			get("/", { cookie: "traj_lang=en", "accept-language": "th" }),
 			fakeAssets(),
 		)
+		expect(response.status).toBe(200)
 		expect(await contentOf(response)).toContain('lang="en"')
 	})
 
@@ -57,12 +67,13 @@ describe("the Worker's answer from the Site's one address", () => {
 			get("/", { "accept-language": "en", "cf-ipcountry": "TH" }),
 			fakeAssets(),
 		)
+		expect(response.status).toBe(200)
 		expect(await contentOf(response)).toContain('lang="en"')
 	})
 
 	it("ignores a stored value the Site does not speak", async () => {
 		const response = await handleRequest(get("/", { cookie: "traj_lang=zz" }), fakeAssets())
-		expect(await contentOf(response)).toContain('lang="th"')
+		expect(response.headers.get("location")).toBe("/th/")
 	})
 
 	it("answers the default for a hostile stored value rather than passing it on", async () => {
@@ -70,129 +81,97 @@ describe("the Worker's answer from the Site's one address", () => {
 			get("/", { cookie: "traj_lang=../../etc/passwd" }),
 			fakeAssets(),
 		)
-		expect(await contentOf(response)).toContain('lang="th"')
+		expect(response.headers.get("location")).toBe("/th/")
 	})
 
 	it("reads the choice among other cookies", async () => {
 		const response = await handleRequest(
-			get("/", { cookie: "a=1; traj_lang=th; b=2" }),
+			get("/", { cookie: "a=1; traj_lang=en; b=2", "accept-language": "th" }),
 			fakeAssets(),
 		)
-		expect(await contentOf(response)).toContain("ไทย")
+		expect(response.status).toBe(200)
 	})
 
-	it("names every signal the answer depends on", async () => {
-		const response = await handleRequest(get("/"), fakeAssets())
-		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
+	it("keeps the query when it sends a visitor to the Thai copy", async () => {
+		const response = await handleRequest(get("/?utm=1", { "accept-language": "th" }), fakeAssets())
+		expect(response.headers.get("location")).toBe("/th/?utm=1")
 	})
 
-	it("keeps the answer out of every shared cache, and asks the browser to revalidate", async () => {
-		const response = await handleRequest(get("/"), fakeAssets())
+	it("names every signal the English page depends on, and stays out of every shared cache", async () => {
+		const response = await handleRequest(get("/", { "cf-ipcountry": "US" }), fakeAssets())
+		expect(response.headers.get("vary")).toBe(VARY)
 		expect(response.headers.get("cache-control")).toBe("private, no-cache")
 	})
 
-	it("carries the ETag of the bytes it serves, not the root asset's", async () => {
-		const response = await handleRequest(get("/", { "accept-language": "th" }), fakeAssets())
-		expect(response.headers.get("etag")).toBe('"thai-home"')
+	it("carries the ETag of the English bytes it serves", async () => {
+		const response = await handleRequest(get("/", { "accept-language": "en" }), fakeAssets())
+		expect(response.headers.get("etag")).toBe('"root-en"')
 	})
 
 	it("sets no cookie on the address itself", async () => {
-		const response = await handleRequest(get("/", { "accept-language": "th" }), fakeAssets())
+		const response = await handleRequest(get("/", { "accept-language": "en" }), fakeAssets())
 		expect(response.headers.get("set-cookie")).toBeNull()
 	})
 
 	it("passes a 304 through with the cache contract the answer would have carried", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(
-			get("/", { "if-none-match": '"thai-home"', "accept-language": "th" }),
+			get("/", { "if-none-match": '"root-en"', "accept-language": "en" }),
 			fakeAssets(asked),
 		)
-		expect(asked[0]?.ifNoneMatch).toBe('"thai-home"')
+		expect(asked[0]?.ifNoneMatch).toBe('"root-en"')
 		expect(response.status).toBe(304)
 		expect(await contentOf(response)).toBe("")
-		expect(response.headers.get("etag")).toBe('"thai-home"')
-		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
+		expect(response.headers.get("etag")).toBe('"root-en"')
+		expect(response.headers.get("vary")).toBe(VARY)
 		expect(response.headers.get("cache-control")).toBe("private, no-cache")
 	})
 
 	it("answers HEAD with the headers and no body", async () => {
 		const response = await handleRequest(
-			new Request("https://trajectonomics.com/", { method: "HEAD" }),
+			new Request("https://trajectonomics.com/", {
+				method: "HEAD",
+				headers: { "accept-language": "en" },
+			}),
 			fakeAssets(),
 		)
 		expect(response.status).toBe(200)
-		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry, Sec-GPC, DNT")
+		expect(response.headers.get("vary")).toBe(VARY)
 		expect(await contentOf(response)).toBe("")
 	})
 })
 
-describe("the Language menu's choice link", () => {
-	it("stores Thai and returns to the address with no shared cache", async () => {
-		const response = await handleRequest(get("/?lang=th"), fakeAssets())
-		expect(response.status).toBe(302)
-		expect(response.headers.get("location")).toBe("/")
-		expect(response.headers.get("cache-control")).toBe("no-store")
-		expect(response.headers.getSetCookie()).toEqual([
-			"traj_lang=; Path=/; Secure; SameSite=Lax; Max-Age=0",
-			"traj_lang=th; Domain=trajectonomics.com; Path=/; Secure; SameSite=Lax; Max-Age=31536000",
-		])
-	})
-
-	it("stores English too, so a visitor can leave Thai", async () => {
-		const response = await handleRequest(get("/?lang=en"), fakeAssets())
-		expect(response.headers.getSetCookie()[1]).toStartWith(
-			"traj_lang=en; Domain=trajectonomics.com;",
-		)
-	})
-
-	it("writes no cookie for a Language the Site does not speak", async () => {
-		const response = await handleRequest(get("/?lang=zz"), fakeAssets())
-		expect(response.status).toBe(302)
-		expect(response.headers.get("location")).toBe("/")
-		expect(response.headers.get("set-cookie")).toBeNull()
-		expect(response.headers.get("cache-control")).toBe("no-store")
-	})
-
-	it("writes no cookie for an empty choice", async () => {
-		const response = await handleRequest(get("/?lang="), fakeAssets())
-		expect(response.status).toBe(302)
-		expect(response.headers.get("set-cookie")).toBeNull()
-	})
-
-	it("reads no asset, because the choice answer is the whole response", async () => {
+describe("the Thai copy, which answers 200 for every visitor", () => {
+	it("serves Thai at /th/ when no choice and no signal names a Language", async () => {
 		const asked: Asked[] = []
-		await handleRequest(get("/?lang=th"), fakeAssets(asked))
-		expect(asked).toEqual([])
+		const response = await handleRequest(get("/th/"), fakeAssets(asked))
+		expect(response.status).toBe(200)
+		expect(await contentOf(response)).toContain('lang="th"')
+		expect(asked.map((one) => one.path)).toEqual(["/th/"])
 	})
-})
 
-describe("the addresses the Site used to answer at", () => {
-	for (const path of ["/en", "/en/", "/en/anything", "/th", "/th/", "/th/anything"]) {
-		it(`answers ${path} with a permanent redirect to the address`, async () => {
-			const response = await handleRequest(get(path), fakeAssets())
-			expect(response.status).toBe(301)
-			expect(response.headers.get("location")).toBe("/")
-		})
-	}
-
-	it("answers no prefix for a path that merely begins with one", async () => {
-		for (const path of ["/english", "/theme"]) {
-			const response = await handleRequest(get(path), fakeAssets())
-			expect(response.status).toBe(404)
+	it("never sends a Thai path away, whatever the visitor's signals say", async () => {
+		for (const headers of [
+			{},
+			{ "accept-language": "en" },
+			{ "cf-ipcountry": "US" },
+			{ cookie: "traj_lang=en" },
+		]) {
+			const response = await handleRequest(get("/th/", headers), fakeAssets())
+			expect(response.status).toBe(200)
+			expect(await contentOf(response)).toContain('lang="th"')
 		}
 	})
 
-	it("hands a deeper path to the assets binding, which answers the one 404", async () => {
-		const asked: Asked[] = []
-		const response = await handleRequest(get("/no-such-page"), fakeAssets(asked))
-		expect(response.status).toBe(404)
-		expect(asked.map((one) => one.path)).toEqual(["/no-such-page"])
+	it("carries the ETag of the Thai bytes it serves", async () => {
+		const response = await handleRequest(get("/th/"), fakeAssets())
+		expect(response.headers.get("etag")).toBe('"thai-home"')
 	})
 
-	it("hands a crawler file to the assets binding unchanged", async () => {
-		const response = await handleRequest(get("/sitemap.xml"), fakeAssets())
-		expect(response.status).toBe(200)
-		expect(response.headers.get("vary")).toBeNull()
-		expect(response.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate")
+	it("answers the Thai copy of a deeper page that has no asset with the one 404", async () => {
+		const asked: Asked[] = []
+		const response = await handleRequest(get("/th/anything"), fakeAssets(asked))
+		expect(response.status).toBe(404)
+		expect(asked.map((one) => one.path)).toEqual(["/th/anything"])
 	})
 })

@@ -10,11 +10,13 @@ import { themePaint } from "../lib/design/theme-paint"
 import { parseDesignTokens } from "../lib/design/tokens"
 import type { Language } from "../lib/language/language"
 import {
-	ABSOLUTE_CLEAN_URL,
 	CLEAN_URL,
 	dictionaryFor,
 	languageEntry,
+	localizedPath,
+	localizedUrl,
 	otherLanguages,
+	pageAlternates,
 } from "../lib/language/languages"
 import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import {
@@ -45,10 +47,8 @@ interface Props {
 	/** The page's one-line summary; a miss passes none, so the absence is structural. */
 	readonly description?: string
 	readonly indexed: boolean
-	/** The address a visitor reaches this page at: the Language choice and consent links return to it. */
+	/** The page's English address: each Language's copy is that address under its own prefix (ADR 0047). */
 	readonly pageAddress?: string
-	/** The page's canonical and `og:url`, absolute. */
-	readonly canonicalUrl?: string
 	readonly shareImage?: ShareImage
 	readonly structuredData?: string
 	/** Which product page this is, so the header marks that one link. */
@@ -63,7 +63,6 @@ const {
 	description,
 	indexed,
 	pageAddress = CLEAN_URL,
-	canonicalUrl = ABSOLUTE_CLEAN_URL,
 	shareImage = {
 		url: absoluteOrgShareImageUrl(language),
 		alt: orgShareImageAlt(language),
@@ -73,6 +72,9 @@ const {
 	footer = "product",
 } = Astro.props
 const dictionary = dictionaryFor(language)
+// The page's canonical and `og:url` name the copy in this Language, and its alternates name every copy.
+const canonicalUrl = localizedUrl(language, pageAddress)
+const pageHere = localizedPath(language, pageAddress)
 // The published Theme CSS the page loads for its own paint, read as text, so the browser's bar and
 // the header carry one colour: no colour literal is written here.
 const tokens = parseDesignTokens({ themes: [darkTheme], tailwind: "" })
@@ -98,8 +100,10 @@ const verification = verificationMetas({
 				<>
 					{description === undefined ? null : <meta name="description" content={description} />}
 					<link rel="canonical" href={canonicalUrl} />
-					{/* One address per page means one alternate: there is no second URL for a Language to name. */}
-					<link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+					{/* Every copy of the page names every other copy, and `x-default` names the English one (ADR 0047). */}
+					{pageAlternates(pageAddress).map((alternate) => (
+						<link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />
+					))}
 					<meta property="og:title" content={title} />
 					{description === undefined ? null : (
 						<meta property="og:description" content={description} />
@@ -159,7 +163,7 @@ const verification = verificationMetas({
 			dictionary={dictionary}
 			org={orgDictionaryFor(language)}
 			language={language}
-			address={pageAddress}
+			address={pageHere}
 			variant={footer}
 		/>
 	</body>

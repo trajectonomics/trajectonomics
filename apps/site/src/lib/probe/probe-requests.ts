@@ -1,6 +1,6 @@
 import { LANGUAGE_CHOICE_PARAM } from "@trajectonomics/language"
-import { CONSENT_PARAM, type ConsentChoice } from "../analytics/consent"
 import type { Language } from "../language/language"
+import { localizedPath } from "../language/languages"
 import type { Probe } from "./probe"
 
 /** The media types of an answer that carries no body, so no media type is judged on one. */
@@ -18,11 +18,14 @@ export const ROBOTS_MEDIA: readonly string[] = Object.freeze(["text/plain"])
 /** The directives `/` must name, because its answer depends on the choice and on the signals. */
 const HOME_VARY: readonly string[] = Object.freeze(["cookie", "accept-language", "cf-ipcountry"])
 
+/** The directives a root address's redirect to another Language must name, which is the same set (ADR 0047). */
+const LANGUAGE_VARY: readonly string[] = HOME_VARY
+
 /** `/` is private and revalidated, so no shared cache hands one Language to another visitor. */
 const HOME_CACHE: readonly string[] = Object.freeze(["private", "no-cache"])
 
 /** The choice answer is state, so nothing may store it. */
-const CHOICE_CACHE: readonly string[] = Object.freeze(["no-store"])
+export const CHOICE_CACHE: readonly string[] = Object.freeze(["no-store"])
 
 /** An empty list of judged directives. */
 const NONE: readonly string[] = Object.freeze([])
@@ -46,16 +49,32 @@ const DEFAULT_ANSWER: Omit<Probe, "path" | "status"> = Object.freeze({
 })
 
 /** One probe, from the answer it asks for. */
-function probe(facts: Pick<Probe, "path" | "status"> & Partial<Probe>): Probe {
+export function probe(facts: Pick<Probe, "path" | "status"> & Partial<Probe>): Probe {
 	return Object.freeze({ ...DEFAULT_ANSWER, ...facts })
 }
 
 /** The signals one request carries, filled in from its `null`s. */
-type Signals = Partial<Pick<Probe, "acceptLanguage" | "country" | "cookie" | "secGpc">>
+export type Signals = Partial<Pick<Probe, "acceptLanguage" | "country" | "cookie" | "secGpc">>
 
-/** A request for `/`, answered with that Language's home for the signals given. */
+/** A request for one Language's home, answered in that Language for the signals given: its own copy is always 200. */
 export function home(language: Language, signals: Signals = {}): Probe {
-	return page("/", language, signals)
+	return page(localizedPath(language, "/"), language, signals)
+}
+
+/** A request for a root address whose signals name another Language, answered with a 302 to that Language's copy. */
+export function languageRedirect(
+	address: string,
+	language: Language,
+	signals: Signals = {},
+): Probe {
+	return probe({
+		path: address,
+		status: 302,
+		location: localizedPath(language, address),
+		vary: LANGUAGE_VARY,
+		cacheControl: CHOICE_CACHE,
+		...signals,
+	})
 }
 
 /** A request for one page address, answered with that Language's page for the signals given. */
@@ -78,38 +97,14 @@ export function page(
 	})
 }
 
-/** The Language choice link, which stores the Language it names and returns to the page it was chosen on. */
+/** The Language choice link, which stores the Language it names and goes to that Language's copy of the page. */
 export function choice(language: Language | null, address = "/"): Probe {
 	return probe({
 		path: `${address}?${LANGUAGE_CHOICE_PARAM}=${language ?? "zz"}`,
 		status: 302,
-		location: address,
+		location: language === null ? address : localizedPath(language, address),
 		cacheControl: CHOICE_CACHE,
 		storesChoice: language,
-	})
-}
-
-/**
- * A home that a consent answer personalised: it carries no validator, because the bytes now depend on the
- * answer, and its body states the answer. `contains` and `lacks` are the text the body must and must not
- * carry; `setsConsent` is set only when the request also has the answer's cookies written.
- */
-export function personalised(
-	language: Language,
-	signals: Signals,
-	body: Partial<Pick<Probe, "contains" | "lacks" | "setsConsent">>,
-): Probe {
-	return { ...home(language, signals), etag: null, ...body }
-}
-
-/** The consent link, which stores the answer it names and returns to the page it was asked on. */
-export function consent(choice: ConsentChoice | "reset", address = "/"): Probe {
-	return probe({
-		path: `${address}?${CONSENT_PARAM}=${choice}`,
-		status: 302,
-		location: address,
-		cacheControl: CHOICE_CACHE,
-		setsConsent: choice,
 	})
 }
 

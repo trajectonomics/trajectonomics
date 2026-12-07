@@ -62,7 +62,7 @@ agent can learn the tool from the tool.
 | [`apps/cli`](apps/cli) | `traj`, the command line ([`@trajectonomics/cli`](https://www.npmjs.com/package/@trajectonomics/cli)) |
 | [`skills/customer`](skills/customer) | The agent skills a person installs |
 | [`packages/core`](packages/core) | The pure ledger, tax and simulation cores the command line builds on |
-| [`apps/openjot`](apps/openjot) | OpenJot, the Android expense tracker ([a MeowJot alternative](https://trajectonomics.com/openjot/meowjot-alternative/); [side-by-side comparison](https://trajectonomics.com/blog/compare/openjot-vs-meowjot/)) |
+| [`apps/openjot`](apps/openjot) | OpenJot, the Android expense tracker ([trajectonomics.com/openjot](https://trajectonomics.com/openjot/); [OpenJot vs MeowJot](https://trajectonomics.com/blog/compare/openjot-vs-meowjot/)) |
 | [`apps/docs`](apps/docs) | The docs at trajectonomics.com/docs |
 | [`apps/blog`](apps/blog) | The blog at trajectonomics.com/blog |
 | [`apps/data`](apps/data) | The data site at trajectonomics.com/data |

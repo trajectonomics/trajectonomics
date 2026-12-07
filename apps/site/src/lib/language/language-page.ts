@@ -11,9 +11,11 @@ export type PageKind = "home" | "openretire" | "openjot" | "sync" | "platform"
 export interface LanguagePage {
 	readonly kind: PageKind
 	readonly language: Language
-	/** The one address a visitor reaches it at. */
+	/** The English address of the page, which the Language's copies share and `x-default` names (ADR 0047). */
+	readonly englishAddress: string
+	/** The address a visitor reaches this Language's copy at: the English address, or its Thai prefix. */
 	readonly address: string
-	/** That address on the Site's own origin. */
+	/** That address on the Site's own origin: the page's canonical and `og:url`. */
 	readonly absoluteUrl: string
 	/** The built file, relative to the assets root. */
 	readonly buildFile: string

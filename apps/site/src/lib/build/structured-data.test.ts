@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test"
 import type { Language } from "../language/language"
-import { ABSOLUTE_CLEAN_URL, dictionaryFor, LANGUAGES } from "../language/languages"
+import {
+	ABSOLUTE_CLEAN_URL,
+	CLEAN_URL,
+	dictionaryFor,
+	LANGUAGES,
+	localizedUrl,
+} from "../language/languages"
 import { orgDictionaryFor } from "../language/org-dictionary"
 import {
 	openRetireStructuredData,
@@ -80,7 +86,7 @@ describe("the Structured data of a Language home", () => {
 	it("states the Site at the one address, under the brand's name, in each Language", () => {
 		for (const language of LANGUAGES) {
 			const block = JSON.parse(orgStructuredDataJson(language.language))
-			expect(block["@graph"][0].url).toBe(ABSOLUTE_CLEAN_URL)
+			expect(block["@graph"][0].url).toBe(localizedUrl(language.language, CLEAN_URL))
 			expect(block["@graph"][0].name).toBe("Trajectonomics")
 			expect(block["@graph"][0].inLanguage).toBe(language.language)
 		}
