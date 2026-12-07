@@ -18,6 +18,8 @@
   import RecordSheet from "$lib/components/RecordSheet.svelte";
   import SalarySheet from "$lib/components/SalarySheet.svelte";
   import { isSalary } from "$lib/salary";
+  import SplitView from "$lib/components/SplitView.svelte";
+  import { isSplit, partCount } from "$lib/split";
   import SummaryView from "$lib/components/SummaryView.svelte";
   import DebtsView from "$lib/components/DebtsView.svelte";
   import WalletView from "$lib/components/WalletView.svelte";
@@ -618,6 +620,7 @@
     reminderEnabled: false,
     reminderTime: "20:00",
     priceFeedEnabled: true,
+    editSplitTransactions: false,
   });
   // The saved settings have been read once (the reminder sync waits for this).
   let settingsReady = $state(false);
@@ -683,6 +686,8 @@
   let showRecordSheet = $state<boolean>(false);
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
+  // A split opened read-only, while Settings → Advanced → Edit split transactions is off (ADR 0022).
+  let splitViewRecord = $state<RecordItem | null>(null);
   let recordPreset = $state<RecordSheetPreset | null>(null);
   // A new salary, opened from the record sheet's Payslip button (ADR 0022). Editing a salary uses
   // showRecordSheet with the salary as editingRecord, and the page shows the Salary form for it.
@@ -3885,6 +3890,10 @@
                               activate: (button) => openCategoryPicker(rec, button),
                             }}
                         onActivate={() => {
+                          if (isSplit(rec) && !settings.editSplitTransactions) {
+                            splitViewRecord = rec;
+                            return;
+                          }
                           editingRecord = rec;
                           recordPreset = null;
                           recordStartOwed = false;
@@ -3995,6 +4004,14 @@
                                     class="shrink-0 rounded-full border border-emerald-500/40 px-1.5 py-px text-[10px] font-bold text-emerald-500"
                                   >
                                     {t(lang, "salary")}
+                                  </span>
+                                {/if}
+                                {#if isSplit(rec)}
+                                  <span
+                                    data-split-badge
+                                    class="shrink-0 rounded-full border border-[var(--brand-border)] bg-[var(--brand-soft)] px-1.5 py-px text-[10px] font-bold text-[var(--brand-text)]"
+                                  >
+                                    {t(lang, "splitBadge").replace("{n}", String(partCount(rec)))}
                                   </span>
                                 {/if}
                                 <span class="truncate">
@@ -4776,6 +4793,7 @@
       onDelete={handleDeleteRecord}
       onDuplicate={duplicateRecord}
       onOpenSalary={openSalarySheet}
+      editSplitTransactions={settings.editSplitTransactions}
       onClose={() => {
         showRecordSheet = false;
         recordLightboxOpen = false;
@@ -4783,6 +4801,20 @@
         recordPreset = null;
         recordStartOwed = false;
         recordStartOwe = false;
+      }}
+    />
+  {/if}
+
+  {#if splitViewRecord !== null}
+    <SplitView
+      {lang}
+      {accounts}
+      {categories}
+      record={splitViewRecord}
+      onClose={() => (splitViewRecord = null)}
+      onOpenSettings={() => {
+        splitViewRecord = null;
+        activeTab = "settings";
       }}
     />
   {/if}

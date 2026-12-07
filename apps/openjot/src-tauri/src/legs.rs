@@ -53,10 +53,163 @@ pub fn normalise_legs(legs: &[RecordLeg]) -> Result<Vec<RecordLeg>, String> {
         .collect()
 }
 
-/// Checks the legs a record will have after a save. Empty legs are always allowed; any other
-/// legs need an income record on `cat_salary` that counts as income, with no debts or payback,
-/// and only deductions.
-pub fn validate_salary_legs(
+/// The record fields the leg rules read, as they will be after a save.
+pub struct LegCheck {
+    pub kind: String,
+    pub amount_satang: i64,
+    pub category_id: Option<String>,
+    pub counts_as_income: bool,
+    pub has_debts: bool,
+    pub has_payback: bool,
+    /// The holding a buy puts money into; `None` on every other record.
+    pub to_holding_id: Option<String>,
+}
+
+/// Checks the legs a record will have after a save. Empty legs are always allowed. Deduction
+/// legs follow the salary rules and category legs the split rules; a record cannot have both.
+pub fn validate_legs(conn: &Connection, v: &LegCheck, legs: &[RecordLeg]) -> Result<(), String> {
+    if legs.is_empty() {
+        return Ok(());
+    }
+    let has_part = legs.iter().any(|leg| leg.kind == "category");
+    let has_deduction = legs
+        .iter()
+        .any(|leg| DEDUCTION_KINDS.contains(&leg.kind.as_str()));
+    if has_part && has_deduction {
+        return Err("A record cannot mix deductions and split parts.".to_string());
+    }
+    if has_part {
+        return check_split(conn, v, legs);
+    }
+    check_salary(
+        &v.kind,
+        v.amount_satang,
+        v.category_id.as_deref(),
+        v.counts_as_income,
+        v.has_debts,
+        v.has_payback,
+        legs,
+    )
+}
+
+/// A split (ADR 0022 decision 5): a spending or income record whose parts each have their own
+/// category of the record's kind, with the main category keeping the rest.
+fn check_split(conn: &Connection, v: &LegCheck, legs: &[RecordLeg]) -> Result<(), String> {
+    if v.kind != "spending" && v.kind != "income" {
+        return Err("Only a spending or income record can be split.".to_string());
+    }
+    if v.to_holding_id.is_some() {
+        return Err("A buy cannot be split.".to_string());
+    }
+    if v.kind == "income" && !v.counts_as_income {
+        return Err("A split income record must count as income.".to_string());
+    }
+    if v.has_debts || v.has_payback {
+        return Err("A split cannot carry debts or a payback.".to_string());
+    }
+    if legs.len() > MAX_LEGS {
+        return Err(format!(
+            "A split can have at most {MAX_LEGS} parts besides its main category."
+        ));
+    }
+    let main = v
+        .category_id
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "A split needs a main category.".to_string())?;
+    check_category_kind(conn, main, &v.kind, "The main category")?;
+    if v.amount_satang > MAX_SATANG {
+        return Err("The amount is too large.".to_string());
+    }
+    let mut seen = vec![main];
+    let mut parts: i64 = 0;
+    for leg in legs {
+        if leg.kind != "category" {
+            return Err(format!("Unsupported leg kind {}.", leg.kind));
+        }
+        let cid = leg
+            .category_id
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "Each split part needs a category.".to_string())?;
+        check_category_kind(conn, cid, &v.kind, "A split part's category")?;
+        if leg.label.is_some() {
+            return Err("A split part cannot have a label.".to_string());
+        }
+        if seen.contains(&cid) {
+            return Err("Each split part needs its own category.".to_string());
+        }
+        seen.push(cid);
+        if v.kind == "spending" && leg.amount_satang <= 0 {
+            return Err("A spending split part must be more than zero.".to_string());
+        }
+        if v.kind == "income" && leg.amount_satang >= 0 {
+            return Err("An income split part must be less than zero.".to_string());
+        }
+        let magnitude = leg.amount_satang.unsigned_abs();
+        if magnitude > MAX_SATANG as u64 {
+            return Err("A split part is too large.".to_string());
+        }
+        parts = parts
+            .checked_add(magnitude as i64)
+            .ok_or_else(|| "The parts are too large.".to_string())?;
+    }
+    let rest = v
+        .amount_satang
+        .checked_sub(parts)
+        .ok_or_else(|| "The parts are too large.".to_string())?;
+    if rest <= 0 {
+        return Err(
+            "The parts add up to the whole amount or more. Lower a part or raise the amount."
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+fn check_category_kind(conn: &Connection, id: &str, kind: &str, who: &str) -> Result<(), String> {
+    let found: Option<String> = conn
+        .query_row(
+            "SELECT kind FROM categories WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("read category: {e}"))?;
+    match found {
+        None => Err(format!("{who} does not exist.")),
+        Some(found) if found != kind => Err(format!("{who} must be a {kind} category.")),
+        Some(_) => Ok(()),
+    }
+}
+
+/// A split: a record whose legs are all category parts (ADR 0022 decision 5).
+pub fn is_split(legs: &[RecordLeg]) -> bool {
+    !legs.is_empty() && legs.iter().all(|leg| leg.kind == "category")
+}
+
+/// The amounts a record puts under each category, as magnitudes (ADR 0022 decision 6). A split
+/// lists its main category first, with the rest, then each part. Any other record is one entry.
+pub fn category_parts(rec: &RecordItem) -> Vec<(Option<String>, i64)> {
+    if !is_split(&rec.legs) {
+        return vec![(rec.category_id.clone(), rec.amount_satang)];
+    }
+    let parts = rec
+        .legs
+        .iter()
+        .fold(0i64, |sum, leg| sum.saturating_add(leg.amount_satang.saturating_abs()));
+    let mut out = vec![(rec.category_id.clone(), rec.amount_satang.saturating_sub(parts))];
+    out.extend(
+        rec.legs
+            .iter()
+            .map(|leg| (leg.category_id.clone(), leg.amount_satang.saturating_abs())),
+    );
+    out
+}
+
+/// Checks the deduction legs of a salary: an income record on `cat_salary` that counts as
+/// income, with no debts or payback, and only deductions.
+fn check_salary(
     kind: &str,
     amount_satang: i64,
     category_id: Option<&str>,
@@ -83,7 +236,7 @@ pub fn validate_salary_legs(
     for leg in legs {
         if !DEDUCTION_KINDS.contains(&leg.kind.as_str()) {
             return Err(format!(
-                "Unsupported leg kind {}: split parts are not supported yet.",
+                "Unsupported leg kind {}.",
                 leg.kind
             ));
         }
@@ -375,16 +528,31 @@ mod tests {
         has_payback: bool,
         legs: &[RecordLeg],
     ) -> String {
-        validate_salary_legs(
-            kind,
-            net,
-            category,
+        let (conn, path) = temp_db();
+        let check = LegCheck {
+            kind: kind.to_string(),
+            amount_satang: net,
+            category_id: category.map(str::to_string),
             counts_as_income,
             has_debts,
             has_payback,
-            legs,
-        )
-        .expect_err("refused")
+            to_holding_id: None,
+        };
+        let err = validate_legs(&conn, &check, legs).expect_err("refused");
+        cleanup(&path);
+        err
+    }
+
+    fn check_of(kind: &str, amount: i64, category: Option<&str>) -> LegCheck {
+        LegCheck {
+            kind: kind.to_string(),
+            amount_satang: amount,
+            category_id: category.map(str::to_string),
+            counts_as_income: true,
+            has_debts: false,
+            has_payback: false,
+            to_holding_id: None,
+        }
     }
 
     #[test]
@@ -430,13 +598,20 @@ mod tests {
         assert!(refusal("income", 1, cat, false, false, false, &legs).contains("count as income"));
         assert!(refusal("income", 1, cat, true, true, false, &legs).contains("debts or a payback"));
         assert!(refusal("income", 1, cat, true, false, true, &legs).contains("debts or a payback"));
-        let split = vec![RecordLeg {
-            kind: "category".into(),
-            ..leg("x", 10)
-        }];
+        let mixed = vec![
+            leg("tax-withheld", 10),
+            RecordLeg {
+                category_id: Some("cat_wages".into()),
+                ..leg("category", 10)
+            },
+        ];
         assert!(
-            refusal("income", 1, cat, true, false, false, &split)
-                .contains("split parts are not supported")
+            refusal("income", 1, cat, true, false, false, &mixed)
+                .contains("cannot mix deductions and split parts")
+        );
+        assert!(
+            refusal("income", 1, cat, true, false, false, &[leg("category", 10)])
+                .contains("needs a category")
         );
         let categorised = vec![RecordLeg {
             category_id: Some("cat_food".into()),
@@ -502,19 +677,18 @@ mod tests {
 
     #[test]
     fn a_valid_salary_and_an_empty_leg_list_are_allowed() {
+        let (conn, path) = temp_db();
         assert!(
-            validate_salary_legs(
-                "income",
-                4_465_000,
-                Some("cat_salary"),
-                true,
-                false,
-                false,
+            validate_legs(
+                &conn,
+                &check_of("income", 4_465_000, Some("cat_salary")),
                 &standard_legs()
             )
             .is_ok()
         );
-        assert!(validate_salary_legs("spending", 100, None, true, true, true, &[]).is_ok());
+        let no_legs = check_of("spending", 100, None);
+        assert!(validate_legs(&conn, &LegCheck { has_debts: true, has_payback: true, ..no_legs }, &[]).is_ok());
+        cleanup(&path);
     }
 
     #[test]
@@ -691,6 +865,239 @@ mod tests {
         assert_eq!(newest.local_date, "2026-03-01");
         assert_eq!(newest.amount_satang, 4_465_000);
         assert_eq!(newest.legs, standard_legs());
+        cleanup(&path);
+    }
+
+    fn part(category: &str, amount_satang: i64) -> RecordLeg {
+        RecordLeg {
+            kind: "category".to_string(),
+            category_id: Some(category.to_string()),
+            label: None,
+            amount_satang,
+        }
+    }
+
+    fn spending(
+        id: Option<&str>,
+        amount: i64,
+        date: &str,
+        legs: Option<Vec<RecordLeg>>,
+    ) -> RecordInput {
+        RecordInput {
+            kind: "spending".to_string(),
+            category_id: Some("cat_food".to_string()),
+            counts_as_income: false,
+            ..salary(id, amount, date, legs)
+        }
+    }
+
+    #[test]
+    fn a_spending_split_keeps_its_rest_and_lists_its_parts() {
+        let (conn, path) = temp_db();
+        let legs = vec![part("cat_necessities", 40_000)];
+        let saved = save_typed_record(&conn, &spending(None, 100_000, &today(), Some(legs.clone())))
+            .expect("save split");
+        assert_eq!(saved.legs, legs);
+        let read = get_record_by_id(&conn, &saved.id).unwrap().expect("record");
+        assert_eq!(read.legs, legs);
+        assert_eq!(
+            ledger_legs("spending", 100_000, &read.legs).iter().sum::<i64>(),
+            0
+        );
+        assert_eq!(
+            category_parts(&read),
+            vec![
+                (Some("cat_food".to_string()), 60_000),
+                (Some("cat_necessities".to_string()), 40_000)
+            ]
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_income_split_takes_its_negative_part_as_a_credit() {
+        let (conn, path) = temp_db();
+        let legs = vec![part("cat_gifts_in", -40_000)];
+        let saved = save_typed_record(&conn, &salary(None, 100_000, &today(), Some(legs.clone())))
+            .expect("save income split");
+        let read = get_record_by_id(&conn, &saved.id).unwrap().expect("record");
+        assert_eq!(read.legs, legs);
+        assert_eq!(
+            ledger_legs("income", 100_000, &read.legs),
+            vec![100_000, -60_000, -40_000]
+        );
+        assert_eq!(
+            category_parts(&read),
+            vec![
+                (Some("cat_salary".to_string()), 60_000),
+                (Some("cat_gifts_in".to_string()), 40_000)
+            ]
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_split_refuses_each_bad_part_with_its_reason() {
+        let (conn, path) = temp_db();
+        let spend = |amount: i64| check_of("spending", amount, Some("cat_food"));
+        let income = |amount: i64| check_of("income", amount, Some("cat_salary"));
+        let necessities = || part("cat_necessities", 40_000);
+        let cases: Vec<(LegCheck, Vec<RecordLeg>, &str)> = vec![
+            (spend(100_000), vec![part("cat_necessities", -40_000)], "must be more than zero"),
+            (spend(100_000), vec![part("cat_necessities", 0)], "must be more than zero"),
+            (income(100_000), vec![part("cat_gifts_in", 40_000)], "less than zero"),
+            (spend(100_000), vec![part("cat_food", 40_000)], "its own category"),
+            (
+                spend(100_000),
+                vec![part("cat_necessities", 10_000), part("cat_necessities", 20_000)],
+                "its own category",
+            ),
+            (
+                spend(100_000),
+                vec![RecordLeg { category_id: None, ..necessities() }],
+                "needs a category",
+            ),
+            (
+                spend(100_000),
+                vec![RecordLeg { label: Some("Gym".into()), ..necessities() }],
+                "cannot have a label",
+            ),
+            (spend(100_000), vec![part("cat_salary", 40_000)], "must be a spending category"),
+            (spend(100_000), vec![part("cat_nope", 40_000)], "does not exist"),
+            (
+                LegCheck { category_id: None, ..spend(100_000) },
+                vec![necessities()],
+                "needs a main category",
+            ),
+            (
+                check_of("spending", 100_000, Some("cat_nope")),
+                vec![necessities()],
+                "main category does not exist",
+            ),
+            (
+                check_of("spending", 100_000, Some("cat_salary")),
+                vec![necessities()],
+                "main category must be a spending category",
+            ),
+            (spend(100_000), vec![part("cat_necessities", 100_000)], "add up to the whole amount"),
+            (spend(100_000), vec![part("cat_necessities", MAX_SATANG + 1)], "too large"),
+            (spend(MAX_SATANG + 1), vec![necessities()], "amount is too large"),
+            (
+                spend(100_000),
+                (0..21).map(|_| part("cat_necessities", 10)).collect(),
+                "at most 20",
+            ),
+            (
+                LegCheck { to_holding_id: Some("holding".into()), ..spend(100_000) },
+                vec![necessities()],
+                "cannot be split",
+            ),
+            (
+                LegCheck { kind: "transfer".into(), ..spend(100_000) },
+                vec![necessities()],
+                "Only a spending or income record",
+            ),
+            (
+                LegCheck { counts_as_income: false, ..income(100_000) },
+                vec![part("cat_gifts_in", -40_000)],
+                "must count as income",
+            ),
+            (
+                LegCheck { has_debts: true, ..spend(100_000) },
+                vec![necessities()],
+                "debts or a payback",
+            ),
+            (
+                spend(100_000),
+                vec![leg("tax-withheld", 10), part("cat_necessities", 10)],
+                "cannot mix deductions and split parts",
+            ),
+        ];
+        for (check, legs, reason) in cases {
+            let err = validate_legs(&conn, &check, &legs).expect_err(reason);
+            assert!(err.contains(reason), "expected {reason:?}, got {err:?}");
+        }
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_split_is_summed_by_part_in_summary_and_its_category_budget() {
+        let (conn, path) = temp_db();
+        save_typed_record(
+            &conn,
+            &spending(None, 100_000, &today(), Some(vec![part("cat_necessities", 40_000)])),
+        )
+        .expect("save split");
+        let summary = crate::analytics::build_summary_payload(&conn, 0, "spending", None, false)
+            .expect("summary");
+        assert_eq!(summary.spending_satang, 100_000);
+        let amount_of = |id: &str| {
+            summary
+                .by_category
+                .iter()
+                .find(|c| c.category_id.as_deref() == Some(id))
+                .map(|c| c.amount_satang)
+        };
+        assert_eq!(amount_of("cat_food"), Some(60_000));
+        assert_eq!(amount_of("cat_necessities"), Some(40_000));
+
+        conn.execute_batch(
+            "INSERT INTO budgets (id, scope_type, scope_id, period_type, limit_satang, alert_threshold_pct)
+             VALUES ('b-necessities', 'category', 'cat_necessities', 'monthly', 100000, 80);",
+        )
+        .expect("insert budget");
+        let budget = crate::analytics::build_budgets(&conn, 0, None)
+            .expect("budgets")
+            .into_iter()
+            .find(|b| b.id == "b-necessities")
+            .expect("budget");
+        assert_eq!(budget.spent_satang, 40_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_out_of_budget_split_is_left_out_of_the_budget_view_and_counted_with_the_tick() {
+        let (conn, path) = temp_db();
+        let mut input = spending(
+            None,
+            100_000,
+            &today(),
+            Some(vec![part("cat_necessities", 40_000)]),
+        );
+        input.out_of_budget = true;
+        save_typed_record(&conn, &input).expect("save split");
+
+        let budget_view = crate::analytics::build_summary_payload(&conn, 0, "spending", None, false)
+            .expect("budget view");
+        assert_eq!(budget_view.spending_satang, 0);
+        assert!(budget_view.by_category.is_empty());
+
+        let tick = crate::analytics::build_summary_payload(&conn, 0, "spending", None, true)
+            .expect("tick view");
+        assert_eq!(tick.spending_satang, 100_000);
+        let part_of = |id: &str| {
+            tick.by_category
+                .iter()
+                .find(|c| c.category_id.as_deref() == Some(id))
+                .map(|c| (c.amount_satang, c.non_budget_satang))
+        };
+        assert_eq!(part_of("cat_food"), Some((60_000, 60_000)));
+        assert_eq!(part_of("cat_necessities"), Some((40_000, 40_000)));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn edit_split_transactions_is_off_by_default_and_round_trips() {
+        let (conn, path) = temp_db();
+        let mut settings = crate::db::load_settings(&conn).expect("settings");
+        assert!(!settings.edit_split_transactions);
+        settings.edit_split_transactions = true;
+        crate::db::save_settings(&conn, &settings).expect("save");
+        assert!(
+            crate::db::load_settings(&conn)
+                .expect("reload")
+                .edit_split_transactions
+        );
         cleanup(&path);
     }
 }

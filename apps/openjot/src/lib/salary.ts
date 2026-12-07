@@ -35,7 +35,11 @@ export interface PaySegment {
 
 export function isSalary(record: Pick<RecordItem, "kind" | "legs">): boolean {
   const legs = record.legs ?? [];
-  return record.kind === "income" && legs.length > 0 && legs.every((leg) => DEDUCTION_KINDS.includes(leg.kind));
+  return (
+    record.kind === "income" &&
+    legs.length > 0 &&
+    legs.every((leg) => leg.kind !== "category" && DEDUCTION_KINDS.includes(leg.kind))
+  );
 }
 
 export function grossSatang(record: Pick<RecordItem, "amountSatang" | "legs">): number {

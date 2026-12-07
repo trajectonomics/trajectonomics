@@ -20,6 +20,8 @@ const DARK = { theme: "orange-black" };
 const DEBTS = { data: "debts", android: "granted" };
 // The base month plus one payslip with its deductions (ADR 0022): net 44,650.00 on 1 March.
 const SALARY = { data: "salary" };
+// The base month plus one spending split of ฿1,000.00 at Big C on 10 March (ADR 0022); it is rec-15.
+const SPLIT = { data: "split" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -951,6 +953,58 @@ export const scenes = [
         `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
       );
       await page.waitFor("[data-salary-badge]");
+    },
+  },
+  // ADR 0022: a split is one Home row of its wallet effect, with the Split badge.
+  {
+    name: "home-split-row",
+    fixture: SPLIT,
+    run: async (page) => {
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.waitFor("[data-split-badge]");
+    },
+  },
+  // ADR 0022: with Edit split transactions off (the default), a split opens read-only.
+  {
+    name: "record-split-readonly",
+    fixture: SPLIT,
+    run: async (page) => {
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.click('[data-record-row="rec-15"] button.relative');
+      await page.waitFor("[data-split-view]");
+      await page.waitFor("[data-split-open-settings]");
+    },
+  },
+  // ADR 0022: Settings → Advanced holds Edit split transactions, just above Help.
+  {
+    name: "settings-advanced",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate(
+        `document.getElementById("settings-row-edit-split").scrollIntoView({ block: "center" })`,
+      );
+      await page.waitFor('[data-setting="edit-split"]');
+    },
+  },
+  // ADR 0022: with the setting on, the record sheet of a split opens its parts section.
+  {
+    name: "record-split-edit",
+    fixture: SPLIT,
+    run: async (page) => {
+      await openSettings(page);
+      await page.click('[data-setting="edit-split"]');
+      await page.waitFor('[data-setting="edit-split"] input:checked');
+      await openTab(page, "home");
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.click('[data-record-row="rec-15"] button.relative');
+      await page.waitFor("[data-record-sheet]");
+      await page.waitFor("[data-split-parts]");
     },
   },
   // ADR 0017: Add record's Invest tab is a buy, an amount paid from a Wallet or Outside

@@ -22,9 +22,18 @@
   import { nowLocalTime } from "$lib/period";
   import { copiedFlags } from "$lib/recordCopy";
   import { newHoldingId } from "$lib/rememberedSlots";
-  import { t } from "$lib/i18n";
+  import { t, type I18nKey } from "$lib/i18n";
   import { canPickPhoto, pickPhoto, photoSrc } from "$lib/photos";
   import { belowZeroAfter } from "$lib/walletNotice";
+  import {
+    MAX_SPLIT_PARTS,
+    isSplit,
+    legsFromParts,
+    restSatang,
+    splitError as checkSplit,
+    splitParts,
+    type SplitError,
+  } from "$lib/split";
   import type {
     Account,
     AssetClass,
@@ -67,6 +76,7 @@
     onDelete,
     onDuplicate,
     onOpenSalary,
+    editSplitTransactions = false,
     onClose,
   }: {
     lang: "en" | "th";
@@ -98,6 +108,8 @@
     onDuplicate?: (record: RecordItem) => void;
     /** The Income tab's Payslip button: the salary form opens with this record's values (ADR 0022). */
     onOpenSalary?: (preset: SalaryPreset) => void;
+    /** Settings → Advanced → Edit split transactions: a split's parts can be changed here (ADR 0022). */
+    editSplitTransactions?: boolean;
     onClose: () => void;
   } = $props();
 
@@ -312,6 +324,8 @@
       owedOn,
       paybackPersonId,
       debts: debtRows.map((row) => ({ personId: row.personId, expr: row.expr })),
+      splitOpen,
+      parts: splitRows.map((row) => ({ categoryId: row.categoryId, expr: row.expr })),
     });
   }
 
@@ -384,6 +398,17 @@
       }
     }
     tab = next;
+    if (next === "transfer" || next === "invest") {
+      splitOpen = false;
+      splitRows = [];
+    } else {
+      // A part keeps its category only when the new kind has it: income and spending differ.
+      const wanted = next === "income" ? "income" : "spending";
+      splitRows = splitRows.map((row) => ({
+        ...row,
+        categoryId: categories.find((cat) => cat.id === row.categoryId)?.kind === wanted ? row.categoryId : null,
+      }));
+    }
     if (next === "transfer" && startPair !== null && !walletPicked) applyStartPair(startPair);
     if (next === "invest" && buySlot !== null && !walletPicked) {
       accountId = buySlot.accountId;
@@ -424,6 +449,23 @@
   let paybackPersonId = $state<string | null>(initial?.payback?.personId ?? null);
   let paybackTouched = $state<boolean>(initial?.payback != null);
   let formError = $state<string | null>(null);
+
+  // ---- Split transactions (ADR 0022): the extra parts; the main category keeps the rest ----
+  interface SplitRow {
+    key: number;
+    categoryId: string | null;
+    /** The amount as typed, in baht. */
+    expr: string;
+  }
+  let splitKey = 0;
+  function splitRowsOf(record: RecordItem | null): SplitRow[] {
+    if (record === null || !isSplit(record)) return [];
+    return splitParts(record)
+      .slice(1)
+      .map((part) => ({ key: ++splitKey, categoryId: part.categoryId, expr: bahtText(part.satang) }));
+  }
+  let splitOpen = $state<boolean>(untrack(() => initial !== null && isSplit(initial)));
+  let splitRows = $state<SplitRow[]>(untrack(() => splitRowsOf(initial)));
 
   // Taken before any edit, so a new record that is still blank leaves without a prompt.
   // Below every field the snapshot reads, so none is read before it is declared.
@@ -511,7 +553,75 @@
       chosenHolding === null,
   );
   const investReady = $derived(holdingReady && unitsReady);
-  const canSave = $derived(satangValue > 0 && !saving && !sameSlot && (tab !== "invest" || investReady));
+  const SPLIT_MESSAGE: Record<SplitError, I18nKey> = {
+    partCategory: "splitPickCategory",
+    partAmount: "splitTypeAmount",
+    duplicate: "splitDuplicateCategory",
+    restTooSmall: "splitRestTooSmall",
+  };
+  /** The Split button: a spending or income record with a category and no debts or payback. */
+  const splitAllowed = $derived(
+    editSplitTransactions &&
+      (tab === "spending" || tab === "income") &&
+      !splitOpen &&
+      categoryId !== null &&
+      !owedOn &&
+      debtRows.length === 0 &&
+      paybackPersonId === null
+  );
+  const splitActive = $derived(editSplitTransactions && splitOpen && (tab === "spending" || tab === "income"));
+  function partSatang(expr: string): number {
+    return Math.max(0, Math.round((evalCalcExpression(expr) ?? 0) * 100));
+  }
+  const extraParts = $derived(splitRows.map((row) => ({ categoryId: row.categoryId, satang: partSatang(row.expr) })));
+  const splitRest = $derived(restSatang(satangValue, extraParts));
+  const splitMessage = $derived.by((): I18nKey | null => {
+    if (!splitActive) return null;
+    const error = checkSplit(satangValue, categoryId, extraParts);
+    return error === null ? null : SPLIT_MESSAGE[error];
+  });
+  function categoryName(id: string | null): string {
+    const cat = categories.find((candidate) => candidate.id === id);
+    return cat === undefined ? "" : lang === "th" ? cat.nameTh : cat.nameEn;
+  }
+  function categoryColour(id: string | null): string {
+    return categories.find((candidate) => candidate.id === id)?.color ?? "#94a3b8";
+  }
+  const splitBar = $derived(
+    splitActive && satangValue > 0
+      ? [{ categoryId, satang: Math.max(0, splitRest) }, ...extraParts]
+          .filter((part) => part.satang > 0)
+          .map((part) => ({
+            fraction: part.satang / satangValue,
+            colour: categoryColour(part.categoryId),
+            label: `${categoryName(part.categoryId)} ${formatBaht(part.satang, true)}`,
+          }))
+      : []
+  );
+  const splitBarLabel = $derived(`${t(lang, "parts")}: ${splitBar.map((part) => part.label).join(", ")}`);
+  function partCategoryOptions(row: SplitRow): Category[] {
+    const taken = new Set<string | null>([
+      categoryId,
+      ...splitRows.filter((other) => other.key !== row.key).map((other) => other.categoryId),
+    ]);
+    return filteredCategories.filter((cat) => cat.id === row.categoryId || !taken.has(cat.id));
+  }
+  function openSplit() {
+    splitOpen = true;
+    showNumpad = false;
+  }
+  function addSplitRow() {
+    splitRows = [...splitRows, { key: ++splitKey, categoryId: null, expr: "" }];
+    formError = null;
+  }
+  function removeSplitRow(row: SplitRow) {
+    splitRows = splitRows.filter((other) => other.key !== row.key);
+    formError = null;
+  }
+
+  const canSave = $derived(
+    satangValue > 0 && !saving && !sameSlot && (tab !== "invest" || investReady) && splitMessage === null
+  );
   const showPayslip = $derived(tab === "income" && editing === null && onOpenSalary !== undefined);
 
   /** The Payslip button: the typed amount becomes the gross pay, and the date and wallet carry over. */
@@ -947,7 +1057,7 @@
   }
 
   async function submit(stayOpen = false) {
-    if (saving || satangValue <= 0 || sameSlot) return;
+    if (saving || satangValue <= 0 || sameSlot || splitMessage !== null) return;
     if (tab === "invest" && !investReady) return;
     // A transfer, a buy included, carries no debts and pays nothing back.
     const built: { debts?: DebtInput[]; error?: string } =
@@ -990,6 +1100,13 @@
       }
       if ((kind === "spending" || kind === "income") && paybackTouched) {
         input.payback = { personId: paybackPersonId };
+      }
+      // The parts are sent only from the open parts section, so a split this sheet did not open
+      // keeps its parts; a transfer or an invest drops them (ADR 0022).
+      if (tab === "transfer" || tab === "invest") {
+        if ((editing?.legs?.length ?? 0) > 0) input.legs = [];
+      } else if (splitActive) {
+        input.legs = legsFromParts(kind, extraParts);
       }
       // Every Invest save goes through buy_holding, which writes the holding first when it
       // is new; an edited buy keeps its id there, so moving it to a new holding works too
@@ -1248,6 +1365,92 @@
           </div>
         {/if}
       </div>
+
+      {#if splitAllowed}
+        <button
+          type="button"
+          data-split-button
+          onclick={openSplit}
+          class="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-sm font-bold text-[var(--brand-text)] shadow-xs active:opacity-75"
+        >
+          <Icon name="git-fork" class="size-4" />
+          {t(lang, "split")}
+        </button>
+      {/if}
+
+      {#if splitActive}
+        <div data-split-parts class="mt-2 space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 shadow-xs">
+          <p class="text-xs uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "parts")}</p>
+          {#if splitBar.length > 0}
+            <div
+              class="flex h-4 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+              role="img"
+              aria-label={splitBarLabel}
+              data-split-bar
+            >
+              {#each splitBar as segment, index (index)}
+                <span class="h-full shrink-0" style="width: {segment.fraction * 100}%; background: {segment.colour};"></span>
+              {/each}
+            </div>
+          {/if}
+          <div class="flex items-center gap-2 rounded-xl bg-[var(--bg-elevated)] px-3 py-2.5" data-split-rest>
+            <CategoryIcon icon={activeCategory?.icon ?? "leaf"} color={activeCategory?.color ?? "#71717a"} size="sm" />
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)]">
+              {activeCategory ? (lang === "th" ? activeCategory.nameTh : activeCategory.nameEn) : t(lang, "selectCategory")}
+            </span>
+            <span class="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">{t(lang, "rest")}</span>
+            <span class="text-sm font-bold text-[var(--text-primary)]" data-split-rest-amount>{formatBaht(Math.max(0, splitRest))}</span>
+          </div>
+          {#each splitRows as row (row.key)}
+            <div class="flex items-center gap-2" data-split-part-row={row.key}>
+              <select
+                data-split-part-category={row.key}
+                value={row.categoryId ?? ""}
+                onchange={(event) => {
+                  row.categoryId = event.currentTarget.value === "" ? null : event.currentTarget.value;
+                  formError = null;
+                }}
+                class="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm text-[var(--text-primary)] outline-none"
+              >
+                <option value="">{t(lang, "selectCategory")}</option>
+                {#each partCategoryOptions(row) as cat (cat.id)}
+                  <option value={cat.id}>{lang === "th" ? cat.nameTh : cat.nameEn}</option>
+                {/each}
+              </select>
+              <input
+                data-split-part-amount={row.key}
+                type="text"
+                inputmode="decimal"
+                value={row.expr}
+                oninput={(event) => {
+                  row.expr = onBahtInput(event);
+                  formError = null;
+                }}
+                class="min-h-11 w-24 shrink-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-right text-sm font-bold text-[var(--text-primary)] outline-none"
+              />
+              <button
+                type="button"
+                data-split-part-remove={row.key}
+                aria-label={t(lang, "removePart")}
+                onclick={() => removeSplitRow(row)}
+                class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
+              >
+                <Icon name="x" class="size-4" />
+              </button>
+            </div>
+          {/each}
+          <button
+            type="button"
+            data-split-add-part
+            onclick={addSplitRow}
+            disabled={splitRows.length >= MAX_SPLIT_PARTS}
+            class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-subtle)] text-sm font-bold text-[var(--brand-text)] disabled:opacity-40"
+          >
+            <Icon name="plus" class="size-4" />
+            {t(lang, "addPart")}
+          </button>
+        </div>
+      {/if}
     {/if}
 
     <!-- Tags chips -->
@@ -1585,7 +1788,7 @@
       </div>
     {/snippet}
 
-    {#if kind === "spending" && paybackPersonId === null}
+    {#if kind === "spending" && paybackPersonId === null && splitRows.length === 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2.5 shadow-xs"
         data-owed-card
@@ -1634,7 +1837,7 @@
       </div>
     {/if}
 
-    {#if kind === "spending" && !owedOn && !hasSavedDebts && paybackToChips.length > 0}
+    {#if kind === "spending" && !owedOn && !hasSavedDebts && paybackToChips.length > 0 && splitRows.length === 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-to-card
@@ -1672,7 +1875,7 @@
       </div>
     {/if}
 
-    {#if kind === "income" && paybackPersonId === null}
+    {#if kind === "income" && paybackPersonId === null && splitRows.length === 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2.5 shadow-xs"
         data-owe-card
@@ -1721,7 +1924,7 @@
       </div>
     {/if}
 
-    {#if kind === "income" && !owedOn && !hasSavedDebts && paybackChips.length > 0}
+    {#if kind === "income" && !owedOn && !hasSavedDebts && paybackChips.length > 0 && splitRows.length === 0}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-by-card
@@ -1869,6 +2072,15 @@
       : 'p-4'}"
     style={showNumpad ? undefined : "padding-bottom: max(env(safe-area-inset-bottom), 24px);"}
   >
+    {#if splitMessage !== null}
+      <p
+        data-split-error
+        class="mb-2 rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+        role="status"
+      >
+        {t(lang, splitMessage)}
+      </p>
+    {/if}
     {#if formError !== null}
       <p
         data-record-error

@@ -254,6 +254,9 @@ pub struct AppSettings {
     /// frontend that does not send it keeps it on.
     #[serde(default = "default_true")]
     pub price_feed_enabled: bool,
+    /// Lets a person change a split record's parts (ADR 0022). Off by default.
+    #[serde(default)]
+    pub edit_split_transactions: bool,
 }
 
 fn default_reminder_time() -> String {
@@ -286,6 +289,7 @@ impl Default for AppSettings {
             reminder_enabled: false,
             reminder_time: default_reminder_time(),
             price_feed_enabled: true,
+            edit_split_transactions: false,
         }
     }
 }
@@ -376,6 +380,16 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             amount_satang INTEGER NOT NULL,
             PRIMARY KEY (record_id, position)
         );
+
+        CREATE VIEW IF NOT EXISTS record_category_parts AS
+          SELECT r.id AS record_id, r.category_id AS category_id,
+                 r.amount_satang - COALESCE((SELECT SUM(ABS(l.amount_satang)) FROM record_legs l
+                                             WHERE l.record_id = r.id AND l.kind = 'category'), 0) AS amount_satang,
+                 EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.kind = 'category') AS is_split
+          FROM records r
+          UNION ALL
+          SELECT l.record_id, l.category_id, ABS(l.amount_satang), 1
+          FROM record_legs l WHERE l.kind = 'category';
 
         CREATE INDEX IF NOT EXISTS idx_records_date ON records(local_date DESC);
         CREATE INDEX IF NOT EXISTS idx_records_kind ON records(kind);
@@ -1111,6 +1125,7 @@ pub fn load_settings(conn: &Connection) -> Result<AppSettings, String> {
                 }
             }
             "price_feed_enabled" => s.price_feed_enabled = v == "true",
+            "edit_split_transactions" => s.edit_split_transactions = v == "true",
             _ => {}
         }
     }
@@ -1138,6 +1153,10 @@ pub fn save_settings(conn: &Connection, s: &AppSettings) -> Result<(), String> {
             valid_reminder_time(&s.reminder_time).unwrap_or_else(default_reminder_time),
         ),
         ("price_feed_enabled", s.price_feed_enabled.to_string()),
+        (
+            "edit_split_transactions",
+            s.edit_split_transactions.to_string(),
+        ),
     ];
     for (k, v) in pairs {
         conn.execute(
@@ -1693,15 +1712,16 @@ fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<Rec
     };
     let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
     let counts_as_income = input.kind != "income" || input.counts_as_income;
-    crate::legs::validate_salary_legs(
-        &input.kind,
-        input.amount_satang,
-        input.category_id.as_deref(),
+    let check = crate::legs::LegCheck {
+        kind: input.kind.clone(),
+        amount_satang: input.amount_satang,
+        category_id: input.category_id.clone(),
         counts_as_income,
         has_debts,
         has_payback,
-        &legs,
-    )?;
+        to_holding_id: input.to_holding_id.clone().filter(|s| !s.is_empty()),
+    };
+    crate::legs::validate_legs(conn, &check, &legs)?;
     let record = save_record_row(conn, input)?;
     if input.legs.is_none() {
         return Ok(record);

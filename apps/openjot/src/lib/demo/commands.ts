@@ -5,6 +5,7 @@
 // screens; a reload throws the state away.
 
 import { clampMonthStartDay, monthPeriod } from "../period.ts";
+import { categoryPartSatang, isSplit, splitParts } from "../split.ts";
 import type {
   Account,
   AddHoldingInput,
@@ -393,8 +394,25 @@ function summaryPayload(
     byTag.set(tagId, entry);
   };
 
+  // A split adds each part under its own category; its record total and tags stay whole (ADR 0022).
+  const addSplit = (record: RecordItem) => {
+    const budget = budgetAmountSatang(record);
+    const outside = record.amountSatang - budget;
+    for (const part of splitParts(record)) {
+      if (!includeNonBudget && outside !== 0) continue;
+      addCategory(part.categoryId, part.satang, includeNonBudget && outside > 0 ? part.satang : 0);
+    }
+    if (includeNonBudget || budget > 0) {
+      for (const tagId of record.tagIds) addTag(tagId, includeNonBudget ? record.amountSatang : budget);
+    }
+  };
+
   for (const record of records) {
     if (record.kind !== kind) continue;
+    if (isSplit(record) && (kind === "spending" || record.countsAsIncome)) {
+      addSplit(record);
+      continue;
+    }
     if (kind === "income") {
       if (record.countsAsIncome) {
         const budget = budgetAmountSatang(record);
@@ -521,11 +539,18 @@ function budgetLabel(state: DemoState, budget: DemoBudget): { label: string; ico
   return { label: "Total spending", icon: null, color: "#FF4D94" };
 }
 
+/** What a spending record counts toward one category's budget: its part of a split (ADR 0022). */
+function categoryOwn(record: RecordItem, categoryId: string | null): number {
+  if (!isSplit(record)) return record.categoryId === categoryId ? budgetAmountSatang(record) : 0;
+  const part = categoryPartSatang(record, categoryId) ?? 0;
+  return budgetAmountSatang(record) > 0 ? part : 0;
+}
+
 function budgetSpent(state: DemoState, budget: DemoBudget, records: readonly RecordItem[]): number {
   const spending = records.filter((record) => record.kind === "spending");
   const own = (record: RecordItem) => budgetAmountSatang(record);
   if (budget.scopeType === "category") {
-    return spending.filter((record) => record.categoryId === budget.scopeId).reduce((sum, record) => sum + own(record), 0);
+    return spending.reduce((sum, record) => sum + categoryOwn(record, budget.scopeId), 0);
   }
   if (budget.scopeType === "tag") {
     return spending.filter((record) => record.tagIds.includes(budget.scopeId ?? "")).reduce((sum, record) => sum + own(record), 0);

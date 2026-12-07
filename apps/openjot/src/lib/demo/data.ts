@@ -544,6 +544,7 @@ function defaultSettings(language: "en" | "th"): AppSettings {
     reminderEnabled: false,
     reminderTime: "20:00",
     priceFeedEnabled: true,
+    editSplitTransactions: false,
   };
 }
 
