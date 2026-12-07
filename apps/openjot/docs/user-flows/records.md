@@ -94,3 +94,4 @@ Counting: start = Home, unlocked, current month. A new spending or income record
 10. **Re-read offer: "Update all" on the card** (row 41). Today it is "Review" then "Update N" (2 taps). A single "Update all" with undo saves 1 tap.
 11. **Owed back: default to the last person** (row 24). `suggestPersonFor` already does this (`RS:515-539`); show it as selected and leave the switch at one tap. Saves 1 tap when the suggestion is right.
 12. **Swipe-delete with the undo as the only step** (rows 20-21). The delete button could be the Undo toast itself, saving the reveal tap when the user is sure.
+13. **Start on the payee's last wallet** (rows 1-4). A new record already starts on the last wallet used (#1340). When a payee is typed, switch to the wallet that payee was last paid from (`payee_rules`, `categorizer.rs:510`). Saves 2 taps when the person pays different payees from different wallets.
