@@ -68,6 +68,7 @@ never pass through the platform (auth ADR 0001).
    | `trajectonomics sync v1 change` | Prefix of the signed bytes of a change |
    | `trajectonomics sync v1 log` | Prefix of the signed bytes of a membership entry |
    | `trajectonomics sync v1 bundle` | Prefix of the signed bytes of a key bundle |
+   | `trajectonomics sync v1 space delete` | Prefix of the signed bytes of a space's deletion notice: `label ‖ space_id ‖ log_head` (ADR 0004, decision 10) |
    | `trajectonomics sync v1 key commit` | Prefix of an epoch's key commitment: `SHA-256(label ‖ space_id ‖ epoch ‖ space key ‖ index key)` (ADR 0004) |
    | `trajectonomics sync v1 invite id` | Prefix hashed with the invite secret to make the invite id |
    | `trajectonomics sync v1 invite mac` | HKDF info deriving the join request's HMAC key from the invite secret |
