@@ -8,10 +8,12 @@ It keeps [ADR 0004](0004-the-blog-is-served-under-the-sites-host.md)'s one host 
 
 ## Context
 
-Every static site on `trajectonomics.com` now uses one address shape, `/<lang>/<app>/`, with English
-at the root and each other Language under its prefix. The Site, the docs and OpenJot already put
-their Thai pages under `/th/`. The blog alone put its Thai tree inside its own path, at `/blog/th/`,
-so the same Language sat in two places.
+Multilingual static sites on `trajectonomics.com` are moving to one shared address shape,
+`/<lang>/<app>/` (and `/<lang>/` for the Site itself), with English at the root and each other
+Language under its top-level prefix. Single-language apps (`/docs/`, `/data/`) stay at their root
+paths until translated. Previously the blog put its Thai tree inside its own path at `/blog/th/`,
+while the Site negotiated language on one URL and 301-redirected `/th/*` to `/`. Moving the blog's
+prefixed tree to `/th/blog/` aligns it with the Site's crawlable `/th/...` rollout.
 
 ## Decision
 

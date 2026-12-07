@@ -4,7 +4,7 @@ description: "ทั้ง OpenJot และเหมียวจด (MeowJot) �
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28
-updatedOn: 2026-11-30
+updatedOn: 2026-12-07
 cover:
   src: /blog/posts/openjot-vs-meowjot/cover.webp
   alt: "หน้าจอมือถือ Android สองเครื่องวางเทียบกันบนพื้นหลังสีเข้ม ซ้ายคือเหมียวจด ขวาคือ OpenJot ในกรอบสีส้ม ใต้หัวข้อ OpenJot vs MeowJot และป้าย COMPARE · OPENJOT"

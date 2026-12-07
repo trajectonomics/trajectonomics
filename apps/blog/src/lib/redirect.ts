@@ -24,9 +24,16 @@ function restUnder(pathname: string, prefix: string): string | undefined {
 	return pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : undefined
 }
 
-/** The final address of a public path: the moved Post's current one, or the path itself. */
+/** Adds the trailing slash to a page path (one whose last segment has no extension) so a 301 takes one hop. */
+function slashedPagePath(path: string): string {
+	if (path.endsWith("/")) return path
+	const last = path.slice(path.lastIndexOf("/") + 1)
+	return last.includes(".") ? path : `${path}/`
+}
+
+/** The final address of a public path: the moved Post's current one, or the canonical slashed path. */
 function finalAddress(path: string): string {
-	return movedPostTarget(path) ?? path
+	return movedPostTarget(path) ?? slashedPagePath(path)
 }
 
 /**

@@ -37,7 +37,7 @@ describe("the old blog host", () => {
 		expect(locationOf(oldHost("/blog/compare/a/"))).toBe(
 			"https://trajectonomics.com/blog/compare/a/",
 		)
-		expect(locationOf(oldHost("/blog"))).toBe("https://trajectonomics.com/blog")
+		expect(locationOf(oldHost("/blog"))).toBe("https://trajectonomics.com/blog/")
 	})
 
 	test("sends a Thai address, on either old form, straight to its /th/blog/ address", () => {
@@ -103,9 +103,10 @@ describe("the retired /blog/th/ address", () => {
 		expect(response?.headers.get("location")).toBe("/th/blog/?lang=en&q=a%20b")
 	})
 
-	test("moves a Thai page and its bare front page", () => {
+	test("moves a Thai page, its bare front page, and a slashless page in one hop", () => {
 		expect(locationOfTree(site("/blog/th"))).toBe("/th/blog/")
 		expect(locationOfTree(site("/blog/th/compare/a/"))).toBe("/th/blog/compare/a/")
+		expect(locationOfTree(site("/blog/th/compare/a"))).toBe("/th/blog/compare/a/")
 	})
 
 	test("jumps a moved Post's retired Thai address to its current one in one redirect", () => {

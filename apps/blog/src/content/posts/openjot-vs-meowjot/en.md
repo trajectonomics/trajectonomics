@@ -4,7 +4,7 @@ description: "Both OpenJot and MeowJot read payment slips from 20 Thai banking a
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28
-updatedOn: 2026-11-30
+updatedOn: 2026-12-07
 cover:
   src: /blog/posts/openjot-vs-meowjot/cover.webp
   alt: "Two Android phone screens side by side on a dark background — MeowJot on the left and OpenJot highlighted in orange on the right — under the title OpenJot vs MeowJot and kicker COMPARE · OPENJOT"
@@ -101,7 +101,7 @@ OpenJot does not import files from other apps yet, but you often will not need t
 **Is OpenJot affiliated with MeowJot or KBank?**
 No. OpenJot is an independent open-source project by Trajectonomics and is not affiliated with or endorsed by MeowJot, KASIKORN X, KBTG, or any bank.
 
-**Where can I see the full interactive comparison or download OpenJot?**
+**Where can I download OpenJot?**
 Visit [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) to download the latest signed Android APK and verify its `SHA256SUMS`.
 
 ## Sources

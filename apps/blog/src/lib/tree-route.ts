@@ -18,7 +18,14 @@ export function assetRequestOf(request: Request): Request | undefined {
 	const url = new URL(request.url)
 	if (prefixedTreeOf(url.pathname) === undefined) return undefined
 	url.pathname = `${BLOG_BASE}/${buildPathOf(url.pathname)}`
-	return new Request(url, { method: request.method, headers: request.headers })
+	// `manual` keeps the assets' 307 trailing-slash redirect intact so `publicResponseOf` rewrites
+	// its `Location` to `/th/blog/...` instead of following it inside the Worker and serving 200 on
+	// the non-canonical path.
+	return new Request(url, {
+		method: request.method,
+		headers: request.headers,
+		redirect: "manual",
+	})
 }
 
 /**

@@ -14,9 +14,10 @@ describe("the assets request for a prefixed tree", () => {
 		expect(assetRequestOf(new Request(`${ORIGIN}/th/blog`))?.url).toBe(`${ORIGIN}/blog/th/`)
 	})
 
-	test("keeps the method, so a HEAD stays a HEAD", () => {
+	test("keeps the method and manual redirect handling so trailing-slash 307s survive", () => {
 		const asset = assetRequestOf(new Request(`${ORIGIN}/th/blog/`, { method: "HEAD" }))
 		expect(asset?.method).toBe("HEAD")
+		expect(asset?.redirect).toBe("manual")
 	})
 
 	test("leaves the English tree and the shared files to the assets as they are", () => {
