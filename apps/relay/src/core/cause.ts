@@ -24,7 +24,7 @@ export function causesOf(
 	deps: Deps,
 ): Causes | CoreResponse {
 	const entries = changes.some((change) => change.cause !== undefined) ? allEntries(view.store) : []
-	const checked = new Map<string, boolean>()
+	const passes = causeChecker(entries)
 	const exempt: boolean[] = []
 	const resign: boolean[] = []
 	for (const [index, change] of changes.entries()) {
@@ -34,7 +34,7 @@ export function causesOf(
 			continue
 		}
 		const claim = claimOf(change, view.store, deps.caller, change.cause)
-		if (claim === undefined || !passes(claim, entries, checked)) {
+		if (claim === undefined || !passes(claim)) {
 			return rejected("cause-refused", { index })
 		}
 		exempt.push(true)
@@ -43,18 +43,23 @@ export function causesOf(
 	return { exempt, resign }
 }
 
-/** `checkCause` of a claim, memoised by the fields that decide it: the pusher is the same for the whole batch. */
-function passes(
-	claim: CauseClaim,
+/**
+ * `checkCause` over one log, memoised by the fields that decide a claim (the pusher is the same for
+ * the whole batch), so a batch replays the log once per distinct claim, not once per change.
+ */
+export function causeChecker(
 	entries: readonly LogEntry[],
-	checked: Map<string, boolean>,
-): boolean {
-	const key = [claim.cause, claim.previousAuthor, claim.previousHeadN, claim.newHeadN].join("|")
-	const known = checked.get(key)
-	if (known !== undefined) return known
-	const ok = checkCause(claim, entries)
-	checked.set(key, ok)
-	return ok
+	check: (claim: CauseClaim, entries: readonly LogEntry[]) => boolean = checkCause,
+): (claim: CauseClaim) => boolean {
+	const checked = new Map<string, boolean>()
+	return (claim) => {
+		const key = [claim.cause, claim.previousAuthor, claim.previousHeadN, claim.newHeadN].join("|")
+		const known = checked.get(key)
+		if (known !== undefined) return known
+		const ok = check(claim, entries)
+		checked.set(key, ok)
+		return ok
+	}
 }
 
 /**
