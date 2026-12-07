@@ -1,0 +1,20 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+// The plan's accounts as a row of people, so Sync and Family compare at a glance.
+import Icon from "../icons/Icon.astro"
+
+interface Props {
+	readonly count: number
+	readonly label: string
+}
+
+const { count, label } = Astro.props
+---
+
+<p class="sync-plan-accounts">
+	<span class="sync-plan-people">
+		{Array.from({ length: count }, () => <Icon name="user" class="sync-plan-person text-accent" />)}
+	</span>
+	<span>{label}</span>
+</p>
