@@ -1,6 +1,6 @@
 ---
-title: Import Thai credit card statements from a PDF, without counting the bill twice
-description: OpenJot imports the PDF statement from KBank, CardX (SCB), KTC, Krungsri, Bangkok Bank, ttb, UOB or AEON, opens a password-protected file on your phone, and keeps the bill payment from counting twice. Here is how it works.
+title: Import Thai credit card PDF statements on Android, for free
+description: OpenJot imports password-protected PDF statements from KBank, CardX (SCB), KTC, Krungsri, Bangkok Bank, ttb, UOB and AEON locally on your phone, without saving your password or duplicating re-imported lines.
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07
@@ -12,11 +12,11 @@ cover:
   height: 1024
 ---
 
-A credit card statement lists every purchase on the card, and your bank slip shows the payment that clears the bill. Put both into a budget by hand and the bill counts twice. [OpenJot](https://trajectonomics.com/openjot/) imports the PDF statement and makes sure it does not.
+Credit card spending never produces a bank transfer slip for each swipe—you only get a monthly PDF e-statement. [OpenJot](https://trajectonomics.com/openjot/) imports those PDF statements locally on your phone for free, with no account and no subscription.
 
 ## Which issuers it reads
 
-The importer knows eight card issuers, one card wallet for each ([`statement.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/statement.rs), `Issuer::ALL`; [`cards.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/cards.rs)):
+The importer knows eight Thai card issuers ([`statement.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/statement.rs), `Issuer::ALL`):
 
 - KBank credit card
 - CardX (SCB)
@@ -27,8 +27,6 @@ The importer knows eight card issuers, one card wallet for each ([`statement.rs`
 - UOB credit card
 - AEON
 
-Each card wallet starts disabled. Importing a statement from that issuer turns its wallet on ([ADR 0020, section 6](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)).
-
 ## Import the PDF
 
 In the app, choose **Import card statement** and pick the PDF with Android's file picker. The picker gives OpenJot only that one file, so the app does not need access to your photos to read it ([privacy policy](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.md)).
@@ -37,17 +35,15 @@ In the app, choose **Import card statement** and pick the PDF with Android's fil
 
 Many issuers lock the statement with a password. Enter it in the **Statement password** field. The field's own hint says it is used once to open this PDF and is not saved. The backend makes the same promise: the password is used for that one call and never written to the database, the logs or the import report ([`statement.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/statement.rs)). The PDF is decrypted on the phone, and a wrong password is reported back to you rather than guessed at.
 
-## Every line lands on the card
+## Deduplicated on re-import
 
-Each purchase line is filed on that issuer's card wallet as spending. Each line gets a fingerprint, so importing the same statement again finds the lines it already has, and it does not write them twice ([ADR 0020, section 6](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)).
+Each imported line gets a fingerprint, so importing the same PDF statement a second time skips lines OpenJot already has instead of writing duplicates ([`statement.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/statement.rs)).
 
-## Why the bill is not counted twice
+## Avoiding double-counting the bill payment
 
-Your statement has two kinds of line. Purchases are spending. The payment line is the bill being paid, and it is already counted by the transfer from your bank.
+In **v1.10.0**, statement lines are filed on the issuer's bank account, so if you also import the bank slip that pays the monthly card bill, mark that payment slip as a transfer/non-spending so the bill is not counted on top of individual purchases.
 
-OpenJot matches the two. A bank slip that pays the card is saved as a transfer to the card, once the card wallet is enabled and the receiver's name matches exactly one issuer ([ADR 0020, section 7](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)). When the statement's payment line arrives, it is absorbed by that transfer instead of being written again ([ADR 0020, section 6](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)). If the bank slip is not there yet, the payment is recorded as a placeholder, and the slip that pays it is matched to that placeholder rather than written again ([ADR 0020, section 7](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)).
-
-The result: purchases count once, as spending, and the bill payment moves money to the card rather than adding a second cost.
+In the **upcoming release after v1.10.0** (`main`), each issuer gets its own dedicated card wallet ([`cards.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/cards.rs), [ADR 0020](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)): a bank slip paying that card is saved as a transfer to the card wallet and automatically absorbs the statement's payment line so the bill is never counted twice.
 
 ## Free, and on your phone
 

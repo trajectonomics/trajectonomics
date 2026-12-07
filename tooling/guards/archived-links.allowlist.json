@@ -5,16 +5,6 @@
 		"reason": "The source table names the internal skills' former repository; its Lives-in column is the monorepo folder."
 	},
 	{
-		"path": "apps/blog/src/content/posts/install-moojot-on-android/en.md",
-		"match": "trajectonomics/moojot",
-		"reason": "The install guide is about MooJot v1.4.0 and links to the repository it was published from; the archived repository stays readable."
-	},
-	{
-		"path": "apps/blog/src/content/posts/install-moojot-on-android/th.md",
-		"match": "trajectonomics/moojot",
-		"reason": "The install guide is about MooJot v1.4.0 and links to the repository it was published from; the archived repository stays readable."
-	},
-	{
 		"path": "apps/cli/install.ps1",
 		"match": "trajectonomics/cli",
 		"reason": "0.1.0 to 0.3.0 download their assets from the archived cli repository, where they stay."

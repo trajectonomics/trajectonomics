@@ -41,6 +41,6 @@ cover:
 ## วิธีตั้งค่า
 
 1. เปิดการตั้งค่าเริ่มต้นแล้วหา **วันเริ่มเดือน** หรือเปิดหน้าการตั้งค่า คำแนะนำในหน้าตั้งค่าเริ่มต้นเขียนว่า "วันที่เดือนของคุณเริ่ม เช่นวันเงินเดือนออก" ตัวปรับค่าหยุดที่ 1 และ 28 ([`Onboarding.svelte`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/lib/components/Onboarding.svelte))
-2. เลือกวันเงินเดือนออกของคุณ แล้วดูป้ายรอบบนหน้าแรก ถ้าวันเริ่มไม่ใช่ 1 ป้ายจะแสดงช่วงวัน เช่น "25 ต.ค. - 24 พ.ย." แทนชื่อเดือน ([`+page.svelte`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/routes/+page.svelte))
+2. เลือกวันเงินเดือนออกของคุณ แล้วดูป้ายรอบบนหน้าแรก ถ้าวันเริ่มไม่ใช่ 1 ป้ายจะแสดงช่วงวันเป็นภาษาอังกฤษ เช่น "25 Oct - 24 Nov" แทนชื่อเดือน ([`+page.svelte`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/routes/+page.svelte), [`period.ts`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/lib/period.ts))
 
 อ่านเพิ่มเติม: [ติดตั้ง OpenJot บน Android](/th/blog/guides/install-openjot-on-android/), [ติดตามทรัพย์สินและรายจ่าย](/th/blog/guides/track-assets-and-expenses/), [บันทึกสลิปธนาคารไทยอัตโนมัติ](/th/blog/guides/auto-track-thai-bank-slips/) และ[นำเข้าใบแจ้งยอดบัตรเครดิต](/th/blog/guides/import-thai-credit-card-statements/) ดูแอปเองได้ที่ [OpenJot](/th/openjot/)

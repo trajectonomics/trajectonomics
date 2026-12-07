@@ -23,13 +23,13 @@ cover:
 - **คริปโต** (crypto)
 - **ทอง** (gold)
 
-holding อยู่ในวอลเล็ตของแอปลงทุน ทะเบียนมีแอปลงทุน 58 แอป และแต่ละแอปจะซ่อนไว้จนกว่าคุณจะเพิ่ม holding เข้าไป รายการบัญชีที่คุณเห็นจึงมีแค่แอปที่คุณใช้จริง ([ADR 0014](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md), [`invest_apps.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/invest_apps.rs))
+holding อยู่ในวอลเล็ตได้ทั้งบัญชีธนาคาร วอลเล็ต และแอปลงทุน เช่น Dime ซึ่งเป็นวอลเล็ตธนาคาร คุณจึงไม่ต้องเปิดบัญชีแยกเพื่อติดตามการลงทุน ทะเบียนยังมีแอปลงทุนอีก 58 แอป และแต่ละแอปจะซ่อนไว้จนกว่าคุณจะเพิ่ม holding เข้าไป รายการบัญชีที่คุณเห็นจึงมีแค่แอปที่คุณใช้จริง ([ADR 0014](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md), [`invest_apps.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/invest_apps.rs))
 
 ## ยอดของ holding มาจากไหน
 
 คุณไม่ต้องพิมพ์ราคาตลาดเอง คุณบันทึก **holding check** คือจำนวนหน่วยที่มี มูลค่าที่แอปของคุณบอก และเงินที่จ่ายไปทั้งหมด แต่ละครั้งที่บันทึกจะต่อท้ายไป ไม่ทับของเดิม ประวัติจึงยังอยู่ ([ADR 0014](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md))
 
-มูลค่าที่แสดงคือราคาที่ใหม่กว่าในสองค่า ระหว่าง check ล่าสุดของคุณกับราคาสาธารณะของตราสารนั้น ตอนนี้ฟีดราคาสาธารณะมีเฉพาะคริปโต คือราคาเป็นบาทจาก Bitkub ([`prices.js`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/site/prices.js)) สำหรับกองทุน หุ้น และทอง ให้คุณบันทึก check เองเพื่อให้มูลค่าเป็นปัจจุบัน holding ที่คุณไม่ได้เช็กมานานจะคงมูลค่าล่าสุดที่รู้ไว้ ไม่ลดลงเป็นศูนย์
+ในรุ่น **v1.10.0** มูลค่าของแต่ละ holding มาจาก check ล่าสุดของคุณ และ holding ที่ไม่ได้เช็กมานานจะคงมูลค่าล่าสุดที่รู้ไว้ไม่ลดลงเป็นศูนย์ ในรุ่นถัดไป **หลัง v1.10.0** (`main`) แอปจะเทียบ check ล่าสุดกับฟีดราคาคริปโตเป็นบาทจาก Bitkub ด้วย ([`prices.js`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/site/prices.js)) ส่วนกองทุน หุ้น และทองยังคงอัปเดตจากการบันทึก check ของคุณเอง
 
 หน่วยเป็นทศนิยมที่แม่นยำ ไม่ใช่เลขทศนิยมแบบลอยตัว สิ่งที่คุณพิมพ์คือสิ่งที่ถูกเก็บ ([ADR 0014](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md))
 
@@ -37,9 +37,9 @@ holding อยู่ในวอลเล็ตของแอปลงทุน
 
 ส่วนหัวของแท็บ Wallet แบ่ง **สินทรัพย์รวม** เป็นสองส่วนคือ **เงินในบัญชี** และ **ลงทุน** ([`WalletView.svelte`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/lib/components/WalletView.svelte)) ส่วนลงทุนคือผลรวมของมูลค่า holding ที่รู้ค่า ช่องเงินสดของแอปลงทุนจะนับเมื่อเริ่มใช้เท่านั้น แอปที่ไม่มีเงินสดจึงไม่ขอให้คุณกรอกยอดที่ไม่มี ([ADR 0014](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md), หัวข้อ "Wallet totals")
 
-## อัปเดตทุกยอดในรอบเดียว
+## อัปเดตทุกยอดในรอบเดียว (กำลังมาหลังรุ่น v1.10.0)
 
-การเช็กบัญชีทั้งหมดทำได้ในหนึ่งเซสชัน เซสชันยอดคงเหลือจะไล่ทีละช่องเงินในทุกบัญชี วอลเล็ต และ holding ทำการเช็กธรรมดาทีละรายการ และความคืบหน้าถูกเก็บไว้ในเครื่อง ([ADR 0021](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0021-a-balance-session-is-a-series-of-ordinary-checks.md), [`balanceSession.ts`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/lib/balanceSession.ts))
+ในรุ่นถัดไปหลัง v1.10.0 (`main`) การเช็กบัญชีทั้งหมดจะทำได้ในหนึ่งเซสชัน โดยไล่ทีละช่องเงินในทุกบัญชี วอลเล็ต และ holding ทำการเช็กธรรมดาทีละรายการ และเก็บความคืบหน้าไว้ในเครื่อง ([ADR 0021](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0021-a-balance-session-is-a-series-of-ordinary-checks.md), [`balanceSession.ts`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src/lib/balanceSession.ts))
 
 ## ใครค้างใคร
 
@@ -47,7 +47,7 @@ holding อยู่ในวอลเล็ตของแอปลงทุน
 
 ## ทุกอย่างอยู่ในมือถือ
 
-รายการ จำนวนเงิน และ holding ของคุณเก็บอยู่ในฐานข้อมูลของแอปในมือถือ และ[นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md)ก็ระบุไว้ การดาวน์โหลดราคาจะขอเฉพาะประเภทของทรัพย์สินที่คุณถืออยู่ เป็นชื่อไฟล์ธรรมดา ไม่มี holding จำนวนเงิน หรือตัวระบุใดติดไปด้วย ([นโยบายความเป็นส่วนตัว หัวข้อราคาการลงทุน](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#ราคาการลงทุน))
+รายการ จำนวนเงิน และ holding ของคุณเก็บอยู่ในฐานข้อมูลของแอปในมือถือ และ[นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md)ก็ระบุไว้ เมื่อฟีดราคาคริปโตเปิดใช้หลังรุ่น v1.10.0 การดาวน์โหลดราคาจะขอเฉพาะประเภทของทรัพย์สินที่คุณถืออยู่ เป็นชื่อไฟล์ธรรมดา ไม่มี holding จำนวนเงิน หรือตัวระบุใดติดไปด้วย ([นโยบายความเป็นส่วนตัว หัวข้อราคาการลงทุน](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#ราคาการลงทุน))
 
 เมื่อต้องการข้อมูลออกไปใช้ที่อื่น ให้ส่งออก รายการส่งออกเป็น CSV หรือ JSON ได้ ([`commands.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/commands.rs)) ไฟล์สำรองมี holding และ check ของคุณ แต่ไม่มีแคชราคาสาธารณะ ([ADR 0014](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md), หัวข้อ "Writes")
 

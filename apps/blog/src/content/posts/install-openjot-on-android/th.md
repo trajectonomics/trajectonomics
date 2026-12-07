@@ -12,7 +12,7 @@ cover:
   height: 630
 ---
 
-[OpenJot](https://trajectonomics.com/openjot/) (เดิมชื่อ MooJot) เป็นแอปบันทึกรายจ่ายฟรีและเป็น [open-source](https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot) สำหรับสลิปธนาคารไทย เวลาคุณโอนเงินผ่านแอปธนาคาร แล้วแอปเซฟรูปสลิปลงเครื่อง OpenJot จะอ่านสลิปพวกนั้นแล้วจดรายจ่ายแต่ละรายการพร้อมแยกหมวดหมู่ให้เลย ไม่ต้องสมัครบัญชี และ [บันทึกรายจ่ายของคุณจะอยู่แค่ในเครื่องของคุณ](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md)
+[OpenJot](https://trajectonomics.com/th/openjot/) (เดิมชื่อ MooJot) เป็นแอปบันทึกรายจ่ายฟรีและเป็น [open-source](https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot) สำหรับสลิปธนาคารไทย เวลาคุณโอนเงินผ่านแอปธนาคาร แล้วแอปเซฟรูปสลิปลงเครื่อง OpenJot จะอ่านสลิปพวกนั้นแล้วจดรายจ่ายแต่ละรายการพร้อมแยกหมวดหมู่ให้เลย ไม่ต้องสมัครบัญชี และ [บันทึกรายจ่ายของคุณจะอยู่แค่ในเครื่องของคุณ](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md)
 
 ตอนนี้ยังไม่เปิดให้ทุกคนโหลดจาก Google Play จึงต้องติดตั้งจากไฟล์ APK ใช้เวลาประมาณ 1 นาที และมี [วิดีโอสอนความยาว 2 นาที](https://youtu.be/OIfqAEZv6_M) ที่ทำให้ดูทุกขั้นตอนที่ต้องกด วิดีโอเป็นภาษาไทยและเผยแพร่ตั้งแต่ตอนแอปยังชื่อ MooJot หน้าจอบางหน้าอาจต่างไปเล็กน้อย ส่วนขั้นตอนเดียวกันทั้งหมดแบบอ่านก็อยู่ด้านล่างนี้
 
@@ -23,17 +23,17 @@ cover:
 
 ## สิ่งที่ต้องมี
 
-มือถือที่ใช้ [Android 7.0 ขึ้นไป แบบ 64-bit](https://trajectonomics.com/openjot/) ตอนนี้ยังไม่มีเวอร์ชันสำหรับ iPhone ถ้าอยากติดตั้งจาก Google Play คุณสามารถ[สมัครเป็นผู้ทดสอบในหน้า OpenJot](https://trajectonomics.com/th/openjot/#testers) ได้ ผู้ทดสอบจะติดตั้ง OpenJot จาก Google Play หลังเข้ากลุ่มทดสอบแล้ว
+มือถือที่ใช้ [Android 7.0 ขึ้นไป แบบ 64-bit](https://trajectonomics.com/th/openjot/) ตอนนี้ยังไม่มีเวอร์ชันสำหรับ iPhone ถ้าอยากติดตั้งจาก Google Play คุณสามารถ[สมัครเป็นผู้ทดสอบในหน้า OpenJot](https://trajectonomics.com/th/openjot/#testers) ได้ ผู้ทดสอบจะติดตั้ง OpenJot จาก Google Play หลังเข้ากลุ่มทดสอบแล้ว
 
 ## 1. ดาวน์โหลดไฟล์
 
-เปิดเว็บ [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) บนมือถือแล้วกด **Download for Android** ไฟล์ `openjot-android-arm64.apk` นี้โหลดตรงมาจากหน้า [GitHub releases](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) ของโปรเจกต์เลย
+เปิดเว็บ [trajectonomics.com/th/openjot](https://trajectonomics.com/th/openjot/) บนมือถือแล้วกด **Download for Android** ไฟล์ `openjot-android-arm64.apk` นี้โหลดตรงมาจากหน้า [GitHub releases](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) ของโปรเจกต์เลย
 
 ถ้า Chrome เตือนว่า "File might be harmful" (ไฟล์อาจเป็นอันตราย) ให้กด **Download anyway** (ดาวน์โหลดต่อไป)
 
 ## 2. อนุญาตการติดตั้ง
 
-พอโหลดเสร็จแล้วให้เปิดไฟล์ขึ้นมาแล้วกด **Install** (ติดตั้ง) ถ้า Android บล็อกแอปจากแหล่งที่ไม่รู้จัก ให้กด **Settings** (การตั้งค่า), เปิดสวิตช์ **Allow from this source** (อนุญาตจากแหล่งที่มานี้) แล้วย้อนกลับมากด **Install** (ติดตั้ง) แต่ถ้า Play Protect ขึ้นเตือน ให้กด **More details** (รายละเอียดเพิ่มเติม) แล้วกด **Install anyway** (ติดตั้งต่อไป) ขั้นตอนทั้งหมดนี้เป็น [ชุดเดียวกับที่เขียนไว้บนหน้าเว็บของ OpenJot](https://trajectonomics.com/openjot/#install)
+พอโหลดเสร็จแล้วให้เปิดไฟล์ขึ้นมาแล้วกด **Install** (ติดตั้ง) ถ้า Android บล็อกแอปจากแหล่งที่ไม่รู้จัก ให้กด **Settings** (การตั้งค่า), เปิดสวิตช์ **Allow from this source** (อนุญาตจากแหล่งที่มานี้) แล้วย้อนกลับมากด **Install** (ติดตั้ง) แต่ถ้า Play Protect ขึ้นเตือน ให้กด **More details** (รายละเอียดเพิ่มเติม) แล้วกด **Install anyway** (ติดตั้งต่อไป) ขั้นตอนทั้งหมดนี้เป็น [ชุดเดียวกับที่เขียนไว้บนหน้าเว็บของ OpenJot](https://trajectonomics.com/th/openjot/#install)
 
 ## 3. เปิดแอปแล้วให้มูอ่านสลิป
 
@@ -43,7 +43,7 @@ cover:
 
 ## การอัปเดตและการตรวจสอบไฟล์
 
-เวลาอัปเดต ให้ดาวน์โหลดไฟล์ใหม่จากหน้าเดิมแล้วติดตั้งทับของเดิมได้เลย ข้อมูลที่จดไว้จะยังอยู่ครบ เพราะทุกเวอร์ชันถูกเซ็นด้วยคีย์เดียวกัน ยกเว้น OpenJot 1.7.0 ที่เปลี่ยนชื่อแพ็กเกจ จึงติดตั้งเป็นแอปใหม่แยกจากเดิมและเริ่มต้นแบบว่างเปล่า แอปเดิมยังเก็บรายการไว้จนกว่าคุณจะถอนการติดตั้ง และส่งออกเก็บไว้ก่อนได้ที่ มูของฉัน → สำรองข้อมูลและ OCR ออฟไลน์ → ส่งออก & สำรองข้อมูล → ส่งออก JSON นอกจากนี้แต่ละ release ยังมีไฟล์ [`SHA256SUMS`](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) มาให้ด้วย และ[หน้าเว็บของ OpenJot](https://trajectonomics.com/openjot/#install) ก็มีค่า fingerprint ของคีย์ที่ใช้เซ็นแสดงไว้ อย่าติดตั้งไฟล์ APK ของ OpenJot ที่มีค่า fingerprint ไม่ตรงกัน
+เวลาอัปเดต ให้ดาวน์โหลดไฟล์ใหม่จากหน้าเดิมแล้วติดตั้งทับของเดิมได้เลย ข้อมูลที่จดไว้จะยังอยู่ครบ เพราะทุกเวอร์ชันถูกเซ็นด้วยคีย์เดียวกัน ยกเว้น OpenJot 1.7.0 ที่เปลี่ยนชื่อแพ็กเกจ จึงติดตั้งเป็นแอปใหม่แยกจากเดิมและเริ่มต้นแบบว่างเปล่า แอปเดิมยังเก็บรายการไว้จนกว่าคุณจะถอนการติดตั้ง และส่งออกเก็บไว้ก่อนได้ที่ มูของฉัน → สำรองข้อมูลและ OCR ออฟไลน์ → ส่งออก & สำรองข้อมูล → ส่งออก JSON นอกจากนี้แต่ละ release ยังมีไฟล์ [`SHA256SUMS`](https://github.com/trajectonomics/trajectonomics/releases?q=openjot-v) มาให้ด้วย และ[หน้าเว็บของ OpenJot](https://trajectonomics.com/th/openjot/#install) ก็มีค่า fingerprint ของคีย์ที่ใช้เซ็นแสดงไว้ อย่าติดตั้งไฟล์ APK ของ OpenJot ที่มีค่า fingerprint ไม่ตรงกัน
 
 ## อะไรบ้างที่ถูกส่งออกจากเครื่อง
 

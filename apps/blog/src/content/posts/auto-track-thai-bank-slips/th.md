@@ -34,20 +34,21 @@ OpenJot รู้จักแอปธนาคารและวอลเล็
 
 1. **QR code** สลิปมี QR code แอปถอดรหัส QR แบบ Slip-Verify ของธนาคารแห่งประเทศไทยและ QR ของ TrueMoney และตรวจ CRC-16 ของโค้ด ([`slip_parser.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/slip_parser.rs))
 2. **ข้อความ** ยอด วันที่ ผู้โอน และผู้รับมาจากข้อความภาษาไทยและอังกฤษบนสลิป สลิปไทยใช้ปีพุทธศักราช และตัวแยกข้อความก็อ่านได้ ([`slip_parser.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/slip_parser.rs))
-3. **หมวดหมู่** OpenJot มีกฎร้านค้าในตัว 279 ข้อใน [`categorizer.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/categorizer.rs) ดังนั้น 7-Eleven หรือการเติมเงิน BTS ได้หมวดให้เองโดยไม่ต้องช่วย เมื่อคุณแก้หมวดครั้งเดียว OpenJot จำการแก้ไขนั้นไว้ ([เนื้อหา Play listing](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/release/play-listing.md))
-4. **โอนเข้าบัญชีตัวเอง** เมื่อชื่อผู้โอนและผู้รับเป็นคนเดียวกัน สลิปนั้นจะถูกทำเครื่องหมายว่าเป็นการโอนเข้าบัญชีตัวเอง ไม่ใช่รายจ่าย ([`slip_parser.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/slip_parser.rs), `is_named_self_transfer`)
+3. **หมวดหมู่** OpenJot มีกฎร้านค้าในตัว 279 ข้อใน [`categorizer.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/categorizer.rs) ดังนั้น 7-Eleven หรือการเติมเงิน BTS ได้หมวดให้เองโดยไม่ต้องช่วย เมื่อคุณแก้หมวดครั้งเดียว OpenJot จำการแก้ไขนั้นไว้ ([`categorizer.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/categorizer.rs))
+4. **โอนเข้าบัญชีตัวเอง** เมื่อผู้โอนและผู้รับตรงกับบัญชีหรือชื่อของคุณเอง สลิปนั้นจะถูกทำเครื่องหมายว่าเป็นการโอนเข้าบัญชีตัวเอง ไม่ใช่รายจ่าย ([`slip_parser.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/slip_parser.rs), `detect_self_transfer`)
 
 ## อะไรอยู่ในมือถือ และอะไรออกไปได้บ้าง
 
 การอ่านทำบนมือถือ ตัวถอดรหัส QR การอ่านข้อความภาษาอังกฤษด้วย Google ML Kit และตัวอ่านภาษาไทยบนเครื่อง AksonOCR-Lite ทำงานบนเครื่องทั้งหมด และรูปสลิปไม่ถูกส่งออกในขั้นตอนเหล่านี้ ([นโยบายความเป็นส่วนตัว หัวข้อข้อมูลเข้ามาอยู่ในแอปได้อย่างไร](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#ข้อมูลเข้ามาอยู่ในแอปได้อย่างไร))
 
-มีสองอย่างที่ออกไปได้ และทั้งสองเป็นตัวเลือกของคุณ
+สิ่งที่อาจส่งออกจากมือถือระหว่างการอ่านสลิป และรายการอื่นที่ระบุใน[นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md) ได้แก่:
 
-- **สถิติของ ML Kit** ML Kit ส่งสถิติการใช้งานของตัวเองให้ Google เช่น รุ่นมือถือ OpenJot ปิดส่วนนี้ไม่ได้ ([นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#ตัวชี้วัดของ-google-ml-kit))
-- **การอ่านบนคลาวด์ เฉพาะเมื่อมีคีย์** ถ้าคุณใส่คีย์ API ของ AksonOCR และสลิปยังต้องการข้อความภาษาไทย รูปสลิปนั้นจะถูกส่งไป AksonOCR ถ้าไม่ได้ตั้งคีย์ แอปจะไม่เรียกบริการนี้เลย ([นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#การอัปโหลดไปยัง-aksonocr-ไม่บังคับ), [`commands.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/commands.rs))
+- **สถิติของ ML Kit (ทำงานเมื่อต่อเน็ตและปิดไม่ได้)** ML Kit ส่งสถิติการใช้งานของตัวเองให้ Google เช่น รุ่นมือถือ OpenJot ปิดส่วนนี้ไม่ได้ ([นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#ตัวชี้วัดของ-google-ml-kit))
+- **การอ่านบนคลาวด์ (ปิดไว้จนกว่าจะใส่คีย์)** ถ้าคุณใส่คีย์ API ของ AksonOCR และสลิปยังต้องการข้อความภาษาไทย รูปสลิปนั้นจะถูกส่งไป AksonOCR ถ้าไม่ได้ตั้งคีย์ แอปจะไม่เรียกบริการนี้เลย ([นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md#การอัปโหลดไปยัง-aksonocr-ไม่บังคับ), [`commands.rs`](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/src-tauri/src/commands.rs))
+- **ตัวเลือกอื่นที่คุณกดเอง** สถิติการใช้งานแบบไม่ระบุตัวตน (ปิดไว้เป็นค่าเริ่มต้น), การล็อกอินบัญชี (ไม่บังคับ), การส่งความคิดเห็นหรือแชร์สลิปที่เบลอชื่อและเลขบัญชีเมื่อคุณเลือกส่ง และการส่งออก CSV/JSON ล้วนอธิบายไว้ใน[นโยบายความเป็นส่วนตัว](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.th.md)
 
-## เมื่อสลิปจ่ายบิลบัตรเครดิต
+## สลิปจ่ายบิลบัตรเครดิต (กำลังมาหลังรุ่น v1.10.0)
 
-สลิปที่จ่ายบิลบัตรเครดิตจะถูกบันทึกเป็นการโอนเข้าบัตรนั้น เมื่อวอลเล็ตของบัตรเปิดใช้อยู่และชื่อผู้รับตรงกับผู้ออกบัตรเพียงรายเดียว ([ADR 0020 ข้อ 7](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)) จึงไม่ถูกนับเป็นรายจ่ายซ้ำ ดู[นำเข้าใบแจ้งยอดบัตรเครดิต](/th/blog/guides/import-thai-credit-card-statements/)
+ในรุ่นถัดไปหลัง v1.10.0 (`main`) สลิปที่จ่ายบิลบัตรเครดิตจะถูกบันทึกเป็นการโอนเข้าบัตรนั้น เมื่อวอลเล็ตของบัตรเปิดใช้อยู่และชื่อผู้รับตรงกับผู้ออกบัตรเพียงรายเดียว ([ADR 0020 ข้อ 7](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md)) จึงไม่ถูกนับเป็นรายจ่ายซ้ำ โดยรายการรูดซื้อแต่ละรายการจะเข้ามาจากใบแจ้งยอดของบัตรแทน ดู[นำเข้าใบแจ้งยอดบัตรเครดิต](/th/blog/guides/import-thai-credit-card-statements/)
 
 อ่านเพิ่มเติม: [ตั้งงบตามวันเงินเดือนออก](/th/blog/guides/budget-from-payday/), [ติดตามทรัพย์สินและรายจ่าย](/th/blog/guides/track-assets-and-expenses/) และ[OpenJot vs เหมียวจด](/th/blog/compare/openjot-vs-meowjot/) ดูแอปเองได้ที่ [OpenJot](/th/openjot/)
