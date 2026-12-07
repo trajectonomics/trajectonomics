@@ -627,6 +627,32 @@ pub fn create_category(
 #[tauri::command]
 pub fn delete_category(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    delete_category_in_db(&conn, &id)
+}
+
+/// Deletes a person's category, or archives a system one, after taking it off every record.
+/// The Salary category is refused: every payslip is filed under it (ADR 0022 decision 4).
+pub fn delete_category_in_db(conn: &rusqlite::Connection, id: &str) -> Result<(), String> {
+    if id == crate::legs::SALARY_CATEGORY {
+        return Err("The Salary category holds your payslips, so it can't be deleted.".to_string());
+    }
+    // A split needs its main category and every part's (ADR 0022 decision 5): nulling one would
+    // leave a split with no main category or a part on a category that is gone.
+    let in_splits: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM records r
+             WHERE EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.kind = 'category')
+               AND (r.category_id = ?1
+                    OR EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.category_id = ?1))",
+            params![id],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("count splits on the category: {e}"))?;
+    if in_splits > 0 {
+        return Err(format!(
+            "category used by a split: {in_splits} split records use this category. Change their parts first."
+        ));
+    }
     conn.execute(
         // The category is gone, so the person's choice is too: a later rule match must not train.
         "UPDATE records SET category_id = NULL, category_confirmed = 0 WHERE category_id = ?1",

@@ -368,11 +368,17 @@
     }
   }
 
+  // Why the last delete was refused: a split still uses the category (ADR 0022).
+  let deleteCatError = $state("");
+
   async function removeCategory(id: string) {
     if (deletingCatId) return;
     deletingCatId = id;
+    deleteCatError = "";
     try {
       await onDeleteCategory(id);
+    } catch (e) {
+      deleteCatError = String(e).includes("used by a split") ? t(lang, "categoryInSplit") : String(e);
     } finally {
       deletingCatId = null;
     }
@@ -1515,6 +1521,9 @@
           <h3 class="text-sm font-bold text-[var(--text-primary)]">
             {t(lang, "categories")} ({categories.length})
           </h3>
+          {#if deleteCatError}
+            <p class="text-xs text-rose-500" role="alert" data-category-delete-error>{deleteCatError}</p>
+          {/if}
           <div class="space-y-2">
             {#each sortedCategories as c (c.id)}
               <div class="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] px-3 py-1.5">
@@ -1530,15 +1539,20 @@
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onclick={() => removeCategory(c.id)}
-                  disabled={deletingCatId === c.id}
-                  aria-label="Delete {c.nameEn}"
-                  class="size-11 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
-                >
-                  <Icon name="trash" class="size-5" />
-                </button>
+                <!-- Salary holds every payslip (ADR 0022), so it has no delete. -->
+                {#if c.id === "cat_salary"}
+                  <span class="size-11 shrink-0" aria-hidden="true"></span>
+                {:else}
+                  <button
+                    type="button"
+                    onclick={() => removeCategory(c.id)}
+                    disabled={deletingCatId === c.id}
+                    aria-label="Delete {c.nameEn}"
+                    class="size-11 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
+                  >
+                    <Icon name="trash" class="size-5" />
+                  </button>
+                {/if}
               </div>
             {/each}
           </div>

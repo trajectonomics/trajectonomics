@@ -3,6 +3,7 @@
 // arithmetic the Salary form and the Home badge share.
 import type { DeductionKind, RecordItem, RecordLeg } from "./types";
 
+/** The four kinds a salary leg can have, in payslip order. */
 export const DEDUCTION_KINDS: readonly DeductionKind[] = [
   "tax-withheld",
   "social-security",
@@ -12,6 +13,7 @@ export const DEDUCTION_KINDS: readonly DeductionKind[] = [
 
 /** The net pay's segment colour; the deductions take muted colours, each paired with a word. */
 export const NET_COLOR = "#10b981";
+/** Each deduction's segment colour, always shown beside its word. */
 export const DEDUCTION_COLOR: Record<DeductionKind, string> = {
   "tax-withheld": "#b45309",
   "social-security": "#64748b",
@@ -19,6 +21,10 @@ export const DEDUCTION_COLOR: Record<DeductionKind, string> = {
   "other-deduction": "#a8a29e",
 };
 
+/** At most 20 legs (ADR 0022): tax, social security and provident fund leave 17 others. */
+export const MAX_OTHER_DEDUCTIONS = 17;
+
+/** What the Salary form edits: the gross pay and each deduction, in satang. */
 export interface SalaryForm {
   grossSatang: number;
   tax: number;
@@ -27,12 +33,14 @@ export interface SalaryForm {
   others: { label: string; satang: number }[];
 }
 
+/** One segment of the pay bar: the net pay or one deduction, as a share of the gross. */
 export interface PaySegment {
   kind: "net" | DeductionKind;
   satang: number;
   fraction: number;
 }
 
+/** An income record whose legs are all deductions (ADR 0022 decision 4). */
 export function isSalary(record: Pick<RecordItem, "kind" | "legs">): boolean {
   const legs = record.legs ?? [];
   return (
@@ -42,14 +50,17 @@ export function isSalary(record: Pick<RecordItem, "kind" | "legs">): boolean {
   );
 }
 
+/** The gross pay: the net pay (the record's amount) plus its deductions. */
 export function grossSatang(record: Pick<RecordItem, "amountSatang" | "legs">): number {
   return record.amountSatang + (record.legs ?? []).reduce((sum, leg) => sum + leg.amountSatang, 0);
 }
 
+/** A form with no gross pay and no deductions. */
 export function emptySalaryForm(): SalaryForm {
   return { grossSatang: 0, tax: 0, social: 0, provident: 0, others: [] };
 }
 
+/** The Salary form's values for a saved salary. */
 export function formFromRecord(record: RecordItem): SalaryForm {
   const legs = record.legs ?? [];
   const amountOf = (kind: DeductionKind) =>
@@ -65,6 +76,7 @@ export function formFromRecord(record: RecordItem): SalaryForm {
   };
 }
 
+/** The net pay: the gross pay minus every deduction. */
 export function netSatang(form: SalaryForm): number {
   return (
     form.grossSatang -
@@ -99,6 +111,7 @@ export function legsFromForm(form: SalaryForm): RecordLeg[] {
   return legs;
 }
 
+/** Why the form cannot be saved yet, or null when it can. */
 export function salaryError(form: SalaryForm): "noGross" | "deductionsTooBig" | null {
   if (form.grossSatang <= 0) return "noGross";
   if (netSatang(form) <= 0) return "deductionsTooBig";

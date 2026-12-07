@@ -15,6 +15,9 @@ pub const DEDUCTION_KINDS: [&str; 4] = [
     "other-deduction",
 ];
 
+/// The system category every salary is filed under (ADR 0022 decision 4).
+pub const SALARY_CATEGORY: &str = "cat_salary";
+
 const SINGLE_KINDS: [&str; 3] = ["tax-withheld", "social-security", "provident-fund"];
 const MAX_LEGS: usize = 20;
 const MAX_LABEL_CHARS: usize = 60;
@@ -224,7 +227,7 @@ fn check_salary(
     if kind != "income" {
         return Err("A salary must be an income record.".to_string());
     }
-    if category_id != Some("cat_salary") {
+    if category_id != Some(SALARY_CATEGORY) {
         return Err("A salary must be in the Salary category.".to_string());
     }
     if !counts_as_income {
@@ -365,8 +368,13 @@ pub fn legs_of(conn: &Connection, record_id: &str) -> Result<Vec<RecordLeg>, Str
     rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
 
-/// Replaces every leg of a record with `legs`, at positions 0..n.
+/// Replaces every leg of a record with `legs`, at positions 0..n. Unchanged legs are not
+/// written at all: `legs` is one synced field (ADR 0022 decision 1), and #583's triggers stamp
+/// its clock on any write to `record_legs`, so a note-only edit must not look like a legs edit.
 pub fn replace_legs(conn: &Connection, record_id: &str, legs: &[RecordLeg]) -> Result<(), String> {
+    if legs_of(conn, record_id)? == legs {
+        return Ok(());
+    }
     conn.execute(
         "DELETE FROM record_legs WHERE record_id = ?1",
         params![record_id],
@@ -1098,6 +1106,133 @@ mod tests {
                 .expect("reload")
                 .edit_split_transactions
         );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_salary_category_cannot_be_deleted_and_comes_back_with_a_salary() {
+        let (conn, path) = temp_db();
+        let saved = save_typed_record(
+            &conn,
+            &salary(None, 4_465_000, "2026-03-01", Some(standard_legs())),
+        )
+        .expect("save");
+        let refused = crate::commands::delete_category_in_db(&conn, SALARY_CATEGORY)
+            .expect_err("Salary is refused");
+        assert!(refused.contains("Salary category"), "{refused}");
+        let kept = get_record_by_id(&conn, &saved.id).unwrap().unwrap();
+        assert_eq!(kept.category_id.as_deref(), Some(SALARY_CATEGORY));
+        assert_eq!(kept.legs, standard_legs());
+
+        // A database where Salary was archived before this rule: the next salary restores it.
+        conn.execute(
+            "UPDATE categories SET archived = 1 WHERE id = ?1",
+            rusqlite::params![SALARY_CATEGORY],
+        )
+        .unwrap();
+        save_typed_record(
+            &conn,
+            &salary(None, 4_465_000, "2026-04-01", Some(standard_legs())),
+        )
+        .expect("save the next salary");
+        let archived: i64 = conn
+            .query_row(
+                "SELECT archived FROM categories WHERE id = ?1",
+                rusqlite::params![SALARY_CATEGORY],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(archived, 0);
+
+        // Any other category still deletes as before.
+        crate::commands::delete_category_in_db(&conn, "cat_wages").expect("wages archive");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn saving_unchanged_legs_writes_no_leg_row() {
+        let (conn, path) = temp_db();
+        let saved = save_typed_record(
+            &conn,
+            &salary(None, 4_465_000, "2026-03-01", Some(standard_legs())),
+        )
+        .expect("save");
+        conn.execute_batch(
+            "CREATE TEMP TABLE leg_writes (what TEXT);
+             CREATE TEMP TRIGGER leg_insert AFTER INSERT ON record_legs
+               BEGIN INSERT INTO leg_writes VALUES ('insert'); END;
+             CREATE TEMP TRIGGER leg_delete AFTER DELETE ON record_legs
+               BEGIN INSERT INTO leg_writes VALUES ('delete'); END;
+             CREATE TEMP TRIGGER leg_update AFTER UPDATE ON record_legs
+               BEGIN INSERT INTO leg_writes VALUES ('update'); END;",
+        )
+        .unwrap();
+        let writes = |conn: &Connection| -> i64 {
+            conn.query_row("SELECT COUNT(*) FROM leg_writes", [], |r| r.get(0))
+                .unwrap()
+        };
+
+        // A note-only edit sends the same legs, as the Salary form does.
+        let mut note_only = salary(
+            Some(&saved.id),
+            4_465_000,
+            "2026-03-01",
+            Some(standard_legs()),
+        );
+        note_only.note = Some("March".to_string());
+        let edited = save_typed_record(&conn, &note_only).expect("note-only edit");
+        assert_eq!(edited.note.as_deref(), Some("March"));
+        assert_eq!(edited.legs, standard_legs());
+        assert_eq!(writes(&conn), 0, "unchanged legs are not rewritten");
+
+        // A real change to the legs is written.
+        let mut fewer = standard_legs();
+        fewer.pop();
+        save_typed_record(
+            &conn,
+            &salary(Some(&saved.id), 4_715_000, "2026-03-01", Some(fewer.clone())),
+        )
+        .expect("legs edit");
+        assert!(writes(&conn) > 0, "changed legs are written");
+        assert_eq!(get_record_by_id(&conn, &saved.id).unwrap().unwrap().legs, fewer);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_category_a_split_uses_cannot_be_deleted_and_a_split_leaves_salary_archived() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "UPDATE categories SET archived = 1 WHERE id = ?1",
+            rusqlite::params![SALARY_CATEGORY],
+        )
+        .unwrap();
+        let saved = save_typed_record(
+            &conn,
+            &spending(None, 100_000, &today(), Some(vec![part("cat_necessities", 40_000)])),
+        )
+        .expect("save split");
+        let salary_archived: i64 = conn
+            .query_row(
+                "SELECT archived FROM categories WHERE id = ?1",
+                rusqlite::params![SALARY_CATEGORY],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(salary_archived, 1, "only a salary restores the Salary category");
+
+        for used in ["cat_food", "cat_necessities"] {
+            let refused = crate::commands::delete_category_in_db(&conn, used)
+                .expect_err("a category a split uses is refused");
+            assert!(refused.contains("used by a split"), "{refused}");
+        }
+        let kept = get_record_by_id(&conn, &saved.id).unwrap().unwrap();
+        assert_eq!(kept.category_id.as_deref(), Some("cat_food"));
+        assert_eq!(kept.legs, vec![part("cat_necessities", 40_000)]);
+
+        // Once the split is a plain record again, the category deletes as before.
+        save_typed_record(&conn, &spending(Some(&saved.id), 100_000, &today(), Some(vec![])))
+            .expect("unsplit");
+        crate::commands::delete_category_in_db(&conn, "cat_necessities").expect("now deletable");
         cleanup(&path);
     }
 }

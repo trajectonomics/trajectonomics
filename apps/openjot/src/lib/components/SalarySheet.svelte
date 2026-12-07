@@ -12,6 +12,7 @@
   import { nowLocalTime } from "$lib/period";
   import {
     DEDUCTION_COLOR,
+    MAX_OTHER_DEDUCTIONS,
     NET_COLOR,
     emptySalaryForm,
     formFromRecord,
@@ -72,6 +73,21 @@
   let wallets = $state<WalletsPayload | null>(null);
   let saving = $state<boolean>(false);
   let formError = $state<string | null>(null);
+  // The leave prompt (#1285), as on the record sheet: closing with unsaved changes asks first.
+  let leaveAsk = $state<boolean>(false);
+  const snapshot = () => JSON.stringify([form, localDate, localTime, accountId, pocketId, note]);
+  let startKey = $state<string>(snapshot());
+  const dirty = $derived(snapshot() !== startKey);
+
+  function requestClose() {
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    // The pad's Back claim would otherwise sit above the dialog's.
+    showNumpad = false;
+    leaveAsk = true;
+  }
 
   // A new salary opens on the gross pay with the numpad up and its value selected, so the first
   // digit replaces it. An edit opens closed, as the record sheet does.
@@ -182,6 +198,7 @@
           form = { ...prefilled, grossSatang: startPreset?.grossSatang ?? prefilled.grossSatang };
           accountId = last.accountId;
           pocketId = last.pocketId;
+          startKey = snapshot();
           if (active === "gross") activate("gross");
         })
         .catch(() => {
@@ -193,9 +210,14 @@
     };
   });
 
+  // Android's Back asks what the header's X asks; the pad's own claim hides the pad first.
   $effect(() => {
     if (showNumpad) return;
-    return registerBackClaim(() => onClose());
+    const asking = leaveAsk;
+    return registerBackClaim(() => {
+      if (asking) leaveAsk = false;
+      else requestClose();
+    });
   });
 
   const net = $derived(Math.max(0, netSatang(form)));
@@ -291,7 +313,7 @@
   >
     <button
       type="button"
-      onclick={onClose}
+      onclick={requestClose}
       class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
       aria-label={t(lang, "close")}
     >
@@ -376,7 +398,7 @@
             type="text"
             bind:value={form.others[index].label}
             maxlength="60"
-            placeholder={t(lang, "deductionNamePlaceholder")}
+            placeholder={t(lang, "otherDeduction")}
             aria-label={t(lang, "otherDeduction")}
             onfocus={() => (showNumpad = false)}
             data-salary-other-label={index}
@@ -386,6 +408,7 @@
             type="button"
             onclick={() => toggleRow(index)}
             aria-pressed={showNumpad && active === index}
+            aria-label={`${other.label.trim() || t(lang, "otherDeduction")} −${formatBaht(other.satang)}`}
             data-salary-row={`other-${index}`}
             class="shrink-0 rounded-lg px-1 font-bold tabular-nums text-[var(--text-primary)] {showNumpad && active === index && replacing ? 'bg-[var(--brand-border)]' : ''}"
             data-amount-selected={showNumpad && active === index && replacing ? "" : undefined}
@@ -403,15 +426,18 @@
           </button>
         </div>
       {/each}
-      <button
-        type="button"
-        onclick={addOther}
-        data-salary-add
-        class="flex w-full items-center gap-2 px-4 py-3.5 font-semibold text-[var(--brand-text)]"
-      >
-        <Icon name="plus" class="size-4" />
-        {t(lang, "addDeduction")}
-      </button>
+      <!-- A salary keeps at most 20 legs (ADR 0022 decision 4): tax, social security, provident fund and 17 others. -->
+      {#if form.others.length < MAX_OTHER_DEDUCTIONS}
+        <button
+          type="button"
+          onclick={addOther}
+          data-salary-add
+          class="flex w-full items-center gap-2 px-4 py-3.5 font-semibold text-[var(--brand-text)]"
+        >
+          <Icon name="plus" class="size-4" />
+          {t(lang, "addDeduction")}
+        </button>
+      {/if}
     </section>
 
     <WalletPicker
@@ -480,5 +506,43 @@
       }}
       onDone={() => (showNumpad = false)}
     />
+  {/if}
+
+  {#if leaveAsk}
+    <!-- The leave prompt (#1285): above the sheet, over the whole screen. -->
+    <div class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-6" data-leave-backdrop>
+      <div
+        class="w-full max-w-sm rounded-2xl bg-[var(--bg-card)] p-5 shadow-2xl"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="salary-leave-title"
+        data-leave-dialog
+      >
+        <h2 id="salary-leave-title" class="text-base font-bold text-[var(--text-primary)]">
+          {t(lang, initial ? "leaveTitleEdit" : "leaveTitleNew")}
+        </h2>
+        <div class="mt-4 flex flex-col gap-2">
+          <button
+            type="button"
+            data-leave-keep
+            onclick={() => (leaveAsk = false)}
+            class="w-full rounded-full bg-[var(--brand)] px-4 py-3 text-sm font-bold text-[var(--brand-contrast)] active:bg-[var(--brand-deep)]"
+          >
+            {t(lang, "keepEditing")}
+          </button>
+          <button
+            type="button"
+            data-leave-discard
+            onclick={() => {
+              leaveAsk = false;
+              onClose();
+            }}
+            class="w-full rounded-full px-4 py-3 text-sm font-bold text-rose-500 active:bg-rose-500/10"
+          >
+            {t(lang, "discard")}
+          </button>
+        </div>
+      </div>
+    </div>
   {/if}
 </div>
