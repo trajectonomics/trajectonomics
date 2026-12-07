@@ -445,7 +445,7 @@ After PR B.
 - Docs: J3's note on the WebView kill in `journeys.md` (bottleneck 1) changes to say that the
   session reopens on its own.
 
-## Owner questions (defaults in force; nothing blocks on them)
+## Choices the lead made (2026-12-07; the owner may override)
 
 1. **Is the Cash wallet, or a slot with no balance yet, part of the monthly session?** Default:
    yes, both, in their place in the list. Skip is one tap, and a slot with no balance is what
