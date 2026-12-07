@@ -34,4 +34,9 @@ export const pullLogCases: Array<[string, Inputs, string]> = [
 		{ changes: [pulled(1, { cause: "nope" })], cursor: 1, more: false },
 		'A cause is a number or restore, so "nope" is bad-cause at cause.',
 	],
+	[
+		"pull response: a null cause",
+		{ changes: [pulled(1, { cause: null })], cursor: 1, more: false },
+		"A cause is absent, a u32 or restore. null is none of those: bad-cause at cause.",
+	],
 ]

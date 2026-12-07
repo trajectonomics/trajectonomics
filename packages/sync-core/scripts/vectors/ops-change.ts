@@ -5,7 +5,6 @@ type Change = Parameters<typeof changeMessage>[0]
 
 /** A change's signed fields, with its cause when the inputs name one. */
 function changeInputs(inputs: Inputs): Change {
-	const cause = causeIn(inputs)
 	return {
 		spaceId: bytesOf(inputs, "spaceId"),
 		author: str(inputs, "author"),
@@ -13,7 +12,7 @@ function changeInputs(inputs: Inputs): Change {
 		logHead: bytesOf(inputs, "logHead"),
 		blindId: bytesOf(inputs, "blindId"),
 		ciphertext: bytesOf(inputs, "ciphertext"),
-		...(cause === undefined ? {} : { cause }),
+		cause: causeIn(inputs),
 	}
 }
 

@@ -41,7 +41,15 @@ describe("change signatures", () => {
 	const logHead = rnd(12)(32)
 	const blind = blindId(indexKey, "account", "a1")
 	const { ciphertext } = encrypted()
-	const base = { spaceId, author: "acct", epoch, logHead, blindId: blind, ciphertext }
+	const base = {
+		spaceId,
+		author: "acct",
+		epoch,
+		logHead,
+		blindId: blind,
+		ciphertext,
+		cause: undefined,
+	}
 
 	test("the signed bytes are change label ‖ space ‖ u16 author ‖ epoch ‖ log head ‖ blind id ‖ SHA-256(ciphertext) ‖ cause", () => {
 		const message = changeMessage(base)

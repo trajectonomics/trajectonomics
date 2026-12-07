@@ -41,6 +41,26 @@
       "note": "A log entry number signs as the tag 0x01 then u32be(5)."
     },
     {
+      "name": "change signature with cause 0",
+      "op": "change-sign",
+      "inputs": {
+        "authorSeed": "87d7b97d48044f2c1c37159b8ef96759a3a1926b54fd6a90e96c24dfbeaf1910",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "author": "acc-ana",
+        "epoch": 2,
+        "logHead": "5e0a5942791e32d65029a261c95242ac95c5f6803d48a0eb0f38323c4d77283a",
+        "blindId": "28cc3bcfb09cb015ac79a7a92a1cde52",
+        "ciphertext": "181e929578040d9f9e473f5847b073a47ccd4d7c729a9ab029c89a673e7c1286c796d032d5121538ba",
+        "cause": 0
+      },
+      "outputs": {
+        "changeMessageHex": "7472616a6563746f6e6f6d6963732073796e63207631206368616e6765d217bfb964594d4ba7ec4c4332e6e8ee00076163632d616e61000000025e0a5942791e32d65029a261c95242ac95c5f6803d48a0eb0f38323c4d77283a28cc3bcfb09cb015ac79a7a92a1cde529fdde711f354bd860ee4484762751b59c0187766e10b957ea9529e8f168ac5730100000000",
+        "publicKeyHex": "62b2bd895c749d680048734dbf49beb3725766eed3ad933d6926d6cf6c1c775e",
+        "signatureHex": "38cbbb4968148e3a689e9e545f473d81583e67924326ad2be0567517349bb79103c888181b304430e437d5083531dd46a94ee149f8952b469cc6a28ca92c9700"
+      },
+      "note": "Log entry 0 signs as 0x01 then four zero bytes, unlike no cause (0x00)."
+    },
+    {
       "name": "change signature with cause restore",
       "op": "change-sign",
       "inputs": {

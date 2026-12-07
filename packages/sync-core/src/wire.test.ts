@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { buildLog, genesis } from "../scripts/vectors/log-builder"
-import { toBase64url, validateLogAppend, validatePull, validatePush, WIRE_LIMITS } from "./index"
+import {
+	toBase64url,
+	validateLogAppend,
+	validatePull,
+	validatePullResponse,
+	validatePush,
+	WIRE_LIMITS,
+} from "./index"
 
 const blind = toBase64url(Uint8Array.from({ length: 16 }, (_, i) => i))
 const signature = toBase64url(Uint8Array.from({ length: 64 }, (_, i) => i))
@@ -64,4 +71,22 @@ describe("wire validators refuse what is not a message, and never throw", () => 
 			field: "envelope",
 		})
 	})
+})
+
+describe("a parsed change keeps its log head and its cause, so a device can check its signature", () => {
+	const headBytes = Uint8Array.from({ length: 32 }, (_, i) => i)
+
+	for (const cause of [5, "restore"] as const) {
+		test(`a push keeps cause ${cause}`, () => {
+			const result = validatePush({ changes: [{ ...change, cause }] })
+			expect(result.ok && result.value.changes[0]).toMatchObject({ cause, log_head: headBytes })
+		})
+
+		test(`a pulled change keeps cause ${cause}`, () => {
+			const { base_seq: _, ...sent } = change
+			const pulled = { ...sent, seq: 1, author: "acc-ana", cause }
+			const result = validatePullResponse({ changes: [pulled], cursor: 1, more: false })
+			expect(result.ok && result.value.changes[0]).toMatchObject({ cause, log_head: headBytes })
+		})
+	}
 })

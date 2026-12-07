@@ -15,7 +15,7 @@ const FIELDS: Inputs = {
 const withCause = (cause: number | "restore" | undefined): Inputs =>
 	cause === undefined ? {} : { cause }
 
-const signing = (cause?: number | "restore"): Inputs => ({
+const signing = (cause?: number | "restore" | undefined): Inputs => ({
 	authorSeed: FIX.authorSeed,
 	...FIELDS,
 	...withCause(cause),
@@ -33,31 +33,20 @@ export async function changeFile(): Promise<VectorFile> {
 	const plain = await runCase("change-sign", signing())
 	const five = await runCase("change-sign", signing(5))
 	const restore = await runCase("change-sign", signing("restore"))
+	const signings: Array<[string, number | "restore" | undefined, string]> = [
+		["no cause", undefined, "The signed bytes end in the tag 0x00, which is no cause."],
+		["cause 5", 5, "A log entry number signs as the tag 0x01 then u32be(5)."],
+		["cause 0", 0, "Log entry 0 signs as 0x01 then four zero bytes, unlike no cause (0x00)."],
+		["cause restore", "restore", "restore signs as the tag 0x02."],
+		["a cause past u32", 4294967296, "2^32 is not a u32, so no signature is made: invalid-input."],
+	]
 	const cases = await casesOf([
-		[
-			"change signature with no cause",
+		...signings.map(([name, cause, note]): [string, string, Inputs, string] => [
+			`change signature with ${name}`,
 			"change-sign",
-			signing(),
-			"The signed bytes end in the tag 0x00, which is no cause.",
-		],
-		[
-			"change signature with cause 5",
-			"change-sign",
-			signing(5),
-			"A log entry number signs as the tag 0x01 then u32be(5).",
-		],
-		[
-			"change signature with cause restore",
-			"change-sign",
-			signing("restore"),
-			"restore signs as the tag 0x02.",
-		],
-		[
-			"change signature with a cause past u32",
-			"change-sign",
-			signing(4294967296),
-			"2^32 is not a u32, so no signature is made: invalid-input.",
-		],
+			signing(cause),
+			note,
+		]),
 		[
 			"change signed with cause 5 verifies with cause 5",
 			"change-verify",

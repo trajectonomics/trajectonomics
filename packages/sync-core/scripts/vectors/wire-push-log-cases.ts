@@ -6,6 +6,11 @@ import { change, LOG_HEAD, nonCanonical, without } from "./wire-push-helpers"
 /** Push cases for a change's log head (32 bytes, required) and its cause (a u32 or restore). */
 export const pushLogCases: Array<[string, Inputs, string]> = [
 	[
+		"push: a null cause",
+		{ changes: [change({ cause: null })] },
+		"A cause is absent, a u32 or restore. null is none of those: bad-cause at cause.",
+	],
+	[
 		"push: a cause of 2^32",
 		{ changes: [change({ cause: 4294967296 })] },
 		"A log entry number is a u32, so 2^32 is bad-cause at cause.",
