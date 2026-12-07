@@ -8,7 +8,7 @@
   import WalletBadge from "./WalletBadge.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
-  import { formatBaht, formatShortDate } from "$lib/format";
+  import { formatBaht, formatCardBaht, formatShortDate } from "$lib/format";
   import { formatUnits, gainPercent } from "$lib/holdings";
   import { pocketLook } from "$lib/pocketLook";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -92,7 +92,7 @@
 
   function balanceText(satang: number | null): string {
     if (satang === null) return t(lang, isCard ? "setAmountOwed" : "setBalance");
-    return formatBaht(satang, true);
+    return isCard ? formatCardBaht(satang) : formatBaht(satang, true);
   }
 
   function messageFor(error: unknown): string {
@@ -215,14 +215,21 @@
         <Icon name="wallet" class="size-4 shrink-0 text-[var(--brand)]" />
         <span class="min-w-0">
           <span class="block truncate text-sm font-semibold text-[var(--text-primary)]">
-            {wallet.account.kind === "invest" ? t(lang, "walletCash") : isCard ? t(lang, "amountOwed") : t(lang, "main")}
+            {wallet.account.kind === "invest" ? t(lang, "walletCash") : t(lang, "main")}
           </span>
           {@render accountDigits(wallet.accountLast4s)}
         </span>
       </span>
       <span class="flex items-center gap-2">
-        <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-          {balanceText(wallet.main.balanceSatang)}
+        <span class="flex flex-col items-end">
+          <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+            {balanceText(wallet.main.balanceSatang)}
+          </span>
+          {#if isCard && wallet.main.balanceSatang !== null && wallet.main.balanceSatang !== 0}
+            <span class="text-[11px] font-semibold text-[var(--text-muted)]">
+              {t(lang, wallet.main.balanceSatang < 0 ? "owed" : "inCredit")}
+            </span>
+          {/if}
         </span>
         <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
       </span>

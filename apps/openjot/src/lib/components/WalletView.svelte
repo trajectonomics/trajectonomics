@@ -10,7 +10,7 @@
   import ReconcileSheet from "./ReconcileSheet.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
-  import { formatBaht } from "$lib/format";
+  import { formatBaht, formatCardBaht } from "$lib/format";
   import { INVEST_APPS } from "$lib/investApps";
   import { pocketLook } from "$lib/pocketLook";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -444,7 +444,7 @@
         {/if}
         {#if payload && payload.owedSatang !== 0}
           <div data-owed-on-cards class="mt-1 text-[11px] font-semibold text-white/90">
-            {t(lang, "owedOnCards")} {formatBaht(-payload.owedSatang, true)}
+            {t(lang, "owedOnCards")} {formatCardBaht(-payload.owedSatang)}
           </div>
         {/if}
         {#if unsetCount > 0}
@@ -543,7 +543,7 @@
                   </span>
                 {:else}
                   <span class="block text-sm font-extrabold text-[var(--text-primary)]">
-                    {formatBaht(wallet.balanceSatang, true)}
+                    {wallet.account.kind === "card" ? formatCardBaht(wallet.balanceSatang) : formatBaht(wallet.balanceSatang, true)}
                   </span>
                   {#if wallet.account.kind === "card" && wallet.balanceSatang !== 0}
                     <span class="block text-[11px] font-semibold text-[var(--text-muted)]">
@@ -777,7 +777,7 @@
                 class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
               >
                 <WalletBadge {account} size="sm" />
-                <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                <span class="line-clamp-3 text-center text-[11px] leading-tight text-[var(--text-primary)]">
                   {account.nameEn}
                 </span>
               </button>
