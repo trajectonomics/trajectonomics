@@ -140,6 +140,12 @@ pub struct ReconcileBalanceInput {
     /// Debts the difference pays back, when it is money coming in (ADR 0013).
     #[serde(default)]
     pub paybacks: Vec<ReconcilePayback>,
+    /// The computed balance the person was shown (ADR 0021). `None` skips the check.
+    #[serde(default)]
+    pub expected_satang: Option<i64>,
+    /// The transfer's counterpart slot was already confirmed in this session (ADR 0021).
+    #[serde(default)]
+    pub counterpart_already_checked: bool,
 }
 
 /// One debt a balance check settles: at most its outstanding amount.
@@ -272,6 +278,16 @@ fn stamp_instant(stamp: &str) -> i64 {
     DateTime::parse_from_rfc3339(stamp)
         .map(|dt| dt.timestamp_micros())
         .unwrap_or(i64::MIN)
+}
+
+/// `set_at` moved to one millisecond after `stamp` when it does not come after it already.
+fn set_after(set_at: DateTime<Local>, stamp: Option<&str>) -> DateTime<Local> {
+    match stamp.and_then(|s| DateTime::parse_from_rfc3339(s).ok()) {
+        Some(parsed) if set_at.to_utc() <= parsed.to_utc() => {
+            parsed.with_timezone(&Local) + Duration::milliseconds(1)
+        }
+        _ => set_at,
+    }
 }
 
 /// The anchor with the latest instant for one slot, or `None` when it was never checked.
@@ -1551,6 +1567,12 @@ pub fn reconcile_balance(
         }
         None => None,
     };
+    if let Some(expected) = input.expected_satang
+        && computed != Some(expected)
+    {
+        // The slot moved since the person was shown it (ADR 0021): nothing is written.
+        return Err("balance_changed".to_string());
+    }
 
     let mut record_created_at: Option<String> = None;
     match computed {
@@ -1675,6 +1697,21 @@ pub fn reconcile_balance(
                     ensure_pocket_belongs(&tx, pocket, counterpart_account)?;
                 }
 
+                // A counterpart the session already confirmed keeps the balance it had before
+                // this transfer (ADR 0021), read before the transfer record is written.
+                let counterpart_hold = match (counterpart_account, kind, input.counterpart_already_checked) {
+                    (Some(other), "transfer", true) => match latest_anchor(&tx, other, counterpart_pocket)? {
+                        Some(anchor) => {
+                            let movements = movements_for_account(&tx, other)?;
+                            let today = Local::now().format("%Y-%m-%d").to_string();
+                            let held = balance_forward(&anchor, &movements, other, counterpart_pocket, &today);
+                            Some((anchor, held))
+                        }
+                        None => None,
+                    },
+                    _ => None,
+                };
+
                 let now = Local::now();
                 let note = resolution
                     .note
@@ -1744,6 +1781,25 @@ pub fn reconcile_balance(
                         payback: None,
                     },
                 )?;
+                if let Some((anchor, held)) = counterpart_hold {
+                    let set_at = set_after(
+                        set_after(Local::now(), Some(record.created_at.as_str())),
+                        Some(anchor.set_at.as_str()),
+                    );
+                    tx.execute(
+                        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                        params![
+                            Uuid::new_v4().to_string(),
+                            anchor.account_id,
+                            anchor.pocket_id,
+                            held,
+                            input.local_date,
+                            set_at.to_rfc3339()
+                        ],
+                    )
+                    .map_err(|e| format!("insert counterpart anchor: {e}"))?;
+                }
                 record_created_at = Some(match record_created_at.take() {
                     Some(previous) if previous > record.created_at => previous,
                     _ => record.created_at,
@@ -1755,19 +1811,10 @@ pub fn reconcile_balance(
     // The anchor must win over the adjustment record, or that record would be counted
     // again on top of the balance the person just confirmed. It must also win over every
     // earlier anchor of the slot, so the latest set_at is this one.
-    let mut set_at = Local::now();
-    if let Some(created) = record_created_at
-        .as_deref()
-        .and_then(|stamp| DateTime::parse_from_rfc3339(stamp).ok())
-        && set_at.to_utc() <= created.to_utc() {
-            set_at = created.with_timezone(&Local) + Duration::milliseconds(1);
-        }
-    if let Some(previous) = previous
-        .as_ref()
-        .and_then(|anchor| DateTime::parse_from_rfc3339(&anchor.set_at).ok())
-        && set_at.to_utc() <= previous.to_utc() {
-            set_at = previous.with_timezone(&Local) + Duration::milliseconds(1);
-        }
+    let set_at = set_after(
+        set_after(Local::now(), record_created_at.as_deref()),
+        previous.as_ref().map(|anchor| anchor.set_at.as_str()),
+    );
 
     tx.execute(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
@@ -1853,6 +1900,8 @@ mod tests {
             local_date: today(),
             resolution: None,
             paybacks: Vec::new(),
+            expected_satang: None,
+            counterpart_already_checked: false,
         }
     }
 
@@ -3783,6 +3832,195 @@ mod tests {
         assert_eq!(
             reconcile_balance(&conn, &input).unwrap_err(),
             "unknown_account"
+        );
+        cleanup(&path);
+    }
+
+    fn count_rows(conn: &Connection, sql: &str) -> i64 {
+        conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    fn transfer_to(counterpart: &str) -> BalanceResolution {
+        BalanceResolution {
+            kind: "transfer".to_string(),
+            category_id: None,
+            counts_as_income: true,
+            counterpart_account_id: Some(counterpart.to_string()),
+            counterpart_pocket_id: None,
+            note: None,
+        }
+    }
+
+    /// kbank checked at 1,000 long ago, then a 200 spending today: it computes 800.
+    fn kbank_spent_200_since_its_check(conn: &Connection) {
+        insert_anchor(conn, "kbank", None, 100_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_record(
+            conn,
+            "spending",
+            20_000,
+            &today(),
+            Some("kbank"),
+            Some("cat_other_spend"),
+            None,
+            None,
+            None,
+        );
+    }
+
+    #[test]
+    fn reconcile_with_the_expected_balance_saves_as_before() {
+        let (conn, path) = temp_db();
+        kbank_spent_200_since_its_check(&conn);
+
+        let mut input = reconcile_input("kbank", None, 70_000);
+        input.resolution = Some(spending_resolution(10_000));
+        input.expected_satang = Some(80_000);
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(70_000)
+        );
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors"), 2);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_refuses_when_a_record_moved_the_balance_since_it_was_shown() {
+        let (conn, path) = temp_db();
+        kbank_spent_200_since_its_check(&conn);
+        let anchors = count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors");
+        let records = count_rows(&conn, "SELECT COUNT(*) FROM records");
+
+        // The person was shown 1,000, but the slot now computes 800.
+        let mut input = reconcile_input("kbank", None, 100_000);
+        input.resolution = Some(income_resolution(20_000, true));
+        input.expected_satang = Some(100_000);
+        assert_eq!(
+            reconcile_balance(&conn, &input).unwrap_err(),
+            "balance_changed"
+        );
+
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors"),
+            anchors
+        );
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM records"), records);
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(80_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_refuses_an_expected_balance_on_a_slot_with_no_anchor() {
+        let (conn, path) = temp_db();
+        let mut input = reconcile_input("truemoney", None, 0);
+        input.expected_satang = Some(0);
+        assert_eq!(
+            reconcile_balance(&conn, &input).unwrap_err(),
+            "balance_changed"
+        );
+
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors"), 0);
+        assert_eq!(
+            slot_balance(&conn, "truemoney", None).unwrap().balance_satang,
+            None
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_without_an_expected_balance_keeps_the_old_behaviour() {
+        let (conn, path) = temp_db();
+        kbank_spent_200_since_its_check(&conn);
+
+        let mut input = reconcile_input("kbank", None, 100_000);
+        input.resolution = Some(income_resolution(20_000, true));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(100_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_into_an_already_checked_wallet_reanchors_it_at_its_balance_before_the_transfer() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 10_000)).unwrap();
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("scb", None, 15_000);
+        input.resolution = Some(transfer_to("kbank"));
+        input.counterpart_already_checked = true;
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(10_000)
+        );
+        assert_eq!(
+            slot_balance(&conn, "scb", None).unwrap().balance_satang,
+            Some(15_000)
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'transfer'"),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn without_the_flag_a_transfer_moves_its_counterpart_as_before() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 10_000)).unwrap();
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("scb", None, 15_000);
+        input.resolution = Some(transfer_to("kbank"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(15_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_flag_is_ignored_for_a_counterpart_with_no_anchor_and_for_spending() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 10_000)).unwrap();
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+
+        // truemoney has never been checked: a transfer into it writes no anchor for it.
+        let mut input = reconcile_input("scb", None, 15_000);
+        input.resolution = Some(transfer_to("truemoney"));
+        input.counterpart_already_checked = true;
+        reconcile_balance(&conn, &input).unwrap();
+        assert_eq!(
+            slot_balance(&conn, "truemoney", None).unwrap().balance_satang,
+            None
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'truemoney'"),
+            0
+        );
+
+        // A spending explanation never re-anchors kbank, even with kbank named as the counterpart.
+        let mut input = reconcile_input("scb", None, 14_000);
+        input.resolution = Some(BalanceResolution {
+            counterpart_account_id: Some("kbank".to_string()),
+            ..spending_resolution(1_000)
+        });
+        input.counterpart_already_checked = true;
+        reconcile_balance(&conn, &input).unwrap();
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'kbank'"),
+            1
         );
         cleanup(&path);
     }
