@@ -51,4 +51,4 @@ cover:
 
 ถ้าเจอขั้นตอนไหนที่ไม่ตรงกับมือถือของคุณ [เปิด issue แจ้งเราได้เลย](https://github.com/trajectonomics/moojot/issues/new/choose) แล้วเราจะแก้คู่มือให้
 
-ใช้เหมียวจดอยู่? อ่าน[บทความเทียบ OpenJot vs เหมียวจด](/blog/th/compare/openjot-vs-meowjot/) หรือดูหน้า[ทางเลือกแทนเหมียวจด](https://trajectonomics.com/openjot/meowjot-alternative/)
+ใช้เหมียวจดอยู่? อ่าน[บทความเทียบ OpenJot vs เหมียวจด](/th/blog/compare/openjot-vs-meowjot/) หรือดูหน้า[ทางเลือกแทนเหมียวจด](https://trajectonomics.com/openjot/meowjot-alternative/)

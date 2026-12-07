@@ -61,12 +61,12 @@ describe("the WebSite the front page states", () => {
 		const node = website({
 			description: "Comparisons, guides and news about traj.",
 			inLanguage: "th",
-			url: "https://trajectonomics.com/blog/th/",
+			url: "https://trajectonomics.com/th/blog/",
 		})
 		expect(node["@type"]).toBe("WebSite")
 		expect(node.name).toBe("Trajectonomics")
 		expect(node.inLanguage).toBe("th")
-		expect(node.url).toBe("https://trajectonomics.com/blog/th/")
+		expect(node.url).toBe("https://trajectonomics.com/th/blog/")
 		expect(node.publisher).toEqual({
 			"@type": "Organization" as const,
 			name: "Trajectonomics",

@@ -5,7 +5,7 @@ import {
 	languageFromCookie,
 	languageQueryOf,
 } from "@trajectonomics/language"
-import { ROOT_LANGUAGE, treePath } from "./languages"
+import { buildPathOf, PREFIXED_LANGUAGES, ROOT_LANGUAGE, treePath } from "./languages"
 import { BLOG_BASE, BLOG_PATH } from "./site"
 
 /** What the front page's answer depends on: the stored choice, the browser and the country. */
@@ -73,8 +73,27 @@ function frontPageResponse(request: Request, url: URL): Response | undefined {
 export function languageChoiceResponse(request: Request): Response | undefined {
 	if (request.method !== "GET" && request.method !== "HEAD") return undefined
 	const url = new URL(request.url)
-	if (url.pathname !== BLOG_BASE && !url.pathname.startsWith(`${BLOG_BASE}/`)) return undefined
+	if (buildPathOf(url.pathname) === undefined) return undefined
 	const query = languageQueryOf(url.search)
 	if (query.present) return choiceResponse(url, query, url.hostname)
 	return frontPageResponse(request, url)
+}
+
+/**
+ * The permanent redirect of a prefixed tree's front page written without its trailing slash, such as
+ * `/th/blog`, to `/th/blog/`, keeping the query string. `undefined` for any other request.
+ */
+export function treeFrontSlashResponse(request: Request): Response | undefined {
+	if (request.method !== "GET" && request.method !== "HEAD") return undefined
+	const url = new URL(request.url)
+	for (const language of PREFIXED_LANGUAGES) {
+		const front = treePath(language, BLOG_PATH)
+		if (url.pathname === front.slice(0, -1)) {
+			return new Response(null, {
+				status: 301,
+				headers: { Location: `${front}${url.search}` },
+			})
+		}
+	}
+	return undefined
 }

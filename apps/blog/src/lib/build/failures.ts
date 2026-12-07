@@ -10,6 +10,7 @@ export type FailureCode =
 	| "shell-home-link-missing"
 	| "shell-blog-link-missing"
 	| "shell-footer-missing"
+	| "retired-tree-address"
 	| "llms-txt-missing"
 	| "post-structured-data-missing"
 	| "redirects-missing"

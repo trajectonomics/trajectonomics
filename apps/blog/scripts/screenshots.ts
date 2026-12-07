@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { chromium, type Page } from "playwright-core"
+import { buildPathOf, treePath } from "../src/lib/languages"
 import { BLOG_BASE } from "../src/lib/site"
 
 /** The built assets root the Worker serves. */
@@ -14,8 +15,8 @@ const PAGES = Object.freeze([
 	{ name: "front", path: `${BLOG_BASE}/` },
 	{ name: "front-filtered", path: `${BLOG_BASE}/?type=compare` },
 	{ name: "post", path: `${BLOG_BASE}/essays/one-answer-every-time/` },
-	{ name: "front-th", path: `${BLOG_BASE}/th/` },
-	{ name: "post-th", path: `${BLOG_BASE}/th/essays/one-answer-every-time/` },
+	{ name: "front-th", path: treePath("th", "/") },
+	{ name: "post-th", path: treePath("th", "/essays/one-answer-every-time/") },
 	{ name: "post-fallback", path: `${BLOG_BASE}/essays/software-factory/` },
 	{ name: "not-found", path: `${BLOG_BASE}/missing/` },
 ])
@@ -36,10 +37,10 @@ const SCHEME = "dark"
  */
 async function answer(request: Request): Promise<Response> {
 	const requested = new URL(request.url).pathname
-	if (requested.startsWith(`${BLOG_BASE}/`)) {
-		const pathname = requested.slice(BLOG_BASE.length)
+	const path = buildPathOf(requested)
+	if (path !== undefined) {
 		const file = Bun.file(
-			join(BUILD_ROOT, pathname.endsWith("/") ? `${pathname}index.html` : pathname),
+			join(BUILD_ROOT, path === "" || path.endsWith("/") ? `${path}index.html` : path),
 		)
 		if (await file.exists()) return new Response(file)
 	}

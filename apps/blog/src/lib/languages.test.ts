@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import {
+	buildPathOf,
 	chooseTranslation,
 	inBlogOrder,
 	isLanguage,
 	PREFIXED_LANGUAGES,
 	perLanguage,
 	ROOT_LANGUAGE,
+	siteHomeOf,
 	treeOf,
 	treePath,
 } from "./languages"
@@ -18,12 +20,32 @@ describe("the Language Trees", () => {
 
 	test("a page's address in a tree", () => {
 		expect(treePath("en", "/guides/a/")).toBe("/blog/guides/a/")
-		expect(treePath("th", "/guides/a/")).toBe("/blog/th/guides/a/")
-		expect(treePath("th", "/")).toBe("/blog/th/")
+		expect(treePath("th", "/guides/a/")).toBe("/th/blog/guides/a/")
+		expect(treePath("th", "/")).toBe("/th/blog/")
 	})
 
 	test("refuses a relative path", () => {
 		expect(() => treePath("th", "guides/a/")).toThrow()
+	})
+
+	test("maps a public path under the blog to its build path, for both trees", () => {
+		expect(buildPathOf("/blog/")).toBe("")
+		expect(buildPathOf("/blog/guides/a/")).toBe("guides/a/")
+		expect(buildPathOf("/blog/_astro/app.css")).toBe("_astro/app.css")
+		expect(buildPathOf("/th/blog/")).toBe("th/")
+		expect(buildPathOf("/th/blog/guides/a/")).toBe("th/guides/a/")
+		expect(buildPathOf("/th/blog")).toBe("th/")
+	})
+
+	test("maps nothing outside the blog, and the retired /blog/th/ address to its build path", () => {
+		expect(buildPathOf("/docs/")).toBeUndefined()
+		expect(buildPathOf("/thai-tax/")).toBeUndefined()
+		expect(buildPathOf("/blog/th/guides/a/")).toBe("th/guides/a/")
+	})
+
+	test("links each tree's pages to its own Site Home", () => {
+		expect(siteHomeOf("en")).toBe("/")
+		expect(siteHomeOf("th")).toBe("/th/")
 	})
 
 	test("reads a built file's or a path's tree from its first segment", () => {
@@ -42,7 +64,7 @@ describe("the Language Trees", () => {
 	test("gives one value per Language", () => {
 		expect(perLanguage((language) => treePath(language, "/"))).toEqual({
 			en: "/blog/",
-			th: "/blog/th/",
+			th: "/th/blog/",
 		})
 	})
 

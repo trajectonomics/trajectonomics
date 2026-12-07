@@ -9,7 +9,7 @@ describe("the sitemap", () => {
 			lastModified: new Date("2026-11-30"),
 			alternates: [
 				{ hreflang: "en", path: "/blog/guides/a/" },
-				{ hreflang: "th", path: "/blog/th/guides/a/" },
+				{ hreflang: "th", path: "/th/blog/guides/a/" },
 			],
 		},
 	])
@@ -28,7 +28,7 @@ describe("the sitemap", () => {
 
 	test("names each address's alternates, absolute on the Site's origin", () => {
 		expect(xml).toContain(
-			'<xhtml:link rel="alternate" hreflang="th" href="https://trajectonomics.com/blog/th/guides/a/" />',
+			'<xhtml:link rel="alternate" hreflang="th" href="https://trajectonomics.com/th/blog/guides/a/" />',
 		)
 	})
 

@@ -50,7 +50,7 @@ and redirects to the same page with every other parameter kept byte for byte.
 ## Language Tree
 
 Every page of the blog in one Interface Language: English at the blog's base (`/blog/`), every
-other Language under its own prefix, such as `/blog/th/`. Every Post has a page in every tree.
+other Language under its own top-level prefix, such as `/th/blog/`. Every Post has a page in every tree.
 
 ## Dictionary
 
