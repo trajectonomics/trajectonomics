@@ -393,7 +393,20 @@ function pageFixture(config) {
     [12, "10:00", "income", 1000, null, "cash", "Ben", {}],
     [15, "18:00", "spending", 400, null, "cash", "Ben", { note: "Paid back" }],
   ];
-  const rows = config.data === "debts" ? [...baseRows, ...debtRows] : baseRows;
+  // The salary data set appends one payslip (ADR 0022): net 44,650.00 is 50,000.00 gross less
+  // tax 2,100, social security 750 and provident fund 2,500, in KBank on 1 March.
+  const salaryRows = [
+    [1, "09:00", "income", 44650, "cat_salary", "kbank", null, {
+      legs: [
+        { kind: "tax-withheld", categoryId: null, label: null, amountSatang: 210000 },
+        { kind: "social-security", categoryId: null, label: null, amountSatang: 75000 },
+        { kind: "provident-fund", categoryId: null, label: null, amountSatang: 250000 },
+      ],
+    }],
+  ];
+  const rows = config.data === "debts" ? [...baseRows, ...debtRows]
+    : config.data === "salary" ? [...baseRows, ...salaryRows]
+    : baseRows;
   const records = rows.map(([day, time, kind, baht, categoryId, accountId, payeeRaw, extra], index) => {
     const localDate = "2026-03-" + pad(day);
     return {
@@ -405,7 +418,7 @@ function pageFixture(config) {
     };
   });
   // The engine sends records newest first; the appended rows slot in without changing an id.
-  if (config.data === "debts") {
+  if (config.data === "debts" || config.data === "salary") {
     records.sort((a, b) =>
       (b.localDate + "T" + (b.localTime ?? "")).localeCompare(a.localDate + "T" + (a.localTime ?? ""))
     );
@@ -1007,6 +1020,7 @@ function pageFixture(config) {
     set_record_category: () => null,
     search_records: searchRecords,
     get_record: ({ id }) => records.find((r) => r.id === id) ?? null,
+    get_last_salary: () => records.find((r) => r.kind === "income" && (r.legs?.length ?? 0) > 0) ?? null,
     "plugin:app|version": () => config.appVersion,
     // Feedback to the intake Worker (#1195): a synthetic receipt; the scene never posts.
     send_feedback: () => ({ id: "feedback-fixture-receipt", expiresOn: "2026-09-14" }),

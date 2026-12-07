@@ -1011,6 +1011,7 @@ fn write_debt_payment_record(
             counts_as_income: false,
             debts: None,
             payback: None,
+            legs: None,
         },
     )?;
     write_payments(conn, &record.id, payments)?;
@@ -1795,6 +1796,7 @@ mod tests {
                     .collect()
             }),
             payback: None,
+            legs: None,
         }
     }
 

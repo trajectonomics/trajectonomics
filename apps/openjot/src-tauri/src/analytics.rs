@@ -245,6 +245,7 @@ pub fn query_records_in_range(
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
+                legs: Vec::new(),
             })
         })
         .map_err(|e| e.to_string())?;
@@ -267,6 +268,7 @@ pub fn query_records_in_range(
         out.push(rec);
     }
     crate::debts::attach(conn, &mut out)?;
+    crate::legs::attach(conn, &mut out)?;
     Ok(out)
 }
 
@@ -1326,6 +1328,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             }
         };
         crate::db::upsert_record(&conn, &record("spending", 12_000, None, None)).unwrap();
@@ -1465,6 +1468,7 @@ mod tests {
                 counts_as_income,
                 debts: None,
                 payback: None,
+                legs: None,
             }
         };
 
@@ -1607,6 +1611,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save the transfer");

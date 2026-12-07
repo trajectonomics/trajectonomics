@@ -329,6 +329,7 @@ pub fn search_records_in_db(
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
+                legs: Vec::new(),
             })
         })
         .map_err(|e| e.to_string())?;
@@ -340,6 +341,7 @@ pub fn search_records_in_db(
         out.push(rec);
     }
     crate::debts::attach(conn, &mut out)?;
+    crate::legs::attach(conn, &mut out)?;
     Ok(out)
 }
 
@@ -348,6 +350,12 @@ pub fn search_records_in_db(
 pub fn get_record(state: State<'_, DbState>, id: String) -> Result<Option<RecordItem>, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
     crate::db::get_record_by_id(&conn, &id)
+}
+
+#[tauri::command]
+pub fn get_last_salary(state: State<'_, DbState>) -> Result<Option<RecordItem>, String> {
+    let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    crate::legs::last_salary(&conn)
 }
 
 #[tauri::command]
@@ -2255,6 +2263,7 @@ Ref. 202611211728ABC12";
                 out_of_budget: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save hand mark");
@@ -2311,6 +2320,7 @@ Ref. 202611211728ABC12";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2424,6 +2434,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2791,6 +2802,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -2993,6 +3005,7 @@ Scan to verify";
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3218,6 +3231,7 @@ Amount:
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3291,6 +3305,7 @@ Amount:
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
                 out_of_budget: false,
             },
         )
@@ -3600,6 +3615,7 @@ Amount:
                 out_of_budget: false,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save record")

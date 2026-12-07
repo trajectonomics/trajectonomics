@@ -196,6 +196,9 @@ export const api = {
   /** One record by id, from any period, or null when it is gone. */
   getRecord: (id: string) => invoke<RecordItem | null>("get_record", { id }),
 
+  /** The newest salary record, to prefill a new Salary form, or null when there is none. */
+  getLastSalary: () => invoke<RecordItem | null>("get_last_salary"),
+
   getAccounts: () => invoke<Account[]>("get_accounts"),
 
   toggleAccountEnabled: (id: string, enabled: boolean) =>
