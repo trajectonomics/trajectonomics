@@ -1,17 +1,28 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the components it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import { dictionaryFor } from "../../lib/language/languages"
+import { openJotDictionaryFor } from "../../lib/language/openjot-dictionary"
 import type { OrgDictionary } from "../../lib/language/org-dictionary"
 import { DEMO_PATH } from "../../lib/site"
+import LiveWindow from "../LiveWindow.astro"
+import OpenJotWindow from "../openjot/OpenJotWindow.astro"
 import OrgTrustStrip from "./OrgTrustStrip.astro"
-import PlanCurve from "./PlanCurve.astro"
 
 interface Props {
 	readonly dictionary: OrgDictionary
+	readonly language: Language
 }
 
-/** The organisation home's hero: the copy beside one picture of the answer, on the page's own surface. */
-const { dictionary } = Astro.props
+/**
+ * The organisation home's hero: the copy beside both apps, each live. The Dashboard fills the right
+ * column and the OpenJot phone sits in front of its lower-left corner; below 56.25 rem the Dashboard is
+ * hidden and only the phone shows, as the OpenJot page shows it.
+ */
+const { dictionary, language } = Astro.props
+const retire = dictionaryFor(language)
+const openJot = openJotDictionaryFor(language)
 ---
 
 <section data-hero class="org-hero bg-background">
@@ -33,7 +44,17 @@ const { dictionary } = Astro.props
 				</a>
 			</div>
 		</div>
-		<PlanCurve dictionary={dictionary} />
+		<div class="org-hero-stack">
+			<div class="org-hero-window">
+				<LiveWindow
+					dictionary={retire}
+					poster={{ src: "/features/fi.webp", width: 1040, height: 707 }}
+				/>
+			</div>
+			<div class="org-hero-phone">
+				<OpenJotWindow dictionary={openJot} language={language} />
+			</div>
+		</div>
 	</div>
 	<OrgTrustStrip items={dictionary.heroTrust} />
 </section>

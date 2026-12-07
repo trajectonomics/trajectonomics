@@ -36,6 +36,60 @@
 }
 
 /*
+ * The poster start: the whole window is the link, the still of the Dashboard fills it behind the label.
+ * The poster leaves with the link once the frame has loaded, as the plain start does.
+ */
+.live-start-poster {
+	position: absolute;
+	inset: 0;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	text-decoration: none;
+}
+
+.live[data-live-ready] .live-start-poster {
+	display: flex;
+}
+
+.live-poster {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top left;
+}
+
+.live-start-label {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.5rem;
+	padding: 8px 20px;
+	border: 1px solid var(--ds-color-primary);
+	border-radius: 4px;
+	background: var(--ds-color-primary);
+	color: var(--ds-color-primary-foreground);
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.live-start-poster:hover .live-start-label {
+	opacity: 0.9;
+}
+
+.live-start-poster:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: -4px;
+}
+
+/*
  * No transition on the frame: the reduced-motion kill switch gives every property a 0.01 ms transition,
  * `visibility` included, so the frame would still be hidden when the script moves the focus to it and
  * the focus would fall to the page.

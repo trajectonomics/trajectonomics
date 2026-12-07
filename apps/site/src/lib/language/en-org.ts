@@ -6,8 +6,8 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	description:
 		"Trajectonomics builds free, open-source money apps: OpenRetire plans your retirement, and OpenJot reads your slips and logs your spending.",
 	heroEyebrow: "Trajectonomics",
-	heroHeadingPrefix: "Know when you can",
-	heroHeadingAccent: "stop working.",
+	heroHeadingPrefix: "See where your money goes,",
+	heroHeadingAccent: "and when you can stop.",
 	heroSubline:
 		"Free, open-source money apps. Your data stays on your device, and the maths is plain code, not AI guesses.",
 	heroCta: "See our apps",

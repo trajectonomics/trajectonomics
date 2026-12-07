@@ -6,8 +6,8 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	description:
 		"Trajectonomics ทำแอปการเงินฟรีและโอเพนซอร์ส: OpenRetire ช่วยวางแผนเกษียณ ส่วน OpenJot อ่านสลิปแล้วจดรายจ่ายให้",
 	heroEyebrow: "Trajectonomics",
-	heroHeadingPrefix: "รู้ว่าหยุดทำงาน",
-	heroHeadingAccent: "ได้เมื่อไหร่",
+	heroHeadingPrefix: "เห็นว่าเงินไปไหน",
+	heroHeadingAccent: "และหยุดทำงานได้เมื่อไหร่",
 	heroSubline: "เราทำแอปการเงินฟรีและโอเพนซอร์ส เก็บข้อมูลไว้ในเครื่องคุณ และคำนวณด้วยสูตร ไม่ใช่ AI เดา",
 	heroCta: "ดูแอปของเรา",
 	heroDemoLink: "ลองเดโม",

@@ -1,7 +1,8 @@
 /*
- * The organisation home's hero (demo): the copy beside one picture of the answer, then a quiet strip
- * of trust facts, all on the page's own surface. No ground, no glow. Every colour is a Semantic Token
- * Role, and the only motion is the plan's line drawing in once.
+ * The organisation home's hero: the copy beside both apps, each live, then a quiet strip of trust
+ * facts, all on the page's own surface. No ground, no glow. Every colour is a Semantic Token Role.
+ * From 56.25 rem the Dashboard fills the right column and the OpenJot phone overlaps its lower-left
+ * corner; below that only the phone shows, centred, at the size its own page uses.
  */
 
 .org-hero-inner {
@@ -19,12 +20,12 @@
 	}
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 56.25rem) {
 	.org-hero-inner {
 		grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
 		align-items: center;
 		column-gap: 3.5rem;
-		padding-block: 9rem 4.5rem;
+		padding-block: 7rem 2.5rem;
 	}
 }
 
@@ -51,7 +52,7 @@
 	}
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 56.25rem) {
 	.org-hero-heading {
 		font-size: clamp(2.25rem, 3.6vw, 2.875rem);
 	}

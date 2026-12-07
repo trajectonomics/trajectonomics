@@ -7,9 +7,11 @@ import Icon from "./icons/Icon.astro"
 
 interface Props {
 	readonly dictionary: Dictionary
+	/** A still of the Dashboard behind the start button, so the window is not an empty box before it loads. */
+	readonly poster?: { readonly src: string; readonly width: number; readonly height: number }
 }
 
-const { dictionary } = Astro.props
+const { dictionary, poster } = Astro.props
 ---
 
 {/*
@@ -47,11 +49,34 @@ const { dictionary } = Astro.props
 		 * Dashboard; the script hides it until it has marked the window ready, which is why a page with
 		 * no script shows the iframe below instead and never this link.
 		 */}
-		<a
-			class="live-start"
-			data-live-start
-			data-live-title={dictionary.liveDemoFrameTitle}
-			href={DEMO_PATH}>{dictionary.liveDemoStart}</a>
+		{
+			poster ? (
+				<a
+					class="live-start-poster"
+					data-live-start
+					data-live-title={dictionary.liveDemoFrameTitle}
+					href={DEMO_PATH}
+				>
+					<img
+						class="live-poster"
+						src={poster.src}
+						width={poster.width}
+						height={poster.height}
+						alt=""
+						loading="eager"
+						decoding="async"
+					/>
+					<span class="live-start-label">{dictionary.liveDemoStart}</span>
+				</a>
+			) : (
+				<a
+					class="live-start"
+					data-live-start
+					data-live-title={dictionary.liveDemoFrameTitle}
+					href={DEMO_PATH}>{dictionary.liveDemoStart}</a
+				>
+			)
+		}
 		{/* A visitor with no script still gets the Dashboard, whole and at 90%, as the markup says. */}
 		<noscript>
 			<iframe
@@ -104,6 +129,7 @@ const { dictionary } = Astro.props
 		const types = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"]
 		let started = false
 		const startDemo = (event) => {
+			if (live.getClientRects().length === 0) return
 			if (event.type === "click") {
 				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
 				event.preventDefault()

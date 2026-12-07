@@ -1,0 +1,50 @@
+/*
+ * The hero's right column (`org-hero.css`): the Dashboard window, with the OpenJot phone in front of
+ * its lower-left corner from 56.25 rem. Below that the window is hidden with CSS, so its iframe never
+ * loads on a phone, and the phone stands alone, centred, at the size its own page uses.
+ */
+
+.org-hero-stack {
+	min-width: 0;
+}
+
+.org-hero-window {
+	display: none;
+}
+
+@media (min-width: 56.25rem) {
+	.org-hero-stack {
+		position: relative;
+	}
+
+	.org-hero-window {
+		display: block;
+	}
+
+	.org-hero-window .live-viewport {
+		height: min(60svh, 34rem);
+	}
+
+	/*
+	 * The phone is 34% of the window's width and pokes out past its left and bottom edges by 10% of its
+	 * own width: a percentage margin is always of the containing block's width, so -3.4% is 10% of the
+	 * phone.
+	 */
+	.org-hero-phone {
+		position: absolute;
+		z-index: 1;
+		bottom: 0;
+		left: -3.4%;
+		width: 34%;
+		margin-bottom: -3.4%;
+	}
+
+	.org-hero-phone .openjot-live,
+	.org-hero-phone .openjot-live-phone {
+		max-width: none;
+	}
+
+	.org-hero-phone .openjot-live-hint {
+		display: none;
+	}
+}

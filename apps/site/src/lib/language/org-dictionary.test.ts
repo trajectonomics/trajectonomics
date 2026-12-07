@@ -43,12 +43,12 @@ describe("the organisation home's Dictionary", () => {
 		}
 	})
 
-	it("states the goal the owner chose, in both Languages", () => {
+	it("states the answers the two apps give, in both Languages", () => {
 		expect(`${ENGLISH_ORG.heroHeadingPrefix} ${ENGLISH_ORG.heroHeadingAccent}`).toBe(
-			"Know when you can stop working.",
+			"See where your money goes, and when you can stop.",
 		)
 		expect(`${THAI_ORG.heroHeadingPrefix} ${THAI_ORG.heroHeadingAccent}`).toBe(
-			"รู้ว่าหยุดทำงาน ได้เมื่อไหร่",
+			"เห็นว่าเงินไปไหน และหยุดทำงานได้เมื่อไหร่",
 		)
 	})
 
