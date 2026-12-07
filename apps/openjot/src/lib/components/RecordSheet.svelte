@@ -38,8 +38,10 @@
     RecordKind,
     RecordSheetKind,
     Tag,
+    WalletSlot,
     WalletsPayload,
   } from "$lib/types";
+  import type { TransferPair } from "$lib/rememberedSlots";
 
   let {
     lang,
@@ -52,6 +54,8 @@
     initialAccountId = "cash",
     initialPocketId = null,
     initialHoldingId = null,
+    initialTransfer = null,
+    payFromOf = () => null,
     startOwed = false,
     startOwe = false,
     showLightbox = $bindable(false),
@@ -72,6 +76,10 @@
     initialPocketId?: string | null;
     /** The holding the Invest tab opens with, from the holding's Record a buy button. */
     initialHoldingId?: string | null;
+    /** The pair a new transfer starts on, while the person has picked no wallet (#1340). */
+    initialTransfer?: TransferPair | null;
+    /** The wallet a buy into this holding starts on, while the person has picked no wallet (#1340). */
+    payFromOf?: (holdingId: string) => WalletSlot | null;
     /** Open with the owed-back section already on (Debts, ADR 0013). */
     startOwed?: boolean;
     /** Open with the "I need to pay this back" section already on (ADR 0015). */
@@ -114,6 +122,27 @@
   let holdingChoice = $state<HoldingPick | null>(
     initialHolding === null ? null : { holdingId: initialHolding }
   );
+
+  // A new transfer starts on the pair it was last saved with, and a buy on its holding's
+  // pay-from wallet, until the person picks a wallet by hand (#1340).
+  let walletPicked = $state<boolean>(false);
+  const startPair = untrack(() => (initial === null ? initialTransfer : null));
+  function applyStartPair(pair: TransferPair) {
+    accountId = pair.from.accountId;
+    pocketId = pair.from.pocketId;
+    toAccountId = pair.to.accountId;
+    toPocketId = pair.to.pocketId;
+  }
+  function applyPayFrom(holdingId: string) {
+    const slot = payFromOf(holdingId);
+    if (slot === null) return;
+    accountId = slot.accountId;
+    pocketId = slot.pocketId;
+  }
+  if (startPair !== null && untrack(() => initialKind) === "transfer") applyStartPair(startPair);
+  if (initialHolding !== null && initial === null && untrack(() => copyOf) === null) {
+    applyPayFrom(initialHolding);
+  }
   let unitsText = $state<string>(seed?.units ?? "");
   let countsAsIncome = $state<boolean>(initial?.countsAsIncome ?? true);
   /** Set by hand on a spending record: wholly outside the budget (ADR 0019). */
@@ -284,6 +313,7 @@
   function switchKind(next: RecordSheetKind) {
     if (next === tab) return;
     tab = next;
+    if (next === "transfer" && startPair !== null && !walletPicked) applyStartPair(startPair);
     if (next === "transfer" || next === "invest") categoryId = null;
     if (next === "spending" || next === "income") {
       // A payback link points the other way once the kind flips: clear it so the engine
@@ -1119,6 +1149,7 @@
         noneLabel={t(lang, "outside")}
         onOpen={() => (showNumpad = false)}
         onChange={(nextAccountId, nextPocketId) => {
+          walletPicked = true;
           accountId = nextAccountId;
           pocketId = nextPocketId;
         }}
@@ -1134,6 +1165,7 @@
         noneLabel={t(lang, "outside")}
         onOpen={() => (showNumpad = false)}
         onChange={(nextAccountId, nextPocketId) => {
+          walletPicked = true;
           toAccountId = nextAccountId;
           toPocketId = nextPocketId;
         }}
@@ -1153,6 +1185,7 @@
         noneLabel={t(lang, "outside")}
         onOpen={() => (showNumpad = false)}
         onChange={(nextAccountId, nextPocketId) => {
+          walletPicked = true;
           accountId = nextAccountId;
           pocketId = nextPocketId;
         }}
@@ -1164,7 +1197,10 @@
         value={holdingChoice}
         label={t(lang, "buy")}
         onOpen={() => (showNumpad = false)}
-        onChange={(pick) => (holdingChoice = pick)}
+        onChange={(pick) => {
+          holdingChoice = pick;
+          if (!initial && !walletPicked && pick !== null && "holdingId" in pick) applyPayFrom(pick.holdingId);
+        }}
       />
       {#if holdingGone}
         <p class="px-1 text-xs text-[var(--text-muted)]">{t(lang, "holdingGone")}</p>
@@ -1201,6 +1237,7 @@
         noneLabel={t(lang, "other")}
         onOpen={() => (showNumpad = false)}
         onChange={(nextAccountId, nextPocketId) => {
+          walletPicked = true;
           accountId = nextAccountId;
           pocketId = nextPocketId;
         }}

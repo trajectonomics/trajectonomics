@@ -175,11 +175,11 @@ Wallets and one holding already exist. The real transfer in the bank app and the
 
 1. ⇄ Bank app, see the salary and send part to savings, ⇄ back.
 2. Income: Add record (1), Income tab (1) (`RecordSheet.svelte:841-844`), five amount keys, category (2), wallet row and the salary bank (2), Save (1).
-3. Transfer: Add record (1), Transfer tab (1), five amount keys, From (2), To (2), Save (1) (`RecordSheet.svelte:1044-1073`).
+3. Transfer: Add record (1), Transfer tab (1), five amount keys, From (2), To (2), Save (1) (`RecordSheet.svelte:1121-1141`). From and To are skipped when the last transfer's pair still exists: the sheet starts on it (`src/lib/rememberedSlots.ts` `usableTransfer`, `RecordSheet.svelte:130-142`). That leaves 8 taps.
 4. ⇄ Broker, buy, ⇄ back.
-5. Invest: Add record (1), Invest tab (1), four amount keys, Pay from (2), open the holding picker and tap the holding (2), focus units (1) and type them (1 field), Save (1). Save stays disabled until the holding and the units are set (`RecordSheet.svelte:394`, `1656`).
+5. Invest: Add record (1), Invest tab (1), four amount keys, Pay from (2), open the holding picker and tap the holding (2), focus units (1) and type them (1 field), Save (1). Save stays disabled until the holding and the units are set (`RecordSheet.svelte:394`, `1656`). When the holding's last buy was paid from a wallet that still exists, tapping the holding sets Pay from, so its two taps go: 10 taps (`RecordSheet.svelte:136-141`, `1200`).
 
-`Taps: 36 · Fields: 1 · Gestures: 0 · App switches: 4`
+`Taps: 36 · Fields: 1 · Gestures: 0 · App switches: 4` (30 in a repeat month, when the transfer pair and the holding's pay-from are remembered)
 
 The 36 is income (12) + transfer (12) + invest (12). (Corrected on review from 37.) The income's wallet row is 2 taps unless the salary bank was the last wallet saved on a record, which makes it 0 (`+page.svelte:659-663`).
 

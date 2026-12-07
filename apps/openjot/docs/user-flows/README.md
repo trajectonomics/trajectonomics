@@ -33,7 +33,7 @@ xychart-beta
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
     bar [7, 29, 43, 46, 26, 4, 36]
-    line [7, 29, 14, 38, 20, 4, 28]
+    line [7, 29, 14, 38, 20, 4, 30]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
@@ -44,7 +44,7 @@ xychart-beta
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 26 · 3 · 3 | ~20 | I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
-| J7 Salary in, move to savings, buy a fund | 36 · 1 · 4 | ~28 | I15 remember the transfer pair and pay-from |
+| J7 Salary in, move to savings, buy a fund | 36 · 1 · 4 (30 in a repeat month) | 30 | The last transfer pair and each holding's pay-from are remembered; no other idea cuts J7 |
 
 The "with the ideas" numbers are estimates from the step lists in [journeys.md](journeys.md), not measurements. Unlike the area files, the journeys count each in-app numpad key as a tap, so J1's 9 includes two amount keys and is not directly comparable with [records.md](records.md) rows 1 to 3. The journeys leave the payee empty.
 
@@ -85,7 +85,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding with the old value selected: type it or Paste, check, then the next one comes up | ~24 taps and 6 gestures a month (43 → ~19); ~14 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1530`). Pairs with I13. |
 | I13 | **Share a balance screenshot.** Share one screenshot from a bank or broker app; on-device OCR reads the balance and fills the check | All typing per wallet; removes the need to remember the number across the switch | J3 | OCR is already on the phone (`AksonLocalOcr.kt`). Today shared images go through the slip parser only. Also accept several images in one share (`ACTION_SEND_MULTIPLE`). |
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
-| I15 | Remember the last transfer pair and the last pay-from wallet for each holding | ~2 to 4 taps per transfer or buy | J7 | `RecordSheet.svelte:1044-1092` |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
 | I17 | Show first-visit guides as dismissible Home cards instead of full sheets | 1 tap per guide | J4 | `guides.ts:189-198` |
 | I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decision:** this changes what "reviewed" means |

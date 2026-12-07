@@ -143,7 +143,18 @@
   import { dayLabel } from "$lib/dayLabel";
   import { transferCountLabel } from "$lib/transferCount";
   import { defaultRecordSlot } from "$lib/defaultWallet";
-  import { lastRecordSlot, rememberLastRecordSlot } from "$lib/rememberedSlots";
+  import {
+    holdingPayFrom,
+    lastRecordSlot,
+    lastTransferPair,
+    newHoldingId,
+    rememberHoldingPayFrom,
+    rememberLastRecordSlot,
+    rememberLastTransferPair,
+    usableSlot,
+    usableTransfer,
+    type TransferPair,
+  } from "$lib/rememberedSlots";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { filterHomeGroups, homeDisplaySpendingSatang } from "$lib/homeFilter";
@@ -661,6 +672,19 @@
       ? defaultRecordSlot(accounts, lastRecordSlot(), pockets)
       : { accountId: recordPreset.accountId, pocketId: recordPreset.pocketId },
   );
+  // A new transfer with no wallet of its own starts on the pair it was last saved with (#1340).
+  const startTransfer = $derived<TransferPair | null>(
+    recordPreset?.accountId === undefined ? freshTransferPair() : null,
+  );
+  function freshTransferPair(): TransferPair | null {
+    const last = lastTransferPair();
+    return last === null ? null : usableTransfer(last, accounts, pockets);
+  }
+  /** The wallet a buy into this holding was last paid from, while that wallet is still usable. */
+  function holdingStartSlot(holdingId: string): WalletSlot | null {
+    const slot = holdingPayFrom(holdingId);
+    return slot === null ? null : usableSlot(slot, accounts, pockets);
+  }
   // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
   let recordStartOwed = $state<boolean>(false);
   // ... or with "I need to pay this back" on (ADR 0015).
@@ -2833,7 +2857,18 @@
       // buy_holding answers with the wallets payload: use it for the row lists, and read
       // the accounts again because the buy may have enabled its investment app. A failed
       // account read only costs the new app's row until the next reload, never the buy.
-      takeWalletRows(await api.buyHolding(buy));
+      const payload = await api.buyHolding(buy);
+      takeWalletRows(payload);
+      if (!input.id) {
+        const holdingId =
+          buy.holdingId ?? (buy.newHolding ? newHoldingId(payload.wallets, buy.newHolding) : null);
+        if (holdingId) {
+          rememberHoldingPayFrom(holdingId, {
+            accountId: input.accountId ?? null,
+            pocketId: input.pocketId ?? null,
+          });
+        }
+      }
       try {
         accounts = await api.getAccounts();
       } catch (error) {
@@ -2842,6 +2877,12 @@
     }
     if (!input.id && (input.kind === "spending" || input.kind === "income") && input.accountId) {
       rememberLastRecordSlot({ accountId: input.accountId, pocketId: input.pocketId ?? null });
+    }
+    if (!input.id && buy === null && input.kind === "transfer" && input.accountId && input.toAccountId) {
+      rememberLastTransferPair({
+        from: { accountId: input.accountId, pocketId: input.pocketId ?? null },
+        to: { accountId: input.toAccountId, pocketId: input.toPocketId ?? null },
+      });
     }
     if (!input.id) noteJotted();
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
@@ -4577,6 +4618,8 @@
       initialAccountId={sheetStart.accountId}
       initialPocketId={sheetStart.pocketId}
       initialHoldingId={recordPreset?.holdingId ?? null}
+      initialTransfer={startTransfer}
+      payFromOf={holdingStartSlot}
       copyOf={recordPreset?.copyOf ?? null}
       startOwed={recordStartOwed}
       startOwe={recordStartOwe}
