@@ -109,13 +109,16 @@ unit of encryption and of sharing is decided now, before any code exists.
    | `POST /v1/spaces` | Create a space from its signed genesis entry (ADR 0004) |
    | `GET /v1/spaces/{id}/log?after=` | Membership log entries and the caller's key envelopes |
    | `POST /v1/spaces/{id}/log` | Append one membership entry, if its `prev_hash` is the log's head |
-   | `POST /v1/spaces/{id}/pull` | `{cursor, limit}` → `{changes, cursor, more}`, in `seq` order |
+   | `POST /v1/spaces/{id}/pull` | `{cursor, limit}` → `{changes: [{seq, blind_id, epoch, author, ciphertext, signature}], cursor, more}`, in `seq` order |
    | `POST /v1/spaces/{id}/push` | `{changes: [{blind_id, base_seq, epoch, ciphertext, signature, cause?}]}` → `{seqs}`, or `409 {stale}`; all or nothing |
    | `POST /v1/spaces/{id}/history` | `{since, cursor}` → replaced changes from the last 30 days, for a restore (owner and admins only) |
    | `GET /v1/spaces/{id}/live` | WebSocket that sends `{seq}` when the space moves on; the device then pulls |
    | `/v1/invites/…`, `/v1/emergency/…` | ADR 0004 and ADR 0005 |
 
-   Limits: one ciphertext at most 64 KiB, one push at most 500 changes or 4 MiB, a pull page at
+   A membership entry travels as its own JSON with its byte fields in lowercase hex, because its
+   JCS is what is signed and hashed; every other binary field is base64url.
+
+   Limits: one ciphertext at least 41 bytes (suite, nonce and tag) and at most 64 KiB, one push at most 500 changes or 4 MiB, a pull page at
    most 1,000 changes. A space's total size is capped by the owner's plan. A breaking change to
    the protocol is `/v2`, and the relay serves both during a migration. Each ciphertext also
    starts with a one-byte suite number (ADR 0003), so the cryptography can change without changing
