@@ -472,6 +472,27 @@ export const scenes = [
     },
   },
   {
+    // A checked slot opens with the pad up and its old balance (฿12,450) selected (#1338).
+    name: "wallet-reconcile-selected",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-selected]");
+    },
+  },
+  {
+    // Typing over the selected ฿12,450 replaces it: 1 3 8 0 0 reads ฿13,800, not 1245013800.
+    name: "wallet-reconcile-replace",
+    run: async (page) => {
+      await openWalletDetail(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-selected]");
+      for (const key of ["1", "3", "8", "0", "0"]) await page.click(`[data-numpad-key="${key}"]`);
+      await page.clickText("Done");
+      await page.waitFor("[data-reconcile-option]");
+    },
+  },
+  {
     // kBANK's main part holds ฿12,450; typing ฿100 leaves a shortfall, explained as spending.
     name: "wallet-reconcile-less",
     run: async (page) => {
