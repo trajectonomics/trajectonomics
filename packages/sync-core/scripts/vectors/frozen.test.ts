@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import type { JsonObject } from "../../src/index"
-import { checkFrozen, type Frozen, freezeEntries } from "./frozen"
+import { checkFrozen, digest, type Frozen, freezeEntries, readVectorFiles } from "./frozen"
 
 const vectors = fileURLToPath(new URL("../../vectors/", import.meta.url))
 const released = JSON.parse(
@@ -19,7 +19,7 @@ const files: Record<string, JsonObject> = {
 }
 const frozen = freezeEntries(files)
 
-describe("checkFrozen", () => {
+describe("a released case may be added to, never changed or removed", () => {
 	test("an unchanged frozen file passes", () => {
 		expect(checkFrozen(frozen, files)).toEqual([])
 	})
@@ -84,7 +84,7 @@ describe("checkFrozen", () => {
 	})
 })
 
-describe("freezeEntries", () => {
+describe("every kind of vector file is frozen, or refused", () => {
 	test("currencies.json is keyed by each minorDigits code, and log-fixtures.json by each log", () => {
 		const digests = freezeEntries({
 			"currencies.json": { minorDigits: { AED: 2 } },
@@ -93,16 +93,39 @@ describe("freezeEntries", () => {
 		expect(Object.keys(digests["currencies.json"] ?? {})).toEqual(["AED"])
 		expect(Object.keys(digests["log-fixtures.json"] ?? {})).toEqual(["valid"])
 	})
+
+	test("a scenario in a subfolder is keyed by its id", () => {
+		const digests = freezeEntries({
+			"scenarios/rollback.json": { id: "rollback", threat: "T3", steps: [] },
+		})
+		expect(Object.keys(digests["scenarios/rollback.json"] ?? {})).toEqual(["rollback"])
+	})
+
+	test("a file of an unknown shape is refused, so it can never go unfrozen silently", () => {
+		expect(() => freezeEntries({ "odd.json": { steps: [] } })).toThrow(
+			"odd.json: no cases, minorDigits, logs or scenario id",
+		)
+	})
+})
+
+describe("values JCS refuses still change the digest when they change", () => {
+	test("a number JCS refuses, at 1.5 and at 2^53", () => {
+		expect(digest({ amount: 1.5 })).not.toBe(digest({ amount: 2.5 }))
+		expect(digest({ amount: 2 ** 53 })).not.toBe(digest({ amount: 2 ** 53 + 2 }))
+	})
+
+	test("a lone surrogate", () => {
+		expect(digest({ text: "\uD800" })).not.toBe(digest({ text: "\uD801" }))
+	})
+
+	test("a real key that starts with $ never collides with an escaped value", () => {
+		expect(digest({ amount: 1.5 })).not.toBe(digest({ amount: { $number: "1.5" } }))
+		expect(digest({ text: "\uD800" })).not.toBe(digest({ text: { $string: '"\\ud800"' } }))
+	})
 })
 
 describe("the committed vectors", () => {
 	test("every frozen case in released-vectors.json still matches vectors/", () => {
-		const current = Object.fromEntries(
-			readdirSync(vectors).map((name) => [
-				name,
-				JSON.parse(readFileSync(`${vectors}${name}`, "utf8")) as JsonObject,
-			]),
-		)
-		expect(checkFrozen(released, current)).toEqual([])
+		expect(checkFrozen(released, readVectorFiles(vectors))).toEqual([])
 	})
 })

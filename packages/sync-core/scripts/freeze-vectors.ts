@@ -1,22 +1,18 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import type { JsonObject } from "../src/index"
-import { duplicateProblems, type Frozen, freezeEntries } from "./vectors/frozen"
+import { checkFrozen, type Frozen, freezeEntries, readVectorFiles } from "./vectors/frozen"
 
-// Adds every current vector case to released-vectors.json. A case already there keeps its frozen digest.
+// Adds every current vector case to released-vectors.json. It refuses to run while a frozen case has
+// changed or gone, or a name repeats, so a release can never freeze over a broken contract.
 const directory = fileURLToPath(new URL("../vectors/", import.meta.url))
 const releasedPath = fileURLToPath(new URL("../released-vectors.json", import.meta.url))
-const files = Object.fromEntries(
-	readdirSync(directory)
-		.sort()
-		.map((name) => [name, JSON.parse(readFileSync(`${directory}${name}`, "utf8")) as JsonObject]),
-)
-const problems = duplicateProblems(files)
+const files = readVectorFiles(directory)
+const released = JSON.parse(readFileSync(releasedPath, "utf8")) as Frozen
+const problems = checkFrozen(released, files)
 if (problems.length > 0) {
 	console.error(problems.join("\n"))
 	process.exit(1)
 }
-const released = JSON.parse(readFileSync(releasedPath, "utf8")) as Frozen
 const current = freezeEntries(files)
 const merged = Object.fromEntries(
 	Object.keys({ ...released, ...current })
