@@ -1,18 +1,18 @@
 /*
  * The OpenJot hero (ADR 0039, ADR 0041, ADR 0046): one stacked, centred column on a phone and a tablet,
- * and two columns from 64 rem. Readable first, whole second, on a phone (ADR 0046's 2026-12-06
- * amendment): below 64 rem the frame takes min(80vw, 20rem) and the first screen shows its top and the
- * whole "Try the app" button, with the rest of the phone and its hint below the fold; from 64 rem the
- * whole phone fits the first screen and grows with the viewport's height up to 24 rem. The box keeps
+ * and two columns from 64 rem. The copy column holds the headline, the lede and the tester sign-up
+ * (ADR 0046's 2026-12-07 amendment); the three steps run in a row under both columns. Below 64 rem the
+ * order is copy, sign-up, phone, steps, and the first screen holds the headline, the lede and the
+ * sign-up's heading, goal and form. From 64 rem the copy column down to the form's button and the whole
+ * phone fit the first screen, and the phone grows with the viewport's height up to 24 rem. The box keeps
  * the frame's own 390 × 844 screen ratio, border included, so a width of w is w × 844 / 390 tall.
  */
 
 .openjot-hero {
 	/*
 	 * The phone's width with the copy stacked above it: 80 % of the viewport, so a 360 px phone gets
-	 * 288 px of frame and an app text of about 10 px, capped at 20 rem on a tablet. The first screen
-	 * keeps the copy, the mascot's peek and the frame's top with the whole facade button; the phone's
-	 * lower half and the hint under it sit below the fold, which is the owner's 2026-12-06 trade.
+	 * 288 px of frame and an app text of about 10 px, capped at 20 rem on a tablet. The phone sits
+	 * below the sign-up, so the first screen belongs to the copy and the form.
 	 */
 	--oj-phone: min(80vw, 20rem);
 }
@@ -46,21 +46,9 @@
 }
 
 /*
- * Below 64 rem the first screen shows the phone's top, so the facade's button sits in the frame's upper
- * part rather than its middle: a padding of 40 % of the frame's width puts it about a fifth of the way
- * down, which keeps it in view on a 375 x 667 phone. Beside the copy it stays in the middle.
- */
-@media (width < 64rem) {
-	.openjot-hero .openjot-live-start {
-		align-items: flex-start;
-		padding-top: 40%;
-	}
-}
-
-/*
- * The phone scrim's bands are placed for the hero the pill made (a badge row, the tester goal, the APK
- * note). The OpenJot copy now starts at the top, so the stage keeps one wide band over the headline and
- * the lede, and the ember below the buttons stays visible.
+ * The copy band covers the headline, the lede and the sign-up, so their text reads on the ground. The
+ * third ellipse is the sign-up's band: it is solid from about 15 to 45 rem, and the ember below it stays
+ * visible above the phone.
  */
 @media (width < 40rem) {
 	.openjot-hero .hero-ground::after {
@@ -72,7 +60,8 @@
 				var(--ink) 3rem,
 				transparent 4.5rem
 			),
-			radial-gradient(ellipse 34rem 15rem at 50% 11rem, var(--ink) 62%, transparent 100%);
+			radial-gradient(ellipse 34rem 15rem at 50% 11rem, var(--ink) 62%, transparent 100%),
+			radial-gradient(ellipse 34rem 22rem at 50% 30rem, var(--ink) 70%, transparent 100%);
 	}
 }
 
@@ -133,7 +122,12 @@
 		text-align: left;
 	}
 
+	/*
+	 * The phone starts at the top of the grid, so a copy column taller than the phone (Thai, with two-line
+	 * headlines) pushes the copy down, never the phone below the fold.
+	 */
 	.openjot-hero .hero-app {
+		align-self: start;
 		margin: 0;
 		padding: 0;
 	}
@@ -145,10 +139,6 @@
 
 	.openjot-hero [data-hero-headline] {
 		font-size: 3rem;
-	}
-
-	.openjot-hero .openjot-actions {
-		justify-content: flex-start;
 	}
 }
 

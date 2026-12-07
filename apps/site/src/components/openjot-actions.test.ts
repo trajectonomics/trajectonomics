@@ -5,7 +5,7 @@ import { openJotDictionaryFor } from "../lib/language/openjot-dictionary"
 import OpenJotClosing from "./openjot/OpenJotClosing.astro"
 import OpenJotHero from "./openjot/OpenJotHero.astro"
 import { renderComponent } from "./testing/render"
-import { scanComponent, withClass } from "./testing/scan"
+import { scanComponent, withAttribute, withClass } from "./testing/scan"
 
 function linksWithin(page: ScannedPage, ancestor: HtmlElement): HtmlElement[] {
 	return page.elements.filter(
@@ -32,17 +32,14 @@ describe("the OpenJot page's primary actions in every Language", () => {
 	for (const { language } of LANGUAGES) {
 		const dictionary = openJotDictionaryFor(language)
 
-		it(`makes the hero's one action the tester sign-up, not the APK (${language})`, async () => {
+		it(`keeps the tester sign-up inside the hero, with no button above it (${language})`, async () => {
 			const page = scanComponent(await renderComponent(OpenJotHero, { dictionary, language }))
-			const actions = oneWithin(page, "openjot-actions")
-			expect(describeLinks(page, linksWithin(page, actions))).toEqual([
-				{
-					href: "#testers",
-					text: dictionary.testerHeroLink,
-					referrerpolicy: undefined,
-					primary: true,
-				},
-			])
+			const signup = oneWithin(page, "openjot-signup")
+			expect(withAttribute(page, "class", "openjot-actions")).toHaveLength(0)
+			expect(withAttribute(page, "href", "#testers")).toHaveLength(0)
+			expect(signup.attributes["id"]).toBe("testers")
+			expect(signup.ancestors.some((ancestor) => "data-hero" in ancestor.attributes)).toBe(true)
+			expect(withAttribute(page, "id", "testers")).toHaveLength(1)
 		})
 
 		it(`makes the closing action the tester sign-up, under the #install anchor (${language})`, async () => {
