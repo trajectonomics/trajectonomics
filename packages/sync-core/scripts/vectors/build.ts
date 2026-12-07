@@ -4,12 +4,29 @@ import { mergeFile } from "./cases-merge"
 import { negativeFile } from "./cases-negative"
 import { recoveryCases } from "./cases-recovery"
 import { signatureFiles } from "./cases-signatures"
+import { causeFile } from "./cause-file"
 import { currenciesFile } from "./currencies-file"
+import { linedJson } from "./format"
 import { holdFile } from "./hold-file"
 import { ledgerFile } from "./ledger-file"
+import { LOG_DEFS } from "./log-defs"
+import { logFile } from "./log-file"
+import { validityFile } from "./validity-file"
+import { wireFile } from "./wire-file"
 
 export type { VectorCase, VectorFile } from "./helpers"
 export { runCase } from "./ops"
+
+/** The files whose cases are written one per line, so the membership log, cause and wire vectors stay small. */
+const LINED = new Set([
+	"cause.json",
+	"log.json",
+	"log-fixtures.json",
+	"validity.json",
+	"wire.json",
+	"ledger.json",
+	"merge.json",
+])
 
 async function buildFiles(): Promise<Record<string, object>> {
 	const basic = await basicCases()
@@ -25,6 +42,14 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"ledger.json": await ledgerFile(),
 		"hold.json": await holdFile(),
 		"currencies.json": currenciesFile(),
+		"log-fixtures.json": {
+			note: "The named membership logs (ADR 0004): a prefix (from, take) plus its own entries. An entry is signed, null, or {log, at} with an optional patch, deep-merged. Cases name a log with {log: name}.",
+			logs: LOG_DEFS,
+		},
+		"log.json": await logFile(),
+		"validity.json": await validityFile(),
+		"cause.json": await causeFile(),
+		"wire.json": await wireFile(),
 	}
 }
 
@@ -33,7 +58,8 @@ export async function buildVectorFiles(): Promise<Record<string, string>> {
 	const files = await buildFiles()
 	const out: Record<string, string> = {}
 	for (const [name, file] of Object.entries(files)) {
-		out[name] = `${JSON.stringify(file, null, 2)}\n`
+		const text = LINED.has(name) ? linedJson(file) : JSON.stringify(file, null, 2)
+		out[name] = `${text}\n`
 	}
 	return out
 }

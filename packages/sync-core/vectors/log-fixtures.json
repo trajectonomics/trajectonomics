@@ -1,0 +1,323 @@
+{
+  "note": "The named membership logs (ADR 0004): a prefix (from, take) plus its own entries. An entry is signed, null, or {log, at} with an optional patch, deep-merged. Cases name a log with {log: name}.",
+  "logs": {
+    "valid": {
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":0,"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","author":"acc-ana","kind":"genesis","body":{"account_id":"acc-ana","public_keys":{"x25519":"9306cf1456b0007c458c93a7b192fbef641f467cb0e29a7fa53d9065980a4830","ed25519":"9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe"}},"epoch":1,"key_commit":"e0d8a97c673b33c41be894984603f9fc9b734437c49cc37fa7e46ff151e88f36","envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"192de74a553c659c88e6072904a27a98bf5de707b8df5992d811803039483ba72b74f1ccc633f0a27576e447dd33c397d558377efeee0737d11d6967ade33007"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"b4faffe9be5844a006889e413c2091f83aa79d23d0947a5dfc8a1eb545d47ee93e379ecd59796962d0ff2f6ef7a4476541243528c11d4f3bd961dc8f042e2b0d"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"reader","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"5d0e1288e4bdeabca8add67d914dc747b8aba23f5863ee7faf2e985865bb887320224efbcc25f44bc3846c06c5eaa1df1f098cc8e956ed6910baac0d3ab86a05"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"ca6c842f007fdc3746cace04b59b33651e8b40216cd91e0c9cd7008575d13cbf","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-bo","role":"reader"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"4ce9d0cf6251ab7b9b59d1613c60fb82f9949c65cade0613d2f0a5b0695e06ebb888f23c132a0d2445552c12bc62f1d44ef62b72b00ca64be6e41a6053777508"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"fb6c2c3efe253d333708b50360944d528d57eaf95ea8eeca1f8e743551092325","author":"acc-ana","kind":"remove","body":{"account_id":"acc-cam"},"epoch":3,"key_commit":"0165118a752856f70dcfed3074bc12969bda8c129994e8c5749703ee4c57bb18","envelopes_hash":"20be2d6d1de6701474f4f1ba4c32d6286de0ffa626ae564eeb1549bc8cab6ddc","signature":"badc909b38be8357906fe25439962f288265964459ea051fa273adda7d5e56bc6e27ed2933c9148dc1cc5dfecb6a9aa5ae3d2df5051b8e53a9352f7fff510802"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"40e14f8130a6d38cc00a1aa4d9b64b52062cfc2e51084d0dc242c577cf576a4c","author":"acc-bo","kind":"leave","body":{},"epoch":3,"signature":"36fc7ab924be112e2ba83c12153b8b11b67a93b61c2445dc21513d101f1b567eca4a8aa2724d7682947f44d587c76efaa63d3f125093e05d445c59040efdce01"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":6,"prev_hash":"495df20138d49b72a275ec1460bfd083e439ca58abb41dbc83bff0884e955047","author":"acc-ana","kind":"add","body":{"account_id":"acc-dee","public_keys":{"x25519":"f2989d7ef1f511dceb084103e5a55e5c460939a9325ab566c50ba98b5e320d09","ed25519":"d2b97bdc7e00297e6626e6fd42de91d3816223f0893fe6e4c3a1cb15cf8fcf9f"},"role":"admin","history":"all"},"epoch":3,"envelopes_hash":"20be2d6d1de6701474f4f1ba4c32d6286de0ffa626ae564eeb1549bc8cab6ddc","signature":"238abced15cb5ced9b89c1b5db1961c6ccc46e6713b69114a9173bdf3ab691121481bc3679ab48281b19398b976b43a675a1bc2000f0be6da7a1f71c3e92c004"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":7,"prev_hash":"ba27288f0c0b9c5b9b89f3f7a2b2cd13ccc1e93127c67cc5d60f893f7118fc89","author":"acc-dee","kind":"rotate","body":{},"epoch":4,"key_commit":"b659b7c31075ddeeee3fd79422b5540519001eb14c9ac6edd760796c7c6b8c9a","envelopes_hash":"8884d87be94b423fb042754498c945fa95e0f758b0d478a3edfda1cbcc0e000a","signature":"0e49ea08d7cc54de7f9dd492dbe82c1de0ec8f868ea10189f24a3c04d8715a3c34ca5a14a469f5f4cdcea6af9f9865be5d605ea6adaee1932e3df3f5f69c0f0a"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":8,"prev_hash":"b8f5f28c5fb4d0e4ed2eb0885fa2e97a65f01f477bc613eb562ca577ecf0b902","author":"acc-ana","kind":"key-change","body":{"account_id":"acc-ana","public_keys":{"x25519":"5006392a6b09782be508c477375bcb2e2518a8229fee14a04a8ba0bfd6864354","ed25519":"b86922c6225ce423f3d5e5d4a94d76863ff5ea838edec1b602ed17504a031ad9"}},"epoch":4,"envelopes_hash":"8884d87be94b423fb042754498c945fa95e0f758b0d478a3edfda1cbcc0e000a","signature":"03e17d8c3def2c001f544c73ef85642fa9a5cbcd907599dde36a9582e07177a1cc75432301c876ea201a325ac016f6093fb790b39fd1f7778f4a9c1007ce8208"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":9,"prev_hash":"55e1b42e8659ea1e2e368b92342010881b288aefa88dd2c5723eb013a40c36f0","author":"acc-ana","kind":"transfer","body":{"account_id":"acc-dee"},"epoch":4,"signature":"f65b3341e357ea3ed326099fad7c28d22dd785516232f82544acff8e99aa4902a0fc866124c1f8a2613df7d0974d6c49199dc825a7813f96321da040f3dc5309"}
+      ]
+    },
+    "valid-5": {
+      "from": "valid",
+      "take": 5
+    },
+    "valid-8": {
+      "from": "valid",
+      "take": 8
+    },
+    "ana": {
+      "from": "valid",
+      "take": 1
+    },
+    "ana-bo": {
+      "from": "valid",
+      "take": 2
+    },
+    "cause": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-al","public_keys":{"x25519":"b4bb5477871421f6a5df5c67979e5a28b5cfc1f9d95411a8ce327b6da7475b7c","ed25519":"fe59b434d71231065c4469c79a339f19966419cfaec8cb38442628b4d32a40df"},"role":"admin","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"5727a1e00258ec384854367c07a12e92e1a0186b4938378084cb9a3469972ab15c42825b573de0595888ffc32f61413385064883b7541dba3d9f86c24207ae08"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"2a841a4857b83970f5db906070ccdc514571afa5d6429c0e1bdb76254b87c0b7","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"5963f32c9c87280f46dfbb2be7885b78052b896760aecc472be12be3cbbb62470fa292834235a70f719f454cdac1bda22abef414d4e6f1dd72f991613b48ca00"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"dde6b83198c47c0c7497688fd1eb74a87fb5a491eef1cf990aadf5273d690c34","author":"acc-ana","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"reader","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"075a68a36a3edfe37f877db270021c5b70bed37ef8015dbf78297d9fa9a790ad8e274f98a3b0a440492c8cec5f628efeffb1a727809b8478c348608cb8708402"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"04bbda202ea6e5e0cffd514a76d5d44b24b5d7daa56d3845d62dd80221382752","author":"acc-ana","kind":"add","body":{"account_id":"acc-dee","public_keys":{"x25519":"f2989d7ef1f511dceb084103e5a55e5c460939a9325ab566c50ba98b5e320d09","ed25519":"d2b97bdc7e00297e6626e6fd42de91d3816223f0893fe6e4c3a1cb15cf8fcf9f"},"role":"reader","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"0d5a56141beb81288340a240b31cf23aa2f0e070a3c0563e48e35caa9000067f72b9f7948483ba4f21531ae8e77f73434e8daf0c41c6f18e5478b1e1a1c42901"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"fbe8c2ec8e4e315b30abf5638bb36e2f07ba123c97440d17982c616be40cce25","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-dee","role":"writer"},"epoch":1,"signature":"076369005f97467606c8e0eb26cebcd238ae454956a4f4f541d22d754cba19ebb72c72099dfecce2223b02a59a26cfb26e494d170b9b39709ad25c3425d84a08"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":6,"prev_hash":"049e10473828d43075900963399e485b0fe7b5728e977aaae5f020fa6405775e","author":"acc-al","kind":"set-role","body":{"account_id":"acc-bo","role":"reader"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"e86586bca137468dc18b08eb66a8865bd4845bcd380b016e6052fa762f66f6a1c875265af94a7635488c10e17819c52f0729fb9b309dd5434a54c6eb45a3f20b"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":7,"prev_hash":"e5d4b9fc2a856b42ccd3e118b6879f37a69d61935fa3e653a327ea8e3e15dc28","author":"acc-ana","kind":"remove","body":{"account_id":"acc-cam"},"epoch":3,"key_commit":"0165118a752856f70dcfed3074bc12969bda8c129994e8c5749703ee4c57bb18","envelopes_hash":"20be2d6d1de6701474f4f1ba4c32d6286de0ffa626ae564eeb1549bc8cab6ddc","signature":"5ca51c9799d2f0f5912c5772122269e853632812dafcf1a29674f804c55a8f59f83179d3df99da2dd321a86a39e2938a4ca9a892c8b5b0f1dbcd7e242842260b"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":8,"prev_hash":"0f0134424155acbe9ae2cd29f02b385dbda86198a99ddd883a87c35e7b6fbdbe","author":"acc-al","kind":"add","body":{"account_id":"acc-zed","public_keys":{"x25519":"5c639776b472494aae22905beb264daaac3d8bb4489dcff945508824e093e318","ed25519":"0a90e201c931717748964317e77b4d377f2889a127485957e94c70a626855aea"},"role":"writer","history":"all"},"epoch":3,"envelopes_hash":"20be2d6d1de6701474f4f1ba4c32d6286de0ffa626ae564eeb1549bc8cab6ddc","signature":"4c6a211a4bd1d8932a5053d27f3752766566569c2d148a86ed1f7279f487ff0fa0d6ebf63b1513fb742f04044bfba6c7a847b0f6a3fc689ddb44239dec40ef0e"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":9,"prev_hash":"682eb4fe0afadaa0d02cf7fa1c6918997b52b962c7f01d7fd577eda7ed9eb968","author":"acc-zed","kind":"leave","body":{},"epoch":3,"signature":"06c3811e790aa14bff057d702825d842650f686cd2df4cc13d92c941dd89605218f1b12af9a79fa6ab30bfc63d945b1c6af6f7c298d87f95b87a36537133920d"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":10,"prev_hash":"432aef71a4fb714be7bb59013c3c02118e32a1a38b79b8e87b9e13d186d37bd0","author":"acc-al","kind":"rotate","body":{},"epoch":4,"key_commit":"b659b7c31075ddeeee3fd79422b5540519001eb14c9ac6edd760796c7c6b8c9a","envelopes_hash":"8884d87be94b423fb042754498c945fa95e0f758b0d478a3edfda1cbcc0e000a","signature":"8bbb2c945beafa898db4802f256a4ce4ed3788f73352fe03652408d9e3a24323db1ecbf0b049a761a49fef6d815209a3721bdf4cbdaea9cb86326656a6d38c08"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":11,"prev_hash":"235e1e6f96e308b21d9518dad30c7866ea836b4e4824beb5227259491a5075c2","author":"acc-al","kind":"key-change","body":{"account_id":"acc-dee","public_keys":{"x25519":"99540cae13a952b499856a2ed62c4ba264e50ed58188747ad20b4c9754d66247","ed25519":"bc61c65f30a251ac7144b74a3abdd0192f87437a499d84d9df895be2076cc74e"}},"epoch":4,"envelopes_hash":"8884d87be94b423fb042754498c945fa95e0f758b0d478a3edfda1cbcc0e000a","signature":"68dd68b206a83ed69339c440f690855320992b642d00eea1b33d40f39dd4df01af4208ca41427a57779bdb945477c4adc734fb93969efe2be740822c8538aa0e"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":12,"prev_hash":"6a5406614ddf07d4195f42f06fef9627d3fe2cac38a9af2d27a008110432bfd4","author":"acc-ana","kind":"rotate","body":{},"epoch":5,"key_commit":"d86b09ce67cb3d69a0b5e28dd96e2d8a2859c83d925b6e7a96e6d2853ed885fd","envelopes_hash":"b3c9a3e54e6b0aa9e6e2e86360184f874bcc8b8de1b58592060608103b696eb7","signature":"09ed2a5cc14139366a7363b2c8952e213c572adf37bbabdb600a0035d9e6b51450c3e29e8ba6b3cd0a098a2047b22b33eff99559e7b537f60b775a10cb8a2700"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":13,"prev_hash":"b7cb93164bbccb3eebd229766b215683f1cff6566614f8740c93f360a7e88938","author":"acc-al","kind":"key-change","body":{"account_id":"acc-bo","public_keys":{"x25519":"462c2c58eb09177a5edbfad4c0c3dbf3cebbb3a7be0c708a8e6db923506f7b24","ed25519":"2ba9a323fe7aab690d70094d956c574d57e595ccf497e79b954c6c30f3720492"}},"epoch":5,"envelopes_hash":"b3c9a3e54e6b0aa9e6e2e86360184f874bcc8b8de1b58592060608103b696eb7","signature":"d0e6aeaaa070b58181559126a0093a17791b1fca682add3555944912dd461a3b971a02655aab7b2eb07fd86841da309345e3d0518ad370c8d0ccf06565a8510b"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":14,"prev_hash":"92e58a877dc9cddfa6478eaa682e27d4e819acce3ad18e7b8b60dd301d7d4ba0","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-al","role":"writer"},"epoch":6,"key_commit":"4fef2926a69f788ac5d3349251d23ecb93c03892268224baed2c7e3c104aac4d","envelopes_hash":"1f1951da759bc112252ae082f9aff7743b790aff3e820619394222af6afcf251","signature":"691da0dc3ff1aa9786bd31b557d03359e8acb115cff5fd4c7365ee2cacf00054652649774e4b2961e0afc98cb0626342564829ebee2b427d499cd969292e360e"}
+      ]
+    },
+    "cause-14": {
+      "from": "cause",
+      "take": 14
+    },
+    "ana-al": {
+      "from": "cause",
+      "take": 2
+    },
+    "ana-al-bo": {
+      "from": "cause",
+      "take": 3
+    },
+    "ana-al-bea": {
+      "from": "ana-al",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"2a841a4857b83970f5db906070ccdc514571afa5d6429c0e1bdb76254b87c0b7","author":"acc-ana","kind":"add","body":{"account_id":"acc-bea","public_keys":{"x25519":"8ab6ab21cd9ad344d42a5f4c080a1c8985d1ce450e8478117a506a0a2332d564","ed25519":"e1cb699558625671689ea170073a3bbe4ffb918a83995bca930939553ed3b2e2"},"role":"admin","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"fdfd4b5e49d0ed27b5c445fc299ecc8c18a2ba6359888c8697ae7b6a69f96ea0977ed593091b6978775a0d966fdc8e8cb169136184a2fa5dd0de4f63d3895f0d"}
+      ]
+    },
+    "ana-al-eve": {
+      "from": "ana-al",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"2a841a4857b83970f5db906070ccdc514571afa5d6429c0e1bdb76254b87c0b7","author":"acc-ana","kind":"add","body":{"account_id":"acc-eve","public_keys":{"x25519":"593369dde2ee065c03be6eeb3b56c5165c24c65d4460696632a13c18e5daa54c","ed25519":"a82b2a8e6a0c71df98ac9aaff0d0dd901f03c53d9c731382c602907b6977c6e3"},"role":"emergency","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"5082be78bce419f07015b3cd9296b89abe803a80cf188fbe6394b353774e0002b6c890c328ba988117a7abe5dd05110f84a8c99d159f34416af2d3b3faf10701"}
+      ]
+    },
+    "leaves": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-bo","kind":"leave","body":{},"epoch":1,"signature":"bef9c6ad935b53f9ff35847f30e6bc9e6b40351b44a5ff8bbc0f9d31c24cdaf45cf7e1b11a8102d3c55c310b81c5479a5dae3c46f23471b337825cacc50fb600"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"d6cb01d48946755a56ac55799d69d3c0a60dfffb156a9d7405cce704654b12b8","author":"acc-ana","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"ad7c28611d0e0a236a4b6b5052ceb799e3ccb758d8e44ac2727201a873ef49c4a340115d0065d03af65fa41ec8492c9a9589a805ab4ad67f70162f51537eb307"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"2d7e1e27a5d7a24967335f66fd8ccbab336e3006f355392fd9b4248c1c0585ea","author":"acc-cam","kind":"leave","body":{},"epoch":1,"signature":"d33f16d0203b3bbb796e5d2dcc632fbaea8252648230149a29963d761b65e57f3b513e62b0ceb3362950d3ad31178e0801fa6df95fda7698e2a566a482ec9106"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"f94acb1e4eb8cce7b76c6ea1a2587881f1c87991116d46f563045b9db632c207","author":"acc-ana","kind":"rotate","body":{},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"d22b1e0e161a245e4d8e7028fe0534d6d9d25d304f4ad681e3a62a80c28e246e9da25b52843c99296f7a1bb38b07b0300dc43e6208df4b4f5a66d50c81c35f08"}
+      ]
+    },
+    "fresh": {
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":0,"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","author":"acc-zoe","kind":"genesis","body":{"account_id":"acc-zoe","public_keys":{"x25519":"11e1be381da83164b8000ae9b2389924c24f4e7c627a34b4164bbcaccfd73927","ed25519":"77c75d180fab53041f46d7cd80c9854009ac2d86f91ec7fa8aae45515eaa760f"}},"epoch":1,"key_commit":"e0d8a97c673b33c41be894984603f9fc9b734437c49cc37fa7e46ff151e88f36","envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"0d623fdcb4332849a25ea982cb3c39716101db4d5bd4fbca439f444ade8113e8cb24bd9d6f9202694be3db5cc424b507622b5e0313ab9ad3e71095e0afebb50b"}
+      ]
+    },
+    "bad-prev-hash": {
+      "from": "ana",
+      "entries": [
+        {"log":"valid","at":1,"patch":{"prev_hash":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}}
+      ]
+    },
+    "skipped-n": {
+      "from": "ana-bo",
+      "entries": [
+        {"log":"valid","at":2,"patch":{"n":3}}
+      ]
+    },
+    "wrong-signer": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"63547777120732d1485329910958180166a18ebc76d7a30f6953817c942232a437bef025ab26b8203ee1261bc17bdb0d12787cd94df9f4e3ef73643fae92b70c"}
+      ]
+    },
+    "writer-adds": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-bo","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"reader","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"b4925729fa1e2871f1bdfd220965bcc2c55661d30051a43a74c35af573a011aaedd110acb81f3d902d9c728de40383a28cbe3844992e6c752cd5fa36c1ab4c0a"}
+      ]
+    },
+    "wrong-epoch": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"remove","body":{"account_id":"acc-bo"},"epoch":1,"signature":"96e3c96b2cdfdff3095235fef38537fc39e4df7e1c7e7e8ca84f67805880c35f841e17d934e922f20e0f36eedf96319c933502dfa30d125c68be2559ff78600d"}
+      ]
+    },
+    "missing-key-commit": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"remove","body":{"account_id":"acc-bo"},"epoch":2,"envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"6d93624ed14997961568b6a4a66e0056bf08116fb511f83e1a1e50649f5a818364d0c73d0dfd15a8e705c8c45c1f71d4995445729d36cf1c8ffb4c124cfcc307"}
+      ]
+    },
+    "admin-removes-admin": {
+      "from": "ana-al-bea",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"0e66efa31a8402b94bf7c060baff5e88b022de543273c262427c3482a98c6c00","author":"acc-al","kind":"remove","body":{"account_id":"acc-bea"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"eb7b99807315e823fc4f9a979beebad2f0e56183c994cda055c941409a9d62b2501a3996025e72094fe6bc92dd07dfedc6f1247e1403c5496cfde7be5bac9706"}
+      ]
+    },
+    "owner-leaves": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"leave","body":{},"epoch":1,"signature":"7dda4938ea9bdc4862bd5f4eb372d3bbe964782949b950e16553330768cddd8021c74aec9a380198e221a36d5c93acf5b6e6856127837ff58e64e43f6877a901"}
+      ]
+    },
+    "emergency-by-admin": {
+      "from": "ana-al",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"2a841a4857b83970f5db906070ccdc514571afa5d6429c0e1bdb76254b87c0b7","author":"acc-al","kind":"add","body":{"account_id":"acc-eve","public_keys":{"x25519":"593369dde2ee065c03be6eeb3b56c5165c24c65d4460696632a13c18e5daa54c","ed25519":"a82b2a8e6a0c71df98ac9aaff0d0dd901f03c53d9c731382c602907b6977c6e3"},"role":"emergency","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"3ca1c034d267047507bf8899c8c6f7b641f6c9eb08289c3f13c1a9b3c2de9ccf8e6752ec821c704392606c59d0a579a320eb91a8a43a527be9200ec104e3a205"}
+      ]
+    },
+    "no-genesis": {
+      "entries": [
+        {"log":"valid","at":1}
+      ]
+    },
+    "second-genesis": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"genesis","body":{"account_id":"acc-ana","public_keys":{"x25519":"9306cf1456b0007c458c93a7b192fbef641f467cb0e29a7fa53d9065980a4830","ed25519":"9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"189f586846da7ba811b9851d3d1b0dd08d9c779963c162b1b2119290e0a38aa3b7b74cfa5f44f1b97976768adb9be9ad87ce5b47b774c44a1f111abee1bd9d0d"}
+      ]
+    },
+    "unknown-author": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-relay","kind":"add","body":{"account_id":"acc-relay","public_keys":{"x25519":"e7b3129cab629a16698b7fb1caf6b648adc098f5b4cc05827eb98ca41f9ba90c","ed25519":"d63d92c97a4db2744c48f986865c6bae0697d0399eb24f05cd3642b3e8793e28"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"09a27adedaad8ffb983ace3abfe386b5660bece820d354a47d54bdf78e78cff4104b0717e5e700755bf28b6b05a361c84dffa46c5e7b7cedc6a195c7f9180308"}
+      ]
+    },
+    "owner-granted": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"owner","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"eb9924175b72644018526b583771de69efb8c977e3a80b8c35965cb984e1222431a3fc37f03f19b83c6708cc1cf226664ebe3f9497c9b92385a7d3d7e0285b00"}
+      ]
+    },
+    "key-change-attack": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"admin","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"2594be5e7fd2950759211336600ab5a590ef07b416100bb2cb8d91fdd7d0db2659940c5cbeee52ac2e7faf1551023297e6d4a1234bcc29c2a9c9dcfdfa51a106"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"745cadaade687db8d9268f6ab5f69cc91d16aeceda857470b91d44cb45f9f019","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-ana","public_keys":{"x25519":"dfe8cf769928d65e0373900a73b9cdd0f61fcd6a330f3af308ec9178abd61e36","ed25519":"b3f21a49f1fd7bc0c6fb2d44925eb3fe6deccff0e41b6fbb8d0ac764e77843c1"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"7fe8d99ee05ab98072e4c13b4ba920011ccc4a2cda58facceffbce85bb5c7463974c70cdfffedf97c251fb9a041047f24091fa025b79f7542475a7f5f834dd01"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"6ca413be239ebed6686505a07beaf159aff179a6e6b29abc79955b215f4711a6","author":"acc-ana","kind":"remove","body":{"account_id":"acc-bo"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"e12e2089575e6c255527ead404e703b43d0bafda01d367871a382d6778fc7e7869af37a89538f714166cfa28e548324fda34e3ae36ee8035e6c2b8348ec23b05"}
+      ]
+    },
+    "admin-key-changes-admin": {
+      "from": "ana-al-bea",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"0e66efa31a8402b94bf7c060baff5e88b022de543273c262427c3482a98c6c00","author":"acc-al","kind":"key-change","body":{"account_id":"acc-bea","public_keys":{"x25519":"46cbd47615f382a74c1633e08b9777c0ee28140031359dd4404094079c734d25","ed25519":"34f3bb8835e30ca7a3e847cd7f0018f72d7039c9fe42a68b82f1967630b5f392"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"a0abc208820132af6299907d8d72b737310021bd37cc2ba8dce87ce638268f54a8d706d39d3c0ac186185b7dabf74ef337cd51f95cd9e1233c13aae39aec810e"}
+      ]
+    },
+    "remove-emergency-by-admin": {
+      "from": "ana-al-eve",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"1dad9e100687a3b4270517e2b7eedd7907e22f026b9c9c78a8e0e501b53e9e6f","author":"acc-al","kind":"remove","body":{"account_id":"acc-eve"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"7e4f864bfc05e54a2a90974f4b7a26077c861c4935c472cf0d102e42b1fb0d1548a31a57564d2fe04363a7ab7315e31bc2215820d37e4347a1165a8ec7806303"}
+      ]
+    },
+    "set-role-emergency-by-admin": {
+      "from": "ana-al-eve",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"1dad9e100687a3b4270517e2b7eedd7907e22f026b9c9c78a8e0e501b53e9e6f","author":"acc-al","kind":"set-role","body":{"account_id":"acc-eve","role":"writer"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"8a3320942a9e5feab32ce929561c736fba7deea63c4d623cac58db610486bf046ae103093e07f5383753ba8a643c7beaab4c69de2930a37c0a59fc7337c59806"}
+      ]
+    },
+    "set-role-admin-by-admin": {
+      "from": "ana-al-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"dde6b83198c47c0c7497688fd1eb74a87fb5a491eef1cf990aadf5273d690c34","author":"acc-al","kind":"set-role","body":{"account_id":"acc-bo","role":"admin"},"epoch":1,"signature":"e9382394c0f90aeab1b201653faa51bf0105cf09200666a910692ffb4d94ec17726e6b3bd2ce3dbee1eb8a81e0f56a41a33416199db2840067a38ad9b1d1e906"}
+      ]
+    },
+    "transfer-to-emergency": {
+      "from": "ana-al-eve",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"1dad9e100687a3b4270517e2b7eedd7907e22f026b9c9c78a8e0e501b53e9e6f","author":"acc-ana","kind":"transfer","body":{"account_id":"acc-eve"},"epoch":1,"signature":"93344e07d082674358110c46b8991555a875052702323b202a8ce27b0e14cfbaa38611747588284b22f2a5d7ec75b4847adb64b875168252f073c0ccebc6cd01"}
+      ]
+    },
+    "field-of-wrong-type": {
+      "from": "ana",
+      "entries": [
+        {"log":"valid","at":1,"patch":{"n":"1"}}
+      ]
+    },
+    "fraction-in-body": {
+      "from": "ana",
+      "entries": [
+        {"log":"valid","at":1,"patch":{"body":{"ratio":1.5}}}
+      ]
+    },
+    "extra-field": {
+      "from": "ana",
+      "entries": [
+        {"log":"valid","at":1,"patch":{"note":"extra"}}
+      ]
+    },
+    "entry-not-object": {
+      "from": "ana",
+      "entries": [
+        null
+      ]
+    },
+    "vouch-admin": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"admin","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"2594be5e7fd2950759211336600ab5a590ef07b416100bb2cb8d91fdd7d0db2659940c5cbeee52ac2e7faf1551023297e6d4a1234bcc29c2a9c9dcfdfa51a106"}
+      ]
+    },
+    "vouch-cam": {
+      "from": "vouch-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"745cadaade687db8d9268f6ab5f69cc91d16aeceda857470b91d44cb45f9f019","author":"acc-ana","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"648e4d8d6dad46e529135990ffa1792d9013bff9f1922589a746a59499356fafa87700e75b866e72a065b4b47cc633b81c88da6b75b568cfa7b7d84086015a03"}
+      ]
+    },
+    "vouch-set-by-admin": {
+      "from": "vouch-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"8a8ebc284d2c0ff47d233a721aa952c8883c75ccc4cab0ea12014c4b285bb38a","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"a8631a858b4ae30cdf037ea78a9022442efb5e2d94873fa4b96e66fa15b33d56","ed25519":"7d5e9eadc01e5319e58f1c625ff091e209e95746abd9069527cf1def6aa1b504"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"78c92332ea5814b77239942a7840dd1097f6e6adb7f97cd82b73c5e89587bbfd84baa8a5d2cd78b481603964b85e70cd6e1888c98b1bfb8f8065658cb8fa2a02"}
+      ]
+    },
+    "vouch-attack-transfer": {
+      "from": "vouch-set-by-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"15270e3a9ffda3a55b448878693b14d28f2ae5a705de22ff73370c85723a4b78","author":"acc-ana","kind":"transfer","body":{"account_id":"acc-cam"},"epoch":1,"signature":"2cbd059c0f8cfa79553a4352ff3915397f51ae9e74be25356c472400221efafc6a07764e80ac021f7121071b2f5fbcac910d4ef73476999ba6e3205951967c0d"}
+      ]
+    },
+    "vouch-attack-promote": {
+      "from": "vouch-set-by-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"15270e3a9ffda3a55b448878693b14d28f2ae5a705de22ff73370c85723a4b78","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"admin"},"epoch":1,"signature":"86efd8639696553ad54eb87422a176333487f6d2c11814535044682c6eb1feed3ec6f581d2fda56ba6758df93761f1babb8b2920a1c3d1ebc84270185985d60f"}
+      ]
+    },
+    "vouch-attack-emergency": {
+      "from": "vouch-set-by-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"15270e3a9ffda3a55b448878693b14d28f2ae5a705de22ff73370c85723a4b78","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"emergency"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"e1a0395ed05917767f0c09a956fa74401bf659c2022f2a634b806f44a0de07bcaaeb833b2c7cf0c03059f2a2fbc20929cc1e7a1456e732c553ae3ffc42a4990d"}
+      ]
+    },
+    "vouch-confirmed": {
+      "from": "vouch-set-by-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"15270e3a9ffda3a55b448878693b14d28f2ae5a705de22ff73370c85723a4b78","author":"acc-ana","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"a8631a858b4ae30cdf037ea78a9022442efb5e2d94873fa4b96e66fa15b33d56","ed25519":"7d5e9eadc01e5319e58f1c625ff091e209e95746abd9069527cf1def6aa1b504"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"a29e81bccfcf2c1eb443568a29b3cbe3822951d2d7188f0e802f7e591398dfc02d02054f804439fbb39930241cd640e8e8f23337d60295d7c6429feee970a40d"}
+      ]
+    },
+    "vouch-confirmed-transfer": {
+      "from": "vouch-confirmed",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"c3017dc771ad6cd6f51fe2b1cff3b625e224bde8c97434cc4dfe589618630b43","author":"acc-ana","kind":"transfer","body":{"account_id":"acc-cam"},"epoch":1,"signature":"3d60f63569d8c5f7deecc3b277ea42c044538321b055603cbb231b15f0bbe338d754f83378152cf7880089bdcc3e2999e1118cb874607681101835b7c688880a"}
+      ]
+    },
+    "vouch-confirmed-promote": {
+      "from": "vouch-confirmed",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"c3017dc771ad6cd6f51fe2b1cff3b625e224bde8c97434cc4dfe589618630b43","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"admin"},"epoch":1,"signature":"75f98ff6cf36c19bfc3a61571d28d89b613cf78ad08d96ba35e178453a99c73072aaec7f86dc38c589fbb4acc9152520d367440ef6b0d3d48443ebc8923d6a05"}
+      ]
+    },
+    "vouch-confirmed-emergency": {
+      "from": "vouch-confirmed",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"c3017dc771ad6cd6f51fe2b1cff3b625e224bde8c97434cc4dfe589618630b43","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"emergency"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"a56fe936373728253667a2edcbb16d6c0698dea0c8472f9f19f45302d71991c65c0a9c5020f3099bd9e0393653f83509ec79644c716a5233ef7c19468b0cfe0c"}
+      ]
+    },
+    "vouch-bo-adds-cam": {
+      "from": "vouch-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"745cadaade687db8d9268f6ab5f69cc91d16aeceda857470b91d44cb45f9f019","author":"acc-bo","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"1429738c57886a8749db6909cd9a0c6b81cbcd182ac75872e7281607ba687a23790609b0afd545f74fe1a286907cf4ad42e8d43ea7fec81d9a15919bab7b1e09"}
+      ]
+    },
+    "vouch-bo-adds-cam-promoted": {
+      "from": "vouch-bo-adds-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"7a89a92daa3bfb7a531277c56fa1b1c72bb87a66496d65836210e866936e1a9c","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"admin"},"epoch":1,"signature":"457243fdaba4e840919b65ba7cbf40bbd428602cb213997891089926cfc539fcb3176922e42c4c4d83f91bb9e30383a8e4a2fd71a3469b4bbf6e212d0fc5a00f"}
+      ]
+    },
+    "vouch-same-keys": {
+      "from": "vouch-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"8a8ebc284d2c0ff47d233a721aa952c8883c75ccc4cab0ea12014c4b285bb38a","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"1740b1ccbbba5daa25a2c19415da74a8bba584da6211b96f1dec6a0472d851a99226e0431f9c36d371f64cd9fd75a5732e0b4fb62f798b74ba14d4b1692fd603"}
+      ]
+    },
+    "vouch-x25519-only": {
+      "from": "vouch-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"8a8ebc284d2c0ff47d233a721aa952c8883c75ccc4cab0ea12014c4b285bb38a","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"ee0f37a6847ced5d7033cb645a07cdfacedb51819519e9d094bc64448c3c827c","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"78930c66793245aee32726d6e6211fce9df9d8a159144eec5d28d1dc7895c9f1f5708a60abf300354ff1fc43b69c96fdc9ef8f827723255364252377469fa30b"}
+      ]
+    },
+    "rejoin": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-bo","kind":"leave","body":{},"epoch":1,"signature":"bef9c6ad935b53f9ff35847f30e6bc9e6b40351b44a5ff8bbc0f9d31c24cdaf45cf7e1b11a8102d3c55c310b81c5479a5dae3c46f23471b337825cacc50fb600"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"d6cb01d48946755a56ac55799d69d3c0a60dfffb156a9d7405cce704654b12b8","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"28e6857eae3b6996b9cd980049d886729d77c09ed70ffb1ecc3006994ad2ae357a87f5079f9aa277532acf139690cacf4f02d629aec10d2d6106f66d27514d01"},
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"c84e68b64eda809bc09d0113524cbf1bb7b1da8ff35cc4c7492e3fdf224d4f62","author":"acc-ana","kind":"rotate","body":{},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"4b365eaa3c613c2f5f8effb1de9fd2313ad35593f2094c43ec3178525c4e14c4053a257341bfa905f57175d4d7c57bdca61d61c9dd4e94d96f0f8c4718386108"}
+      ]
+    }
+  }
+}
