@@ -32,15 +32,20 @@ export function admit(
 		firstPull,
 	})
 	device.holdsDetected += held.length
+	const page: Page = {
+		before: new Map(prepared.map((item) => [item.key, space.records.get(item.key)])),
+		touched: new Set(),
+	}
 	const groups = new Map<string, Prepared[]>()
 	for (const item of prepared) {
 		if (isHeld(item, held)) {
 			groups.set(item.author, [...(groups.get(item.author) ?? []), item])
 		} else {
 			applyOne(device, space, item)
+			page.touched.add(item.key)
 		}
 	}
-	countSilent(device, [...groups.values()].flat())
+	countSilent(device, space, [...groups.values()].flat(), page)
 	for (const [author, group] of groups) {
 		space.held.push({ tick, author, changes: group })
 		space.reports.push({ tick, space: space.index, author, count: group.length })
@@ -53,12 +58,29 @@ export function admit(
  */
 const appliedChanges = new WeakSet<HeldChange>()
 
+/** Each record of a page before it is applied, and the keys a change that was not held applied to. */
+export type Page = {
+	readonly before: ReadonlyMap<string, unknown>
+	readonly touched: Set<string>
+}
+
 /**
  * The checker's own count of held changes that reached a record anyway (ADR 0002 decision 4: a held
- * pull is never applied silently). Approving a hold applies its changes later, through `decide`.
+ * pull is never applied silently): a held change `applyOne` merged, or a held record whose object
+ * changed in its page when no change that was not held touched it. Approving a hold applies its
+ * changes later, through `decide`.
  */
-export function countSilent(device: Device, held: readonly HeldChange[]): void {
-	for (const item of held) if (appliedChanges.has(item)) device.silentApplies += 1
+export function countSilent(
+	device: Device,
+	space: DeviceSpace,
+	held: readonly HeldChange[],
+	page: Page,
+): void {
+	for (const item of held) {
+		const moved =
+			!page.touched.has(item.key) && space.records.get(item.key) !== page.before.get(item.key)
+		if (appliedChanges.has(item) || moved) device.silentApplies += 1
+	}
 }
 
 /** Applies a change: merges it into the record, and sets its base and its author. */

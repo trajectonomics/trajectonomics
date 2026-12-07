@@ -57,13 +57,31 @@ describe("the checks catch what the review planted", () => {
 		const device = sim.devices[0]
 		if (device === undefined) throw new Error("no device")
 		const space = spaceOf(sim, 0)
-		const record = recordOf("note", "n-1", { body: ["held", AT] })
-		const held = { key: keyOf("note", "n-1"), seq: 1, author: "acc-1", headN: 0, incoming: record }
-		countSilent(device, [held])
+		const key = keyOf("note", "n-1")
+		const held = {
+			key,
+			seq: 1,
+			author: "acc-1",
+			headN: 0,
+			incoming: recordOf("note", "n-1", { body: ["held", AT] }),
+		}
+		const page = () => ({
+			before: new Map([[key, space.records.get(key)]]),
+			touched: new Set<string>(),
+		})
+		const first = page()
+		countSilent(device, space, [held], first)
 		expect(device.silentApplies).toBe(0)
 		applyOne(device, space, held)
-		countSilent(device, [held])
+		countSilent(device, space, [held], first)
 		expect(device.silentApplies).toBe(1)
+		const second = page()
+		space.records.set(key, recordOf("note", "n-1", { body: ["merged around applyOne", AT] }))
+		countSilent(device, space, [{ ...held }], second)
+		expect(device.silentApplies).toBe(2)
+		second.touched.add(key)
+		countSilent(device, space, [{ ...held }], second)
+		expect(device.silentApplies).toBe(2)
 		finalChecks(sim)
 		expect(kindsOf(sim)).toContain("hold-not-reported")
 	})
