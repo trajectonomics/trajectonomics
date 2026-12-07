@@ -837,6 +837,8 @@ export function reconcileBalance(
   const today = localDate(now);
   const anchor = latestAnchor(state, account.id, pocketId);
   const computed = anchor === null ? null : balanceForward(state, anchor, account.id, pocketId, today);
+  const expected = input.expectedSatang ?? null;
+  if (expected !== null && computed !== expected) throw new Error("balance_changed");
   let recordStamp: string | null = null;
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
@@ -940,6 +942,17 @@ export function reconcileBalance(
         throw new Error("transfer_same_slot");
       }
 
+      // A counterpart the session already confirmed keeps its balance from before this transfer
+      // (ADR 0021), read before the transfer record is written.
+      const counterpartAnchor =
+        isTransfer && input.counterpartAlreadyChecked === true && counterpartAccountId !== null
+          ? latestAnchor(state, counterpartAccountId, counterpartPocketId)
+          : null;
+      const counterpartHeld =
+        counterpartAnchor === null || counterpartAccountId === null
+          ? null
+          : balanceForward(state, counterpartAnchor, counterpartAccountId, counterpartPocketId, today);
+
       state.records.push({
         id: `rec-demo-${state.nextId++}`,
         kind,
@@ -971,6 +984,20 @@ export function reconcileBalance(
           ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
           : b.localDate.localeCompare(a.localDate),
       );
+      if (counterpartAnchor !== null && counterpartAccountId !== null && counterpartHeld !== null) {
+        let holdSetAt = oneMillisecondAfter(demoStamp(now));
+        if (instant(holdSetAt) <= instant(counterpartAnchor.setAt)) {
+          holdSetAt = oneMillisecondAfter(counterpartAnchor.setAt);
+        }
+        state.balanceAnchors.push({
+          id: `anchor-demo-${state.nextId++}`,
+          accountId: counterpartAccountId,
+          pocketId: counterpartPocketId,
+          balanceSatang: counterpartHeld,
+          localDate: input.localDate,
+          setAt: holdSetAt,
+        });
+      }
     }
   }
 

@@ -8,6 +8,7 @@
   import { api } from "$lib/api";
   import { track } from "$lib/analytics";
   import { applyReconcileKey } from "$lib/amountInput";
+  import { padKeyTouches, reconcilePadValue } from "$lib/reconcilePad";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { pocketLook } from "$lib/pocketLook";
   import { isAccountNumberName, pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -39,6 +40,7 @@
     onClose,
     onSaved,
     onChanged,
+    onStale,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -50,6 +52,8 @@
     onSaved: (payload: WalletsPayload) => void;
     /** Reloads the wallet list after a rename or a removal, before the sheet closes. */
     onChanged: () => void | Promise<void>;
+    /** Reloads the wallet list when a save is refused because the balance moved (ADR 0021). */
+    onStale: () => void | Promise<void>;
   } = $props();
 
   const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
@@ -71,6 +75,16 @@
   const startValueText = startComputed === null ? "0" : String(startComputed / 100);
   let expr = $state<string>(startValueText);
   let replacing = $state<boolean>(startComputed !== null);
+  // Until the person types, the pad follows the live balance and stays selected (#1338), so a
+  // balance that moves while the sheet is open is what an untouched check confirms (ADR 0021).
+  let touched = $state<boolean>(false);
+  const liveValueText = $derived(computed === null ? "0" : String(computed / 100));
+  $effect(() => {
+    const next = reconcilePadValue(untrack(() => expr), touched, computed);
+    if (next === untrack(() => expr)) return;
+    expr = next;
+    replacing = true;
+  });
   let showNumpad = $state<boolean>(true);
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
@@ -253,13 +267,14 @@
 
   /** Opening the pad on an untouched old value selects it again, so the next digit replaces it. */
   function toggleNumpad() {
-    if (!showNumpad && startComputed !== null && expr === startValueText) replacing = true;
+    if (!showNumpad && computed !== null && expr === liveValueText) replacing = true;
     showNumpad = !showNumpad;
   }
 
   function messageFor(error: unknown): string {
     const code = String(error);
     if (code.includes("negative_balance")) return t(lang, "negativeBalance");
+    if (code.includes("balance_changed")) return t(lang, "balanceChanged");
     if (code.includes("resolution_required")) return t(lang, "resolutionRequired");
     if (code.includes("resolution_kind_invalid")) return t(lang, "resolutionKindInvalid");
     if (code.includes("transfer_same_slot")) return t(lang, "transferSameSlot");
@@ -419,6 +434,7 @@
         actualSatang: satangValue,
         localDate: todayYmd(),
         resolution: resolution(),
+        ...(computed !== null ? { expectedSatang: computed } : {}),
         ...(sentPaybacks.length > 0 ? { paybacks: sentPaybacks } : {}),
       });
       if (sentPaybacks.length > 0) {
@@ -432,6 +448,7 @@
     } catch (error) {
       submitError = messageFor(error);
       saving = false;
+      if (String(error).includes("balance_changed")) void onStale();
     }
   }
 </script>
@@ -828,8 +845,12 @@
       {saving}
       allowZero
       submitDisabled={!canSave}
-      onKey={tapKey}
+      onKey={(key) => {
+        if (padKeyTouches(key)) touched = true;
+        tapKey(key);
+      }}
       onInput={(value) => {
+        touched = true;
         expr = value;
         replacing = false;
       }}
