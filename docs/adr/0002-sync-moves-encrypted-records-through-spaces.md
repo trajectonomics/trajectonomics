@@ -14,6 +14,7 @@ first of six sync ADRs:
 | [0005](0005-emergency-access-a-trusted-contact-and-a-printed-kit.md) | Emergency access: a trusted contact after a waiting period, and a printed kit |
 | [0006](0006-the-shared-ledger-both-apps-write-accounts-and-transactions.md) | The shared ledger: the record types OpenJot and OpenRetire both write, and how they merge |
 | [0007](0007-sync-threat-model.md) | The threat model: what each attacker can learn or do |
+| [0008](0008-sync-is-tested-before-it-takes-money.md) | The tests and the beta stages that come before hosted sync takes money |
 
 ## Context
 
