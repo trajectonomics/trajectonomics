@@ -8,7 +8,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 |---|---|---|
 | [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 58 |
 | [records.md](records.md) | Add and edit expense, income, transfer and investment buy; slip scanning and review | 49 (1 is a gap: no photo) |
-| [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, credit cards, net worth, and the monthly update session | 38 |
+| [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, credit cards, net worth, and the monthly update session | 39 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
 | [debts.md](debts.md) | Owed and owing, paybacks, people | 33 |
 | [settings.md](settings.md) | Welcome tour, Info and settings, account, backup and export, feedback, slip donation | 41 |
