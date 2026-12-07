@@ -99,7 +99,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 ### Needs a product decision first
 
 - **A credit card account.** J3 and J6 have nowhere to put a card's outstanding balance. Card accounts are left out on purpose today (`wallet.rs:2743` tests it), so this is a product change, not a fix.
-- **Offering the clipboard on return.** "Use ฿13,800?" when the person comes back with an amount copied would remove the typing. The pad's Paste button already reads the clipboard on tap (`Numpad.svelte:38-44`). Reading it unprompted on resume makes Android show a "pasted from your clipboard" notice and raises a trust question. Show the chip only while a balance or amount sheet is open.
 - **Reading bank notifications.** A notification listener could pick up amounts from bank push notifications. It needs a special permission, Google Play treats it as sensitive, and a bad parse files the wrong amount. Not recommended now.
 - **Opening the bank's app from its wallet.** Store each bank's and invest app's Android package id and add an Open button on the wallet sheet. It saves finding the icon but not the switch itself, and package ids can change.
 

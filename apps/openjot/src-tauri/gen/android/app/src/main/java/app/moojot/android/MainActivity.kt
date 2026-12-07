@@ -2,6 +2,7 @@ package app.moojot.android
 
 import android.Manifest
 import android.appwidget.AppWidgetManager
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -485,6 +486,18 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun markJotted(localDate: String) {
             DailyReminder.markJotted(this@MainActivity, localDate)
+        }
+
+        /** The first text on the clipboard, or "" when there is none or it cannot be read (#1341). */
+        @JavascriptInterface
+        fun readClipboardText(): String {
+            return try {
+                val clip = getSystemService(ClipboardManager::class.java)?.primaryClip ?: return ""
+                if (clip.itemCount == 0) return ""
+                clip.getItemAt(0).coerceToText(this@MainActivity)?.toString() ?: ""
+            } catch (e: Exception) {
+                ""
+            }
         }
 
         @JavascriptInterface

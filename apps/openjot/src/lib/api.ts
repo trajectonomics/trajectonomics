@@ -68,6 +68,8 @@ declare global {
       backfillExistingSlips(itemsJson: string): void;
       readSlipImageDataUrl(relativePath: string): string | null;
       shareTextFile(filename: string, mimeType: string, content: string): boolean;
+      /** The clipboard's first text, or "" when there is none (#1341, read only while an amount pad is open). */
+      readClipboardText?(): string;
       pickStatementPdf(): void;
       /** Android 13+: leave the app's screen out of the Recents thumbnail (app lock, #79). */
       setRecentsHidden?(hidden: boolean): void;
