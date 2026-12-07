@@ -64,6 +64,8 @@ new tab. The `/openjot/download` Worker route stays live for links that already 
 
 ## Amendment, 2026-12-07: the sign-up is in the hero
 
+The three steps were cut on 2026-12-08 (ADR 0046's amendment of that day); the rest of this amendment stands.
+
 The form and the goal counter are in the OpenJot hero's copy column, and the three steps run under both columns, not in a separate
 section after it (owner, 2026-12-07; [ADR 0046](./0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md),
 amended the same day). `OpenJotTesters.astro` is now `OpenJotSignup.astro`, which the hero renders, and

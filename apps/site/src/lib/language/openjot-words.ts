@@ -6,15 +6,10 @@ export type OpenJotFaqWords = Pick<
 	"faqEyebrow" | "faqHeading" | "faqQuestions" | "faqAnswers" | "faqComparisonLink"
 >
 
-/** The closed-test sign-up form's words: three steps, the form's labels and its two results. */
+/** The closed-test sign-up form's words: the form's labels and its two results. */
 export interface OpenJotTestersWords {
 	readonly testersEyebrow: string
 	readonly testersHeading: string
-	readonly testersLede: string
-	/** Three sign-up steps, in the order the page lists them. */
-	readonly testerStepTitles: readonly string[]
-	/** One short sentence per sign-up step, in the same order, at most twelve words. */
-	readonly testerStepCopies: readonly string[]
 	readonly testerEmailLabel: string
 	readonly testerEmailPlaceholder: string
 	readonly testerButton: string

@@ -1,6 +1,15 @@
 export { fromBase64url, toBase64url } from "./base64url"
 export { type CauseClaim, checkCause } from "./cause"
 export {
+	checkDeletionNotice,
+	type DeletionCheck,
+	type DeletionNotice,
+	type DeletionProblem,
+	deletionMessage,
+	signDeletionNotice,
+	verifyDeletionNotice,
+} from "./deletion"
+export {
 	entryHash,
 	entryMessage,
 	GENESIS_PREV_HASH,
@@ -21,6 +30,7 @@ export type {
 	ReplayProblem,
 } from "./log-state"
 export { type ChangeClaim, checkChange, currentKeyOf, type Validity } from "./validity"
+export { validateDeletion } from "./wire-deletion"
 export type { WireCode, WireFailure, WireResult } from "./wire-fields"
 export { WIRE_LIMITS } from "./wire-limits"
 export { type LogAppendRequest, validateLogAppend } from "./wire-log"

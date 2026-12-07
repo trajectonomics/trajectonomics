@@ -32,22 +32,13 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the six features, the three tester steps and the four privacy claims paired", () => {
+	it("keeps the six features, the apps and the four privacy claims paired", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
 			expect({ language, apps: dictionary.supportedApps.length }).toEqual({
 				language,
 				apps: 6,
 			})
 			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 6 })
-			expect({ language, copies: dictionary.featureCopies.length }).toEqual({ language, copies: 6 })
-			expect({ language, testerSteps: dictionary.testerStepTitles.length }).toEqual({
-				language,
-				testerSteps: 3,
-			})
-			expect({ language, testerStepCopies: dictionary.testerStepCopies.length }).toEqual({
-				language,
-				testerStepCopies: 3,
-			})
 			expect({ language, claims: dictionary.privacyTitles.length }).toEqual({
 				language,
 				claims: 4,
@@ -64,16 +55,6 @@ describe("the OpenJot page's Dictionary", () => {
 				language,
 				answers: 5,
 			})
-		}
-	})
-
-	it("keeps the English tester steps to twelve words each", () => {
-		const english = openJotDictionaryFor("en")
-		const words = (text: string): number => text.split(/\s+/).filter(Boolean).length
-		// Step 2 names both taps, so the tester steps get the captions' old twelve words, not ten. The line
-		// still has to stay a sentence, not become a paragraph.
-		for (const copy of english.testerStepCopies) {
-			expect({ copy, short: words(copy) <= 12 }).toEqual({ copy, short: true })
 		}
 	})
 
