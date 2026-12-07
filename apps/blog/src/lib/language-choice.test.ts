@@ -4,7 +4,12 @@ import {
 	LANGUAGE_CHOICE_MAX_AGE_SECONDS,
 	languageChoiceLink,
 } from "@trajectonomics/language"
-import { FRONT_PAGE_VARY, isBlogFrontPage, languageChoiceResponse } from "./language-choice"
+import {
+	FRONT_PAGE_VARY,
+	isBlogFrontPage,
+	languageChoiceResponse,
+	treeFrontSlashResponse,
+} from "./language-choice"
 
 /** The page every test asks about, on the Site's one host. */
 const ORIGIN = "https://trajectonomics.com"
@@ -32,16 +37,16 @@ function locationOf(response: Response | undefined): string | undefined {
 
 describe("the Language menu stores the shared choice", () => {
 	test("stores Thai and returns to the same page without the parameter", () => {
-		const response = languageChoiceResponse(request("/blog/th/guides/a/?lang=th"))
+		const response = languageChoiceResponse(request("/th/blog/guides/a/?lang=th"))
 		expect(response?.status).toBe(302)
-		expect(locationOf(response)).toBe("/blog/th/guides/a/")
+		expect(locationOf(response)).toBe("/th/blog/guides/a/")
 		expect(setCookiesOf(response)).toEqual([EXPIRY, SHARED])
 		expect(response?.headers.get("cache-control")).toBe("no-store")
 	})
 
 	test("stores English, so a reader can return to the English tree", () => {
-		const response = languageChoiceResponse(request("/blog/th/guides/a/?lang=en"))
-		expect(locationOf(response)).toBe("/blog/th/guides/a/")
+		const response = languageChoiceResponse(request("/th/blog/guides/a/?lang=en"))
+		expect(locationOf(response)).toBe("/th/blog/guides/a/")
 		expect(setCookiesOf(response)[1]).toBe(
 			`${LANGUAGE_CHOICE_COOKIE}=en; Domain=trajectonomics.com; Path=/; Secure; SameSite=Lax; Max-Age=${LANGUAGE_CHOICE_MAX_AGE_SECONDS}`,
 		)
@@ -70,15 +75,15 @@ describe("the Language menu stores the shared choice", () => {
 
 	test("keeps every other query parameter byte for byte", () => {
 		const response = languageChoiceResponse(
-			request("/blog/th/?lang=th&type=compare&page=2&q=a%20b&x=1+2"),
+			request("/th/blog/?lang=th&type=compare&page=2&q=a%20b&x=1+2"),
 		)
-		expect(locationOf(response)).toBe("/blog/th/?type=compare&page=2&q=a%20b&x=1+2")
+		expect(locationOf(response)).toBe("/th/blog/?type=compare&page=2&q=a%20b&x=1+2")
 		expect(setCookiesOf(response)).toEqual([EXPIRY, SHARED])
 	})
 
 	test("answers HEAD as it answers GET", () => {
 		const response = languageChoiceResponse(
-			new Request(`${ORIGIN}/blog/th/?lang=th`, { method: "HEAD" }),
+			new Request(`${ORIGIN}/th/blog/?lang=th`, { method: "HEAD" }),
 		)
 		expect(response?.status).toBe(302)
 		expect(setCookiesOf(response)).toEqual([EXPIRY, SHARED])
@@ -86,7 +91,7 @@ describe("the Language menu stores the shared choice", () => {
 
 	test("leaves a method other than GET or HEAD to the assets", () => {
 		expect(
-			languageChoiceResponse(new Request(`${ORIGIN}/blog/th/?lang=th`, { method: "POST" })),
+			languageChoiceResponse(new Request(`${ORIGIN}/th/blog/?lang=th`, { method: "POST" })),
 		).toBeUndefined()
 	})
 
@@ -94,13 +99,33 @@ describe("the Language menu stores the shared choice", () => {
 		expect(languageChoiceResponse(request("/docs/?lang=th"))).toBeUndefined()
 		expect(languageChoiceResponse(request("/?lang=th"))).toBeUndefined()
 	})
+
+	test("stores a choice made on the Thai tree's own address too", () => {
+		const response = languageChoiceResponse(request("/th/blog/guides/a/?lang=en"))
+		expect(locationOf(response)).toBe("/th/blog/guides/a/")
+		expect(setCookiesOf(response)).toContain(EXPIRY)
+	})
+})
+
+describe("the Thai front page without its trailing slash", () => {
+	test("moves /th/blog to /th/blog/ with a 301, keeping the query string", () => {
+		const response = treeFrontSlashResponse(request("/th/blog?utm_source=x&q=a%20b"))
+		expect(response?.status).toBe(301)
+		expect(locationOf(response)).toBe("/th/blog/?utm_source=x&q=a%20b")
+	})
+
+	test("leaves the slashed address and every other path alone", () => {
+		expect(treeFrontSlashResponse(request("/th/blog/"))).toBeUndefined()
+		expect(treeFrontSlashResponse(request("/blog"))).toBeUndefined()
+		expect(treeFrontSlashResponse(request("/th/blog/guides/a"))).toBeUndefined()
+	})
 })
 
 describe("the front page follows the shared Language rule", () => {
 	test("no signal at all answers Thai and is never cached", () => {
 		const response = languageChoiceResponse(request("/blog/"))
 		expect(response?.status).toBe(302)
-		expect(locationOf(response)).toBe("/blog/th/")
+		expect(locationOf(response)).toBe("/th/blog/")
 		expect(response?.headers.get("cache-control")).toBe("no-store")
 		expect(response?.headers.get("vary")).toBe(FRONT_PAGE_VARY)
 		expect(setCookiesOf(response)).toEqual([])
@@ -108,12 +133,12 @@ describe("the front page follows the shared Language rule", () => {
 
 	test("a Thai browser goes to the Thai tree", () => {
 		const response = languageChoiceResponse(request("/blog/", { "accept-language": "th-TH" }))
-		expect(locationOf(response)).toBe("/blog/th/")
+		expect(locationOf(response)).toBe("/th/blog/")
 	})
 
 	test("a Thai country with no browser Language goes to the Thai tree", () => {
 		const response = languageChoiceResponse(request("/blog/", { "cf-ipcountry": "TH" }))
-		expect(locationOf(response)).toBe("/blog/th/")
+		expect(locationOf(response)).toBe("/th/blog/")
 	})
 
 	test("an English browser stays on the English front page", () => {
@@ -144,17 +169,17 @@ describe("the front page follows the shared Language rule", () => {
 				"accept-language": "en",
 			}),
 		)
-		expect(locationOf(response)).toBe("/blog/th/")
+		expect(locationOf(response)).toBe("/th/blog/")
 	})
 
 	test("/blog without its slash follows the same rule", () => {
 		const response = languageChoiceResponse(request("/blog"))
-		expect(locationOf(response)).toBe("/blog/th/")
+		expect(locationOf(response)).toBe("/th/blog/")
 	})
 
 	test("the front page's redirect keeps the query string", () => {
 		const response = languageChoiceResponse(request("/blog/?utm_source=x&q=a%20b"))
-		expect(locationOf(response)).toBe("/blog/th/?utm_source=x&q=a%20b")
+		expect(locationOf(response)).toBe("/th/blog/?utm_source=x&q=a%20b")
 	})
 
 	test("a deep English page is a shared link and never redirects", () => {
@@ -169,7 +194,7 @@ describe("the front page follows the shared Language rule", () => {
 
 	test("a page already in the Thai tree serves as it is", () => {
 		expect(
-			languageChoiceResponse(request("/blog/th/", { cookie: `${LANGUAGE_CHOICE_COOKIE}=th` })),
+			languageChoiceResponse(request("/th/blog/", { cookie: `${LANGUAGE_CHOICE_COOKIE}=th` })),
 		).toBeUndefined()
 	})
 
@@ -177,13 +202,13 @@ describe("the front page follows the shared Language rule", () => {
 		const response = languageChoiceResponse(
 			request("/blog/", { cookie: `${LANGUAGE_CHOICE_COOKIE}=fr` }),
 		)
-		expect(locationOf(response)).toBe("/blog/th/")
+		expect(locationOf(response)).toBe("/th/blog/")
 	})
 
 	test("knows only the two front-page spellings", () => {
 		expect(isBlogFrontPage("/blog")).toBe(true)
 		expect(isBlogFrontPage("/blog/")).toBe(true)
-		expect(isBlogFrontPage("/blog/th/")).toBe(false)
+		expect(isBlogFrontPage("/th/blog/")).toBe(false)
 		expect(isBlogFrontPage("/blog/guides/a/")).toBe(false)
 		expect(isBlogFrontPage("/blogger/")).toBe(false)
 	})
@@ -191,7 +216,7 @@ describe("the front page follows the shared Language rule", () => {
 
 describe("the Language menu's links", () => {
 	test("point at the same page in each tree and carry the choice", () => {
-		expect(languageChoiceLink("/blog/th/guides/a/", "th")).toBe("/blog/th/guides/a/?lang=th")
+		expect(languageChoiceLink("/th/blog/guides/a/", "th")).toBe("/th/blog/guides/a/?lang=th")
 		expect(languageChoiceLink("/blog/", "en")).toBe("/blog/?lang=en")
 	})
 })

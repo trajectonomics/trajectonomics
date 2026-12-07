@@ -2,6 +2,10 @@
 status: accepted
 ---
 
+> Amended on 2026-12-07: the Thai copy of every page is served at its own `/th/` address, which every visitor
+> reaches and a crawler can index, and `/th` answers 301 to `/th/` rather than to `/`; see
+> [ADR 0047](./0047-thai-pages-have-crawlable-urls.md).
+
 # Thai is the Default Language, through one shared rule
 
 The Site answered English when nothing chose: the stored choice, then `Accept-Language`, then

@@ -47,18 +47,19 @@ function codes(responses: readonly ProbeResponse[]): readonly string[] {
 const ROOT_DEFAULT = 0
 const ROOT_THAI = 1
 const ROOT_STORED_THAI = 3
-const ROOT_HOSTILE_COOKIE = 5
-const CHOICE_THAI = 7
-const CHOICE_UNKNOWN = 9
-const MOVED_PREFIX = 10
-const MOVED_DEEP_PREFIX = 12
-const ENGLISH_MISS = 16
-const RESERVED_PRELOAD = 17
-const RESERVED_DOCS = 18
-const RESERVED_BLOG = 19
-const RESERVED_DATA = 20
-const SITEMAP = 21
-const ROBOTS = 22
+const ROOT_HOSTILE_COOKIE = 8
+const ROOT_THAI_VISITOR = 4
+const CHOICE_THAI = 11
+const CHOICE_UNKNOWN = 13
+const MOVED_PREFIX = 14
+const MOVED_DEEP_PREFIX = 16
+const ENGLISH_MISS = 21
+const RESERVED_PRELOAD = 22
+const RESERVED_DOCS = 23
+const RESERVED_BLOG = 24
+const RESERVED_DATA = 25
+const SITEMAP = 26
+const ROBOTS = 27
 
 /** The clean answers with the answer at `index` replaced by `answer`. */
 function withAnswer(index: number, answer: Partial<ProbeResponse>): readonly ProbeResponse[] {
@@ -86,9 +87,14 @@ describe("the answers the local Worker gives", () => {
 		])
 	})
 
-	it("fails when a hostile stored value is not ignored", () => {
-		expect(codes(withAnswer(ROOT_HOSTILE_COOKIE, { html: '<html lang="en">' }))).toEqual([
-			"PAGE_LANGUAGE_WRONG",
+	it("fails when a root address does not send a Thai visitor to the Thai copy", () => {
+		expect(codes(withAnswer(ROOT_THAI_VISITOR, { location: "/" }))).toEqual([
+			"PROBE_LOCATION_WRONG",
+		])
+	})
+	it("fails when a hostile stored value is passed on into the redirect", () => {
+		expect(codes(withAnswer(ROOT_HOSTILE_COOKIE, { location: "/../../etc/passwd" }))).toEqual([
+			"PROBE_LOCATION_WRONG",
 		])
 	})
 

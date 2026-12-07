@@ -249,9 +249,9 @@ function wranglerConfig() {
   return JSON.parse(text.replace(JSONC_COMMENT, (_match, string) => string ?? ""));
 }
 
-test("the Worker owns the OpenJot paths on the apex and the comparison page's files", () => {
+test("the Worker owns the OpenJot paths on the apex and the retired alternative address", () => {
   const config = wranglerConfig();
-  assert.equal(config.assets.base_path, "/openjot/meowjot-alternative");
+  assert.equal(config.assets, undefined, "the Worker has no static assets: the comparison page retired");
   const patterns = config.routes.map((route) => route.pattern);
   for (const pattern of [
     "trajectonomics.com/openjot/download*",
@@ -265,28 +265,11 @@ test("the Worker owns the OpenJot paths on the apex and the comparison page's fi
   for (const pattern of ["openjot.trajectonomics.com", "moojot.trajectonomics.com"]) {
     assert.ok(patterns.includes(pattern), `the old host ${pattern} stays attached`);
   }
-  // The short links and the proxy run the Worker first; the comparison page's files never do.
-  const first = config.assets.run_worker_first;
-  for (const path of [
-    "/openjot/download",
-    "/openjot/download/*",
-    "/openjot/go",
-    "/openjot/go/*",
-    "/openjot/api/*",
-    "/openjot/ingest",
-    "/openjot/ingest/*",
-  ]) {
-    assert.ok(first.includes(path), `run_worker_first lists ${path}`);
-  }
-  assert.ok(
-    first.every((path) => !path.startsWith("/openjot/meowjot-alternative")),
-    "the comparison page is served from assets without the script",
-  );
 });
 
 test("the PostHog key is the same in wrangler.jsonc, the page and the app", () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-  const keys = [read("./wrangler.jsonc"), read("./public/analytics.js"), read("../src/lib/analytics.ts")].map(
+  const keys = [read("./wrangler.jsonc"), read("../src/lib/analytics.ts")].map(
     (text) => text.match(/phc_[A-Za-z0-9]+/)?.[0],
   );
   assert.ok(keys[0], "wrangler.jsonc has a key");

@@ -1,4 +1,4 @@
-# OpenJot's short links and comparison page
+# OpenJot's short links
 
 OpenJot's landing page is part of the Trajectonomics Site at
 **<https://trajectonomics.com/openjot/>**. This Worker, `moojot-site`, keeps the rest of what the
@@ -10,28 +10,26 @@ old site still needs under the same host:
 - the Google Play closed-test sign-up endpoint (`/openjot/api/testers`), which stores the email in D1;
 - the investment price feed (`/openjot/prices/v1/crypto.json`), built from Bitkub's public THB
   ticker for the app's holdings (ADR 0014);
-- the first-party PostHog proxy (`/openjot/ingest/*`), which the app and the comparison page use;
-- the OpenJot vs MeowJot comparison page at
-  **<https://trajectonomics.com/openjot/meowjot-alternative/>**.
+- the first-party PostHog proxy (`/openjot/ingest/*`), which the app uses;
+- the retired MeowJot alternative address, **<https://trajectonomics.com/openjot/meowjot-alternative/>**,
+  which answers 301 to the Thai OpenJot vs MeowJot comparison post on the blog (`apps/site` ADR 0047).
 
 Every other `/openjot/...` path belongs to the Site. The old hosts
 `openjot.trajectonomics.com` and `moojot.trajectonomics.com` stay attached only to redirect here
 and to keep relaying analytics from installed apps.
 
-The comparison page is plain HTML, CSS and JS with no build step and no dependencies. It is
-served by a Cloudflare Worker with Static Assets from a URL prefix (`assets.base_path`).
+This Worker has no static assets: every other `/openjot` path it reaches answers 404.
 
 | Path | What it is |
 |---|---|
-| `public/` | The comparison page at the root of the assets directory: `index.html`, `styles.css`, `boot.js` (sets the language before paint), `app.js` (language switch, release info, animated Moo), `analytics.js` (cookie banner, then PostHog), `_headers`, `img/`, `fonts/`. Served at `/openjot/meowjot-alternative/` |
-| `worker.js` | Worker entry. It owns the `/openjot` paths in `routes` and `run_worker_first`. |
+| `worker.js` | Worker entry. It owns the `/openjot` paths in `routes`. |
 | `release.js` | Request router, the old-host redirects, and the newest `openjot-v*` release lookup. It reads the monorepo's releases (API first, github.com when Cloudflare's shared IPs are rate limited), falls back to the archived `trajectonomics/moojot` release until the first `openjot-v*` exists, then caches the answer for 5 minutes. |
 | `testers.js` | The `/openjot/api/testers` POST: validation, the honeypot, the capped insert into D1 and the redirect back to the page's `:target` message. No logging, no analytics and no IP address or user agent. |
 | `prices.js` | The investment price feed: `/openjot/prices/v1/crypto.json` built from Bitkub's public THB ticker, cached at the edge for 15 minutes with a last-good copy for 7 days (ADR 0014). Every other class is a 404. |
 | `tracking.js` | Source links (`/openjot/go/…`, `/openjot/download/…`), cookieless counting of clicks and downloads, and the `/openjot/ingest` proxy to PostHog |
 | `migrations/0001_testers.sql` | The D1 `testers` table (email, language, created_at), applied by the deploy workflow. |
 | `release.test.js`, `testers.test.js`, `tracking.test.js`, `prices.test.js` | Tests |
-| `wrangler.jsonc` | Worker `moojot-site`: zone routes for `trajectonomics.com/openjot/*` and the custom domains `openjot.trajectonomics.com` and `moojot.trajectonomics.com` |
+| `wrangler.jsonc` | Worker `moojot-site`: zone routes for `trajectonomics.com/openjot/*` and the custom domains `openjot.trajectonomics.com` and `moojot.trajectonomics.com`. No `assets` block. |
 
 ## Links that matter
 
@@ -45,11 +43,9 @@ served by a Cloudflare Worker with Static Assets from a URL prefix (`assets.base
   `{ "release": null | { version, apk: { name, size, url }, checksumsUrl, … } }`.
 - `https://trajectonomics.com/openjot/api/testers` accepts a POST from the landing page's sign-up
   form and redirects (303) to `/openjot/#tester-thanks` or `/openjot/#tester-error`.
-- `https://trajectonomics.com/openjot/meowjot-alternative/` is the comparison page. `?lang=th` /
-  `?lang=en` forces a language. Otherwise the page uses the shared `traj_lang` cookie, then the old
-  `moojot_site_lang` localStorage choice, then the first supported browser language, and Thai when
-  nothing chooses. A language button writes the shared cookie and keeps writing localStorage. Thai
-  is the no-JS default.
+- `https://trajectonomics.com/openjot/meowjot-alternative/` (and anything under it) answers 301 to
+  `https://trajectonomics.com/th/blog/compare/openjot-vs-meowjot/`, keeping the query. Other methods
+  answer 405. The page itself retired on 2026-12-07.
 
 ## Source links
 
@@ -89,8 +85,7 @@ In PostHog, the events are:
   `country`, `platform`, `in_app_browser`.
 - `apk_download`: any `/openjot/download…` hit, with the same properties plus `via` (`link` for
   `/openjot/download/<source>`, `page` for a button on the Site's OpenJot pages, `direct`
-  otherwise), `outcome` (`apk`, `coming_soon`, `releases_page`) and `apk_version`. A button click
-  on the comparison page takes its source from that page's own `utm_*` tags.
+  otherwise), `outcome` (`apk`, `coming_soon`, `releases_page`) and `apk_version`.
 - Visitors who allow cookies also get PostHog's normal web analytics (`$pageview`, autocapture),
   with the `utm_*` tags as the referrer source. Download buttons carry
   `data-ph-capture-attribute-cta`.
@@ -129,12 +124,12 @@ the same Worker (`moojot-site`, see `wrangler.jsonc`):
 
 - Every `GET` and `HEAD` on `openjot.trajectonomics.com` or `moojot.trajectonomics.com` answers
   `301` to the same path under `https://trajectonomics.com/openjot`, keeping the query. `/` goes
-  to `https://trajectonomics.com/openjot/`, and `/meowjot-alternative` goes to
-  `https://trajectonomics.com/openjot/meowjot-alternative/`. The comparison page's old files
-  (`/img/*`, `/fonts/*`, `/styles.css`, the scripts, `/sitemap.xml`) go to the same file under
-  that path, so a shared card's old `og:image` still loads, and `/robots.txt` and `/llms.txt` go
-  to the Site's. Old short links such as `/download/ig` and `/go/ig` keep working, and are counted
-  once, at the new address.
+  to `https://trajectonomics.com/openjot/`, and `/meowjot-alternative` goes straight to the Thai
+  comparison post, `https://trajectonomics.com/th/blog/compare/openjot-vs-meowjot/`, in one hop. The
+  comparison page's old files (`/img/*`, `/styles.css`, `/sitemap.xml`, and so on) go to the same path
+  under `/openjot/`, where the Site answers 404. `/robots.txt` and `/llms.txt` go to the Site's. Old
+  short links such as `/download/ig` and `/go/ig` keep working, and are counted once, at the new
+  address.
 - Other methods on the old hosts answer `405` with `Allow: GET, HEAD`.
 - The one exception is `/ingest` and `/ingest/*`: it is proxied to PostHog exactly as before.
   App versions up to 1.4.0 send their analytics to `moojot.trajectonomics.com/ingest`, and 1.5.0
@@ -155,19 +150,15 @@ cd site && npx wrangler@4 dev --port 8799   # local preview at http://127.0.0.1:
 cd site && npx wrangler@4 deploy            # deploy by hand (needs a Cloudflare login for the Trajectonomics account)
 ```
 
-The page is at `http://127.0.0.1:8799/openjot/meowjot-alternative/` in `wrangler dev`, because
-`assets.base_path` mounts it there. `wrangler` is run with `npx` on purpose, so the repo's
-`package.json` doesn't gain a dependency.
+`wrangler` is run with `npx` on purpose, so the repo's `package.json` doesn't gain a dependency. The
+retired address answers 301 under `wrangler dev` too: `curl -I http://127.0.0.1:8799/openjot/meowjot-alternative/`.
 
 ## Deploys
 
 The site deploys from this monorepo's CI, `.github/workflows/deploy.yml`, the same way the other
 Workers do. A push to `main` that changes a file under `apps/openjot/site` deploys the Worker; a
 push that changes only the rest of `apps/openjot`, or the shared workspace inputs, does not,
-because the site has no build and imports nothing from the workspace. `packages/language` is not an
-input for the same reason: `boot.js` and `app.js` cannot import TypeScript, so
-`tooling/guards/openjot-language.test.ts` compares them with the package, and a change there has to
-edit the site before it passes. To deploy by hand, open Actions → **Deploy** → **Run workflow** and
+because the site has no build and imports nothing from the workspace. To deploy by hand, open Actions → **Deploy** → **Run workflow** and
 pick `openjot`. The `DEPLOYS_ENABLED` switch and the Cloudflare secrets are described in
 `docs/runbooks/deploy.md`.
 
@@ -178,80 +169,13 @@ App releases are separate and stay manual: an `openjot-v*` tag pushed by the own
 `docs/release/android.md`.
 
 The PostHog project key and region are `vars` in `wrangler.jsonc`. The same key is in
-`public/analytics.js` and `src/lib/analytics.ts`, and `tracking.test.js` checks that they match. It
-is a public project key that can only send events, so it is not a secret.
+`src/lib/analytics.ts`, and `tracking.test.js` checks that they match. It is a public project key
+that can only send events, so it is not a secret.
 
 ## Content rules
 
-- Every piece of copy exists in Thai and English as sibling elements marked `lang="th"` and
-  `lang="en"`. CSS hides whichever language isn't active, so add both when you change text.
 - Only claim what the app actually does. Check `docs/prd/PRD.md` and `docs/privacy-policy.md`.
-- Screenshots in `img/shot-*.webp` were taken from the real Svelte UI using invented sample data.
-  Never use a real ledger.
-- No cookies and no analytics scripts until the visitor taps "Allow" on the cookie banner. "No
-  thanks" must stay as easy as "Allow". The one functional cookie is the language choice above
-  (`traj_lang`), which the page writes only after an explicit language click and never for
-  analytics. The Worker's cookieless counts send only the labels listed
-  in `tracking.js`: never an IP address, a user agent, or a persistent ID.
-- No third-party requests from the browser. PostHog is served from this domain through
-  `/openjot/ingest`, so the CSP in `_headers` stays `'self'`.
+- The Worker's cookieless counts send only the labels listed in `tracking.js`: never an IP address, a
+  user agent, or a persistent ID. The Worker sets no cookie.
 - If what is collected changes, update `docs/privacy-policy.md` (sections "Anonymous usage
   statistics" and "Website") in the same PR.
-
-## Search and AI answers
-
-- Every indexable page has a `<link rel="canonical">`, a description in both languages, Open Graph
-  tags and JSON-LD structured data (`FAQPage` and `BreadcrumbList` on the comparison page). JSON-LD
-  is a data block, not a script, so the CSP doesn't block it.
-- The Site owns host-root files now: `robots.txt` and `llms.txt` are served by `apps/site`, not by
-  this Worker. The comparison page's canonical is
-  `https://trajectonomics.com/openjot/meowjot-alternative/`, and its own sitemap is
-  `/openjot/meowjot-alternative/sitemap.xml`, which the Site's `robots.txt` names; its `llms.txt`
-  line belongs in the Site's file.
-- When FAQ answers change, change the matching JSON-LD answer in the same file.
-- The comparison page's scripts and images are served from `/openjot/meowjot-alternative/`, so
-  every reference in the page, its CSS and its JS includes that prefix.
-
-## Comparison page
-
-`public/index.html` compares OpenJot with MeowJot (เหมียวจด). Comparing with a named product needs
-extra care:
-
-- Every claim about MeowJot comes from MeowJot's own public pages or from its app, listed under
-  "Sources" on the page with the date they were checked. Never guess, and leave out what you can't
-  check.
-- The FAQPage JSON-LD on the comparison page must list exactly the questions and answers visible in
-  its FAQ.
-- Update the "checked" date in the hero, the table intro, the sources and `article:modified_time`
-  whenever you re-check.
-- Keep the "MeowJot may suit you better if…" list honest: it's what makes the page believable.
-- Keep the non-affiliation line and the trademark note.
-- MeowJot screenshots (`img/vs-meowjot-*.webp`) are our own captures of the real app, taken on the
-  owner's phone and dated on the page. Blur every amount, name, phone number, birthday and merchant
-  in both apps before an image enters the repo, keep the raw captures out of the repo, and look at
-  the result at full size. Credit the app's design to KASIKORN X under the screenshots. Never copy
-  images from meowjot.com or the app stores.
-
-## Assets
-
-- `img/moo-wave.webp` is `static/mascot/mascot-idle.webp`. `img/moo-still.webp` is its first frame,
-  used until the page has loaded.
-- `img/icon-*.png` and `img/apple-touch-icon.png` are resized from `static/app-icon.png`.
-- `img/og.jpg` (1200×630) is the link preview card. Its source is `og/og.html`, which is not
-  deployed (the Worker serves only `public/`). Run these in this folder (`apps/openjot/site`):
-
-  ```bash
-  d="$(mktemp -d -p ~/.cache)"
-  google-chrome --headless --hide-scrollbars --window-size=1200,630 --screenshot="$d/og.png" "file://$PWD/og/og.html"
-  ffmpeg -y -i "$d/og.png" -q:v 3 public/img/og.jpg
-  rm -rf "$d"
-  ```
-- `img/vs-*.webp` (540×1142) are the side-by-side captures on the comparison page, taken from a
-  Nothing Phone (Android 16) on 24 Nov 2026 with the status bar cropped off and personal data
-  blurred.
-- `img/shot-private-{en,th}.webp` and `img/shot-scan-{en,th}.webp` are intro screens 2 and 3 in the
-  pink & white theme. The Thai ones (540×1142) were captured from the app; the English ones
-  (412×891) are cropped from `docs/onboarding/pink-en-*`. The comparison page shows the one that
-  matches the page language.
-- `fonts/` holds Noto Sans Thai from `@fontsource/noto-sans-thai` (SIL OFL 1.1, see
-  `fonts/OFL.txt`).

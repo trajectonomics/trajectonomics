@@ -29,7 +29,7 @@ async function pinFonts(page: Page): Promise<void> {
 
 /**
  * The screenshots CI validates: every page on a desktop and a phone, with the device set to light.
- * That is the case the Site has to ignore ([ADR 0047](../docs/adr/0047-the-site-ships-a-warm-cream-light-theme.md)),
+ * That is the case the Site has to ignore ([ADR 0048](../docs/adr/0048-the-site-ships-a-warm-cream-light-theme.md)),
  * so the one baseline set per page per viewport is also the pixel proof that a light device gets the
  * cream light Theme. Motion is reduced, so the hero
  * holds the suffix the page ships and nothing animates into the snapshot. Regenerate the baselines

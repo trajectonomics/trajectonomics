@@ -375,7 +375,7 @@ test("release.js routes the price feed and leaves other paths to the Site", asyn
   assert.equal(missing.status, 404);
   assert.equal(assets, 0);
 
-  const asset = await handle(new Request("https://trajectonomics.com/blog/"), env, null, {});
-  assert.equal(await asset.text(), "asset");
-  assert.equal(assets, 1);
+  const blog = await handle(new Request("https://trajectonomics.com/blog/"), env, null, {});
+  assert.equal(blog.status, 404);
+  assert.equal(assets, 0);
 });

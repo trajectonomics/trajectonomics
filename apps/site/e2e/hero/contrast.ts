@@ -6,7 +6,7 @@ import { measure } from "./measure"
 
 /**
  * What the hero's copy sits on: the shader frame, its CSS fallback, or the page's own surface when the
- * page has no ground at all (the organisation home, ADR 0047).
+ * page has no ground at all (the organisation home, ADR 0048).
  */
 export type HeroGround = "shader" | "css" | "surface"
 

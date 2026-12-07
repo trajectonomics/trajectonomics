@@ -25,6 +25,58 @@ export interface WhatsNewRelease {
 /** Newest first. Add an entry for every release: a unit test fails when the newest one is older than package.json. */
 export const CHANGELOG: WhatsNewRelease[] = [
   {
+    version: "1.11.0",
+    date: "2026-12-07",
+    items: [
+      {
+        id: "credit-cards",
+        icon: "sparkles",
+        title: { en: "Credit cards", th: "บัตรเครดิต" },
+        body: {
+          en: "A card is a wallet that shows what you owe. Pay the bill from the card, and a card-bill slip files as a transfer to it.",
+          th: "บัตรคือกระเป๋าที่แสดงยอดที่คุณค้างจ่าย จ่ายบิลจากหน้าบัตรได้ และสลิปจ่ายบิลบัตรจะบันทึกเป็นการโอนเข้าบัตร",
+        },
+      },
+      {
+        id: "balance-session",
+        icon: "bell",
+        title: { en: "Update every balance at once", th: "อัปเดตยอดทั้งหมดในครั้งเดียว" },
+        body: {
+          en: "Go through all wallets and holdings in one session. If the app restarts, you can pick up where you left off.",
+          th: "ไล่ตรวจกระเป๋าและสินทรัพย์ทั้งหมดต่อกันได้ ถ้าแอปปิดไปก็ทำต่อจากเดิมได้",
+        },
+      },
+      {
+        id: "quicker-recording",
+        icon: "smartphone",
+        action: "widget-help",
+        title: { en: "Quicker recording", th: "จดได้เร็วขึ้น" },
+        body: {
+          en: "Add and Scan on the widget and app shortcuts. The last wallet is remembered, a copied amount is offered, and you can save and add another.",
+          th: "มีปุ่มเพิ่มและสแกนบนวิดเจ็ตและเมนูลัดของแอป จำกระเป๋าล่าสุด เสนอยอดที่คัดลอกมา และบันทึกแล้วเพิ่มต่อได้",
+        },
+      },
+      {
+        id: "crypto-prices",
+        icon: "bell-ring",
+        title: { en: "Crypto prices update", th: "ราคาคริปโตอัปเดตเอง" },
+        body: {
+          en: "Crypto you hold is priced from a public list. Turn it off in Info.",
+          th: "คริปโตที่คุณถือคิดราคาจากรายการสาธารณะ ปิดได้ในหน้าข้อมูล",
+        },
+      },
+      {
+        id: "sign-in-stays",
+        icon: "lock",
+        title: { en: "Sign-in stays", th: "ล็อกอินแล้วไม่หลุด" },
+        body: {
+          en: "Signing in to the optional account now stays signed in.",
+          th: "บัญชีที่ใช้หรือไม่ใช้ก็ได้ ตอนนี้ล็อกอินแล้วยังอยู่",
+        },
+      },
+    ],
+  },
+  {
     version: "1.10.0",
     date: "2026-12-06",
     items: [

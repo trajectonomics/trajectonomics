@@ -1,5 +1,6 @@
-import { chooseLanguage, LANGUAGE_CHOICE_PARAM, languageFromCookie } from "@trajectonomics/language"
+import { chooseLanguage, languageFromCookie, languageQueryOf } from "@trajectonomics/language"
 import { CONSENT_PARAM, consentFromRequest } from "../lib/analytics/consent"
+import { ROOT_LANGUAGE } from "../lib/language/language"
 import {
 	consentResponse,
 	type IdSource,
@@ -10,8 +11,11 @@ import {
 import {
 	choiceResponse,
 	isOldAddress,
+	isThaiBlogAddress,
+	languageRedirect,
 	movedToAddress,
-	type PageAddress,
+	movedToBlog,
+	type PageMatch,
 	pageAt,
 	trailingSlashResponse,
 } from "./page-address"
@@ -38,22 +42,29 @@ function conditionalHeaders(request: Request): Headers {
 	return headers
 }
 
-/** The answer at one page address: the resolved Language's page, with what the answer depends on. */
+/**
+ * The answer at one page address. A Thai path always serves Thai, so a crawler and a shared link reach
+ * the page it names. A root path serves the Language the visitor's signals choose, and sends any other
+ * Language's visitor to that Language's copy of the page (ADR 0047).
+ */
 async function pageResponse(
 	request: Request,
 	assets: Assets,
 	newId: IdSource,
-	page: PageAddress,
+	url: URL,
+	match: PageMatch,
 ): Promise<Response> {
-	const url = new URL(request.url)
 	const state = consentFromRequest(signalsOf(request))
-	const language = chooseLanguage(
+	const chosen = chooseLanguage(
 		languageFromCookie(request.headers.get("cookie")),
 		request.headers.get("accept-language"),
 		request.headers.get("cf-ipcountry"),
 	)
+	if (match.language === ROOT_LANGUAGE && chosen !== match.language) {
+		return languageRedirect(url, match, chosen)
+	}
 	const decided = state.kind !== "undecided"
-	const assetRequest = new Request(new URL(page.assetPath(language), url.origin), {
+	const assetRequest = new Request(new URL(match.page.assetPath(match.language), url.origin), {
 		method: "GET",
 		headers: decided ? new Headers() : conditionalHeaders(request),
 	})
@@ -69,8 +80,8 @@ async function pageResponse(
 }
 
 /**
- * Answer each page address, the Language choice link, the consent link and the old prefixes, and hand
- * every other path to assets. `newId` mints a visitor id; a test passes a fixed one.
+ * Answer each page address in both Languages, the Language choice link, the consent link and the old
+ * prefixes, and hand every other path to assets. `newId` mints a visitor id; a test passes a fixed one.
  */
 export function handleRequest(
 	request: Request,
@@ -78,24 +89,22 @@ export function handleRequest(
 	newId: IdSource = () => crypto.randomUUID(),
 ): Promise<Response> {
 	const url = new URL(request.url)
-	if (isOldAddress(url.pathname)) return Promise.resolve(movedToAddress())
-	const page = pageAt(url.pathname)
-	if (page === undefined) {
+	if (isOldAddress(url.pathname)) return Promise.resolve(movedToAddress(url))
+	if (isThaiBlogAddress(url.pathname)) return Promise.resolve(movedToBlog(url))
+	const match = pageAt(url.pathname)
+	if (match === undefined) {
 		const slashed = pageAt(`${url.pathname}/`)
 		if (slashed !== undefined) {
-			return Promise.resolve(trailingSlashResponse(url, slashed.address))
+			return Promise.resolve(trailingSlashResponse(url, `${url.pathname}/`))
 		}
 		return assets.fetch(request)
 	}
-	if (url.searchParams.has(LANGUAGE_CHOICE_PARAM)) {
-		return Promise.resolve(
-			choiceResponse(page.address, url.searchParams.get(LANGUAGE_CHOICE_PARAM), url.hostname),
-		)
-	}
+	const query = languageQueryOf(url.search)
+	if (query.present) return Promise.resolve(choiceResponse(url, match, query))
 	if (url.searchParams.has(CONSENT_PARAM)) {
 		return Promise.resolve(
-			consentResponse(request, url.searchParams.get(CONSENT_PARAM), newId, page.address),
+			consentResponse(request, url.searchParams.get(CONSENT_PARAM), newId, url.pathname),
 		)
 	}
-	return pageResponse(request, assets, newId, page)
+	return pageResponse(request, assets, newId, url, match)
 }

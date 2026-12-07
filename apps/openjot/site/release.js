@@ -1,11 +1,9 @@
 // Request handling for the OpenJot Worker (entry: worker.js): the short links, the release
-// API, the PostHog proxy and the comparison page under https://trajectonomics.com/openjot/,
-// plus 301s from the old hosts openjot.trajectonomics.com and moojot.trajectonomics.com.
-// The landing page moved to the Site on 2026-11-26: see apps/site (ADR 0032).
-//
-// Static files in ./public are served by Workers Static Assets at the public path
-// /openjot/meowjot-alternative (wrangler.jsonc `assets.base_path`). The Worker runs for the
-// paths listed in `routes` and `run_worker_first`:
+// API, the PostHog proxy and the retired MeowJot alternative address under
+// https://trajectonomics.com/openjot/, plus 301s from the old hosts openjot.trajectonomics.com
+// and moojot.trajectonomics.com. The landing page moved to the Site on 2026-11-26: see apps/site
+// (ADR 0032). The comparison page itself retired on 2026-12-07: its address answers 301 to the
+// blog's comparison post. The Worker runs for the paths listed in `routes`:
 //
 //   /openjot/download     302 to the APK in the newest `openjot-v*` GitHub release of the
 //                 monorepo, so a reel can say "trajectonomics.com/openjot/download"
@@ -17,10 +15,11 @@
 //   /openjot/api/testers  POST from the Site's landing page: stores a closed-test sign-up in D1: see testers.js.
 //   /openjot/go/*, /openjot/ingest/*  Source links and the PostHog proxy: see tracking.js.
 //   /openjot/prices/v1/crypto.json  The investment price feed: see prices.js.
-//   /openjot/meowjot-alternative/*  The comparison page's files, from Static Assets.
+//   /openjot/meowjot-alternative, /openjot/meowjot-alternative/*  301 to the comparison post.
 //
 // On the old hosts every GET/HEAD outside /ingest answers 301 to the same path under
-// https://trajectonomics.com/openjot. /ingest stays proxied, because installed apps post there.
+// https://trajectonomics.com/openjot, and the retired alternative address to the comparison post.
+// /ingest stays proxied, because installed apps post there.
 
 import { handlePrices } from "./prices.js";
 import { handleTesters } from "./testers.js";
@@ -33,8 +32,8 @@ export const SITE_HOST = "trajectonomics.com";
 export const SITE_PATH = "/openjot";
 /** The landing page's address on the Site. */
 export const LANDING_URL = `https://${SITE_HOST}${SITE_PATH}/`;
-/** The comparison page's one address, with its trailing slash. */
-export const COMPARISON_URL = `${LANDING_URL}meowjot-alternative/`;
+/** The blog's OpenJot vs MeowJot comparison, in Thai: where the retired MeowJot alternative address goes. */
+export const COMPARISON_URL = `https://${SITE_HOST}/th/blog/compare/openjot-vs-meowjot/`;
 /** The hosts that used to serve the site; they only redirect and relay analytics now. */
 export const OLD_SITE_HOSTS = ["openjot.trajectonomics.com", "moojot.trajectonomics.com"];
 /** The app's releases carry this prefix, so a `cli-v*` or `tax-v*` release never wins. */
@@ -237,28 +236,30 @@ export async function fromWebLatest(fetchImpl, repo = REPO) {
   return fromWebTag(fetchImpl, repo, decodeURIComponent(tagMatch[1]));
 }
 
-/** The comparison page's own files on the old hosts, which now live beside it under its path. */
-const COMPARISON_FILES = new Set(["/styles.css", "/app.js", "/boot.js", "/analytics.js", "/sitemap.xml"]);
-const COMPARISON_FOLDERS = ["/img/", "/fonts/"];
-
 /** The crawler files the Site now answers at the host root. */
 const SITE_ROOT_FILES = new Set(["/robots.txt", "/llms.txt"]);
 
+/** Whether a path is the retired MeowJot alternative address, or anything under it. */
+function isRetiredAlternative(rest) {
+  return rest === "/meowjot-alternative" || rest.startsWith("/meowjot-alternative/");
+}
+
 /**
- * Where a GET/HEAD on an old host goes. The two pages go to their new addresses, the comparison
- * page's files (a shared card's og:image among them) go to the same file under its new path, the
- * crawler files go to the Site's, and anything else to the same path under the Site's /openjot/.
+ * Where a GET/HEAD on an old host goes. The retired alternative address goes straight to the
+ * comparison post, the crawler files go to the Site's, and anything else to the same path under the
+ * Site's /openjot/.
  */
 export function oldHostLocation(pathname, search = "") {
   if (pathname === "/" || pathname === "/index.html") return `${LANDING_URL}${search}`;
-  if (pathname === "/meowjot-alternative" || pathname === "/meowjot-alternative.html") {
+  if (pathname === "/meowjot-alternative.html" || isRetiredAlternative(pathname)) {
     return `${COMPARISON_URL}${search}`;
-  }
-  if (COMPARISON_FILES.has(pathname) || COMPARISON_FOLDERS.some((folder) => pathname.startsWith(folder))) {
-    return `${COMPARISON_URL}${pathname.slice(1)}${search}`;
   }
   if (SITE_ROOT_FILES.has(pathname)) return `https://${SITE_HOST}${pathname}${search}`;
   return `https://${SITE_HOST}${SITE_PATH}${pathname}${search}`;
+}
+
+function notFound() {
+  return new Response("not found", { status: 404 });
 }
 
 function methodNotAllowed() {
@@ -288,7 +289,7 @@ export async function handle(request, env, ctx, deps = {}) {
 
   // The Worker only owns the paths under /openjot; every other path on the apex is the Site's.
   if (pathname !== SITE_PATH && !pathname.startsWith(`${SITE_PATH}/`)) {
-    return env.ASSETS.fetch(request);
+    return notFound();
   }
   const rest = pathname.slice(SITE_PATH.length);
 
@@ -356,6 +357,11 @@ export async function handle(request, env, ctx, deps = {}) {
     }
   }
 
-  // The comparison page and its files: Static Assets at `assets.base_path`.
-  return env.ASSETS.fetch(request);
+  // The retired MeowJot alternative address answers 301 to the comparison post, keeping the query.
+  if (isRetiredAlternative(rest)) {
+    if (method !== "GET" && method !== "HEAD") return methodNotAllowed();
+    return redirect(`${COMPARISON_URL}${url.search}`, 301);
+  }
+
+  return notFound();
 }

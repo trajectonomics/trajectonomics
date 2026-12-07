@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { localizedPath } from "../src/lib/language/languages"
 import { OPENJOT_PATH, OPENRETIRE_PATH } from "../src/lib/site"
 import { openPage, orgHomeOf } from "./pages"
 
@@ -32,18 +33,22 @@ for (const viewport of VIEWPORTS) {
 		}) => {
 			await page.setViewportSize({ width: viewport.width, height: viewport.height })
 			await openPage(page, orgHomeOf(language))
-			const openRetire = page.locator(`[data-product="openretire"] a[href="${OPENRETIRE_PATH}"]`)
+			const openRetire = page.locator(
+				`[data-product="openretire"] a[href="${localizedPath(language, OPENRETIRE_PATH)}"]`,
+			)
 			await openRetire.scrollIntoViewIfNeeded()
 			await expect(openRetire).toBeVisible()
 			await openRetire.click()
-			await expect(page).toHaveURL(new RegExp(`${OPENRETIRE_PATH}$`))
+			await expect(page).toHaveURL(new RegExp(`${localizedPath(language, OPENRETIRE_PATH)}$`))
 
 			await openPage(page, orgHomeOf(language))
-			const openJot = page.locator(`[data-product="openjot"] a[href="${OPENJOT_PATH}"]`)
+			const openJot = page.locator(
+				`[data-product="openjot"] a[href="${localizedPath(language, OPENJOT_PATH)}"]`,
+			)
 			await openJot.scrollIntoViewIfNeeded()
 			await expect(openJot).toBeVisible()
 			await openJot.click()
-			await expect(page).toHaveURL(new RegExp(`${OPENJOT_PATH}$`))
+			await expect(page).toHaveURL(new RegExp(`${localizedPath(language, OPENJOT_PATH)}$`))
 		})
 	}
 }

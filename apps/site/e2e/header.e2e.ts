@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { localizedPath } from "../src/lib/language/languages"
 import { homeOf, OPENJOT_PAGES, OPENRETIRE_PAGES, openPage } from "./pages"
 
 /** The English home, whose header carries the repository link and the scroll ground. */
@@ -80,7 +81,7 @@ test.describe("the header on a 360 x 780 phone", () => {
 	})
 
 	for (const underTest of [...OPENRETIRE_PAGES, ...OPENJOT_PAGES]) {
-		const current = underTest.path
+		const current = localizedPath(underTest.language, underTest.path)
 		test(`keeps the ${underTest.name}'s current link marked without a sideways scroll`, async ({
 			page,
 		}) => {

@@ -1,5 +1,5 @@
 import type { Dictionary } from "../language/dictionary"
-import { CLEAN_URL, languageEntry } from "../language/languages"
+import { CLEAN_URL, languageEntry, localizedPath } from "../language/languages"
 import { GITHUB_ORG_URL, LICENCE_URL, SITE_NAME } from "../site"
 import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
@@ -53,7 +53,11 @@ function namedLinkFailures(
 }
 
 /** The brand lockup is the accessible name trajectonomics, and it links the Site's home. */
-function brandFailures(path: string, links: readonly HtmlElement[]): readonly BuildFailure[] {
+function brandFailures(
+	path: string,
+	links: readonly HtmlElement[],
+	home: string,
+): readonly BuildFailure[] {
 	const brand = links.find((link) => link.attributes["aria-label"] === SITE_NAME)
 	if (brand === undefined) {
 		return [
@@ -64,12 +68,12 @@ function brandFailures(path: string, links: readonly HtmlElement[]): readonly Bu
 			),
 		]
 	}
-	if (brand.attributes["href"] === CLEAN_URL) return []
+	if (brand.attributes["href"] === home) return []
 	return [
 		buildFailure(
 			"WORDMARK_HREF_MISMATCH",
 			path,
-			`the brand lockup goes to ${brand.attributes["href"] ?? "nowhere"}, not ${CLEAN_URL}.`,
+			`the brand lockup goes to ${brand.attributes["href"] ?? "nowhere"}, not ${home}.`,
 		),
 	]
 }
@@ -86,7 +90,7 @@ export function checkSiteLinks(files: readonly BuiltFile[]): readonly BuildFailu
 			...(carriesProductFooter(page)
 				? namedLinkFailures(file.path, scanned, links, languageEntry(page.language).dictionary)
 				: []),
-			...brandFailures(file.path, links),
+			...brandFailures(file.path, links, localizedPath(page.language, CLEAN_URL)),
 		]
 	})
 }

@@ -43,8 +43,8 @@ export function openJotDemoUrl(language: Language): string {
 
 /**
  * The paths under the OpenJot page that the OpenJot Worker's zone routes take from the Site: its short
- * links, its API and analytics proxy, its investment price feed, and the comparison page with MeowJot
- * (`apps/openjot/site`).
+ * links, its API and analytics proxy, its investment price feed, and the retired MeowJot alternative
+ * address, which the Worker now answers with a 301 to the blog's comparison post (`apps/openjot/site`).
  */
 export const OPENJOT_WORKER_PATHS: readonly string[] = Object.freeze([
 	`${OPENJOT_PATH}download`,
@@ -54,12 +54,6 @@ export const OPENJOT_WORKER_PATHS: readonly string[] = Object.freeze([
 	`${OPENJOT_PATH}ingest`,
 	`${OPENJOT_PATH}meowjot-alternative`,
 ])
-
-/** The comparison page's own Sitemap, which the Robots file names beside the Site's. */
-export const OPENJOT_COMPARISON_SITEMAP_URL = `${ABSOLUTE_OPENJOT_URL}meowjot-alternative/sitemap.xml`
-
-/** The MeowJot alternative page (`apps/openjot/site`), which the blog post and the FAQ link. */
-export const OPENJOT_ALTERNATIVE_URL = `${ABSOLUTE_OPENJOT_URL}meowjot-alternative/`
 
 const OPENJOT_COMPARISON_POST_PATH = "compare/openjot-vs-meowjot/"
 

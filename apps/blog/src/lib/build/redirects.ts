@@ -1,5 +1,5 @@
+import { buildPathOf } from "../languages"
 import type { Redirect } from "../moved-posts"
-import { BLOG_BASE } from "../site"
 import { type BuiltFile, type Failure, failure } from "./failures"
 
 /** The Workers Static Assets redirect table at the build root. */
@@ -12,14 +12,7 @@ interface ParsedRule {
 	readonly status: string
 }
 
-/** The build path a public path under the blog's base names, or `undefined` when it is outside it. */
-export function buildPathOf(pathname: string): string | undefined {
-	if (pathname === BLOG_BASE) return ""
-	if (!pathname.startsWith(`${BLOG_BASE}/`)) return undefined
-	return pathname.slice(BLOG_BASE.length + 1)
-}
-
-/** The built HTML file a public path under the blog's base resolves to, or `undefined`. */
+/** The built HTML file a public path under the blog resolves to, or `undefined`. */
 function pageFileOf(pathname: string): string | undefined {
 	const path = buildPathOf(pathname)
 	if (path === undefined) return undefined

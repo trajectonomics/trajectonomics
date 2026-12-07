@@ -1,6 +1,7 @@
 import type { Language } from "../language/language"
+import { localizedUrl } from "../language/languages"
 import { syncDictionaryFor } from "../language/sync-dictionary"
-import { ABSOLUTE_SYNC_URL } from "../site/sync"
+import { SYNC_PATH } from "../site/sync"
 import { serializeStructuredData } from "./structured-data"
 import { type SoftwareApplicationNode, softwareApplication } from "./structured-data-application"
 import {
@@ -31,10 +32,11 @@ export interface SyncStructuredData {
 
 /** The page's WebSite node: its URL, the Language it speaks and who publishes it. */
 function website(language: Language): SyncWebSiteNode {
+	const url = localizedUrl(language, SYNC_PATH)
 	return Object.freeze({
 		"@type": "WebSite",
-		"@id": `${ABSOLUTE_SYNC_URL}#website`,
-		url: ABSOLUTE_SYNC_URL,
+		"@id": `${url}#website`,
+		url,
 		name: "OpenRetire Sync",
 		description: syncDictionaryFor(language).description,
 		inLanguage: language,
@@ -49,7 +51,11 @@ export function syncStructuredData(language: Language): SyncStructuredData {
 		"@graph": Object.freeze([
 			website(language),
 			organization(),
-			softwareApplication(language, ABSOLUTE_SYNC_URL, syncDictionaryFor(language).description),
+			softwareApplication(
+				language,
+				localizedUrl(language, SYNC_PATH),
+				syncDictionaryFor(language).description,
+			),
 		] as const),
 	})
 }

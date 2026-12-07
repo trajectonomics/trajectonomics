@@ -65,7 +65,7 @@ describe("the Site's own constants", () => {
 
 	it("links the blog's front page in the reader's Language Tree", () => {
 		expect(blogPathFor("en")).toBe("/blog/")
-		expect(blogPathFor("th")).toBe("/blog/th/")
+		expect(blogPathFor("th")).toBe("/th/blog/")
 	})
 
 	it("states the docs pages and every sitemap in full, where a reader is away from the Site", () => {

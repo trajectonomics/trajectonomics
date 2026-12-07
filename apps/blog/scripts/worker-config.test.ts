@@ -22,9 +22,10 @@ describe("the blog Worker", () => {
 		expect(config.main).toBe("src/worker.ts")
 	})
 
-	test("owns the Site's /blog path and the old host, and no other route", () => {
+	test("owns the Site's /blog and /th/blog paths and the old host, and no other route", () => {
 		expect(config.routes).toEqual([
 			{ pattern: "trajectonomics.com/blog*", zone_name: "trajectonomics.com" },
+			{ pattern: "trajectonomics.com/th/blog*", zone_name: "trajectonomics.com" },
 			{ pattern: "blog.trajectonomics.com", custom_domain: true },
 		])
 		expect(config.route).toBeUndefined()
@@ -46,7 +47,7 @@ describe("the blog Worker", () => {
 	test("runs the script first only where a Language choice needs the query string", () => {
 		// A query string cannot be matched by an asset rule, so the two front-page addresses and
 		// everything under them run the script, which forwards what it does not answer to the assets.
-		expect(config.assets.run_worker_first).toEqual(["/blog", "/blog/*"])
+		expect(config.assets.run_worker_first).toEqual(["/blog", "/blog/*", "/th/blog", "/th/blog/*"])
 	})
 
 	test("binds the assets, which the script forwards every other request to", () => {

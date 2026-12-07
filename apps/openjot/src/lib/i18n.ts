@@ -735,6 +735,14 @@ const en = {
   inviteReminderTitle: "Get a daily reminder",
   inviteReminderBody: "One nudge each evening to jot today's spending.",
   inviteReminderAction: "Turn on",
+  updateAvailableTitle: "New version available",
+  updateAvailableBody: "Update from Google Play without leaving OpenJot.",
+  updateAvailableAction: "Update",
+  updateDownloadingTitle: "Downloading update",
+  updateDownloadingBody: "You can keep using OpenJot.",
+  updateReadyTitle: "Update ready",
+  updateReadyBody: "Restart OpenJot to finish. Your records stay on this phone.",
+  updateReadyAction: "Restart",
 
   // Misc
   loading: "Loading...",
@@ -1498,6 +1506,14 @@ const th: Record<I18nKey, string> = {
   inviteReminderTitle: "รับการแจ้งเตือนรายวัน",
   inviteReminderBody: "เตือนวันละครั้งตอนเย็นให้จดรายจ่ายของวันนี้",
   inviteReminderAction: "เปิด",
+  updateAvailableTitle: "มีเวอร์ชันใหม่",
+  updateAvailableBody: "อัปเดตผ่าน Google Play ได้โดยไม่ต้องออกจาก OpenJot",
+  updateAvailableAction: "อัปเดต",
+  updateDownloadingTitle: "กำลังดาวน์โหลดอัปเดต",
+  updateDownloadingBody: "ใช้ OpenJot ต่อได้ระหว่างนี้",
+  updateReadyTitle: "อัปเดตพร้อมแล้ว",
+  updateReadyBody: "เปิด OpenJot ใหม่เพื่อติดตั้งให้เสร็จ รายการของคุณยังอยู่ในเครื่อง",
+  updateReadyAction: "เริ่มใหม่",
 
   // Misc
   loading: "กำลังโหลด...",

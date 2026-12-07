@@ -165,7 +165,7 @@ start there, so there is no flash and nothing is announced on load, and the perc
 ## Amendment (2026-12-07): the organisation home shows both windows
 
 On 2026-12-07 the owner moved the live Dashboard into the organisation home's hero, beside the copy,
-with the OpenJot phone in front of its lower-right corner ([ADR 0047](./0047-the-site-ships-a-warm-cream-light-theme.md)).
+with the OpenJot phone in front of its lower-right corner ([ADR 0048](./0048-the-site-ships-a-warm-cream-light-theme.md)).
 Three points of this record change with it:
 
 - **The org home shows both windows.** `OrgHero.astro` renders `LiveWindow` and `OpenJotWindow`

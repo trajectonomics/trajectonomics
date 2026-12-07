@@ -22,6 +22,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
@@ -43,6 +44,16 @@ class MainActivity : TauriActivity() {
     /** "add" or "scan" from a widget button (#81), until the web app takes it. */
     @Volatile private var pendingWidgetAction: String? = null
     private var lastBackPressMs: Long = 0L
+
+    /** Play's update consent dialog. Declining it tells the page, so the card hides for that version. */
+    private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == RESULT_CANCELED) {
+            val declined = JSONObject(PlayUpdates.stateJson()).put("declined", true)
+            emitEvent(PlayUpdates.EVENT, declined.toString())
+        } else {
+            PlayUpdates.check(this)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -118,10 +129,13 @@ class MainActivity : TauriActivity() {
         // refreshes itself, and the page re-reads whatever the state now is.
         PlatformAuth.refreshIfStale(this)
         emitPlatformState()
+        PlayUpdates.check(this)
     }
 
     override fun onDestroy() {
         PlatformAuth.setListener(null)
+        PlayUpdates.setListener(null)
+        PlayUpdates.release()
         super.onDestroy()
     }
 
@@ -166,6 +180,7 @@ class MainActivity : TauriActivity() {
         // The page reads the account state on mount; the event tells it when something changed.
         PlatformAuth.setListener { emitPlatformState() }
         emitPlatformState()
+        PlayUpdates.setListener { json -> emitEvent(PlayUpdates.EVENT, json) }
         pendingShareIntent?.let {
             pendingShareIntent = null
             dispatchShareIntentToWeb(it)
@@ -460,6 +475,23 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun platformOpen(path: String) {
             runOnUiThread { PlatformAuth.openAccountPage(this@MainActivity, path) }
+        }
+
+        // ---- Google Play in-app update (flexible flow), see PlayUpdates.kt ----
+        /** `{ state, versionCode?, progress? }`; "none" for any install that did not come from Play. */
+        @JavascriptInterface
+        fun updateState(): String = PlayUpdates.stateJson()
+
+        /** Opens Play's consent dialog for the available update. The answer comes back to updateLauncher. */
+        @JavascriptInterface
+        fun startUpdate() {
+            runOnUiThread { PlayUpdates.start(this@MainActivity, updateLauncher) }
+        }
+
+        /** Installs a downloaded update. Only the Restart card calls this. */
+        @JavascriptInterface
+        fun completeUpdate() {
+            runOnUiThread { PlayUpdates.complete() }
         }
 
         // ---- Daily reminder (#80), see DailyReminder.kt ----

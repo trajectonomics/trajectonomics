@@ -73,14 +73,14 @@ describe("the consent choice the Worker stores", () => {
 
 describe("the home for a visitor who has answered the banner", () => {
 	it("keeps the Thai home's bytes and validators for a visitor who has not answered", async () => {
-		const response = await handleRequest(get("/"), fakeAssets(), mint)
+		const response = await handleRequest(get("/th/"), fakeAssets(), mint)
 		expect(response.headers.get("etag")).toBe('"thai-home"')
 		expect(await contentOf(response)).toBe('<html lang="th">ไทย</html>')
 	})
 
 	it("marks a granted home with the visitor's id, dropping the validators", async () => {
 		const response = await handleRequest(
-			get("/", { cookie: `traj_consent=granted; traj_vid=${EXISTING}` }),
+			get("/th/", { cookie: `traj_consent=granted; traj_vid=${EXISTING}` }),
 			fakeAssets(),
 			mint,
 		)
@@ -96,7 +96,7 @@ describe("the home for a visitor who has answered the banner", () => {
 
 	it("mints the id for a granted home that has none, and stores it", async () => {
 		const response = await handleRequest(
-			get("/", { cookie: "traj_consent=granted" }),
+			get("/th/", { cookie: "traj_consent=granted" }),
 			fakeAssets(),
 			mint,
 		)
@@ -108,7 +108,7 @@ describe("the home for a visitor who has answered the banner", () => {
 
 	it("hides the banner from a refusal and writes no id into the page", async () => {
 		const response = await handleRequest(
-			get("/", { cookie: "traj_consent=denied" }),
+			get("/th/", { cookie: "traj_consent=denied" }),
 			fakeAssets(),
 			mint,
 		)
@@ -117,7 +117,7 @@ describe("the home for a visitor who has answered the banner", () => {
 	})
 
 	it("treats a browser opt-out as a refusal even with no cookie", async () => {
-		const response = await handleRequest(get("/", { "sec-gpc": "1" }), fakeAssets(), mint)
+		const response = await handleRequest(get("/th/", { "sec-gpc": "1" }), fakeAssets(), mint)
 		const body = await contentOf(response)
 		expect(body).toContain('data-consent="denied"')
 		expect(body).not.toContain("data-visitor")
@@ -125,7 +125,7 @@ describe("the home for a visitor who has answered the banner", () => {
 
 	it("never writes a hostile cookie value into the page", async () => {
 		const response = await handleRequest(
-			get("/", { cookie: 'traj_consent=granted; traj_vid="><script>alert(1)</script>' }),
+			get("/th/", { cookie: 'traj_consent=granted; traj_vid="><script>alert(1)</script>' }),
 			fakeAssets(),
 			mint,
 		)
@@ -136,7 +136,7 @@ describe("the home for a visitor who has answered the banner", () => {
 
 	it("rewrites no body for a HEAD and keeps the answer's headers", async () => {
 		const response = await handleRequest(
-			new Request("https://trajectonomics.com/", {
+			new Request("https://trajectonomics.com/th/", {
 				method: "HEAD",
 				headers: { cookie: "traj_consent=denied" },
 			}),
@@ -199,7 +199,7 @@ describe("a decided visitor's revalidation", () => {
 	it("is answered with the full rewritten home, never a 304 of the variant with the banner", async () => {
 		const asked: Asked[] = []
 		const response = await handleRequest(
-			get("/", { cookie: "traj_consent=denied", "if-none-match": '"thai-home"' }),
+			get("/th/", { cookie: "traj_consent=denied", "if-none-match": '"thai-home"' }),
 			fakeAssets(asked),
 			mint,
 		)

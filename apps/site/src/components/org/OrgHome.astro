@@ -3,7 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import Layout from "../../layouts/Layout.astro"
 import type { Language } from "../../lib/language/language"
-import { dictionaryFor } from "../../lib/language/languages"
+import { dictionaryFor, localizedPath } from "../../lib/language/languages"
 import { orgDictionaryFor } from "../../lib/language/org-dictionary"
 import {
 	blogPathFor,
@@ -63,7 +63,7 @@ const BUILD_ICONS = ["chart-line", "gauge", "house", "git-fork"] as const
 						<a
 							class="closing-primary bg-primary text-primary-foreground"
 							data-bevel
-							href={OPENRETIRE_PATH}
+							href={localizedPath(language, OPENRETIRE_PATH)}
 						>
 							{dictionary.openRetireLink}
 						</a>
@@ -81,7 +81,7 @@ const BUILD_ICONS = ["chart-line", "gauge", "house", "git-fork"] as const
 					</p>
 					<p class="org-product-status text-muted-foreground">{dictionary.openJotStatus}</p>
 					<div class="org-product-actions">
-						<a class="window-exit" data-bevel href={OPENJOT_PATH}>{dictionary.openJotLink}</a>
+						<a class="window-exit" data-bevel href={localizedPath(language, OPENJOT_PATH)}>{dictionary.openJotLink}</a>
 					</div>
 				</li>
 			</ul>
@@ -131,5 +131,5 @@ const BUILD_ICONS = ["chart-line", "gauge", "house", "git-fork"] as const
 	</section>
 
 	{/* The cookie card (ADR 0028) is fixed to the screen's bottom corner, so it comes last in the reading order too. */}
-	<Consent dictionary={home} address="/" />
+	<Consent dictionary={home} address={localizedPath(language, "/")} />
 </Layout>

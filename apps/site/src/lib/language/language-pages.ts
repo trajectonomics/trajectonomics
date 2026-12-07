@@ -1,11 +1,11 @@
 import type { LanguagePage, PageKind } from "./language-page"
+import { homePage } from "./language-page-entries"
 import {
-	homePage,
 	openJotPage,
 	openRetirePage,
 	platformPage,
 	syncPage,
-} from "./language-page-entries"
+} from "./language-product-page-entries"
 import { LANGUAGES } from "./languages"
 import { OPENJOT_LANGUAGES } from "./openjot-dictionary"
 import { OPENRETIRE_LANGUAGES } from "./openretire-dictionary"

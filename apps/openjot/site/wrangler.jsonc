@@ -1,9 +1,10 @@
 {
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
   // trajectonomics.com/openjot/*: the download short links, /go links, release API, price
-  // feed and the comparison page, served by this Worker through zone routes; every other
-  // /openjot path stays the Site's. openjot.trajectonomics.com and moojot.trajectonomics.com
-  // stay attached only to redirect here (except /ingest). See site/README.md.
+  // feed and the retired MeowJot alternative address, served by this Worker through zone routes;
+  // every other /openjot path stays the Site's. openjot.trajectonomics.com and
+  // moojot.trajectonomics.com stay attached only to redirect here (except /ingest). See
+  // site/README.md.
   "name": "moojot-site",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
@@ -19,29 +20,6 @@
     { "pattern": "openjot.trajectonomics.com", "custom_domain": true },
     { "pattern": "moojot.trajectonomics.com", "custom_domain": true }
   ],
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    // The comparison page keeps its files at the root of ./public and is served at this
-    // public path. Requests outside it run the Worker script.
-    "base_path": "/openjot/meowjot-alternative",
-    // The Worker owns the short links, the proxy and the price feed. The comparison page's files
-    // are served straight from assets, so a page view wakes no script; an old-host request for a
-    // path that already starts with /openjot/meowjot-alternative/ is served there too, which no old
-    // link ever named.
-    "run_worker_first": [
-      "/openjot/download",
-      "/openjot/download/*",
-      "/openjot/go",
-      "/openjot/go/*",
-      "/openjot/api/*",
-      "/openjot/prices/*",
-      "/openjot/ingest",
-      "/openjot/ingest/*"
-    ],
-    "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
-  },
   // The closed-test sign-up form's list. The database is already created in Cloudflare; the deploy
   // workflow applies migrations/ before the Worker that reads it goes out.
   "d1_databases": [
@@ -53,8 +31,8 @@
     }
   ],
   // PostHog project for analytics (EU Cloud). See tracking.js. The key is public by
-  // design: it can only send events. Keep it in sync with public/analytics.js and
-  // src/lib/analytics.ts (site/tracking.test.js checks the first).
+  // design: it can only send events. Keep it in sync with src/lib/analytics.ts
+  // (site/tracking.test.js checks both).
   "vars": {
     "POSTHOG_KEY": "phc_uNb2thEMk4Rh7HrKRaThNsxSwFGxta4gnV5dxBcH5T9n",
     "POSTHOG_REGION": "eu"

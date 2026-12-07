@@ -6,12 +6,14 @@
   import type { IconName } from "@trajectonomics/brand/current/icons.mjs";
   import Icon from "$lib/components/Icon.svelte";
   import type { AnnouncementId, InviteId } from "$lib/announcements";
+  import type { AppUpdateState } from "$lib/appUpdate";
   import { slideIndexAt } from "$lib/announcementCarousel";
   import { t, type I18nKey } from "$lib/i18n";
 
   let {
     ids,
     lang,
+    appUpdate = { state: "none" },
     whatsNewTitle = "",
     whatsNewBody = "",
     lead,
@@ -21,6 +23,8 @@
   }: {
     ids: readonly AnnouncementId[];
     lang: "en" | "th";
+    /** The Google Play update the "update" card shows, read by the page. */
+    appUpdate?: AppUpdateState;
     whatsNewTitle?: string;
     whatsNewBody?: string;
     /** Slides drawn before the announcement cards, each already wrapped by the page. */
@@ -65,9 +69,38 @@
     icon: IconName;
     title: string;
     body: string | null;
-    action: string;
+    action: string | null;
     dismiss: string;
   } {
+    if (id === "update") {
+      if (appUpdate.state === "downloaded") {
+        return {
+          icon: "sparkles",
+          title: t(lang, "updateReadyTitle"),
+          body: t(lang, "updateReadyBody"),
+          action: t(lang, "updateReadyAction"),
+          dismiss: t(lang, "hideThis"),
+        };
+      }
+      if (appUpdate.state === "downloading") {
+        const percent = appUpdate.progress === null ? null : Math.round(appUpdate.progress * 100);
+        const line = t(lang, "updateDownloadingBody");
+        return {
+          icon: "sparkles",
+          title: t(lang, "updateDownloadingTitle"),
+          body: percent === null ? line : `${line} · ${percent}%`,
+          action: null,
+          dismiss: t(lang, "hideThis"),
+        };
+      }
+      return {
+        icon: "sparkles",
+        title: t(lang, "updateAvailableTitle"),
+        body: t(lang, "updateAvailableBody"),
+        action: t(lang, "updateAvailableAction"),
+        dismiss: t(lang, "feedbackNotNow"),
+      };
+    }
     if (id === "whats-new") {
       return {
         icon: "gift",
@@ -145,14 +178,16 @@
               {card.body}
             </p>
           {/if}
-          <button
-            type="button"
-            data-announcement-action={id}
-            onclick={() => onAction(id)}
-            class="mt-2 rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
-          >
-            {card.action}
-          </button>
+          {#if card.action}
+            <button
+              type="button"
+              data-announcement-action={id}
+              onclick={() => onAction(id)}
+              class="mt-2 rounded-full border border-[var(--brand)] px-3 py-1.5 text-xs font-extrabold text-[var(--brand-text)] active:bg-[var(--brand-soft)]"
+            >
+              {card.action}
+            </button>
+          {/if}
         </div>
         <button
           type="button"

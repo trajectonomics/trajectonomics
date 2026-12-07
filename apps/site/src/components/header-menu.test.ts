@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import type { HtmlElement, ScannedPage } from "../lib/build/html"
 import { elementsByTag, textOf } from "../lib/build/html"
-import { LANGUAGES, languageEntry } from "../lib/language/languages"
+import { LANGUAGES, languageEntry, localizedPath } from "../lib/language/languages"
 import {
 	blogPathFor,
 	DATA_PATH,
@@ -67,8 +67,8 @@ describe("the header's phone menu", () => {
 					(element.attributes["class"] ?? "").split(/\s+/).includes("ds-nav-link"),
 			)
 			expect(links.map((link) => link.attributes["href"])).toEqual([
-				OPENRETIRE_PATH,
-				OPENJOT_PATH,
+				localizedPath(language, OPENRETIRE_PATH),
+				localizedPath(language, OPENJOT_PATH),
 				DATA_PATH,
 				blogPathFor(language),
 				DOCS_PATH,

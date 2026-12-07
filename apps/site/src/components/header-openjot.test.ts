@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { textOf } from "../lib/build/html"
 import type { Language } from "../lib/language/language"
-import { LANGUAGES, languageEntry } from "../lib/language/languages"
+import { LANGUAGES, languageEntry, localizedPath } from "../lib/language/languages"
 import { blogPathFor, DATA_PATH, DOCS_PATH, OPENJOT_PATH, OPENRETIRE_PATH } from "../lib/site"
 import Header from "./Header.astro"
 import { renderComponent } from "./testing/render"
@@ -19,7 +19,7 @@ async function linkOn(language: Language, current?: "openretire" | "openjot") {
 		}),
 	)
 	const link = withClass(page, "ds-nav-link").find(
-		(element) => element.attributes["href"] === OPENJOT_PATH,
+		(element) => element.attributes["href"] === localizedPath(language, OPENJOT_PATH),
 	)
 	if (link === undefined) throw new Error("the OpenJot link is missing")
 	return { page, link }
@@ -43,8 +43,8 @@ describe("the header's OpenJot link", () => {
 				.filter((element) => element.tag === "a")
 				.map((element) => element.attributes["href"])
 			expect(hrefs).toEqual([
-				OPENRETIRE_PATH,
-				OPENJOT_PATH,
+				localizedPath(language, OPENRETIRE_PATH),
+				localizedPath(language, OPENJOT_PATH),
 				DATA_PATH,
 				blogPathFor(language),
 				DOCS_PATH,

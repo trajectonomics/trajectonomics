@@ -10,7 +10,7 @@ cover:
   height: 1024
 ---
 
-ในระบบ [Software Factory](/blog/th/essays/software-factory/) ชุดตรวจอย่าง `lint`, `typecheck`, `test` และ CI ไม่ใช่ขั้นตอนที่รันแค่รอบเดียวก่อนเปิด PR แต่เป็นสิ่งที่ AI coding agent เรียกซ้ำตลอดทั้งวัน ทุกครั้งที่ agent ต้องรอ Biome 20 วินาที หรือรอ GitHub Actions นาน 7 นาที เวลานั้นจะทวีคูณไปกับทุก branch ที่กำลังรันพร้อมกัน
+ในระบบ [Software Factory](/th/blog/essays/software-factory/) ชุดตรวจอย่าง `lint`, `typecheck`, `test` และ CI ไม่ใช่ขั้นตอนที่รันแค่รอบเดียวก่อนเปิด PR แต่เป็นสิ่งที่ AI coding agent เรียกซ้ำตลอดทั้งวัน ทุกครั้งที่ agent ต้องรอ Biome 20 วินาที หรือรอ GitHub Actions นาน 7 นาที เวลานั้นจะทวีคูณไปกับทุก branch ที่กำลังรันพร้อมกัน
 
 พอ agent ใน monorepo เริ่มส่งสัญญาณว่า `lint` บนเครื่องและ CI เริ่มช้าลง เราจึงไล่ตรวจทั้ง pipeline ตั้งแต่ระดับ test file ไปจนถึง workflow บน GitHub Actions แล้วทยอยส่ง 3 PR ต่อเนื่องกันคือ [PR #804](https://github.com/trajectonomics/trajectonomics/pull/804), [PR #808](https://github.com/trajectonomics/trajectonomics/pull/808) และ [PR #811](https://github.com/trajectonomics/trajectonomics/pull/811) โดยยังคงกฎ lint, typecheck, unit test, build check และ Playwright browser test ไว้ครบทุกข้อ
 
@@ -90,4 +90,4 @@ DO_NOT_TRACK=1 bun run --cwd packages/core/sim test
 DO_NOT_TRACK=1 bun run --cwd tooling/guards test
 ```
 
-ชุดตรวจที่เร็วคือสิ่งที่ทำให้ทีมเล็ก ๆ—และฝูง coding agent ที่ช่วยทำงานอยู่ข้างหลัง—ยังคงด่านตรวจเข้มงวดไว้ได้ทุกข้อโดยไม่ต้องจ่ายภาษีรอคอย 7 นาทีในทุกการแก้โค้ด อ่านต่อเรื่องการจัดลำดับด่านตรวจสำหรับ agent ได้ใน [Review Proof, Not Code](/blog/th/essays/review-proof-not-code/)
+ชุดตรวจที่เร็วคือสิ่งที่ทำให้ทีมเล็ก ๆ—และฝูง coding agent ที่ช่วยทำงานอยู่ข้างหลัง—ยังคงด่านตรวจเข้มงวดไว้ได้ทุกข้อโดยไม่ต้องจ่ายภาษีรอคอย 7 นาทีในทุกการแก้โค้ด อ่านต่อเรื่องการจัดลำดับด่านตรวจสำหรับ agent ได้ใน [Review Proof, Not Code](/th/blog/essays/review-proof-not-code/)

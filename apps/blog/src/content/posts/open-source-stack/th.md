@@ -59,7 +59,7 @@ cover:
 
 ![การ์ดเทียบ: แทน Cursor ด้วย T3 Code, Orca, OpenCode และ Pi (MIT ผมใช้เอง) กับ Cline และ Goose (Apache-2.0 น่าสนใจ)](/blog/posts/open-source-stack/agent.webp)
 
-- **[T3 Code](https://github.com/pingdotgg/t3code)** · MIT — คุม Claude Code, Codex และตัวอื่น ๆ จากคอมเครื่องไหนหรือมือถือก็ได้ ผมเขียนวิธีตั้งค่าไว้ใน [วิธีเขียนโค้ดจากมือถือด้วย T3 Code](/blog/th/guides/coding-from-mobile-t3-code/)
+- **[T3 Code](https://github.com/pingdotgg/t3code)** · MIT — คุม Claude Code, Codex และตัวอื่น ๆ จากคอมเครื่องไหนหรือมือถือก็ได้ ผมเขียนวิธีตั้งค่าไว้ใน [วิธีเขียนโค้ดจากมือถือด้วย T3 Code](/th/blog/guides/coding-from-mobile-t3-code/)
 - **[Orca](https://github.com/stablyai/orca)** · MIT — รันบอทหลายตัวพร้อมกันด้วย subscription ของเราเอง มีทั้งเดสก์ท็อป มือถือ และ remote runtime
 - **[OpenCode](https://github.com/anomalyco/opencode)** · MIT — Coding agent แบบ open source
 - **[Pi](https://github.com/earendil-works/pi) ([pi.dev](https://pi.dev))** · MIT — ชุดเครื่องมือสร้าง agent มี LLM API รวม, agent loop, TUI และ coding agent CLI
@@ -110,4 +110,4 @@ gh api repos/VocaHQ/vocalinux -q .license.spdx_id
 
 ---
 
-ถ้าอยากเห็นว่าผมเลือก AI subscription ยังไงในแต่ละงบ อ่านต่อได้ที่ [AI Subscription ไหนดีที่สุดตามงบ](/blog/th/compare/ai-subscription-by-budget/)
+ถ้าอยากเห็นว่าผมเลือก AI subscription ยังไงในแต่ละงบ อ่านต่อได้ที่ [AI Subscription ไหนดีที่สุดตามงบ](/th/blog/compare/ai-subscription-by-budget/)
