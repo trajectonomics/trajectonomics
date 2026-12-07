@@ -15,6 +15,7 @@ const NOT_VECTORS = new Set(["scenarios/untested.json"])
 export function readVectorFiles(directory: string): Record<string, JsonObject> {
 	return Object.fromEntries(
 		readdirSync(directory, { recursive: true, encoding: "utf8" })
+			.map((path) => path.replaceAll("\\", "/"))
 			.filter((path) => path.endsWith(".json") && !NOT_VECTORS.has(path))
 			.sort()
 			.map((path) => [path, JSON.parse(readFileSync(`${directory}${path}`, "utf8")) as JsonObject]),
