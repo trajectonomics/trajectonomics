@@ -368,11 +368,17 @@
     }
   }
 
+  // Why the last delete was refused: a split still uses the category (ADR 0022).
+  let deleteCatError = $state("");
+
   async function removeCategory(id: string) {
     if (deletingCatId) return;
     deletingCatId = id;
+    deleteCatError = "";
     try {
       await onDeleteCategory(id);
+    } catch (e) {
+      deleteCatError = String(e).includes("used by a split") ? t(lang, "categoryInSplit") : String(e);
     } finally {
       deletingCatId = null;
     }
@@ -980,6 +986,39 @@
         </div>
       </section>
 
+      <!-- Advanced (ADR 0022): editing a split record's parts -->
+      <section class="space-y-1.5">
+        <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
+          {t(lang, "advanced")}
+        </h2>
+        <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden shadow-xs">
+          <label
+            id="settings-row-edit-split"
+            data-setting="edit-split"
+            class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                <Icon name="sliders-horizontal" class="size-4" />
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "editSplitTransactions")}</div>
+                <div class="text-xs text-[var(--text-muted)]">{t(lang, "editSplitHint")}</div>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={draft.editSplitTransactions}
+              onchange={(e) => {
+                draft.editSplitTransactions = e.currentTarget.checked;
+                saveAllSettings();
+              }}
+              class="size-5 shrink-0 accent-[var(--brand)]"
+            />
+          </label>
+        </div>
+      </section>
+
       <!-- Help -->
       <section class="space-y-1.5">
         <h2 class="px-2 text-[11px] font-bold tracking-wide text-[var(--text-muted)] {lang === 'en' ? 'uppercase' : ''}">
@@ -1482,6 +1521,9 @@
           <h3 class="text-sm font-bold text-[var(--text-primary)]">
             {t(lang, "categories")} ({categories.length})
           </h3>
+          {#if deleteCatError}
+            <p class="text-xs text-rose-500" role="alert" data-category-delete-error>{deleteCatError}</p>
+          {/if}
           <div class="space-y-2">
             {#each sortedCategories as c (c.id)}
               <div class="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] px-3 py-1.5">

@@ -364,6 +364,7 @@ function pageFixture(config) {
     englishOcrEngine: "mlkit_latin", appLockEnabled: Boolean(config.appLock),
     reminderEnabled: Boolean(config.reminder), reminderTime: config.reminder ? "20:30" : "20:00",
     priceFeedEnabled: true,
+    editSplitTransactions: false,
   };
 
   // [day of March 2026, time, kind, amount in baht, category, account, payee, extra fields]
@@ -404,8 +405,16 @@ function pageFixture(config) {
       ],
     }],
   ];
+  // The split data set appends one spending split (ADR 0022): ฿1,000.00 at Big C on 10 March from
+  // cash, the main category Food keeps the rest (฿600.00) and Necessities has ฿400.00.
+  const splitRows = [
+    [10, "13:20", "spending", 1000, "cat_food", "cash", "Big C", {
+      legs: [{ kind: "category", categoryId: "cat_necessities", label: null, amountSatang: 40000 }],
+    }],
+  ];
   const rows = config.data === "debts" ? [...baseRows, ...debtRows]
     : config.data === "salary" ? [...baseRows, ...salaryRows]
+    : config.data === "split" ? [...baseRows, ...splitRows]
     : baseRows;
   const records = rows.map(([day, time, kind, baht, categoryId, accountId, payeeRaw, extra], index) => {
     const localDate = "2026-03-" + pad(day);
@@ -418,7 +427,7 @@ function pageFixture(config) {
     };
   });
   // The engine sends records newest first; the appended rows slot in without changing an id.
-  if (config.data === "debts" || config.data === "salary") {
+  if (config.data === "debts" || config.data === "salary" || config.data === "split") {
     records.sort((a, b) =>
       (b.localDate + "T" + (b.localTime ?? "")).localeCompare(a.localDate + "T" + (a.localTime ?? ""))
     );
