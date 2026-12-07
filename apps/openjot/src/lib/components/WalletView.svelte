@@ -230,8 +230,9 @@
 
   // The sheets stack explicitly: `reconcile` opens over the wallet sheet (`detailId`), so
   // closing the update page, by its own control or Android's Back, reveals the same wallet
-  // sheet again. Opening the update page from the add-wallet flow leaves `detailId` null and
-  // closes back to the list, as before.
+  // sheet again. A saved balance closes both, so the person lands on the wallet list (#1338).
+  // Opening the update page from the add-wallet flow leaves `detailId` null, so it lands on
+  // the list either way.
   function openReconcile(accountId: string, pocketId: string | null) {
     reconcile = { accountId, pocketId, computed: slotComputed(accountId, pocketId) };
   }
@@ -857,7 +858,11 @@
     accountId={reconcile.accountId}
     pocketId={reconcile.pocketId}
     onClose={() => (reconcile = null)}
-    onSaved={(next) => (payload = next)}
+    onSaved={(next) => {
+      payload = next;
+      reconcile = null;
+      detailId = null;
+    }}
     onChanged={load}
   />
 {/if}
