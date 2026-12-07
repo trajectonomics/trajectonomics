@@ -65,7 +65,7 @@ export async function clockCases() {
 		],
 		["a text that is not a clock is refused", "clock-parse", { clock: "not-a-clock" }],
 		[
-			"a clock that is a number, not text, is refused",
+			"parseClock refuses a number, not text, as a clock",
 			"clock-parse",
 			{ clock: 5 },
 			"parseClock takes only text in the clock format, so a number is invalid-clock (ADR 0006, decision 5).",
