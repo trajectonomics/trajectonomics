@@ -25,9 +25,9 @@ export const VIEWPORTS: readonly HeroViewport[] = Object.freeze([
 	{ width: 360, height: 780 },
 	{ width: 390, height: 844 },
 	{ width: 768, height: 1024 },
-	{ width: 1024, height: 768, minFrameWidth: 288 },
-	{ width: 1280, height: 800, minFrameWidth: 296 },
-	{ width: 1440, height: 900, minFrameWidth: 336 },
+	{ width: 1024, height: 768, minFrameWidth: 248 },
+	{ width: 1280, height: 800, minFrameWidth: 264 },
+	{ width: 1440, height: 900, minFrameWidth: 284 },
 ])
 
 /** One rectangle of the page, in CSS pixels. */

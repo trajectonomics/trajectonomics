@@ -100,3 +100,9 @@ copy column and under it. There is no separate testers section and no button in 
 
 The browser checks judge this contract in `e2e/openjot-hero-fit.e2e.ts`, and the copy's contrast over
 the ground in `e2e/hero-ground.e2e.ts`.
+
+## Amendment (2026-12-08): less text, a smaller desktop phone
+
+On 2026-12-08 the desktop phone became `clamp(15rem, calc((100svh - 14rem) * 390 / 844), 18rem)`, and the
+three steps row, the sign-up lede, the feature card copy and the closing lede were cut because the page
+carried too much text (owner, 2026-12-08). The hero's grid is now 64 rem wide, so from 64 rem its headline no longer lines up with the 72 rem sections below, and `e2e/openjot-hero.e2e.ts` no longer checks that it does.
