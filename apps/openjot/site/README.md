@@ -22,7 +22,7 @@ This Worker has no static assets: every other `/openjot` path it reaches answers
 
 | Path | What it is |
 |---|---|
-| `worker.js` | Worker entry. It owns the `/openjot` paths in `routes` and `run_worker_first`. |
+| `worker.js` | Worker entry. It owns the `/openjot` paths in `routes`. |
 | `release.js` | Request router, the old-host redirects, and the newest `openjot-v*` release lookup. It reads the monorepo's releases (API first, github.com when Cloudflare's shared IPs are rate limited), falls back to the archived `trajectonomics/moojot` release until the first `openjot-v*` exists, then caches the answer for 5 minutes. |
 | `testers.js` | The `/openjot/api/testers` POST: validation, the honeypot, the capped insert into D1 and the redirect back to the page's `:target` message. No logging, no analytics and no IP address or user agent. |
 | `prices.js` | The investment price feed: `/openjot/prices/v1/crypto.json` built from Bitkub's public THB ticker, cached at the edge for 15 minutes with a last-good copy for 7 days (ADR 0014). Every other class is a 404. |
@@ -158,10 +158,7 @@ retired address answers 301 under `wrangler dev` too: `curl -I http://127.0.0.1:
 The site deploys from this monorepo's CI, `.github/workflows/deploy.yml`, the same way the other
 Workers do. A push to `main` that changes a file under `apps/openjot/site` deploys the Worker; a
 push that changes only the rest of `apps/openjot`, or the shared workspace inputs, does not,
-because the site has no build and imports nothing from the workspace. `packages/language` is not an
-input for the same reason: `boot.js` and `app.js` cannot import TypeScript, so
-`tooling/guards/openjot-language.test.ts` compares them with the package, and a change there has to
-edit the site before it passes. To deploy by hand, open Actions → **Deploy** → **Run workflow** and
+because the site has no build and imports nothing from the workspace. To deploy by hand, open Actions → **Deploy** → **Run workflow** and
 pick `openjot`. The `DEPLOYS_ENABLED` switch and the Cloudflare secrets are described in
 `docs/runbooks/deploy.md`.
 

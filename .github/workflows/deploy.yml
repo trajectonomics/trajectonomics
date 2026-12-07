@@ -97,10 +97,8 @@ jobs:
                 apps=$(jq -c --arg app "$app" '. + [$app]' <<<"$apps")
               fi
             done
-            # The landing site is static files plus worker.js, with no build and no workspace
-            # imports, so only its own folder counts. packages/language is deliberately not an
-            # input: boot.js cannot import it, and tooling/guards compares the two, so a change
-            # there must also edit the site (and that edit deploys it).
+            # The OpenJot Worker has no build, no static assets, and no workspace imports, so only
+            # its own folder counts.
             if [ -n "$(git diff --name-only "$base" "$SHA" -- apps/openjot/site)" ]; then
               apps=$(jq -c '. + ["openjot"]' <<<"$apps")
             fi

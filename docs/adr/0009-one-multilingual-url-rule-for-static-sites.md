@@ -31,9 +31,9 @@ the right Language for a reader, and a shared Thai link must stay Thai when some
 
 ## Consequences
 
-- The blog's Thai tree stays at `/blog/th/` for now (blog ADR 0003), because `apps/blog` is outside
-  this rule's first change. The Site's `/th/blog/` answers 301 to `/blog/th/`, so a Thai link reaches
-  the post. Moving the blog's Thai tree under `/th/blog/` is a later change, in `apps/blog`.
+- The blog's Thai tree moves to `/th/blog/` in its own `apps/blog` change (blog ADR 0009). Until that
+  Worker route deploys, the Site's `/th/blog/` answers a non-cached 302 (`Cache-Control: no-store`) to
+  `/blog/th/` so browsers never cache a loop across the deploy window.
 - Each product page's sitemap entry lists every Language's copy with the same alternates, so a crawler
   reads one list of ten addresses for five pages.
 - A new Language adds one copy of every multilingual page and one entry in each alternate list. The

@@ -78,16 +78,18 @@ describe("the addresses the Site used to answer at", () => {
 		expect(bare.headers.get("location")).toBe("/th/")
 	})
 
-	it("sends the Thai blog's old address to the blog's own Thai tree, keeping the path and query", async () => {
+	it("temporarily forwards /th/blog without caching until the blog Worker mounts /th/blog*, keeping path and query", async () => {
 		const front = await handleRequest(get("/th/blog"), fakeAssets())
-		expect(front.status).toBe(301)
+		expect(front.status).toBe(302)
 		expect(front.headers.get("location")).toBe("/blog/th/")
+		expect(front.headers.get("cache-control")).toBe("no-store")
 		const post = await handleRequest(
 			get("/th/blog/compare/openjot-vs-meowjot/?utm=1"),
 			fakeAssets(),
 		)
-		expect(post.status).toBe(301)
+		expect(post.status).toBe(302)
 		expect(post.headers.get("location")).toBe("/blog/th/compare/openjot-vs-meowjot/?utm=1")
+		expect(post.headers.get("cache-control")).toBe("no-store")
 	})
 
 	it("hands a deeper path to the assets binding, which answers the one 404", async () => {

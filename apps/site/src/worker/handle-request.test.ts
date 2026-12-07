@@ -11,6 +11,7 @@ describe("the Worker's answer at the English root, which follows the visitor", (
 		expect(response.headers.get("location")).toBe("/th/")
 		expect(response.headers.get("cache-control")).toBe("no-store")
 		expect(response.headers.get("vary")).toBe("Cookie, Accept-Language, CF-IPCountry")
+		expect(response.headers.get("clear-site-data")).toBe('"cache"')
 	})
 
 	it("answers English for a visitor abroad whose browser names no Language", async () => {

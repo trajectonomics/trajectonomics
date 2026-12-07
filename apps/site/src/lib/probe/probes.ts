@@ -8,11 +8,13 @@ import { consent, personalised } from "./probe-consent"
 import { PAGE_PROBES } from "./probe-pages"
 import {
 	answered,
+	CHOICE_CACHE,
 	choice,
 	home,
 	languageRedirect,
 	moved,
 	PAGE_MEDIA,
+	probe,
 	ROBOTS_MEDIA,
 	SITEMAP_MEDIA,
 } from "./probe-requests"
@@ -46,8 +48,13 @@ export const PROBES: readonly Probe[] = Object.freeze([
 	moved("/en/"),
 	moved("/en/anything"),
 	moved("/th", "/th/"),
-	moved("/th/blog", "/blog/th/"),
-	moved("/th/blog/compare/openjot-vs-meowjot/", "/blog/th/compare/openjot-vs-meowjot/"),
+	probe({ path: "/th/blog", status: 302, location: "/blog/th/", cacheControl: CHOICE_CACHE }),
+	probe({
+		path: "/th/blog/compare/openjot-vs-meowjot/",
+		status: 302,
+		location: "/blog/th/compare/openjot-vs-meowjot/",
+		cacheControl: CHOICE_CACHE,
+	}),
 	answered("/th/anything", 404, null, PAGE_MEDIA),
 	answered("/no-such-page", 404, "en", PAGE_MEDIA),
 	answered("/__mf-preload.js", 404, null, PAGE_MEDIA),

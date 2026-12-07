@@ -84,12 +84,18 @@ export function isThaiBlogAddress(pathname: string): boolean {
 	return pathname === THAI_BLOG_ADDRESS || pathname.startsWith(`${THAI_BLOG_ADDRESS}/`)
 }
 
-/** The 301 the Thai blog's `/th/blog` address answers, to the same page under the blog's own `/blog/th/`. */
+/**
+ * The temporary 302 the Thai blog's `/th/blog` address answers until `apps/blog` mounts `/th/blog*`,
+ * with `no-store` so browsers never cache a redirect that would loop once the blog Worker takes over.
+ */
 export function movedToBlog(url: URL): Response {
 	const rest = url.pathname.slice(THAI_BLOG_ADDRESS.length).replace(/^\//, "")
 	return new Response(null, {
-		status: MOVED_STATUS,
-		headers: { Location: `${BLOG_THAI_ADDRESS}${rest}${url.search}` },
+		status: CHOICE_STATUS,
+		headers: {
+			Location: `${BLOG_THAI_ADDRESS}${rest}${url.search}`,
+			"Cache-Control": CHOICE_CACHE_CONTROL,
+		},
 	})
 }
 
@@ -121,7 +127,9 @@ export function choiceResponse(url: URL, match: PageMatch, query: LanguageQuery)
 
 /**
  * The redirect a root address sends a visitor whose Language is not English to, at the same page in
- * that Language. It keeps the query string, and no cache may keep it, because it depends on the visitor.
+ * that Language. It keeps the query string, stays uncached because it depends on the visitor, and
+ * clears the browser's HTTP cache so a returning visitor with the retired 301 `/th/* -> /` cached
+ * never enters a redirect loop.
  */
 export function languageRedirect(url: URL, match: PageMatch, language: Language): Response {
 	return new Response(null, {
@@ -130,6 +138,7 @@ export function languageRedirect(url: URL, match: PageMatch, language: Language)
 			Location: `${localizedPath(language, match.page.address)}${url.search}`,
 			Vary: LANGUAGE_VARY,
 			"Cache-Control": CHOICE_CACHE_CONTROL,
+			"Clear-Site-Data": '"cache"',
 		}),
 	})
 }

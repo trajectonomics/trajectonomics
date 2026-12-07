@@ -39,8 +39,10 @@ and for the Thai and English copies to name each other.
   each `<url>` with the same three alternates.
 - **Old addresses keep answering.** `/en` and `/en/*` answer 301 to the English copy of the page, or to
   `/`. A path without its slash answers 301 to the slashed address, keeping the query. `/th` answers 301
-  to `/th/`, so it no longer goes to `/`. The Thai blog's address `/th/blog/` answers 301 to the blog's own
-  Thai tree at `/blog/th/`, which `apps/blog` builds (blog ADR 0003).
+  to `/th/`, so it no longer goes to `/`. Until `apps/blog` mounts `/th/blog*`, `/th/blog/` answers a
+  non-cached 302 (`Cache-Control: no-store`) to `/blog/th/` so browsers never cache a loop across the
+  blog migration. The root-to-Thai 302 carries `Clear-Site-Data: "cache"` so returning visitors with
+  the retired `301 /th/* -> /` cached do not loop.
 - **Structured data and links follow the copy.** The OpenJot page's WebSite, MobileApplication and FAQPage
   name the copy's own URL. The MobileApplication names its download (`/openjot/download`) and its
   screenshot (`/openjot/home.webp`) and lists the features in its Language. The header, the footer and the
