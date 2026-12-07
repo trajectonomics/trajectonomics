@@ -25,6 +25,11 @@ export function formatBaht(satang: number, showSymbol = false): string {
   return `${sign}${grouped}${fraction}${symbol}`;
 }
 
+/** A card's balance: `+200 ฿` in credit, `-9,850 ฿` owing (ADR 0020, the Wallet tab). */
+export function formatCardBaht(satang: number): string {
+  return `${satang > 0 ? "+" : ""}${formatBaht(satang, true)}`;
+}
+
 type Operator = "+" | "-" | "*" | "/" | "%";
 type NumberToken = { kind: "number"; value: number };
 type OperatorToken = { kind: "operator"; value: Operator };

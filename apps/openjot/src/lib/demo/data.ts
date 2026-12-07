@@ -263,15 +263,41 @@ function defaultCategories(): Category[] {
   ];
 }
 
-/** The accounts the Demo shows: cash, two banks, an e-wallet, a credit card, and the 58 apps. */
+/**
+ * The card wallets the engine seeds (ADR 0020 section 2, `ALL_CARD_ISSUERS`): one per statement
+ * issuer, disabled until the person adds one. The Demo enables KTC, which owes money.
+ */
+const DEMO_CARDS: readonly { id: string; nameEn: string; nameTh: string; color: string }[] = [
+  { id: "card_kbank", nameEn: "KBank credit card", nameTh: "บัตรเครดิตกสิกรไทย", color: "#138F2D" },
+  { id: "card_scb", nameEn: "CardX (SCB)", nameTh: "บัตรเครดิตคาร์ดเอ็กซ์", color: "#4E2A84" },
+  { id: "card_ktc", nameEn: "KTC", nameTh: "เคทีซี", color: "#0B4F9C" },
+  { id: "card_krungsri", nameEn: "Krungsri credit card", nameTh: "บัตรเครดิตกรุงศรี", color: "#FEC43B" },
+  { id: "card_bbl", nameEn: "Bangkok Bank credit card", nameTh: "บัตรเครดิตกรุงเทพ", color: "#1E4598" },
+  { id: "card_ttb", nameEn: "ttb credit card", nameTh: "บัตรเครดิตทีทีบี", color: "#F26B21" },
+  { id: "card_uob", nameEn: "UOB credit card", nameTh: "บัตรเครดิตยูโอบี", color: "#0A2A6B" },
+  { id: "card_aeon", nameEn: "AEON", nameTh: "อิออน", color: "#E60012" },
+];
+
+/** The accounts the Demo shows: cash, two banks, an e-wallet, the eight cards, and the 58 apps. */
 function defaultAccounts(): Account[] {
   const accounts: Account[] = [
     { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },
     { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: true, enabled: true },
     { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: true, enabled: true },
     { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
-    { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: false },
   ];
+  for (const card of DEMO_CARDS) {
+    accounts.push({
+      id: card.id,
+      nameEn: card.nameEn,
+      nameTh: card.nameTh,
+      kind: "card",
+      bankCode: null,
+      color: card.color,
+      usesSharedAlbum: false,
+      enabled: card.id === "card_ktc",
+    });
+  }
   // Every investment app is seeded too, as the backend does (ADR 0014). Bitkub and Finnomena
   // hold something in the Demo, so the Wallet tab opens with two investments; the rest stay
   // disabled until the person adds one.
@@ -321,13 +347,13 @@ const MONTH_ROWS: readonly (readonly [number, string, RecordKind, number, string
   [18, "20:10", "spending", 2140, "cat_home", "kbank", "Electricity bill", { source: "slip_auto" }],
   [19, "10:40", "transfer", 1500, null, "kbank", "Savings to SCB", { pocketId: "pocket-kbank-savings", toAccountId: "scb" }],
   [20, "12:40", "spending", 158, "cat_food", "cash", "Market Lunch", {}],
-  [21, "17:05", "spending", 520, "cat_health", "card", "Pharmacy", { source: "slip_auto" }],
+  [21, "17:05", "spending", 520, "cat_health", "card_ktc", "Pharmacy", { source: "slip_auto" }],
   [22, "10:30", "income", 3200, "cat_wages", "kbank", "Freelance invoice", { tags: ["tag_work"] }],
-  [22, "18:45", "spending", 380, null, "card", "Pharmacy", { source: "slip_auto" }],
+  [22, "18:45", "spending", 380, null, "card_ktc", "Pharmacy", { source: "slip_auto" }],
   [23, "19:15", "spending", 89, "cat_food", "cash", "Night Market", {}],
   [24, "08:00", "spending", 250, "cat_family", "kbank", "Pet food", { source: "slip_auto" }],
   [24, "09:00", "transfer", 800, null, null, "Nok's account", { toAccountId: "kbank" }],
-  [25, "15:45", "spending", 750, "cat_shopping", "card", "Bookstore", { source: "slip_auto" }],
+  [25, "15:45", "spending", 750, "cat_shopping", "card_ktc", "Bookstore", { source: "slip_auto" }],
   [26, "11:20", "spending", 120, "cat_giving", "cash", "Temple offering", {}],
   [27, "13:10", "spending", 640, "cat_entertainment", "scb", "Cinema", { source: "slip_auto" }],
   [28, "09:30", "spending", 60, "cat_food", "cash", "Coffee", {}],
@@ -435,6 +461,8 @@ function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAn
       anchor("kbank", "pocket-kbank-rent", 0),
       anchor("scb", null, 1_250_000),
       anchor("cash", null, 50_000),
+      // KTC owes 8,200 ฿ at the start of the month, before its purchases (ADR 0020 section 5).
+      anchor("card_ktc", null, -820_000),
     ],
   };
 }

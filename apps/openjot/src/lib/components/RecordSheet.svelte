@@ -57,6 +57,7 @@
     initialPocketId = null,
     initialHoldingId = null,
     initialTransfer = null,
+    initialAmountSatang = null,
     payFromOf = () => null,
     startOwed = false,
     startOwe = false,
@@ -80,6 +81,8 @@
     initialHoldingId?: string | null;
     /** The pair a new transfer starts on, while the person has picked no wallet (#1340). */
     initialTransfer?: TransferPair | null;
+    /** The amount a new record starts with, selected so the first digit replaces it (Pay the bill). */
+    initialAmountSatang?: number | null;
     /** The wallet a buy into this holding starts on, while the person has picked no wallet (#1340). */
     payFromOf?: (holdingId: string) => WalletSlot | null;
     /** Open with the owed-back section already on (Debts, ADR 0013). */
@@ -104,8 +107,9 @@
   });
   let tab = $state<RecordSheetKind>(initialTab);
   const kind = $derived<RecordKind>(tab === "invest" ? "transfer" : tab);
+  const startAmount = untrack(() => (initial === null ? initialAmountSatang : null));
   let expr = $state<string>(
-    seed ? (seed.amountSatang / 100).toString() : "0"
+    seed ? (seed.amountSatang / 100).toString() : startAmount !== null ? (startAmount / 100).toString() : "0"
   );
   let localDate = $state<string>(initial?.localDate ?? todayYmd());
   // A new record is now unless the person picks a time; an edit keeps the time it was saved
@@ -167,7 +171,7 @@
   let recurringFreq = $state<string>("none");
   let showNumpad = $state<boolean>(!initial);
   // A copied amount starts selected: the first digit replaces it, as the balance check's does (#1340).
-  let replacing = $state<boolean>(untrack(() => copyOf !== null) && initial === null);
+  let replacing = $state<boolean>((untrack(() => copyOf !== null) || startAmount !== null) && initial === null);
   let showCatPicker = $state<boolean>(false);
   let showSlipRaw = $state<boolean>(false);
   let saving = $state<boolean>(false);

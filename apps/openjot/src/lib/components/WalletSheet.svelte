@@ -8,7 +8,7 @@
   import WalletBadge from "./WalletBadge.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
-  import { formatBaht, formatShortDate } from "$lib/format";
+  import { formatBaht, formatCardBaht, formatShortDate } from "$lib/format";
   import { formatUnits, gainPercent } from "$lib/holdings";
   import { pocketLook } from "$lib/pocketLook";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -21,6 +21,7 @@
     onClose,
     onChanged,
     onUpdateBalance,
+    onPayBill,
     onAddRecord,
     onAddHolding,
     onEditHolding,
@@ -31,6 +32,8 @@
     onClose: () => void;
     onChanged: () => void;
     onUpdateBalance: (pocketId: string | null) => void;
+    /** A card's Pay the bill: a transfer into the card (ADR 0020 section 7). */
+    onPayBill: () => void;
     onAddRecord: (preset: { kind: RecordKind; accountId: string; pocketId: string | null }) => void;
     onAddHolding: () => void;
     onEditHolding: (holding: HoldingItem) => void;
@@ -85,8 +88,11 @@
       : t(lang, "checkedOn").replace("{date}", formatShortDate(checkedAt.slice(0, 10), lang))
   );
 
+  const isCard = $derived(wallet.account.kind === "card");
+
   function balanceText(satang: number | null): string {
-    return satang === null ? t(lang, "setBalance") : formatBaht(satang, true);
+    if (satang === null) return t(lang, isCard ? "setAmountOwed" : "setBalance");
+    return isCard ? formatCardBaht(satang) : formatBaht(satang, true);
   }
 
   function messageFor(error: unknown): string {
@@ -184,6 +190,11 @@
     <div class="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
       {balanceText(wallet.balanceSatang)}
     </div>
+    {#if isCard && wallet.balanceSatang !== null && wallet.balanceSatang !== 0}
+      <div class="mt-0.5 text-xs font-semibold text-[var(--text-muted)]">
+        {t(lang, wallet.balanceSatang < 0 ? "owed" : "inCredit")}
+      </div>
+    {/if}
     {#if checkedLabel}
       <div class="mt-0.5 text-xs text-[var(--text-muted)]">{checkedLabel}</div>
     {/if}
@@ -210,8 +221,15 @@
         </span>
       </span>
       <span class="flex items-center gap-2">
-        <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
-          {balanceText(wallet.main.balanceSatang)}
+        <span class="flex flex-col items-end">
+          <span class="text-sm font-bold {wallet.main.balanceSatang === null ? 'text-[var(--brand-text)]' : 'text-[var(--text-primary)]'}">
+            {balanceText(wallet.main.balanceSatang)}
+          </span>
+          {#if isCard && wallet.main.balanceSatang !== null && wallet.main.balanceSatang !== 0}
+            <span class="text-[11px] font-semibold text-[var(--text-muted)]">
+              {t(lang, wallet.main.balanceSatang < 0 ? "owed" : "inCredit")}
+            </span>
+          {/if}
         </span>
         <Icon name="chevron-right" class="size-4 text-[var(--text-muted)]" />
       </span>
@@ -361,16 +379,31 @@
           data-wallet-sheet-menu
           class="absolute right-0 top-full z-10 mt-2 w-56 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-xl"
         >
-          <button
-            type="button"
-            data-wallet-sheet-action="add-pocket"
-            onclick={openAddPocket}
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
-          >
-            <Icon name="plus" class="size-4 text-[var(--brand)]" />
-            <span>{t(lang, "addPocket")}</span>
-          </button>
-          {#if wallet.account.kind !== "cash" && wallet.account.kind !== "invest"}
+          {#if isCard}
+            <button
+              type="button"
+              data-wallet-sheet-action="pay-the-bill"
+              onclick={() => {
+                menuOpen = false;
+                onPayBill();
+              }}
+              class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
+            >
+              <Icon name="arrow-left-right" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "payTheBill")}</span>
+            </button>
+          {:else}
+            <button
+              type="button"
+              data-wallet-sheet-action="add-pocket"
+              onclick={openAddPocket}
+              class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
+            >
+              <Icon name="plus" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "addPocket")}</span>
+            </button>
+          {/if}
+          {#if wallet.account.kind !== "cash" && wallet.account.kind !== "invest" && !isCard}
             <button
               type="button"
               data-wallet-sheet-action="add-holding"
@@ -384,18 +417,20 @@
               <span>{t(lang, "addHolding")}</span>
             </button>
           {/if}
-          <button
-            type="button"
-            data-wallet-sheet-action="transfer"
-            onclick={() => {
-              menuOpen = false;
-              onAddRecord({ kind: "transfer", accountId: wallet.account.id, pocketId: null });
-            }}
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
-          >
-            <Icon name="arrow-left-right" class="size-4 text-[var(--brand)]" />
-            <span>{t(lang, "transfer")}</span>
-          </button>
+          {#if !isCard}
+            <button
+              type="button"
+              data-wallet-sheet-action="transfer"
+              onclick={() => {
+                menuOpen = false;
+                onAddRecord({ kind: "transfer", accountId: wallet.account.id, pocketId: null });
+              }}
+              class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] active:bg-[var(--bg-card-sub)]"
+            >
+              <Icon name="arrow-left-right" class="size-4 text-[var(--brand)]" />
+              <span>{t(lang, "transfer")}</span>
+            </button>
+          {/if}
           <button
             type="button"
             data-wallet-sheet-action="record"
@@ -422,7 +457,9 @@
       {/if}
       <div class="relative z-10">
         <SplitActionButton
-          label={wallet.account.kind === "invest" ? t(lang, "addHolding") : t(lang, "updateBalance")}
+          label={wallet.account.kind === "invest"
+            ? t(lang, "addHolding")
+            : t(lang, isCard ? "updateAmountOwed" : "updateBalance")}
           icon="plus"
           size="sm"
           direction="down"
