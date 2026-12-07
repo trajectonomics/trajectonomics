@@ -55,7 +55,7 @@ export function signKeyBundle(input: {
 export function verifyKeyBundle(signed: SignedKeyBundle, expected: BundleExpectation): boolean {
 	expectLength("trusted signing key", expected.trustedSigningKey, ED25519_PUBLIC_BYTES)
 	if (signed.suite !== SUITE_1 || signed.accountId !== expected.accountId) return false
-	if (signed.version < expected.lastSeenVersion) return false
+	if (typeof signed.version !== "number" || signed.version < expected.lastSeenVersion) return false
 	if (typeof signed.publicKeys !== "object" || signed.publicKeys === null) return false
 	if (signed.publicKeys.ed25519 !== toHex(expected.trustedSigningKey)) return false
 	if (hexOrEmpty(signed.publicKeys.x25519).length !== X25519_BYTES) return false

@@ -233,7 +233,7 @@ fn keep_balance(conn: &Connection, card_id: &str, shift: i64) -> Result<(), Stri
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
          VALUES (?1, ?2, NULL, ?3, ?4, ?5, 1)",
         params![
-            Uuid::new_v4().to_string(),
+            Uuid::now_v7().to_string(),
             card_id,
             latest.balance_satang - shift,
             latest.local_date,

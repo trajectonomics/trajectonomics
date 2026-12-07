@@ -4,11 +4,13 @@ use std::sync::Mutex;
 use chrono::{Datelike, Duration, Local, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::banks::ALL_BANKS;
 use crate::cards::ALL_CARD_ISSUERS;
 use crate::invest_apps::ALL_INVEST_APPS;
+use crate::sync::store::{seed_row, set_floor};
 
 pub struct DbState(pub Mutex<Connection>);
 
@@ -254,6 +256,9 @@ pub struct AppSettings {
     /// frontend that does not send it keeps it on.
     #[serde(default = "default_true")]
     pub price_feed_enabled: bool,
+    /// Lets a person change a split record's parts (ADR 0022). Off by default.
+    #[serde(default)]
+    pub edit_split_transactions: bool,
 }
 
 fn default_reminder_time() -> String {
@@ -286,6 +291,7 @@ impl Default for AppSettings {
             reminder_enabled: false,
             reminder_time: default_reminder_time(),
             price_feed_enabled: true,
+            edit_split_transactions: false,
         }
     }
 }
@@ -376,6 +382,17 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             amount_satang INTEGER NOT NULL,
             PRIMARY KEY (record_id, position)
         );
+
+        DROP VIEW IF EXISTS record_category_parts;
+        CREATE VIEW record_category_parts AS
+          SELECT r.id AS record_id, r.category_id AS category_id,
+                 r.amount_satang - COALESCE((SELECT SUM(ABS(l.amount_satang)) FROM record_legs l
+                                             WHERE l.record_id = r.id AND l.kind = 'category'), 0) AS amount_satang,
+                 EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.kind = 'category') AS is_split
+          FROM records r
+          UNION ALL
+          SELECT l.record_id, l.category_id, ABS(l.amount_satang), 1
+          FROM record_legs l WHERE l.kind = 'category';
 
         CREATE INDEX IF NOT EXISTS idx_records_date ON records(local_date DESC);
         CREATE INDEX IF NOT EXISTS idx_records_kind ON records(kind);
@@ -490,6 +507,9 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
     add_card_schema(&conn)?;
+    // Sync state (ADR 0023). Every table created later in init_db must be created before this call,
+    // so its triggers are generated.
+    crate::sync::store::install(&conn)?;
 
     seed_defaults(&conn)?;
     // The card wallets exist now. A failed migration is logged and tried again on the next start.
@@ -940,29 +960,48 @@ fn add_recurring_rule_templates(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("migrate recurring rules: {e}"))
 }
 
+/// Seeds the rows the app writes by itself (ADR 0023): a seed the person deleted is never seeded
+/// again, and an untouched one carries the floor clock so an edit on any phone wins.
 fn seed_defaults(conn: &Connection) -> Result<(), String> {
+    use rusqlite::types::Value;
+    // One transaction for every seed, so a first start after the upgrade commits once, not once
+    // per seed. The statements below run on `conn`, inside it.
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin seeding: {e}"))?;
+    let text = |s: &str| Value::Text(s.to_string());
     // Seed all 20 Thai banks/wallets + Cash
     for bank in ALL_BANKS {
-        conn.execute(
-            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)",
-            params![
-                bank.id,
-                bank.name_en,
-                bank.name_th,
-                bank.kind,
-                bank.bot_code,
-                bank.color,
-                if bank.uses_shared_album { 1 } else { 0 }
+        seed_row(
+            conn,
+            "accounts",
+            &[("id", text(bank.id))],
+            &[
+                ("name_en", text(bank.name_en)),
+                ("name_th", text(bank.name_th)),
+                ("kind", text(bank.kind)),
+                ("bank_code", bank.bot_code.map_or(Value::Null, text)),
+                ("color", text(bank.color)),
+                ("uses_shared_album", Value::from(i64::from(bank.uses_shared_album))),
+                ("enabled", Value::Integer(1)),
             ],
         )
         .map_err(|e| format!("seed bank {}: {e}", bank.id))?;
     }
 
-    conn.execute(
-        "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-         VALUES ('cash', 'Cash', 'เงินสด', 'cash', NULL, '#10b981', 0, 1)",
-        [],
+    seed_row(
+        conn,
+        "accounts",
+        &[("id", text("cash"))],
+        &[
+            ("name_en", text("Cash")),
+            ("name_th", text("เงินสด")),
+            ("kind", text("cash")),
+            ("bank_code", Value::Null),
+            ("color", text("#10b981")),
+            ("uses_shared_album", Value::Integer(0)),
+            ("enabled", Value::Integer(1)),
+        ],
     )
     .map_err(|e| format!("seed cash: {e}"))?;
 
@@ -970,10 +1009,19 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     // wallet picker, the record filter or the slip-scanning bank list until the person adds
     // one (ADR 0014). `add_holding` enables the app it writes to.
     for app in ALL_INVEST_APPS {
-        conn.execute(
-            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-             VALUES (?1, ?2, ?3, 'invest', NULL, ?4, 0, 0)",
-            params![app.id, app.name_en, app.name_th, app.color],
+        seed_row(
+            conn,
+            "accounts",
+            &[("id", text(app.id))],
+            &[
+                ("name_en", text(app.name_en)),
+                ("name_th", text(app.name_th)),
+                ("kind", text("invest")),
+                ("bank_code", Value::Null),
+                ("color", text(app.color)),
+                ("uses_shared_album", Value::Integer(0)),
+                ("enabled", Value::Integer(0)),
+            ],
         )
         .map_err(|e| format!("seed investment app {}: {e}", app.id))?;
     }
@@ -981,10 +1029,19 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     // The credit-card wallets (ADR 0020 section 2) are disabled until a statement enables one or
     // the person adds one. A card has no bank code, so it has no slip album and no BOT code.
     for card in ALL_CARD_ISSUERS {
-        conn.execute(
-            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-             VALUES (?1, ?2, ?3, 'card', NULL, ?4, 0, 0)",
-            params![card.id, card.name_en, card.name_th, card.color],
+        seed_row(
+            conn,
+            "accounts",
+            &[("id", text(card.id))],
+            &[
+                ("name_en", text(card.name_en)),
+                ("name_th", text(card.name_th)),
+                ("kind", text("card")),
+                ("bank_code", Value::Null),
+                ("color", text(card.color)),
+                ("uses_shared_album", Value::Integer(0)),
+                ("enabled", Value::Integer(0)),
+            ],
         )
         .map_err(|e| format!("seed card wallet {}: {e}", card.id))?;
     }
@@ -1015,10 +1072,20 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     ];
 
     for (id, en, th, kind, icon, color, order) in default_categories {
-        conn.execute(
-            "INSERT OR IGNORE INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, 0)",
-            params![id, en, th, kind, icon, color, order],
+        seed_row(
+            conn,
+            "categories",
+            &[("id", text(*id))],
+            &[
+                ("name_en", text(*en)),
+                ("name_th", text(*th)),
+                ("kind", text(*kind)),
+                ("icon", text(*icon)),
+                ("color", text(*color)),
+                ("is_system", Value::Integer(1)),
+                ("sort_order", Value::Integer(i64::from(*order))),
+                ("archived", Value::Integer(0)),
+            ],
         )
         .map_err(|e| format!("seed category {id}: {e}"))?;
     }
@@ -1060,14 +1127,20 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     ];
     for (pattern, cat_id) in merchant_seeds {
         let id = format!("seed_{}", pattern.replace(' ', "_"));
-        conn.execute(
-            "INSERT OR IGNORE INTO payee_rules (id, pattern, category_id, hit_count) VALUES (?1, ?2, ?3, 1)",
-            params![id, pattern, cat_id],
+        seed_row(
+            conn,
+            "payee_rules",
+            &[("id", text(id.as_str()))],
+            &[
+                ("pattern", text(*pattern)),
+                ("category_id", text(*cat_id)),
+                ("hit_count", Value::Integer(1)),
+            ],
         )
         .map_err(|e| format!("seed merchant {pattern}: {e}"))?;
     }
 
-    Ok(())
+    tx.commit().map_err(|e| format!("commit seeding: {e}"))
 }
 
 pub fn load_settings(conn: &Connection) -> Result<AppSettings, String> {
@@ -1111,6 +1184,7 @@ pub fn load_settings(conn: &Connection) -> Result<AppSettings, String> {
                 }
             }
             "price_feed_enabled" => s.price_feed_enabled = v == "true",
+            "edit_split_transactions" => s.edit_split_transactions = v == "true",
             _ => {}
         }
     }
@@ -1138,6 +1212,10 @@ pub fn save_settings(conn: &Connection, s: &AppSettings) -> Result<(), String> {
             valid_reminder_time(&s.reminder_time).unwrap_or_else(default_reminder_time),
         ),
         ("price_feed_enabled", s.price_feed_enabled.to_string()),
+        (
+            "edit_split_transactions",
+            s.edit_split_transactions.to_string(),
+        ),
     ];
     for (k, v) in pairs {
         conn.execute(
@@ -1349,7 +1427,7 @@ pub fn learn_payee_category(conn: &Connection, payee_raw: &str, category_id: &st
     if norm.len() < 2 {
         return;
     }
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     let _ = conn.execute(
         "INSERT INTO payee_rules (id, pattern, category_id, hit_count)
          VALUES (?1, ?2, ?3, 1)
@@ -1683,39 +1761,7 @@ pub fn save_typed_record(conn: &Connection, input: &RecordInput) -> Result<Recor
 }
 
 fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
-    let current = match input.id.as_deref().filter(|s| !s.is_empty()) {
-        Some(id) => crate::legs::legs_of(conn, id)?,
-        None => Vec::new(),
-    };
-    let legs = match input.legs.as_deref() {
-        Some(list) => crate::legs::normalise_legs(list)?,
-        None => current,
-    };
-    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
-    let counts_as_income = input.kind != "income" || input.counts_as_income;
-    crate::legs::validate_salary_legs(
-        &input.kind,
-        input.amount_satang,
-        input.category_id.as_deref(),
-        counts_as_income,
-        has_debts,
-        has_payback,
-        &legs,
-    )?;
-    let record = save_record_row(conn, input)?;
-    if input.legs.is_none() {
-        return Ok(record);
-    }
-    crate::legs::replace_legs(conn, &record.id, &legs)?;
-    if !legs.is_empty() {
-        // A Salary category deleted before it could not be (ADR 0022) comes back with its payslips.
-        conn.execute(
-            "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
-            params![crate::legs::SALARY_CATEGORY],
-        )
-        .map_err(|e| format!("restore the Salary category: {e}"))?;
-    }
-    get_record_by_id(conn, &record.id)?.ok_or_else(|| "record disappeared after legs".to_string())
+    save_record_row(conn, input)
 }
 
 fn save_record_row(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
@@ -1772,7 +1818,7 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         .id
         .clone()
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
     let payee_norm = input.payee_raw.as_deref().map(normalize_payee);
 
     let pocket_id = input.pocket_id.as_deref().filter(|s| !s.is_empty());
@@ -1851,10 +1897,44 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     // The hand mark is a spending rule only (ADR 0019).
     let out_of_budget = input.kind == "spending" && input.out_of_budget;
 
+    // The legs the record will have after this save, checked before anything is written. A
+    // save without `legs` keeps the record's own legs, so every writer is checked (ADR 0022 7).
+    let legs = match input.legs.as_deref() {
+        Some(list) => crate::legs::normalise_legs(list)?,
+        None => match input.id.as_deref().filter(|s| !s.is_empty()) {
+            Some(existing) => crate::legs::legs_of(conn, existing)?,
+            None => Vec::new(),
+        },
+    };
+    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
+    let is_check_adjustment = match input.id.as_deref().filter(|s| !s.is_empty()) {
+        Some(existing) => conn
+            .query_row(
+                "SELECT adjusts_since IS NOT NULL FROM records WHERE id = ?1",
+                params![existing],
+                |r| r.get::<_, bool>(0),
+            )
+            .optional()
+            .map_err(|e| format!("read check adjustment: {e}"))?
+            .unwrap_or(false),
+        None => false,
+    };
+    let check = crate::legs::LegCheck {
+        kind: input.kind.clone(),
+        amount_satang: input.amount_satang,
+        category_id: input.category_id.clone(),
+        counts_as_income,
+        has_debts,
+        has_payback,
+        to_holding_id: to_holding_id.map(str::to_string),
+        is_check_adjustment,
+    };
+    crate::legs::validate_legs(conn, &check, &legs)?;
+
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
     if let Some(freq) = input.recurring_frequency.as_deref().filter(|f| !f.is_empty() && *f != "none") {
-        let rule_id = Uuid::new_v4().to_string();
+        let rule_id = Uuid::now_v7().to_string();
         let base_date = NaiveDate::parse_from_str(&input.local_date, "%Y-%m-%d")
             .unwrap_or_else(|_| Local::now().date_naive());
         let next_date = next_occurrence(base_date, freq, Some(base_date.day() as i32));
@@ -2006,9 +2086,26 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         }
     }
 
-    // Sync tags
-    conn.execute("DELETE FROM record_tags WHERE record_id = ?1", params![id])
+    // Sync tags. Only the tags that left are deleted and only the new ones inserted, so a save that
+    // keeps its tags writes nothing to the record's `_tags` field (ADR 0023).
+    let current_tags: Vec<String> = {
+        let mut stmt = conn
+            .prepare("SELECT tag_id FROM record_tags WHERE record_id = ?1")
+            .map_err(|e| e.to_string())?;
+        let tags = stmt
+            .query_map(params![id], |r| r.get(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        tags
+    };
+    for tag_id in current_tags.iter().filter(|tag| !input.tag_ids.contains(tag)) {
+        conn.execute(
+            "DELETE FROM record_tags WHERE record_id = ?1 AND tag_id = ?2",
+            params![id, tag_id],
+        )
         .map_err(|e| e.to_string())?;
+    }
     for tag_id in &input.tag_ids {
         let _ = conn.execute(
             "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
@@ -2032,6 +2129,19 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     // Debts and their paybacks belong to the same write as the record they change.
     crate::debts::apply_debts(conn, &id, input)?;
     crate::debts::apply_payback(conn, &id, input)?;
+
+    if input.legs.is_some() {
+        crate::legs::replace_legs(conn, &id, &legs)?;
+        if input.category_id.as_deref() == Some(crate::legs::SALARY_CATEGORY) {
+            // A Salary category deleted before it could not be (ADR 0022) comes back with the next
+            // record filed under it, a payslip with no deductions included.
+            conn.execute(
+                "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
+                params![crate::legs::SALARY_CATEGORY],
+            )
+            .map_err(|e| format!("restore the Salary category: {e}"))?;
+        }
+    }
 
     get_record_by_id(conn, &id)?.ok_or_else(|| "record disappeared after upsert".to_string())
 }
@@ -2165,6 +2275,30 @@ struct DueRule {
     counts_as_income: bool,
 }
 
+/// The id of a recurring posting, a UUIDv8 made from its rule and due date. Every install gives
+/// the same id for the same rule and day, so two phones that post the same due rent write one
+/// record (ADR 0023). The first 16 bytes of its SHA-256 are the id's bytes.
+pub fn recurring_posting_id(rule_id: &str, due: NaiveDate) -> String {
+    let digest = Sha256::digest(
+        format!("openjot.recurring-posting\0{rule_id}\0{}", due.format("%Y-%m-%d")).as_bytes(),
+    );
+    let mut bytes = [0_u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string()
+}
+
+/// A posting exists when its record is live, or when this phone deleted it: a posting the person
+/// deleted is never posted again here (ADR 0023).
+fn posting_exists(conn: &Connection, id: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM records WHERE id = ?1)
+            OR EXISTS (SELECT 1 FROM sync_rows WHERE tbl = 'records' AND row_id = ?1 AND deleted = 1)",
+        params![id],
+        |r| r.get(0),
+    )
+    .map_err(|e| format!("check recurring posting: {e}"))
+}
+
 /// Posts a record for every occurrence of an active recurring rule dated on or
 /// before `today`, catching up on missed runs, and moves each rule's
 /// `next_run_date` past `today`. Everything happens in one transaction, so a
@@ -2229,7 +2363,11 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
             _ => false,
         };
         while due <= today {
-            let id = Uuid::new_v4().to_string();
+            let id = recurring_posting_id(&rule.id, due);
+            if posting_exists(&tx, &id)? {
+                due = next_occurrence(due, &rule.frequency, rule.day_of_month);
+                continue;
+            }
             let post = || -> Result<(), String> {
                 tx.execute(
                     "INSERT INTO records (
@@ -2238,7 +2376,8 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                         source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
                         pocket_id, to_account_id, to_pocket_id, counts_as_income
                      ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
-                               ?12, ?13, ?14, ?15)",
+                               ?12, ?13, ?14, ?15)
+                     ON CONFLICT(id) DO NOTHING",
                     params![
                         id,
                         rule.kind,
@@ -2282,6 +2421,7 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                     params![id, tag_id],
                 );
             }
+            set_floor(&tx, "records", &id)?;
             posted += 1;
             due = next_occurrence(due, &rule.frequency, rule.day_of_month);
         }
@@ -2818,6 +2958,89 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_record_gets_a_uuid_v7_id() {
+        let (conn, path) = temp_db();
+        let saved = save_typed_record(
+            &conn,
+            &typed("spending", None, 5000, "2026-04-02", Some("cash"), None),
+        )
+        .expect("save record");
+        assert_eq!(Uuid::parse_str(&saved.id).expect("a uuid").get_version_num(), 7);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_recurring_posting_id_is_a_stable_uuid_v8_for_its_rule_and_day() {
+        let due = ymd("2026-04-07");
+        let id = recurring_posting_id("rule_a", due);
+        assert_eq!(recurring_posting_id("rule_a", due), id);
+        assert_eq!(Uuid::parse_str(&id).expect("a uuid").get_version_num(), 8);
+        assert_ne!(recurring_posting_id("rule_a", ymd("2026-04-14")), id);
+        assert_ne!(recurring_posting_id("rule_b", due), id);
+    }
+
+    #[test]
+    fn two_installs_post_the_same_due_rent_under_the_same_id() {
+        let mut ids = Vec::new();
+        for _ in 0..2 {
+            let (conn, path) = temp_db();
+            conn.execute(
+                "INSERT INTO recurring_rules (id, kind, amount_satang, category_id, account_id, note,
+                    payee_raw, tag_ids, frequency, day_of_month, next_run_date, active)
+                 VALUES ('rule_rent', 'spending', 800000, 'cat_home', 'cash', 'rent', 'Landlord', '[]',
+                    'monthly', 1, '2026-04-01', 1)",
+                [],
+            )
+            .expect("rule");
+            assert_eq!(post_due_recurring(&conn, ymd("2026-04-01")).expect("post"), 1);
+            let id: String = conn
+                .query_row("SELECT id FROM records WHERE recurring_rule_id = 'rule_rent'", [], |r| r.get(0))
+                .expect("posted record");
+            ids.push(id);
+            cleanup(&path);
+        }
+        assert_eq!(ids[0], ids[1]);
+        assert_eq!(ids[0], recurring_posting_id("rule_rent", ymd("2026-04-01")));
+    }
+
+    #[test]
+    fn seeding_again_on_a_later_start_writes_nothing() {
+        // seed_defaults runs on every start; once the seeds sit at the floor clock, a second run
+        // must change no row, or every launch would commit a write per seed.
+        let (conn, path) = temp_db();
+        let before = conn.total_changes();
+        seed_defaults(&conn).expect("seed again");
+        assert_eq!(conn.total_changes(), before);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_posting_whose_record_already_exists_is_skipped_without_an_error() {
+        let (conn, path) = temp_db();
+        conn.execute_batch(
+            "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_rent', 'rent', '#000000', 0, 0);
+             INSERT INTO recurring_rules (id, kind, amount_satang, category_id, account_id, note,
+                payee_raw, tag_ids, frequency, day_of_month, next_run_date, active)
+              VALUES ('rule_rent', 'spending', 800000, 'cat_home', 'cash', 'rent', 'Landlord', '[\"tag_rent\"]',
+                'monthly', 1, '2026-04-01', 1);",
+        )
+        .expect("rule and tag");
+        let id = recurring_posting_id("rule_rent", ymd("2026-04-01"));
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, created_at, updated_at, source, recurring_rule_id)
+             VALUES (?1, 'spending', 800000, '2026-04-01', 'x', 'x', 'recurring', 'rule_rent')",
+            params![id],
+        )
+        .expect("existing record");
+
+        assert_eq!(post_due_recurring(&conn, ymd("2026-04-01")).expect("post again"), 0);
+        assert_eq!(next_run(&conn, "rule_rent"), "2026-05-01");
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM records WHERE recurring_rule_id = 'rule_rent'"), 1);
+        assert_eq!(count_rows(&conn, &format!("SELECT COUNT(*) FROM record_tags WHERE record_id = '{id}'")), 0);
+        cleanup(&path);
+    }
+
+    #[test]
     fn rules_not_yet_due_or_stopped_do_not_post() {
         let (conn, path) = temp_db();
         let future = upsert_record(
@@ -2892,6 +3115,7 @@ mod tests {
         conn.execute("DELETE FROM records WHERE id = ?1", params![orphan.id])
             .expect("delete second source record");
         // Make the rules look like ones saved before rules stored a payee and tags.
+        crate::sync::store::drop_triggers(&conn).expect("drop sync triggers");
         conn.execute_batch(
             "ALTER TABLE recurring_rules DROP COLUMN payee_raw;
              ALTER TABLE recurring_rules DROP COLUMN tag_ids;",
@@ -3050,6 +3274,7 @@ mod tests {
     fn the_category_confirmed_migration_backfills_once() {
         let (conn, path) = temp_db();
         // Simulate a database written before `category_confirmed` existed.
+        crate::sync::store::drop_triggers(&conn).expect("drop sync triggers");
         conn.execute_batch("ALTER TABLE records DROP COLUMN category_confirmed")
             .expect("drop new column");
         let insert = |id: &str,

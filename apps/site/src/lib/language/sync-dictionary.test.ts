@@ -41,6 +41,15 @@ describe("the Sync page's Dictionary", () => {
 		}
 	})
 
+	it("keeps the Family plan's four includes in both Languages", () => {
+		for (const { language, dictionary } of SYNC_LANGUAGES) {
+			expect({ language, includes: dictionary.familyIncludes.length }).toEqual({
+				language,
+				includes: 4,
+			})
+		}
+	})
+
 	it("keeps one answer per question in both Languages", () => {
 		for (const { language, dictionary } of SYNC_LANGUAGES) {
 			expect({ language, answers: dictionary.faqAnswers.length }).toEqual({

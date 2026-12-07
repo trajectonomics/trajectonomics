@@ -37,8 +37,18 @@ export interface SyncDictionary {
 	readonly pricingHeading: string
 	/** The name of the Sync plan in the pricing card. */
 	readonly pricingPlanName: string
-	/** The four things the Sync plan includes. */
+	/** The things the Sync plan includes. */
 	readonly pricingIncludes: readonly string[]
+	/** The Sync plan's account count, beside its people. */
+	readonly syncAccounts: string
+	/** The name of the Family plan in its pricing card. */
+	readonly familyPlanName: string
+	/** The Family plan's account count, beside its people. */
+	readonly familyAccounts: string
+	/** The four things the Family plan includes, in the order listed. */
+	readonly familyIncludes: readonly [string, string, string, string]
+	/** The label of the Family waitlist button. */
+	readonly familyCta: string
 	/** The name of the Founding Member plan, beside Sync. */
 	readonly founderPlanName: string
 	/** The number of Founding Member seats, as a short pill beside the plan's name. */

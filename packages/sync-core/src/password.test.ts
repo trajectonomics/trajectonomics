@@ -29,6 +29,19 @@ describe("Argon2id parameters", () => {
 		expect(clampArgon2Params({ m: 65536, t: 1, p: 1 })).toEqual(SUITE_1_ARGON2)
 	})
 
+	test("raises a 4 KiB memory below 8 KiB per lane to suite 1, as ADR 0003 decision 5 says", () => {
+		expect(clampArgon2Params({ m: 4, t: 3, p: 1 })).toEqual(SUITE_1_ARGON2)
+	})
+
+	test("refuses a stored value that is not an object, or a field that is not a number", () => {
+		expect(codeOf(() => clampArgon2Params(null as never))).toBe("argon2-params")
+		expect(codeOf(() => clampArgon2Params(undefined as never))).toBe("argon2-params")
+		expect(codeOf(() => clampArgon2Params(7 as never))).toBe("argon2-params")
+		expect(codeOf(() => clampArgon2Params({ m: "65536", t: 3, p: 1 } as never))).toBe(
+			"argon2-params",
+		)
+	})
+
 	test("keeps a value at or above suite 1 as it is, up to the ceilings", () => {
 		expect(clampArgon2Params({ m: 1048576, t: 10, p: 4 })).toEqual({ m: 1048576, t: 10, p: 4 })
 	})
@@ -85,6 +98,12 @@ describe("deriveArgon2Key", () => {
 		await expect(
 			deriveArgon2Key({ password: "pass\uD800word", salt, params: SMALL }),
 		).rejects.toMatchObject({ code: "invalid-input" })
+	})
+
+	test("refuses memory below 8 KiB per lane before hash-wasm runs", async () => {
+		await expect(
+			deriveArgon2Key({ password: "a", salt, params: { m: 4, t: 1, p: 1 } }),
+		).rejects.toMatchObject({ code: "argon2-params" })
 	})
 
 	test("returns 32 bytes, the same for the same inputs", async () => {

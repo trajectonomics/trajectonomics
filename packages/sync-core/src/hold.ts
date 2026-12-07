@@ -30,6 +30,12 @@ export function shouldHold(pull: PullState): string[] {
 	if (!Number.isSafeInteger(pull.heldRecordCount) || pull.heldRecordCount < 0) {
 		throw new SyncError("invalid-input", "a space's held record count is a whole number")
 	}
+	if (pull.incoming.some((change) => typeof change.author !== "string")) {
+		throw new SyncError(
+			"invalid-input",
+			"an author is text, which is what a held author is sorted by",
+		)
+	}
 	if (pull.firstPull) return []
 	const counts = new Map<string, number>()
 	for (const change of pull.incoming) {

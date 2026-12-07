@@ -424,7 +424,8 @@ export interface RecordItem {
 export type DeductionKind = "tax-withheld" | "social-security" | "provident-fund" | "other-deduction";
 
 export interface RecordLeg {
-  kind: DeductionKind;
+  /** A deduction, or "category" for one part of a split (ADR 0022). */
+  kind: DeductionKind | "category";
   categoryId?: string | null;
   label?: string | null;
   amountSatang: number;
@@ -584,6 +585,8 @@ export interface AppSettings {
   reminderTime: string;
   /** Downloads the platform's public price files (ADR 0014). On unless turned off. */
   priceFeedEnabled: boolean;
+  /** Lets a person change a split record's parts (ADR 0022). Off by default. */
+  editSplitTransactions: boolean;
 }
 
 export interface RecordInput {
