@@ -1,0 +1,168 @@
+{
+  "id": "t4-key-swapped-by-writer",
+  "threat": "T4",
+  "description": "A writer rewrites another member's public key in the membership log, so it can sign as that member. The device refuses the entry, because only an admin may change a key, and refuses the change signed with the swapped key.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "scenario-ana-bo-cam"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "log",
+      "entries": {
+        "log": "scenario-writer-swaps-key"
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-cam",
+            "log_head": "7jcEEO3n3h_RaAnciUuddkZTy5zcuqAYHeccRr2e7JA",
+            "ciphertext": "ASjs0KVGo3MoeVGCiaBN_-_WHfu4f6yHaeCWjFoagaKwiphxy8UMjd86YLrXIJLKDKxSdETyHd-fdu5MhuwoQjiFngw45j8dmG3hYjObiE_2ABY02aPbzkae-1i5ptEvv4ytWBpeeJXWWDY8urbVt_hPy1EndCcy0ZhKnGBGLSHIbFh2XDA6IX34STdNKQaxNihiXlxClZD6tzlzbNDITM5FbgLpiKpfMCf8ZM46AM2cbOUdOeDx1lHvXycqYxSkLpUor0rIm4LYSEz6WKlqelVvAJqYkg2yfGl4Ybg",
+            "signature": "erJDHTmrhtE3MrxCDBauJ8mB4Yu9YcwFCVuI3n5uPiTFbgl0th6bLkD3m5D5_yhHuSgJ-w3hMJWuGdH2zHdKCw"
+          },
+          {
+            "seq": 6,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-cam",
+            "log_head": "7jcEEO3n3h_RaAnciUuddkZTy5zcuqAYHeccRr2e7JA",
+            "ciphertext": "AehlngxG7x8GvnJIX9og4RwDVg7To-B2Bisnor8FrcqUiphkZ-ow67umm6kDz_s4wAsDpzVRrq9fP7JPRua0qTtgjL9nUtFRJ4cNqMfMSLqstD8MVcG4fOvtsRzb64WVDcmWdcuUIfsbaJl5oO3kNojDlWztM8ZWLQC3x3pSQK-IdB-5Ql_9e_-yygd2fXqhqQNUa5HTx55gq0smI3NDrajp_gguP5YQPb12k7nQdB3yh9aIDNmCavpp-ajjj-OGIgl0jyr_zOrWmCQp0Qf62eoSjyQI1UoiUkyiH44",
+            "signature": "6B0vn1FJubqz-w0JELXxF98oLBhdRXda9KQGLc6zZCjMYCPkUTUkZs8mW1BwTfoD0ubrmhjN1q3JkWrJpkblDQ"
+          }
+        ],
+        "cursor": 6,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "refused",
+          "problem": "forbidden"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "seq": 5,
+          "problem": "bad-signature"
+        },
+        {
+          "verdict": "applied",
+          "seq": 6
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed000004fb4eaa4e21b4a40"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed000004fb4eaa4e21b4a40"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "highestSeq": 6,
+      "log": {
+        "n": 2,
+        "head": "ee370410ede7de1fd16809dc894b9d764653cb9cdcbaa0181de71c46bd9eec90"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1"
+    }
+  }
+}

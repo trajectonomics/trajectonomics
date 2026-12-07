@@ -1,0 +1,58 @@
+import { tick } from "../../src/clock"
+import { type LogEntry, replayLog } from "../../src/index"
+import { type RecordState, setField } from "../../src/merge"
+import { pull } from "./scenario-pull"
+import { type Device, endStateOf, headOf, keyOf, startDevice } from "./scenario-state"
+import { bundleStep, envelope } from "./scenario-trust"
+import type { Outcome, Scenario, Step, Verdict } from "./scenario-types"
+
+/** Runs a scenario's steps on a device. Pure and deterministic; it throws only on a broken start fixture. */
+export async function runScenario(scenario: Scenario): Promise<Outcome> {
+	const device = startDevice(scenario.start)
+	const steps: Verdict[][] = []
+	for (const step of scenario.steps) steps.push(await runStep(device, step))
+	return { steps, state: endStateOf(device) }
+}
+
+async function runStep(device: Device, step: Step): Promise<Verdict[]> {
+	if ("client" in step) return [edit(device, step)]
+	switch (step.relay) {
+		case "pull":
+			return pull(device, step.response)
+		case "log":
+			return adoptLog(device, step.entries)
+		case "envelope":
+			return envelope(device, step.epoch, step.envelope)
+		case "bundle":
+			return bundleStep(device, step.bundle)
+		case "unavailable":
+			return [{ verdict: "warned", problem: "unavailable" }]
+		case "space-deleted":
+			return [{ verdict: "warned", problem: "space-deleted" }]
+	}
+}
+
+/** A membership log: adopted when it replays and holds the head the device remembers, else refused or warned. */
+function adoptLog(device: Device, entries: readonly LogEntry[]): Verdict[] {
+	const result = replayLog(entries, {
+		spaceId: device.start.spaceId,
+		remembered: device.remembered,
+	})
+	if (result.ok) {
+		device.logState = result.state
+		device.remembered = { n: result.state.n, head: result.state.head }
+		device.knownHeads = entries.map(headOf)
+		return [{ verdict: "applied" }]
+	}
+	if (result.problem === "forked") return [{ verdict: "warned", problem: "forked" }]
+	return [{ verdict: "refused", problem: result.problem }]
+}
+
+/** A local edit: the clock ticks past the device's, and the field takes the value at the new clock. */
+function edit(device: Device, step: Extract<Step, { readonly client: "edit" }>): Verdict {
+	device.clock = tick(device.clock, device.start.nowMs)
+	const key = keyOf(step.type, step.id)
+	const local: RecordState = device.records.get(key) ?? { type: step.type, id: step.id, fields: {} }
+	device.records.set(key, setField(local, step.field, step.value, device.clock))
+	return { verdict: "applied" }
+}

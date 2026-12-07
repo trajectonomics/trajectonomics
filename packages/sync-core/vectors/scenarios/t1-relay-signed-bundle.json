@@ -1,0 +1,185 @@
+{
+  "id": "t1-relay-signed-bundle",
+  "threat": "T1",
+  "description": "The relay signs a newer bundle with its own key, once with the account's public keys and once with its own. The device checks the signature against the key it trusts from its own sign-in, so both are refused.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": {
+      "accountId": "acc-ana",
+      "trustedSigningKey": "9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe",
+      "lastSeenVersion": 3
+    }
+  },
+  "steps": [
+    {
+      "relay": "bundle",
+      "bundle": {
+        "version": 5,
+        "suite": 1,
+        "accountId": "acc-ana",
+        "publicKeys": {
+          "x25519": "9306cf1456b0007c458c93a7b192fbef641f467cb0e29a7fa53d9065980a4830",
+          "ed25519": "9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe"
+        },
+        "encryptedIdentity": "1ea296dd53920ea5b4a130449d1cf715c7bc7509abb76e1f68fc5e007883443ec14da1fbb4d5c7c1347b1576ef81056ba948cb428c9144c3ddd9704d766ed2c57dec0c9b377b6e45",
+        "wraps": [
+          {
+            "kind": "recovery",
+            "sealed": "017981681ae8f305d41b53e39e29e3a3314680c41e842016b30d1a4d365956fd1db2784b968e134a01bc1b9a23d23e5dede7957697c5f3d47485551e46738ea940272f7c6c6ce2d3a4"
+          }
+        ],
+        "signature": "d655c227b0ab14954628bc8269799215f8e941a929ede76f3788a293211c24a85ae13edbbd9ca200c95b2590325ca69b02b00937d342f3c1cf853f60716c780f"
+      }
+    },
+    {
+      "relay": "bundle",
+      "bundle": {
+        "version": 5,
+        "suite": 1,
+        "accountId": "acc-ana",
+        "publicKeys": {
+          "x25519": "e7b3129cab629a16698b7fb1caf6b648adc098f5b4cc05827eb98ca41f9ba90c",
+          "ed25519": "d63d92c97a4db2744c48f986865c6bae0697d0399eb24f05cd3642b3e8793e28"
+        },
+        "encryptedIdentity": "1ea296dd53920ea5b4a130449d1cf715c7bc7509abb76e1f68fc5e007883443ec14da1fbb4d5c7c1347b1576ef81056ba948cb428c9144c3ddd9704d766ed2c57dec0c9b377b6e45",
+        "wraps": [
+          {
+            "kind": "recovery",
+            "sealed": "01d777bc6056906e9fa336563ce3b11beef47f5615c6c307d1bc1bd0bb08c22bc1cb3c31de02a23cbc17e72753405caa7a80a942aa7201a6a70589a138a4e453083a65af01ac538bec"
+          }
+        ],
+        "signature": "abe7e61b731643fb6b8f79a86c3e477d486cec22471821c596e02485b3416e1dd87c344e597435b21f32e27203d3f79e4e6f780bdc0fa4b6c2dcec3b5306dc06"
+      }
+    },
+    {
+      "relay": "bundle",
+      "bundle": {
+        "version": 4,
+        "suite": 1,
+        "accountId": "acc-ana",
+        "publicKeys": {
+          "x25519": "9306cf1456b0007c458c93a7b192fbef641f467cb0e29a7fa53d9065980a4830",
+          "ed25519": "9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe"
+        },
+        "encryptedIdentity": "aa4e8af0fa47c17ce396d6ed6755961c2b2fb7c05b34c3c71ef598de4e01581ec917adcf206530f71555f50ffe4d04cb1cb93f93eecea0c1c2c8720fdc5dae90f20b81f67ec2785c",
+        "wraps": [
+          {
+            "kind": "recovery",
+            "sealed": "019dcdfceec5ef1f6f756ea4bd49827d0450bc19b055028e92b503a9f70a4d446b2d4a7ed85ca8f18148a64e06c757722a7330edb4e364251e4e55727438365a5fac0fa70b91dc5f9d"
+          }
+        ],
+        "signature": "88ed53e467e8128f8a61581a37c5b84a5f8f55c189afffce5c759e50cc9227869c0b92a8667bb2829c04d8ed0f0706df83c3bb0d09d2aea7cf9b6ac36a3bc100"
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-bundle"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-bundle"
+        }
+      ],
+      [
+        {
+          "verdict": "applied"
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "highestSeq": 4,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": 4,
+      "clock": "01a252f249a0000000000000000000a1"
+    }
+  }
+}
