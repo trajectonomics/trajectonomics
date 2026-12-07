@@ -48,7 +48,7 @@ The share target exists for `image/*` (`AndroidManifest.xml:25-30`). A shared im
 
 ### Widget
 
-The home-screen picture has one click, and that click opens the app with `ACTION_MAIN` (`MooWidget.kt:19`, `82`, `99`). `WIDGET_SCAN` is still handled (`MooWidget.kt:30-33`, `src/routes/+page.svelte:1835-1881`) for an old layout. The current picture does not send it.
+The widget has three targets (#1339). The picture opens the app with `ACTION_MAIN` (`MooWidget.kt:86`, `107`). Its Add and Scan buttons send `WIDGET_ADD` and `WIDGET_SCAN` (`MooWidget.kt:87-88`, `106-109`, `MainActivity.kt:148-158`, `src/routes/+page.svelte:1842-1889`).
 
 1. ⇄ Tap the widget (1).
 2. The same auto-scan rules as above. A scan that is not due still needs the pull or the chevron.
@@ -56,6 +56,8 @@ The home-screen picture has one click, and that click opens the app with `ACTION
 Due: `Taps: 1 · Fields: 0 · Gestures: 0 · App switches: 1`
 
 Not due: add the manual-scan taps or the pull.
+
+Or tap the widget's Scan button (1): the app opens and scans, with the Scan from sheet first if this month is not scanned yet (`src/routes/+page.svelte:2100-2103`). `Taps: 1 · Fields: 0 · Gestures: 0 · App switches: 1`, or `Taps: 2` for an unscanned month.
 
 ### Type it
 
@@ -70,6 +72,8 @@ Not due: add the manual-scan taps or the pull.
 
 A payee is one more focus tap and one field (`RecordSheet.svelte:1530`).
 
+The widget's Add button, or the launcher's Add shortcut (long-press the icon, #1339), opens the record sheet with the pad already open, so the open tap and the Add record tap become one: the widget costs `Taps: 8 · Fields: 0 · Gestures: 0 · App switches: 1`, the shortcut `Taps: 8 · Fields: 0 · Gestures: 1 · App switches: 1` (the long-press). The table above keeps the icon route at 9.
+
 ---
 
 ## J2. Five expenses from memory
@@ -81,6 +85,8 @@ Already set up. Three cash, two from a bank wallet (a debit card has no card acc
 3. Each bank item: the same, plus the wallet row and the bank (2). Eight taps, twice.
 
 `Taps: 35 · Fields: 0 · Gestures: 0 · App switches: 0`
+
+If the first item starts from the widget's Add button (#1339), it replaces the open tap and the Add record tap: `Taps: 34 · Fields: 0 · Gestures: 0 · App switches: 1`.
 
 A one-word payee on each adds 5 focus taps and 5 fields.
 
@@ -211,7 +217,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 
 5. **Attach an imported credit to the open debt.** When a new income's amount matches one friend's outstanding, ask once, on the scan banner, instead of opening the row. Helps J5. Saves the row, the chip and Save: 3 taps per payback day, 6 taps across the two days. Effort M. Privacy: low. The match stays on the phone. The question has to be dismissible so a salary is not marked as a payback.
 
-6. **Put Add back on the widget, and a quick-settings tile.** `WIDGET_ADD` already opens a new record (`+page.svelte:1872-1879`). The current widget does not send it. A tile with the same intent would too. There is no `TileService` in the manifest. Helps J2. Saves the launcher and the Add record tap: 2 taps per expense, 10 across five. Effort S for the widget action, M for the tile. No privacy risk.
+6. **A quick-settings tile for Add.** `WIDGET_ADD` already opens a new record (`+page.svelte:1872-1889`), and the widget's Add button sends it (#1339). A tile with the same intent would give the same one-tap entry from the notification shade. There is no `TileService` in the manifest. Helps J2. Saves the launcher and the Add record tap: 2 taps per expense, 10 across five. Effort M. No privacy risk.
 
 7. **Notification access for bank pushes.** A listener could read a balance or a slip total off a bank notification and offer it. Helps J1, J3 and J7, and could remove the open-the-bank half of a round trip when the notification already contains the number. Effort L. Risk: high. Notification access is a special permission, the text is financial, and Play treats it as sensitive. A bad parse files the wrong amount. Ship it off by default, with the notification text shown before anything is saved, or leave it.
 

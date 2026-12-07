@@ -6,7 +6,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 
 | File | What it covers | Functions |
 |---|---|---|
-| [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 56 |
+| [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 58 |
 | [records.md](records.md) | Add and edit expense, income, transfer and investment buy; slip scanning and review | 47 (2 are gaps: no duplicate, no photo) |
 | [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, net worth, and the monthly update session | 35 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
@@ -55,7 +55,7 @@ Ranked by taps lost per month for a typical person, not per action.
 1. **Every new record starts on Cash with no category.** `defaultWallet.ts:7-11` and `RecordSheet.svelte:91` reset both on every new record. A person who pays by PromptPay or card spends 2 taps on the wallet and 2 on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
 2. **The monthly wealth update is 37 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:71-74`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
-4. **No fast way in from outside the app.** The widget opens Home only (`MooWidget.kt:99`), although `WIDGET_ADD` and `WIDGET_SCAN` are still handled (`MainActivity.kt:150-151`, `+page.svelte:1844`). The reminder notification also lands on Home, not on a new record (`DailyReminder.kt`). ([home.md](home.md) H50 to H54)
+4. **The reminder notification lands on Home, not on a new record.** The widget and launcher part of this item is fixed (#1339): the widget's Add and Scan buttons and the launcher's Add and Scan shortcuts open the record sheet or the scan in one tap (`MooWidget.kt:87-88`, `LauncherShortcuts.kt:32-33`). The reminder notification still opens Home only (`DailyReminder.kt:135-147`). ([home.md](home.md) H50 to H59)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
 6. **Splitting 3 or more ways means typing each share.** The owed-back row has only All and Half (`RecordSheet.svelte:1278-1292`). ([journeys.md](journeys.md) J5)
 7. **Changing a category from Summary takes 5 taps, against 2 on Home.** The category list has no quick picker, and Uncategorized has no bulk action. ([summary.md](summary.md) rows 15 and 34)
@@ -72,7 +72,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | # | Idea | Saves | Helps | Where |
 |---|---|---|---|---|
 | I1 | Start a new record on the last wallet used (or the payee's last wallet), not Cash | ~2 taps per non-cash record | J1, J2, J7 | `defaultWallet.ts`, `+page.svelte:4514` |
-| I4 | Give the widget its add and scan buttons back, and add launcher shortcuts (long-press the icon → Add, Scan) using the same intents | 1 to 2 taps per entry from the home screen | J1, J2 | `MooWidget.kt:99`; the handlers already exist |
 | I5 | Focus the search field when search opens | 1 tap per search | — | `SearchOverlay.svelte:47-54` |
 | I6 | Add "Split equally" next to Half on the owed-back row | 3 fields and 3 taps on a 4-way split | J5 | `RecordSheet.svelte:1278-1292` |
 | I7 | Payback sheet: add All and Half; start on the wallet this person last paid back into | 2 to 3 taps per payback | J5 | `PaybackSheet.svelte:46-55` |
@@ -115,7 +114,7 @@ The owner decided the credit card account, the clipboard offer and what an accep
 
 ## How this was made
 
-Six Claude Haiku 5.5 subagents (on OpenCode, through the Anthropic platform) each read one area of the code and counted taps under the rules above. One Grok 4.7 subagent (on Grok Build) walked the seven journeys across apps. The lead session then checked their boldest claims against the code and corrected the area files where they were wrong. For example, three reports said a first scan needs a second Scan tap after the permission prompt. It does not: granting the permission re-runs the scan (`+page.svelte:2281-2286`). The widget's add action, which one report counted as reachable, is not: the current widget layout only opens Home. Corrections in the area files are marked "corrected on review".
+Six Claude Haiku 5.5 subagents (on OpenCode, through the Anthropic platform) each read one area of the code and counted taps under the rules above. One Grok 4.7 subagent (on Grok Build) walked the seven journeys across apps. The lead session then checked their boldest claims against the code and corrected the area files where they were wrong. For example, three reports said a first scan needs a second Scan tap after the permission prompt. It does not: granting the permission re-runs the scan (`+page.svelte:2281-2286`). The widget's add action, which one report counted as reachable, was not: the widget layout then only opened Home, and its Add and Scan buttons came back in #1339. Corrections in the area files are marked "corrected on review".
 
 ## Keeping this current
 
