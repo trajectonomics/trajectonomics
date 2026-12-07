@@ -55,12 +55,12 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    |---|---|---|---|
    | `genesis` | The owner's account id and public keys | The owner | Epoch 1 |
    | `add` | Account id, public keys, role, `history: all \| from-now` | Owner or admin; owner only for `admin` and `emergency` | Only if `from-now` |
-   | `set-role` | Account id, new role | Same as `add` | **Yes**, when it takes a right away |
-   | `remove` | Account id | Owner or admin, never against the owner or (for an admin) another admin | **Yes** |
+   | `set-role` | Account id, new role (never `owner`) | Owner or admin; owner only when the old or new role is `admin` or `emergency` | **Yes**, when it takes a right away |
+   | `remove` | Account id | Owner or admin, never against the owner; an admin never removes another admin or an `emergency` member, which only the owner removes | **Yes** |
    | `leave` | – | Any member but the owner, who must `transfer` first | No: the next admin device to see it writes a `rotate` |
    | `rotate` | – | Owner or admin | **Yes** |
    | `key-change` | Account id, its new public keys | Owner or admin, after the member's safety code changed | No: re-seals the current epoch to the new key |
-   | `transfer` | New owner's account id | The owner | No |
+   | `transfer` | New owner's account id: a current `admin`, `writer` or `reader` | The owner, who becomes an `admin` | No |
 
    **Envelopes travel with their entry.** An entry that starts an epoch is posted together with
    the envelopes for every member who stays, in one request (`POST /v1/spaces/{id}/log`). An `add`
