@@ -187,6 +187,7 @@
       "version": "0.0.0-development",
       "dependencies": {
         "@trajectonomics/sync-core": "workspace:*",
+        "jose": "6.2.18",
       },
       "devDependencies": {
         "@biomejs/biome": "2.6.3",

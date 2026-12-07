@@ -14,6 +14,7 @@
 		"./memory": "./src/memory/index.ts"
 	},
 	"scripts": {
+		"start": "bun src/bun/cli.ts serve",
 		"lint": "biome ci --error-on-warnings .",
 		"format": "biome check --write .",
 		"typecheck": "tsc -p tsconfig.json",
@@ -21,7 +22,8 @@
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
 	},
 	"dependencies": {
-		"@trajectonomics/sync-core": "workspace:*"
+		"@trajectonomics/sync-core": "workspace:*",
+		"jose": "6.2.18"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.3",
