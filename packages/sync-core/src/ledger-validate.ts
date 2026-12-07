@@ -32,8 +32,8 @@ export function validateTransaction(values: JsonObject, accounts?: AccountIndex)
 
 /**
  * Checks a type table against the values that are present. An absent value passes, and so does
- * `null`, which clears an optional field (ADR 0006, decision 3). A required field is checked by its
- * caller, so it cannot be null here.
+ * `null`, which clears an optional field (ADR 0006, decision 3), except on a boolean such as
+ * `deleted` or `archived`, which is always true or false. A required field is checked by its caller.
  */
 export function checkFieldTypes(
 	values: JsonObject,
@@ -42,7 +42,8 @@ export function checkFieldTypes(
 ): void {
 	for (const [name, type] of Object.entries(types)) {
 		const value = values[name]
-		if (value !== undefined && value !== null && !fits(value, type)) {
+		const cleared = value === null && type !== "boolean"
+		if (value !== undefined && !cleared && !fits(value, type)) {
 			problems.push({ code: "bad-field", field: name })
 		}
 	}

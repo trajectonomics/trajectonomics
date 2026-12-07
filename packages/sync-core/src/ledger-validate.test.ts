@@ -86,6 +86,11 @@ describe("validateTransaction reports each rule by a stable code", () => {
 		expect(codesOf(validateTransaction({ date: "2026-01-15", legs: null }))).toEqual(["bad-legs"])
 	})
 
+	test("a boolean such as deleted is always true or false, never null", () => {
+		expect(codesOf(validateTransaction(valid({ deleted: null })))).toEqual(["bad-field"])
+		expect(validateTransaction(valid({ deleted: false }))).toEqual({ ok: true })
+	})
+
 	test("a __proto__ key from JSON is an unknown field, so it does not stand in for a date or legs", () => {
 		const parsed = JSON.parse('{"__proto__":{"memo":"x"}}') as JsonObject
 		expect(codesOf(validateTransaction(parsed))).toEqual(["bad-date", "bad-legs"])
