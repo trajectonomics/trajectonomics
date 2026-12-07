@@ -8,7 +8,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 |---|---|---|
 | [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 58 |
 | [records.md](records.md) | Add and edit expense, income, transfer and investment buy; slip scanning and review | 49 (1 is a gap: no photo) |
-| [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, net worth, and the monthly update session | 35 |
+| [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, credit cards, net worth, and the monthly update session | 38 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
 | [debts.md](debts.md) | Owed and owing, paybacks, people | 33 |
 | [settings.md](settings.md) | Welcome tour, Info and settings, account, backup and export, feedback, slip donation | 41 |
@@ -32,15 +32,15 @@ xychart-beta
     title "Taps per journey, remembered case: today (bars) and with the ideas (line)"
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
-    bar [7, 29, 37, 46, 24, 4, 30]
-    line [7, 29, 10, 38, 18, 4, 30]
+    bar [7, 29, 45, 46, 24, 4, 30]
+    line [7, 29, 12, 38, 18, 4, 30]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
 |---|---|---|---|
 | J1 Lunch paid by PromptPay, typed by hand | 7 · 0 · 1 (9 when the last wallet was not the bank) | 7 | Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
 | J2 Five expenses from memory, end of day | 29 · 0 · 0 | 29 | I8 saves a category tap per item only when a payee is typed, which costs a tap and a field of its own. |
-| J3 Monthly update: 3 banks, 1 card, 3 holdings | 37 · 3 · **14** (7 round trips) | ~25 with I11 alone; ~10 with I13 too; 12 moves | I11 balance session, I13 balance screenshot; I21 gives the card a slot. The copied-amount chip (#1341) removes the typing for each bank balance when the bank app lets the person copy and the pad is open; holdings use keyboard fields, so not those |
+| J3 Monthly update: 3 banks, 1 card, 3 holdings | 45 · 3 · **14** (7 round trips) | ~31 with I11 alone; ~12 with I13 too; 12 moves | I11 balance session, I13 balance screenshot. The copied-amount chip (#1341) removes the typing for each bank balance when the bank app lets the person copy and the pad is open; holdings use keyboard fields, so not those |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 24 · 3 · 3 (26 when the bank was not the last wallet saved) | ~18 | I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
@@ -53,7 +53,7 @@ The "with the ideas" numbers are estimates from the step lists in [journeys.md](
 Ranked by taps lost per month for a typical person, not per action.
 
 1. **Every new record starts with no category, and a wallet change costs 2 taps.** The wallet starts on the last one saved for a record (`defaultWallet.ts:20-28`, `+page.svelte:675-680`), so a person who keeps paying from one wallet no longer taps it each time. The category still resets on every new record (`RecordSheet.svelte:114`), so a categorised expense costs 2 taps on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
-2. **The monthly wealth update is 37 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:85-98`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
+2. **The monthly wealth update is 45 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The credit card's amount owed costs the same. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:85-98`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1844`). Accepting a category guess does not clear it (`db.rs:1336`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **The reminder notification lands on Home, not on a new record.** The widget and launcher part of this item is fixed (#1339): the widget's Add and Scan buttons and the launcher's Add and Scan shortcuts open the record sheet or the scan in one tap (`MooWidget.kt:87-88`, `LauncherShortcuts.kt:32-33`). The reminder notification still opens Home only (`DailyReminder.kt:135-147`). ([home.md](home.md) H50 to H59)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
@@ -79,18 +79,17 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | # | Idea | Saves | Helps | Notes |
 |---|---|---|---|---|
 | I8 | Show the payee's category guess on the category bar while the person types | 2 taps when the rule matches, net ~1 after the payee field's own tap | J1, J2 | Not built: the sheet has no live guess today; `classify_local` (`categorizer.rs:444`) runs only on slip import and save. Needs a new command and a Demo handler (AGENTS.md rule 9). |
-| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding: type it or Paste, check, then the next one comes up | ~12 taps a month (37 → ~25), and the three holding Backs; ~10 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1594`). Pairs with I13. |
+| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding: type it or Paste, check, then the next one comes up | ~14 taps a month (45 → ~31), and the three holding Backs; ~12 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1594`). Pairs with I13. |
 | I13 | **Share a balance screenshot.** Share one screenshot from a bank or broker app; on-device OCR reads the balance and fills the check | All typing per wallet; removes the need to remember the number across the switch | J3 | OCR is already on the phone (`AksonLocalOcr.kt`). Today shared images go through the slip parser only. Also accept several images in one share (`ACTION_SEND_MULTIPLE`). |
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
 | I17 | Show first-visit guides as dismissible Home cards instead of full sheets | 1 tap per guide | J4 | `guides.ts:189-198` |
 | I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 6) |
 | I19 | Keep a half-typed sheet as a draft, so Android closing the WebView during a long stay in the bank app does not lose it | Re-entry after a lost sheet | J3, J7 | `unverified` on a device; the code has nowhere to restore it from |
-| I21 | **Credit card accounts.** A card is a liability wallet: its outstanding balance has a slot in the balance update, statement lines file on the card instead of the bank, and paying the bill is a transfer from the bank to the card | Makes J3's card round trip record something; J6 lands on the card | J3, J6 | **Owner decided (2026-12-07): yes, #1345**, which takes over item 1 of #1133. Card accounts are left out on purpose today (`wallet.rs:2915-2920` tests it), so it starts with an ADR: the liability model, statement lines, paying the bill, and moving existing statement records |
 
 ### Needs a product decision first
 
-The owner decided the credit card account, the clipboard offer and what an accepted guess means on 2026-12-07 (#1350); the card account is now I21, what an accepted guess means is recorded on I18, and the clipboard offer shipped in #1341.
+The owner decided the credit card account, the clipboard offer and what an accepted guess means on 2026-12-07 (#1350). The credit card account is built (#1345, [wallets.md](wallets.md) rows 6b, 19c and 32b), what an accepted guess means is recorded on I18, and the clipboard offer shipped in #1341.
 
 - **Reading bank notifications.** A notification listener could pick up amounts from bank push notifications. It needs a special permission, Google Play treats it as sensitive, and a bad parse files the wrong amount. Not recommended now.
 - **Opening the bank's app from its wallet.** Store each bank's and invest app's Android package id and add an Open button on the wallet sheet. It saves finding the icon but not the switch itself, and package ids can change.
@@ -101,7 +100,7 @@ The owner decided the credit card account, the clipboard offer and what an accep
 - **Restore a backup.** The app exports a JSON backup but cannot load one (`api.ts` has `exportBackupJson` only). A person who loses their phone holds a file the app cannot read.
 - **Say how screenshots get in.** The auto scan never reads `Screenshots/` or `Camera/` (`MooJotScanner.kt:118-123`). The share sheet does, but the tour only mentions pull-to-scan and the + button.
 - **Keep one route per payback.** "Mark all paid" on Debts after the slip has already imported counts the money twice. Either match automatically (I14) or warn when a matching income already exists.
-- **Statement lines that need a category** are stored as `needs_review` but no screen lists them. KTC lines are filed on Krungthai, and then the Wallet tab and Home disagree about that account ([journeys.md](journeys.md) J6).
+- **Statement lines that need a category** are stored as `needs_review` but no screen lists them ([journeys.md](journeys.md) J6).
 - **Wallet history.** A wallet's sheet has no list of its records. Today the only way is Home's account filter, which takes 3 taps and resets on restart (`+page.svelte:571`). A "Records" link on the wallet sheet that opens Home filtered would cover it.
 - **The month picker** reaches back 12 months only and has no "this month" chip when the person is several months back ([home.md](home.md) H8 and H9).
 
