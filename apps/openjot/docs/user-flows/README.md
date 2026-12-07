@@ -40,7 +40,7 @@ xychart-beta
 |---|---|---|---|
 | J1 Lunch paid by PromptPay, typed by hand | 9 · 0 · 1 | 7 | I1 remember the wallet. Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
 | J2 Five expenses from memory, end of day | 35 · 0 · 0 | ~29 | I1, I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
-| J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot; I21 gives the card a slot. The copied-amount chip (#1341) already removes the typing when the bank app lets the person copy |
+| J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot; I21 gives the card a slot. The copied-amount chip (#1341) removes the typing for each bank balance when the bank app lets the person copy and the pad is open; holdings use keyboard fields, so not those |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 28 · 6 · 3 | ~18 | I6 split equally, I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
@@ -93,7 +93,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I15 | Remember the last transfer pair and the last pay-from wallet for each holding | ~2 to 4 taps per transfer or buy | J7 | `RecordSheet.svelte:1044-1092` |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
 | I17 | Show first-visit guides as dismissible Home cards instead of full sheets | 1 tap per guide | J4 | `guides.ts:189-198` |
-| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 11) |
+| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 10) |
 | I19 | Keep a half-typed sheet as a draft, so Android closing the WebView during a long stay in the bank app does not lose it | Re-entry after a lost sheet | J3, J7 | `unverified` on a device; the code has nowhere to restore it from |
 | I21 | **Credit card accounts.** A card is a liability wallet: its outstanding balance has a slot in the balance update, statement lines file on the card instead of the bank, and paying the bill is a transfer from the bank to the card | Makes J3's card round trip record something; J6 lands on the card | J3, J6 | **Owner decided (2026-12-07): yes, #1345**, which takes over item 1 of #1133. Card accounts are left out on purpose today (`wallet.rs:2788-2793` tests it), so it starts with an ADR: the liability model, statement lines, paying the bill, and moving existing statement records |
 

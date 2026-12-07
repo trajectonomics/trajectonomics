@@ -494,7 +494,8 @@ class MainActivity : TauriActivity() {
             return try {
                 val clip = getSystemService(ClipboardManager::class.java)?.primaryClip ?: return ""
                 if (clip.itemCount == 0) return ""
-                clip.getItemAt(0).coerceToText(this@MainActivity)?.toString() ?: ""
+                // Plain text only: coerceToText would open another app's content provider for a URI clip.
+                clip.getItemAt(0).text?.toString() ?: ""
             } catch (e: Exception) {
                 ""
             }

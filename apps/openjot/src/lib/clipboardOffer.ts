@@ -3,7 +3,15 @@
 // phone number or an account number), it is positive, it differs from the pad's value, and it is
 // not the copy already offered this session. The Paste button stays looser: the person asked.
 
+import { writable } from "svelte/store";
 import { amountSatang, clampPastedAmount } from "./amountInput.ts";
+
+/**
+ * False while the app lock covers the screen. The page sets it from its lock state; a return
+ * that lands on the lock reads the clipboard once after unlock instead, so nothing is read
+ * behind the lock and the biometric prompt's focus does not swallow the offer.
+ */
+export const appUnlocked = writable(true);
 
 let lastOffered: string | null = null;
 

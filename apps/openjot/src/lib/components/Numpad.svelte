@@ -5,6 +5,7 @@
   import { registerBackClaim } from "$lib/backClaims";
   import { formatBaht } from "$lib/format";
   import {
+    appUnlocked,
     lastOfferedClipboard,
     offerFromClipboard,
     rememberOfferedClipboard,
@@ -50,7 +51,10 @@
   async function pasteClipboard() {
     try {
       const cleaned = clampPastedAmount(await navigator.clipboard.readText());
-      if (cleaned !== null) onInput(cleaned);
+      if (cleaned !== null) {
+        offer = null;
+        onInput(cleaned);
+      }
     } catch {
       // Clipboard may be restricted
     }
@@ -101,25 +105,60 @@
     }
   }
 
+  // One read per return: a second `visible` while the first waits for focus is ignored, a
+  // return that lands on the app lock waits for the unlock, and a page hidden again during the
+  // wait reads nothing.
   $effect(() => {
     let active = true;
-    const onVisibility = async () => {
-      if (document.visibilityState !== "visible") return;
-      await waitForFocus(1000);
-      if (!active) return;
-      const text = await readClipboard();
-      if (!active || text === null) return;
-      const cleaned = offerFromClipboard(text, {
-        current: satangValue,
-        lastSeen: lastOfferedClipboard(),
-      });
-      if (cleaned === null) return;
-      rememberOfferedClipboard(text);
-      offer = cleaned;
+    let reading = false;
+    let pendingUnlock = false;
+    let unlocked = true;
+
+    const readOnce = async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        await waitForFocus(1000);
+        if (!active || document.visibilityState !== "visible") return;
+        const text = await readClipboard();
+        if (!active || text === null) return;
+        // A new copy replaces an old offer, even when the new copy is not an amount.
+        if (text !== "" && text !== lastOfferedClipboard()) offer = null;
+        const cleaned = offerFromClipboard(text, {
+          current: satangValue,
+          lastSeen: lastOfferedClipboard(),
+        });
+        if (cleaned === null) return;
+        rememberOfferedClipboard(text);
+        offer = cleaned;
+      } finally {
+        reading = false;
+      }
     };
+
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      // The page decides on the same `visible` event whether the lock comes up; let it settle.
+      queueMicrotask(() => {
+        if (!unlocked) {
+          pendingUnlock = true;
+          return;
+        }
+        void readOnce();
+      });
+    };
+
+    const stopLock = appUnlocked.subscribe((value) => {
+      unlocked = value;
+      if (value && pendingUnlock) {
+        pendingUnlock = false;
+        void readOnce();
+      }
+    });
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
+      stopLock();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   });
