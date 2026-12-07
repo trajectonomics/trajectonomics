@@ -485,7 +485,7 @@ export function apkArtifacts(zip) {
 
 // Google publishes ML Kit, Play services, Firebase and the data transport under several groups;
 // the APK's properties files only carry the artifact name.
-const CLIENT_GROUPS = ["com.google.mlkit", "com.google.android.gms", "com.google.firebase", "com.google.android.datatransport", "com.google.android.odml"];
+const CLIENT_GROUPS = ["com.google.mlkit", "com.google.android.gms", "com.google.firebase", "com.google.android.datatransport", "com.google.android.odml", "com.google.android.play"];
 
 function directGradleDeps(text) {
   return [...text.matchAll(/^\s*implementation\("([^":]+):([^":]+):([^"]+)"\)/gm)].map((m) => ({ group: m[1], artifact: m[2], version: m[3] }));
@@ -507,7 +507,7 @@ async function tauriAndroidDeps(cacheDir) {
 // Tauri's Android library excludes org.json:json (the platform provides org.json), so it is not bundled.
 const EXCLUDED_ANDROID = new Set(["org.json:json"]);
 
-const GOOGLE_PROPRIETARY = /^(com\.google\.mlkit|com\.google\.android\.gms|com\.google\.firebase|com\.google\.android\.datatransport|com\.google\.android\.odml)$/;
+const GOOGLE_PROPRIETARY = /^(com\.google\.mlkit|com\.google\.android\.gms|com\.google\.firebase|com\.google\.android\.datatransport|com\.google\.android\.odml|com\.google\.android\.play)$/;
 
 function classifyLicense(pomLicenses, group) {
   const names = pomLicenses.map((l) => l.name ?? l.url ?? "").filter(Boolean);
