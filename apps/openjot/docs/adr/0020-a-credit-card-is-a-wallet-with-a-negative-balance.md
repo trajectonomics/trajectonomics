@@ -224,7 +224,10 @@ true for an adjustment, it stays whole. Deleting it would delete its debts, beca
 leave a debt larger than the money it came from. The statement's lines are still written, so the
 month's spending counts that window twice until the person edits the adjustment. Accepted: a debt
 on a check adjustment is rare, and losing a debt silently is worse. The same rule holds for every
-record this ADR rewrites, absorbs or deletes (sections 6 and 7).
+record this ADR rewrites, absorbs or deletes (sections 6 and 7), and a debt-linked record never
+absorbs a credit line. The one exception is a claim: a debt-linked record may be claimed by an
+exact or debit match (section 6, rules 2 and debit lines), because a claim changes nothing on the
+record.
 
 The balance session (#1342, ADR 0021) walks every listed card wallet, a card with no balance
 included, **before** the other wallets, so a bill payment explained on a card moves a bank before
@@ -272,7 +275,8 @@ record still holds a claim of that line (section 5: a line shrinks an adjustment
    either side, the line's `local_date`, `amount_satang` and `payee_normalized`,
    `adjusts_since IS NULL`, and moves the card the line's way (a debit takes spending or a buy
    paid from the card; a credit takes income on the card or a transfer into it) gets the line's
-   `stmt:` claim and counts in `duplicates`. Each exact match uses up one record. A debit matched
+   `stmt:` claim and counts in `duplicates`. A record with debt links may be claimed here, since a
+   claim changes nothing on it (section 5). Each exact match uses up one record. A debit matched
    by a record created after a covering spending check adjustment also shrinks the covering
    adjustments (section 5). Today's
    `matching_records` (`statement.rs:627`) only counts such records against the line's occurrence
@@ -322,8 +326,9 @@ unmatched credit (refund, cashback, `CR`, brackets), or its rest, is income on t
 **Debit lines.** A debit is absorbed (it gets a `stmt:` claim) by the oldest record `R` that is not
 claimed by a statement, with `R.account_id` = this card, `kind = 'spending'`, `amount_satang = A`,
 `local_date` within `d − 3 … d`, `source != 'pdf_statement'` and `adjusts_since IS NULL`; the
-payee is not compared. Otherwise it is written as spending on the card, category from
-`classify_local`, `needs_review` when none. Each written debit, and each debit absorbed by a
+payee is not compared, and `R` may have debt links, since the claim changes nothing on it.
+Otherwise it is written as spending on the card, category from `classify_local`, `needs_review`
+when none. Each written debit, and each debit absorbed by a
 or exact-matched record created after a covering spending check adjustment, then shrinks the
 covering adjustments (section 5).
 
@@ -362,14 +367,17 @@ dated before the check, so the difference it explains is a different payment.
 **The card keeps the balance it showed.** A placeholder dated before the card's latest check is
 already inside that check (`counts_from`, `wallet.rs:198-212`), so deleting it moves nothing,
 while the record that replaces it may still count: a bank check's adjustment is dated today. The
-card would then be credited twice. So `replace_placeholder` works out the card's computed balance
-before the save, and again after the placeholder is deleted and the record is written. When the
-two differ (exactly one of the placeholder and the record counts from the card's latest anchor),
-it writes a kept anchor (section 5) on the card with the latest anchor's `local_date`, `set_at`
-1 ms after the latest anchor's (`latest_anchor` picks the greatest `set_at`,
-`wallet.rs:301-309`), and the latest anchor's balance less (after − before). Every record that
-counted from the latest anchor still counts from the kept one (`counts_from`,
-`wallet.rs:198-212`), so the card shows its balance from before the save, and a record dated
+card would then be credited twice. So `replace_placeholder` looks only at two records, the
+placeholder `P` and the saved record `R`, both of amount `A`, and asks of each whether it counts
+from the card's latest anchor (`counts_from`, `wallet.rs:198-212`). It never compares the card's
+balance before and after the save, because that would also count the edited record's old shape (a
+purchase turned into the payment) and cancel the kept anchor against it. When only `R` counts, it
+writes a kept anchor (section 5) at the latest anchor's balance less `A`. When only `P` counts, the
+kept anchor is at the latest anchor's balance plus `A`. When both or neither count, no anchor is
+written, and the edited record's old shape counts normally. The kept anchor is dated with the
+latest anchor's `local_date`, `set_at` 1 ms after the latest anchor's (`latest_anchor` picks the
+greatest `set_at`, `wallet.rs:301-309`). Every record that counted from the latest anchor still
+counts from the kept one, so the card shows its balance from before the save, and a record dated
 after the latest anchor that is entered later still moves the card. An anchor dated today would
 not: a card purchase dated between the check and today, imported later, would count from neither
 anchor, and the next card check would book it again as spending. A save writes at most one such
