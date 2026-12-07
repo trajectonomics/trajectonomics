@@ -13,7 +13,7 @@ Instructions for AI coding agents in `trajectonomics/trajectonomics`, the monore
 - [`apps/web`](apps/web/AGENTS.md): the Dashboard, a read-only static web app in Svelte 5 that renders a Snapshot of `traj --json` results on `127.0.0.1` (`@trajectonomics/web`, never published; its hosted Demo build is served as static pages by the Site).
 - [`apps/desktop`](apps/desktop/AGENTS.md): the desktop app, a Tauri 2 window over `traj dashboard` (Linux first; trajectonomics#67).
 - [`apps/openjot`](apps/openjot/AGENTS.md): OpenJot (formerly MooJot), the Android app: Tauri 2, a SvelteKit 2 frontend, Rust for the engine and Kotlin for the Android-native parts.
-- [`apps/cli`](apps/cli/AGENTS.md): `@trajectonomics/cli`, the `traj` command line.
+- [`apps/cli`](apps/cli/AGENTS.md): `@trajectonomics/cli`, the `openretire` command line (`traj` stays as its permanent alias, cli ADR 0092).
 - `packages/core`: `@trajectonomics/core`, the engine bundle the CLI builds on (private, not published). It bundles the four packages below as subpath exports (`/money`, `/ledger`, `/tax`, `/sim`).
   - [`packages/core/money`](packages/core/money/AGENTS.md), [`packages/core/ledger`](packages/core/ledger/AGENTS.md), [`packages/core/tax`](packages/core/tax/AGENTS.md), [`packages/core/sim`](packages/core/sim/AGENTS.md): private workspace packages.
 - [`packages/brand`](packages/brand/AGENTS.md): `@trajectonomics/brand`, the white-label brand folders, themes and assets. Not published. It also holds the one header frame every static site draws (`header.css` and `decorativeMark` from `./mark`), so the logo never moves between the Site, the blog, the data site and the docs; `tooling/guards/header-frame.test.ts` fails an app that keeps its own copy.

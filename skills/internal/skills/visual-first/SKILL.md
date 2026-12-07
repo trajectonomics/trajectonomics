@@ -28,7 +28,7 @@ With no pass named, run critique, then the passes its findings name, in this ord
 | Dashboard and its Demo | Operate: the person checks a figure or makes a decision | warm restraint: patterns they know, colour that carries meaning, the mascot at named moments, one focal point |
 | OpenJot | Operate: the person checks a figure or makes a decision | restraint: patterns they already know, scannable, the same control in the same place on every screen |
 | Docs, blog | Read: the person learns | a heading that answers, then a picture for each idea |
-| The Site's landing pages | Persuade: the person decides to try `traj` | one claim, one picture of the real product, one action |
+| The Site's landing pages | Persuade: the person decides to try OpenRetire | one claim, one picture of the real product, one action |
 
 ## The loop
 

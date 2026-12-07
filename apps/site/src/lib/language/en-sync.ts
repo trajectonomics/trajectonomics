@@ -2,17 +2,17 @@ import type { SyncDictionary, SyncLanguageEntry } from "./sync-dictionary"
 
 /** The English words of the Sync page (#971). */
 const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
-	documentTitle: "traj Sync — your money, on every device",
+	documentTitle: "OpenRetire Sync — your money, on every device",
 	description:
-		"End-to-end-encrypted sync for traj, coming soon. $6 a month or $60 a year, 2 months free. Join the free waitlist.",
+		"End-to-end-encrypted sync for OpenRetire, coming soon. $6 a month or $60 a year, 2 months free. Join the free waitlist.",
 	heroHeadingPrefix: "Your money,",
 	heroHeadingAccent: "on every device",
 	heroSubline:
-		"traj and OpenJot are free. Sync keeps your money the same on your laptop and your phones, and we can’t read it.",
+		"OpenRetire and OpenJot are free. Sync keeps your money the same on your laptop and your phones, and we can’t read it.",
 	comingSoon: "Coming soon",
 	encryptedLabel: "End-to-end encrypted",
 	pictureAlt:
-		"Sync as a locked cloud at the top, passing a change from one of two laptops running traj down to the other laptop and two phones running OpenJot",
+		"Sync as a locked cloud at the top, passing a change from one of two laptops running OpenRetire down to the other laptop and two phones running OpenJot",
 	pictureCaption: "One ledger, every device",
 	priceMonthlyUnit: "/ month",
 	priceYearlyLead: "or ",
@@ -23,13 +23,13 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 	pricingPlanName: "Sync",
 	pricingIncludes: Object.freeze([
 		"Every computer and phone you own",
-		"traj and OpenJot in step",
+		"OpenRetire and OpenJot in step",
 		"End-to-end encrypted",
 		"A 7-day free trial, planned for launch",
 	] as const),
 	founderPlanName: "Founding Member",
 	founderSeats: "20 seats",
-	founderLede: "Back the founder working on traj full time.",
+	founderLede: "Back the founder working on OpenRetire full time.",
 	founderIncludes: Object.freeze([
 		"Everything in Sync",
 		"A monthly call with the founder, and your feedback goes first",
@@ -52,14 +52,14 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 	] as const),
 	featureCopies: Object.freeze([
 		"It’s locked on your device before it leaves; we only ever store the locked copy.",
-		"Jot on your phone with OpenJot, plan on your laptop with traj; they stay in step.",
+		"Jot on your phone with OpenJot, plan on your laptop with OpenRetire; they stay in step.",
 		"Sign in on a new one with your password or recovery key.",
 		"The sync server is open source; self-host it with Docker.",
 	] as const),
 	faqEyebrow: "Questions",
 	faqHeading: "Before you join",
 	faqQuestions: Object.freeze([
-		"How is sync different from traj?",
+		"How is sync different from OpenRetire?",
 		"Can you read my data?",
 		"What if I forget my password?",
 		"When does it launch?",
@@ -68,7 +68,7 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"Can I run the server myself?",
 	] as const),
 	faqAnswers: Object.freeze([
-		"traj is free and works on one computer. Sync is the paid add-on that keeps several computers in step.",
+		"OpenRetire is free and works on one computer. Sync is the paid add-on that keeps several computers in step.",
 		"No. It’s encrypted on your device before it’s sent, and only you hold the key.",
 		"Use your recovery key. If you lose both, we can’t recover your data, because we can’t read it.",
 		"We’re building it now. Join the waitlist and we’ll email you once, when it’s ready.",

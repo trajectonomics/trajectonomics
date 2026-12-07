@@ -9,7 +9,7 @@ const APPLICATION_CATEGORY = "FinanceApplication"
 /** The platforms the CLI's README installs on: macOS and Linux by script, Windows by PowerShell. */
 const OPERATING_SYSTEM = "macOS, Linux, Windows"
 
-/** The SoftwareApplication node: traj itself, the free program the Site ships today across all three platforms. */
+/** The SoftwareApplication node: OpenRetire itself, the free program the Site ships today across all three platforms. */
 export interface SoftwareApplicationNode {
 	readonly "@type": "SoftwareApplication"
 	readonly name: string
@@ -29,7 +29,7 @@ export interface SoftwareApplicationNode {
 	readonly publisher: { readonly "@id": string }
 }
 
-/** traj as one Language's page describes it, from the facts the page and the repository state. */
+/** OpenRetire as one Language's page describes it, from the facts the page and the repository state. */
 export function softwareApplication(
 	language: Language,
 	url: string,

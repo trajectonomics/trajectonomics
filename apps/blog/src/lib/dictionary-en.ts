@@ -14,7 +14,7 @@ export const EN: Dictionary = Object.freeze({
 	menuLabel: "Menu",
 	frontTitle: "Blog · Trajectonomics",
 	frontDescription:
-		"Comparisons, releases, guides, essays and news from Trajectonomics — makers of traj and OpenJot.",
+		"Comparisons, releases, guides, essays and news from Trajectonomics — makers of OpenRetire and OpenJot.",
 	frontHeading: "All posts",
 	noPosts: "No posts yet.",
 	postTitleSuffix: "Trajectonomics Blog",
