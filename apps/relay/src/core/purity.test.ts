@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 /** The files that must stay pure: the core and the memory store, minus their tests and their test helpers. */
 const files = [import.meta.dir, join(import.meta.dir, "..", "memory")]
@@ -37,11 +37,22 @@ function importsOf(text: string): string[] {
 	return [...text.matchAll(pattern)].map((match) => match[1] ?? "")
 }
 
+const PURE_DIRS = [import.meta.dir, join(import.meta.dir, "..", "memory")].map((dir) =>
+	resolve(dir),
+)
+
+/** A relative import must land in the core or the memory store, never in an adapter such as `../bun/`. */
+function staysInside(file: string, specifier: string): boolean {
+	if (!specifier.startsWith(".")) return true
+	const target = resolve(dirname(file), specifier)
+	return PURE_DIRS.some((dir) => target === dir || target.startsWith(`${dir}/`))
+}
+
 /** Each import the file makes that is not allowed, and each forbidden global it names. */
 function violationsIn(file: string): string[] {
 	const text = readFileSync(file, "utf8")
 	const badImports = importsOf(text)
-		.filter((specifier) => !ALLOWED_IMPORT.test(specifier))
+		.filter((specifier) => !ALLOWED_IMPORT.test(specifier) || !staysInside(file, specifier))
 		.map((specifier) => `${file}: import ${specifier}`)
 	const badGlobals = FORBIDDEN.filter(([, pattern]) => pattern.test(text)).map(
 		([label]) => `${file}: ${label}`,

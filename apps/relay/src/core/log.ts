@@ -36,7 +36,10 @@ export function appendEntry(view: SpaceView, request: CoreRequest, deps: Deps): 
 	if (logRefused(deps, state, entry)) return outcomeOf(refuse(402, "lapsed"))
 	const replay = replayLog([...allEntries(store), entry], { spaceId: meta.space_id })
 	if (!replay.ok) return outcomeOf(rejected(replay.problem))
-	store.appendLog(entry, envelopes, replay.state)
+	const kept = envelopes.filter(
+		(envelope) => memberOf(replay.state, envelope.recipient) !== undefined,
+	)
+	store.appendLog(entry, kept, replay.state)
 	for (const accountId of leftBy(state, replay.state)) store.dropEnvelopes(accountId)
 	const effects: Effect[] = [
 		...roleEffects(meta.space_id, state.members, replay.state.members),
@@ -77,7 +80,7 @@ export function readLog(view: SpaceView, request: CoreRequest, deps: Deps): Outc
 
 /** A former member gets no envelopes, and an emergency member's are held until release (root ADR 0005, decision 1). */
 function holdsEnvelopes(role: Role | undefined): boolean {
-	return role !== undefined && role !== "emergency"
+	return role !== "emergency"
 }
 
 function envelopesIn(view: SpaceView, deps: Deps, entries: readonly LogEntry[]): unknown[] {
