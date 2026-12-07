@@ -32,8 +32,8 @@ xychart-beta
     title "Taps per journey: today (bars) and with the ideas below (line)"
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
-    bar [7, 33, 43, 46, 28, 4, 36]
-    line [7, 29, 14, 38, 18, 4, 28]
+    bar [7, 33, 43, 46, 26, 4, 36]
+    line [7, 29, 14, 38, 20, 4, 28]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
@@ -42,7 +42,7 @@ xychart-beta
 | J2 Five expenses from memory, end of day | 33 · 0 · 0 (35 when the bank items are not together) | ~29 | I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
 | J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
-| J5 Dinner split 4 ways, two PromptPay paybacks | 28 · 6 · 3 | ~18 | I6 split equally, I14 match a payback slip to the debt |
+| J5 Dinner split 4 ways, two PromptPay paybacks | 26 · 3 · 3 | ~20 | I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
 | J7 Salary in, move to savings, buy a fund | 36 · 1 · 4 | ~28 | I15 remember the transfer pair and pay-from |
 
@@ -57,7 +57,7 @@ Ranked by taps lost per month for a typical person, not per action.
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **No fast way in from outside the app.** The widget opens Home only (`MooWidget.kt:99`), although `WIDGET_ADD` and `WIDGET_SCAN` are still handled (`MainActivity.kt:150-151`, `+page.svelte:1844`). The reminder notification also lands on Home, not on a new record (`DailyReminder.kt`). ([home.md](home.md) H50 to H54)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
-6. **Splitting 3 or more ways means typing each share.** The owed-back row has only All and Half (`RecordSheet.svelte:1278-1292`). ([journeys.md](journeys.md) J5)
+6. **An uneven split still means typing each share.** Split equally (`RecordSheet.svelte:1326`) makes an even split one tap, but a share that is not equal is typed on its row, with a focus tap and a field per friend. ([journeys.md](journeys.md) J5)
 7. **Changing a category from Summary takes 5 taps, against 2 on Home.** The category list has no quick picker, and Uncategorized has no bulk action. ([summary.md](summary.md) rows 15 and 34)
 8. **Search still needs a tap per result.** The search field takes focus when search opens (`SearchOverlay.svelte:29-36`), so a lookup is the magnifier, the query and one result tap. ([home.md](home.md) H21)
 9. **Budgets can't be edited.** Changing a limit means delete and recreate (about 8 taps), and delete has no undo. The new-budget field starts filled with `5000`, not empty (`SummaryView.svelte:100`). ([summary.md](summary.md) rows 25, 28 and 29)
@@ -74,7 +74,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I2 | Select the prefilled value so typing replaces it: balance check, holding value, budget limit. Drop the `5000` budget default for a placeholder | 1 tap per balance; prevents appended digits | J3 | `ReconcileSheet.svelte:66`, `HoldingSheet.svelte:309-330`, `SummaryView.svelte:100` |
 | I3 | After saving a balance, go back to the wallet list, or show a "Next wallet" button | 1 tap per wallet | J3 | `WalletView.svelte:636-657` |
 | I4 | Give the widget its add and scan buttons back, and add launcher shortcuts (long-press the icon → Add, Scan) using the same intents | 1 to 2 taps per entry from the home screen | J1, J2 | `MooWidget.kt:99`; the handlers already exist |
-| I6 | Add "Split equally" next to Half on the owed-back row | 3 fields and 3 taps on a 4-way split | J5 | `RecordSheet.svelte:1278-1292` |
 | I7 | Payback sheet: add All and Half; start on the wallet this person last paid back into | 2 to 3 taps per payback | J5 | `PaybackSheet.svelte:46-55` |
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
 | I10 | Summary list rows get Home's quick category picker; budgets get inline edit and an undo on delete | 3 taps per category change; about 6 per budget edit | — | `CategoryRecordsView.svelte:172-182`, `SummaryView.svelte:956-963` |

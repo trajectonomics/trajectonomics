@@ -15,6 +15,7 @@
   import { canPickContact, pickContact } from "$lib/contacts";
   import { sanitizeDecimalInput } from "$lib/decimalInput";
   import { messageFor } from "$lib/debtErrors";
+  import { equalShareSatang } from "$lib/debtSplit";
   import { evalCalcExpression, formatBaht, formatShortDate, todayYmd } from "$lib/format";
   import { parseUnitsInput } from "$lib/holdings";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -552,6 +553,16 @@
   function setRowHalf(row: DebtRow) {
     row.expr = bahtText(Math.floor(rowRest(row) / 2));
     row.follow = false;
+    formError = null;
+  }
+
+  /** Every owed row takes the same share, and the payer keeps the rest (`debtSplit.ts`). */
+  function splitEqually() {
+    const share = bahtText(equalShareSatang(satangValue, debtRows.length));
+    for (const row of debtRows) {
+      row.expr = share;
+      row.follow = false;
+    }
     formError = null;
   }
 
@@ -1309,6 +1320,14 @@
               class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
             >
               {t(lang, "half")}
+            </button>
+            <button
+              type="button"
+              data-debt-split={row.key}
+              onclick={splitEqually}
+              class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+            >
+              {t(lang, "splitEqually")}
             </button>
           </div>
 

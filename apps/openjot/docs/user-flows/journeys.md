@@ -123,12 +123,12 @@ The 46 is open (1) + tour including the system Allow (10) + Wallet tab (1) + gui
 
 ## J5. Dinner with three friends, then two paybacks
 
-The dinner was paid from a bank wallet. Friends are new. Each owes ฿300 of ฿1,200. The owed-back editor has All and Half (`RecordSheet.svelte:1278-1292`, `src/lib/i18n.ts:341`). It has no control for three ways.
+The dinner was paid from a bank wallet. Friends are new. Each owes ฿300 of ฿1,200. The owed-back editor has All, Half and Split equally on each row (`RecordSheet.svelte:1308-1334`, `src/lib/debtSplit.ts:6-9`). Split equally gives every row the same share, so no amount is typed row by row.
 
 1. ⇄ Open OpenJot after paying (1).
-2. Add record (1), four amount keys, category (2), wallet row and bank (2).
+2. Add record (1), four amount keys, category (2), wallet row and bank (2; 0 when the bank was the last wallet saved, `+page.svelte:659-663`).
 3. Someone pays this back (1) (`RecordSheet.svelte:1342-1351`). That adds one row whose amount is the whole bill (`RecordSheet.svelte:474-478`, `491-508`).
-4. For each friend: the add-person button (1), type the name (1 field; blur saves it, `RecordSheet.svelte:1183`), focus the amount (1) and type ฿300 (1 field). Friends 2 and 3 also need Add another person (1 each) (`RecordSheet.svelte:1367-1373`). A new row is prefilled with whatever is left, so each amount is typed over.
+4. For each friend: the add-person button (1) and type the name (1 field; blur saves it, `RecordSheet.svelte:1183`). Friends 2 and 3 also need Add another person (1 each) (`RecordSheet.svelte:1367-1373`). Then Split equally (1) on any row: each row takes ฿1,200 ÷ 4 = ฿300, and the payer keeps the rest (`RecordSheet.svelte:560-568`, `debtSplit.ts:6-9`).
 5. Save (1).
 
 Two later days, one friend each. An incoming PromptPay slip imports as ordinary income. Nothing in the slip path settles a debt (no debt handling under `src-tauri/src` slip import). The income sheet shows Paid back by once that friend has an open debt (`RecordSheet.svelte:1473-1488`).
@@ -136,9 +136,9 @@ Two later days, one friend each. An incoming PromptPay slip imports as ordinary 
 6. Day two: ⇄ OpenJot (1). Tap the imported row (1), the friend's chip (1), Save (1).
 7. Day three: the same (1 switch, 3 taps).
 
-`Taps: 28 · Fields: 6 · Gestures: 0 · App switches: 3`
+`Taps: 26 · Fields: 3 · Gestures: 0 · App switches: 3` (24 when the bank was the last wallet saved; 28 before Split equally).
 
-The 28 is the dinner (20, including the open) plus two payback days (4 each, including each open). The six fields are three names and three shares. Contacts can fill a name (`RecordSheet.svelte:1199-1208`); the contact picker's taps are **unverified**.
+The 26 is the dinner (18, including the open) plus two payback days (4 each, including each open). The three fields are the names; the shares come from Split equally. Contacts can fill a name (`RecordSheet.svelte:1199-1208`); the contact picker's taps are **unverified**.
 
 Mark all paid on Debts (`DebtsView.svelte:721-728`) writes a second money-in on top of a slip that already imported. The chip on the imported row is the path that keeps one record.
 
@@ -195,7 +195,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 4. **J1 (1 switch).** The cheap path is real: a slip in the bank album, permission on, last scan at least 10 minutes ago, zero taps after the launcher. The same switch hurts when the picture is a screenshot (never scanned), the album name misses the keywords, or the cooldown has not elapsed. The share target is the reliable one-switch fallback.
 5. **J6 (1 switch).** Share-to-OpenJot is the short path, password included. The import does not update a balance, so anyone who also wants the card's outstanding still has J3's dead end.
 6. **J4 (1 switch).** After Play, the rest is inside OpenJot. The length is taps, not switches.
-7. **J2 (0 switches).** Five expenses are thirty-five taps on one screen. Nothing is remembered across an app.
+7. **J2 (0 switches).** Five expenses are thirty-three taps on one screen. Nothing is remembered across an app.
 
 ---
 
@@ -207,15 +207,13 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 
 3. **Share a balance screenshot into the OCR they already have.** Slip OCR is on-device (`AksonLocalOcr.kt`, `MooJotScanner.kt`). It refuses screenshots and non-slip images. A share of one image, chosen by the person, that looks for a balance rather than a slip QR, would fill the reconcile field. Helps J3, and J1 when the bank saved a screenshot. Saves the five digit taps per item, and makes the credit-card round trip record something. Effort M. Privacy: low. The person sends one picture. This is the Play-safe shape. A standing read of `Screenshots/` is the one to avoid.
 
-4. **Split equally.** Next to Half, a control that divides the bill by the number of owed rows, leaving the payer the remainder. Helps J5. Removes the three amount fields and the three focus taps (6 taps in the count above, since each field's focus is a tap). Effort S. No privacy risk.
+4. **Attach an imported credit to the open debt.** When a new income's amount matches one friend's outstanding, ask once, on the scan banner, instead of opening the row. Helps J5. Saves the row, the chip and Save: 3 taps per payback day, 6 taps across the two days. Effort M. Privacy: low. The match stays on the phone. The question has to be dismissible so a salary is not marked as a payback.
 
-5. **Attach an imported credit to the open debt.** When a new income's amount matches one friend's outstanding, ask once, on the scan banner, instead of opening the row. Helps J5. Saves the row, the chip and Save: 3 taps per payback day, 6 taps across the two days. Effort M. Privacy: low. The match stays on the phone. The question has to be dismissible so a salary is not marked as a payback.
+5. **Put Add back on the widget, and a quick-settings tile.** `WIDGET_ADD` already opens a new record (`+page.svelte:1872-1879`). The current widget does not send it. A tile with the same intent would too. There is no `TileService` in the manifest. Helps J2. Saves the launcher and the Add record tap: 2 taps per expense, 10 across five. Effort S for the widget action, M for the tile. No privacy risk.
 
-6. **Put Add back on the widget, and a quick-settings tile.** `WIDGET_ADD` already opens a new record (`+page.svelte:1872-1879`). The current widget does not send it. A tile with the same intent would too. There is no `TileService` in the manifest. Helps J2. Saves the launcher and the Add record tap: 2 taps per expense, 10 across five. Effort S for the widget action, M for the tile. No privacy risk.
+6. **Notification access for bank pushes.** A listener could read a balance or a slip total off a bank notification and offer it. Helps J1, J3 and J7, and could remove the open-the-bank half of a round trip when the notification already contains the number. Effort L. Risk: high. Notification access is a special permission, the text is financial, and Play treats it as sensitive. A bad parse files the wrong amount. Ship it off by default, with the notification text shown before anything is saved, or leave it.
 
-7. **Notification access for bank pushes.** A listener could read a balance or a slip total off a bank notification and offer it. Helps J1, J3 and J7, and could remove the open-the-bank half of a round trip when the notification already contains the number. Effort L. Risk: high. Notification access is a special permission, the text is financial, and Play treats it as sensitive. A bad parse files the wrong amount. Ship it off by default, with the notification text shown before anything is saved, or leave it.
-
-8. **Open this wallet's app.** Store a package id next to each `investApps.ts` entry and each bank, and add an Open button on the wallet sheet. Helps J3 and J7. Saves finding the icon, which is one tap outside OpenJot, and does not remove the switch. Effort S. No privacy risk. Package ids go stale when an app changes id.
+7. **Open this wallet's app.** Store a package id next to each `investApps.ts` entry and each bank, and add an Open button on the wallet sheet. Helps J3 and J7. Saves finding the icon, which is one tap outside OpenJot, and does not remove the switch. Effort S. No privacy risk. Package ids go stale when an app changes id.
 
 ---
 
@@ -226,7 +224,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 - Category can be skipped. Five end-of-day expenses can all land uncategorised, and the summary then has nothing to show.
 - Reconcile appends. Updating ฿12,450 by typing 1, 3, 8, 0, 0 produces 1245013800 until they hit AC.
 - Holding value and units are ordinary text fields prefilled with the current number. Replacing them takes a select-all the field does not do.
-- Half of a three-friend bill is the wrong share, and it is the only fraction on the row.
+- Half of a three-friend bill is the wrong share. Split equally gives every row the same satang, and any remainder stays with the payer.
 - A statement import finishes on a banner. Lines that still need a category are `needs_review` in the database (`statement.rs:555-561`) with no review queue on screen. The card's outstanding is unchanged.
 - KTC's lines are stored on the Krungthai account and then excluded from that account's balance. The Wallet tab and Home disagree about Krungthai.
 - Screenshot slips never enter the auto scan. The share target is the way in, and it is easy to miss because the tour only mentions pull-to-scan and the + button (`src/lib/i18n.ts:427-428`).
