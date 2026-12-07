@@ -60,7 +60,8 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
    - `deleted`
 
    **Clearing an optional field sets it to `null`**, which is valid. An absent field can't win a
-   merge against an older value, so `null` is how a memo, a time or a parent is removed.
+   merge against an older value, so `null` is how a memo, a time or a parent is removed. A
+   boolean (`deleted`, `archived`) is always true or false, never `null`.
 
    OpenJot's `amount_satang` 12000 becomes `"120.00"` at the boundary, and the mapper's vectors
    prove the round trip.
