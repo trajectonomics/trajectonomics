@@ -1,0 +1,26 @@
+{
+  "note": "An HPKE envelope of an epoch's space key and index key, with its key commitment (ADR 0003, decision 3 and ADR 0004). The random stream is the 32-byte ephemeral seed; @hpke/core takes it as `ekm`.",
+  "cases": [
+    {
+      "name": "envelope to a recipient's X25519 key, with its key commitment",
+      "op": "envelope",
+      "inputs": {
+        "recipientPrivate": "95427cc5326774832ed853560907b3468df46dc6176e0d6348d9c4c43f28faf9",
+        "recipientId": "alice-phone",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "epoch": 2,
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "random": "a4adc645ecdad997a319584df2b58836d22c0b1a9be4b176e26eea5d5f3a9e7d"
+      },
+      "outputs": {
+        "recipientPublicHex": "3d66be4117a42f681161d13daa094552fac8935d2515bb081e8d7851c8fbdc77",
+        "infoHex": "7472616a6563746f6e6f6d6963732073796e6320763120656e76656c6f7065d217bfb964594d4ba7ec4c4332e6e8ee00000002616c6963652d70686f6e65",
+        "keyCommitHex": "d70972f57a988d48f01c918e17196b849c06904df31f153d1c01cfa07bfcafd5",
+        "envelopeHex": "01b560bf1382e994e34449aacd1fa8a5b6731a9b3d9d0eb16a4dbbf26608c8a26cede9d22aeaf041fef064ae474bc07a110bf756ad3dc687f07f97b09cc30e12126be86322301e02772343434fe7a8803cfb1aac3ba18c45ae775dd24120f674c08d65743c68e1e3b9e051a9469433b3d5",
+        "openedSpaceKeyHex": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "openedIndexKeyHex": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57"
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "note": "Recovery keys: 32 bytes as 56 Crockford base32 characters with a 24-bit check (ADR 0003, decision 6).",
+  "cases": [
+    {
+      "name": "recovery key encodes as 14 groups of four",
+      "op": "recovery-key-encode",
+      "inputs": {
+        "keyHex": "8de2bc8d02e9e3f7ca4a3c81e4018b3ec1442275a802cbd71af13c3374823e74"
+      },
+      "outputs": {
+        "text": "HQHB-S382-X7HZ-FJJA-7J0Y-80CB-7V0M-88KN-N01C-QNRT-Y4Y3-6X42-7ST7-ME53"
+      }
+    },
+    {
+      "name": "recovery key decodes from its own text",
+      "op": "recovery-key-decode",
+      "inputs": {
+        "text": "HQHB-S382-X7HZ-FJJA-7J0Y-80CB-7V0M-88KN-N01C-QNRT-Y4Y3-6X42-7ST7-ME53"
+      },
+      "outputs": {
+        "keyHex": "8de2bc8d02e9e3f7ca4a3c81e4018b3ec1442275a802cbd71af13c3374823e74"
+      }
+    },
+    {
+      "name": "lowercase, spaces and the O, I and L aliases decode to the same key",
+      "op": "recovery-key-decode",
+      "inputs": {
+        "text": "hqhb s382 x7hz fjja 7joy 8ocb 7vom 88kn nolc qnrt y4y3 6x42 7st7 me53"
+      },
+      "outputs": {
+        "keyHex": "8de2bc8d02e9e3f7ca4a3c81e4018b3ec1442275a802cbd71af13c3374823e74"
+      }
+    },
+    {
+      "name": "a single-character typo fails the check",
+      "op": "recovery-key-decode",
+      "inputs": {
+        "text": "2QHB-S382-X7HZ-FJJA-7J0Y-80CB-7V0M-88KN-N01C-QNRT-Y4Y3-6X42-7ST7-ME53"
+      },
+      "outputs": {
+        "error": "bad-check"
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "note": "A record: record key, blind id, AAD, plaintext JCS, ciphertext and change signature (ADR 0003, decision 4). The random stream is the record nonce.",
+  "cases": [
+    {
+      "name": "record key derives from the space key",
+      "op": "record-key",
+      "inputs": {
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1"
+      },
+      "outputs": {
+        "recordKeyHex": "f8e8287f84487516b97dca287520afd75158ce06d37c758f1ae1fa0f5b769e9c"
+      }
+    },
+    {
+      "name": "blind id of a record",
+      "op": "blind-id",
+      "inputs": {
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "type": "account",
+        "id": "acct-cash"
+      },
+      "outputs": {
+        "blindIdHex": "8cbf0ecdc0d76c04cf0a1eed37e77235"
+      }
+    },
+    {
+      "name": "record encryption, decryption and change signature",
+      "op": "record",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "epoch": 2,
+        "type": "account",
+        "id": "acct-cash",
+        "fields": {
+          "name": [
+            "Cash",
+            1
+          ],
+          "balance": [
+            "1050.00",
+            4
+          ],
+          "count": 3,
+          "flag": true,
+          "none": null
+        },
+        "device": "device-1",
+        "authorSeed": "87d7b97d48044f2c1c37159b8ef96759a3a1926b54fd6a90e96c24dfbeaf1910",
+        "author": "alice",
+        "logHead": "5e0a5942791e32d65029a261c95242ac95c5f6803d48a0eb0f38323c4d77283a",
+        "random": "ef395e920cf7b3b068e72041aed7e8c4d1783a135139b77e"
+      },
+      "outputs": {
+        "recordKeyHex": "f8e8287f84487516b97dca287520afd75158ce06d37c758f1ae1fa0f5b769e9c",
+        "blindIdHex": "8cbf0ecdc0d76c04cf0a1eed37e77235",
+        "plaintextHex": "7b22646576696365223a226465766963652d31222c226669656c6473223a7b2262616c616e6365223a5b22313035302e3030222c345d2c22636f756e74223a332c22666c6167223a747275652c226e616d65223a5b2243617368222c315d2c226e6f6e65223a6e756c6c7d2c226964223a22616363742d63617368222c2274797065223a226163636f756e74222c2276223a317d",
+        "aadHex": "01d217bfb964594d4ba7ec4c4332e6e8ee000000028cbf0ecdc0d76c04cf0a1eed37e77235",
+        "ciphertextHex": "01ef395e920cf7b3b068e72041aed7e8c4d1783a135139b77eff59b307abd937c73a8df5e4b5eeec1e0e909e32be17e97f7a5753190406fbf8efece11893f0da9fa7b1c18e392b872e7763963df55bd9d50c6a3fdf318090febb12b377f32f092ea24b2ad7055e40624eb12f102e026b02882e9824164f3033fd18e4f482065e617dfee7e6a99e9527f29adc9e5ed7e7465e13a4dcfe238bf2c2605655151ac06f67eabd73e32f685b568040ec9e03e52a993e054349057dc48380dcd9",
+        "changeMessageHex": "7472616a6563746f6e6f6d6963732073796e63207631206368616e6765d217bfb964594d4ba7ec4c4332e6e8ee616c696365000000025e0a5942791e32d65029a261c95242ac95c5f6803d48a0eb0f38323c4d77283a8cbf0ecdc0d76c04cf0a1eed37e77235523e64dfa14219b7cf7d7ea5348e9dbe7fced409e57a7d48fbbfa360b2d2f70b",
+        "publicKeyHex": "62b2bd895c749d680048734dbf49beb3725766eed3ad933d6926d6cf6c1c775e",
+        "signatureHex": "bb7ea5de1ac9cadbbc23e4f13ef502f09433ed20cab7b7718ea1d55e4767fe4af2d1174c85d62ecaa5e7f2cc4f3d7d07f1a76732c7479b34fb2845a379bc280a",
+        "verifies": true,
+        "decrypted": {
+          "device": "device-1",
+          "fields": {
+            "balance": [
+              "1050.00",
+              4
+            ],
+            "count": 3,
+            "flag": true,
+            "name": [
+              "Cash",
+              1
+            ],
+            "none": null
+          },
+          "id": "acct-cash",
+          "type": "account",
+          "v": 1
+        }
+      }
+    }
+  ]
+}

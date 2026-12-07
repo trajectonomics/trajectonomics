@@ -1,0 +1,22 @@
+/**
+ * Every purpose label of the sync key design (ADR 0003, decision 3), as the exact UTF-8 text each
+ * use is bound to. A ciphertext made for one label can't be replayed as another.
+ */
+export const LABELS = {
+	arkPassword: "trajectonomics sync v1 ark password",
+	arkRecovery: "trajectonomics sync v1 ark recovery",
+	arkEmergency: "trajectonomics sync v1 ark emergency",
+	identity: "trajectonomics sync v1 identity",
+	envelope: "trajectonomics sync v1 envelope",
+	record: "trajectonomics sync v1 record",
+	change: "trajectonomics sync v1 change",
+	log: "trajectonomics sync v1 log",
+	bundle: "trajectonomics sync v1 bundle",
+	keyCommit: "trajectonomics sync v1 key commit",
+	inviteId: "trajectonomics sync v1 invite id",
+	inviteMac: "trajectonomics sync v1 invite mac",
+	inviteCard: "trajectonomics sync v1 invite card",
+	kitAuth: "trajectonomics sync v1 kit auth",
+} as const
+
+export type LabelName = keyof typeof LABELS

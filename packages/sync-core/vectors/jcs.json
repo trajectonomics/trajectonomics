@@ -1,0 +1,60 @@
+{
+  "note": "RFC 8785 canonical JSON for the subset ADR 0003, decision 4 allows.",
+  "cases": [
+    {
+      "name": "null, booleans, strings, integers",
+      "op": "jcs",
+      "inputs": {
+        "value": {
+          "z": [
+            null,
+            true,
+            false,
+            "é",
+            0,
+            42
+          ],
+          "a": ""
+        }
+      },
+      "outputs": {
+        "canonical": "{\"a\":\"\",\"z\":[null,true,false,\"é\",0,42]}"
+      }
+    },
+    {
+      "name": "keys sort by UTF-16 code units",
+      "op": "jcs",
+      "inputs": {
+        "value": {
+          "～": 1,
+          "😀": 2,
+          "b": 3,
+          "a": 4
+        }
+      },
+      "outputs": {
+        "canonical": "{\"a\":4,\"b\":3,\"😀\":2,\"～\":1}"
+      }
+    },
+    {
+      "name": "non-integer is refused",
+      "op": "jcs",
+      "inputs": {
+        "value": 1.5
+      },
+      "outputs": {
+        "error": "invalid-json-value"
+      }
+    },
+    {
+      "name": "unsafe integer is refused",
+      "op": "jcs",
+      "inputs": {
+        "value": 9007199254740992
+      },
+      "outputs": {
+        "error": "invalid-json-value"
+      }
+    }
+  ]
+}

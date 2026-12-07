@@ -1,0 +1,159 @@
+{
+  "note": "Every purpose label of ADR 0003, decision 3, as UTF-8 bytes.",
+  "cases": [
+    {
+      "name": "label arkPassword",
+      "op": "label",
+      "inputs": {
+        "name": "arkPassword"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 ark password",
+        "hex": "7472616a6563746f6e6f6d6963732073796e632076312061726b2070617373776f7264"
+      }
+    },
+    {
+      "name": "label arkRecovery",
+      "op": "label",
+      "inputs": {
+        "name": "arkRecovery"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 ark recovery",
+        "hex": "7472616a6563746f6e6f6d6963732073796e632076312061726b207265636f76657279"
+      }
+    },
+    {
+      "name": "label arkEmergency",
+      "op": "label",
+      "inputs": {
+        "name": "arkEmergency"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 ark emergency",
+        "hex": "7472616a6563746f6e6f6d6963732073796e632076312061726b20656d657267656e6379"
+      }
+    },
+    {
+      "name": "label identity",
+      "op": "label",
+      "inputs": {
+        "name": "identity"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 identity",
+        "hex": "7472616a6563746f6e6f6d6963732073796e63207631206964656e74697479"
+      }
+    },
+    {
+      "name": "label envelope",
+      "op": "label",
+      "inputs": {
+        "name": "envelope"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 envelope",
+        "hex": "7472616a6563746f6e6f6d6963732073796e6320763120656e76656c6f7065"
+      }
+    },
+    {
+      "name": "label record",
+      "op": "label",
+      "inputs": {
+        "name": "record"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 record",
+        "hex": "7472616a6563746f6e6f6d6963732073796e63207631207265636f7264"
+      }
+    },
+    {
+      "name": "label change",
+      "op": "label",
+      "inputs": {
+        "name": "change"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 change",
+        "hex": "7472616a6563746f6e6f6d6963732073796e63207631206368616e6765"
+      }
+    },
+    {
+      "name": "label log",
+      "op": "label",
+      "inputs": {
+        "name": "log"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 log",
+        "hex": "7472616a6563746f6e6f6d6963732073796e63207631206c6f67"
+      }
+    },
+    {
+      "name": "label bundle",
+      "op": "label",
+      "inputs": {
+        "name": "bundle"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 bundle",
+        "hex": "7472616a6563746f6e6f6d6963732073796e632076312062756e646c65"
+      }
+    },
+    {
+      "name": "label keyCommit",
+      "op": "label",
+      "inputs": {
+        "name": "keyCommit"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 key commit",
+        "hex": "7472616a6563746f6e6f6d6963732073796e63207631206b657920636f6d6d6974"
+      }
+    },
+    {
+      "name": "label inviteId",
+      "op": "label",
+      "inputs": {
+        "name": "inviteId"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 invite id",
+        "hex": "7472616a6563746f6e6f6d6963732073796e6320763120696e76697465206964"
+      }
+    },
+    {
+      "name": "label inviteMac",
+      "op": "label",
+      "inputs": {
+        "name": "inviteMac"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 invite mac",
+        "hex": "7472616a6563746f6e6f6d6963732073796e6320763120696e76697465206d6163"
+      }
+    },
+    {
+      "name": "label inviteCard",
+      "op": "label",
+      "inputs": {
+        "name": "inviteCard"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 invite card",
+        "hex": "7472616a6563746f6e6f6d6963732073796e6320763120696e766974652063617264"
+      }
+    },
+    {
+      "name": "label kitAuth",
+      "op": "label",
+      "inputs": {
+        "name": "kitAuth"
+      },
+      "outputs": {
+        "text": "trajectonomics sync v1 kit auth",
+        "hex": "7472616a6563746f6e6f6d6963732073796e63207631206b69742061757468"
+      }
+    }
+  ]
+}
