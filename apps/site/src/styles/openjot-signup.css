@@ -58,6 +58,13 @@
 	text-wrap: pretty;
 }
 
+/* Below 40 rem the note sits where the scrim's sign-up band fades, so it takes the full foreground. */
+@media (width < 40rem) {
+	.openjot-tester-note {
+		color: var(--ds-color-foreground);
+	}
+}
+
 /* A bot fills every field it finds. The wrapper is out of the layout and out of the accessibility tree. */
 .openjot-tester-honey {
 	position: absolute;

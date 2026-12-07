@@ -111,8 +111,12 @@
 		width: 100%;
 		max-width: 72rem;
 		margin-inline: auto;
-		/* 8 rem clears the fixed header and leaves the mascot's 58 px peek above the frame. */
-		padding: 8rem 1.5rem 2rem;
+		/*
+		 * 5.5 rem clears the fixed header for the copy; the phone column adds 2.5 rem more, so the frame
+		 * still starts 8 rem down with the mascot's 58 px peek above it. A copy column taller than the
+		 * phone (Thai) then starts 2.5 rem higher, which keeps its form button on the first screen.
+		 */
+		padding: 5.5rem 1.5rem 2rem;
 	}
 
 	.openjot-hero .hero-rise {
@@ -128,7 +132,7 @@
 	 */
 	.openjot-hero .hero-app {
 		align-self: start;
-		margin: 0;
+		margin: 2.5rem 0 0;
 		padding: 0;
 	}
 
