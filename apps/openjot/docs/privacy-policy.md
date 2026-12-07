@@ -1,6 +1,6 @@
 # OpenJot Privacy Policy
 
-**Last updated: 6 December 2026**
+**Last updated: 7 December 2026**
 
 Trajectonomics publishes OpenJot (formerly MooJot), a personal income and expense tracker. This policy says what the Android app and the OpenJot pages at <https://trajectonomics.com/openjot/> do with information. The same text is shown in Info → About → Privacy.
 
