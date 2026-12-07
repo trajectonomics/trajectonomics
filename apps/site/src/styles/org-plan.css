@@ -1,0 +1,102 @@
+/* The picture: one card holding the sample plan. */
+.plan {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+	padding: 1.25rem 1rem 1rem;
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-xl);
+	box-shadow:
+		0 24px 48px -32px var(--ds-color-border),
+		0 8px 24px -16px var(--ds-color-border);
+}
+
+@media (min-width: 40rem) {
+	.plan {
+		padding: 1.75rem 1.75rem 1.25rem;
+	}
+}
+
+.plan-sample,
+.plan-years {
+	margin: 0;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.plan-sample:lang(th) {
+	font-size: 13px;
+	letter-spacing: 0;
+}
+
+.plan-plot {
+	position: relative;
+	aspect-ratio: 400 / 240;
+}
+
+.plan-plot svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.plan-line {
+	fill: none;
+	stroke-width: 4;
+	stroke-linecap: butt;
+}
+
+@media (min-width: 40rem) {
+	.plan-line {
+		stroke-width: 2.5;
+	}
+}
+
+.plan-before {
+	stroke: var(--ds-color-muted-foreground);
+}
+
+.plan-after {
+	stroke: var(--ds-color-accent);
+}
+
+/*
+ * The line draws in once: the working years, then the years after, and the stop point arrives last.
+ * Declared only where motion is allowed, so under `reduce` the plan is simply drawn.
+ */
+@keyframes plan-draws {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes plan-appears {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.plan-line {
+		stroke-dasharray: 1;
+		animation: plan-draws 600ms linear both;
+	}
+
+	.plan-after {
+		animation: plan-draws 800ms cubic-bezier(0, 0, 0.2, 1) 600ms both;
+	}
+
+	.plan-late {
+		animation: plan-appears 300ms ease-out 1400ms both;
+	}
+}

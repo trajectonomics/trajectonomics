@@ -20,8 +20,20 @@ export interface OrgDictionary {
 	readonly heroHeadingAccent: string
 	/** The lede under the headline: what the organisation builds and the promise it keeps. */
 	readonly heroSubline: string
-	/** The hero's one link down to the products. */
+	/** The hero's filled link down to the products. */
 	readonly heroCta: string
+	/** The hero's text link to the hosted Demo. */
+	readonly heroDemoLink: string
+	/** The four facts of the strip under the hero. */
+	readonly heroTrust: readonly string[]
+	/** The label that says the hero's plan is a sample, not the reader's. */
+	readonly planSample: string
+	/** The sample plan's stop month, written on its line. */
+	readonly planStopDate: string
+	/** What the stop point means, under its month. */
+	readonly planStopLabel: string
+	/** The sample plan's picture, for a screen reader. */
+	readonly planDescription: string
 	/** The small label above the products' heading. */
 	readonly productsEyebrow: string
 	/** The products section's `h2`. */

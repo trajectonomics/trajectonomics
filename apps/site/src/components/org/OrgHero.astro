@@ -1,0 +1,39 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the components it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { OrgDictionary } from "../../lib/language/org-dictionary"
+import { DEMO_PATH } from "../../lib/site"
+import OrgTrustStrip from "./OrgTrustStrip.astro"
+import PlanCurve from "./PlanCurve.astro"
+
+interface Props {
+	readonly dictionary: OrgDictionary
+}
+
+/** The organisation home's hero: the copy beside one picture of the answer, on the page's own surface. */
+const { dictionary } = Astro.props
+---
+
+<section data-hero class="org-hero bg-background">
+	<div class="org-hero-inner">
+		<div class="org-hero-copy">
+			<p class="eyebrow">{dictionary.heroEyebrow}</p>
+			<h1 data-hero-headline class="org-hero-heading text-foreground">
+				<span class="org-hero-line">{dictionary.heroHeadingPrefix}</span>{" "}
+				<span data-hero-accent class="org-hero-line text-accent">{dictionary.heroHeadingAccent}</span>
+			</h1>
+			<p class="org-hero-lede text-muted-foreground">{dictionary.heroSubline}</p>
+			<div class="org-hero-actions">
+				<a class="closing-primary bg-primary text-primary-foreground" data-bevel href="#products">
+					{dictionary.heroCta}
+				</a>
+				<a class="org-hero-demo text-foreground" href={DEMO_PATH}>
+					<span class="org-hero-demo-text">{dictionary.heroDemoLink}</span>
+					<span aria-hidden="true">→</span>
+				</a>
+			</div>
+		</div>
+		<PlanCurve dictionary={dictionary} />
+	</div>
+	<OrgTrustStrip items={dictionary.heroTrust} />
+</section>

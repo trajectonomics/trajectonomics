@@ -1,20 +1,8 @@
 /*
- * The organisation's home (ADR 0045): the goal in the shared hero stage, the two products as cards,
+ * The organisation's home (ADR 0045) below its hero (`org-hero.css`): the two products as cards,
  * the build principles and the public links. Every colour is a Semantic Token Role, and nothing here
  * runs a script.
  */
-
-.org-hero-lede {
-	text-wrap: pretty;
-}
-
-.org-hero-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: center;
-	gap: 12px;
-}
 
 .org-section-head {
 	display: flex;

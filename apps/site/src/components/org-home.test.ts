@@ -50,6 +50,17 @@ describe("the organisation home in every Language", () => {
 			expect(cards[1]).toContain(dictionary.openJotQuestion)
 		})
 
+		it(`pictures the answer as a labelled sample plan, with no hero ground (${language})`, async () => {
+			const page = scanComponent(await renderComponent(OrgHome, { language }))
+			expect(withAttribute(page, "data-hero-ground")).toHaveLength(0)
+			const [plan, ...others] = withClass(page, "plan")
+			expect(others).toHaveLength(0)
+			expect(plan?.attributes["role"]).toBe("img")
+			expect(plan?.attributes["aria-label"]).toBe(dictionary.planDescription)
+			expect(textOf(page, plan as never)).toContain(dictionary.planSample)
+			expect(textOf(page, plan as never)).toContain(dictionary.planStopDate)
+		})
+
 		it(`shows each product's own screenshot with its alt text (${language})`, async () => {
 			const page = scanComponent(await renderComponent(OrgHome, { language }))
 			const images = elementsByTag(page, "img").filter((image) =>

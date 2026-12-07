@@ -45,11 +45,17 @@ describe("the organisation home's Dictionary", () => {
 
 	it("states the goal the owner chose, in both Languages", () => {
 		expect(`${ENGLISH_ORG.heroHeadingPrefix} ${ENGLISH_ORG.heroHeadingAccent}`).toBe(
-			"Make informed decisions about your money.",
+			"Know when you can stop working.",
 		)
 		expect(`${THAI_ORG.heroHeadingPrefix} ${THAI_ORG.heroHeadingAccent}`).toBe(
-			"เห็นตัวเลขก่อน ค่อยตัดสินใจ",
+			"รู้ว่าหยุดทำงาน ได้เมื่อไหร่",
 		)
+	})
+
+	it("keeps four trust facts in both Languages", () => {
+		for (const { language, dictionary } of ORG_LANGUAGES) {
+			expect({ language, facts: dictionary.heroTrust.length }).toEqual({ language, facts: 4 })
+		}
 	})
 
 	it("heads each product card with the question its page answers, and names both products", () => {

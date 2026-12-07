@@ -14,9 +14,9 @@ import {
 	OPENRETIRE_PATH,
 } from "../../lib/site"
 import Consent from "../Consent.astro"
-import HeroStage from "../HeroStage.astro"
 import Icon from "../icons/Icon.astro"
 import RepoLink from "../RepoLink.astro"
+import OrgHero from "./OrgHero.astro"
 
 interface Props {
 	readonly language: Language
@@ -38,28 +38,7 @@ const BUILD_ICONS = ["chart-line", "gauge", "house", "git-fork"] as const
 	indexed={true}
 	footer="organisation"
 >
-	<HeroStage>
-		<div
-			class="hero-rise org-hero relative mx-auto flex w-full max-w-4xl flex-col items-center justify-center px-5 pt-20 pb-16 text-center sm:px-6 sm:pt-28 sm:pb-24"
-		>
-			<p class="eyebrow">{dictionary.heroEyebrow}</p>
-			<h1
-				data-hero-headline
-				class="mt-8 max-w-3xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
-			>
-				<span>{dictionary.heroHeadingPrefix}</span>{" "}
-				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
-			</h1>
-			<p class="org-hero-lede mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-				{dictionary.heroSubline}
-			</p>
-			<div class="org-hero-actions mt-10">
-				<a class="closing-primary bg-primary text-primary-foreground" data-bevel href="#products">
-					{dictionary.heroCta}
-				</a>
-			</div>
-		</div>
-	</HeroStage>
+	<OrgHero dictionary={dictionary} />
 
 	<section id="products" class="section-surface bg-background" data-org-products>
 		<div class="section-inner">

@@ -25,6 +25,10 @@
 @import "./sections.css";
 @import "./org.css";
 @import "./org-build.css";
+@import "./org-hero.css";
+@import "./org-plan.css";
+@import "./org-plan-labels.css";
+@import "./org-trust.css";
 @import "./app.css";
 @import "./features.css";
 @import "./live-demo.css";
