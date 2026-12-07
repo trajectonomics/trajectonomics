@@ -7,6 +7,7 @@
   import WalletPicker from "./WalletPicker.svelte";
   import { api } from "$lib/api";
   import { track } from "$lib/analytics";
+  import { applyReconcileKey } from "$lib/amountInput";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { pocketLook } from "$lib/pocketLook";
   import { isAccountNumberName, pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -63,11 +64,14 @@
   const computed = $derived(pocket !== null ? pocket.balanceSatang : (wallet?.main.balanceSatang ?? null));
   const startComputed = untrack(() => computed);
 
-  // A slot that has never been checked opens on 0 ฿ with the pad up: the display already
-  // reads 0, so the check key must save it, and a first digit replaces the leading zero
-  // (`appendAmountKey`'s rule, mirrored in `tapKey`) so typing 5 gives 5, not 05.
-  let expr = $state<string>(startComputed === null ? "0" : String(startComputed / 100));
-  let showNumpad = $state<boolean>(startComputed === null);
+  // A slot that has never been checked opens on 0 ฿: the display already reads 0, so the
+  // check key must save it, and a first digit replaces the leading zero (`tapKey`) so typing
+  // 5 gives 5, not 05. A checked slot opens on its old value with that value selected, so the
+  // first digit replaces it (`applyReconcileKey`).
+  const startValueText = startComputed === null ? "0" : String(startComputed / 100);
+  let expr = $state<string>(startValueText);
+  let replacing = $state<boolean>(startComputed !== null);
+  let showNumpad = $state<boolean>(true);
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
   let categoryPicked = $state<boolean>(false);
@@ -235,25 +239,22 @@
   );
 
   function tapKey(key: string) {
-    if (key === "AC") {
-      expr = "0";
-      return;
-    }
-    if (key === "BS") {
-      expr = expr.length <= 1 ? "0" : expr.slice(0, -1);
-      return;
-    }
     if (key === "=") {
       const value = evalCalcExpression(expr);
       if (value !== null) expr = String(value);
+      replacing = false;
       showNumpad = false;
       return;
     }
-    if (expr === "0" && /[0-9]/.test(key)) {
-      expr = key;
-    } else {
-      expr += key;
-    }
+    const next = applyReconcileKey(expr, key, replacing);
+    expr = next.expr;
+    replacing = next.replacing;
+  }
+
+  /** Opening the pad on an untouched old value selects it again, so the next digit replaces it. */
+  function toggleNumpad() {
+    if (!showNumpad && startComputed !== null && expr === startValueText) replacing = true;
+    showNumpad = !showNumpad;
   }
 
   function messageFor(error: unknown): string {
@@ -457,14 +458,19 @@
     <button
       type="button"
       data-reconcile-amount
-      onclick={() => (showNumpad = !showNumpad)}
+      onclick={toggleNumpad}
       class="w-full rounded-2xl border-2 bg-[var(--bg-input)] p-4 text-left transition-colors {showNumpad
         ? 'border-[var(--brand)]'
         : 'border-[var(--border-strong)]'}"
     >
       <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
       <div class="mt-1 flex items-center gap-1.5">
-        <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+        <span
+          data-reconcile-selected={replacing ? "" : undefined}
+          class="rounded-lg text-4xl font-extrabold tracking-tight text-[var(--text-primary)] {replacing
+            ? 'bg-[var(--brand-border)] px-1'
+            : ''}"
+        >
           {formatBaht(satangValue)}
         </span>
         {#if showNumpad}
@@ -820,7 +826,10 @@
       allowZero
       submitDisabled={!canSave}
       onKey={tapKey}
-      onInput={(value) => (expr = value)}
+      onInput={(value) => {
+        expr = value;
+        replacing = false;
+      }}
       onDone={() => (showNumpad = false)}
       onSubmit={save}
     />

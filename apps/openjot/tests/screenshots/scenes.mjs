@@ -478,7 +478,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="0"]');
@@ -496,7 +495,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="0"]');
@@ -514,7 +512,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="3"]');
@@ -600,7 +597,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="3"]');
@@ -620,7 +616,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="3"]');
@@ -644,7 +639,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="2"]');
@@ -1019,7 +1013,6 @@ export const scenes = [
       await openWalletDetail(page);
       await page.click('[data-wallet-slot="main"]');
       await page.waitFor("[data-reconcile-amount]");
-      await page.click("[data-reconcile-amount]");
       await page.click('[data-numpad-key="AC"]');
       await page.click('[data-numpad-key="1"]');
       await page.click('[data-numpad-key="1"]');

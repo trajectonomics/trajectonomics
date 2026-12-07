@@ -296,6 +296,7 @@
           type="text"
           inputmode="decimal"
           autocomplete="off"
+          onfocus={(event) => event.currentTarget.select()}
           value={units}
           oninput={(event) => {
             const next = sanitizeDecimalInput(event.currentTarget.value);
@@ -316,6 +317,7 @@
             type="text"
             inputmode="decimal"
             autocomplete="off"
+            onfocus={(event) => event.currentTarget.select()}
             value={valueText}
             oninput={(event) => {
               const next = sanitizeDecimalInput(event.currentTarget.value);
@@ -343,6 +345,7 @@
             type="text"
             inputmode="decimal"
             autocomplete="off"
+            onfocus={(event) => event.currentTarget.select()}
             value={costText}
             oninput={(event) => {
               const next = sanitizeDecimalInput(event.currentTarget.value);

@@ -32,15 +32,15 @@ xychart-beta
     title "Taps per journey: today (bars) and with the ideas below (line)"
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
-    bar [9, 35, 43, 46, 28, 4, 36]
-    line [7, 29, 14, 38, 18, 4, 28]
+    bar [9, 35, 37, 46, 28, 4, 36]
+    line [7, 29, 10, 38, 18, 4, 28]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
 |---|---|---|---|
 | J1 Lunch paid by PromptPay, typed by hand | 9 · 0 · 1 | 7 | I1 remember the wallet. Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
 | J2 Five expenses from memory, end of day | 35 · 0 · 0 | ~29 | I1, I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
-| J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot |
+| J3 Monthly update: 3 banks, 1 card, 3 holdings | 37 · 3 · **14** (7 round trips) | ~25 with I11 alone; ~10 with I13 too; 12 moves | I11 balance session, I13 balance screenshot |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 28 · 6 · 3 | ~18 | I6 split equally, I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
@@ -53,14 +53,14 @@ The "with the ideas" numbers are estimates from the step lists in [journeys.md](
 Ranked by taps lost per month for a typical person, not per action.
 
 1. **Every new record starts on Cash with no category.** `defaultWallet.ts:7-11` and `RecordSheet.svelte:91` reset both on every new record. A person who pays by PromptPay or card spends 2 taps on the wallet and 2 on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
-2. **The monthly wealth update is 43 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the amount, AC, check, then close. The old balance is prefilled and new digits append to it, so typing 13800 over 12450 gives 1245013800 until AC is tapped (`ReconcileSheet.svelte:66`). There is no way to step from one wallet to the next. ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
+2. **The monthly wealth update is 37 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:71-74`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **No fast way in from outside the app.** The widget opens Home only (`MooWidget.kt:99`), although `WIDGET_ADD` and `WIDGET_SCAN` are still handled (`MainActivity.kt:150-151`, `+page.svelte:1844`). The reminder notification also lands on Home, not on a new record (`DailyReminder.kt`). ([home.md](home.md) H50 to H54)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
 6. **Splitting 3 or more ways means typing each share.** The owed-back row has only All and Half (`RecordSheet.svelte:1278-1292`). ([journeys.md](journeys.md) J5)
 7. **Changing a category from Summary takes 5 taps, against 2 on Home.** The category list has no quick picker, and Uncategorized has no bulk action. ([summary.md](summary.md) rows 15 and 34)
 8. **Search needs an extra tap.** The search field is not focused when search opens (`SearchOverlay.svelte:47-54`). ([home.md](home.md) H21)
-9. **Budgets can't be edited.** Changing a limit means delete and recreate (about 8 taps), and delete has no undo. The new-budget field starts filled with `5000`, not empty (`SummaryView.svelte:100`). ([summary.md](summary.md) rows 25, 28 and 29)
+9. **Budgets can't be edited.** Changing a limit means delete and recreate (about 8 taps), and delete has no undo. The new-budget field starts empty, with `5000` as its placeholder, and selects its text on focus (`SummaryView.svelte:100`, `813-814`). ([summary.md](summary.md) rows 25, 28 and 29)
 10. **Shortcuts sit behind other screens.** Categorizer rules are only in Settings. Statement import is under Info → Bank Slips. Language and theme are under Info → Appearance. ([summary.md](summary.md) rows 38 to 40; [settings.md](settings.md) rows 6, 7 and 30)
 
 ## Ideas to cut taps
@@ -72,8 +72,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | # | Idea | Saves | Helps | Where |
 |---|---|---|---|---|
 | I1 | Start a new record on the last wallet used (or the payee's last wallet), not Cash | ~2 taps per non-cash record | J1, J2, J7 | `defaultWallet.ts`, `+page.svelte:4514` |
-| I2 | Select the prefilled value so typing replaces it: balance check, holding value, budget limit. Drop the `5000` budget default for a placeholder | 1 tap per balance; prevents appended digits | J3 | `ReconcileSheet.svelte:66`, `HoldingSheet.svelte:309-330`, `SummaryView.svelte:100` |
-| I3 | After saving a balance, go back to the wallet list, or show a "Next wallet" button | 1 tap per wallet | J3 | `WalletView.svelte:636-657` |
 | I4 | Give the widget its add and scan buttons back, and add launcher shortcuts (long-press the icon → Add, Scan) using the same intents | 1 to 2 taps per entry from the home screen | J1, J2 | `MooWidget.kt:99`; the handlers already exist |
 | I5 | Focus the search field when search opens | 1 tap per search | — | `SearchOverlay.svelte:47-54` |
 | I6 | Add "Split equally" next to Half on the owed-back row | 3 fields and 3 taps on a 4-way split | J5 | `RecordSheet.svelte:1278-1292` |
@@ -86,7 +84,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | # | Idea | Saves | Helps | Notes |
 |---|---|---|---|---|
 | I8 | Show the payee's category guess on the category bar while the person types | 2 taps when the rule matches, net ~1 after the payee field's own tap | J1, J2 | Not built: the sheet has no live guess today; `classify_local` (`categorizer.rs:444`) runs only on slip import and save. Needs a new command and a Demo handler (AGENTS.md rule 9). |
-| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding with the old value selected: type it or Paste, check, then the next one comes up | ~24 taps and 6 gestures a month (43 → ~19); ~14 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1530`). Pairs with I13. |
+| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding: type it or Paste, check, then the next one comes up | ~12 taps a month (37 → ~25), and the three holding Backs; ~10 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1530`). Pairs with I13. |
 | I12 | **Save and add another.** Keep the sheet open with the same date and wallet after Save | ~1 to 3 taps per extra record | J2 | Also add "Duplicate" on a record for repeat spending (records.md row 29) |
 | I13 | **Share a balance screenshot.** Share one screenshot from a bank or broker app; on-device OCR reads the balance and fills the check | All typing per wallet; removes the need to remember the number across the switch | J3 | OCR is already on the phone (`AksonLocalOcr.kt`). Today shared images go through the slip parser only. Also accept several images in one share (`ACTION_SEND_MULTIPLE`). |
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
