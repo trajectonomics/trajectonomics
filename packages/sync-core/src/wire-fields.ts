@@ -69,6 +69,20 @@ export function epochOf(value: unknown, field: string): Parsed<number> {
 	return epoch <= 0xffffffff ? epoch : fail("bad-integer", field)
 }
 
+/** A change's cause: absent, `restore`, or a log entry number that fits a u32 (ADR 0002, decision 5). */
+export function causeOf(value: unknown): Parsed<number | "restore" | undefined> {
+	if (value === undefined || value === "restore") return value
+	if (
+		typeof value === "number" &&
+		Number.isSafeInteger(value) &&
+		value >= 0 &&
+		value <= 0xffffffff
+	) {
+		return value
+	}
+	return fail("bad-cause", "cause")
+}
+
 /** Whether a string has a UTF-8 form short enough for a u16 length prefix (ADR 0003, decision 3). */
 export function lengthPrefixable(text: string): boolean {
 	try {

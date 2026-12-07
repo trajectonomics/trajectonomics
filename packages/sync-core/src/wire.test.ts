@@ -5,7 +5,8 @@ import { toBase64url, validateLogAppend, validatePull, validatePush, WIRE_LIMITS
 const blind = toBase64url(Uint8Array.from({ length: 16 }, (_, i) => i))
 const signature = toBase64url(Uint8Array.from({ length: 64 }, (_, i) => i))
 const ciphertext = toBase64url(Uint8Array.from({ length: 41 }, (_, i) => i))
-const change = { blind_id: blind, base_seq: 0, epoch: 1, ciphertext, signature }
+const logHead = toBase64url(Uint8Array.from({ length: 32 }, (_, i) => i))
+const change = { blind_id: blind, base_seq: 0, epoch: 1, log_head: logHead, ciphertext, signature }
 
 describe("wire validators refuse what is not a message, and never throw", () => {
 	test("a push, a pull and a log append must each be a JSON object", () => {

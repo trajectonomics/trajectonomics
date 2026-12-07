@@ -1,7 +1,9 @@
+import { LOG_HEAD_BYTES } from "./change"
 import { BLIND_ID_BYTES } from "./record"
 import { ED25519_SIGNATURE_BYTES } from "./suite"
 import { bytesOf, ciphertextOf } from "./wire-bytes"
 import {
+	causeOf,
 	epochOf,
 	fail,
 	integerOf,
@@ -13,7 +15,7 @@ import {
 } from "./wire-fields"
 import { WIRE_LIMITS } from "./wire-limits"
 
-const CHANGE_FIELDS = ["seq", "blind_id", "epoch", "author", "ciphertext", "signature"]
+const CHANGE_FIELDS = ["seq", "blind_id", "epoch", "author", "log_head", "ciphertext", "signature"]
 
 /** One change on a pull page: the relay's `seq`, then the change as a push sent it (ADR 0002, decision 5). */
 export type PulledChange = {
@@ -21,8 +23,10 @@ export type PulledChange = {
 	readonly blind_id: Uint8Array
 	readonly epoch: number
 	readonly author: string
+	readonly log_head: Uint8Array
 	readonly ciphertext: Uint8Array
 	readonly signature: Uint8Array
+	readonly cause?: number | "restore"
 }
 
 export type PullResponse = {
@@ -73,7 +77,7 @@ function lastSeq(changes: readonly PulledChange[]): number {
 }
 
 function changeOf(item: unknown): Parsed<PulledChange> {
-	const record = recordWith(item, CHANGE_FIELDS, [], "change")
+	const record = recordWith(item, CHANGE_FIELDS, ["cause"], "change")
 	if (isFailure(record)) return record
 	const seq = integerOf(record["seq"], "seq")
 	if (isFailure(seq)) return seq
@@ -83,9 +87,22 @@ function changeOf(item: unknown): Parsed<PulledChange> {
 	if (isFailure(epoch)) return epoch
 	const author = accountOf(record["author"])
 	if (author === undefined) return fail("bad-field", "author")
+	const logHead = bytesOf(record["log_head"], LOG_HEAD_BYTES, "log_head")
+	if (isFailure(logHead)) return logHead
 	const ciphertext = ciphertextOf(record["ciphertext"], "ciphertext")
 	if (isFailure(ciphertext)) return ciphertext
 	const signature = bytesOf(record["signature"], ED25519_SIGNATURE_BYTES, "signature")
 	if (isFailure(signature)) return signature
-	return { seq, blind_id: blindId, epoch, author, ciphertext, signature }
+	const cause = causeOf(record["cause"])
+	if (isFailure(cause)) return cause
+	return {
+		seq,
+		blind_id: blindId,
+		epoch,
+		author,
+		log_head: logHead,
+		ciphertext,
+		signature,
+		...(cause === undefined ? {} : { cause }),
+	}
 }

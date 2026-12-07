@@ -2,17 +2,8 @@ import { toBase64url } from "../../src/index"
 import type { Inputs, VectorCase } from "./helpers"
 import { fixed } from "./helpers"
 import { casesOf } from "./ops"
-import { BLIND, CIPHERTEXT_41, SIGNATURE } from "./wire-push-helpers"
-
-const pulled = (seq: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({
-	seq,
-	blind_id: BLIND,
-	epoch: 1,
-	author: "acc-ana",
-	ciphertext: CIPHERTEXT_41,
-	signature: SIGNATURE,
-	...over,
-})
+import { pullLogCases } from "./wire-pull-log-cases"
+import { pulled } from "./wire-push-helpers"
 
 const pullCases: Array<[string, Inputs, string]> = [
 	[
@@ -79,12 +70,14 @@ export async function miscWireCases(): Promise<VectorCase[]> {
 			inputs,
 			note,
 		]),
-		...responseCases.map(([name, inputs, note]): [string, string, Inputs, string] => [
-			name,
-			"wire-pull-response",
-			inputs,
-			note,
-		]),
+		...[...responseCases, ...pullLogCases].map(
+			([name, inputs, note]): [string, string, Inputs, string] => [
+				name,
+				"wire-pull-response",
+				inputs,
+				note,
+			],
+		),
 	]
 	return casesOf(rows)
 }

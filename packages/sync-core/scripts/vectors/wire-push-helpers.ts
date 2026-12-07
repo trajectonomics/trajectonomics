@@ -6,6 +6,7 @@ const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 
 export const BLIND = toBase64url(fixed("blind id", 16))
 export const SIGNATURE = toBase64url(fixed("signature", 64))
+export const LOG_HEAD = toBase64url(fixed("log head", 32))
 
 /** The smallest ciphertext a change may carry: 41 bytes (suite, nonce and tag). */
 export const CIPHERTEXT_41 = toBase64url(fixed("ciphertext", 41))
@@ -25,10 +26,30 @@ export function change(over: Record<string, unknown> = {}): Record<string, unkno
 		blind_id: BLIND,
 		base_seq: 0,
 		epoch: 1,
+		log_head: LOG_HEAD,
 		ciphertext: CIPHERTEXT_41,
 		signature: SIGNATURE,
 		...over,
 	}
+}
+
+/** A pulled change (ADR 0002, decision 5) with every required field, and the overrides given. */
+export function pulled(seq: number, over: Record<string, unknown> = {}): Record<string, unknown> {
+	return {
+		seq,
+		blind_id: BLIND,
+		epoch: 1,
+		author: "acc-ana",
+		log_head: LOG_HEAD,
+		ciphertext: CIPHERTEXT_41,
+		signature: SIGNATURE,
+		...over,
+	}
+}
+
+/** The same object with one field left out, for a case that names a missing field. */
+export function without(object: Record<string, unknown>, field: string): Record<string, unknown> {
+	return Object.fromEntries(Object.entries(object).filter(([key]) => key !== field))
 }
 
 /** A run of `count` copies of a change, written as one descriptor. */

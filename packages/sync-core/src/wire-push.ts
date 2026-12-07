@@ -1,7 +1,9 @@
+import { LOG_HEAD_BYTES } from "./change"
 import { BLIND_ID_BYTES } from "./record"
 import { ED25519_SIGNATURE_BYTES } from "./suite"
 import { bytesOf, ciphertextOf } from "./wire-bytes"
 import {
+	causeOf,
 	epochOf,
 	fail,
 	integerOf,
@@ -12,13 +14,14 @@ import {
 } from "./wire-fields"
 import { WIRE_LIMITS } from "./wire-limits"
 
-const CHANGE_FIELDS = ["blind_id", "base_seq", "epoch", "ciphertext", "signature"]
+const CHANGE_FIELDS = ["blind_id", "base_seq", "epoch", "log_head", "ciphertext", "signature"]
 
 /** One change in a push, as the device holds it (ADR 0002, decision 5). */
 export type PushChange = {
 	readonly blind_id: Uint8Array
 	readonly base_seq: number
 	readonly epoch: number
+	readonly log_head: Uint8Array
 	readonly ciphertext: Uint8Array
 	readonly signature: Uint8Array
 	readonly cause?: number | "restore"
@@ -63,6 +66,8 @@ function changeOf(item: unknown): Parsed<PushChange> {
 	if (isFailure(baseSeq)) return baseSeq
 	const epoch = epochOf(record["epoch"], "epoch")
 	if (isFailure(epoch)) return epoch
+	const logHead = bytesOf(record["log_head"], LOG_HEAD_BYTES, "log_head")
+	if (isFailure(logHead)) return logHead
 	const ciphertext = ciphertextOf(record["ciphertext"], "ciphertext")
 	if (isFailure(ciphertext)) return ciphertext
 	const signature = bytesOf(record["signature"], ED25519_SIGNATURE_BYTES, "signature")
@@ -73,14 +78,9 @@ function changeOf(item: unknown): Parsed<PushChange> {
 		blind_id: blindId,
 		base_seq: baseSeq,
 		epoch,
+		log_head: logHead,
 		ciphertext,
 		signature,
 		...(cause === undefined ? {} : { cause }),
 	}
-}
-
-function causeOf(value: unknown): Parsed<number | "restore" | undefined> {
-	if (value === undefined || value === "restore") return value
-	if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value
-	return fail("bad-cause", "cause")
 }

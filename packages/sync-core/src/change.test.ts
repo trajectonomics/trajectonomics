@@ -43,11 +43,36 @@ describe("change signatures", () => {
 	const { ciphertext } = encrypted()
 	const base = { spaceId, author: "acct", epoch, logHead, blindId: blind, ciphertext }
 
-	test("the signed bytes are change label ‖ space ‖ u16 author ‖ epoch ‖ log head ‖ blind id ‖ SHA-256(ciphertext)", () => {
+	test("the signed bytes are change label ‖ space ‖ u16 author ‖ epoch ‖ log head ‖ blind id ‖ SHA-256(ciphertext) ‖ cause", () => {
 		const message = changeMessage(base)
 		expect(message.length).toBe(
-			utf8("trajectonomics sync v1 change").length + 16 + (2 + 4) + 4 + 32 + 16 + 32,
+			utf8("trajectonomics sync v1 change").length + 16 + (2 + 4) + 4 + 32 + 16 + 32 + 1,
 		)
+		expect(message.slice(-1)).toEqual(Uint8Array.of(0x00))
+	})
+
+	test("the cause is one tag byte, then u32be for a log entry number", () => {
+		const tail = (cause: number | "restore") => changeMessage({ ...base, cause }).slice(-5)
+		expect(changeMessage({ ...base, cause: "restore" }).slice(-1)).toEqual(Uint8Array.of(0x02))
+		expect(tail(5)).toEqual(Uint8Array.of(0x01, 0, 0, 0, 5))
+		expect(tail(0xffffffff)).toEqual(Uint8Array.of(0x01, 0xff, 0xff, 0xff, 0xff))
+		expect(changeMessage({ ...base, cause: 0 }).slice(-5)).toEqual(Uint8Array.of(0x01, 0, 0, 0, 0))
+	})
+
+	test("a cause that is not an integer in 0..0xFFFFFFFF is refused as invalid input", () => {
+		for (const cause of [-1, 1.5, Number.NaN, 0x100000000]) {
+			expect(codeOf(() => changeMessage({ ...base, cause }))).toBe("invalid-input")
+		}
+	})
+
+	test("a signature covers the cause: one made without it fails once a cause is added", () => {
+		const signed = signChange({ ed25519Seed: seed, ...base })
+		expect(verifyChange({ publicKey, signature: signed, ...base, cause: "restore" })).toBe(false)
+		expect(verifyChange({ publicKey, signature: signed, ...base, cause: 5 })).toBe(false)
+		const withCause = signChange({ ed25519Seed: seed, ...base, cause: 5 })
+		expect(verifyChange({ publicKey, signature: withCause, ...base, cause: 5 })).toBe(true)
+		expect(verifyChange({ publicKey, signature: withCause, ...base, cause: 6 })).toBe(false)
+		expect(verifyChange({ publicKey, signature: withCause, ...base })).toBe(false)
 	})
 
 	test("a signature verifies and a change to any covered field does not", () => {
