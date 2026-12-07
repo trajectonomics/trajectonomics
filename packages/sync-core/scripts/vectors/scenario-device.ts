@@ -1,4 +1,5 @@
 import { tick } from "../../src/clock"
+import { checkDeletionNotice, type DeletionNotice } from "../../src/deletion"
 import { type LogEntry, replayLog } from "../../src/index"
 import { type RecordState, setField } from "../../src/merge"
 import { pull } from "./scenario-pull"
@@ -21,6 +22,8 @@ async function runStep(device: Device, step: Step): Promise<Verdict[]> {
 			return pull(device, step.response)
 		case "log":
 			return adoptLog(device, step.entries)
+		case "deletion":
+			return [deletion(device, step.notice)]
 		case "envelope":
 			return envelope(device, step.epoch, step.envelope)
 		case "bundle":
@@ -42,10 +45,23 @@ function adoptLog(device: Device, entries: readonly LogEntry[]): Verdict[] {
 		device.logState = result.state
 		device.remembered = { n: result.state.n, head: result.state.head }
 		device.knownHeads = entries.map(headOf)
+		device.entries = [...entries]
 		return [{ verdict: "applied" }]
 	}
 	if (result.problem === "forked") return [{ verdict: "warned", problem: "forked" }]
 	return [{ verdict: "refused", problem: result.problem }]
+}
+
+/** A deletion notice: the owner's, over the current log head, clears the space's records and held changes; anything else is refused. */
+function deletion(device: Device, notice: DeletionNotice): Verdict {
+	const result = checkDeletionNotice(notice, device.entries, {
+		spaceId: device.start.spaceId,
+		remembered: device.remembered,
+	})
+	if (!result.ok) return { verdict: "refused", problem: result.problem }
+	device.records.clear()
+	device.held.length = 0
+	return { verdict: "applied" }
 }
 
 /** A local edit: the clock ticks past the device's, and the field takes the value at the new clock. */

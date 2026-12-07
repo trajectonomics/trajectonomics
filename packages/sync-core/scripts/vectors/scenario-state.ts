@@ -31,6 +31,7 @@ export type Device = {
 	logState: LogState
 	remembered: Remembered
 	knownHeads: string[]
+	entries: LogEntry[]
 	readonly keys: Map<number, Keys>
 	readonly records: Map<string, RecordState>
 	clock: Clock
@@ -55,6 +56,7 @@ export function startDevice(start: Start): Device {
 		logState: replay.state,
 		remembered: { n: replay.state.n, head: replay.state.head },
 		knownHeads: start.log.map(headOf),
+		entries: [...start.log],
 		keys: new Map(start.keys.map(keysEntry)),
 		records: new Map(
 			start.records.map((record): [string, RecordState] => [keyOf(record.type, record.id), record]),

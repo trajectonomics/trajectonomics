@@ -1,4 +1,5 @@
 import type { Clock } from "../../src/clock"
+import type { DeletionNotice } from "../../src/deletion"
 import type { JsonValue, LogEntry, SignedKeyBundle } from "../../src/index"
 import type { RecordState } from "../../src/merge"
 
@@ -55,6 +56,7 @@ export type Step =
 			}
 	  }
 	| { readonly relay: "log"; readonly entries: readonly LogEntry[] }
+	| { readonly relay: "deletion"; readonly notice: DeletionNotice }
 	| { readonly relay: "envelope"; readonly epoch: number; readonly envelope: string }
 	| { readonly relay: "bundle"; readonly bundle: SignedKeyBundle }
 	| { readonly relay: "unavailable" | "space-deleted" }

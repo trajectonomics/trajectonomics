@@ -1,0 +1,116 @@
+{
+  "id": "t2-deletion-notice-not-from-owner",
+  "threat": "T2",
+  "description": "The relay says the space was deleted and shows a notice signed by a writer, then one the owner signed over an older log head. A device removes a space's records only on a notice its owner signed over the current log head (ADR 0004, decision 10).",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "deletion",
+      "notice": {
+        "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "log_head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b",
+        "signature": "9a0e43bc8ce003ceae833b52f186339c09d2a60ea35d9466cf98b7f3a8a58a161d89a0e6afca269dc90f945b12332890d101216dbb2c1fb194f9fd33ad17150f"
+      }
+    },
+    {
+      "relay": "deletion",
+      "notice": {
+        "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "log_head": "dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580",
+        "signature": "027dda729b61103f50c5a9585484d4431539d297ff803796ae4dfc1175d8a705aa365d88471cbc3e9d8f994c5c16c6797721d4e5cb2aece26064328da9e6a30c"
+      }
+    },
+    {
+      "relay": "deletion",
+      "notice": {
+        "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "log_head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b",
+        "signature": "197dfc0834ea1f0f8fcbda7c870c248af3da4a8c6e7b502df7132b6828b4ac1150057f0bd867313ef022399e2aeecb2cbf4147cab64c307a32cfb10080cc8309"
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-signature"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "stale-head"
+        }
+      ],
+      [
+        {
+          "verdict": "applied"
+        }
+      ]
+    ],
+    "state": {
+      "records": [],
+      "held": [],
+      "highestSeq": 4,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f249a0000000000000000000a1"
+    }
+  }
+}

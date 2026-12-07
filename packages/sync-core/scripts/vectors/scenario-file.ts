@@ -7,6 +7,7 @@ import type { Outcome, Scenario } from "./scenario-types"
 import { bindingScenarios } from "./scenarios-binding"
 import { bundleScenarios } from "./scenarios-bundles"
 import { changeScenarios } from "./scenarios-changes"
+import { deletionScenarios } from "./scenarios-deletion"
 import { envelopeScenarios } from "./scenarios-envelope"
 import { logScenarios } from "./scenarios-log"
 import { memberScenarios } from "./scenarios-members"
@@ -25,6 +26,7 @@ async function definitions(): Promise<Definition[]> {
 		...memberScenarios(),
 		...(await envelopeScenarios()),
 		...changeScenarios(),
+		...deletionScenarios(),
 		...bindingScenarios(),
 		...outsiderScenarios(),
 		...writerScenarios(),
