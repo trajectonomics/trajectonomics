@@ -5,7 +5,8 @@ import type { RunResult } from "./types"
 
 const SEEDS = 200
 const TICKS = 500
-const BUDGET_MS = 30_000
+/** The target is 30 s (#1380). The test fails only at twice that, so a loaded CI runner does not flake it. */
+const BUDGET_MS = 60_000
 
 /** The totals of a batch of runs: each kind's events, and the counts the budget asks for. */
 type Totals = {

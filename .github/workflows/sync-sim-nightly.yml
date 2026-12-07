@@ -45,6 +45,9 @@ jobs:
 
       - name: Run the shard
         working-directory: packages/sync-sim
+        # `shell: bash` runs `bash -eo pipefail`; the default shell has no pipefail, so the `tee` below
+        # would hide a failing shard.
+        shell: bash
         env:
           SHARD: ${{ matrix.shard }}
         run: |
