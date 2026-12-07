@@ -103,7 +103,7 @@ Each statement issuer's credit card is a wallet of its own, seeded disabled (`sr
 3. Credit card (the first step): ⇄ open the card app, read the amount owed, ⇄ come back to the open step. Five digit keys, which are taps on the pad, then the check key (1) (`Numpad.svelte:253-261`). The save moves on, and the session never closes between steps.
 4. For each of KBank, SCB, TrueMoney: ⇄ leave OpenJot, read the number, ⇄ come back to the open step. Five digit keys, then the check key (6). A difference is already classed as spending or income (`ReconcileSheet.svelte:231`, `defaultKind`), and the category can stay empty, so no extra tap. A transfer explanation into a wallet already confirmed in the session shrinks the spending that wallet's own step wrote (`wallet.rs:1657`, `shrink_counterpart_adjustments`), so nothing is booked twice.
 5. For each holding: ⇄ the broker, read the value, ⇄ come back. Five digit keys, then the check key (6) (`SessionHoldingStep.svelte:118-138`). An equal value is a check that keeps the value deriving. Units are never asked in a session: a changed unit count is the Units changed? link, which opens the holding sheet and is not on this route.
-6. The last save closes the session and shows a notice on the Wallet tab (`BalanceSession.svelte:75-85`, `finish`). Nothing was skipped, so there is no summary and no Done. No Back is spent anywhere, because the sheet stays up between steps.
+6. The last save closes the session and shows a notice on the Wallet tab (`BalanceSession.svelte:77-87`, `finish`). Nothing was skipped, so there is no summary and no Done. No Back is spent anywhere, because the sheet stays up between steps.
 
 `Taps: 44 · Fields: 0 · Gestures: 0 · App switches: 14`
 
