@@ -9,8 +9,12 @@ import { SYNC_PATH, SYNC_SELF_HOST_URL } from "../../lib/site/sync"
 import { syncStructuredDataJson } from "../../lib/site/sync-structured-data"
 import { absoluteSyncShareImageUrl, syncShareImageAlt } from "../../lib/social/share-advert"
 import {
+	FAMILY_ACCOUNTS,
+	familyPrice,
+	familyReferenceId,
 	founderReferenceId,
 	foundingMemberPrice,
+	SYNC_ACCOUNTS,
 	SYNC_WAITLIST_URL,
 	syncPrices,
 	waitlistHref,
@@ -23,6 +27,7 @@ import Icon from "../icons/Icon.astro"
 import Mascot from "../Mascot.astro"
 import Badge from "../ui/Badge.astro"
 import Separator from "../ui/Separator.astro"
+import SyncAccounts from "./SyncAccounts.astro"
 import SyncPointIcon from "./SyncPointIcon.astro"
 
 interface Props {
@@ -38,6 +43,11 @@ const waitlist = waitlistHref(SYNC_WAITLIST_URL, waitlistReferenceId(language, "
 const founderWaitlist = waitlistHref(
 	SYNC_WAITLIST_URL,
 	founderReferenceId(waitlistReferenceId(language, "thb99")),
+	"",
+)
+const familyWaitlist = waitlistHref(
+	SYNC_WAITLIST_URL,
+	familyReferenceId(waitlistReferenceId(language, "thb99")),
 	"",
 )
 const FEATURE_ICONS = ["lock", "laptop", "undo"] as const
@@ -267,6 +277,7 @@ const FEATURE_MASCOTS = [
 			<div class="sync-plans">
 				<div class="sync-pricing-card bg-background">
 					<p class="sync-pricing-plan">{dictionary.pricingPlanName}</p>
+					<SyncAccounts count={SYNC_ACCOUNTS} label={dictionary.syncAccounts} />
 					<div class="sync-price mt-10">
 						<p class="sync-price-main">
 							<span data-sync-monthly>{prices.monthly}</span>{" "}
@@ -300,6 +311,41 @@ const FEATURE_MASCOTS = [
 						referrerpolicy="no-referrer-when-downgrade"
 					>
 						{dictionary.waitlistCta}
+					</a>
+					<p class="sync-pricing-note">{dictionary.waitlistNote}</p>
+				</div>
+
+				<div class="sync-pricing-card bg-background">
+					<p class="sync-pricing-plan">{dictionary.familyPlanName}</p>
+					<SyncAccounts count={FAMILY_ACCOUNTS} label={dictionary.familyAccounts} />
+					<div class="sync-price mt-10">
+						<p class="sync-price-main">
+							<span>{familyPrice(language)}</span>{" "}
+							<span class="sync-price-unit text-muted-foreground"
+								>{dictionary.priceMonthlyUnit}</span
+							>
+						</p>
+					</div>
+
+					<ul class="sync-pricing-includes">
+						{
+							dictionary.familyIncludes.map((item) => (
+								<li class="sync-pricing-item">
+									<Icon name="check" class="sync-pricing-check text-accent" />
+									<span>{item}</span>
+								</li>
+							))
+						}
+					</ul>
+
+					<a
+						class="window-exit sync-pricing-cta"
+						data-bevel
+						data-sync-family-waitlist
+						href={familyWaitlist}
+						referrerpolicy="no-referrer-when-downgrade"
+					>
+						{dictionary.familyCta}
 					</a>
 					<p class="sync-pricing-note">{dictionary.waitlistNote}</p>
 				</div>

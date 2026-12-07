@@ -1,0 +1,25 @@
+/*
+ * The row of people under each Sync pricing plan's name: one icon per account it covers.
+ * Kept apart from sync-pricing.css, which is at the 100-line limit. Every colour is a Semantic Token Role.
+ */
+
+.sync-plan-accounts {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin: 12px 0 0;
+	font-size: 14px;
+	color: var(--ds-color-muted-foreground);
+}
+
+.sync-plan-people {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.sync-plan-person {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}

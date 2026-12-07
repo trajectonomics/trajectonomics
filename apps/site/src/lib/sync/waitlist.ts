@@ -53,6 +53,22 @@ export function founderReferenceId(referenceId: string): string {
 	return `founder-${referenceId}`
 }
 
+/** The number of accounts the Sync plan covers: you and a partner. */
+export const SYNC_ACCOUNTS = 2
+
+/** The number of accounts the Family plan covers, each person with a private ledger. */
+export const FAMILY_ACCOUNTS = 5
+
+/** The Family plan's monthly price, in the Language's own currency. */
+export function familyPrice(language: Language): string {
+	return language === "th" ? "฿169" : "$10"
+}
+
+/** The reference id a Family sign-up carries, so it names the Sync variant the visitor saw. */
+export function familyReferenceId(referenceId: string): string {
+	return `family-${referenceId}`
+}
+
 /** The query parameters copied from the page's address onto the waitlist link. */
 export const WAITLIST_UTM_PARAMS: readonly string[] = Object.freeze([
 	"utm_source",
@@ -108,6 +124,8 @@ export interface SyncPageUpdate {
 	readonly href: string
 	/** The Founding Member link, with the same attribution as the Sync one. */
 	readonly founderHref: string
+	/** The Family link, with the same attribution as the Sync one. */
+	readonly familyHref: string
 }
 
 /**
@@ -121,5 +139,6 @@ export function syncPageUpdate(language: Language, search: string): SyncPageUpda
 		prices: language === "th" ? thaiPrices(variant) : null,
 		href: waitlistHref(SYNC_WAITLIST_URL, referenceId, search),
 		founderHref: waitlistHref(SYNC_WAITLIST_URL, founderReferenceId(referenceId), search),
+		familyHref: waitlistHref(SYNC_WAITLIST_URL, familyReferenceId(referenceId), search),
 	})
 }
