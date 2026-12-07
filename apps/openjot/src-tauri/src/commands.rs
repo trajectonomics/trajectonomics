@@ -1407,10 +1407,12 @@ fn claim_transfer_checks(
         if crate::debts::has_debt_links(conn, &id) {
             continue;
         }
+        // A claim whose slip row is gone (its transfer was deleted) frees its room again.
         let claimed: i64 = conn
             .query_row(
                 "SELECT COALESCE(SUM(amount_satang), 0) FROM record_claims
-                 WHERE record_id = ?1 AND claim_key LIKE 'slip:%'",
+                 WHERE record_id = ?1 AND claim_key LIKE 'slip:%'
+                   AND EXISTS (SELECT 1 FROM slips s WHERE 'slip:' || s.id = record_claims.claim_key)",
                 params![id],
                 |r| r.get(0),
             )
@@ -4290,6 +4292,218 @@ Amount:
         assert_eq!(
             bill_records(&conn),
             vec![row("transfer", Some("kbank"), Some("card_ktc"), 500_000)]
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_card_bill_slip_is_written_as_a_transfer_with_no_category() {
+        let (conn, path) = temp_db();
+        enable_card(&conn, "card_ktc");
+        anchor_on(&conn, "kbank", 1_000_000, "2026-11-01");
+        let slip = ImportedSlip {
+            amount_satang: 500_000,
+            payee_raw: Some("KTC PAYMENT"),
+            category_id: Some("cat_food"),
+            ..ocr_only_slip("media-bill", "sha-bill")
+        };
+        store_imported_slip(&conn, &slip).unwrap();
+        assert_eq!(
+            bill_records(&conn),
+            vec![row("transfer", Some("kbank"), Some("card_ktc"), 500_000)]
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE to_account_id = 'card_ktc' AND category_id IS NULL"
+            ),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_check_gives_one_slip_claim_and_the_second_slip_is_its_own_transfer() {
+        let (conn, path) = temp_db();
+        enable_card(&conn, "card_ktc");
+        anchor_on(&conn, "kbank", 1_000_000, "2026-11-01");
+        anchor_on(&conn, "card_ktc", -1_000_000, "2026-11-01");
+        transfer_check(
+            &conn,
+            "adj",
+            500_000,
+            "2026-11-25",
+            "2026-11-01",
+            "kbank",
+            "2026-11-25T10:00:00+07:00",
+        );
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "5,000.00", 21, "R1"),
+            "sha-1"
+        ));
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "5,000.00", 22, "R2"),
+            "sha-2"
+        ));
+        assert_eq!(slip_claim_rows(&conn), vec![("adj".to_string(), 500_000)]);
+        assert_eq!(
+            bill_records(&conn),
+            vec![
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+            ]
+        );
+        assert_eq!(slip_points_at(&conn, "sha-1"), "adj");
+        assert_ne!(slip_points_at(&conn, "sha-2"), "adj");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_deleted_transfer_frees_the_check_room_its_slip_claimed() {
+        let (conn, path) = temp_db();
+        enable_card(&conn, "card_ktc");
+        anchor_on(&conn, "kbank", 1_000_000, "2026-11-01");
+        anchor_on(&conn, "card_ktc", -1_000_000, "2026-11-01");
+        transfer_check(
+            &conn,
+            "adj",
+            500_000,
+            "2026-11-25",
+            "2026-11-01",
+            "kbank",
+            "2026-11-25T10:00:00+07:00",
+        );
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "6,000.00", 21, "R1"),
+            "sha-1"
+        ));
+        let kbank_after_first = balance_of(&conn, "kbank");
+        let transfer_id: String = conn
+            .query_row("SELECT id FROM records WHERE id <> 'adj'", [], |r| r.get(0))
+            .unwrap();
+        conn.execute("DELETE FROM records WHERE id = ?1", params![transfer_id])
+            .unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM slips"), 0);
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "6,000.00", 21, "R1"),
+            "sha-1"
+        ));
+        assert_eq!(
+            bill_records(&conn),
+            vec![
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+                row("transfer", Some("kbank"), Some("card_ktc"), 100_000),
+            ]
+        );
+        assert_eq!(balance_of(&conn, "kbank"), kbank_after_first);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_partial_slip_over_two_same_day_adjustments_claims_the_oldest_created_first() {
+        let (conn, path) = temp_db();
+        enable_card(&conn, "card_ktc");
+        anchor_on(&conn, "kbank", 1_000_000, "2026-11-01");
+        anchor_on(&conn, "card_ktc", -1_000_000, "2026-11-01");
+        transfer_check(
+            &conn,
+            "z-first",
+            500_000,
+            "2026-11-25",
+            "2026-11-01",
+            "kbank",
+            "2026-11-25T10:00:00+07:00",
+        );
+        transfer_check(
+            &conn,
+            "a-second",
+            100_000,
+            "2026-11-25",
+            "2026-11-01",
+            "kbank",
+            "2026-11-25T10:01:00+07:00",
+        );
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "5,500.00", 21, "R1"),
+            "sha-1"
+        ));
+        assert_eq!(
+            slip_claim_rows(&conn),
+            vec![
+                ("a-second".to_string(), 50_000),
+                ("z-first".to_string(), 500_000)
+            ]
+        );
+        assert_eq!(slip_points_at(&conn, "sha-1"), "z-first");
+        assert_eq!(bill_records(&conn).len(), 2, "no record is written");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_debt_linked_transfer_check_is_passed_over_and_the_slip_writes_its_own_transfer() {
+        let (conn, path) = temp_db();
+        enable_card(&conn, "card_ktc");
+        anchor_on(&conn, "kbank", 1_000_000, "2026-11-01");
+        anchor_on(&conn, "card_ktc", -1_000_000, "2026-11-01");
+        transfer_check(
+            &conn,
+            "adj",
+            500_000,
+            "2026-11-25",
+            "2026-11-01",
+            "kbank",
+            "2026-11-25T10:00:00+07:00",
+        );
+        debt_on(&conn, "adj");
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "5,000.00", 21, "R1"),
+            "sha-1"
+        ));
+        assert_eq!(slip_claim_rows(&conn), Vec::new());
+        assert_eq!(
+            bill_records(&conn),
+            vec![
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+            ]
+        );
+        assert_ne!(slip_points_at(&conn, "sha-1"), "adj");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_check_dated_six_days_before_the_slip_is_not_claimed() {
+        let (conn, path) = temp_db();
+        enable_card(&conn, "card_ktc");
+        anchor_on(&conn, "kbank", 1_000_000, "2026-11-01");
+        anchor_on(&conn, "card_ktc", -1_000_000, "2026-11-01");
+        transfer_check(
+            &conn,
+            "adj",
+            500_000,
+            "2026-11-15",
+            "2026-11-01",
+            "kbank",
+            "2026-11-15T10:00:00+07:00",
+        );
+        assert!(import_ocr(
+            &conn,
+            &card_bill_slip("KTC PAYMENT", "5,000.00", 21, "R1"),
+            "sha-1"
+        ));
+        assert_eq!(slip_claim_rows(&conn), Vec::new());
+        assert_eq!(
+            bill_records(&conn),
+            vec![
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+                row("transfer", Some("kbank"), Some("card_ktc"), 500_000),
+            ]
         );
         cleanup(&path);
     }
