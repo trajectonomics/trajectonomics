@@ -1,4 +1,5 @@
 import type { Target } from "./target"
+import { DELETION_TARGETS } from "./targets-deletion"
 import { ENVELOPES_TARGET } from "./targets-envelopes"
 import { KEY_TARGETS } from "./targets-keys"
 import { LOG_TARGETS } from "./targets-log"
@@ -9,6 +10,7 @@ import { WIRE_TARGETS } from "./targets-wire"
 /** Every vector operation that a parser or verifier accepts an untrusted input on. */
 export const TARGETS: Target[] = [
 	...WIRE_TARGETS,
+	...DELETION_TARGETS,
 	ENVELOPES_TARGET,
 	...LOG_TARGETS,
 	...SIGNED_TARGETS,
