@@ -213,6 +213,8 @@ export function installDemo(): void {
     prunePhotos: () => {},
     backfillExistingSlips: () => {},
     readSlipImageDataUrl: () => null,
+    // The Demo never offers a copied amount: its clipboard is empty (#1341).
+    readClipboardText: () => "",
     shareTextFile: (filename: string, mimeType: string, content: string) =>
       download(filename, mimeType, content),
     pickStatementPdf: () => {
