@@ -51,6 +51,13 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
      who sealed an envelope, so without this check a relay could seal a key it made itself and
      read everything written afterwards.
 
+   **Who vouched for a member's keys** is part of the log's state: the author of the `add` or
+   `key-change` that last set them. An admin can add a member, or change a writer's keys, with
+   keys the admin holds. So promoting a member to `admin` and transferring ownership both need
+   keys the owner vouched for: if an admin set them, the owner first writes a `key-change` with
+   the same keys after comparing the safety code. A member who leaves and is added again stops
+   being one who left.
+
    The kinds of entry:
 
    | Kind | Body | Who may write it | New epoch? |
@@ -62,7 +69,7 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    | `leave` | – | Any member but the owner, who must `transfer` first | No: the next admin device to see it writes a `rotate` |
    | `rotate` | – | Owner or admin | **Yes** |
    | `key-change` | Account id, its new public keys | The owner, for any other member; an admin, for a `writer` or `reader`; the owner's own key-change is written by the owner, signed with the old key | No: re-seals the current epoch to the new key |
-   | `transfer` | New owner's account id: a current `admin`, `writer` or `reader` | The owner, who becomes an `admin` | No |
+   | `transfer` | New owner's account id: a current `admin`, `writer` or `reader` whose keys the owner vouched for | The owner, who becomes an `admin` | No |
 
    **Envelopes travel with their entry.** An entry that starts an epoch is posted together with
    the envelopes for every member who stays, in one request (`POST /v1/spaces/{id}/log`). An `add`
