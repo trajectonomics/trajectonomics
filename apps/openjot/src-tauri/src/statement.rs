@@ -935,7 +935,8 @@ fn first_free(conn: &Connection, rows: Vec<(String, String)>) -> Option<(String,
 
 /// The oldest unclaimed record that equals the line: same date, amount and payee, on this card
 /// and moving it the line's way (a debit takes spending or a buy paid from the card; a credit
-/// takes income on the card or a transfer into it). It is not a check adjustment.
+/// takes income on the card or a transfer into it). It is not a check adjustment. A record with
+/// debt links may be claimed, because a claim changes nothing on the record (ADR 0020 section 5).
 fn exact_match(
     conn: &Connection,
     card: &str,
@@ -957,7 +958,7 @@ fn exact_match(
         ),
         params![line.local_date, line.amount_satang, payee_norm, card],
     )?;
-    Ok(first_free(conn, rows))
+    Ok(rows.into_iter().next())
 }
 
 /// The oldest unclaimed transfer into the card from a wallet, of the same amount within 5 days
@@ -986,7 +987,8 @@ fn absorbing_transfer(
 }
 
 /// The oldest unclaimed purchase on the card of the debit's amount, dated 3 days before the
-/// line through its day (ADR 0020 section 6). Its payee is not compared.
+/// line through its day (ADR 0020 section 6). Its payee is not compared, and a purchase with debt
+/// links may be claimed, as in `exact_match`.
 fn absorbing_spending(
     conn: &Connection,
     card: &str,
@@ -1003,7 +1005,7 @@ fn absorbing_spending(
         ),
         params![card, line.amount_satang, line.local_date],
     )?;
-    Ok(first_free(conn, rows))
+    Ok(rows.into_iter().next())
 }
 
 /// The oldest unreviewed card-bill slip of the same amount within 5 days, whose receiver names
@@ -2204,6 +2206,143 @@ CREDIT CARD STATEMENT
         assert_eq!(report.matched, 1);
         assert_eq!(claims(&conn, "grab"), 1);
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM records"), 1);
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_card_purchase_with_a_debt_claims_its_statement_line() {
+        for line in ["14/10/26 DINNER 3,000.00", "16/10/26 GRABFOOD 3,000.00"] {
+            let (conn, path) = temp_db();
+            anchor(&conn, "card_ktc", 0, "2026-10-01", "2026-10-01T10:00:00+07:00");
+            typed(
+                &conn,
+                "dinner",
+                "spending",
+                300_000,
+                "2026-10-14",
+                Some("card_ktc"),
+                None,
+                "DINNER",
+                "2026-10-14T19:00:00+07:00",
+            );
+            debt_on(&conn, "dinner");
+            let report = import_statement_text(&conn, &format!("{KTC}{line}\n")).unwrap();
+            assert_eq!(report.imported, 0, "{line}: the claim writes nothing");
+            assert_eq!(claims(&conn, "dinner"), 1, "{line}");
+            assert_eq!(card_balance(&conn, "card_ktc"), Some(-300_000), "{line}: 3,000 owed once");
+            assert_eq!(
+                count(&conn, "SELECT COUNT(*) FROM debts WHERE record_id = 'dinner'"),
+                1,
+                "{line}: the debt is unchanged"
+            );
+            assert_eq!(count(&conn, "SELECT COUNT(*) FROM records"), 1, "{line}");
+            drop(conn);
+            cleanup(&path);
+        }
+    }
+
+    #[test]
+    fn a_payment_line_larger_than_a_transfer_adjustments_room_carries_the_rest_on() {
+        let (conn, path) = temp_db();
+        anchor(&conn, "card_ktc", 0, "2026-10-01", "2026-10-01T10:00:00+07:00");
+        adjustment(
+            &conn,
+            "adj",
+            "transfer",
+            200_000,
+            "2026-10-15",
+            "2026-10-01",
+            Some("kbank"),
+            Some("card_ktc"),
+            "2026-10-15T10:00:00+07:00",
+        );
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}15/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
+        assert_eq!(report.imported, 1, "the 3,000 the adjustment cannot take is written");
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT amount_satang FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc' AND source = 'pdf_statement'"
+            ),
+            300_000
+        );
+        assert_eq!(
+            count(&conn, "SELECT SUM(amount_satang) FROM record_claims WHERE record_id = 'adj'"),
+            200_000,
+            "the adjustment takes only its room"
+        );
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_purchase_typed_before_the_check_does_not_shrink_it() {
+        let (conn, path) = temp_db();
+        anchor(&conn, "card_ktc", 0, "2026-10-01", "2026-10-01T10:00:00+07:00");
+        typed(
+            &conn,
+            "cafe",
+            "spending",
+            100_000,
+            "2026-10-05",
+            Some("card_ktc"),
+            None,
+            "CAFE",
+            "2026-10-05T09:00:00+07:00",
+        );
+        adjustment(
+            &conn,
+            "adj",
+            "spending",
+            100_000,
+            "2026-10-15",
+            "2026-10-01",
+            Some("card_ktc"),
+            None,
+            "2026-10-15T10:00:00+07:00",
+        );
+        let report =
+            import_statement_text(&conn, &format!("{KTC}06/10/26 SHOP 1,000.00\n")).unwrap();
+        assert_eq!(report.imported, 0);
+        assert_eq!(claims(&conn, "cafe"), 1, "the line is the purchase's");
+        assert_eq!(
+            count(&conn, "SELECT amount_satang FROM records WHERE id = 'adj'"),
+            100_000,
+            "the check already counted that purchase"
+        );
+        assert_eq!(claims(&conn, "adj"), 0);
+        drop(conn);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_record_whose_note_holds_a_statement_fingerprint_is_not_free_to_claim() {
+        let (conn, path) = temp_db();
+        typed(
+            &conn,
+            "note_only",
+            "spending",
+            300_000,
+            "2026-10-14",
+            Some("card_ktc"),
+            None,
+            "DINNER",
+            "2026-10-14T19:00:00+07:00",
+        );
+        conn.execute(
+            "UPDATE records SET note = 'KTC · stmt:deadbeef' WHERE id = 'note_only'",
+            [],
+        )
+        .unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 DINNER 3,000.00\n")).unwrap();
+        assert_eq!(report.imported, 1, "the line is written, not claimed");
+        assert_eq!(report.duplicates, 0);
+        assert_eq!(claims(&conn, "note_only"), 0);
         drop(conn);
         cleanup(&path);
     }
