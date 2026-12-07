@@ -22,6 +22,8 @@ mkdir -p build
 cd src-tauri && cargo test --lib
 ```
 
+Under root rule 9's memory cap, name cargo by its full path: `systemd-run --user --scope -q -p MemoryMax=6G ~/.cargo/bin/cargo test --lib`. The scope does not search `~/.cargo/bin`, so a bare `cargo` fails with `Failed to find executable cargo` and runs no test. On 2026-12-08 that cost #1413 a test run.
+
 The host build links GTK, WebKitGTK, libsoup and dbus. A machine without their `-dev` packages and without sudo can build against a user-space sysroot: `apt-get download` the `-dev` packages that `libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libdbus-1-dev` depend on, plus `krb5-multidev` (libsoup's `.pc` needs it), `dpkg -x` each into one folder under `~/.cache`, point its dangling `lib*.so` links at the system's `/usr/lib/x86_64-linux-gnu/lib*.so.N`, and export `PKG_CONFIG_SYSROOT_DIR=<folder>`, `PKG_CONFIG_PATH=<folder>/usr/lib/x86_64-linux-gnu/pkgconfig:<folder>/usr/share/pkgconfig` and `PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1` before `cargo`. On 2026-12-06 that ran the 391 tests and `cargo llvm-cov` on prameubuntu.
 
 Never run `cargo fmt` on the whole crate. The committed code does not match the current rustfmt (edition 2024), so a crate-wide run rewrites every file. On 2026-12-06 a coverage delegate's run touched all 15 files, and the reviewer had to rebuild the change from `main`'s production code. Format only a file you created: `rustfmt --edition 2024 src/<new>.rs`. CI runs neither `cargo fmt --check` nor clippy, and clippy 1.97 reports about 30 lints in older files; leave them unless the change is about them.
