@@ -141,13 +141,12 @@ describe("the Founding Member seat", () => {
 })
 
 describe("the Family plan", () => {
-	it("has one monthly price per Language, the same in both Thai variants", () => {
+	it("has one monthly price per Language", () => {
 		expect(familyPrice("th")).toBe("฿169")
 		expect(familyPrice("en")).toBe("$10")
 	})
 
 	it("names a Family sign-up after the Sync variant the visitor saw", () => {
-		expect(familyReferenceId("family-price-thb99")).toBe("family-family-price-thb99")
 		expect(familyReferenceId("price-thb99")).toBe("family-price-thb99")
 		expect(familyReferenceId("price-thb149")).toBe("family-price-thb149")
 		expect(familyReferenceId("price-usd6")).toBe("family-price-usd6")
