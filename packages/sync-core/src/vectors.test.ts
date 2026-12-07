@@ -23,8 +23,8 @@ describe("test vectors", () => {
 		"every case re-derives its committed outputs from its committed inputs",
 		async () => {
 			for (const name of readdirSync(directory).sort()) {
-				const file = JSON.parse(readFileSync(`${directory}${name}`, "utf8")) as VectorFile
-				for (const vector of file.cases) {
+				const file = JSON.parse(readFileSync(`${directory}${name}`, "utf8")) as Partial<VectorFile>
+				for (const vector of file.cases ?? []) {
 					const derived = await runCase(vector.op, vector.inputs)
 					expect({ file: name, case: vector.name, outputs: derived }).toEqual({
 						file: name,

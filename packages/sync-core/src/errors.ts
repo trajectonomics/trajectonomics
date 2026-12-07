@@ -1,7 +1,8 @@
 /**
  * Every failure this package reports. Callers branch on `code`, never on the message.
  *
- * - `invalid-input`: an argument has the wrong shape, length or range.
+ * - `invalid-input`: an argument has the wrong shape, length or range, a record field is not a
+ *   `[value, clock]` pair, or a `setField` clock does not beat the field's current one.
  * - `random-length`: the caller's random source returned the wrong number of bytes.
  * - `bad-length`, `bad-character`, `bad-check`: a recovery key that cannot be decoded.
  * - `unsupported-suite`: a ciphertext starts with a suite byte this code does not know.
@@ -12,6 +13,8 @@
  * - `invalid-plaintext`: a decrypted record does not have the expected shape.
  * - `blind-id-mismatch`: a decrypted record's type and id do not reproduce its blind id.
  * - `commitment-mismatch`: a key does not match its epoch's key commitment.
+ * - `invalid-clock`: a hybrid logical clock is not 32 lowercase hex characters in the clock format.
+ * - `unknown-currency`: a currency code has no minor-unit count in `MINOR_DIGITS`.
  */
 export type SyncErrorCode =
 	| "invalid-input"
@@ -27,6 +30,8 @@ export type SyncErrorCode =
 	| "invalid-plaintext"
 	| "blind-id-mismatch"
 	| "commitment-mismatch"
+	| "invalid-clock"
+	| "unknown-currency"
 
 export class SyncError extends Error {
 	readonly code: SyncErrorCode
