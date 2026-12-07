@@ -10,11 +10,11 @@
 
 .openjot-hero {
 	/*
-	 * The phone's width with the copy stacked above it: 72 % of the viewport, so a 360 px phone gets
-	 * 259 px of frame, capped at 18 rem on a tablet. The phone sits below the sign-up, so the first
-	 * screen belongs to the copy and the form.
+	 * The phone's width with the copy stacked above it: 80 % of the viewport, so a 360 px phone gets
+	 * 288 px of frame and an app text of about 10 px, capped at 20 rem on a tablet. The phone sits
+	 * below the sign-up, so the first screen belongs to the copy and the form.
 	 */
-	--oj-phone: min(72vw, 18rem);
+	--oj-phone: min(80vw, 20rem);
 }
 
 .openjot-hero .hero-rise {

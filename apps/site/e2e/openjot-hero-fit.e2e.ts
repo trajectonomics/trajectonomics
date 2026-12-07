@@ -21,10 +21,9 @@ test.use({ reducedMotion: "reduce" })
 
 /** Readable first: the sign-up is in the first screen, and the phone follows the form. */
 function expectStackedFit(m: HeroBoxes, width: number): void {
-	expect(
-		m.phone?.width,
-		"the frame takes 72 % of the viewport, at most 18 rem",
-	).toBeGreaterThanOrEqual(Math.min(0.7 * width, 288))
+	expect(m.phone?.width, "the frame takes 80 % of the viewport").toBeGreaterThanOrEqual(
+		Math.min(0.78 * width, 300),
+	)
 	const firstScreen = [
 		{ name: "headline", box: m.headline },
 		{ name: "lede", box: m.lede },
