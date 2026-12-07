@@ -52,7 +52,10 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
      `external_ref`
    - `legs`: a list of `{account, amount, currency}` with at least two legs. Amounts are decimal
      strings (cli ADR 0009), debit positive. No leg is zero, and the legs sum to zero in each
-     currency. A leg's currency equals its account's currency, as `traj` already requires.
+     currency. A leg's currency equals its account's currency, as `traj` already requires. Currencies are
+     ISO 4217 codes with their standard minor digits (THB 2, JPY 0); the table is shared as a
+     vector file. An amount's magnitude is at most 2^53 − 1 minor units, which fits both OpenJot's
+     `i64` satang and `traj`'s safe integers.
    - `shape`
    - `deleted`
 
@@ -69,7 +72,7 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
    | Shape | Legs | OpenJot shows | OpenJot edits |
    |---|---|---|---|
    | `simple` | One `asset`/`liability` leg and one `income`/`expense` leg | A record, as today | Yes |
-   | `transfer` | Two `asset`/`liability` legs | A transfer, as today | Yes |
+   | `transfer` | Two `asset`/`liability` legs on two different accounts | A transfer, as today | Yes |
    | `salary` | One `income` leg of kind `salary` (gross pay); one `asset` leg (net pay into a wallet); one or more positive deduction legs on accounts of kind `tax-withheld`, `social-security`, `provident-fund` or `other-deduction`; a negative deduction makes it `split` | A record of the net pay with a "Salary" badge | Yes, in the **Salary form** under Income: gross pay, each deduction, and the net pay it works out |
    | `split` | Any other valid transaction | One row with its net effect on the wallet and a "Split · N parts" badge | Read-only by default. **Settings → Advanced → "Edit split transactions"** shows a legs editor |
 
@@ -92,7 +95,12 @@ and Food +120.00. Double entry is a storage detail, not something OpenJot has to
    - **A local edit always ticks the clock first**, so its clock beats the field's current one.
      Code that sets a field with a clock that doesn't beat it is a bug and is refused.
    - **Merging keeps the newer clock in each field.** If the phone changes the amount while the
-     laptop changes the memo, both edits survive.
+     laptop changes the memo, both edits survive. Two different values with the *same* clock
+     happen only through a cloned install or a hostile writer. The value whose canonical JSON is
+     greater wins, so every device still agrees and merging stays associative, and the record is
+     flagged under "Needs review".
+   - **Every field is checked before it merges:** a two-item `[value, clock]` with a valid clock.
+     Field names are kept as plain data, so a field called `__proto__` is just an unknown field.
    - **`legs` is one field**, so a merge can never mix legs from two versions and break the
      balance.
    - **`deleted` is a field like any other**, so a later edit to another field doesn't bring a
