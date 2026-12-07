@@ -59,7 +59,7 @@ Ranked by taps lost per month for a typical person, not per action.
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
 6. **Splitting 3 or more ways means typing each share.** The owed-back row has only All and Half (`RecordSheet.svelte:1278-1292`). ([journeys.md](journeys.md) J5)
 7. **Changing a category from Summary takes 5 taps, against 2 on Home.** The category list has no quick picker, and Uncategorized has no bulk action. ([summary.md](summary.md) rows 15 and 34)
-8. **Search needs an extra tap.** The search field is not focused when search opens (`SearchOverlay.svelte:47-54`). ([home.md](home.md) H21)
+8. **Search still needs a tap per result.** The search field takes focus when search opens (`SearchOverlay.svelte:29-36`), so a lookup is the magnifier, the query and one result tap. ([home.md](home.md) H21)
 9. **Budgets can't be edited.** Changing a limit means delete and recreate (about 8 taps), and delete has no undo. The new-budget field starts filled with `5000`, not empty (`SummaryView.svelte:100`). ([summary.md](summary.md) rows 25, 28 and 29)
 10. **Shortcuts sit behind other screens.** Categorizer rules are only in Settings. Statement import is under Info → Bank Slips. Language and theme are under Info → Appearance. ([summary.md](summary.md) rows 38 to 40; [settings.md](settings.md) rows 6, 7 and 30)
 
@@ -74,7 +74,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I2 | Select the prefilled value so typing replaces it: balance check, holding value, budget limit. Drop the `5000` budget default for a placeholder | 1 tap per balance; prevents appended digits | J3 | `ReconcileSheet.svelte:66`, `HoldingSheet.svelte:309-330`, `SummaryView.svelte:100` |
 | I3 | After saving a balance, go back to the wallet list, or show a "Next wallet" button | 1 tap per wallet | J3 | `WalletView.svelte:636-657` |
 | I4 | Give the widget its add and scan buttons back, and add launcher shortcuts (long-press the icon → Add, Scan) using the same intents | 1 to 2 taps per entry from the home screen | J1, J2 | `MooWidget.kt:99`; the handlers already exist |
-| I5 | Focus the search field when search opens | 1 tap per search | — | `SearchOverlay.svelte:47-54` |
 | I6 | Add "Split equally" next to Half on the owed-back row | 3 fields and 3 taps on a 4-way split | J5 | `RecordSheet.svelte:1278-1292` |
 | I7 | Payback sheet: add All and Half; start on the wallet this person last paid back into | 2 to 3 taps per payback | J5 | `PaybackSheet.svelte:46-55` |
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
