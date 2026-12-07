@@ -8,6 +8,7 @@ import { KEY_OPS } from "./ops-keys"
 import { LEDGER_OPS } from "./ops-ledger"
 import { MERGE_OPS } from "./ops-merge"
 import { RECORD_OPS } from "./ops-records"
+import { SPACE_OPS } from "./ops-spaces"
 import { WRAP_OPS } from "./ops-wraps"
 
 const OPS: Record<string, Handler> = {
@@ -19,6 +20,7 @@ const OPS: Record<string, Handler> = {
 	...MERGE_OPS,
 	...HOLD_OPS,
 	...LEDGER_OPS,
+	...SPACE_OPS,
 }
 
 /** Runs one operation. A `SyncError` is part of the expected output, so it becomes `{ error }`. */
