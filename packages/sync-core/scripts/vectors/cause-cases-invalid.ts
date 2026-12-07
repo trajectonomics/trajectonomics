@@ -75,5 +75,15 @@ export async function causeInvalidCases(): Promise<VectorCase[]> {
 			14,
 			"The entry before it is a key change, not a leave. valid false.",
 		),
+		causeCase(
+			"a key-change that keeps the same signing key",
+			"vouch-same-keys",
+			3,
+			"acc-cam",
+			"acc-cam",
+			2,
+			3,
+			"bo, an admin, wrote cam's keys back unchanged at entry 3, so no record needs re-signing. valid false.",
+		),
 	])
 }

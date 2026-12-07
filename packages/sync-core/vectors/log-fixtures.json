@@ -257,6 +257,12 @@
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"15270e3a9ffda3a55b448878693b14d28f2ae5a705de22ff73370c85723a4b78","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"admin"},"epoch":1,"signature":"86efd8639696553ad54eb87422a176333487f6d2c11814535044682c6eb1feed3ec6f581d2fda56ba6758df93761f1babb8b2920a1c3d1ebc84270185985d60f"}
       ]
     },
+    "vouch-attack-emergency": {
+      "from": "vouch-set-by-admin",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"15270e3a9ffda3a55b448878693b14d28f2ae5a705de22ff73370c85723a4b78","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"emergency"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"e1a0395ed05917767f0c09a956fa74401bf659c2022f2a634b806f44a0de07bcaaeb833b2c7cf0c03059f2a2fbc20929cc1e7a1456e732c553ae3ffc42a4990d"}
+      ]
+    },
     "vouch-confirmed": {
       "from": "vouch-set-by-admin",
       "entries": [
@@ -275,6 +281,12 @@
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"c3017dc771ad6cd6f51fe2b1cff3b625e224bde8c97434cc4dfe589618630b43","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"admin"},"epoch":1,"signature":"75f98ff6cf36c19bfc3a61571d28d89b613cf78ad08d96ba35e178453a99c73072aaec7f86dc38c589fbb4acc9152520d367440ef6b0d3d48443ebc8923d6a05"}
       ]
     },
+    "vouch-confirmed-emergency": {
+      "from": "vouch-confirmed",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":5,"prev_hash":"c3017dc771ad6cd6f51fe2b1cff3b625e224bde8c97434cc4dfe589618630b43","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"emergency"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"a56fe936373728253667a2edcbb16d6c0698dea0c8472f9f19f45302d71991c65c0a9c5020f3099bd9e0393653f83509ec79644c716a5233ef7c19468b0cfe0c"}
+      ]
+    },
     "vouch-bo-adds-cam": {
       "from": "vouch-admin",
       "entries": [
@@ -285,6 +297,12 @@
       "from": "vouch-bo-adds-cam",
       "entries": [
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"7a89a92daa3bfb7a531277c56fa1b1c72bb87a66496d65836210e866936e1a9c","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-cam","role":"admin"},"epoch":1,"signature":"457243fdaba4e840919b65ba7cbf40bbd428602cb213997891089926cfc539fcb3176922e42c4c4d83f91bb9e30383a8e4a2fd71a3469b4bbf6e212d0fc5a00f"}
+      ]
+    },
+    "vouch-same-keys": {
+      "from": "vouch-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"8a8ebc284d2c0ff47d233a721aa952c8883c75ccc4cab0ea12014c4b285bb38a","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"1740b1ccbbba5daa25a2c19415da74a8bba584da6211b96f1dec6a0472d851a99226e0431f9c36d371f64cd9fd75a5732e0b4fb62f798b74ba14d4b1692fd603"}
       ]
     },
     "rejoin": {

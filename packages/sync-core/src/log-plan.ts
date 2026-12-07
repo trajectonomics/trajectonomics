@@ -78,7 +78,7 @@ function planSetRole(state: LogState, entry: LogEntry, role: Role): Outcome {
 	const granted = bodyRole(entry.body)
 	if (!isAdministrator(role) || target.role === "owner") return "forbidden"
 	if ((ownerOnly(target.role) || ownerOnly(granted)) && role !== "owner") return "forbidden"
-	if (granted === "admin" && !vouchedByOwner(state, target)) return "forbidden"
+	if (ownerOnly(granted) && !vouchedByOwner(state, target)) return "forbidden"
 	const startsEpoch = takesRightAway(target.role, granted)
 	const moved: Member = { ...target, role: granted }
 	return {

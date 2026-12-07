@@ -16,6 +16,11 @@ export async function vouchLogCases(): Promise<VectorCase[]> {
 			"The same attack with a set-role to admin in place of the transfer: forbidden at 4.",
 		),
 		replayCase(
+			"invalid: a key change by an admin, then the owner moves that member to emergency",
+			"vouch-attack-emergency",
+			"Only the owner can remove an emergency contact, so the move to emergency at 4, which starts epoch 2, needs keys the owner vouched for: forbidden.",
+		),
+		replayCase(
 			"invalid: an admin adds a member, and the owner promotes them unconfirmed",
 			"vouch-bo-adds-cam-promoted",
 			"bo added cam at entry 2, so the owner did not vouch for cam. The promotion at 3 is forbidden.",
@@ -29,6 +34,11 @@ export async function vouchLogCases(): Promise<VectorCase[]> {
 			"valid: the owner's confirming key change, then the same promotion",
 			"vouch-confirmed-promote",
 			"After the confirming key-change at entry 4, the set-role to admin at 5 is accepted.",
+		),
+		replayCase(
+			"valid: the owner's confirming key change, then the same move to emergency",
+			"vouch-confirmed-emergency",
+			"After the confirming key-change at entry 4, the set-role to emergency at 5, which starts epoch 2, is accepted.",
 		),
 		[
 			"a member who left and is added again is no leaver",

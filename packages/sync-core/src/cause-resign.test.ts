@@ -45,3 +45,23 @@ describe("a re-sign's new head is no older than its entry", () => {
 		expect(checkCause({ ...restore, previousHeadN: 0, newHeadN: 0 }, keys)).toBe(true)
 	})
 })
+
+describe("a key-change that keeps the same signing key opens no re-sign exemption", () => {
+	const sameKeys = buildLog([
+		genesis("ana"),
+		add("ana", "bo", "admin", "all", 1),
+		add("ana", "cam", "writer", "all", 1),
+		keyChange("bo", "cam", "cam", 1),
+	])
+
+	test("cam cannot skip the hold after an admin's no-op key-change", () => {
+		const claim = {
+			cause: 3,
+			pusher: "acc-cam",
+			previousAuthor: "acc-cam",
+			previousHeadN: 2,
+			newHeadN: 3,
+		}
+		expect(checkCause(claim, sameKeys)).toBe(false)
+	})
+})

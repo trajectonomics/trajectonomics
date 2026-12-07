@@ -1,6 +1,6 @@
 import { concernedBy } from "./cause-concern"
 import { stateOf } from "./cause-state"
-import { bodyText } from "./log-body"
+import { bodyKeys, bodyText } from "./log-body"
 import type { LogEntry } from "./log-entry"
 import { canWrite, isAdministrator } from "./log-rules"
 import { type LogState, memberOf } from "./log-state"
@@ -38,7 +38,7 @@ export function checkCause(claim: CauseClaim, entries: readonly LogEntry[]): boo
 	if (!bracketsEntry(claim, index, head.n)) return false
 	const entry = entries[index]
 	if (entry === undefined) return false
-	if (entry.kind === "key-change") return ownKeyChange(entry, claim, head)
+	if (entry.kind === "key-change") return ownKeyChange(entries, index, claim, head)
 	return (
 		administers(head, claim.pusher) &&
 		entry.author === claim.pusher &&
@@ -57,9 +57,22 @@ function bracketsEntry(claim: CauseClaim, index: number, headN: number): boolean
 	)
 }
 
-function ownKeyChange(entry: LogEntry, claim: CauseClaim, head: LogState): boolean {
+/** A key-change that really replaced the member's signing key, re-signed by that member. */
+function ownKeyChange(
+	entries: readonly LogEntry[],
+	index: number,
+	claim: CauseClaim,
+	head: LogState,
+): boolean {
+	const entry = entries[index] as LogEntry
 	const member = bodyText(entry.body, "account_id")
-	return claim.pusher === member && claim.previousAuthor === member && writes(head, member)
+	const prior = stateOf(entries.slice(0, index))
+	const before = prior === undefined ? undefined : memberOf(prior, member)
+	if (before === undefined) return false
+	const replaced = before.public_keys.ed25519 !== bodyKeys(entry.body).ed25519
+	return (
+		replaced && claim.pusher === member && claim.previousAuthor === member && writes(head, member)
+	)
 }
 
 function administers(state: LogState, accountId: string): boolean {

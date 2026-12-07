@@ -28,6 +28,10 @@ export const VOUCH_DEFS: LogDefs = {
 		from: "vouch-set-by-admin",
 		entries: tailOf(SET_BY_ADMIN, [setRole("ana", "cam", "admin", 1)]),
 	},
+	"vouch-attack-emergency": {
+		from: "vouch-set-by-admin",
+		entries: tailOf(SET_BY_ADMIN, [setRole("ana", "cam", "emergency", 2)]),
+	},
 	"vouch-confirmed": {
 		from: "vouch-set-by-admin",
 		entries: tailOf(SET_BY_ADMIN, [keyChange("ana", "cam", "cam-bo", 1)]),
@@ -40,6 +44,10 @@ export const VOUCH_DEFS: LogDefs = {
 		from: "vouch-confirmed",
 		entries: tailOf(CONFIRMED, [setRole("ana", "cam", "admin", 1)]),
 	},
+	"vouch-confirmed-emergency": {
+		from: "vouch-confirmed",
+		entries: tailOf(CONFIRMED, [setRole("ana", "cam", "emergency", 2)]),
+	},
 	"vouch-bo-adds-cam": {
 		from: "vouch-admin",
 		entries: tailOf(ADMIN, [add("bo", "cam", "writer", "all", 1)]),
@@ -47,6 +55,10 @@ export const VOUCH_DEFS: LogDefs = {
 	"vouch-bo-adds-cam-promoted": {
 		from: "vouch-bo-adds-cam",
 		entries: tailOf(BO_ADDS_CAM, [setRole("ana", "cam", "admin", 1)]),
+	},
+	"vouch-same-keys": {
+		from: "vouch-cam",
+		entries: tailOf(CAM, [keyChange("bo", "cam", "cam", 1)]),
 	},
 	rejoin: {
 		from: "ana-bo",

@@ -30,6 +30,17 @@ describe("the owner's promotion and transfer need keys the owner vouched for", (
 		})
 	})
 
+	test("the same attack with a move to emergency is refused, since only the owner can remove that role", () => {
+		expect(replay([...base, setByAdmin, setRole("ana", "cam", "emergency", 2)])).toEqual({
+			ok: false,
+			at: 4,
+			problem: "forbidden",
+		})
+		expect(replay([...base, setByAdmin, confirm, setRole("ana", "cam", "emergency", 2)]).ok).toBe(
+			true,
+		)
+	})
+
 	test("the same attack with a promotion to admin in place of the transfer is refused", () => {
 		expect(replay([...base, setByAdmin, setRole("ana", "cam", "admin", 1)])).toEqual({
 			ok: false,
