@@ -2,15 +2,15 @@
 
 Paths are relative to `apps/openjot/`. `RS` = `src/lib/components/RecordSheet.svelte`, `NP` = `Numpad.svelte`, `WP` = `WalletPicker.svelte`, `P` = `src/routes/+page.svelte`, `MA` = `src-tauri/gen/android/app/src/main/java/app/moojot/android/MainActivity.kt`, `MS` = `.../MooJotScanner.kt`.
 
-Counting: start = Home, unlocked, current month. A new record starts on the default wallet (`defaultRecordAccountId`, `src/lib/defaultWallet.ts:7-11`: `cash` if enabled, else first enabled non-invest account) with category empty and date today. Numpad digits count as typing. Save is `RS:1653-1660`, which is outside the numpad, so it is one tap in every add.
+Counting: start = Home, unlocked, current month. A new spending or income record starts on the wallet last saved for one (`defaultRecordSlot`, `src/lib/defaultWallet.ts:17-25`, read by `lastRecordSlot` in `src/lib/rememberedSlots.ts`). With none remembered, or when that wallet is off, it starts on `cash` if enabled, else the first enabled non-invest account (`defaultRecordAccountId`, `defaultWallet.ts:9-14`). Category is empty and date is today. Numpad digits count as typing. Save is `RS:1653-1660`, which is outside the numpad, so it is one tap in every add.
 
 ## Adding and editing records
 
 | # | Function | Entry point | Steps (tap by tap) | Taps min/typ | Fields typed | Gestures | App switches | Source (file:line) |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Add expense, default wallet, no category | Home split FAB "Add record" | FAB → type digits (pad is already open) → Save | 2 / 2 | 1 (amount) | 0 | 0 | `P:3987-4003` (FAB onclick 3993); `RS:112` (pad opens for new records); `RS:1653-1660`; `submit` `RS:755-821` (category not required) |
+| 1 | Add expense, last wallet used, no category | Home split FAB "Add record" | FAB → type digits (pad is already open) → Save | 2 / 2 | 1 (amount) | 0 | 0 | `P:4030-4039` (FAB onclick); `P:659-663` (`sheetStart`: last wallet used); `defaultWallet.ts:17-25`, `rememberedSlots.ts:72-88` (`usableSlot`); `P:2840` (saved as the last wallet); `RS:112` (pad opens for new records); `RS:1672-1679` (Save) |
 | 2 | Add expense with a category | FAB → digits → category toggle → category cell → Save | FAB → digits → "Select category" bar → grid cell (the grid closes on pick) → Save | 4 / 4 | 1 | 0 | 0 | `RS:964-993` (toggle 968-971 also hides pad), `RS:995-1015` (cell 1000-1003) |
-| 3 | Add expense, another wallet | FAB → digits → wallet bar → wallet cell → [pocket chip] → Save | Wallet bar opens grid (hides pad) → tap wallet (grid closes if no pockets) → [pocket chip] → Save | 4 / 5 | 1 | 0 | 0 | `RS:1127-1141`; `WP:88-94` (toggle), `WP:66-70` (choose; stays open only if wallet has pockets), `WP:72-75` (pocket), `WP:157-172`; `RS:1136` (`onOpen` hides pad) |
+| 3 | Add expense, a wallet other than the last one used | FAB → digits → wallet bar → wallet cell → [pocket chip] → Save | Wallet bar opens grid (hides pad) → tap wallet (grid closes if no pockets) → [pocket chip] → Save | 4 / 5 | 1 | 0 | 0 | `RS:1127-1141`; `WP:88-94` (toggle), `WP:66-70` (choose; stays open only if wallet has pockets), `WP:72-75` (pocket), `WP:157-172`; `RS:1136` (`onOpen` hides pad) |
 | 4 | Add expense with "Other" (no wallet) | as row 3 | Wallet bar → "Other" cell (`includeNone`) → Save | 4 / 4 | 1 | 0 | 0 | `WP:173-189`, `WP:77-80` |
 | 5 | Add expense on another date | FAB → date row → native date dialog → digits → Save | Tap date row (invisible `type=date` overlay opens the platform picker) → pick date → digits → Save | 5 / 6 (dialog taps unverified) | 1 | 0 | 0 | `RS:871-882` (input 876-881), `RS:90` (default today) |
 | 6 | Add expense with payee and note | FAB → digits → payee → note → Save | Tap payee field (focus hides pad) → type → tap note → type → Save | 4 / 4 | 3 (amount, payee, note) | 0 | 0 | `RS:1526-1546` (payee 1528-1534, note 1538-1544; `onfocus` hides pad at 1531, 1541) |
@@ -63,7 +63,7 @@ Counting: start = Home, unlocked, current month. A new record starts on the defa
 
 ## Friction
 
-- **Row 1-3, every new expense starts from scratch.** Category is always empty (`RS:91`), and the wallet resets to `cash` (`defaultWallet.ts:7-11`, `P:4514`). A user who always pays from KBank taps the wallet bar, then the cell, on every expense: +2 taps, and +1 for each pocket. Costs about 2-3 taps per record across 10-20 records a day.
+- **Row 1-3, the wallet is the last one used.** A new spending or income record starts on the wallet last saved for one (`defaultWallet.ts:17-25`, `P:659-663`), so a person who keeps paying from one wallet no longer taps the wallet bar on each record (row 1). Another wallet still costs +2 taps, and +1 for each pocket (row 3). Category still resets on every new record (`RS:91`), so an expense with a category costs 2 taps on the category every time.
 - **Row 2, category costs 2 taps every time.** The grid opens only after the bar is tapped, and it also hides the pad (`RS:970`), so an amount typed earlier stays but the pad must be reopened for corrections.
 - **Row 3 and 14, wallet pickers hide the numpad.** `onOpen` hides the pad (`RS:1054`, `RS:1088`, `RS:1136`), so typing, then choosing a wallet, then fixing a digit costs an extra tap on the amount card (`RS:884-919`).
 - **Row 14, a transfer costs 5-7 taps and both wallets reset every time.** "To" starts as "outside" (`RS:1066-1068` via `WP:186`), so a bank-to-wallet move needs both bars.
@@ -81,20 +81,19 @@ Counting: start = Home, unlocked, current month. A new record starts on the defa
 
 ## Ideas to cut taps
 
-1. **Remember the last wallet per category or payee** (rows 1-4, 14). `payee_rules` already exist (`categorizer.rs:510`). Default the wallet from the last record with the same payee and category, and keep the last wallet in local storage like the default in `defaultWallet.ts`. Saves 2 taps per non-cash record, about 2 per expense for most people (rows 1, 3).
-2. **Pre-select the category from the payee as you type** (row 2, 6). `classify_local` (`categorizer.rs:444`) already gives a guess on save. Show it on the category bar. Saves 2 taps when the rule matches.
-3. **"Save and add another" that keeps the sheet, the date and the wallet** (rows 1, 12). For an end-of-day batch of 5 expenses, this saves the 5 FAB taps and the wallet and date re-picks (about 5 taps, more with a wallet change each time).
-4. **Accept a pasted or copied amount on open** (row 10). The pad is open for new records (`RS:112`), so read `clampPastedAmount` on focus and show "Paste 350.00" as a chip. Saves 1 tap and the bank-app return needs no extra Paste tap.
-5. **Remember the transfer pair** (row 14). A "same as last transfer" chip (cash to KBank) saves 4 taps for a monthly move.
-6. **Remember the investment pay-from wallet and the last holding** (rows 15-16). Default pay-from to the wallet of the last buy. Saves 2 taps for regular investors.
-7. **A "Yesterday" chip next to the date** (row 5). Saves the native dialog (about 3 taps) for late entries.
-8. **Keep the pad open when a wallet or category is chosen** (rows 2-3, 14). Do not hide it on `onOpen` for bars that do not need the pad, or re-show it on close. Saves 1 tap per correction.
-9. **Make a guess a single tap** (row 38). Accept on the dashed guess itself, with "Not this" as a swipe. Saves 1 tap per guessed row: 30 guesses a month is 30 taps.
-10. **Bulk "mark reviewed" and bulk category** (rows 35-37). Multi-select unreviewed slips on Home, then one "Confirm all" sets `is_reviewed = 1` and applies guesses. Saves about 2 taps per slip after a scan, so 20 slips saves about 40 taps. Confirm with the owner: this changes what "reviewed" means.
-11. **Clear the triangle when a guess is accepted** (row 37-38). `set_record_category` leaves `is_reviewed` alone on purpose (`db.rs:1157`). If the owner agrees a confirmed category is a review, that saves 1 tap per guessed slip.
-12. **Scan-start: default to the newest scanned month** (rows 31, 33). Skip the sheet and scan from the last scanned month, with the three options one tap away in a menu. Saves 1 tap on new months.
-13. **Import several slips from the gallery in one picker** (row 36). Use `ACTION_GET_CONTENT` with `EXTRA_ALLOW_MULTIPLE` in `MA:584-612`. Saves about 1 chevron cycle per extra slip.
-14. **Re-read offer: "Update all" on the card** (row 41). Today it is "Review" then "Update N" (2 taps). A single "Update all" with undo saves 1 tap.
-15. **Duplicate a record** (row 29). Add a "copy" on the row's sheet that keeps amount, category, wallet and payee, dated today. A daily coffee goes from 4-5 taps to 2.
-16. **Owed back: default to the last person** (row 24). `suggestPersonFor` already does this (`RS:515-539`); show it as selected and leave the switch at one tap. Saves 1 tap when the suggestion is right.
-17. **Swipe-delete with the undo as the only step** (rows 20-21). The delete button could be the Undo toast itself, saving the reveal tap when the user is sure.
+1. **Pre-select the category from the payee as you type** (row 2, 6). `classify_local` (`categorizer.rs:444`) already gives a guess on save. Show it on the category bar. Saves 2 taps when the rule matches.
+2. **"Save and add another" that keeps the sheet, the date and the wallet** (rows 1, 12). For an end-of-day batch of 5 expenses, this saves the 5 FAB taps and the wallet and date re-picks (about 5 taps, more with a wallet change each time).
+3. **Accept a pasted or copied amount on open** (row 10). The pad is open for new records (`RS:112`), so read `clampPastedAmount` on focus and show "Paste 350.00" as a chip. Saves 1 tap and the bank-app return needs no extra Paste tap.
+4. **Remember the transfer pair** (row 14). A "same as last transfer" chip (cash to KBank) saves 4 taps for a monthly move.
+5. **Remember the investment pay-from wallet and the last holding** (rows 15-16). Default pay-from to the wallet of the last buy. Saves 2 taps for regular investors.
+6. **A "Yesterday" chip next to the date** (row 5). Saves the native dialog (about 3 taps) for late entries.
+7. **Keep the pad open when a wallet or category is chosen** (rows 2-3, 14). Do not hide it on `onOpen` for bars that do not need the pad, or re-show it on close. Saves 1 tap per correction.
+8. **Make a guess a single tap** (row 38). Accept on the dashed guess itself, with "Not this" as a swipe. Saves 1 tap per guessed row: 30 guesses a month is 30 taps.
+9. **Bulk "mark reviewed" and bulk category** (rows 35-37). Multi-select unreviewed slips on Home, then one "Confirm all" sets `is_reviewed = 1` and applies guesses. Saves about 2 taps per slip after a scan, so 20 slips saves about 40 taps. Confirm with the owner: this changes what "reviewed" means.
+10. **Clear the triangle when a guess is accepted** (row 37-38). `set_record_category` leaves `is_reviewed` alone on purpose (`db.rs:1157`). If the owner agrees a confirmed category is a review, that saves 1 tap per guessed slip.
+11. **Scan-start: default to the newest scanned month** (rows 31, 33). Skip the sheet and scan from the last scanned month, with the three options one tap away in a menu. Saves 1 tap on new months.
+12. **Import several slips from the gallery in one picker** (row 36). Use `ACTION_GET_CONTENT` with `EXTRA_ALLOW_MULTIPLE` in `MA:584-612`. Saves about 1 chevron cycle per extra slip.
+13. **Re-read offer: "Update all" on the card** (row 41). Today it is "Review" then "Update N" (2 taps). A single "Update all" with undo saves 1 tap.
+14. **Duplicate a record** (row 29). Add a "copy" on the row's sheet that keeps amount, category, wallet and payee, dated today. A daily coffee goes from 4-5 taps to 2.
+15. **Owed back: default to the last person** (row 24). `suggestPersonFor` already does this (`RS:515-539`); show it as selected and leave the switch at one tap. Saves 1 tap when the suggestion is right.
+16. **Swipe-delete with the undo as the only step** (rows 20-21). The delete button could be the Undo toast itself, saving the reveal tap when the user is sure.

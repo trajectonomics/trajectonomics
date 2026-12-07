@@ -32,19 +32,19 @@ xychart-beta
     title "Taps per journey: today (bars) and with the ideas below (line)"
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
-    bar [9, 35, 43, 46, 28, 4, 36]
+    bar [7, 33, 43, 46, 28, 4, 36]
     line [7, 29, 14, 38, 18, 4, 28]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
 |---|---|---|---|
-| J1 Lunch paid by PromptPay, typed by hand | 9 · 0 · 1 | 7 | I1 remember the wallet. Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
-| J2 Five expenses from memory, end of day | 35 · 0 · 0 | ~29 | I1, I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
+| J1 Lunch paid by PromptPay, typed by hand | 7 · 0 · 1 (9 when the last wallet was not the bank) | 7 | Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
+| J2 Five expenses from memory, end of day | 33 · 0 · 0 (35 when the bank items are not together) | ~29 | I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
 | J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 28 · 6 · 3 | ~18 | I6 split equally, I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
-| J7 Salary in, move to savings, buy a fund | 36 · 1 · 4 | ~28 | I1, I15 remember the transfer pair and pay-from |
+| J7 Salary in, move to savings, buy a fund | 36 · 1 · 4 | ~28 | I15 remember the transfer pair and pay-from |
 
 The "with the ideas" numbers are estimates from the step lists in [journeys.md](journeys.md), not measurements. Unlike the area files, the journeys count each in-app numpad key as a tap, so J1's 9 includes two amount keys and is not directly comparable with [records.md](records.md) rows 1 to 3. The journeys leave the payee empty.
 
@@ -52,7 +52,7 @@ The "with the ideas" numbers are estimates from the step lists in [journeys.md](
 
 Ranked by taps lost per month for a typical person, not per action.
 
-1. **Every new record starts on Cash with no category.** `defaultWallet.ts:7-11` and `RecordSheet.svelte:91` reset both on every new record. A person who pays by PromptPay or card spends 2 taps on the wallet and 2 on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
+1. **Every new record starts with no category, and a wallet change costs 2 taps.** The wallet starts on the last one saved for a record (`defaultWallet.ts:17-25`, `+page.svelte:659-663`), so a person who keeps paying from one wallet no longer taps it each time. The category still resets on every new record (`RecordSheet.svelte:91`), so a categorised expense costs 2 taps on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
 2. **The monthly wealth update is 43 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the amount, AC, check, then close. The old balance is prefilled and new digits append to it, so typing 13800 over 12450 gives 1245013800 until AC is tapped (`ReconcileSheet.svelte:66`). There is no way to step from one wallet to the next. ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **No fast way in from outside the app.** The widget opens Home only (`MooWidget.kt:99`), although `WIDGET_ADD` and `WIDGET_SCAN` are still handled (`MainActivity.kt:150-151`, `+page.svelte:1844`). The reminder notification also lands on Home, not on a new record (`DailyReminder.kt`). ([home.md](home.md) H50 to H54)
@@ -71,7 +71,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 
 | # | Idea | Saves | Helps | Where |
 |---|---|---|---|---|
-| I1 | Start a new record on the last wallet used (or the payee's last wallet), not Cash | ~2 taps per non-cash record | J1, J2, J7 | `defaultWallet.ts`, `+page.svelte:4514` |
 | I2 | Select the prefilled value so typing replaces it: balance check, holding value, budget limit. Drop the `5000` budget default for a placeholder | 1 tap per balance; prevents appended digits | J3 | `ReconcileSheet.svelte:66`, `HoldingSheet.svelte:309-330`, `SummaryView.svelte:100` |
 | I3 | After saving a balance, go back to the wallet list, or show a "Next wallet" button | 1 tap per wallet | J3 | `WalletView.svelte:636-657` |
 | I4 | Give the widget its add and scan buttons back, and add launcher shortcuts (long-press the icon → Add, Scan) using the same intents | 1 to 2 taps per entry from the home screen | J1, J2 | `MooWidget.kt:99`; the handlers already exist |

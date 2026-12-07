@@ -4,7 +4,7 @@ Read-only, from `apps/openjot` on `main` at b1c0b44e8 (2026-12-06). Nothing was 
 
 **Counting.** A tap is one touch on a button, row, chip, field, key on the in-app numpad, Save or confirm. Characters typed on the system keyboard are one **field**, plus the tap that focuses it. A swipe, pull or long-press is a **gesture**. An **app switch** is one move from one app to another (each ⇄). Leaving OpenJot and coming back is two switches.
 
-**Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). Cash is the default wallet for a new record when Cash is enabled (`src/lib/defaultWallet.ts:8-10`, and Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
+**Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). A new spending or income record starts on the wallet last saved for one (`src/lib/defaultWallet.ts:17-25`, `src/routes/+page.svelte:659-663`), and on Cash until one is saved (`defaultWallet.ts:9-14`; Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
 
 Imported slips and statement lines are saved with no confirm step (`src/routes/+page.svelte:1994-2005`, `2319-2338`, `2988-3011`).
 
@@ -63,10 +63,10 @@ Not due: add the manual-scan taps or the pull.
 2. Add record (1). The spending tab is already selected and the numpad is already open (`RecordSheet.svelte:81-88`, `112`).
 3. Two amount keys.
 4. Category row (1) and Food (1) (`RecordSheet.svelte:966-1003`).
-5. Wallet row (1) and the bank (1). The sheet would otherwise file the lunch under Cash (`+page.svelte:4514`).
+5. Wallet row (1) and the bank (1), unless the bank was the last wallet saved on a record: the sheet then starts on it (`+page.svelte:659-663`, `defaultWallet.ts:17-25`). Without that, the sheet files the lunch under Cash.
 6. Save (1). Save stays on screen while the pad is open (`RecordSheet.svelte:1613-1659`).
 
-`Taps: 9 · Fields: 0 · Gestures: 0 · App switches: 1`
+`Taps: 7 · Fields: 0 · Gestures: 0 · App switches: 1` when the bank was the last wallet saved; `Taps: 9` when it was not.
 
 A payee is one more focus tap and one field (`RecordSheet.svelte:1530`).
 
@@ -78,9 +78,9 @@ Already set up. Three cash, two from a bank wallet (a debit card has no card acc
 
 1. Open OpenJot (1).
 2. Each cash item: Add record (1), two amount keys, category (2), Save (1). Six taps, three times.
-3. Each bank item: the same, plus the wallet row and the bank (2). Eight taps, twice.
+3. The first bank item: the same, plus the wallet row and the bank (2). Eight taps. The second starts on the bank (`+page.svelte:659-663`), so six.
 
-`Taps: 35 · Fields: 0 · Gestures: 0 · App switches: 0`
+`Taps: 33 · Fields: 0 · Gestures: 0 · App switches: 0` (35 if the two bank items were not one after another, which costs another wallet change).
 
 A one-word payee on each adds 5 focus taps and 5 fields.
 
@@ -181,7 +181,7 @@ Wallets and one holding already exist. The real transfer in the bank app and the
 
 `Taps: 36 · Fields: 1 · Gestures: 0 · App switches: 4`
 
-The 36 is income (12) + transfer (12) + invest (12). (Corrected on review from 37.)
+The 36 is income (12) + transfer (12) + invest (12). (Corrected on review from 37.) The income's wallet row is 2 taps unless the salary bank was the last wallet saved on a record, which makes it 0 (`+page.svelte:659-663`).
 
 If both bank slips scan in and the savings slip is recognised as a self-transfer, the income and transfer sheets drop out and the remaining work is the buy: 12 taps, 1 field, and the same 4 switches.
 
@@ -222,7 +222,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 ## UX notes
 
 - The first-run wallet list is empty while twenty banks sit enabled in the database. Add wallet is how KBank appears, even though the account row already exists. That is easy to read as "the app lost my banks."
-- Cash is the wallet on a new expense. A PromptPay lunch typed by hand is filed as cash unless they change it.
+- A new expense starts on Cash until a wallet has been saved for a record, then on the last one used. A PromptPay lunch typed by hand is filed as cash on the first record, and on another wallet's record after a switch, unless they change it.
 - Category can be skipped. Five end-of-day expenses can all land uncategorised, and the summary then has nothing to show.
 - Reconcile appends. Updating ฿12,450 by typing 1, 3, 8, 0, 0 produces 1245013800 until they hit AC.
 - Holding value and units are ordinary text fields prefilled with the current number. Replacing them takes a select-all the field does not do.

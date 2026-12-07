@@ -142,7 +142,8 @@
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { dayLabel } from "$lib/dayLabel";
   import { transferCountLabel } from "$lib/transferCount";
-  import { defaultRecordAccountId } from "$lib/defaultWallet";
+  import { defaultRecordSlot } from "$lib/defaultWallet";
+  import { lastRecordSlot, rememberLastRecordSlot } from "$lib/rememberedSlots";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { filterHomeGroups, homeDisplaySpendingSatang } from "$lib/homeFilter";
@@ -182,6 +183,7 @@
     SlipScanReport,
     SummaryPayload,
     Tag,
+    WalletSlot,
     WalletsPayload,
   } from "$lib/types";
 
@@ -653,6 +655,12 @@
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
   let recordPreset = $state<RecordSheetPreset | null>(null);
+  // Where the sheet starts: a preset's own slot, else the last wallet used (or Cash).
+  const sheetStart = $derived<WalletSlot>(
+    recordPreset?.accountId === undefined
+      ? defaultRecordSlot(accounts, lastRecordSlot(), pockets)
+      : { accountId: recordPreset.accountId, pocketId: recordPreset.pocketId },
+  );
   // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
   let recordStartOwed = $state<boolean>(false);
   // ... or with "I need to pay this back" on (ADR 0015).
@@ -2828,6 +2836,9 @@
         console.error("reload accounts after a buy", error);
       }
     }
+    if (!input.id && (input.kind === "spending" || input.kind === "income") && input.accountId) {
+      rememberLastRecordSlot({ accountId: input.accountId, pocketId: input.pocketId ?? null });
+    }
     if (!input.id) noteJotted();
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
     showRecordSheet = false;
@@ -2932,10 +2943,7 @@
 
   /** A new spending record whose owed-back section is already on. */
   function openNewOwedExpense() {
-    openRecordSheet(
-      { kind: "spending", accountId: defaultRecordAccountId(accounts), pocketId: null },
-      true,
-    );
+    openRecordSheet({ kind: "spending", pocketId: null }, true);
   }
 
   /** Picking an income on the Debts screen: its sheet starts with "I need to pay this back" on. */
@@ -4541,8 +4549,8 @@
       {tags}
       editing={editingRecord}
       initialKind={recordPreset?.kind ?? null}
-      initialAccountId={recordPreset === null ? defaultRecordAccountId(accounts) : recordPreset.accountId}
-      initialPocketId={recordPreset?.pocketId ?? null}
+      initialAccountId={sheetStart.accountId}
+      initialPocketId={sheetStart.pocketId}
       initialHoldingId={recordPreset?.holdingId ?? null}
       startOwed={recordStartOwed}
       startOwe={recordStartOwe}
