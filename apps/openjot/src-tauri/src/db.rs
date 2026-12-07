@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::banks::ALL_BANKS;
+use crate::cards::ALL_CARD_ISSUERS;
 use crate::invest_apps::ALL_INVEST_APPS;
 
 pub struct DbState(pub Mutex<Connection>);
@@ -471,9 +472,44 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     add_out_of_budget_schema(&conn)?;
     crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
+    add_card_schema(&conn)?;
 
     seed_defaults(&conn)?;
     Ok(conn)
+}
+
+/// ADR 0020: credit-card wallets. `records.adjusts_since` marks a balance check's adjustment
+/// with the window it explains, `balance_anchors.kept` marks an anchor the engine wrote to keep
+/// a balance (section 5), and `record_claims` says which statement line or slip an existing
+/// record stands for (section 6). Existing databases get the columns in place.
+fn add_card_schema(conn: &Connection) -> Result<(), String> {
+    add_columns(
+        conn,
+        "records",
+        &[(
+            "adjusts_since",
+            "ALTER TABLE records ADD COLUMN adjusts_since TEXT",
+        )],
+    )?;
+    add_columns(
+        conn,
+        "balance_anchors",
+        &[(
+            "kept",
+            "ALTER TABLE balance_anchors ADD COLUMN kept INTEGER NOT NULL DEFAULT 0",
+        )],
+    )?;
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS record_claims (
+            claim_key TEXT NOT NULL,
+            record_id TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+            amount_satang INTEGER NOT NULL,
+            PRIMARY KEY (claim_key, record_id)
+        );
+        "#,
+    )
+    .map_err(|e| format!("create record_claims: {e}"))
 }
 
 /// Wallets are balances checked forward from an anchor. Older databases have
@@ -791,6 +827,17 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
             params![app.id, app.name_en, app.name_th, app.color],
         )
         .map_err(|e| format!("seed investment app {}: {e}", app.id))?;
+    }
+
+    // The credit-card wallets (ADR 0020 section 2) are disabled until a statement enables one or
+    // the person adds one. A card has no bank code, so it has no slip album and no BOT code.
+    for card in ALL_CARD_ISSUERS {
+        conn.execute(
+            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+             VALUES (?1, ?2, ?3, 'card', NULL, ?4, 0, 0)",
+            params![card.id, card.name_en, card.name_th, card.color],
+        )
+        .map_err(|e| format!("seed card wallet {}: {e}", card.id))?;
     }
 
     // 15 default Spending categories + 6 default Income categories
@@ -1974,6 +2021,25 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn card_wallets_are_seeded_disabled_with_kind_card() {
+        let (conn, path) = temp_db();
+        for card in ALL_CARD_ISSUERS {
+            let (kind, bank_code, enabled, name_en): (String, Option<String>, i64, String) = conn
+                .query_row(
+                    "SELECT kind, bank_code, enabled, name_en FROM accounts WHERE id = ?1",
+                    params![card.id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .expect("card wallet is seeded");
+            assert_eq!(kind, "card", "{}", card.id);
+            assert_eq!(bank_code, None, "{}", card.id);
+            assert_eq!(enabled, 0, "{}", card.id);
+            assert_eq!(name_en, card.name_en, "{}", card.id);
+        }
+        cleanup(&path);
+    }
 
     fn temp_db() -> (Connection, std::path::PathBuf) {
         let path = std::env::temp_dir().join(format!("moojot-db-{}.sqlite3", Uuid::new_v4()));
