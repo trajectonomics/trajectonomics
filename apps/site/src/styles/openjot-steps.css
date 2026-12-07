@@ -1,4 +1,4 @@
-/* The three install steps, as cards on the page surface. */
+/* The three install steps, as cards on the hero's ground. */
 .openjot-steps {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);

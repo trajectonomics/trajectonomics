@@ -2260,6 +2260,8 @@ mod tests {
             local_date: today(),
             resolution: None,
             paybacks,
+            expected_satang: None,
+            counterpart_already_checked: false,
         };
         let err = reconcile_balance(
             &conn,
@@ -2550,6 +2552,8 @@ mod tests {
                 actual_satang: 170_000,
                 local_date: today(),
                 resolution: None,
+                expected_satang: None,
+                counterpart_already_checked: false,
                 paybacks: vec![
                     ReconcilePayback {
                         debt_id: ann_debt.debts[0].id.clone(),
@@ -2605,6 +2609,8 @@ mod tests {
                 account_id: "kbank".to_string(),
                 pocket_id: None,
                 actual_satang: 180_000,
+                expected_satang: None,
+                counterpart_already_checked: false,
                 local_date: today(),
                 resolution: Some(crate::wallet::BalanceResolution {
                     kind: "income".to_string(),
@@ -3602,6 +3608,8 @@ mod tests {
                 account_id: "kbank".to_string(),
                 pocket_id: None,
                 actual_satang: 20_000,
+                expected_satang: None,
+                counterpart_already_checked: false,
                 local_date: today(),
                 resolution: Some(crate::wallet::BalanceResolution {
                     kind: "spending".to_string(),
@@ -3712,6 +3720,8 @@ mod tests {
             actual_satang: actual,
             local_date: today(),
             resolution: None,
+            expected_satang: None,
+            counterpart_already_checked: false,
             paybacks: vec![ReconcilePayback {
                 debt_id: debt.to_string(),
                 amount_satang: amount,

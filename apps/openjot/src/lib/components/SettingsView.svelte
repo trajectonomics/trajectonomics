@@ -305,7 +305,7 @@
   // The Info tab's bank list is about banks and e-wallets (shared album, owner names), not
   // the investment apps, which are Wallets of their own (ADR 0014).
   const bankAccounts = $derived(
-    accounts.filter((a) => a.kind !== "cash" && a.kind !== "invest"),
+    accounts.filter((a) => a.kind !== "cash" && a.kind !== "invest" && a.kind !== "card"),
   );
   const enabledBankCount = $derived(bankAccounts.filter((b) => b.enabled).length);
   const sortedCategories = $derived([

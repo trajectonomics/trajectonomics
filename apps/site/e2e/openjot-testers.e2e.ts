@@ -13,7 +13,7 @@ const ENGLISH_OPENJOT = OPENJOT_PAGES[0]
 if (ENGLISH_OPENJOT === undefined) throw new Error("the Site has no English OpenJot page")
 const DICTIONARY = openJotDictionaryFor("en")
 
-/** The thanks state's two controls, stacked or side by side, and whether the page scrolls sideways. */
+/** The thanks state's two controls, their tops and bottoms, and whether the page scrolls sideways. */
 async function thanksLayout(page: Page) {
 	return page.evaluate(() => {
 		const links = [...document.querySelectorAll("#tester-thanks .openjot-tester-actions a")]
@@ -46,8 +46,9 @@ test("the sign-up is a plain POST to the Worker with a required email", async ({
 test("the two links stay hidden until the thanks state is the target", async ({ page }) => {
 	await openPage(page, ENGLISH_OPENJOT)
 	const thanks = page.locator("#tester-thanks")
-	const group = thanks.getByRole("link", { name: DICTIONARY.testerGroupLink, exact: true })
-	const optIn = thanks.getByRole("link", { name: DICTIONARY.testerOptInLink, exact: true })
+	const hint = DICTIONARY.testerNewTabHint
+	const group = thanks.getByRole("link", { name: DICTIONARY.testerGroupLink + hint, exact: true })
+	const optIn = thanks.getByRole("link", { name: DICTIONARY.testerOptInLink + hint, exact: true })
 	await expect(group).toBeHidden()
 	await expect(optIn).toBeHidden()
 	await page.goto("/openjot/#tester-thanks")
@@ -55,30 +56,28 @@ test("the two links stay hidden until the thanks state is the target", async ({ 
 	await expect(group).toHaveAttribute("href", OPENJOT_TESTER_GROUP_URL)
 	await expect(optIn).toBeVisible()
 	await expect(optIn).toHaveAttribute("href", OPENJOT_TESTER_OPT_IN_URL)
+	for (const link of [group, optIn]) {
+		await expect(link).toHaveAttribute("target", "_blank")
+		await expect(link).toHaveAttribute("rel", "noopener")
+	}
 	await expect(thanks.locator(".openjot-tester-same-account")).toHaveText(
 		DICTIONARY.testerSameAccount,
 	)
 })
 
-test("the thanks state stacks at 360 px and sits side by side at 1280 px", async ({ page }) => {
+test("the thanks links stack under each other at 360 px and 1280 px, with no sideways scroll", async ({
+	page,
+}) => {
 	await openPage(page, ENGLISH_OPENJOT)
-	for (const [width, beside] of [
-		[360, false],
-		[1280, true],
-	] as const) {
+	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
 		await page.goto("/openjot/#tester-thanks")
 		const { boxes, scrollWidth, clientWidth } = await thanksLayout(page)
 		expect(boxes).toHaveLength(2)
-		if (beside) {
-			expect(boxes[1]?.left, "the Play opt-in sits beside the group").toBeGreaterThanOrEqual(
-				(boxes[0]?.right ?? 0) - 1,
-			)
-		} else {
-			expect(boxes[1]?.top, "the Play opt-in sits under the group").toBeGreaterThanOrEqual(
-				(boxes[0]?.bottom ?? 0) - 1,
-			)
-		}
+		expect(
+			boxes[1]?.top,
+			`the Play opt-in sits under the group at ${width} px`,
+		).toBeGreaterThanOrEqual((boxes[0]?.bottom ?? 0) - 1)
 		expect(scrollWidth, "no horizontal overflow").toBeLessThanOrEqual(clientWidth + 1)
 	}
 })

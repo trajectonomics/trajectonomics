@@ -966,6 +966,10 @@ fn clean_new_holding(
     name: &str,
 ) -> Result<CleanHolding, String> {
     let kind = account_kind(conn, account_id)?;
+    // A card holds no investments (ADR 0020 section 1).
+    if kind.as_deref().is_some_and(crate::cards::is_card_kind) {
+        return Err("card_no_holdings".to_string());
+    }
     if !kind.is_some_and(|kind| matches!(kind.as_str(), "bank" | "wallet" | "invest")) {
         return Err("unknown_account".to_string());
     }

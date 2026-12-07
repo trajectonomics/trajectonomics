@@ -10,11 +10,12 @@
   import ReconcileSheet from "./ReconcileSheet.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
-  import { formatBaht } from "$lib/format";
+  import { formatBaht, formatCardBaht } from "$lib/format";
   import { INVEST_APPS } from "$lib/investApps";
   import { pocketLook } from "$lib/pocketLook";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
+  import { heroSplit } from "$lib/walletTotals";
   import {
     WALLET_SORT_MODES,
     loadWalletOrder,
@@ -30,6 +31,7 @@
     Category,
     HoldingItem,
     RecordSheetPreset,
+    WalletItem,
     WalletsPayload,
   } from "$lib/types";
 
@@ -106,7 +108,11 @@
         account.nameTh.toLowerCase().includes(needle)
     );
   });
-  const availableBanks = $derived(matches.filter((account) => account.kind !== "invest"));
+  // Cards keep out of the bank grid and sit in their own group under it (ADR 0020 section 1).
+  const availableBanks = $derived(
+    matches.filter((account) => account.kind !== "invest" && account.kind !== "card")
+  );
+  const availableCards = $derived(matches.filter((account) => account.kind === "card"));
   const availableInvest = $derived(
     matches
       .filter((account) => account.kind === "invest")
@@ -117,20 +123,8 @@
       )
   );
 
-  // The header's split of Total assets into cash and investments, in proportions with a
-  // 3% floor so a tiny part still shows.
-  const heroSplit = $derived.by(() => {
-    const current = payload;
-    if (!current || current.investedSatang <= 0) return null;
-    const cash = current.totalAssetsSatang - current.investedSatang;
-    if (cash < 0) return null;
-    const total = cash + current.investedSatang;
-    if (total <= 0) return null;
-    let cashWidth = (cash / total) * 100;
-    if (cash > 0 && cashWidth < 3) cashWidth = 3;
-    if (cashWidth > 97) cashWidth = 97;
-    return { cash, invested: current.investedSatang, cashWidth, investedWidth: 100 - cashWidth };
-  });
+  // The header's split of Total assets into cash and investments (walletTotals.ts).
+  const split = $derived(heroSplit(payload));
 
   const holdingAccount = $derived.by(() => {
     const open = holdingSheet;
@@ -230,8 +224,9 @@
 
   // The sheets stack explicitly: `reconcile` opens over the wallet sheet (`detailId`), so
   // closing the update page, by its own control or Android's Back, reveals the same wallet
-  // sheet again. Opening the update page from the add-wallet flow leaves `detailId` null and
-  // closes back to the list, as before.
+  // sheet again. A saved balance closes both, so the person lands on the wallet list (#1338).
+  // Opening the update page from the add-wallet flow leaves `detailId` null, so it lands on
+  // the list either way.
   function openReconcile(accountId: string, pocketId: string | null) {
     reconcile = { accountId, pocketId, computed: slotComputed(accountId, pocketId) };
   }
@@ -328,6 +323,22 @@
   }
 
   /**
+   * Pay the bill: a transfer into the card, from the bank the card's bills were last paid from
+   * (reconcile_guess's counterpart), else the default wallet, starting on the amount owed.
+   */
+  async function payBill(card: WalletItem) {
+    const guess = await api.reconcileGuess(card.account.id, null).catch(() => null);
+    const owed = card.balanceSatang === null ? 0 : -card.balanceSatang;
+    const from = guess?.counterpartAccountId ?? undefined;
+    handleRecord({
+      kind: "transfer",
+      accountId: from,
+      pocketId: from === undefined ? null : (guess?.counterpartPocketId ?? null),
+      payBill: { cardId: card.account.id, amountSatang: owed > 0 ? owed : null },
+    });
+  }
+
+  /**
    * Record a buy: Pay from the holding's own Wallet when its cash is the Wallet itself (a bank
    * or an e-wallet) or an investment app whose cash is in use; otherwise Outside.
    */
@@ -405,30 +416,35 @@
             …
           {/if}
         </div>
-        {#if heroSplit}
+        {#if split}
           <div
             class="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/20"
             role="img"
-            aria-label="{t(lang, 'heroCash')} {formatBaht(heroSplit.cash, true)}, {t(lang, 'heroInvested')} {formatBaht(heroSplit.invested, true)}"
+            aria-label="{t(lang, 'heroCash')} {formatBaht(split.cash, true)}, {t(lang, 'heroInvested')} {formatBaht(split.invested, true)}"
           >
             <span
               class="h-full bg-white"
-              style="width: {heroSplit.cashWidth}%; opacity: 0.95;"
+              style="width: {split.cashWidth}%; opacity: 0.95;"
             ></span>
             <span
               class="h-full bg-white"
-              style="width: {heroSplit.investedWidth}%; opacity: 0.45;"
+              style="width: {split.investedWidth}%; opacity: 0.45;"
             ></span>
           </div>
           <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             <span class="flex items-center gap-1 text-[11px] font-semibold text-white/90">
               <span class="size-1.5 shrink-0 rounded-full bg-white" style="opacity: 0.95;"></span>
-              {t(lang, "heroCash")} {formatBaht(heroSplit.cash, true)}
+              {t(lang, "heroCash")} {formatBaht(split.cash, true)}
             </span>
             <span class="flex items-center gap-1 text-[11px] font-semibold text-white/90">
               <span class="size-1.5 shrink-0 rounded-full bg-white" style="opacity: 0.45;"></span>
-              {t(lang, "heroInvested")} {formatBaht(heroSplit.invested, true)}
+              {t(lang, "heroInvested")} {formatBaht(split.invested, true)}
             </span>
+          </div>
+        {/if}
+        {#if payload && payload.owedSatang !== 0}
+          <div data-owed-on-cards class="mt-1 text-[11px] font-semibold text-white/90">
+            {t(lang, "owedOnCards")} {formatCardBaht(-payload.owedSatang)}
           </div>
         {/if}
         {#if unsetCount > 0}
@@ -523,12 +539,17 @@
               <span class="shrink-0 text-right">
                 {#if wallet.balanceSatang === null}
                   <span class="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)]">
-                    {t(lang, "setBalance")}
+                    {t(lang, wallet.account.kind === "card" ? "setAmountOwed" : "setBalance")}
                   </span>
                 {:else}
-                  <span class="text-sm font-extrabold text-[var(--text-primary)]">
-                    {formatBaht(wallet.balanceSatang, true)}
+                  <span class="block text-sm font-extrabold text-[var(--text-primary)]">
+                    {wallet.account.kind === "card" ? formatCardBaht(wallet.balanceSatang) : formatBaht(wallet.balanceSatang, true)}
                   </span>
+                  {#if wallet.account.kind === "card" && wallet.balanceSatang !== 0}
+                    <span class="block text-[11px] font-semibold text-[var(--text-muted)]">
+                      {t(lang, wallet.balanceSatang < 0 ? "owed" : "inCredit")}
+                    </span>
+                  {/if}
                 {/if}
               </span>
             </span>
@@ -635,7 +656,7 @@
         data-wallet-fab-action="transfer"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "transfer", accountId: "cash", pocketId: null });
+          onAddRecord({ kind: "transfer", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -649,7 +670,7 @@
         data-wallet-fab-action="record"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "spending", accountId: "cash", pocketId: null });
+          onAddRecord({ kind: "spending", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -743,6 +764,26 @@
             {/each}
           </div>
         {/if}
+        {#if availableCards.length > 0}
+          <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
+            {t(lang, "creditCards")}
+          </div>
+          <div data-add-wallet-section="cards" class="grid grid-cols-4 gap-2">
+            {#each availableCards as account (account.id)}
+              <button
+                type="button"
+                data-available-wallet={account.id}
+                onclick={() => void chooseAvailable(account)}
+                class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
+              >
+                <WalletBadge {account} size="sm" />
+                <span class="line-clamp-3 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                  {account.nameEn}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
         {#if availableInvest.length > 0}
           <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
             {t(lang, "investments")}
@@ -763,7 +804,7 @@
             {/each}
           </div>
         {/if}
-        {#if availableBanks.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
+        {#if availableBanks.length === 0 && availableCards.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
           <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "noAppMatches")}</p>
         {/if}
       {:else}
@@ -824,6 +865,7 @@
     }}
     onChanged={load}
     onUpdateBalance={(pocketId) => openReconcile(detailWallet.account.id, pocketId)}
+    onPayBill={() => void payBill(detailWallet)}
     onAddRecord={handleRecord}
     onAddHolding={() => (holdingSheet = { accountId: detailWallet.account.id, holdingId: null })}
     onEditHolding={(holding) =>
@@ -857,7 +899,12 @@
     accountId={reconcile.accountId}
     pocketId={reconcile.pocketId}
     onClose={() => (reconcile = null)}
-    onSaved={(next) => (payload = next)}
+    onSaved={(next) => {
+      payload = next;
+      reconcile = null;
+      detailId = null;
+    }}
     onChanged={load}
+    onStale={load}
   />
 {/if}

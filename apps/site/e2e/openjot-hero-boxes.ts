@@ -1,11 +1,12 @@
 import { expect, type Page } from "@playwright/test"
 
 /**
- * The boxes the OpenJot hero check judges (ADR 0046, amended 2026-12-06), and the viewports it judges
- * them at: the phones, the tablet and the desktops the Site names, with the frame's width floor where
- * the contract names one. Below 64 rem the frame is min(80vw, 20rem) and the first screen holds its top
- * with the whole "Try the app" button; from 64 rem the whole phone fits and grows with the viewport's
- * height up to 24 rem.
+ * The boxes the OpenJot hero check judges (ADR 0046, amended 2026-12-06 and 2026-12-07), and the
+ * viewports it judges them at: the phones, the tablet and the desktops the Site names, with the frame's
+ * width floor where the contract names one. The copy column holds the headline, the lede and the
+ * tester sign-up; below 64 rem the phone follows the sign-up and the first screen holds the copy and
+ * the sign-up's heading, goal and form. From 64 rem the copy column down to the submit button and the
+ * whole phone fit the first screen.
  */
 
 /** The width the two-column layout starts at, in CSS pixels, matching the stylesheet's 64 rem. */
@@ -44,7 +45,10 @@ export interface HeroBoxes {
 	readonly headline: Box | null
 	readonly runs: number[]
 	readonly lede: Box | null
-	readonly buttons: readonly (Box | null)[]
+	readonly heading: Box | null
+	readonly progress: Box | null
+	readonly email: Box | null
+	readonly submit: Box | null
 	readonly label: Box | null
 	readonly phone: Box | null
 	readonly mascots: readonly (Box | null)[]
@@ -70,7 +74,10 @@ export async function heroBoxes(page: Page): Promise<HeroBoxes> {
 				),
 			),
 			lede: box(headline?.nextElementSibling ?? null),
-			buttons: [...document.querySelectorAll(".openjot-actions a")].map((element) => box(element)),
+			heading: box(document.querySelector("#testers h2")),
+			progress: box(document.querySelector("#testers .openjot-tester-progress-bar")),
+			email: box(document.querySelector("#tester-email")),
+			submit: box(document.querySelector("#testers form button")),
 			label: box(document.querySelector(".openjot-live-label")),
 			phone: box(document.querySelector(".openjot-live-screen")),
 			mascots: [...document.querySelectorAll("[data-hero] .mascot-peek")].map((element) =>
@@ -95,7 +102,9 @@ function overlaps(one: Box, other: Box): boolean {
 
 /** The copy never shares a pixel with the phone or the mascot's peek. */
 export function expectCopyClear(m: HeroBoxes): void {
-	const copy = [m.headline, m.lede, ...m.buttons].filter((box): box is Box => box !== null)
+	const copy = [m.headline, m.lede, m.heading, m.progress, m.email, m.submit].filter(
+		(box): box is Box => box !== null,
+	)
 	for (const [index, box] of copy.entries()) {
 		for (const other of [m.phone, ...m.mascots]) {
 			if (other === null) continue

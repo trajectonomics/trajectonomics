@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -27,16 +28,19 @@ object MooWidget {
     private const val PREFS = "moojot_widget"
     private const val KEY_SNAPSHOT = "snapshot"
 
-    // The buttons are gone, but the actions stay: an old widget layout can still deliver a
-    // pending intent, and MainActivity handles both. Rule 6 keeps the names.
+    // The Add and Scan buttons (#1339) and the launcher shortcuts (LauncherShortcuts.kt) start the
+    // app on these actions, and MainActivity handles them on a cold start and a warm one. Rule 6
+    // keeps the names.
     const val ACTION_ADD = "app.moojot.android.WIDGET_ADD"
     const val ACTION_SCAN = "app.moojot.android.WIDGET_SCAN"
+    private const val SCAN_MIN_HEIGHT_DP = 130
 
-    /** Stores the app's snapshot (JSON from $lib/widget.ts) and redraws every widget. */
+    /** Stores the app's snapshot (JSON from $lib/widget.ts), redraws every widget and the shortcuts. */
     fun save(context: Context, snapshotJson: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SNAPSHOT, snapshotJson)
             .apply()
+        LauncherShortcuts.publish(context, snapshotJson)
         refresh(context)
     }
 
@@ -80,6 +84,10 @@ object MooWidget {
             ).replace("{n}", state.daysAway.toString())
         }
         val tap = openApp(context, null, 0)
+        val addTap = openApp(context, ACTION_ADD, 1)
+        val scanTap = openApp(context, ACTION_SCAN, 2)
+        val addLabel = label(labels, "add", context.getString(R.string.widget_add))
+        val scanLabel = label(labels, "scan", context.getString(R.string.widget_scan))
 
         for (id in ids) {
             // A wide widget gets the wide picture, so centerCrop never trims the picture down to
@@ -97,6 +105,16 @@ object MooWidget {
             views.setTextColor(R.id.widget_streak, streakColor)
             views.setTextViewText(R.id.widget_status, status)
             views.setOnClickPendingIntent(R.id.widget_root, tap)
+            views.setOnClickPendingIntent(R.id.widget_add, addTap)
+            views.setContentDescription(R.id.widget_add, addLabel)
+            views.setOnClickPendingIntent(R.id.widget_scan, scanTap)
+            views.setContentDescription(R.id.widget_scan, scanLabel)
+            // Two stacked buttons need about 130dp; on a shorter widget Scan would run into the
+            // streak text, so only Add stays (0 means the launcher has not measured it yet).
+            views.setViewVisibility(
+                R.id.widget_scan,
+                if (heightDp in 1 until SCAN_MIN_HEIGHT_DP) View.GONE else View.VISIBLE
+            )
             manager.updateAppWidget(id, views)
         }
     }

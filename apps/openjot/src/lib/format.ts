@@ -25,6 +25,11 @@ export function formatBaht(satang: number, showSymbol = false): string {
   return `${sign}${grouped}${fraction}${symbol}`;
 }
 
+/** A card's balance: `+200 ฿` in credit, `-9,850 ฿` owing (ADR 0020, the Wallet tab). */
+export function formatCardBaht(satang: number): string {
+  return `${satang > 0 ? "+" : ""}${formatBaht(satang, true)}`;
+}
+
 type Operator = "+" | "-" | "*" | "/" | "%";
 type NumberToken = { kind: "number"; value: number };
 type OperatorToken = { kind: "operator"; value: Operator };
@@ -122,6 +127,11 @@ export function evalCalcExpression(expr: string): number | null {
       cleaned.push(token);
     }
   }
+
+  // A trailing operator is a half-typed expression ("12450+" while the next number is on its
+  // way): read it as the part before it, so the pad never fails mid-typing.
+  const last = cleaned[cleaned.length - 1];
+  if (cleaned.length > 1 && last !== undefined && isOperatorToken(last)) cleaned.pop();
 
   // Require a strict number/operator/number/... alternation.
   for (let i = 0; i < cleaned.length; i += 1) {

@@ -1,55 +1,37 @@
 import { expect, type Page, test } from "@playwright/test"
 import { openJotDictionaryFor } from "../src/lib/language/openjot-dictionary"
+import { heroBoxes } from "./openjot-hero-boxes"
 import { OPENJOT_PAGES, openPage, type PageUnderTest } from "./pages"
 
 const ENGLISH = OPENJOT_PAGES[0]
 const THAI = OPENJOT_PAGES[1]
 if (ENGLISH === undefined || THAI === undefined) throw new Error("the Site lacks an OpenJot page")
 
-/** The hero's boxes in the viewport the check set, so nothing here needs a scroll. */
-async function heroBoxes(page: Page) {
+/** The left edge the sections below the hero share, so the copy can line up with them. */
+async function sectionLeft(page: Page): Promise<number> {
 	return page.evaluate(() => {
-		const box = (selector: string) => {
-			const element = document.querySelector(selector)
-			if (element === null) return null
-			const { left, right, top, bottom } = element.getBoundingClientRect()
-			return { left, right, top, bottom }
-		}
-		const buttons = [...document.querySelectorAll(".openjot-actions a")].map(
-			(element) => element.getBoundingClientRect().bottom,
-		)
-		return {
-			headline: box("[data-hero-headline]"),
-			lede: box("[data-hero-headline] + p"),
-			lastButton: buttons.length > 0 ? Math.max(...buttons) : null,
-			label: box(".openjot-live-label"),
-			phone: box(".openjot-live-screen"),
-			sectionLeft: (() => {
-				const inner = document.querySelector(".section-inner")
-				if (inner === null) return 0
-				const style = getComputedStyle(inner)
-				return inner.getBoundingClientRect().left + parseFloat(style.paddingLeft)
-			})(),
-			scrollWidth: document.documentElement.scrollWidth,
-			innerWidth: window.innerWidth,
-			innerHeight: window.innerHeight,
-		}
+		const inner = document.querySelector(".section-inner")
+		if (inner === null) return 0
+		const style = getComputedStyle(inner)
+		return inner.getBoundingClientRect().left + parseFloat(style.paddingLeft)
 	})
 }
 
-/** The tester goal sits in the section the hero's second action reaches, not in the hero (ADR 0046). */
-test("the second action lands on the sign-up section, where the tester goal sits", async ({
-	page,
-}) => {
+/** The hero holds the one sign-up, and the closing action lands on it (ADR 0046, ADR 0040). */
+test("the sign-up is inside the hero, and the closing action lands on it", async ({ page }) => {
 	await openPage(page, ENGLISH)
-	const link = page.locator('.openjot-actions a[href="#testers"]')
+	await expect(page.locator("[data-hero] #testers")).toHaveCount(1)
+	await expect(page.locator("#testers .openjot-tester-progress")).toHaveCount(1)
+	await expect(page.locator('a[href*="openjot/download"]')).toHaveCount(0)
+	await expect(page.locator("[data-hero] .openjot-actions")).toHaveCount(0)
+	const link = page.locator('#install a[href="#testers"]')
 	await expect(link).toHaveCount(1)
 	await expect(link).toHaveText(openJotDictionaryFor("en").testerHeroLink)
-	await expect(page.locator("#testers .openjot-tester-progress")).toHaveCount(1)
-	await expect(page.locator("[data-hero] .openjot-tester-progress")).toHaveCount(0)
+	await link.click()
+	await expect(page.locator("#testers")).toBeInViewport()
 })
 
-test("the copy sits beside a phone whose label is in the first view at 1280 × 800", async ({
+test("the copy sits beside a phone, and the sign-up's button is in the view at 1280 × 800", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
@@ -59,13 +41,14 @@ test("the copy sits beside a phone whose label is in the first view at 1280 × 8
 	expect(m.phone, "the phone is present").not.toBeNull()
 	expect(m.label, "the phone's label is present").not.toBeNull()
 	expect(m.headline?.right, "the headline ends before the phone").toBeLessThan(m.phone?.left ?? 0)
+	expect(m.submit?.right, "the sign-up ends before the phone").toBeLessThan(m.phone?.left ?? 0)
 	expect(m.headline?.left, "the headline lines up with the sections below").toBeCloseTo(
-		m.sectionLeft,
+		await sectionLeft(page),
 		0,
 	)
-	for (const name of ["headline", "lede"] as const)
-		expect(m[name]?.bottom, `the ${name} is inside the view`).toBeLessThanOrEqual(m.innerHeight)
-	expect(m.lastButton, "the last button is inside the view").toBeLessThanOrEqual(m.innerHeight)
+	expect(m.submit?.bottom, "the submit button is inside the view").toBeLessThanOrEqual(
+		m.innerHeight,
+	)
 	expect(m.label?.bottom, "the Try the app label is inside the view").toBeLessThanOrEqual(
 		m.innerHeight,
 	)
@@ -80,20 +63,20 @@ for (const [name, underTest] of [
 		await openPage(page, underTest)
 		const m = await heroBoxes(page)
 		expect(m.headline?.right, "the headline ends before the phone").toBeLessThan(m.phone?.left ?? 0)
-		expect(m.scrollWidth, "no horizontal overflow").toBeLessThanOrEqual(m.innerWidth + 1)
+		expect(m.scrollWidth, "no horizontal overflow").toBeLessThanOrEqual(m.clientWidth + 1)
 	})
 }
 
-test("the phone follows the buttons and is centred at 390 × 844", async ({ page }) => {
+test("the phone follows the sign-up and is centred at 390 × 844", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await openPage(page, ENGLISH)
 	const m = await heroBoxes(page)
-	expect(m.phone?.top, "the phone starts below the buttons").toBeGreaterThanOrEqual(
-		m.lastButton ?? Number.POSITIVE_INFINITY,
+	expect(m.phone?.top, "the phone starts below the sign-up's button").toBeGreaterThanOrEqual(
+		m.submit?.bottom ?? Number.POSITIVE_INFINITY,
 	)
 	expect(
-		Math.abs(((m.phone?.left ?? 0) + (m.phone?.right ?? 0)) / 2 - m.innerWidth / 2),
+		Math.abs(((m.phone?.left ?? 0) + (m.phone?.right ?? 0)) / 2 - m.clientWidth / 2),
 		"the phone is centred",
 	).toBeLessThan(2)
-	expect(m.scrollWidth, "no horizontal overflow").toBeLessThanOrEqual(m.innerWidth + 1)
+	expect(m.scrollWidth, "no horizontal overflow").toBeLessThanOrEqual(m.clientWidth + 1)
 })
