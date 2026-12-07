@@ -27,11 +27,12 @@ export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerError: "That didn't go through. Check the email and try again.",
 	testerGroupLink: "1. Join the tester group",
 	testerOptInLink: "2. Become a tester on Google Play",
+	testerNewTabHint: " (opens in a new tab)",
 	testerSameAccount: "Use the same Google account as on your Android phone for both.",
 	testerHeroLink: "Become a tester",
 })
 
-/** The English words of the tester goal counter in the testers section. */
+/** The English words of the tester goal counter in the hero's sign-up. */
 export const ENGLISH_OPENJOT_TESTER_PROGRESS: OpenJotTesterProgressWords = Object.freeze({
 	testerProgressEyebrow: "Help OpenJot reach the Play Store",
 	testerProgressCount: "{current}/{goal} testers",

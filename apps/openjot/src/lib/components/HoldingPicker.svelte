@@ -86,13 +86,14 @@
     chosenNew === null ? null : (accountsById.get(chosenNew.accountId) ?? null),
   );
 
-  // A new holding can go into any Wallet the app lists that is not cash, plus every
-  // investment app, even one the person has not enabled yet (its first holding does).
+  // A new holding can go into any Wallet the app lists that is not cash or a credit card (a
+  // card holds no investments, ADR 0020 section 2), plus every investment app, even one the
+  // person has not enabled yet (its first holding does).
   const newWalletOptions = $derived.by(() => {
     const rows: Account[] = [];
     const seen = new Set<string>();
     for (const wallet of walletsList) {
-      if (wallet.account.kind === "cash" || seen.has(wallet.account.id)) continue;
+      if (wallet.account.kind === "cash" || wallet.account.kind === "card" || seen.has(wallet.account.id)) continue;
       rows.push(wallet.account);
       seen.add(wallet.account.id);
     }

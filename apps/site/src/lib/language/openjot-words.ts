@@ -33,9 +33,11 @@ export interface OpenJotTestersWords {
 	readonly testerGroupLink: string
 	/** The thanks message's second link: the Play testing opt-in a joined tester opens. */
 	readonly testerOptInLink: string
+	/** The screen-reader words after each thanks link, which open in a new tab. */
+	readonly testerNewTabHint: string
 	/** The line under the two links: both steps need the same Google account as the phone. */
 	readonly testerSameAccount: string
-	/** The hero's third action, which scrolls to the form. */
+	/** The hero's and the closing section's one action, which scrolls to the form. */
 	readonly testerHeroLink: string
 }
 

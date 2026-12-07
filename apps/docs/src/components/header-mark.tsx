@@ -5,7 +5,7 @@ import { PORTAL_NAME } from "../lib/portal"
 import { SITE_HOME_LOAD, SITE_HOME_NAME, SITE_HOME_PATH } from "../lib/site-home"
 
 /**
- * The Docs Portal's header brand, the blog's: the Site's glyph on the shared 40 px tile is the way
+ * The Docs Portal's header brand, the blog's: the Site's glyph on the shared 36 px tile is the way
  * back to the Site Home, a full document load because the Site is another Worker rather than a
  * page of this app; the `Docs` marker beside it in the display face links to the Landing Page
  * under the portal's name (ADR 0009, ADR 0017). The tile and the marker come from

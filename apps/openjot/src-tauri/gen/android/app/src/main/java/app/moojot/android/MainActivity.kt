@@ -2,6 +2,7 @@ package app.moojot.android
 
 import android.Manifest
 import android.appwidget.AppWidgetManager
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -151,6 +152,9 @@ class MainActivity : TauriActivity() {
             MooWidget.ACTION_SCAN -> "scan"
             else -> return
         }
+        // Handled once: an activity recreated later (after the system reclaims it) gets the same
+        // intent back, and must not open the sheet or start the scan a second time.
+        intent?.action = null
         pendingWidgetAction = action
         emitEvent("moojot:widget-action", JSONObject().put("action", action).toString())
     }
@@ -485,6 +489,19 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun markJotted(localDate: String) {
             DailyReminder.markJotted(this@MainActivity, localDate)
+        }
+
+        /** The first text on the clipboard, or "" when there is none or it cannot be read (#1341). */
+        @JavascriptInterface
+        fun readClipboardText(): String {
+            return try {
+                val clip = getSystemService(ClipboardManager::class.java)?.primaryClip ?: return ""
+                if (clip.itemCount == 0) return ""
+                // Plain text only: coerceToText would open another app's content provider for a URI clip.
+                clip.getItemAt(0).text?.toString() ?: ""
+            } catch (e: Exception) {
+                ""
+            }
         }
 
         @JavascriptInterface

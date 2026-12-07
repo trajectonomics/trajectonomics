@@ -33,6 +33,7 @@
   import LockScreen from "$lib/components/LockScreen.svelte";
   import SearchOverlay from "$lib/components/SearchOverlay.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
+  import { appUnlocked } from "$lib/clipboardOffer";
   import { claimBack } from "$lib/backClaims";
   import {
     countLabel,
@@ -142,7 +143,19 @@
   import { applyDocumentLanguage, t } from "$lib/i18n";
   import { dayLabel } from "$lib/dayLabel";
   import { transferCountLabel } from "$lib/transferCount";
-  import { defaultRecordAccountId } from "$lib/defaultWallet";
+  import { defaultRecordSlot } from "$lib/defaultWallet";
+  import {
+    holdingPayFrom,
+    lastRecordSlot,
+    lastTransferPair,
+    newHoldingId,
+    rememberHoldingPayFrom,
+    rememberLastRecordSlot,
+    rememberLastTransferPair,
+    usableSlot,
+    usableTransfer,
+    type TransferPair,
+  } from "$lib/rememberedSlots";
   import { prunePhotos } from "$lib/photos";
   import { omitFromCompare, omitFromSummary, omitRecord, setRecordCategoryInHome } from "$lib/ledgerPatch";
   import { filterHomeGroups, homeDisplaySpendingSatang } from "$lib/homeFilter";
@@ -182,6 +195,7 @@
     SlipScanReport,
     SummaryPayload,
     Tag,
+    WalletSlot,
     WalletsPayload,
   } from "$lib/types";
 
@@ -612,6 +626,9 @@
   //   checking: setting not read yet  · open: no cover  · away: in the background, covered
   //   locked: the lock card, waiting for the fingerprint or phone PIN
   let lockState = $state<"checking" | "open" | "away" | "locked">(hasAndroidBridge() ? "checking" : "open");
+  // The copied-amount chip reads the clipboard only once the lock is gone (#1341).
+  // "away" counts as locked: on return the page settles open or locked, and the chip waits for "open".
+  $effect(() => appUnlocked.set(lockState === "open"));
   let unlocking = $state(false);
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
@@ -653,6 +670,30 @@
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
   let recordPreset = $state<RecordSheetPreset | null>(null);
+  // Where the sheet starts: a preset's own slot, else the last wallet used (or Cash). Each open
+  // reads what was remembered again (showRecordSheet is the trigger), so a save shows on the next open.
+  const sheetStart = $derived.by<WalletSlot>(() => {
+    void showRecordSheet;
+    return recordPreset?.accountId === undefined
+      ? defaultRecordSlot(accounts, lastRecordSlot(), pockets)
+      : { accountId: recordPreset.accountId, pocketId: recordPreset.pocketId };
+  });
+  // A new transfer with no wallet of its own starts on the pair it was last saved with (#1340).
+  const startTransfer = $derived.by<TransferPair | null>(() => {
+    void showRecordSheet;
+    const bill = recordPreset?.payBill;
+    if (bill !== undefined) return { from: sheetStart, to: { accountId: bill.cardId, pocketId: null } };
+    return recordPreset?.accountId === undefined ? freshTransferPair() : null;
+  });
+  function freshTransferPair(): TransferPair | null {
+    const last = lastTransferPair();
+    return last === null ? null : usableTransfer(last, accounts, pockets);
+  }
+  /** The wallet a buy into this holding was last paid from, while that wallet is still usable. */
+  function holdingStartSlot(holdingId: string): WalletSlot | null {
+    const slot = holdingPayFrom(holdingId);
+    return slot === null ? null : usableSlot(slot, accounts, pockets);
+  }
   // The record sheet opens with the owed-back section already on (Debts, ADR 0013).
   let recordStartOwed = $state<boolean>(false);
   // ... or with "I need to pay this back" on (ADR 0015).
@@ -2793,7 +2834,11 @@
     searchResults = await api.searchRecords(q);
   }
 
-  async function handleSaveRecord(input: RecordInput, buy: BuyHoldingInput | null = null) {
+  async function handleSaveRecord(
+    input: RecordInput,
+    buy: BuyHoldingInput | null = null,
+    stayOpen = false,
+  ) {
     const beforeDetails: JotDetails | null = editingRecord
       ? {
           kind: editingRecord.kind,
@@ -2821,24 +2866,47 @@
       // buy_holding answers with the wallets payload: use it for the row lists, and read
       // the accounts again because the buy may have enabled its investment app. A failed
       // account read only costs the new app's row until the next reload, never the buy.
-      takeWalletRows(await api.buyHolding(buy));
+      const payload = await api.buyHolding(buy);
+      takeWalletRows(payload);
+      if (!input.id) {
+        const holdingId =
+          buy.holdingId ?? (buy.newHolding ? newHoldingId(payload.wallets, buy.newHolding) : null);
+        if (holdingId) {
+          rememberHoldingPayFrom(holdingId, {
+            accountId: input.accountId ?? null,
+            pocketId: input.pocketId ?? null,
+          });
+        }
+      }
       try {
         accounts = await api.getAccounts();
       } catch (error) {
         console.error("reload accounts after a buy", error);
       }
     }
+    if (!input.id && (input.kind === "spending" || input.kind === "income") && input.accountId) {
+      rememberLastRecordSlot({ accountId: input.accountId, pocketId: input.pocketId ?? null });
+    }
+    if (!input.id && buy === null && input.kind === "transfer" && input.accountId && input.toAccountId) {
+      rememberLastTransferPair({
+        from: { accountId: input.accountId, pocketId: input.pocketId ?? null },
+        to: { accountId: input.toAccountId, pocketId: input.toPocketId ?? null },
+      });
+    }
     if (!input.id) noteJotted();
     track("record_saved", { kind: input.kind, is_new: !input.id, recurring: Boolean(input.recurringFrequency) });
-    showRecordSheet = false;
-    recordLightboxOpen = false;
-    editingRecord = null;
-    recordPreset = null;
-    recordStartOwed = false;
-    recordStartOwe = false;
+    if (!stayOpen) {
+      showRecordSheet = false;
+      recordLightboxOpen = false;
+      editingRecord = null;
+      recordPreset = null;
+      recordStartOwed = false;
+      recordStartOwe = false;
+    }
     // The reminder prompt waits until the record sheet is gone, and only the first time.
     if (
       askReminder &&
+      !stayOpen &&
       !showOnboarding &&
       !showLaunchIntro &&
       homeWalkStart === null &&
@@ -2900,6 +2968,24 @@
     showRecordSheet = true;
   }
 
+  /** Duplicate: the sheet closes, and a new record opens with this one's values, unsaved until Save (#1340). */
+  async function duplicateRecord(record: RecordItem) {
+    showRecordSheet = false;
+    editingRecord = null;
+    recordLightboxOpen = false;
+    recordStartOwed = false;
+    recordStartOwe = false;
+    await tick();
+    recordPreset = {
+      kind: record.toHoldingId ? "invest" : record.kind,
+      accountId: record.accountId,
+      pocketId: record.pocketId,
+      holdingId: record.toHoldingId ?? null,
+      copyOf: record,
+    };
+    showRecordSheet = true;
+  }
+
   /** A debt's record, when Home's loaded period still holds it. */
   async function openDebtRecord(recordId: string) {
     // A debt can sit on a record from any month, not only the one Home shows.
@@ -2932,10 +3018,7 @@
 
   /** A new spending record whose owed-back section is already on. */
   function openNewOwedExpense() {
-    openRecordSheet(
-      { kind: "spending", accountId: defaultRecordAccountId(accounts), pocketId: null },
-      true,
-    );
+    openRecordSheet({ kind: "spending", pocketId: null }, true);
   }
 
   /** Picking an income on the Debts screen: its sheet starts with "I need to pay this back" on. */
@@ -3029,12 +3112,16 @@
       }
       await refreshPeriodData();
       activeTab = "home";
+      const counts =
+        lang === "th"
+          ? `นำเข้า ${report.imported} รายการ · ซ้ำ ${report.duplicates}`
+          : `Imported ${report.imported} · duplicates ${report.duplicates}`;
       scanBanner =
         report.imported === 0 && report.message
           ? report.message
-          : lang === "th"
-            ? `นำเข้า ${report.imported} รายการ · ซ้ำ ${report.duplicates}`
-            : `Imported ${report.imported} · duplicates ${report.duplicates}`;
+          : report.matched > 0
+            ? `${counts} · ${t(lang, "statementMatched").replace("{n}", String(report.matched))}`
+            : counts;
       setTimeout(() => (scanBanner = null), 5000);
     } catch (error) {
       scanBanner = error instanceof Error ? error.message : t(lang, "error");
@@ -4541,14 +4628,19 @@
       {tags}
       editing={editingRecord}
       initialKind={recordPreset?.kind ?? null}
-      initialAccountId={recordPreset === null ? defaultRecordAccountId(accounts) : recordPreset.accountId}
-      initialPocketId={recordPreset?.pocketId ?? null}
+      initialAccountId={sheetStart.accountId}
+      initialPocketId={sheetStart.pocketId}
       initialHoldingId={recordPreset?.holdingId ?? null}
+      initialTransfer={startTransfer}
+      initialAmountSatang={recordPreset?.payBill?.amountSatang ?? null}
+      payFromOf={holdingStartSlot}
+      copyOf={recordPreset?.copyOf ?? null}
       startOwed={recordStartOwed}
       startOwe={recordStartOwe}
       bind:showLightbox={recordLightboxOpen}
       onSave={handleSaveRecord}
       onDelete={handleDeleteRecord}
+      onDuplicate={duplicateRecord}
       onClose={() => {
         showRecordSheet = false;
         recordLightboxOpen = false;

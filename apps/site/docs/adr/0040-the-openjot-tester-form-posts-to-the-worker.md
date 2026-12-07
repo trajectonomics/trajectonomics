@@ -53,3 +53,21 @@ list the API reads is one a tester joins, and sending mail to arbitrary addresse
 plan, which this project does not have. The Worker, its D1 write and the `:target` messages stay as
 decided above. The typed email is now used only to contact the testers, never to add them to a Play
 Console list; the privacy policy says the same in both languages.
+
+## Amendment, 2026-12-07
+
+The page no longer links the APK download. Its hero and closing actions both go to `#testers`, the
+sign-up form, because the page now offers only the closed test until Google Play lists the app. The
+two thank-you links open in a new tab (`target="_blank" rel="noopener"`), so the thanks state stays
+open on the page for the second step. Each link carries a screen-reader hint that says it opens in a
+new tab. The `/openjot/download` Worker route stays live for links that already exist.
+
+## Amendment, 2026-12-07: the sign-up is in the hero
+
+The form and the goal counter are in the OpenJot hero's copy column, and the three steps run under both columns, not in a separate
+section after it (owner, 2026-12-07; [ADR 0046](./0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md),
+amended the same day). `OpenJotTesters.astro` is now `OpenJotSignup.astro`, which the hero renders, and
+the hero renders the steps. The form's markup, the Worker, the ids (`#testers`, `#tester-thanks`,
+`#tester-error`) and the `:target` rules are unchanged, so the form still posts to the Worker and hides
+itself on the thank-you state with no script. The thank-you links now stack at every width, because in
+the copy column two labels side by side would wrap.

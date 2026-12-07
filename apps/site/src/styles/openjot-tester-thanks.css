@@ -1,7 +1,7 @@
 /*
  * The thanks state of the closed-test sign-up (ADR 0040, amendment of 2026-12-03): the two links a
- * tester takes themselves, the tester Google Group then the Play opt-in, and the line that both need
- * the same Google account. Stacked on a phone, side by side on a desktop, with no script.
+ * tester takes themselves, the tester Google Group then the Play opt-in, and the line that both need the
+ * same Google account. Stacked at every width, with no script.
  */
 
 .openjot-tester-thanks-text {
@@ -12,22 +12,10 @@
 	display: flex;
 	flex-direction: column;
 	align-items: stretch;
-	gap: 12px;
-	margin-top: 16px;
+	gap: 10px;
+	margin-top: 14px;
 }
 
-.openjot-tester-same-account {
-	margin: 12px 0 0;
-	font-size: 13px;
-	line-height: 1.6;
-	color: var(--ds-color-muted-foreground);
-	text-wrap: pretty;
-}
-
-/*
- * A long label wraps inside its button rather than push the page sideways at 360 px. Both links keep
- * the page's control size from closing.css and command.css; only their text may break.
- */
 .openjot-tester-actions a {
 	min-width: 0;
 	white-space: normal;
@@ -35,10 +23,10 @@
 	text-wrap: balance;
 }
 
-@media (min-width: 48rem) {
-	.openjot-tester-actions {
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-	}
+.openjot-tester-same-account {
+	margin: 10px 0 0;
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--ds-color-muted-foreground);
+	text-wrap: pretty;
 }

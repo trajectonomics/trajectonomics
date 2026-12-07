@@ -42,12 +42,6 @@ export function openJotDemoUrl(language: Language): string {
 }
 
 /**
- * Where a download starts: the OpenJot Worker's short link, which finds the newest `openjot-v*` APK and
- * counts the download. The Site's build never learns a release URL (ADR 0032).
- */
-export const OPENJOT_DOWNLOAD_URL = "https://trajectonomics.com/openjot/download"
-
-/**
  * The paths under the OpenJot page that the OpenJot Worker's zone routes take from the Site: its short
  * links, its API and analytics proxy, its investment price feed, and the comparison page with MeowJot
  * (`apps/openjot/site`).

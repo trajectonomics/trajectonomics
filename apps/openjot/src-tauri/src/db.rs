@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::banks::ALL_BANKS;
+use crate::cards::ALL_CARD_ISSUERS;
 use crate::invest_apps::ALL_INVEST_APPS;
 
 pub struct DbState(pub Mutex<Connection>);
@@ -471,9 +472,176 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     add_out_of_budget_schema(&conn)?;
     crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
+    add_card_schema(&conn)?;
 
     seed_defaults(&conn)?;
+    // The card wallets exist now. A failed migration is logged and tried again on the next start.
+    if let Err(error) = migrate_statement_lines_to_cards(&conn) {
+        eprintln!("card migration did not run: {error}");
+    }
     Ok(conn)
+}
+
+/// ADR 0020: credit-card wallets. `records.adjusts_since` marks a balance check's adjustment
+/// with the window it explains, `balance_anchors.kept` marks an anchor the engine wrote to keep
+/// a balance (section 5), and `record_claims` says which statement line or slip an existing
+/// record stands for (section 6). Existing databases get the columns in place.
+fn add_card_schema(conn: &Connection) -> Result<(), String> {
+    add_columns(
+        conn,
+        "records",
+        &[(
+            "adjusts_since",
+            "ALTER TABLE records ADD COLUMN adjusts_since TEXT",
+        )],
+    )?;
+    add_columns(
+        conn,
+        "balance_anchors",
+        &[(
+            "kept",
+            "ALTER TABLE balance_anchors ADD COLUMN kept INTEGER NOT NULL DEFAULT 0",
+        )],
+    )?;
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS record_claims (
+            claim_key TEXT NOT NULL,
+            record_id TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+            amount_satang INTEGER NOT NULL,
+            PRIMARY KEY (claim_key, record_id)
+        );
+        "#,
+    )
+    .map_err(|e| format!("create record_claims: {e}"))
+}
+
+/// A statement line the importer filed before cards existed (ADR 0020 section 8).
+struct LegacyStatementLine {
+    id: String,
+    kind: String,
+    account_id: Option<String>,
+    to_account_id: Option<String>,
+    to_holding_id: Option<String>,
+    note: Option<String>,
+    payee_raw: Option<String>,
+    local_date: String,
+}
+
+/// Moves the statement lines filed on a bank to the card that issued them (ADR 0020 section 8).
+/// It runs once, guarded by `cards_migrated`. An error rolls back and leaves the key unset, so the
+/// next start tries again.
+pub fn migrate_statement_lines_to_cards(conn: &Connection) -> Result<(), String> {
+    if setting_value(conn, "cards_migrated")?.as_deref() == Some("1") {
+        return Ok(());
+    }
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin card migration: {e}"))?;
+    let recent_from = (Local::now().date_naive() - Duration::days(35))
+        .format("%Y-%m-%d")
+        .to_string();
+    let mut cards = std::collections::BTreeSet::new();
+    for line in &legacy_statement_lines(&tx)? {
+        let Some(issuer) =
+            crate::statement::legacy_issuer(line.note.as_deref(), line.account_id.as_deref())
+        else {
+            continue;
+        };
+        let on_the_bank = issuer.legacy_bank_account();
+        if line
+            .account_id
+            .as_deref()
+            .is_some_and(|account| Some(account) != on_the_bank)
+        {
+            continue;
+        }
+        let card = issuer.card_account_id();
+        let recent = line.local_date.as_str() >= recent_from.as_str();
+        if move_legacy_line(&tx, line, card, recent)? {
+            cards.insert(card);
+        }
+    }
+    for card in cards {
+        tx.execute(
+            "UPDATE accounts SET enabled = 1 WHERE id = ?1",
+            params![card],
+        )
+        .map_err(|e| format!("enable migrated card: {e}"))?;
+    }
+    tx.execute(
+        "INSERT INTO app_settings (key, value) VALUES ('cards_migrated', '1')
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [],
+    )
+    .map_err(|e| format!("mark card migration: {e}"))?;
+    tx.commit()
+        .map_err(|e| format!("commit card migration: {e}"))
+}
+
+fn legacy_statement_lines(conn: &Connection) -> Result<Vec<LegacyStatementLine>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, kind, account_id, to_account_id, to_holding_id, note, payee_raw, local_date
+             FROM records WHERE source = 'pdf_statement'",
+        )
+        .map_err(|e| format!("prepare card migration: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(LegacyStatementLine {
+                id: r.get(0)?,
+                kind: r.get(1)?,
+                account_id: r.get(2)?,
+                to_account_id: r.get(3)?,
+                to_holding_id: r.get(4)?,
+                note: r.get(5)?,
+                payee_raw: r.get(6)?,
+                local_date: r.get(7)?,
+            })
+        })
+        .map_err(|e| format!("query card migration: {e}"))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+/// Moves one legacy line onto its card, keeping `updated_at`. Returns false for a shape the ADR
+/// leaves alone: a transfer the person pointed at a wallet.
+fn move_legacy_line(
+    conn: &Connection,
+    line: &LegacyStatementLine,
+    card: &str,
+    recent: bool,
+) -> Result<bool, String> {
+    let changed = if matches!(line.kind.as_str(), "spending" | "income")
+        || line.to_holding_id.is_some()
+    {
+        conn.execute(
+            "UPDATE records SET account_id = ?2, pocket_id = NULL WHERE id = ?1",
+            params![line.id, card],
+        )
+    } else if line.kind == "transfer" && line.to_account_id.is_none() {
+        if crate::statement::is_payment_line(line.payee_raw.as_deref().unwrap_or("")) {
+            conn.execute(
+                "UPDATE records SET account_id = NULL, pocket_id = NULL, to_account_id = ?2, to_pocket_id = NULL,
+                        parse_status = CASE WHEN ?3 THEN 'needs_review' ELSE parse_status END,
+                        is_reviewed = CASE WHEN ?3 THEN 0 ELSE is_reviewed END
+                 WHERE id = ?1",
+                params![line.id, card, recent],
+            )
+        } else {
+            conn.execute(
+                "UPDATE records SET kind = 'income', account_id = ?2, pocket_id = NULL,
+                        to_account_id = NULL, to_pocket_id = NULL, category_id = NULL, counts_as_income = 0
+                 WHERE id = ?1",
+                params![line.id, card],
+            )
+        }
+    } else {
+        return Ok(false);
+    };
+    changed
+        .map(|rows| rows > 0)
+        .map_err(|e| format!("move statement line: {e}"))
 }
 
 /// Wallets are balances checked forward from an anchor. Older databases have
@@ -791,6 +959,17 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
             params![app.id, app.name_en, app.name_th, app.color],
         )
         .map_err(|e| format!("seed investment app {}: {e}", app.id))?;
+    }
+
+    // The credit-card wallets (ADR 0020 section 2) are disabled until a statement enables one or
+    // the person adds one. A card has no bank code, so it has no slip album and no BOT code.
+    for card in ALL_CARD_ISSUERS {
+        conn.execute(
+            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+             VALUES (?1, ?2, ?3, 'card', NULL, ?4, 0, 0)",
+            params![card.id, card.name_en, card.name_th, card.color],
+        )
+        .map_err(|e| format!("seed card wallet {}: {e}", card.id))?;
     }
 
     // 15 default Spending categories + 6 default Income categories
@@ -1470,6 +1649,70 @@ pub fn upsert_record(conn: &Connection, input: &RecordInput) -> Result<RecordIte
     }
 }
 
+/// The record sheet's save (ADR 0020 section 6). A save that makes a record a transfer into a
+/// card it was not before, from a wallet, replaces the card's unreviewed placeholder for that
+/// amount, unless the record is dated after today. `upsert_record` never does, because every
+/// engine write saves through it.
+pub fn save_typed_record(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    if !conn.is_autocommit() {
+        return save_typed_record_inner(conn, input);
+    }
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin save record: {e}"))?;
+    let record = save_typed_record_inner(&tx, input)?;
+    tx.commit().map_err(|e| format!("commit save record: {e}"))?;
+    Ok(record)
+}
+
+fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
+    let card = input.to_account_id.as_deref().filter(|s| !s.is_empty());
+    let from = input.account_id.as_deref().filter(|s| !s.is_empty());
+    let date = NaiveDate::parse_from_str(&input.local_date, "%Y-%m-%d").ok();
+    let previous: Option<(String, Option<String>)> = match input.id.as_deref().filter(|s| !s.is_empty()) {
+        Some(id) => conn
+            .query_row(
+                "SELECT kind, to_account_id FROM records WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| format!("read previous record: {e}"))?,
+        None => None,
+    };
+    let entering_card = input.kind == "transfer"
+        && previous
+            .as_ref()
+            .is_none_or(|(kind, to)| kind.as_str() != "transfer" || to.as_deref() != card);
+    let today = Local::now().date_naive();
+
+    let mut replace = None;
+    if let (Some(card), Some(_), Some(date)) = (card, from, date)
+        && entering_card
+        && date <= today
+        && crate::cards::is_card_account(conn, card)?
+    {
+        replace = Some((card, date));
+    }
+    match replace {
+        Some((card, date)) => {
+            let after = (date - Duration::days(6)).format("%Y-%m-%d").to_string();
+            let through = (date + Duration::days(5)).format("%Y-%m-%d").to_string();
+            let (record, _) = crate::cards::replace_placeholder(
+                conn,
+                card,
+                input.amount_satang,
+                &after,
+                &through,
+                |record: &RecordItem| record.id.clone(),
+                || upsert_record_inner(conn, input),
+            )?;
+            Ok(record)
+        }
+        None => upsert_record_inner(conn, input),
+    }
+}
+
 fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
     let now = Local::now().to_rfc3339();
     let id = input
@@ -1922,35 +2165,62 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
         };
         let tag_ids: Vec<String> = serde_json::from_str(&rule.tag_ids).unwrap_or_default();
         let payee_norm = rule.payee_raw.as_deref().map(normalize_payee);
+        // A transfer from a wallet into a card replaces the card's unreviewed placeholder
+        // (ADR 0020 section 6), so the automatic payment is not credited twice.
+        let into_card = match rule.to_account_id.as_deref() {
+            Some(to) if rule.kind == "transfer" && rule.account_id.is_some() => {
+                crate::cards::is_card_account(&tx, to)?
+            }
+            _ => false,
+        };
         while due <= today {
             let id = Uuid::new_v4().to_string();
-            tx.execute(
-                "INSERT INTO records (
-                    id, kind, amount_satang, currency, local_date, local_time,
-                    account_id, category_id, payee_raw, payee_normalized, note,
-                    source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
-                    pocket_id, to_account_id, to_pocket_id, counts_as_income
-                 ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
-                           ?12, ?13, ?14, ?15)",
-                params![
-                    id,
-                    rule.kind,
-                    rule.amount_satang,
-                    due.format("%Y-%m-%d").to_string(),
-                    rule.account_id,
-                    rule.category_id,
-                    rule.payee_raw,
-                    payee_norm,
-                    rule.note,
-                    rule.id,
-                    now,
-                    rule.pocket_id,
-                    rule.to_account_id,
-                    rule.to_pocket_id,
-                    if rule.counts_as_income { 1 } else { 0 }
-                ],
-            )
-            .map_err(|e| format!("post recurring record: {e}"))?;
+            let post = || -> Result<(), String> {
+                tx.execute(
+                    "INSERT INTO records (
+                        id, kind, amount_satang, currency, local_date, local_time,
+                        account_id, category_id, payee_raw, payee_normalized, note,
+                        source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
+                        pocket_id, to_account_id, to_pocket_id, counts_as_income
+                     ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
+                               ?12, ?13, ?14, ?15)",
+                    params![
+                        id,
+                        rule.kind,
+                        rule.amount_satang,
+                        due.format("%Y-%m-%d").to_string(),
+                        rule.account_id,
+                        rule.category_id,
+                        rule.payee_raw,
+                        payee_norm,
+                        rule.note,
+                        rule.id,
+                        now,
+                        rule.pocket_id,
+                        rule.to_account_id,
+                        rule.to_pocket_id,
+                        if rule.counts_as_income { 1 } else { 0 }
+                    ],
+                )
+                .map_err(|e| format!("post recurring record: {e}"))?;
+                Ok(())
+            };
+            match rule.to_account_id.as_deref().filter(|_| into_card) {
+                Some(card_id) => {
+                    let after = (due - Duration::days(6)).format("%Y-%m-%d").to_string();
+                    let through = (due + Duration::days(5)).format("%Y-%m-%d").to_string();
+                    crate::cards::replace_placeholder(
+                        &tx,
+                        card_id,
+                        rule.amount_satang,
+                        &after,
+                        &through,
+                        |_: &()| id.clone(),
+                        post,
+                    )?;
+                }
+                None => post()?,
+            }
             for tag_id in &tag_ids {
                 let _ = tx.execute(
                     "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
@@ -1974,6 +2244,335 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn card_wallets_are_seeded_disabled_with_kind_card() {
+        let (conn, path) = temp_db();
+        for card in ALL_CARD_ISSUERS {
+            let (kind, bank_code, enabled, name_en): (String, Option<String>, i64, String) = conn
+                .query_row(
+                    "SELECT kind, bank_code, enabled, name_en FROM accounts WHERE id = ?1",
+                    params![card.id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .expect("card wallet is seeded");
+            assert_eq!(kind, "card", "{}", card.id);
+            assert_eq!(bank_code, None, "{}", card.id);
+            assert_eq!(enabled, 0, "{}", card.id);
+            assert_eq!(name_en, card.name_en, "{}", card.id);
+        }
+        cleanup(&path);
+    }
+
+    fn typed(
+        kind: &str,
+        id: Option<&str>,
+        amount: i64,
+        date: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+    ) -> RecordInput {
+        RecordInput {
+            out_of_budget: false,
+            id: id.map(str::to_string),
+            kind: kind.to_string(),
+            amount_satang: amount,
+            local_date: date.to_string(),
+            local_time: None,
+            account_id: from.map(str::to_string),
+            category_id: None,
+            payee_raw: None,
+            note: None,
+            tag_ids: Vec::new(),
+            recurring_frequency: None,
+            pocket_id: None,
+            to_account_id: to.map(str::to_string),
+            to_pocket_id: None,
+            to_holding_id: None,
+            units: None,
+            counts_as_income: true,
+            debts: None,
+            payback: None,
+        }
+    }
+
+    fn count_rows(conn: &Connection, sql: &str) -> i64 {
+        conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+
+    fn day(offset: i64) -> String {
+        (Local::now() + Duration::days(offset))
+            .format("%Y-%m-%d")
+            .to_string()
+    }
+
+    /// An unreviewed payment placeholder for the KTC card (ADR 0020 section 6).
+    fn insert_placeholder(conn: &Connection, id: &str, amount: i64, local_date: &str, reviewed: bool) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, to_account_id, source,
+                                  parse_status, is_reviewed, created_at, updated_at)
+             VALUES (?1, 'transfer', ?2, ?3, 'card_ktc', 'pdf_statement', 'needs_review', ?4,
+                     ?3 || 'T12:00:00+07:00', ?3 || 'T12:00:00+07:00')",
+            params![id, amount, local_date, reviewed as i64],
+        )
+        .expect("insert placeholder");
+    }
+
+    fn placeholder_count(conn: &Connection) -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc' AND source = 'pdf_statement'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn saving_a_typed_bill_payment_deletes_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("save bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn saving_a_typed_bill_payment_keeps_a_reviewed_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), true);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("save bill payment");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn editing_a_slip_into_a_bill_payment_deletes_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        upsert_record(
+            &conn,
+            &typed("spending", Some("slip"), 500_000, &day(-1), Some("kbank"), None),
+        )
+        .expect("save slip spending");
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("slip"), 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("edit slip into a bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            get_record_by_id(&conn, "slip").unwrap().unwrap().kind,
+            "transfer"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn completing_a_placeholder_deletes_no_other_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph1", 500_000, &day(-2), false);
+        insert_placeholder(&conn, "ph2", 500_000, &day(-2), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("ph1"), 500_000, &day(-2), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("complete the placeholder");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE id = 'ph2'"),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_bill_payment_dated_after_today_deletes_no_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(1), false);
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("save planned bill payment");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn upsert_record_never_deletes_a_placeholder() {
+        let (conn, path) = temp_db();
+        insert_placeholder(&conn, "ph", 500_000, &day(-2), false);
+
+        upsert_record(
+            &conn,
+            &typed("transfer", None, 500_000, &day(-1), Some("kbank"), Some("card_ktc")),
+        )
+        .expect("upsert bill payment");
+
+        assert_eq!(placeholder_count(&conn), 1);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_typed_bill_payment_dated_after_the_cards_check_keeps_the_card_balance() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+             VALUES (?1, 'card_ktc', NULL, -700000, '2026-01-12', '2026-01-12T10:00:00+07:00')",
+            params![Uuid::new_v4().to_string()],
+        )
+        .unwrap();
+        // Dated after the check, so it counts on the card: the card owes 2,000 before the save.
+        insert_placeholder(&conn, "ph", 500_000, "2026-01-14", false);
+
+        save_typed_record(
+            &conn,
+            &typed(
+                "transfer",
+                None,
+                500_000,
+                "2026-01-14",
+                Some("kbank"),
+                Some("card_ktc"),
+            ),
+        )
+        .expect("save bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            crate::wallet::slot_balance(&conn, "card_ktc", None)
+                .unwrap()
+                .balance_satang,
+            Some(-200_000)
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            0,
+            "the card's balance did not move, so no anchor is written"
+        );
+        cleanup(&path);
+    }
+
+    fn insert_anchor(conn: &Connection, account: &str, balance: i64, local_date: &str, set_at: &str) {
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
+             VALUES (?1, ?2, NULL, ?3, ?4, ?5)",
+            params![Uuid::new_v4().to_string(), account, balance, local_date, set_at],
+        )
+        .expect("insert anchor");
+    }
+
+    fn balance_of(conn: &Connection, account: &str) -> Option<i64> {
+        crate::wallet::slot_balance(conn, account, None)
+            .unwrap()
+            .balance_satang
+    }
+
+    /// The card was checked at 7,000 owed on the 12th, and a statement wrote a 5,000 bill payment
+    /// placeholder dated the 14th. KBank was checked at 10,000 on the 1st (ADR 0020 section 6).
+    fn card_checked_with_a_payment_placeholder(conn: &Connection) {
+        insert_anchor(conn, "kbank", 1_000_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(conn, "card_ktc", -700_000, "2026-01-12", "2026-01-12T10:00:00+07:00");
+        insert_placeholder(conn, "ph", 500_000, "2026-01-14", false);
+    }
+
+    #[test]
+    fn editing_a_card_purchase_into_the_bill_payment_moves_the_card_once() {
+        let (conn, path) = temp_db();
+        card_checked_with_a_payment_placeholder(&conn);
+        upsert_record(
+            &conn,
+            &typed("spending", Some("purchase"), 500_000, "2026-01-14", Some("card_ktc"), None),
+        )
+        .expect("save the mistaken purchase");
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(-700_000));
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("purchase"), 500_000, "2026-01-14", Some("kbank"), Some("card_ktc")),
+        )
+        .expect("edit the purchase into a bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(-200_000), "the card owes 2,000");
+        assert_eq!(balance_of(&conn, "kbank"), Some(500_000), "KBank paid 5,000");
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            0,
+            "the placeholder and the bill payment both count, so no anchor is kept"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn editing_a_card_refund_into_the_bill_payment_moves_the_card_once() {
+        let (conn, path) = temp_db();
+        card_checked_with_a_payment_placeholder(&conn);
+        upsert_record(
+            &conn,
+            &typed("income", Some("refund"), 500_000, "2026-01-14", Some("card_ktc"), None),
+        )
+        .expect("save the mistaken refund");
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(300_000));
+
+        save_typed_record(
+            &conn,
+            &typed("transfer", Some("refund"), 500_000, "2026-01-14", Some("kbank"), Some("card_ktc")),
+        )
+        .expect("edit the refund into a bill payment");
+
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(balance_of(&conn, "card_ktc"), Some(-200_000), "the card owes 2,000");
+        assert_eq!(balance_of(&conn, "kbank"), Some(500_000), "KBank paid 5,000");
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'card_ktc' AND kept = 1"),
+            0,
+            "the placeholder and the bill payment both count, so no anchor is kept"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_due_recurring_card_payment_replaces_the_unreviewed_placeholder() {
+        let (conn, path) = temp_db();
+        conn.execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, frequency, day_of_month,
+                                          next_run_date, active, to_account_id, counts_as_income)
+             VALUES ('rule', 'transfer', 500000, 'kbank', 'monthly', 15, '2026-01-15', 1, 'card_ktc', 1)",
+            [],
+        )
+        .unwrap();
+        insert_placeholder(&conn, "ph", 500_000, "2026-01-13", false);
+
+        let posted = post_due_recurring(&conn, NaiveDate::from_ymd_opt(2026, 1, 15).unwrap())
+            .expect("post due recurring");
+
+        assert_eq!(posted, 1);
+        assert_eq!(placeholder_count(&conn), 0);
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE recurring_rule_id = 'rule'"),
+            1
+        );
+        cleanup(&path);
+    }
 
     fn temp_db() -> (Connection, std::path::PathBuf) {
         let path = std::env::temp_dir().join(format!("moojot-db-{}.sqlite3", Uuid::new_v4()));
@@ -2795,6 +3394,377 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM records", [], |row| row.get(0))
             .unwrap();
         assert_eq!(rows, 0);
+        cleanup(&path);
+    }
+
+    /// A line the importer filed on a bank before cards existed (ADR 0020 section 8).
+    fn old_line(
+        conn: &Connection,
+        id: &str,
+        kind: &str,
+        amount: i64,
+        local_date: &str,
+        account: Option<&str>,
+        to: Option<&str>,
+        payee: &str,
+        note: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, account_id, to_account_id,
+                                  payee_raw, payee_normalized, note, source, parse_status, is_reviewed,
+                                  created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pdf_statement', 'ok', 1,
+                     '2026-10-20T10:00:00+07:00', '2026-10-20T10:00:00+07:00')",
+            params![
+                id,
+                kind,
+                amount,
+                local_date,
+                account,
+                to,
+                payee,
+                normalize_payee(payee),
+                note
+            ],
+        )
+        .expect("insert old statement line");
+    }
+
+    /// Runs the migration as an upgrade does. It has already run once on this database, so its
+    /// key is cleared first.
+    fn run_migration(conn: &Connection) {
+        conn.execute("DELETE FROM app_settings WHERE key = 'cards_migrated'", [])
+            .unwrap();
+        migrate_statement_lines_to_cards(conn).expect("migrate statement lines");
+    }
+
+    fn account_of(conn: &Connection, id: &str) -> Option<String> {
+        conn.query_row(
+            "SELECT account_id FROM records WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn migration_moves_ktc_lines_from_krungthai_to_the_ktc_card() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "ktc",
+            "spending",
+            12_900,
+            &day(-3),
+            Some("ktb"),
+            None,
+            "SPOTIFY",
+            "KTC · stmt:f1",
+        );
+        run_migration(&conn);
+        assert_eq!(account_of(&conn, "ktc").as_deref(), Some("card_ktc"));
+        assert_eq!(
+            count_rows(
+                &conn,
+                "SELECT pocket_id IS NULL FROM records WHERE id = 'ktc'"
+            ),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_moves_aeon_lines_from_no_account_to_the_aeon_card() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "aeon",
+            "spending",
+            15_000,
+            &day(-3),
+            None,
+            None,
+            "SHOPEE",
+            "AEON · stmt:f2",
+        );
+        run_migration(&conn);
+        assert_eq!(account_of(&conn, "aeon").as_deref(), Some("card_aeon"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_turns_old_credit_lines_into_placeholders_and_refunds() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "pay",
+            "transfer",
+            500_000,
+            &day(-60),
+            Some("ktb"),
+            None,
+            "PAYMENT THANK YOU",
+            "KTC · stmt:f3",
+        );
+        old_line(
+            &conn,
+            "refund",
+            "transfer",
+            2_500,
+            &day(-60),
+            Some("ktb"),
+            None,
+            "REFUND FROM SHOP",
+            "KTC · stmt:f4",
+        );
+        run_migration(&conn);
+
+        let (kind, account, to): (String, Option<String>, Option<String>) = conn
+            .query_row(
+                "SELECT kind, account_id, to_account_id FROM records WHERE id = 'pay'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            (kind.as_str(), account, to.as_deref()),
+            ("transfer", None, Some("card_ktc"))
+        );
+
+        let (kind, account, to, counts, category): (String, Option<String>, Option<String>, i64, Option<String>) = conn
+            .query_row(
+                "SELECT kind, account_id, to_account_id, counts_as_income, category_id FROM records WHERE id = 'refund'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .unwrap();
+        assert_eq!(kind, "income");
+        assert_eq!(account.as_deref(), Some("card_ktc"));
+        assert_eq!(to, None);
+        assert_eq!(counts, 0);
+        assert_eq!(category, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_marks_only_recent_placeholders_for_review() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "recent",
+            "transfer",
+            100_000,
+            &day(-5),
+            Some("ktb"),
+            None,
+            "PAYMENT",
+            "KTC · stmt:f5",
+        );
+        old_line(
+            &conn,
+            "old",
+            "transfer",
+            200_000,
+            &day(-60),
+            Some("ktb"),
+            None,
+            "PAYMENT",
+            "KTC · stmt:f6",
+        );
+        run_migration(&conn);
+
+        let status = |id: &str| -> (String, i64) {
+            conn.query_row(
+                "SELECT parse_status, is_reviewed FROM records WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(status("recent"), ("needs_review".to_string(), 0));
+        assert_eq!(status("old"), ("ok".to_string(), 1));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_moves_a_statement_buy_onto_the_card() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "buy",
+            "transfer",
+            300_000,
+            &day(-3),
+            Some("ktb"),
+            Some("kbank"),
+            "FUND BUY",
+            "KTC · stmt:f7",
+        );
+        conn.execute(
+            "UPDATE records SET to_holding_id = 'holding-1' WHERE id = 'buy'",
+            [],
+        )
+        .unwrap();
+        run_migration(&conn);
+        assert_eq!(account_of(&conn, "buy").as_deref(), Some("card_ktc"));
+        assert_eq!(
+            count_rows(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE id = 'buy' AND to_account_id = 'kbank' AND to_holding_id = 'holding-1'"
+            ),
+            1,
+            "the holding side is kept"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_leaves_lines_the_person_moved_elsewhere() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "moved",
+            "spending",
+            10_000,
+            &day(-3),
+            Some("bbl"),
+            None,
+            "SHOP",
+            "KTC · stmt:f8",
+        );
+        old_line(
+            &conn,
+            "pointed",
+            "transfer",
+            5_000,
+            &day(-3),
+            Some("ktb"),
+            Some("kbank"),
+            "KBANK",
+            "KTC · stmt:f9",
+        );
+        run_migration(&conn);
+        assert_eq!(account_of(&conn, "moved").as_deref(), Some("bbl"));
+        assert_eq!(account_of(&conn, "pointed").as_deref(), Some("ktb"));
+        assert_eq!(
+            count_rows(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE id = 'pointed' AND to_account_id = 'kbank'"
+            ),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_keeps_updated_at() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "spend",
+            "spending",
+            10_000,
+            &day(-3),
+            Some("ktb"),
+            None,
+            "SHOP",
+            "KTC · stmt:f10",
+        );
+        old_line(
+            &conn,
+            "placeholder",
+            "transfer",
+            20_000,
+            &day(-3),
+            Some("ktb"),
+            None,
+            "PAYMENT",
+            "KTC · stmt:f11",
+        );
+        conn.execute(
+            "UPDATE records SET updated_at = '2026-10-21T11:00:00+07:00' WHERE id IN ('spend', 'placeholder')",
+            [],
+        )
+        .unwrap();
+        run_migration(&conn);
+        assert_eq!(account_of(&conn, "spend").as_deref(), Some("card_ktc"));
+        assert_eq!(
+            count_rows(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE id IN ('spend', 'placeholder') AND updated_at = '2026-10-21T11:00:00+07:00'"
+            ),
+            2
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_enables_only_cards_that_received_lines() {
+        let (conn, path) = temp_db();
+        old_line(
+            &conn,
+            "ktc",
+            "spending",
+            12_900,
+            &day(-3),
+            Some("ktb"),
+            None,
+            "SPOTIFY",
+            "KTC · stmt:f12",
+        );
+        run_migration(&conn);
+        assert_eq!(
+            count_rows(&conn, "SELECT enabled FROM accounts WHERE id = 'card_ktc'"),
+            1
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT enabled FROM accounts WHERE id = 'card_scb'"),
+            0
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT enabled FROM accounts WHERE id = 'card_aeon'"),
+            0
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn migration_runs_once_and_is_a_no_op_on_an_empty_database() {
+        let (conn, path) = temp_db();
+        assert_eq!(
+            count_rows(
+                &conn,
+                "SELECT COUNT(*) FROM app_settings WHERE key = 'cards_migrated' AND value = '1'"
+            ),
+            1
+        );
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM records"), 0);
+
+        // The first start marked the migration done, so a line filed on the bank afterwards stays.
+        old_line(
+            &conn,
+            "ktc",
+            "spending",
+            12_900,
+            &day(-3),
+            Some("ktb"),
+            None,
+            "SPOTIFY",
+            "KTC · stmt:f13",
+        );
+        drop(conn);
+        let conn = init_db(&path).expect("second start");
+        assert_eq!(account_of(&conn, "ktc").as_deref(), Some("ktb"));
+
+        // A migrated line the person moves back to a bank by hand stays there, through a restart.
+        run_migration(&conn);
+        assert_eq!(account_of(&conn, "ktc").as_deref(), Some("card_ktc"));
+        conn.execute("UPDATE records SET account_id = 'ktb' WHERE id = 'ktc'", [])
+            .unwrap();
+        drop(conn);
+        let conn = init_db(&path).expect("third start");
+        assert_eq!(account_of(&conn, "ktc").as_deref(), Some("ktb"));
+        drop(conn);
         cleanup(&path);
     }
 }

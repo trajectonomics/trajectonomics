@@ -7,6 +7,15 @@
   import WalletPicker from "./WalletPicker.svelte";
   import { api } from "$lib/api";
   import { track } from "$lib/analytics";
+  import { applyReconcileKey } from "$lib/amountInput";
+  import {
+    actualFromField,
+    canSaveAmount,
+    defaultOption,
+    fieldComputed,
+    padKeyTouches,
+    reconcilePadValue,
+  } from "$lib/reconcilePad";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { pocketLook } from "$lib/pocketLook";
   import { isAccountNumberName, pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -38,6 +47,7 @@
     onClose,
     onSaved,
     onChanged,
+    onStale,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -49,6 +59,8 @@
     onSaved: (payload: WalletsPayload) => void;
     /** Reloads the wallet list after a rename or a removal, before the sheet closes. */
     onChanged: () => void | Promise<void>;
+    /** Reloads the wallet list when a save is refused because the balance moved (ADR 0021). */
+    onStale: () => void | Promise<void>;
   } = $props();
 
   const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
@@ -62,18 +74,35 @@
   );
   const computed = $derived(pocket !== null ? pocket.balanceSatang : (wallet?.main.balanceSatang ?? null));
   const startComputed = untrack(() => computed);
+  // A card's field is the amount owed, so it is the balance with its sign flipped (ADR 0020 section 5).
+  const isCard = $derived(account?.kind === "card");
+  const liveField = $derived(fieldComputed(computed, isCard));
 
-  // A slot that has never been checked opens on 0 ฿ with the pad up: the display already
-  // reads 0, so the check key must save it, and a first digit replaces the leading zero
-  // (`appendAmountKey`'s rule, mirrored in `tapKey`) so typing 5 gives 5, not 05.
-  let expr = $state<string>(startComputed === null ? "0" : String(startComputed / 100));
-  let showNumpad = $state<boolean>(startComputed === null);
+  // A slot that has never been checked opens on 0 ฿: the display already reads 0, so the
+  // check key must save it, and a first digit replaces the leading zero (`tapKey`) so typing
+  // 5 gives 5, not 05. A checked slot opens on its old value with that value selected, so the
+  // first digit replaces it (`applyReconcileKey`).
+  const startValueText = untrack(() => (liveField === null ? "0" : String(liveField / 100)));
+  let expr = $state<string>(startValueText);
+  let replacing = $state<boolean>(startComputed !== null);
+  // Until the person types, the pad follows the live balance and stays selected (#1338), so a
+  // balance that moves while the sheet is open is what an untouched check confirms (ADR 0021).
+  let touched = $state<boolean>(false);
+  const liveValueText = $derived(liveField === null ? "0" : String(liveField / 100));
+  $effect(() => {
+    const next = reconcilePadValue(untrack(() => expr), touched, liveField);
+    if (next === untrack(() => expr)) return;
+    expr = next;
+    replacing = true;
+  });
+  let showNumpad = $state<boolean>(true);
   let option = $state<"spending" | "income" | "transfer" | null>(null);
   let categoryId = $state<string | null>(null);
   let categoryPicked = $state<boolean>(false);
   // The grid of categories stays folded: the amount is the one thing to fill in first.
   let categoryOpen = $state<boolean>(false);
-  let countsAsIncome = $state<boolean>(true);
+  // A card's income is a refund, which does not count as income (ADR 0020, the lead's choice 2).
+  let countsAsIncome = $state<boolean>(untrack(() => account?.kind !== "card"));
   let counterpartAccountId = $state<string | null>(null);
   let counterpartPocketId = $state<string | null>(null);
   let counterpartPicked = $state<boolean>(false);
@@ -105,8 +134,12 @@
     });
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
-  const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
-  const diff = $derived(computed === null ? null : satangValue - computed);
+  // What the field shows, signed: a card's amount owed may be below 0 (a credit), and a
+  // wallet's field is refused below 0 by canSave, so no clamp here.
+  const fieldSatang = $derived(Math.round(evaluatedBaht * 100));
+  // What the check sends: a card sends −owed, a wallet keeps today's clamp at 0.
+  const actualSatang = $derived(actualFromField(fieldSatang, isCard));
+  const diff = $derived(computed === null ? null : actualSatang - computed);
   const isFirstBalance = $derived(computed === null);
 
   // Money coming in can be someone paying a debt back; money going out can be the person
@@ -120,7 +153,7 @@
   let paybacksOpen = $state(false);
 
   $effect(() => {
-    if (debtsRequested || computed === null || diff === null || diff === 0) return;
+    if (debtsRequested || isCard || computed === null || diff === null || diff === 0) return;
     debtsRequested = true;
     void api
       .listDebts("open")
@@ -143,8 +176,9 @@
   const sortedDebts = $derived(
     openDebts === null ? [] : sortReconcileDebts(cardDebts, differenceSize)
   );
+  // A card takes no paybacks: the engine refuses them there (ADR 0020 section 5).
   const paybacks = $derived(
-    diff !== null && diff !== 0 && openDebts !== null
+    diff !== null && diff !== 0 && openDebts !== null && !isCard
       ? allocateReconcilePaybacks(cardDebts, tickedDebtIds, differenceSize)
       : []
   );
@@ -154,21 +188,15 @@
   const explainSatang = $derived(
     diff === null ? null : diff > 0 ? remainingSatang : -remainingSatang
   );
-  const showPaybacks = $derived(diff !== null && diff > 0 && sortedDebts.length > 0);
-  const showRepayments = $derived(diff !== null && diff < 0 && sortedDebts.length > 0);
+  const showPaybacks = $derived(!isCard && diff !== null && diff > 0 && sortedDebts.length > 0);
+  const showRepayments = $derived(!isCard && diff !== null && diff < 0 && sortedDebts.length > 0);
   const visibleDebts = $derived(
     showAllPaybacks ? sortedDebts : sortedDebts.slice(0, 6)
   );
 
   // The sign of what is left picks the kind; a tap can still pick the other one.
-  const defaultOption = $derived<"spending" | "income" | null>(
-    explainSatang === null || explainSatang === 0
-      ? null
-      : explainSatang < 0
-        ? "spending"
-        : "income"
-  );
-  const effectiveOption = $derived(option ?? defaultOption);
+  const defaultKind = $derived(defaultOption(explainSatang, isCard));
+  const effectiveOption = $derived(option ?? defaultKind);
 
   const allowedOption = $derived.by(() => {
     if (explainSatang === null || explainSatang === 0) return null;
@@ -203,8 +231,8 @@
 
   const canSave = $derived(
     !saving &&
-      satangValue >= 0 &&
-      (isFirstBalance ? amountIsReal : true) &&
+      canSaveAmount(fieldSatang, isCard) &&
+      amountIsReal &&
       (explainSatang === null ||
         explainSatang === 0 ||
         (allowedOption !== null && !transferSameSlot))
@@ -231,34 +259,32 @@
   const slotLabel = $derived(
     account === null
       ? ""
-      : `${account.nameEn}${pocket !== null ? ` · ${pocketName}` : ` · ${t(lang, "main")}`}`
+      : `${account.nameEn}${pocket !== null ? ` · ${pocketName}` : ` · ${t(lang, isCard ? "amountOwed" : "main")}`}`
   );
 
   function tapKey(key: string) {
-    if (key === "AC") {
-      expr = "0";
-      return;
-    }
-    if (key === "BS") {
-      expr = expr.length <= 1 ? "0" : expr.slice(0, -1);
-      return;
-    }
     if (key === "=") {
       const value = evalCalcExpression(expr);
       if (value !== null) expr = String(value);
+      replacing = false;
       showNumpad = false;
       return;
     }
-    if (expr === "0" && /[0-9]/.test(key)) {
-      expr = key;
-    } else {
-      expr += key;
-    }
+    const next = applyReconcileKey(expr, key, replacing);
+    expr = next.expr;
+    replacing = next.replacing;
+  }
+
+  /** Opening the pad on an untouched old value selects it again, so the next digit replaces it. */
+  function toggleNumpad() {
+    if (!showNumpad && computed !== null && expr === liveValueText) replacing = true;
+    showNumpad = !showNumpad;
   }
 
   function messageFor(error: unknown): string {
     const code = String(error);
     if (code.includes("negative_balance")) return t(lang, "negativeBalance");
+    if (code.includes("balance_changed")) return t(lang, "balanceChanged");
     if (code.includes("resolution_required")) return t(lang, "resolutionRequired");
     if (code.includes("resolution_kind_invalid")) return t(lang, "resolutionKindInvalid");
     if (code.includes("transfer_same_slot")) return t(lang, "transferSameSlot");
@@ -288,6 +314,8 @@
   });
 
   function openEdit() {
+    // The pad would cover the form's Save, and its check key saves the balance instead.
+    showNumpad = false;
     if (pocket === null) return;
     const look = pocketLook(pocket, account);
     // A masked account number is not something to edit: show an empty field with the
@@ -320,6 +348,7 @@
   }
 
   function openRemove() {
+    showNumpad = false;
     if (pocket === null) return;
     removeError = null;
     removeOpen = true;
@@ -412,9 +441,10 @@
       const next = await api.reconcileBalance({
         accountId,
         pocketId,
-        actualSatang: satangValue,
+        actualSatang,
         localDate: todayYmd(),
         resolution: resolution(),
+        ...(computed !== null ? { expectedSatang: computed } : {}),
         ...(sentPaybacks.length > 0 ? { paybacks: sentPaybacks } : {}),
       });
       if (sentPaybacks.length > 0) {
@@ -428,6 +458,7 @@
     } catch (error) {
       submitError = messageFor(error);
       saving = false;
+      if (String(error).includes("balance_changed")) void onStale();
     }
   }
 </script>
@@ -446,7 +477,7 @@
       <Icon name="x" class="size-6" />
     </button>
     <div class="min-w-0 text-center">
-      <div class="truncate text-sm font-extrabold">{t(lang, "updateBalance")}</div>
+      <div class="truncate text-sm font-extrabold">{t(lang, isCard ? "updateAmountOwed" : "updateBalance")}</div>
       <div class="truncate text-[11px] font-semibold text-white/85">{slotLabel}</div>
     </div>
     <div class="size-10"></div>
@@ -457,15 +488,20 @@
     <button
       type="button"
       data-reconcile-amount
-      onclick={() => (showNumpad = !showNumpad)}
+      onclick={toggleNumpad}
       class="w-full rounded-2xl border-2 bg-[var(--bg-input)] p-4 text-left transition-colors {showNumpad
         ? 'border-[var(--brand)]'
         : 'border-[var(--border-strong)]'}"
     >
-      <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
+      <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, isCard ? "amountOwed" : "actualBalance")}</div>
       <div class="mt-1 flex items-center gap-1.5">
-        <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          {formatBaht(satangValue)}
+        <span
+          data-reconcile-selected={replacing ? "" : undefined}
+          class="rounded-lg text-4xl font-extrabold tracking-tight text-[var(--text-primary)] {replacing
+            ? 'bg-[var(--brand-border)] px-1'
+            : ''}"
+        >
+          {formatBaht(fieldSatang)}
         </span>
         {#if showNumpad}
           <span
@@ -480,7 +516,7 @@
       </div>
       <div class="mt-1 text-xs text-[var(--text-muted)]">
         {#if computed !== null}
-          {t(lang, "appSays").replace("{amount}", formatBaht(computed, true))}
+          {t(lang, "appSays").replace("{amount}", formatBaht(liveField ?? 0, true))}
         {:else}
           {t(lang, "firstBalanceHint")}
         {/if}
@@ -492,12 +528,22 @@
         <span class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "difference")}</span>
         {#if diff === 0}
           <span class="text-sm font-bold text-[var(--text-muted)]">{t(lang, "matchesApp")}</span>
+        {:else if isCard}
+          <!-- The card's difference is the change in what it owes: owing more is the spending colour. -->
+          <span class="text-sm font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
+            {diff < 0 ? "↑" : "↓"} {t(lang, "owed")} {diff < 0 ? "+" : "-"}{formatBaht(Math.abs(diff), true)}
+          </span>
         {:else}
           <span class="text-sm font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
             {diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)}
           </span>
         {/if}
       </div>
+    {/if}
+
+    <!-- Right under the difference, so a refusal stays in view above the open pad (ADR 0021). -->
+    {#if submitError}
+      <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
     {/if}
 
     {#snippet debtSettleCard(kind: "payback" | "repay", title: string)}
@@ -635,7 +681,7 @@
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
-            {t(lang, "income")}
+            {t(lang, isCard ? "refund" : "income")}
           </button>
           <button
             type="button"
@@ -729,10 +775,6 @@
       {/if}
     {/if}
 
-    {#if submitError}
-      <p class="px-1 text-sm font-semibold text-rose-500" role="status">{submitError}</p>
-    {/if}
-
     {#if pocket !== null}
       <!-- A sub-wallet's own page: edit its name, icon and colour here, or remove it with the
            same confirm the wallet sheet used, including moving a non-zero balance to Main. -->
@@ -815,12 +857,20 @@
   {#if showNumpad}
     <Numpad
       {lang}
-      {satangValue}
+      satangValue={fieldSatang}
       {saving}
       allowZero
+      allowNegative={isCard}
       submitDisabled={!canSave}
-      onKey={tapKey}
-      onInput={(value) => (expr = value)}
+      onKey={(key) => {
+        if (padKeyTouches(key)) touched = true;
+        tapKey(key);
+      }}
+      onInput={(value) => {
+        touched = true;
+        expr = value;
+        replacing = false;
+      }}
       onDone={() => (showNumpad = false)}
       onSubmit={save}
     />

@@ -1501,7 +1501,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       const input = (args["input"] ?? {}) as Args;
       const password = typeof input["password"] === "string" ? input["password"] : null;
       if (password === "needs-password") {
-        return { issuer: null, imported: 0, duplicates: 0, skipped: 0, needsPassword: true, wrongPassword: false, message: null };
+        return { issuer: null, imported: 0, duplicates: 0, matched: 0, skipped: 0, needsPassword: true, wrongPassword: false, message: null };
       }
       const statements = [
         { daysAgo: 1, amount: 249, payee: "Streaming", category: "cat_entertainment" },
@@ -1518,7 +1518,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           currency: "THB",
           localDate: localDate(at),
           localTime: "10:00",
-          accountId: "card",
+          accountId: "card_ktc",
           categoryId: statement.category,
           payeeRaw: statement.payee,
           note: "Statement import",
@@ -1544,7 +1544,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
           ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
           : b.localDate.localeCompare(a.localDate),
       );
-      return { issuer: "SCB", imported, duplicates: 0, skipped: 0, needsPassword: false, wrongPassword: false, message: null };
+      return { issuer: "KTC", imported, duplicates: 0, matched: 0, skipped: 0, needsPassword: false, wrongPassword: false, message: null };
     }
     case "send_feedback": {
       // The Demo never talks to the intake Worker; a receipt good for 180 days stands in.

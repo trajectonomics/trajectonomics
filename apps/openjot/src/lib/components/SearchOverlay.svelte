@@ -26,9 +26,15 @@
     onOpen: (record: RecordItem) => void;
   } = $props();
 
+  let searchInput = $state<HTMLInputElement | null>(null);
+
   function categoryMeta(id: string | null) {
     return categories.find((c) => c.id === id) ?? null;
   }
+
+  $effect(() => {
+    searchInput?.focus();
+  });
 </script>
 
 <div class="fixed inset-0 z-50 bg-[var(--bg-canvas)] flex flex-col overscroll-contain">
@@ -45,6 +51,7 @@
       <Icon name="chevron-left" class="size-6" />
     </button>
     <input
+      bind:this={searchInput}
       type="text"
       value={query}
       oninput={(e) => onQuery(e.currentTarget.value)}

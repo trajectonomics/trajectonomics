@@ -46,8 +46,8 @@ handled, so after a GPU reset or a backgrounded tab the canvas stays blank and n
 
 ### D2. The header (PR: header)
 
-- The logo tile grows from 40 px to 44 px below 640 px and 48 px from 640 px, and the mark inside it
-  fills about 70 % of the tile (it is 60 % today). The bar stays 64 px tall.
+- The logo tile is 36 px at every width (#1305 first drew 44 px below 640 px and 48 px from 640 px),
+  and the mark inside it fills about 70 % of the tile (it is 60 % today). The bar stays 64 px tall.
 - Below 768 px the bar shows the logo tile, the site's marker if it has one, the Language menu and a
   44×44 menu button. The nav links (and, on the Site, the GitHub link) move into a sheet that opens
   under the bar: full width, one 48 px row per link, text at least 16 px, the current page marked.
