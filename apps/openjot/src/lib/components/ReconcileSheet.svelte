@@ -81,9 +81,15 @@
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
-      if (!showNumpad) return false;
-      showNumpad = false;
-      return true;
+      if (showNumpad) {
+        showNumpad = false;
+        return true;
+      }
+      if (removeOpen) {
+        removeOpen = false;
+        return true;
+      }
+      return false;
     };
     return () => {
       backHandler.current = null;
@@ -275,6 +281,20 @@
   const shownCategoryName = $derived.by(() => {
     const chosen = filteredCategories.find((category) => category.id === shownCategoryId);
     return chosen === undefined ? null : lang === "th" ? chosen.nameTh : chosen.nameEn;
+  });
+
+  /** What the check key will save, named for the line above the pad (ADR 0021). */
+  const explainLabel = $derived.by(() => {
+    if (explainSatang === 0) return t(lang, "paybackExplain");
+    if (effectiveOption === "transfer") {
+      const counterpart =
+        shownCounterpartAccountId === null ? undefined : accounts.find((item) => item.id === shownCounterpartAccountId);
+      if (counterpart === undefined) return t(lang, "outside");
+      return lang === "th" ? counterpart.nameTh : counterpart.nameEn;
+    }
+    // A card's decrease is money it gets back, not income (ADR 0020, the lead's choice 2).
+    if (effectiveOption === "income" && isCard) return t(lang, "refund");
+    return effectiveOption === "income" ? t(lang, "income") : t(lang, "spending");
   });
 
   const saveLabel = $derived(
@@ -534,7 +554,8 @@
         type="button"
         data-session-back
         onclick={session.onBack}
-        class="h-10 rounded-full px-2 text-sm font-bold active:bg-black/15"
+        disabled={saving}
+        class="h-10 rounded-full px-2 text-sm font-bold active:bg-black/15 disabled:opacity-40"
       >
         ‹ {t(lang, "back")}
       </button>
@@ -561,7 +582,8 @@
           type="button"
           data-session-skip
           onclick={session.onSkip}
-          class="h-10 rounded-full px-2 text-sm font-bold active:bg-black/15"
+          disabled={saving}
+          class="h-10 rounded-full px-2 text-sm font-bold active:bg-black/15 disabled:opacity-40"
         >
           {t(lang, "skip")}
         </button>
@@ -957,12 +979,11 @@
       class="mx-4 mb-2 flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left text-sm font-bold text-[var(--text-primary)] shadow-xs"
     >
       <span class="truncate">
-        {diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)} ·
-        {effectiveOption === "income"
-          ? t(lang, "income")
-          : effectiveOption === "transfer"
-            ? t(lang, "transfer")
-            : t(lang, "spending")}{shownCategoryName !== null ? ` · ${shownCategoryName}` : ""}
+        {diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)} · {explainLabel}{explainSatang !== 0 &&
+        effectiveOption !== "transfer" &&
+        shownCategoryName !== null
+          ? ` · ${shownCategoryName}`
+          : ""}
       </span>
     </button>
   {/if}

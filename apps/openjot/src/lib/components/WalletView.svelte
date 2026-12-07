@@ -116,14 +116,22 @@
 
   function openSession() {
     if (payload === null) return;
-    const next =
-      hero?.kind === "continue" && storedSession !== null
-        ? storedSession
-        : startSession(sessionItemsNow, payload, new Date());
+    // Read the stored session now, not the copy from mount: yesterday's must never be continued.
+    const stored = loadSession(new Date());
+    storedSession = stored;
+    const next = stored ?? startSession(sessionItemsNow, payload, new Date());
     saveSession(next);
     session = next;
     sessionNotice = null;
   }
+
+  $effect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") storedSession = loadSession(new Date());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  });
 
   function leaveSession(notice: string | null) {
     session = null;

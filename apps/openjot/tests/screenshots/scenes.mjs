@@ -99,9 +99,15 @@ const startSession = async (page) => {
   await page.waitFor("[data-session-skip]");
 };
 
+const skipSteps = async (page, count) => {
+  for (let step = 0; step < count; step++) await page.click("[data-session-skip]");
+};
+
+// With `cards: true` the walk starts on KTC (sessionItems: [slot:card_ktc:main, slot:kbank:main, ...]),
+// so one skip reaches K PLUS's main slot.
 const sessionOnBankSlot = async (page) => {
   await startSession(page);
-  await page.click("[data-session-skip]");
+  await skipSteps(page, 1);
   await page.waitFor("[data-reconcile-selected]");
 };
 
@@ -579,13 +585,15 @@ export const scenes = [
     },
   },
   {
-    // A bank's main slot, the pad open with the old balance selected (the card step is skipped).
+    // A bank's main slot, the pad open with the old balance selected (KTC is skipped).
     name: "wallet-session-slot",
+    fixture: { cards: true },
     run: sessionOnBankSlot,
   },
   {
     // A new value typed over the old one: the summary line above the pad names the difference.
     name: "wallet-session-difference",
+    fixture: { cards: true },
     run: async (page) => {
       await sessionOnBankSlot(page);
       await page.click('[data-numpad-key="AC"]');
@@ -594,24 +602,25 @@ export const scenes = [
     },
   },
   {
-    // A holding step: the value pad, the units line and Units changed?. Skips to the first holding.
+    // A holding step: the value pad, the units line and Units changed?. The walk starts on
+    // Bitkub's cash slot (sessionItems: [slot:bitkub:main, holding:btc, holding:eth, ...]), so
+    // one skip reaches the first holding.
     name: "wallet-session-holding",
+    fixture: { invest: true },
     run: async (page) => {
       await startSession(page);
-      for (let step = 0; step < 40; step++) {
-        if (await page.evaluate('!!document.querySelector("[data-session-units]")')) break;
-        await page.click("[data-session-skip]");
-      }
+      await skipSteps(page, 1);
       await page.waitFor("[data-session-units]");
     },
   },
   {
-    // The end with one item skipped: the summary lists it, and a tap returns to that step.
+    // The end with exactly one item skipped: the walk saves every step it can (the untouched
+    // check key) and skips the one first balance with no value yet, TrueMoney, which is last
+    // (sessionItems: kbank main, two pockets, scb main, truemoney main).
     name: "wallet-session-summary",
     run: async (page) => {
       await startSession(page);
-      await page.click("[data-session-skip]");
-      for (let step = 0; step < 60; step++) {
+      for (let step = 0; step < 20; step++) {
         if (await page.evaluate('!!document.querySelector("[data-session-summary-line]")')) break;
         const canSave = await page.evaluate(
           '(() => { const button = document.querySelector(\'button[aria-label="Save"]\'); return !!button && !button.disabled; })()',
@@ -621,10 +630,11 @@ export const scenes = [
       await page.waitFor("[data-session-summary-line]");
     },
   },
-  { name: "wallet-session-thai", fixture: THAI, run: sessionOnBankSlot },
+  { name: "wallet-session-thai", fixture: { ...THAI, cards: true }, run: sessionOnBankSlot },
   {
-    // The first step on the Demo's card, asking for the amount owed.
+    // The first step on the Demo's card, asking for the amount owed (sessionItems puts KTC first).
     name: "wallet-session-card",
+    fixture: { cards: true },
     run: async (page) => {
       await startSession(page);
       await page.waitFor("[data-reconcile-amount]");

@@ -47,18 +47,28 @@
   let session = $state<BalanceSession>(untrack(() => initial));
   const padBack: { current: (() => boolean) | null } = { current: null };
   let holdingSheetId = $state<string | null>(null);
+  // True while the reload after the last step runs, so the summary never flashes before
+  // endsQuietly is known.
+  let settling = $state<boolean>(false);
 
   function present(): string[] {
     return session.keys.filter((key) => itemForKey(key, payload) !== null);
+  }
+
+  /** Reloads the wallets, then marks the steps the payload no longer holds as gone. */
+  async function reloadAndResolve() {
+    await onReload();
+    session = reduceSession(session, { type: "resolve", presentKeys: present(), at: new Date().toISOString() });
+    saveSession(session);
   }
 
   /** Moves the session, saves it, reloads the wallets, then resolves the steps that are still there. */
   async function move(action: SessionAction) {
     session = reduceSession(session, action);
     saveSession(session);
-    await onReload();
-    session = reduceSession(session, { type: "resolve", presentKeys: present(), at: new Date().toISOString() });
-    saveSession(session);
+    settling = currentKey(session) === null;
+    await reloadAndResolve();
+    settling = false;
     if (currentKey(session) === null && endsQuietly(session)) finish();
   }
 
@@ -85,7 +95,12 @@
 
   $effect(() => {
     backHandler.current = () => {
+      // The open pad, then the remove confirm, then Units changed?, then the session quits.
       if (padBack.current?.()) return true;
+      if (holdingSheetId !== null) {
+        holdingSheetId = null;
+        return true;
+      }
       quit();
       return true;
     };
@@ -147,7 +162,7 @@
 </script>
 
 {#key key}
-  {#if key === null}
+  {#if key === null && !settling}
     <!-- The summary: the walk is over, and a skipped step can be reopened from here. -->
     <div class="fixed inset-0 z-50 flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header class="shrink-0 px-4 pb-3 text-white" style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); padding-top: max(env(safe-area-inset-top), 36px);">
@@ -158,7 +173,8 @@
           {t(lang, "sessionSummaryLine")
             .replace("{updated}", String(summary.updated))
             .replace("{checked}", String(summary.checked))
-            .replace("{skipped}", String(summary.skipped))}
+            .replace("{skipped}", String(summary.skipped))}{#if summary.gone > 0}
+            · {t(lang, "sessionGone").replace("{n}", String(summary.gone))}{/if}
         </p>
         <p class="text-sm text-[var(--text-secondary)]">
           {t(lang, "sessionTotalLine")
@@ -228,11 +244,13 @@
       walletName={walletNameOf(holdingFor.wallet.account.id)}
       {position}
       {total}
+      backHandler={padBack}
       onSaved={(outcome) => move({ type: "saved", outcome, adjustmentId: null, at: new Date().toISOString() })}
       onSkip={() => move({ type: "skip", at: new Date().toISOString() })}
       onBack={backAvailable ? () => move({ type: "back", at: new Date().toISOString() }) : null}
       onQuit={quit}
       onUnits={() => (holdingSheetId = holdingFor.holding.id)}
+      onGone={() => void reloadAndResolve()}
     />
     {#if holdingSheetId !== null}
       <HoldingSheet

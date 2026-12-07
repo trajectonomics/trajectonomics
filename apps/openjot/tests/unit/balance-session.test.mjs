@@ -377,6 +377,18 @@ test("sessionSummary counts outcomes and the total change", () => {
   });
 });
 
+test("sessionSummary counts the steps that went gone", () => {
+  const at = NOW.toISOString();
+  let session = sessionOf([A, B, C]);
+  session = reduceSession(session, { type: "resolve", presentKeys: [A, C], at });
+  session = reduceSession(session, { type: "saved", outcome: "checked", adjustmentId: null, at });
+  session = reduceSession(session, { type: "saved", outcome: "checked", adjustmentId: null, at });
+  const summary = sessionSummary(session, payload([], 1_000_000));
+  assert.equal(summary.gone, 1);
+  assert.equal(summary.checked, 2);
+  assert.equal(summary.skipped, 0);
+});
+
 test("heroAction offers continue for today's unfinished session, start otherwise, nothing for no items", () => {
   const items = [slotItem("a"), slotItem("b"), slotItem("c"), slotItem("d"), slotItem("e"), slotItem("f")];
   assert.deepEqual(heroAction(items, null), { kind: "start", count: 6 });

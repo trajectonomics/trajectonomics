@@ -99,11 +99,11 @@ Wallets already exist, each with a balance. Three source apps for the money (KBa
 Each statement issuer's credit card is a wallet of its own, seeded disabled (`src-tauri/src/cards.rs:30`, `ALL_CARD_ISSUERS`). Its amount owed is checked like a bank's balance (ADR 0020 section 5), so the card has a slot, and the Demo's KTC card owes 9,850 ฿ at the start.
 
 1. Wallet tab (1) (`+page.svelte:4458-4466`).
-2. Update balances (1) (`WalletView.svelte:494`, the hero button). The balance session (`balanceSession.ts:48`) walks the card first, then each bank, then each holding, with the pad up on the old value and that value selected, so the first digit replaces it (`ReconcileSheet.svelte:85-98`, `amountInput.ts:62-78`).
+2. Update balances (1) (`WalletView.svelte:499-505`, the hero button). The balance session (`balanceSession.ts:48`) walks the card first, then each bank, then each holding, with the pad up on the old value and that value selected, so the first digit replaces it (`ReconcileSheet.svelte:116-130`, `amountInput.ts:62-78`).
 3. Credit card (the first step): ⇄ open the card app, read the amount owed, ⇄ come back to the open step. Five digit keys, which are taps on the pad, then the check key (1) (`Numpad.svelte:253-261`). The save moves on, and the session never closes between steps.
-4. For each of KBank, SCB, TrueMoney: ⇄ leave OpenJot, read the number, ⇄ come back to the open step. Five digit keys, then the check key (6). A difference is already classed as spending or income (`ReconcileSheet.svelte:198`), and the category can stay empty, so no extra tap. A transfer explanation into a wallet already confirmed in the session shrinks the spending that wallet's own step wrote (`wallet.rs:1657`, `shrink_counterpart_adjustments`), so nothing is booked twice.
-5. For each holding: ⇄ the broker, read the value, ⇄ come back. Five digit keys, then the check key (6) (`SessionHoldingStep.svelte:77-96`). An equal value is a check that keeps the value deriving. Units are never asked in a session: a changed unit count is the Units changed? link, which opens the holding sheet and is not on this route.
-6. The last save closes the session and shows a notice on the Wallet tab (`BalanceSession.svelte:65-75`, `finish`). Nothing was skipped, so there is no summary and no Done. No Back is spent anywhere, because the sheet stays up between steps.
+4. For each of KBank, SCB, TrueMoney: ⇄ leave OpenJot, read the number, ⇄ come back to the open step. Five digit keys, then the check key (6). A difference is already classed as spending or income (`ReconcileSheet.svelte:231`, `defaultKind`), and the category can stay empty, so no extra tap. A transfer explanation into a wallet already confirmed in the session shrinks the spending that wallet's own step wrote (`wallet.rs:1657`, `shrink_counterpart_adjustments`), so nothing is booked twice.
+5. For each holding: ⇄ the broker, read the value, ⇄ come back. Five digit keys, then the check key (6) (`SessionHoldingStep.svelte:118-138`). An equal value is a check that keeps the value deriving. Units are never asked in a session: a changed unit count is the Units changed? link, which opens the holding sheet and is not on this route.
+6. The last save closes the session and shows a notice on the Wallet tab (`BalanceSession.svelte:75-85`, `finish`). Nothing was skipped, so there is no summary and no Done. No Back is spent anywhere, because the sheet stays up between steps.
 
 `Taps: 44 · Fields: 0 · Gestures: 0 · App switches: 14`
 
@@ -115,14 +115,14 @@ With the copied-amount chip (#1341, `Numpad.svelte:177-188`) filling every numbe
 
 ## J4. First week
 
-Play Store taps are **unverified**. A new database enables all 20 banks and Cash (`db.rs:917-936`) and leaves the 58 investment apps disabled (`db.rs:941-943`). The Wallet tab lists an account only after a record, a balance, a pocket or a holding (`wallet.rs:870-894`). A fresh install shows an empty wallet list.
+Play Store taps are **unverified**. A new database enables all 20 banks and Cash (`db.rs:917-936`) and leaves the 58 investment apps disabled (`db.rs:941-943`). The Wallet tab lists an account only after a record, a balance, a pocket or a holding (`wallet.rs:878-902`). A fresh install shows an empty wallet list.
 
 1. ⇄ Open the new app (1).
 2. Eight-step tour (`Onboarding.svelte:84`): Next on welcome, private, scan, setup and habits (5); Not now on the stats step (1) (`Onboarding.svelte:873-878`); focus the name and type it (1 tap, 1 field); Allow photo access (1) (`Onboarding.svelte:824-829`); the system Allow (1); Let's go (1) (`Onboarding.svelte:855-862`). Theme and month-start can stay on their defaults.
 3. With permission granted, Let's go scans the last 3 months (`src/lib/firstScan.ts:7`, `+page.svelte:1250-1255`). No extra tap.
 4. Wallet tab. The first visit opens the wallet guide; Got it is 1 tap (`GuideSheet.svelte:174-178`, `src/lib/guides.ts:165`).
-5. For KBank, SCB and TrueMoney: Add wallet (1) (`WalletView.svelte:521-527`), tap the bank (1), five digit keys on the already-open first-balance pad, check (1). Eight taps each. `chooseAvailable` opens that pad when the slot has never been checked (`WalletView.svelte:229-242`).
-6. Add wallet again, search for a credit card (1 tap to focus, 1 field). The Credit cards group lists the matching cards (`WalletView.svelte:767-790`). Close (1).
+5. For KBank, SCB and TrueMoney: Add wallet (1) (`WalletView.svelte:585-591`), tap the bank (1), five digit keys on the already-open first-balance pad, check (1). Eight taps each. `chooseAvailable` opens that pad when the slot has never been checked (`WalletView.svelte:273-286`).
+6. Add wallet again, search for a credit card (1 tap to focus, 1 field). The Credit cards group lists the matching cards (`WalletView.svelte:831-854`). Close (1).
 7. Home (1), then one cash expense: Add record (1), two amount keys, category (2), Save (1).
 
 `Taps: 46 · Fields: 2 · Gestures: 0 · App switches: 1`

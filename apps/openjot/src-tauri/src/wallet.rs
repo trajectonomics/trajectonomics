@@ -5027,19 +5027,10 @@ mod tests {
         let (conn, path) = temp_db();
         insert_anchor(&conn, "kbank", None, 10_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
         insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
-        insert_record(
-            &conn,
-            "spending",
-            300,
-            &today(),
-            Some("kbank"),
-            Some("cat_other_spend"),
-            None,
-            None,
-            None,
-        );
 
-        reconcile_balance(&conn, &reconcile_input("kbank", None, 9_700)).unwrap();
+        let mut morning = reconcile_input("kbank", None, 9_700);
+        morning.resolution = Some(spending_resolution(300));
+        reconcile_balance(&conn, &morning).unwrap();
 
         let mut scb = reconcile_input("scb", None, 25_000);
         scb.resolution = Some(transfer_to("kbank"));
@@ -5047,7 +5038,10 @@ mod tests {
         reconcile_balance(&conn, &scb).unwrap();
 
         assert_eq!(
-            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'spending' AND amount_satang = 300"),
+            count_rows(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE kind = 'spending' AND amount_satang = 300 AND adjusts_since IS NOT NULL"
+            ),
             1
         );
         assert_eq!(
