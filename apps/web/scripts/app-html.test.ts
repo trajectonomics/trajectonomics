@@ -35,7 +35,7 @@ describe("the app's head", () => {
 		const html = read("src/app.html")
 		const light = token(themeCss("light"), "ds-color-background")
 		const dark = token(themeCss("dark"), "ds-color-background")
-		expect(light).toBe("#ffffff")
+		expect(light).toBe("#faf7f0")
 		expect(dark).toBe("#0a0a0a")
 		expect(html).toContain('<html lang="en" data-theme="dark">')
 		expect(html.match(/name="theme-color"/g)).toHaveLength(1)
