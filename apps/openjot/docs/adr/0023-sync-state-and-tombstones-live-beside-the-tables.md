@@ -68,8 +68,8 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
 
 ## Consequences
 
-- **Tombstones are never purged.** ADR 0006 keeps a deleted row so a later edit cannot resurrect
-  it into a different state, so `sync_rows` grows with every delete. The size is one row per
+- **Tombstones are never purged.** ADR 0006 keeps a deleted record, with its fields, so other
+  devices learn of the delete and it can be restored, so `sync_rows` grows with every delete. The size is one row per
   delete, and it is not read by any screen.
 - **Re-saving a record's tags or legs stamps the field even when nothing changed.** The child
   rows are deleted and inserted again, and each insert stamps `_tags` or `_legs`. A merge then

@@ -59,7 +59,7 @@ sync's own state.
 | `activity_log` | A per-day counter for this phone's streaks. |
 | `scanned_media` | This phone's gallery scan bookkeeping; scanning again rebuilds it. |
 | `scanned_months` | This phone's gallery scan bookkeeping; scanning again rebuilds it. |
-| `intake_receipts` | A device secret for sending feedback and donation receipts. |
+| `intake_receipts` | Receipts for the feedback and slip donations this phone sent, with the secret that deletes each one. ADR 0006 lists it as device-only; a backup still carries it to a new phone (intake [ADR 0001](../../intake/docs/adr/0001-intake-holds-masked-donations-and-feedback.md), decision 10). |
 | `instrument_prices` | A price cache, fetched again from the platform. |
 | `price_feed_files` | A price cache, fetched again from the platform. |
 | `sync_clock` | Sync's own state: this device's clock. |

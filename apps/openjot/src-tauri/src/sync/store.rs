@@ -106,6 +106,7 @@ pub fn install(conn: &Connection) -> Result<(), String> {
 
 /// Drops every sync trigger. A test that drops a column calls this first: SQLite refuses to drop a
 /// column that a trigger names.
+#[cfg(test)]
 pub(crate) fn drop_triggers(conn: &Connection) -> Result<(), String> {
     let names: Vec<String> = {
         let mut stmt = conn
