@@ -17,8 +17,14 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::cards::is_card_kind;
 use crate::db::{ensure_pocket_belongs, list_accounts, upsert_record, Account, RecordInput};
 use crate::holdings::{holdings_for_account, HoldingItem};
+
+/// ADR 0020 section 3: a statement line moves a slot only when a card is one of its two sides.
+const COUNTED_RECORD: &str = "(records.source != 'pdf_statement' OR EXISTS (
+    SELECT 1 FROM accounts card WHERE card.kind = 'card'
+    AND card.id IN (records.account_id, records.to_account_id)))";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,6 +106,9 @@ pub struct WalletsPayload {
     pub total_assets_satang: i64,
     /// The known holding values of the listed wallets.
     pub invested_satang: i64,
+    /// What is owed on the listed card wallets: their known balances with the sign flipped,
+    /// so it is negative when the cards are in credit overall (ADR 0020 section 4).
+    pub owed_satang: i64,
     pub unset_count: u32,
     pub wallets: Vec<WalletItem>,
     pub available_accounts: Vec<Account>,
@@ -114,6 +123,10 @@ pub struct BalanceAnchor {
     pub balance_satang: i64,
     pub local_date: String,
     pub set_at: String,
+    /// True for an anchor the engine wrote to keep a balance it already showed (ADR 0020
+    /// section 5). It never moves "last checked" or a check's window.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -195,7 +208,7 @@ pub struct LedgerMovement {
 }
 
 pub(crate) fn is_wallet_kind(kind: &str) -> bool {
-    matches!(kind, "bank" | "wallet" | "cash" | "invest")
+    matches!(kind, "bank" | "wallet" | "cash" | "invest") || is_card_kind(kind)
 }
 
 /// A record counts for an anchor when it is on a later local date, or on the anchor's
@@ -274,6 +287,16 @@ fn account_by_id(conn: &Connection, id: &str) -> Result<Option<Account>, String>
     Ok(list_accounts(conn)?.into_iter().find(|a| a.id == id))
 }
 
+fn account_kind(conn: &Connection, id: &str) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT kind FROM accounts WHERE id = ?1",
+        params![id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|e| format!("read account kind: {e}"))
+}
+
 fn stamp_instant(stamp: &str) -> i64 {
     DateTime::parse_from_rfc3339(stamp)
         .map(|dt| dt.timestamp_micros())
@@ -290,20 +313,41 @@ fn set_after(set_at: DateTime<Local>, stamp: Option<&str>) -> DateTime<Local> {
     }
 }
 
-/// The anchor with the latest instant for one slot, or `None` when it was never checked.
+/// The anchor with the latest instant for one slot, of either kind, or `None` when it was
+/// never checked. A slot's balance counts forward from it (ADR 0020 section 5).
 pub fn latest_anchor(
     conn: &Connection,
     account_id: &str,
     pocket_id: Option<&str>,
 ) -> Result<Option<BalanceAnchor>, String> {
+    latest_anchor_of(conn, account_id, pocket_id, false)
+}
+
+/// The latest anchor the person checked, skipping the kept anchors. "Last checked" and a later
+/// check's window read this one (ADR 0020 section 5).
+pub fn latest_checked_anchor(
+    conn: &Connection,
+    account_id: &str,
+    pocket_id: Option<&str>,
+) -> Result<Option<BalanceAnchor>, String> {
+    latest_anchor_of(conn, account_id, pocket_id, true)
+}
+
+fn latest_anchor_of(
+    conn: &Connection,
+    account_id: &str,
+    pocket_id: Option<&str>,
+    checked_only: bool,
+) -> Result<Option<BalanceAnchor>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, account_id, pocket_id, balance_satang, local_date, set_at
-             FROM balance_anchors WHERE account_id = ?1 AND pocket_id IS ?2",
+            "SELECT id, account_id, pocket_id, balance_satang, local_date, set_at, kept
+             FROM balance_anchors
+             WHERE account_id = ?1 AND pocket_id IS ?2 AND (?3 = 0 OR kept = 0)",
         )
         .map_err(|e| format!("prepare anchors: {e}"))?;
     let rows = stmt
-        .query_map(params![account_id, pocket_id], |r| {
+        .query_map(params![account_id, pocket_id, checked_only], |r| {
             Ok(BalanceAnchor {
                 id: r.get(0)?,
                 account_id: r.get(1)?,
@@ -311,6 +355,7 @@ pub fn latest_anchor(
                 balance_satang: r.get(3)?,
                 local_date: r.get(4)?,
                 set_at: r.get(5)?,
+                kept: r.get::<_, i64>(6)? != 0,
             })
         })
         .map_err(|e| format!("query anchors: {e}"))?;
@@ -332,12 +377,12 @@ fn movements_for_account(
     account_id: &str,
 ) -> Result<Vec<LedgerMovement>, String> {
     let mut stmt = conn
-        .prepare(
+        .prepare(&format!(
             "SELECT kind, amount_satang, local_date, created_at, account_id, pocket_id,
                     to_account_id, to_pocket_id, to_holding_id
              FROM records
-             WHERE (account_id = ?1 OR to_account_id = ?1) AND source != 'pdf_statement'",
-        )
+             WHERE (account_id = ?1 OR to_account_id = ?1) AND {COUNTED_RECORD}"
+        ))
         .map_err(|e| format!("prepare movements: {e}"))?;
     let rows = stmt
         .query_map(params![account_id], |r| {
@@ -372,9 +417,11 @@ pub fn slot_balance(
     };
     let movements = movements_for_account(conn, account_id)?;
     let today = Local::now().format("%Y-%m-%d").to_string();
+    let checked_at =
+        latest_checked_anchor(conn, account_id, pocket_id)?.map(|checked| checked.set_at);
     Ok(SlotBalance {
         balance_satang: Some(balance_forward(&anchor, &movements, account_id, pocket_id, &today)),
-        checked_at: Some(anchor.set_at.clone()),
+        checked_at,
     })
 }
 
@@ -788,6 +835,10 @@ pub fn teach_own_account(
     if account_id.is_empty() || last4.len() != 4 {
         return Ok(());
     }
+    // A card never learns an account number (ADR 0020 section 2).
+    if account_kind(conn, account_id)?.is_some_and(|kind| is_card_kind(&kind)) {
+        return Ok(());
+    }
     let existed: bool = conn
         .query_row(
             "SELECT 1 FROM own_bank_accounts WHERE account_id = ?1 AND last4 = ?2",
@@ -844,8 +895,10 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     let accounts = list_accounts(conn)?;
     let record_accounts = distinct_accounts(
         conn,
-        "SELECT DISTINCT account_id FROM records WHERE account_id IS NOT NULL AND source != 'pdf_statement'
-         UNION SELECT DISTINCT to_account_id FROM records WHERE to_account_id IS NOT NULL AND source != 'pdf_statement'",
+        &format!(
+            "SELECT DISTINCT account_id FROM records WHERE account_id IS NOT NULL AND {COUNTED_RECORD}
+             UNION SELECT DISTINCT to_account_id FROM records WHERE to_account_id IS NOT NULL AND {COUNTED_RECORD}"
+        ),
     )?;
     let anchor_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM balance_anchors")?;
     let pocket_accounts = distinct_accounts(conn, "SELECT DISTINCT account_id FROM pockets")?;
@@ -954,6 +1007,11 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
         .flat_map(|wallet| &wallet.holdings)
         .filter_map(|holding| holding.value_satang)
         .sum();
+    let owed_satang = -wallets
+        .iter()
+        .filter(|wallet| is_card_kind(&wallet.account.kind))
+        .filter_map(|wallet| wallet.balance_satang)
+        .sum::<i64>();
     let unset_count = wallets.iter().filter(|wallet| !wallet.is_complete).count() as u32;
     let available_accounts = accounts
         .into_iter()
@@ -963,6 +1021,7 @@ pub fn build_wallets(conn: &Connection) -> Result<WalletsPayload, String> {
     Ok(WalletsPayload {
         total_assets_satang,
         invested_satang,
+        owed_satang,
         unset_count,
         wallets,
         available_accounts,
@@ -997,7 +1056,7 @@ pub fn list_all_pockets(conn: &Connection) -> Result<Vec<PocketExport>, String> 
 pub fn list_all_anchors(conn: &Connection) -> Result<Vec<BalanceAnchor>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, account_id, pocket_id, balance_satang, local_date, set_at
+            "SELECT id, account_id, pocket_id, balance_satang, local_date, set_at, kept
              FROM balance_anchors ORDER BY set_at",
         )
         .map_err(|e| format!("prepare anchors: {e}"))?;
@@ -1010,6 +1069,7 @@ pub fn list_all_anchors(conn: &Connection) -> Result<Vec<BalanceAnchor>, String>
                 balance_satang: r.get(3)?,
                 local_date: r.get(4)?,
                 set_at: r.get(5)?,
+                kept: r.get::<_, i64>(6)? != 0,
             })
         })
         .map_err(|e| format!("query anchors: {e}"))?;
@@ -1154,6 +1214,9 @@ fn insert_pocket_row(
     color: Option<&str>,
 ) -> Result<(String, String), String> {
     let account = wallet_account(conn, account_id)?;
+    if is_card_kind(&account.kind) {
+        return Err("card_no_pockets".to_string());
+    }
     let name = clean_pocket_name(name)?;
     let icon = clean_pocket_icon(icon)?;
     let color = clean_pocket_color(color)?;
@@ -1292,6 +1355,15 @@ pub fn archive_pocket(conn: &Connection, id: &str) -> Result<(), String> {
 /// brings the same balance with it. A wallet with money still scheduled keeps it.
 pub fn remove_wallet(conn: &Connection, account_id: &str) -> Result<(), String> {
     let account = wallet_account(conn, account_id)?;
+    // A card that owes money stays listed, so the debt cannot leave the total (ADR 0020 edge
+    // cases). At 0, or unknown, it is removed like any wallet.
+    if is_card_kind(&account.kind)
+        && slot_balance(conn, &account.id, None)?
+            .balance_satang
+            .is_some_and(|balance| balance != 0)
+    {
+        return Err("card_has_balance".to_string());
+    }
     let today = Local::now().format("%Y-%m-%d").to_string();
     let scheduled: i64 = conn
         .query_row(
@@ -1541,15 +1613,43 @@ pub fn reconcile_guess(
     })
 }
 
+/// The day a check adjustment's window starts from (ADR 0020 section 5): the latest checked
+/// anchor dated before the check's day, so a second check on the same day carries the first
+/// check's window forward. With no such anchor, the check's own day, an empty window.
+fn adjustment_window_start(
+    conn: &Connection,
+    account_id: &str,
+    pocket_id: Option<&str>,
+    local_date: &str,
+) -> Result<String, String> {
+    let earlier: Option<String> = conn
+        .query_row(
+            "SELECT local_date FROM balance_anchors
+             WHERE account_id = ?1 AND pocket_id IS ?2 AND kept = 0 AND local_date < ?3
+             ORDER BY local_date DESC, set_at DESC LIMIT 1",
+            params![account_id, pocket_id, local_date],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("read adjustment window: {e}"))?;
+    Ok(earlier.unwrap_or_else(|| local_date.to_string()))
+}
+
 /// Sets a slot's true balance and records the difference that explains it.
 pub fn reconcile_balance(
     conn: &Connection,
     input: &ReconcileBalanceInput,
 ) -> Result<WalletsPayload, String> {
-    if input.actual_satang < 0 {
+    let account = wallet_account(conn, &input.account_id)?;
+    // A card's balance is negative when it owes money, and it may be in credit (ADR 0020
+    // section 5). Any other wallet's balance is never negative.
+    let card = is_card_kind(&account.kind);
+    if input.actual_satang < 0 && !card {
         return Err("negative_balance".to_string());
     }
-    let account = wallet_account(conn, &input.account_id)?;
+    if card && !input.paybacks.is_empty() {
+        return Err("invalid_payback".to_string());
+    }
     let pocket_id = input.pocket_id.as_deref().filter(|s| !s.is_empty());
     if let Some(pocket) = pocket_id {
         ensure_pocket_belongs(conn, pocket, Some(&account.id))?;
@@ -1712,6 +1812,8 @@ pub fn reconcile_balance(
                     _ => None,
                 };
 
+                let adjusts_since =
+                    adjustment_window_start(&tx, &account.id, pocket_id, &input.local_date)?;
                 let now = Local::now();
                 let note = resolution
                     .note
@@ -1781,14 +1883,19 @@ pub fn reconcile_balance(
                         payback: None,
                     },
                 )?;
+                tx.execute(
+                    "UPDATE records SET adjusts_since = ?2 WHERE id = ?1",
+                    params![record.id, adjusts_since],
+                )
+                .map_err(|e| format!("record adjustment window: {e}"))?;
                 if let Some((anchor, held)) = counterpart_hold {
                     let set_at = set_after(
                         set_after(Local::now(), Some(record.created_at.as_str())),
                         Some(anchor.set_at.as_str()),
                     );
                     tx.execute(
-                        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                        "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)",
                         params![
                             Uuid::new_v4().to_string(),
                             anchor.account_id,
@@ -1885,6 +1992,7 @@ mod tests {
             balance_satang: balance,
             local_date: local_date.to_string(),
             set_at: set_at.to_string(),
+            kept: false,
         }
     }
 
@@ -2833,12 +2941,6 @@ mod tests {
                 .available_accounts
                 .iter()
                 .any(|account| account.id == "cash")
-        );
-        assert!(
-            !payload
-                .available_accounts
-                .iter()
-                .any(|account| account.kind == "card")
         );
         cleanup(&path);
     }
@@ -4022,6 +4124,465 @@ mod tests {
             count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'kbank'"),
             1
         );
+        cleanup(&path);
+    }
+
+    fn enable_card(conn: &Connection, id: &str) {
+        conn.execute("UPDATE accounts SET enabled = 1 WHERE id = ?1", params![id])
+            .expect("enable card");
+    }
+
+    fn insert_statement_line(
+        conn: &Connection,
+        id: &str,
+        kind: &str,
+        amount: i64,
+        local_date: &str,
+        account: &str,
+        to_account: Option<&str>,
+    ) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, account_id, to_account_id,
+                                  source, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pdf_statement',
+                     '2026-01-02T10:00:00+07:00', '2026-01-02T10:00:00+07:00')",
+            params![id, kind, amount, local_date, account, to_account],
+        )
+        .expect("insert statement line");
+    }
+
+    fn insert_kept_anchor(conn: &Connection, account: &str, balance: i64, local_date: &str, set_at: &str) {
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
+             VALUES (?1, ?2, NULL, ?3, ?4, ?5, 1)",
+            params![Uuid::new_v4().to_string(), account, balance, local_date, set_at],
+        )
+        .expect("insert kept anchor");
+    }
+
+    fn adjusts_since_values(conn: &Connection) -> Vec<Option<String>> {
+        let mut stmt = conn
+            .prepare("SELECT adjusts_since FROM records WHERE kind = 'spending' AND source = 'manual' ORDER BY created_at")
+            .unwrap();
+        stmt.query_map([], |r| r.get::<_, Option<String>>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn card_spending_raises_the_amount_owed() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, 0, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_record(&conn, "spending", 12_000, "2026-01-02", Some("card_ktc"), None, None, None, None);
+        enable_card(&conn, "card_ktc");
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-12_000)
+        );
+        assert_eq!(build_wallets(&conn).unwrap().owed_satang, 12_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_card_refund_lowers_the_amount_owed() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, -20_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_record(&conn, "income", 5_000, "2026-01-02", Some("card_ktc"), None, None, None, None);
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-15_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_bill_payment_moves_the_bank_and_the_card_and_keeps_the_total() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "card_ktc", None, -30_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        enable_card(&conn, "card_ktc");
+        let before = build_wallets(&conn).unwrap().total_assets_satang;
+
+        insert_record(&conn, "transfer", 10_000, "2026-01-02", Some("kbank"), None, Some("card_ktc"), None, None);
+
+        assert_eq!(slot_balance(&conn, "kbank", None).unwrap().balance_satang, Some(90_000));
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-20_000)
+        );
+        assert_eq!(build_wallets(&conn).unwrap().total_assets_satang, before);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_cash_advance_raises_the_amount_owed_and_the_wallet() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, 0, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "cash", None, 10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        insert_record(&conn, "transfer", 5_000, "2026-01-02", Some("card_ktc"), None, Some("cash"), None, None);
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-5_000)
+        );
+        assert_eq!(slot_balance(&conn, "cash", None).unwrap().balance_satang, Some(15_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_buy_paid_by_card_raises_the_amount_owed() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, 0, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        let holding = add_holding_value(&conn, "kbank", "Bitcoin", "1", Some(1_000_000));
+
+        upsert_record(
+            &conn,
+            &RecordInput {
+                out_of_budget: false,
+                id: None,
+                kind: "transfer".to_string(),
+                amount_satang: 30_000,
+                local_date: "2026-01-02".to_string(),
+                local_time: None,
+                account_id: Some("card_ktc".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: None,
+                to_pocket_id: None,
+                to_holding_id: Some(holding),
+                units: Some("1".to_string()),
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("buy paid by card");
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-30_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn statement_lines_count_on_a_card_and_not_on_a_bank() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, 0, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        insert_statement_line(&conn, "stmt_card", "spending", 7_000, "2026-01-02", "card_ktc", None);
+        insert_statement_line(&conn, "stmt_bank", "spending", 25_000, "2026-01-02", "kbank", None);
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-7_000)
+        );
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(100_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_completed_payment_placeholder_moves_its_bank() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "card_ktc", None, -30_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        insert_statement_line(&conn, "pay", "transfer", 10_000, "2026-01-02", "kbank", Some("card_ktc"));
+
+        assert_eq!(slot_balance(&conn, "kbank", None).unwrap().balance_satang, Some(90_000));
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-20_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn total_assets_subtracts_what_is_owed_on_cards() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "card_ktc", None, -30_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        enable_card(&conn, "card_ktc");
+
+        let payload = build_wallets(&conn).unwrap();
+        assert_eq!(payload.total_assets_satang, 70_000);
+        assert_eq!(payload.owed_satang, 30_000);
+        assert_eq!(payload.invested_satang, 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_unchecked_card_is_unset_and_left_out_of_the_totals() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_record(&conn, "spending", 5_000, "2026-01-02", Some("card_ktc"), None, None, None, None);
+        enable_card(&conn, "card_ktc");
+
+        let payload = build_wallets(&conn).unwrap();
+        let card = wallet_of(&payload, "card_ktc");
+        assert_eq!(card.balance_satang, None);
+        assert_eq!(payload.unset_count, 1);
+        assert_eq!(payload.total_assets_satang, 100_000);
+        assert_eq!(payload.owed_satang, 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_card_in_credit_adds_to_the_total() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "card_ktc", None, 20_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        enable_card(&conn, "card_ktc");
+
+        let payload = build_wallets(&conn).unwrap();
+        assert_eq!(payload.total_assets_satang, 120_000);
+        assert_eq!(payload.owed_satang, -20_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_accepts_a_negative_balance_only_on_a_card() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("card_ktc", None, -123_000)).unwrap();
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-123_000)
+        );
+
+        let refused = reconcile_balance(&conn, &reconcile_input("kbank", None, -1)).unwrap_err();
+        assert_eq!(refused, "negative_balance");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_accepts_a_credit_balance_on_a_card() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, -10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("card_ktc", None, 20_000);
+        input.resolution = Some(income_resolution(30_000, false));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(20_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_on_a_card_resolves_a_lower_amount_owed_as_a_transfer_from_a_bank() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, -10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("card_ktc", None, -5_000);
+        input.resolution = Some(transfer_to("kbank"));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            slot_balance(&conn, "card_ktc", None).unwrap().balance_satang,
+            Some(-5_000)
+        );
+        assert_eq!(slot_balance(&conn, "kbank", None).unwrap().balance_satang, Some(95_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_refuses_paybacks_on_a_card() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, -10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("card_ktc", None, -20_000);
+        input.paybacks = vec![ReconcilePayback {
+            debt_id: "debt".to_string(),
+            amount_satang: 100,
+        }];
+        assert_eq!(
+            reconcile_balance(&conn, &input).unwrap_err(),
+            "invalid_payback"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_check_adjustment_records_the_date_it_adjusts_since() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("kbank", None, 90_000);
+        input.resolution = Some(spending_resolution(10_000));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(adjusts_since_values(&conn), vec![Some("2026-01-01".to_string())]);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_second_check_on_the_same_day_keeps_the_first_checks_window() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+
+        let mut first = reconcile_input("kbank", None, 90_000);
+        first.resolution = Some(spending_resolution(10_000));
+        reconcile_balance(&conn, &first).unwrap();
+
+        let mut second = reconcile_input("kbank", None, 85_000);
+        second.resolution = Some(spending_resolution(5_000));
+        reconcile_balance(&conn, &second).unwrap();
+
+        assert_eq!(
+            adjusts_since_values(&conn),
+            vec![Some("2026-01-01".to_string()), Some("2026-01-01".to_string())]
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_counterpart_reanchor_is_a_kept_anchor() {
+        let (conn, path) = temp_db();
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 10_000)).unwrap();
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+
+        let mut input = reconcile_input("scb", None, 15_000);
+        input.resolution = Some(transfer_to("kbank"));
+        input.counterpart_already_checked = true;
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'kbank' AND kept = 1"),
+            1
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors WHERE account_id = 'kbank' AND kept = 0"),
+            1
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_kept_anchor_moves_neither_checked_at_nor_the_next_checks_window() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 100_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        insert_kept_anchor(&conn, "kbank", 100_000, "2026-01-05", "2026-01-05T10:00:00+07:00");
+
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().checked_at,
+            Some("2026-01-01T10:00:00+07:00".to_string())
+        );
+
+        let mut input = reconcile_input("kbank", None, 90_000);
+        input.resolution = Some(spending_resolution(10_000));
+        reconcile_balance(&conn, &input).unwrap();
+
+        assert_eq!(adjusts_since_values(&conn), vec![Some("2026-01-01".to_string())]);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn teaching_an_own_account_never_targets_a_card() {
+        let (conn, path) = temp_db();
+        insert_record(&conn, "transfer", 10_000, "2026-01-02", Some("kbank"), None, None, None, None);
+        let id: String = conn
+            .query_row("SELECT id FROM records", [], |r| r.get(0))
+            .unwrap();
+        conn.execute(
+            "UPDATE records SET receiver_acct_last4 = '4321' WHERE id = ?1",
+            params![id],
+        )
+        .unwrap();
+
+        upsert_record(
+            &conn,
+            &RecordInput {
+                out_of_budget: false,
+                id: Some(id),
+                kind: "transfer".to_string(),
+                amount_satang: 10_000,
+                local_date: "2026-01-02".to_string(),
+                local_time: None,
+                account_id: Some("kbank".to_string()),
+                category_id: None,
+                payee_raw: None,
+                note: None,
+                tag_ids: Vec::new(),
+                recurring_frequency: None,
+                pocket_id: None,
+                to_account_id: Some("card_ktc".to_string()),
+                to_pocket_id: None,
+                to_holding_id: None,
+                units: None,
+                counts_as_income: true,
+                debts: None,
+                payback: None,
+            },
+        )
+        .expect("point the transfer at the card");
+
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM own_bank_accounts"),
+            0
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_card_refuses_pockets_and_holdings() {
+        let (conn, path) = temp_db();
+        assert_eq!(
+            create_pocket(&conn, "card_ktc", "Spare", None, None).unwrap_err(),
+            "card_no_pockets"
+        );
+        let holding = crate::holdings::AddHoldingInput {
+            account_id: "card_ktc".to_string(),
+            asset_class: "crypto".to_string(),
+            market: None,
+            name: "Bitcoin".to_string(),
+            units: "1".to_string(),
+            value_satang: None,
+            cost_satang: None,
+        };
+        assert_eq!(
+            crate::holdings::add_holding(&conn, &holding).unwrap_err(),
+            "card_no_holdings"
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn removing_a_card_that_owes_money_is_refused() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "card_ktc", None, -10_000, "2026-01-01", "2026-01-01T10:00:00+07:00");
+        enable_card(&conn, "card_ktc");
+        assert_eq!(remove_wallet(&conn, "card_ktc").unwrap_err(), "card_has_balance");
+
+        insert_anchor(&conn, "card_ktc", None, 0, "2026-02-01", "2026-02-01T10:00:00+07:00");
+        remove_wallet(&conn, "card_ktc").unwrap();
+        cleanup(&path);
+    }
+
+    #[test]
+    fn cards_appear_in_add_wallet() {
+        let (conn, path) = temp_db();
+        let payload = build_wallets(&conn).unwrap();
+        let card = payload
+            .available_accounts
+            .iter()
+            .find(|account| account.id == "card_ktc")
+            .expect("the KTC card is offered in Add wallet");
+        assert_eq!(card.kind, "card");
         cleanup(&path);
     }
 }

@@ -1594,7 +1594,9 @@ fn is_known_wallet(conn: &rusqlite::Connection, account_id: &str) -> Result<bool
         )
         .optional()
         .map_err(|e| format!("check learn wallet: {e}"))?;
-    Ok(kind.is_some_and(|kind| crate::wallet::is_wallet_kind(&kind)))
+    Ok(kind.is_some_and(|kind| {
+        crate::wallet::is_wallet_kind(&kind) && !crate::cards::is_card_kind(&kind)
+    }))
 }
 
 #[tauri::command]
