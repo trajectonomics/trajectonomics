@@ -1,13 +1,11 @@
-import { treeOf, treePath } from "../languages"
+import { buildPathOf, siteHomeOf, treeOf, treePath } from "../languages"
 import type { Redirect } from "../moved-posts"
-import { SITE_HOME_PATH, SITE_ORIGIN } from "../site"
+import { SITE_ORIGIN } from "../site"
 import { checkLlmsFile, checkPostStructuredData } from "./answer-engines"
 import { type BuiltFile, type Failure, failure } from "./failures"
 import { alternatesOf, canonicalOf, images, isNoindex, linkTargets, titleOf } from "./html"
-import { buildPathOf, checkRedirects } from "./redirects"
-
-/** The blog's own Not-found Page, which the Worker's `404-page` handling finds for a miss. */
-const NOT_FOUND_PAGE = "404.html"
+import { checkRedirects } from "./redirects"
+import { checkSiteFiles } from "./site-files"
 
 /** Every image the page shows is a built file, and says what it shows. */
 function checkImages(path: string, html: string, built: ReadonlySet<string>): Failure[] {
@@ -72,8 +70,9 @@ function checkPage(path: string, html: string): Failure[] {
 		failures.push(failure("page-canonical-missing", path, "is indexable and names no canonical"))
 	}
 	const targets = linkTargets(html)
-	if (!targets.includes(SITE_HOME_PATH)) {
-		failures.push(failure("shell-home-link-missing", path, `has no link to ${SITE_HOME_PATH}`))
+	const home = siteHomeOf(treeOf(path))
+	if (!targets.includes(home)) {
+		failures.push(failure("shell-home-link-missing", path, `has no link to ${home}`))
 	}
 	const front = treePath(treeOf(path), "/")
 	if (!targets.includes(front)) {
@@ -101,12 +100,9 @@ export function checkBuild(
 			...checkLinkedPages(file.path, file.text ?? "", built),
 			...checkPostStructuredData(file.path, file.text ?? ""),
 		])
-	const notFound = built.has(NOT_FOUND_PAGE)
-		? []
-		: [failure("not-found-page-missing", NOT_FOUND_PAGE, "is missing, so a miss is bare")]
 	return Object.freeze([
 		...pageFailures,
-		...notFound,
+		...checkSiteFiles(files),
 		...checkLlmsFile(built),
 		...checkRedirects(files, built, expectedRedirects),
 	])

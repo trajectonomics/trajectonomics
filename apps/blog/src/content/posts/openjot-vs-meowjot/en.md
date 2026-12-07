@@ -93,7 +93,7 @@ On MeowJot's [in-app plan screen](https://www.meowjot.com/pricing) (checked 24 N
 ## Frequently asked questions
 
 **Looking for a MeowJot alternative?**
-OpenJot is a free, open-source Android alternative to MeowJot with no sign-up. See the [MeowJot alternative page](https://trajectonomics.com/openjot/meowjot-alternative/).
+OpenJot is a free, open-source Android alternative to MeowJot with no sign-up.
 
 **Can I switch from MeowJot to OpenJot?**
 OpenJot does not import files from other apps yet, but you often will not need to: choose **1 year** when scanning your banking apps' slip albums and OpenJot rebuilds your history from the slips already on your phone.
@@ -102,7 +102,7 @@ OpenJot does not import files from other apps yet, but you often will not need t
 No. OpenJot is an independent open-source project by Trajectonomics and is not affiliated with or endorsed by MeowJot, KASIKORN X, KBTG, or any bank.
 
 **Where can I see the full interactive comparison or download OpenJot?**
-Visit [trajectonomics.com/openjot/meowjot-alternative](https://trajectonomics.com/openjot/meowjot-alternative/) for the full visual breakdown, or [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) to download the latest signed Android APK and verify its `SHA256SUMS`.
+Visit [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) to download the latest signed Android APK and verify its `SHA256SUMS`.
 
 ## Sources
 

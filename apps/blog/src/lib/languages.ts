@@ -1,5 +1,5 @@
 import type { Language } from "@trajectonomics/language"
-import { BLOG_BASE } from "./site"
+import { BLOG_BASE, SITE_HOME_PATH } from "./site"
 
 export type { Language }
 
@@ -8,8 +8,8 @@ export type { Language }
  *
  * - the Interface Language, the Language the Shell and the page's labels are read in. Each one has a
  *   Language Tree: English at the blog's base (`/blog/`), every other Language under its own prefix
- *   (`/blog/th/`). Every Post has a page in every tree, so adding an Interface Language costs one
- *   Dictionary.
+ *   (`/th/blog/`, ADR 0009). Every Post has a page in every tree, so adding an Interface Language
+ *   costs one Dictionary.
  * - a Post Language, a Language a Post is written in: one Translation, one Markdown file. A Post has
  *   only the Translations someone wrote, so most Posts are not in every Language.
  */
@@ -29,20 +29,45 @@ export const PREFIXED_LANGUAGES: readonly Language[] = Object.freeze(
 )
 
 /**
- * The public address of a page in a Language Tree: the blog's base, then the root tree's path or
- * the prefixed tree's. The route itself stays relative to the base, so `path` is `/` for the front.
+ * The public address of a page in a Language Tree. The root tree sits at the blog's base (`/blog`),
+ * every prefixed tree at `/<language>/blog` (ADR 0009). The route itself stays relative to the
+ * base, so `path` is `/` for the front.
  */
 export function treePath(language: Language, path: string): string {
 	if (!path.startsWith("/")) {
 		throw new Error(`treePath: "${path}" is not an absolute path`)
 	}
-	return `${BLOG_BASE}${language === ROOT_LANGUAGE ? path : `/${language}${path}`}`
+	return language === ROOT_LANGUAGE ? `${BLOG_BASE}${path}` : `/${language}${BLOG_BASE}${path}`
 }
 
-/** The Language Tree a built page or a path belongs to, read from its first segment. */
+/**
+ * The Language Tree a built file belongs to, read from its first segment. Its input is a build path
+ * (`th/guides/a/index.html`), because Astro builds every tree under `dist/` with the base stripped.
+ */
 export function treeOf(path: string): Language {
 	const first = path.replace(/^\//, "").split("/")[0] ?? ""
 	return isLanguage(first) && first !== ROOT_LANGUAGE ? first : ROOT_LANGUAGE
+}
+
+/** The Site Home a Language Tree's pages link to: `/` in English, `/<language>/` otherwise. */
+export function siteHomeOf(language: Language): string {
+	return language === ROOT_LANGUAGE ? SITE_HOME_PATH : `/${language}/`
+}
+
+/**
+ * The build path, relative to `dist/`, of a public path under the blog: `""` for the English front,
+ * `guides/a/` for an English page, `th/` and `th/guides/a/` for a prefixed tree. `undefined` for a
+ * path outside the blog. Both `/blog/...` and `/<language>/blog/...` are read.
+ */
+export function buildPathOf(pathname: string): string | undefined {
+	if (pathname === BLOG_BASE) return ""
+	if (pathname.startsWith(`${BLOG_BASE}/`)) return pathname.slice(BLOG_BASE.length + 1)
+	for (const language of PREFIXED_LANGUAGES) {
+		const prefix = `/${language}${BLOG_BASE}`
+		if (pathname === prefix) return `${language}/`
+		if (pathname.startsWith(`${prefix}/`)) return `${language}/${pathname.slice(prefix.length + 1)}`
+	}
+	return undefined
 }
 
 /**

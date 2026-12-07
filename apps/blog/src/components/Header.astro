@@ -6,8 +6,8 @@ import { languageChoiceLink } from "@trajectonomics/language"
 import LanguageMenu from "@trajectonomics/site-header/LanguageMenu.astro"
 import SiteHeader from "@trajectonomics/site-header/SiteHeader.astro"
 import { dictionaryFor } from "../lib/dictionary"
-import { LANGUAGES, type Language, treePath } from "../lib/languages"
-import { BLOG_PATH, SITE_HOME_PATH, SITE_NAME } from "../lib/site"
+import { LANGUAGES, type Language, siteHomeOf, treePath } from "../lib/languages"
+import { BLOG_PATH, SITE_NAME } from "../lib/site"
 
 interface Props {
 	/** The Interface Language the header's words are in. */
@@ -32,7 +32,7 @@ const choices = LANGUAGES.map((entry) => ({
 ---
 
 <SiteHeader
-	homeHref={SITE_HOME_PATH}
+	homeHref={siteHomeOf(language)}
 	homeLabel={words.homeLabel(SITE_NAME)}
 	marker={{ href: treePath(language, BLOG_PATH), label: words.blogMarker, current }}
 	class="blog-header"

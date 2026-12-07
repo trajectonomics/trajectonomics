@@ -85,15 +85,24 @@ describe("the built blog", () => {
 		])
 	})
 
-	test("a page in a prefixed tree links to its own tree's front page", () => {
-		const thai = PAGE.replace('<a href="/blog/">Blog</a>', '<a href="/blog/th/">บล็อก</a>').replace(
+	test("a page in a prefixed tree links to its own tree's front page and Site Home", () => {
+		const thai = PAGE.replace(
+			'<a href="/">Home</a><a href="/blog/">Blog</a>',
+			'<a href="/th/">หน้าแรก</a><a href="/th/blog/">บล็อก</a>',
+		).replace(
 			'href="https://trajectonomics.com/blog/"',
-			'href="https://trajectonomics.com/blog/th/"',
+			'href="https://trajectonomics.com/th/blog/"',
 		)
 		expect(codes([...GOOD, { path: "th/index.html", text: thai }])).toEqual([])
 		expect(codes([...GOOD, { path: "th/index.html", text: PAGE }])).toEqual([
+			"shell-home-link-missing",
 			"shell-blog-link-missing",
 		])
+	})
+
+	test("a page that names the retired /blog/th/ address fails", () => {
+		const html = PAGE.replace("<body>", '<body><a href="/blog/th/">บล็อก</a>')
+		expect(codes(withFrontPage(html))).toEqual(["retired-tree-address"])
 	})
 
 	test("a canonical the build lacks fails", () => {
@@ -108,7 +117,7 @@ describe("the built blog", () => {
 		const alternate = (href: string) =>
 			PAGE.replace("</head>", `<link rel="alternate" hreflang="th" href="${href}"></head>`)
 		expect(codes(withFrontPage(alternate("https://trajectonomics.com/blog/")))).toEqual([])
-		expect(codes(withFrontPage(alternate("https://trajectonomics.com/blog/th/")))).toEqual([
+		expect(codes(withFrontPage(alternate("https://trajectonomics.com/th/blog/")))).toEqual([
 			"page-alternate-unbuilt",
 		])
 	})

@@ -70,3 +70,19 @@ export function movedPostRedirects(moved: readonly MovedPost[]): readonly Redire
 export function redirectsFile(redirects: readonly Redirect[]): string {
 	return redirects.map((redirect) => `${redirect.from} ${redirect.to} 301\n`).join("")
 }
+
+/** The current address of a moved Post, keyed by a former address with its trailing slash removed. */
+const MOVED_TARGETS: ReadonlyMap<string, string> = new Map(
+	movedPostRedirects(MOVED_POSTS).map((redirect) => [
+		redirect.from.replace(/\/$/, ""),
+		redirect.to,
+	]),
+)
+
+/**
+ * The address a public path moved to, or `undefined` when no moved Post was at it. The answer is the
+ * final address, so a former address reaches it in one redirect.
+ */
+export function movedPostTarget(pathname: string): string | undefined {
+	return MOVED_TARGETS.get(pathname.replace(/\/$/, ""))
+}

@@ -26,7 +26,7 @@ To translate a Post, add another `<language>.md` in the same folder. Translate `
 refuses a mismatch.
 
 A Post's address follows its type folder (`/compare/`, `/releases/`, `/guides/`, `/essays/`,
-`/news/`), e.g. `/blog/guides/<slug>/` in English and `/blog/th/guides/<slug>/` in Thai. Changing a
+`/news/`), e.g. `/blog/guides/<slug>/` in English and `/th/blog/guides/<slug>/` in Thai. Changing a
 published Post's `type` requires an entry in `src/lib/moved-posts.ts`, which writes
 `public/_redirects` before every build so old URLs answer 301. Every Post has a page in every
 Language Tree. A page whose Language the Post is not written in shows the English Translation (or
