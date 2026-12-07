@@ -39,8 +39,10 @@ storage), so the tests have to hold all four to one behaviour.
    handler over a storage port (ADR 0002, decision 8), so the simulator gives it an in-memory
    store. Each client's sync engine (#955, #1355) is a state machine,
    `step(state, input) → [state, outputs]`, with the network, the clock, randomness and storage
-   outside it. That lets one simulator drive the real code from a seed, and lets the scenario
-   vectors drive both clients the same way.
+   outside it. OpenJot's Rust engine also runs behind a stdio harness that takes one `step` input
+   as JSON and returns its outputs. That lets one simulator drive the real code of both clients
+   from a seed, mixing TypeScript and Rust devices in one run, and lets the scenario vectors
+   drive both clients the same way.
 3. **A failure is reproducible from a seed.** The simulator and the fuzzers draw everything from a
    seed and print it when they fail. A failure the simulator finds is shrunk and kept as a
    scenario vector, so both clients replay it from then on.
@@ -54,11 +56,16 @@ storage), so the tests have to hold all four to one behaviour.
 6. **Devices check themselves.**
    - A device decrypts its own ciphertext once before each push. If that fails, the push stops.
    - It opens a new key wrap before it discards the old one. If that fails, it keeps the old wrap.
-   - Devices of one account write their latest `seq` and a hash of their state at that `seq`
-     into their `sync.device` record (ADR 0006). A device that reaches the same `seq` and finds
-     a different hash reports that the devices disagree.
+   - Devices of one account compare their state. A device's point is the `seq` of the last
+     change it applied that isn't a `sync.*` record, and its state hash is the SHA-256 of the JCS
+     of its records that aren't `sync.*` (sync-core gains the function and a vector, #1380). A
+     device writes both into its `sync.device` record (ADR 0006) only when that `seq` moves, so
+     the writes don't feed each other. It compares only when it has no unpushed edits, no held
+     pull and no quarantined clock. A device that reaches another's `seq` and finds a different
+     hash reports that the devices disagree.
 
-   Each of these failures is reported as a fixed error code with no data in it.
+   Each failure shows in the app, and is sent as a fixed code and a count, with no data in it,
+   through the app's usage telemetry when that is on.
 7. **Three stages before money** (owner, 2026-12-07):
    1. The owner and family, on the hosted relay with their real data, for at least 4 weeks.
    2. A free public beta, for at least 4 weeks.
@@ -66,8 +73,9 @@ storage), so the tests have to hold all four to one behaviour.
 
    The stages run on release 1 (ADR 0002, decision 9: OpenJot on all of one person's phones).
    Releases 2 and 3 each pass stage 1 again before they reach paying users. A stage starts only
-   when its checklist in #1386 is done. It ends only when the canary has stayed green and no
-   device has reported lost data or a disagreement (decision 6).
+   when its checklist in #1386 is done. It ends only when the canary has stayed green, no device
+   has reported a code from decision 6, nobody has reported lost data, and each account's devices
+   have compared state successfully at least once a day.
 8. **No outside audit for now** (owner, 2026-12-07). This replaces ADR 0007's plan for a
    third-party review before paying users. The protection instead is open source, a review of
    every sync pull request by a different AI model from its author, and the layers above. A bug
@@ -78,9 +86,10 @@ storage), so the tests have to hold all four to one behaviour.
 - Layers 3, 4 and 5 start now on sync-core's pure code. The simulator and the scenarios move
   onto the real engines once #954, #955 and #1355 have built them.
 - #955 and #1355 gain three done-when items: the engine shape in decision 2, every scenario
-  vector passing, and the self-checks in decision 6.
-- A relay restored from an older backup must not lose data that devices still hold, or be read as
-  "everything was deleted". The recovery rule is a protocol decision for #954; #1383 tests it.
+  vector passing, and the self-checks in decision 6. #1355 also builds the stdio harness.
+- A relay restored from an older backup must not lose records, log entries or key bundles that
+  devices still hold, must not serve an older password wrap to a new device, and must not be read
+  as "everything was deleted". The recovery rule is a protocol decision for #954; #1383 tests it.
 - Nightly scheduled runs carry the large budgets (100,000 simulator seeds, 1,000,000 fuzz
   mutants, the differential run); a pull request runs a small budget inside `bun run check`.
 - Without an outside audit, nothing outside the team checks the cryptography before it takes

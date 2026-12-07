@@ -84,6 +84,11 @@ unit of encryption and of sharing is decided now, before any code exists.
      changing more than 20% of the records the device already holds, or more than 500 of them,
      from one author in one sync is held until the person approves it. New records never count,
      because adding can't destroy anything: "Somchai's phone deleted 5,000 records. Apply?"
+     If the person denies it, their device pushes the versions it held as new changes signed by
+     itself, as a restore does, so every device ends up with them again. An owner or admin pushes
+     them with `cause: "restore"`; anyone else's push may be held in turn. A device that can't
+     write keeps its own copy and tells the person to ask an owner to restore. `sync.*` records
+     never count toward the hold.
    - **The relay limits each author** to 10,000 changes an hour per space.
 
    **Three kinds of mass change are deliberate, so they skip the hold and the rate limit:**
