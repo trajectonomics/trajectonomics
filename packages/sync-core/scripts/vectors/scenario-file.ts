@@ -10,6 +10,7 @@ import { changeScenarios } from "./scenarios-changes"
 import { clockScenarios } from "./scenarios-clock"
 import { deletionScenarios } from "./scenarios-deletion"
 import { envelopeScenarios } from "./scenarios-envelope"
+import { firstPullScenarios } from "./scenarios-first-pull"
 import { logScenarios } from "./scenarios-log"
 import { memberScenarios } from "./scenarios-members"
 import { outsiderScenarios } from "./scenarios-outsiders"
@@ -33,6 +34,7 @@ async function definitions(): Promise<Definition[]> {
 		...outsiderScenarios(),
 		...writerScenarios(),
 		...splitScenarios(),
+		...firstPullScenarios(),
 		...clockScenarios(),
 	]
 }

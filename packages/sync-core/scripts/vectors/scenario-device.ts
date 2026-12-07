@@ -62,6 +62,8 @@ function deletion(device: Device, notice: DeletionNotice): Verdict {
 	if (!result.ok) return { verdict: "refused", problem: result.problem }
 	device.records.clear()
 	device.held.length = 0
+	device.sync.length = 0
+	device.quarantined.length = 0
 	return { verdict: "applied" }
 }
 
