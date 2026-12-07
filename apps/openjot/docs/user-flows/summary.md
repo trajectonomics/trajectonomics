@@ -109,7 +109,7 @@ Note on the table: rows 1-44 are the Summary tab, budgets and categories. Rows 4
 5. **Open the budget form straight from Home "Budget"** (`openSummaryQuick`, `+page.svelte:1098-1105`, pass a flag to show the form). Saves 1 tap on row 4/26/27 (rows 26: 4 → 3, 27: 7 → 6).
 6. **Remember the last scope and category for the budget form.** Default to the last used scope and category (replacing `cat_food`, `SummaryView.svelte:99`). Saves 1-2 taps on each new budget. Affects rows 23-27.
 7. **A `form` wrapper for the budget form** (`SummaryView.svelte:768-773`). A `<form>` lets the keyboard's Go key save, so row 25 loses its Save tap: saves 1 tap.
-8. **Replace the native `<select>` with a chip grid** (as the Sheet does, `RecordSheet.svelte:1000-1009`). A category becomes 1 tap, not 2 (row 24, saves 1). Filter archived categories out, as RulesModal does (`RulesModal.svelte:40`).
+8. **Replace the native `<select>` with a chip grid** (as the Sheet does, `RecordSheet.svelte:1012-1021`). A category becomes 1 tap, not 2 (row 24, saves 1). Filter archived categories out, as RulesModal does (`RulesModal.svelte:40`).
 9. **Inline edit of a budget's limit** (tap the amount on the card to edit it, as an in-place field). Replaces delete + recreate: row 29 goes from about 8 taps to 2 (tap, type, Enter). Also removes the risk in row 28.
 10. **Undo for budget delete**, using the same 4.5 s undo queue as records (`+page.svelte:2946-2971`). Makes row 28 safe without a confirm tap.
 11. **Swipe between months on the Summary body**, like Home's month swipe. Saves 1 tap per month (row 6). Real case: checking the last three months goes from about 6 taps to 2 swipes.

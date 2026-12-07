@@ -54,7 +54,7 @@ test("the Demo loads on click, takes a new record, and a scan imports slips", as
 		await app.getByRole("button", { name: digit, exact: true }).click()
 	}
 	// Save stays visible above the keypad (#1287), so there is no Done to press first.
-	await app.getByRole("button", { name: "Save" }).click()
+	await app.getByRole("button", { name: "Save", exact: true }).click()
 	await expect(app.getByText("4,321").first()).toBeVisible({ timeout: 10_000 })
 
 	// Scan slips: the fake Android bridge sends three slips through the app's own import path.

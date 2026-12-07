@@ -636,7 +636,7 @@
         data-wallet-fab-action="transfer"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "transfer", accountId: "cash", pocketId: null });
+          onAddRecord({ kind: "transfer", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
@@ -650,7 +650,7 @@
         data-wallet-fab-action="record"
         onclick={() => {
           fabMenuOpen = false;
-          onAddRecord({ kind: "spending", accountId: "cash", pocketId: null });
+          onAddRecord({ kind: "spending", pocketId: null });
         }}
         class="flex items-center gap-3 text-sm font-bold text-white"
       >
