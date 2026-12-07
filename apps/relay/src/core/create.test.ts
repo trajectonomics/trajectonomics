@@ -31,6 +31,23 @@ describe("POST /v1/spaces", () => {
 		])
 	})
 
+	test("a genesis that also seals to a non-member stores no envelope for them, so a later from-now add sees only its own", () => {
+		const relay = makeRelay()
+		const log = buildLog([{ ...genesis("ana"), to: ["ana", "dee"] }])
+		const created = relay.send(person("ana").id, "POST", "/v1/spaces", appendBody(log[0] as never))
+		expect(created.status).toBe(201)
+		expect(relay.storage.space(SPACE_ID).envelopesOf("acc-dee", 0, 10)).toEqual([])
+		const added = buildLog(
+			[add("ana", "dee", "reader", 2, { history: "from-now", to: ["dee"] })],
+			log,
+		)
+		expect(append(relay, "ana", added[1] as never).status).toBe(200)
+		const read = relay.send("acc-dee", "GET", `/v1/spaces/${SPACE_ID}/log`)
+		expect(
+			(read.body as { envelopes: { n: number }[] }).envelopes.map((envelope) => envelope.n),
+		).toEqual([1])
+	})
+
 	test("a genesis another account wrote is 403, and nothing is stored", () => {
 		const relay = makeRelay()
 		const log = buildLog([genesis("ana")])
