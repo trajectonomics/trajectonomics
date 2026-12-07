@@ -1,3 +1,4 @@
+import { logAppendInvariant } from "./log-append-invariant"
 import { refusedWhen, type Target } from "./target"
 import { CHANGE_LEAVES, entryLeaves, entryOptional } from "./targets-shared"
 
@@ -31,19 +32,22 @@ export const WIRE_TARGETS: Target[] = [
 		},
 		{ free: [] },
 	),
-	wire(
-		"wire-log-append",
-		{
-			...entryLeaves("entry"),
-			"envelopes[*].sealed": "b64u113 sealed",
-			"envelopes[*].recipient": "text",
-			"envelopes[*].epoch": "int",
-		},
-		{
-			unordered: ["envelopes"],
-			bound: ["entry.envelopes_hash", "envelopes"],
-			optional: entryOptional("entry"),
-			free: [""],
-		},
-	),
+	{
+		...wire(
+			"wire-log-append",
+			{
+				...entryLeaves("entry"),
+				"envelopes[*].sealed": "b64u113 sealed",
+				"envelopes[*].recipient": "text",
+				"envelopes[*].epoch": "int",
+			},
+			{
+				unordered: ["envelopes"],
+				optional: entryOptional("entry"),
+				free: [""],
+			},
+		),
+		// The hash and the envelopes are bound to each other, not each on its own: an invariant.
+		invariant: logAppendInvariant,
+	},
 ]
