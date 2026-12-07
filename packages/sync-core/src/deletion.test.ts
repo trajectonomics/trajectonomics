@@ -152,6 +152,52 @@ describe("checkDeletionNotice", () => {
 		})
 	})
 
+	test("after the owner's key change, only the owner's current key deletes", () => {
+		const changed = VALID.slice(0, 9)
+		expect(checkDeletionNotice(noticeAt("ana2", changed, 8), changed, OPTS).ok).toBe(true)
+		expect(checkDeletionNotice(noticeAt("ana", changed, 8), changed, OPTS)).toEqual({
+			ok: false,
+			problem: "bad-signature",
+		})
+	})
+
+	test("a remembered head before the last entry leaves the notice standing", () => {
+		const remembered = { n: 5, head: toHex(headAt(VALID, 5)) }
+		expect(checkDeletionNotice(OWNER_AT_HEAD, VALID, { ...OPTS, remembered }).ok).toBe(true)
+	})
+
+	test("a removed member's notice at the head is bad-signature", () => {
+		expect(checkDeletionNotice(noticeAt("cam", VALID, 9), VALID, OPTS)).toEqual({
+			ok: false,
+			problem: "bad-signature",
+		})
+	})
+
+	test("the space is compared before the log replays", () => {
+		const other = noticeAt("dee", VALID, 9, counter(16))
+		expect(checkDeletionNotice(other, [], OPTS)).toEqual({ ok: false, problem: "wrong-space" })
+	})
+
+	test("a log that fails to replay is reported before a head that does not match", () => {
+		const truncated = VALID.slice(0, 5)
+		const remembered = { n: 9, head: toHex(headAt(VALID, 9)) }
+		expect(checkDeletionNotice(OWNER_AT_HEAD, truncated, { ...OPTS, remembered })).toEqual({
+			ok: false,
+			problem: "log-invalid",
+			replay: "forked",
+		})
+	})
+
+	test("entries that are not a list are log-invalid, never a throw", () => {
+		for (const entries of [null, {}, 5, "abc"]) {
+			expect(checkDeletionNotice(OWNER_AT_HEAD, entries as unknown as LogEntry[], OPTS)).toEqual({
+				ok: false,
+				problem: "log-invalid",
+				replay: "bad-shape",
+			})
+		}
+	})
+
 	test("a notice that is not exactly three lowercase-hex fields is bad-notice, and garbage never throws", () => {
 		const bad: unknown[] = [
 			null,
@@ -163,6 +209,7 @@ describe("checkDeletionNotice", () => {
 			{ ...OWNER_AT_HEAD, space_id: FIX.spaceId.toUpperCase() },
 			{ ...OWNER_AT_HEAD, log_head: "00" },
 			{ ...OWNER_AT_HEAD, signature: 5 },
+			{ ...OWNER_AT_HEAD, signature: OWNER_AT_HEAD.signature.toUpperCase() },
 		]
 		for (const notice of bad) {
 			expect(checkDeletionNotice(notice, VALID, OPTS)).toEqual({

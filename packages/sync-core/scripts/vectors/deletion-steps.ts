@@ -38,3 +38,7 @@ export const checkInputs = (notice: unknown, log: string, extra: Inputs = {}): I
 /** A notice with one field removed. */
 export const without = (notice: JsonObject, key: string): JsonObject =>
 	Object.fromEntries(Object.entries(notice).filter(([name]) => name !== key))
+
+/** The first `take` entries of a named log as `{log, at}` references, so no new fixture is needed. */
+export const prefixOf = (log: string, take: number): Inputs[] =>
+	Array.from({ length: take }, (_, at) => ({ log, at }))

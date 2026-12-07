@@ -84,6 +84,7 @@ export function checkDeletionNotice(
 ): DeletionCheck {
 	if (!noticeShapeOk(notice)) return { ok: false, problem: "bad-notice" }
 	if (notice.space_id !== options.spaceId) return { ok: false, problem: "wrong-space" }
+	if (!Array.isArray(entries)) return { ok: false, problem: "log-invalid", replay: "bad-shape" }
 	const replay = replayLog(entries, options)
 	if (!replay.ok) return { ok: false, problem: "log-invalid", replay: replay.problem }
 	const { state } = replay

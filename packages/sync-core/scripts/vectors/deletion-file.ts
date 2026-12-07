@@ -1,5 +1,6 @@
 import { toHex } from "../../src/index"
 import { deletionCheckCases } from "./deletion-cases-check"
+import { deletionCheckMoreCases } from "./deletion-cases-check-more"
 import { deletionWireCases } from "./deletion-cases-wire"
 import { headOf } from "./deletion-steps"
 import { FIX } from "./fixtures"
@@ -57,6 +58,11 @@ export async function deletionFile(): Promise<VectorFile> {
 
 	return {
 		note: "The owner's signed space deletion notice (ADR 0004, decision 10). The signed bytes are the space delete label, the space id, then the log head (ADR 0003's label table). A notice is {space_id, log_head, signature} in lowercase hex. deletion-check refuses a notice unless the log replays, the notice names its last entry, and the owner the log leaves there signed it. deletion-wire is the DELETE body validator.",
-		cases: [...signs, ...(await deletionCheckCases()), ...(await deletionWireCases())],
+		cases: [
+			...signs,
+			...(await deletionCheckCases()),
+			...(await deletionCheckMoreCases()),
+			...(await deletionWireCases()),
+		],
 	}
 }
