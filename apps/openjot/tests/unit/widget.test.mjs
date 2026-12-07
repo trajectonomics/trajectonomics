@@ -30,6 +30,10 @@ test("labels follow the app's language", () => {
   assert.equal(th.labels.keepItUp, "เปิดวันนี้นะ อย่าให้หลุด!");
   assert.equal(th.labels.tapToStart, "แตะเพื่อเริ่ม!");
   assert.equal(th.labels.comeBack, "หายไป {n} วันแล้ว กลับมานะ!");
+  assert.equal(en.labels.add, "Add");
+  assert.equal(en.labels.scan, "Scan");
+  assert.equal(th.labels.add, "เพิ่ม");
+  assert.equal(th.labels.scan, "สแกน");
   assert.equal(th.theme, "orange-black");
 });
 
