@@ -34,9 +34,9 @@ OpenJot จดรายจ่ายจากสลิปธนาคารให
 
 ความเป็นส่วนตัว
 • รายการรายรับรายจ่ายเก็บในมือถือคุณ จะเข้าสู่ระบบหรือไม่ก็ได้ รายการของคุณจะไม่ถูกส่งไปที่บัญชี และไม่มีเซิร์ฟเวอร์ของ OpenJot ที่เก็บรายการของคุณ
-• ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคารที่คุณเปิดไว้ ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ยกเว้นเมื่อเพิ่งสแกนสำเร็จภายใน 10 นาที) และเมื่อคุณกดสแกนเอง
-• ราคาคริปโตดาวน์โหลดจากรายการราคาสาธารณะของ trajectonomics.com ซึ่งเปิดไว้เป็นค่าเริ่มต้น ปิดได้ในหน้าข้อมูลที่หัวข้ออัปเดตราคาการลงทุน คำขอมีแค่ชื่อไฟล์ของประเภทสินทรัพย์ ไม่มีรายการ ยอดเงิน หรือบัญชีของคุณ
-• ถ้าคุณตั้งคีย์ AksonOCR ไว้เอง รูปสลิปที่ยังอ่านภาษาไทยไม่ได้จะถูกส่งไปที่ AksonOCR ค่าเริ่มต้นไม่มีคีย์ จึงไม่มีการส่ง
+• ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคารที่คุณเปิดไว้ ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ยกเว้นเมื่อเพิ่งสแกนสำเร็จภายใน 10 นาที) และเมื่อคุณกดสแกนหรือดึงลงเพื่อสแกนเอง
+• การอัปเดตราคาการลงทุนจะขอไฟล์ชื่อประเภทสินทรัพย์ที่คุณถืออยู่ (fund.json, stock.json, crypto.json หรือ gold.json) จากรายการราคาสาธารณะของ trajectonomics.com ซึ่งเปิดไว้เป็นค่าเริ่มต้นและปิดได้ในหน้าข้อมูล (ตอนนี้มีราคาคริปโตเป็นบาท) คำขอมีแค่ชื่อไฟล์ ไม่มีรายการ ยอดเงิน หรือบัญชีของคุณ
+• รูปสลิปจะถูกส่งไปที่ AksonOCR เฉพาะเมื่อมีคีย์ API ของ AksonOCR เก็บอยู่ในเครื่องแล้ว และสลิปยังต้องอ่านภาษาไทย หน้าตั้งค่าไม่มีช่องให้ใส่คีย์นี้ และการติดตั้งใหม่ไม่มีคีย์
 • การอ่านข้อความภาษาอังกฤษบนสลิปใช้ ML Kit ของ Google ซึ่งส่งสถิติการทำงานของตัวเองให้ Google (ไม่ส่งรูปหรือข้อความในสลิป)
 • สถิติการใช้งานแบบไม่ระบุตัวตนปิดไว้จนกว่าคุณจะเปิดเอง และไม่มีรายการหรือยอดเงินของคุณ
 • ส่งความคิดเห็น หรือแชร์สลิปที่เก็บผิดกระเป๋า เฉพาะเมื่อคุณเลือก ชื่อและเลขบัญชีบนสลิปถูกปิดบนมือถือ คุณเห็นทุกอย่างที่จะส่งก่อนส่ง ลบได้ในแอป และบริการเก็บไว้ไม่เกิน 180 วัน
@@ -75,9 +75,9 @@ Export any time: CSV or JSON. Thai or English, with two themes: pink and white, 
 
 Private by design
 • Your ledger stays in a private database on your phone. The Trajectonomics account is optional, your records are never sent to it, and no OpenJot server holds them
-• By default it reads only the slip albums of the banking apps you turn on, never your camera photos, screenshots or downloads. It scans when you open or return to the app (unless a scan succeeded in the last 10 minutes), and when you tap Scan
-• Crypto prices download from a public price list on trajectonomics.com, which is on by default. You can turn it off in Info. The request names only the asset class, such as crypto.json, never a holding, amount or account
-• If you type your own AksonOCR key in settings, a slip photo that still needs Thai text can be sent to AksonOCR. The key is empty by default, so nothing is sent
+• By default it reads only the slip albums of the banking apps you turn on, never your camera photos, screenshots or downloads. It scans when you open or return to the app (unless a scan succeeded in the last 10 minutes), and when you tap Scan or pull down
+• Investment price updates request plain asset-class files (fund.json, stock.json, crypto.json or gold.json) for the classes you hold from trajectonomics.com, which is on by default and can be turned off in Info (currently only crypto.json publishes prices). The request names only the class file, never a holding, amount or account
+• A slip photo can be sent to AksonOCR only if an AksonOCR API key is already stored on the phone and the slip still needs Thai text. The settings screen does not ask for that key, and a new install has none
 • To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
 • Anonymous usage stats are off until you turn them on, and never include your records or amounts
 • Send feedback or share a misfiled slip only when you choose. A slip's names and account numbers are masked on your phone, you see exactly what will be sent, and you can delete it in the app; the service keeps it at most 180 days
@@ -100,7 +100,7 @@ Use these in the order of the screenshots. Sample data only.
 
 | # | Thai (th-TH) | English (en-US) |
 |---|---|---|
-| 1 | สแกนสลิปจาก 20 แอปธนาคารอัตโนมัติ | Auto-scan 20 Thai bank slips |
+| 1 | สแกนสลิปจาก 20 แอปธนาคารอัตโนมัติ | Auto-scan slips from 20 Thai apps |
 | 2 | งบตามวันเงินเดือน พร้อมยอดที่ใช้ได้ต่อวัน | Custom payday budget & daily pace |
 | 3 | ติดตามทรัพย์สินรวม: เงินสด กองทุน หุ้น คริปโต และทอง | Track total wealth: cash, funds, stocks, crypto & gold |
 | 4 | นำเข้าใบแจ้งยอดบัตรเครดิต PDF โดยไม่นับซ้ำ | Credit card PDF import without double-counting |

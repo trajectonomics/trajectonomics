@@ -13,6 +13,6 @@ OpenJot is Trajectonomics' free, open-source Android expense tracker, payday bud
   - [Auto-track Thai bank slips](https://trajectonomics.com/blog/guides/auto-track-thai-bank-slips/) · [ไทย](https://trajectonomics.com/th/blog/guides/auto-track-thai-bank-slips/)
   - [Import Thai credit card statements](https://trajectonomics.com/blog/guides/import-thai-credit-card-statements/) · [ไทย](https://trajectonomics.com/th/blog/guides/import-thai-credit-card-statements/)
 
-Website sources: [`apps/site`](../site/README.md) (landing pages and download), [`site/`](site/README.md) (the download and price-feed Worker).
+Website sources: [`apps/site`](../site/README.md) (landing pages), [`site/`](site/README.md) (the download and price-feed Worker).
 
 Terms: [docs/terms-of-service.md](docs/terms-of-service.md). Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md). Android releases: [docs/release/android.md](docs/release/android.md).
