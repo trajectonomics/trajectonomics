@@ -225,9 +225,9 @@ leave a debt larger than the money it came from. The statement's lines are still
 month's spending counts that window twice until the person edits the adjustment. Accepted: a debt
 on a check adjustment is rare, and losing a debt silently is worse. The same rule holds for every
 record this ADR rewrites, absorbs or deletes (sections 6 and 7), and a debt-linked record never
-absorbs a credit line. The one exception is a claim: a debt-linked record may be claimed by an
-exact or debit match (section 6, rules 2 and debit lines), because a claim changes nothing on the
-record.
+absorbs a line through the credit rules. The one exception is a claim: a debt-linked record may be
+claimed by an exact match (section 6, duplicate rule 2) or a debit match (section 6, debit lines),
+because a claim changes nothing on the record.
 
 The balance session (#1342, ADR 0021) walks every listed card wallet, a card with no balance
 included, **before** the other wallets, so a bill payment explained on a card moves a bank before
@@ -328,8 +328,8 @@ claimed by a statement, with `R.account_id` = this card, `kind = 'spending'`, `a
 `local_date` within `d − 3 … d`, `source != 'pdf_statement'` and `adjusts_since IS NULL`; the
 payee is not compared, and `R` may have debt links, since the claim changes nothing on it.
 Otherwise it is written as spending on the card, category from `classify_local`, `needs_review`
-when none. Each written debit, and each debit absorbed by a
-or exact-matched record created after a covering spending check adjustment, then shrinks the
+when none. Each written debit, and each debit absorbed by, or exact-matched to, a record
+created after a covering spending check adjustment, then shrinks the
 covering adjustments (section 5).
 
 **A bill payment recorded after the import.** Three paths can put a second credit on a card beside
@@ -377,7 +377,8 @@ kept anchor is at the latest anchor's balance plus `A`. When both or neither cou
 written, and the edited record's old shape counts normally. The kept anchor is dated with the
 latest anchor's `local_date`, `set_at` 1 ms after the latest anchor's (`latest_anchor` picks the
 greatest `set_at`, `wallet.rs:301-309`). Every record that counted from the latest anchor still
-counts from the kept one, so the card shows its balance from before the save, and a record dated
+counts from the kept one, so the card shows its balance from before the save (for an edit, less
+only the edited record's old effect), and a record dated
 after the latest anchor that is entered later still moves the card. An anchor dated today would
 not: a card purchase dated between the check and today, imported later, would count from neither
 anchor, and the next card check would book it again as spending. A save writes at most one such
