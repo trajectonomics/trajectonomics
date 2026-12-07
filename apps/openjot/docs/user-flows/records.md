@@ -91,7 +91,7 @@ Counting: start = Home, unlocked, current month. A new record starts on the defa
 8. **Keep the pad open when a wallet or category is chosen** (rows 2-3, 14). Do not hide it on `onOpen` for bars that do not need the pad, or re-show it on close. Saves 1 tap per correction.
 9. **Make a guess a single tap** (row 38). Accept on the dashed guess itself, with "Not this" as a swipe. Saves 1 tap per guessed row: 30 guesses a month is 30 taps.
 10. **Bulk "mark reviewed" and bulk category** (rows 35-37). Multi-select unreviewed slips on Home, then one "Confirm all" sets `is_reviewed = 1` and applies guesses. Saves about 2 taps per slip after a scan, so 20 slips saves about 40 taps. Confirm with the owner: this changes what "reviewed" means.
-11. **Clear the triangle when a guess is accepted** (row 37-38). `set_record_category` leaves `is_reviewed` alone on purpose (`db.rs:1157`). If the owner agrees a confirmed category is a review, that saves 1 tap per guessed slip.
+11. **Clear the triangle when a guess is accepted** (row 37-38). `set_record_category` leaves `is_reviewed` alone on purpose (`db.rs:1157`). The owner decided on 2026-12-07 that accepting a guess is a review (#1344), so this saves 1 tap per guessed slip.
 12. **Scan-start: default to the newest scanned month** (rows 31, 33). Skip the sheet and scan from the last scanned month, with the three options one tap away in a menu. Saves 1 tap on new months.
 13. **Import several slips from the gallery in one picker** (row 36). Use `ACTION_GET_CONTENT` with `EXTRA_ALLOW_MULTIPLE` in `MA:584-612`. Saves about 1 chevron cycle per extra slip.
 14. **Re-read offer: "Update all" on the card** (row 41). Today it is "Review" then "Update N" (2 taps). A single "Update all" with undo saves 1 tap.

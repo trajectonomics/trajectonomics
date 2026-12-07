@@ -80,6 +80,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I7 | Payback sheet: add All and Half; start on the wallet this person last paid back into | 2 to 3 taps per payback | J5 | `PaybackSheet.svelte:46-55` |
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
 | I10 | Summary list rows get Home's quick category picker; budgets get inline edit and an undo on delete | 3 taps per category change; about 6 per budget edit | — | `CategoryRecordsView.svelte:172-182`, `SummaryView.svelte:956-963` |
+| I20 | Offer a copied amount: when the person comes back to an open amount or balance pad with an amount on the clipboard, show "Use ฿13,800?"; one tap fills it, ignoring it changes nothing | All typing for that amount (about 5 keys per balance) | J3, J1, J7 | `Numpad.svelte:38-44` already parses a paste. **Owner decided (2026-12-07): yes, #1341.** Read the clipboard only while the pad is open, never on every resume: Android shows a "pasted from your clipboard" notice on each read. Whether Thai bank apps let a person copy the amount is `unverified` |
 
 ### Bigger changes (medium effort)
 
@@ -93,13 +94,14 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I15 | Remember the last transfer pair and the last pay-from wallet for each holding | ~2 to 4 taps per transfer or buy | J7 | `RecordSheet.svelte:1044-1092` |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
 | I17 | Show first-visit guides as dismissible Home cards instead of full sheets | 1 tap per guide | J4 | `guides.ts:189-198` |
-| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decision:** this changes what "reviewed" means |
+| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 11) |
 | I19 | Keep a half-typed sheet as a draft, so Android closing the WebView during a long stay in the bank app does not lose it | Re-entry after a lost sheet | J3, J7 | `unverified` on a device; the code has nowhere to restore it from |
+| I21 | **Credit card accounts.** A card is a liability wallet: its outstanding balance has a slot in the balance update, statement lines file on the card instead of the bank, and paying the bill is a transfer from the bank to the card | Makes J3's card round trip record something; J6 lands on the card | J3, J6 | **Owner decided (2026-12-07): yes, #1345**, which takes over item 1 of #1133. Card accounts are left out on purpose today (`wallet.rs:2743` tests it), so it starts with an ADR: the liability model, statement lines, paying the bill, and moving existing statement records |
 
 ### Needs a product decision first
 
-- **A credit card account.** J3 and J6 have nowhere to put a card's outstanding balance. Card accounts are left out on purpose today (`wallet.rs:2743` tests it), so this is a product change, not a fix.
-- **Offering the clipboard on return.** "Use ฿13,800?" when the person comes back with an amount copied would remove the typing. The pad's Paste button already reads the clipboard on tap (`Numpad.svelte:38-44`). Reading it unprompted on resume makes Android show a "pasted from your clipboard" notice and raises a trust question. Show the chip only while a balance or amount sheet is open.
+The owner decided the credit card account, the clipboard offer and what an accepted guess means on 2026-12-07 (#1350); they are now I21, I20 and I18.
+
 - **Reading bank notifications.** A notification listener could pick up amounts from bank push notifications. It needs a special permission, Google Play treats it as sensitive, and a bad parse files the wrong amount. Not recommended now.
 - **Opening the bank's app from its wallet.** Store each bank's and invest app's Android package id and add an Open button on the wallet sheet. It saves finding the icon but not the switch itself, and package ids can change.
 
