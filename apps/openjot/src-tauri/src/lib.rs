@@ -16,6 +16,7 @@ pub mod slip_parser;
 pub mod slip_reread;
 pub mod statement;
 pub mod suggest;
+pub mod sync;
 pub mod wallet;
 
 use std::sync::{Mutex, OnceLock};

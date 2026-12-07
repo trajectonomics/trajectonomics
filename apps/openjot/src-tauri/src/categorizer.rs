@@ -529,7 +529,7 @@ pub fn upsert_user_rule(
         return Err(format!("unknown category: {category_id}"));
     }
 
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     conn.execute(
         "INSERT INTO payee_rules (id, pattern, category_id, hit_count)
          VALUES (?1, ?2, ?3, 1)
