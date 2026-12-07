@@ -212,7 +212,8 @@
   $effect(() => {
     if (!reopenSession || payload === null) return;
     untrack(() => {
-      openSession();
+      // The stored session can be gone or stale by now; a reopen never starts a new one.
+      if (loadSession(new Date()) !== null) openSession();
       onSessionReopened?.();
     });
   });

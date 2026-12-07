@@ -1889,10 +1889,19 @@
     if (showLaunchIntro || homeWalkStart !== null || launchContentAnimates || anyModalOpen) return;
     if (!firstRunCheckDone || !onboardingDone || whatsNewLaunch === null || pendingWidgetAction !== null) return;
     sessionReopenChecked = true;
+    // Only from Home: a What's new action or a tab the person already chose keeps its place.
+    if (activeTab !== "home") return;
     const now = new Date();
     if (!shouldReopen(loadSession(now), now)) return;
     activeTab = "wallet";
+    // This Wallet visit is the session's, so no guide opens over its step.
+    autoGuideVisitKey = guideVisitKey();
     walletReopen = true;
+  });
+  // A reopen that never reached WalletView (the person left Wallet first) does not wait for
+  // the next visit.
+  $effect(() => {
+    if (activeTab !== "wallet") walletReopen = false;
   });
 
   // A widget button opened the app: "+ Jot" opens a new record, "Scan" scans slips. It waits
@@ -2360,6 +2369,9 @@
       if (Array.isArray(detail)) handleCandidates(detail, "photo");
     };
     const onSharedSlips = (ev: Event) => {
+      // A share launch keeps its import on Home; the session waits for Continue.
+      sessionReopenChecked = true;
+      walletReopen = false;
       const detail = (ev as CustomEvent<SlipScanCandidate[]>).detail;
       if (Array.isArray(detail)) handleCandidates(detail, "shared");
     };
@@ -2477,6 +2489,9 @@
     };
 
     const onSharedPdf = (ev: Event) => {
+      // A share launch keeps its import on Home; the session waits for Continue.
+      sessionReopenChecked = true;
+      walletReopen = false;
       const detail = (ev as CustomEvent<{ pdfBase64?: string }>).detail;
       const pdfBase64 = detail?.pdfBase64;
       if (pdfBase64) void importPdfBase64(pdfBase64, null);
