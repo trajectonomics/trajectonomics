@@ -60,7 +60,7 @@ Product, growth and roadmap research lives in `research/` in the private `trajec
 Saving the owner's attention is part of the job, so finish a task instead of asking about it.
 
 - Finish end-to-end: commit, push, open the PR, get an independent review, `gh pr merge --auto` when the work is green or the owner said to proceed, then do the follow-up steps the change implies. Do not stop for small permission questions, and do not end with a `## Not done yet` list.
-- When unsure, consult subagents on other models (`claude-sonnet-5-5`, `gemini-4-hydrogen`, `gemini-4-argon`, and `deepseek-v4.1-flash`) instead of asking the owner. The model rules above still decide which one a session may itself run.
+- When unsure, consult subagents on other models (`claude-sonnet-5-5`, `gemini-4-hydrogen`, `gemini-4-argon`, and `claude-haiku-5-5`) instead of asking the owner. The model rules above still decide which one a session may itself run.
 - `main` has a merge queue (ruleset "main: merge queue", owner, 2026-11-28). `gh pr merge --auto` adds a green, reviewed pull request to the queue; then confirm it merged, or fix it and queue it again if the queue drops it (a failed group or a timeout). A drop for `invalid_merge_commit` while GitHub still shows the pull request as mergeable needs no fix: run `gh pr merge --auto` again (on 2026-12-05 #1268, #1272 and #1274 each merged on the second try). The queue runs the required checks (`Check`, `Conventional title`) on the pull request merged onto `main` and the entries ahead of it, then squash-merges, so several pull requests can merge in a row. Do not merge `main` into a branch only to re-run CI; merge it to resolve a conflict or to test against a change that has already landed. The rule the queue enforces is that CI must run against the current `main`: on 2026-11-23 #249 and #257 each passed alone and together broke `packages/core/sim`'s check on `main`. GitHub refuses a push to the branch of a pull request that is in the queue (`protected branch hook declined`): dequeue it first (the GraphQL `dequeuePullRequest` mutation), push, then `gh pr merge --auto` again.
 - A stack of pull requests (each branch built on the one before) conflicts in the queue once the one below it is squash-merged: the squash commit hides the shared history, so git sees both sides change the same lines. Queue only the bottom one; when it has merged, merge `main` into the next and queue that. When `main` has gained only the stack's own pull requests since the branch left it (`git log $(git merge-base <branch> origin/main)..origin/main`), the right merge result is the branch's own tree: during the merge, run `git read-tree -u --reset HEAD` (HEAD is still the branch's tip), then commit. Check it: `git diff origin/main HEAD` must equal `git diff <tip of the branch below> ORIG_HEAD`. Do not resolve the conflicts with `--ours` and keep what merged cleanly. On 2026-11-29 that would have brought back 88 lines that #1025 had rewritten, because #1023's squash had added them to `main`.
 - Any `traj` an agent runs for a test, validation or eval sets `DO_NOT_TRACK=1`, so it never counts as a person using `traj` in the usage telemetry that goal G1 is measured by.
@@ -77,22 +77,22 @@ Delegate by default: this section is the owner's standing request to use subagen
 Pick the cheapest model that can finish the brief:
 
 1. `claude-haiku-5-5` for a Claude subagent (the `Agent` tool, `model: haiku`).
-2. `opencode-go/deepseek-v4.1-flash` for a task on OpenCode (`delegate_task`, or `t3_thread_launch` with the `opencode` provider on a linked machine). See "DeepSeek on OpenCode Go implements" below.
+2. `anthropic/claude-haiku-5-5` at variant `high` for a task on OpenCode (`delegate_task`, or `t3_thread_launch` with the `opencode` provider on a linked machine). See "Haiku on OpenCode implements" below.
 3. A model from the Owner section's list (`claude-sonnet-5-5`, `gemini-4-hydrogen`, `gemini-4-argon`) only when a cheap one failed the brief, or for design and the independent review. The reviewer is a different model from the author.
 
 Every brief states its finish condition as checks the delegate can run (rule 14), and the delegate's reply carries each check's command and output, or `inconclusive` with the reason. A confident reply without evidence is sent back.
 
-A brief to DeepSeek, on OpenCode Go or on the free tier (`opencode/deepseek-v4.1-flash-free`, used when the paid route is out), carries this repository's code and docs only: never a secret, a token or a person's financial data.
+A brief to DeepSeek, by any route, carries this repository's code and docs only: never a secret, a token or a person's financial data.
 
 A reviewer reads the pull request without touching anyone else's checkout: `gh pr diff`, or a scratch `git clone --shared` under `~/.cache` (rule 8). It never runs `git checkout` or `git switch` in a worktree it did not create. On 2026-11-28 a reviewer of #945 ran a checkout in the lead session's worktree. A delegate's worktree starts from the lead's HEAD, so the next delegate would have built on the wrong base.
 
 A delegate's completion notice is final only when it carries the brief's report: the commit, the diff stat and each check's output. A notice that says it is still waiting on a run ("the browser spec is running, I'll continue once it reports") means the delegate is still at work. Leave its worktree and processes alone until its final report arrives. On 2026-12-05 the lead took such a notice for the end of #1154's delegate. It killed the delegate's Playwright run and started its own in the same worktree, and the two runs collided on ports and on `test-results/`.
 
-### DeepSeek on OpenCode Go implements (from 2026-11-25, until the owner says otherwise)
+### Haiku on OpenCode implements (from 2026-12-07, until the owner says otherwise)
 
-On 2026-11-25 the owner subscribed to OpenCode Go and made `opencode-go/deepseek-v4.1-flash` the main implementor. Earlier that day every DeepSeek route had run dry, and Muse (`muse-ember-1.0`) used up its allowance, so Claude implemented for a few hours. Muse is not used.
+On 2026-12-07 the owner moved OpenCode work from `opencode-go/deepseek-v4.1-flash` to `anthropic/claude-haiku-5-5` at variant `high`, because the OpenCode Go allowance was nearly used up. Do not send work to DeepSeek on OpenCode. Muse is not used.
 
-- An implementation brief goes to `opencode-go/deepseek-v4.1-flash` before `claude-haiku-5-5`, which keeps reading, searching and cheap checks. A brief DeepSeek cannot finish goes to `claude-sonnet-5-5`.
+- An implementation brief goes to `anthropic/claude-haiku-5-5` on OpenCode, the direct Claude provider and not `opencode-go/claude-haiku-5-5`. A brief it cannot finish goes to `claude-sonnet-5-5`.
 - The independent review stays on Claude, on `claude-opus-5-5` when `claude-sonnet-5-5` wrote the diff.
 
 ## Token budget
