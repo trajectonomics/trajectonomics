@@ -99,12 +99,22 @@
 	}
 }
 
-/* The link around the mark: it names itself, so the tile is the artwork and the ring shows focus. */
+/*
+ * The link around the mark: it names itself, so the tile is the artwork and the ring shows focus. Its
+ * ::after reaches 4 px past the 36 px tile, so the tap target is 44 px like the menu button.
+ */
 .ds-brand {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	border-radius: var(--ds-radius-sm);
 	text-decoration: none;
+}
+
+.ds-brand::after {
+	position: absolute;
+	inset: -4px;
+	content: "";
 }
 
 .ds-brand:focus-visible {
