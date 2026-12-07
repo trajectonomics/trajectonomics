@@ -9,7 +9,7 @@ Abbreviations: **WV** = `src/lib/components/WalletView.svelte`, **WS** = `Wallet
 | # | Function | Entry point | Steps (tap by tap) | Taps min/typ | Fields typed | Gestures | App switches | Source (file:line) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Open the Wallet tab | Bottom nav "Wallet" | Wallet → (list loads) | 1/1 | 0 | 0 | 0 | TP:4460-4468; WV:124-135 |
-| 2 | See total assets, what the cards owe, and the cash / invested split | Wallet tab hero | read the hero (not tappable) | 0/0 | 0 | 0 | 0 | WV:370-455 (hero), WV:127 (split), WV:446-450 (Owed on cards line from `owedSatang`) |
+| 2 | See total assets, what the cards owe, and the cash / invested split | Wallet tab hero | read the hero (not tappable) | 0/0 | 0 | 0 | 0 | WV:370-455 (hero), WV:127 (split), WV:445-449 (Owed on cards line from `owedSatang`) |
 | 3 | See each wallet's balance, pockets and holding values; a card shows what it owes | Wallet card | read the card (rows are inside the card's one button) | 0/0 | 0 | 0 | 0 | WV:519-566; a card's Owed or In credit label WV:540-552 |
 | 4 | Open a wallet's sheet | Wallet card | tap card | 1/1 | 0 | 0 | 0 | WV:387-391 |
 | 5 | View a wallet's records | none found in these components | the wallet sheet has no records list (WS:1-478). The workaround is Home's account filter (home.md H19): Home → wallet filter → tick → Apply | 3 (via Home) | 0 | 0 | 0 | WS:1-478 (unverified: Home not in scope) |
