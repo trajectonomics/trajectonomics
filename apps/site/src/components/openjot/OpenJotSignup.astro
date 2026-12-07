@@ -32,7 +32,6 @@ const { dictionary, language } = Astro.props
 	<h2 class="mt-1 text-xl font-normal text-balance text-foreground sm:text-2xl">
 		{dictionary.testersHeading}
 	</h2>
-	<p class="mt-1 text-sm text-pretty text-muted-foreground">{dictionary.testersLede}</p>
 
 	{/* How close the goal is, beside the heading that asks for it (ADR 0046). */}
 	<OpenJotTesterProgress dictionary={dictionary} />

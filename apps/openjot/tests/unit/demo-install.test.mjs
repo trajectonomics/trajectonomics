@@ -55,7 +55,13 @@ function browser(href = "https://trajectonomics.com/openjot/demo/", { framed = t
   win.top = framed ? { frame: true } : win;
   const anchors = [];
   const document = {
-    documentElement: { style: {} },
+    documentElement: {
+      style: {},
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = String(value);
+      },
+    },
     body: {
       style: {},
       appendChild(anchor) {
@@ -379,4 +385,9 @@ test("a standalone Demo leaves the page's own scroll alone", () => {
   const page = install({ framed: false });
   assert.equal(page.document.documentElement.style.overscrollBehaviorY, undefined);
   assert.equal(page.document.body.style.overscrollBehaviorY, undefined);
+});
+
+test("the Demo marks its page, so the scrollbars hide through app.css", () => {
+  const page = install();
+  assert.equal(page.document.documentElement.attributes["data-demo"], "");
 });

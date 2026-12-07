@@ -31,14 +31,6 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"Credit card statements",
 		"Export CSV/JSON",
 	] as const),
-	featureCopies: Object.freeze([
-		"K PLUS, SCB EASY, Krungthai NEXT, MAKE, TrueMoney, Dime! and more. It reads the slip QR and the Thai text with on-device OCR.",
-		"247 built-in merchant rules, from 7-Eleven to BTS. Fix a category once and OpenJot remembers it next time.",
-		"Moving money between your own banks isn't spending. OpenJot can tell, and doesn't count it twice.",
-		"A donut by category or tag, a 6-month comparison, and budgets that tell you what you can still spend per day.",
-		"Import password-protected PDF e-statements from KBank, SCB, KTC, Krungsri, BBL, ttb, UOB and AEON.",
-		"Export to CSV or JSON any time. Thai or English, pink or black and orange.",
-	] as const),
 	supportedAppsLabel: "Works with",
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	...ENGLISH_OPENJOT_PRIVACY,
@@ -46,7 +38,6 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	...ENGLISH_OPENJOT_TESTER_PROGRESS,
 	...ENGLISH_OPENJOT_FAQ,
 	closingHeading: "Let OpenJot start jotting today",
-	closingLede: "Free, open source, and every record stays on your phone.",
 })
 
 /** English's OpenJot page: the root language's build path under `openjot/`. */
