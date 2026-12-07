@@ -38,13 +38,6 @@ html[data-inapp] .site-header {
 	text-wrap: pretty;
 }
 
-.openjot-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 12px;
-}
-
 .openjot-meta {
 	margin: 0;
 	font-family: var(--font-meta);

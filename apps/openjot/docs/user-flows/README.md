@@ -7,7 +7,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 | File | What it covers | Functions |
 |---|---|---|
 | [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 58 |
-| [records.md](records.md) | Add and edit expense, income, transfer and investment buy; slip scanning and review | 47 (2 are gaps: no duplicate, no photo) |
+| [records.md](records.md) | Add and edit expense, income, transfer and investment buy; slip scanning and review | 49 (1 is a gap: no photo) |
 | [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, net worth, and the monthly update session | 35 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
 | [debts.md](debts.md) | Owed and owing, paybacks, people | 33 |
@@ -29,37 +29,37 @@ Every file uses the same rules, so the numbers compare across areas.
 
 ```mermaid
 xychart-beta
-    title "Taps per journey: today (bars) and with the ideas below (line)"
+    title "Taps per journey, remembered case: today (bars) and with the ideas (line)"
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
-    bar [9, 35, 37, 46, 28, 4, 36]
-    line [7, 29, 10, 38, 18, 4, 28]
+    bar [7, 29, 37, 46, 24, 4, 30]
+    line [7, 29, 10, 38, 18, 4, 30]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
 |---|---|---|---|
-| J1 Lunch paid by PromptPay, typed by hand | 9 · 0 · 1 | 7 | I1 remember the wallet. Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
-| J2 Five expenses from memory, end of day | 35 · 0 · 0 | ~29 | I1, I12 save and add another. I8 saves 2 more per item only when the person types a payee, which costs 1 tap and 1 field. |
+| J1 Lunch paid by PromptPay, typed by hand | 7 · 0 · 1 (9 when the last wallet was not the bank) | 7 | Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
+| J2 Five expenses from memory, end of day | 29 · 0 · 0 | 29 | I8 saves a category tap per item only when a payee is typed, which costs a tap and a field of its own. |
 | J3 Monthly update: 3 banks, 1 card, 3 holdings | 37 · 3 · **14** (7 round trips) | ~25 with I11 alone; ~10 with I13 too; 12 moves | I11 balance session, I13 balance screenshot; I21 gives the card a slot. The copied-amount chip (#1341) removes the typing for each bank balance when the bank app lets the person copy and the pad is open; holdings use keyboard fields, so not those |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
-| J5 Dinner split 4 ways, two PromptPay paybacks | 28 · 6 · 3 | ~18 | I6 split equally, I14 match a payback slip to the debt |
+| J5 Dinner split 4 ways, two PromptPay paybacks | 24 · 3 · 3 (26 when the bank was not the last wallet saved) | ~18 | I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
-| J7 Salary in, move to savings, buy a fund | 36 · 1 · 4 | ~28 | I1, I15 remember the transfer pair and pay-from |
+| J7 Salary in, move to savings, buy a fund | 30 · 1 · 4 (36 in the first month) | 30 | The last transfer pair and each holding's pay-from are remembered; no other idea cuts J7 |
 
-The "with the ideas" numbers are estimates from the step lists in [journeys.md](journeys.md), not measurements. Unlike the area files, the journeys count each in-app numpad key as a tap, so J1's 9 includes two amount keys and is not directly comparable with [records.md](records.md) rows 1 to 3. The journeys leave the payee empty.
+The "with the ideas" numbers are estimates from the step lists in [journeys.md](journeys.md), not measurements. Every bar is the remembered case: the wallet the sheet starts on is the one last saved (J1, J2 and J5 say which). J7 assumes the salary bank was not the last wallet saved, so its income row costs 2 taps (28 when it was); its transfer pair and holding pay-from are remembered. J7 has no idea that cuts it, so its line point equals its bar. Unlike the area files, the journeys count each in-app numpad key as a tap, so J1's 9 includes two amount keys and is not directly comparable with [records.md](records.md) rows 1 to 3. The journeys leave the payee empty.
 
 ## Where the taps go
 
 Ranked by taps lost per month for a typical person, not per action.
 
-1. **Every new record starts on Cash with no category.** `defaultWallet.ts:7-14` and `RecordSheet.svelte:91` reset both on every new record. A person who pays by PromptPay or card spends 2 taps on the wallet and 2 on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
+1. **Every new record starts with no category, and a wallet change costs 2 taps.** The wallet starts on the last one saved for a record (`defaultWallet.ts:20-28`, `+page.svelte:675-680`), so a person who keeps paying from one wallet no longer taps it each time. The category still resets on every new record (`RecordSheet.svelte:114`), so a categorised expense costs 2 taps on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
 2. **The monthly wealth update is 37 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:85-98`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
-3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
+3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1844`). Accepting a category guess does not clear it (`db.rs:1336`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **The reminder notification lands on Home, not on a new record.** The widget and launcher part of this item is fixed (#1339): the widget's Add and Scan buttons and the launcher's Add and Scan shortcuts open the record sheet or the scan in one tap (`MooWidget.kt:87-88`, `LauncherShortcuts.kt:32-33`). The reminder notification still opens Home only (`DailyReminder.kt:135-147`). ([home.md](home.md) H50 to H59)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
-6. **Splitting 3 or more ways means typing each share.** The owed-back row has only All and Half (`RecordSheet.svelte:1278-1292`). ([journeys.md](journeys.md) J5)
+6. **An uneven split still means typing each share.** Split equally (`RecordSheet.svelte:1503`) makes an even split one tap, but a share that is not equal is typed on its row, with a focus tap and a field per friend. ([journeys.md](journeys.md) J5)
 7. **Changing a category from Summary takes 5 taps, against 2 on Home.** The category list has no quick picker, and Uncategorized has no bulk action. ([summary.md](summary.md) rows 15 and 34)
-8. **Search needs an extra tap.** The search field is not focused when search opens (`SearchOverlay.svelte:47-54`). ([home.md](home.md) H21)
+8. **Search still needs a tap per result.** The search field takes focus when search opens (`SearchOverlay.svelte:29-36`), so a lookup is the magnifier, the query and one result tap. ([home.md](home.md) H21)
 9. **Budgets can't be edited.** Changing a limit means delete and recreate (about 8 taps), and delete has no undo. The new-budget field starts empty, with `5000` as its placeholder, and selects its text on focus (`SummaryView.svelte:100`, `813-814`). ([summary.md](summary.md) rows 25, 28 and 29)
 10. **Shortcuts sit behind other screens.** Categorizer rules are only in Settings. Statement import is under Info → Bank Slips. Language and theme are under Info → Appearance. ([summary.md](summary.md) rows 38 to 40; [settings.md](settings.md) rows 6, 7 and 30)
 
@@ -71,10 +71,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 
 | # | Idea | Saves | Helps | Where |
 |---|---|---|---|---|
-| I1 | Start a new record on the last wallet used (or the payee's last wallet), not Cash | ~2 taps per non-cash record | J1, J2, J7 | `defaultWallet.ts`, `+page.svelte:4518` |
-| I5 | Focus the search field when search opens | 1 tap per search | — | `SearchOverlay.svelte:47-54` |
-| I6 | Add "Split equally" next to Half on the owed-back row | 3 fields and 3 taps on a 4-way split | J5 | `RecordSheet.svelte:1278-1292` |
-| I7 | Payback sheet: add All and Half; start on the wallet this person last paid back into | 2 to 3 taps per payback | J5 | `PaybackSheet.svelte:46-55` |
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
 | I10 | Summary list rows get Home's quick category picker; budgets get inline edit and an undo on delete | 3 taps per category change; about 6 per budget edit | — | `CategoryRecordsView.svelte:172-182`, `SummaryView.svelte:956-963` |
 
@@ -83,16 +79,14 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | # | Idea | Saves | Helps | Notes |
 |---|---|---|---|---|
 | I8 | Show the payee's category guess on the category bar while the person types | 2 taps when the rule matches, net ~1 after the payee field's own tap | J1, J2 | Not built: the sheet has no live guess today; `classify_local` (`categorizer.rs:444`) runs only on slip import and save. Needs a new command and a Demo handler (AGENTS.md rule 9). |
-| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding: type it or Paste, check, then the next one comes up | ~12 taps a month (37 → ~25), and the three holding Backs; ~10 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1530`). Pairs with I13. |
-| I12 | **Save and add another.** Keep the sheet open with the same date and wallet after Save | ~1 to 3 taps per extra record | J2 | Also add "Duplicate" on a record for repeat spending (records.md row 29) |
+| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding: type it or Paste, check, then the next one comes up | ~12 taps a month (37 → ~25), and the three holding Backs; ~10 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1594`). Pairs with I13. |
 | I13 | **Share a balance screenshot.** Share one screenshot from a bank or broker app; on-device OCR reads the balance and fills the check | All typing per wallet; removes the need to remember the number across the switch | J3 | OCR is already on the phone (`AksonLocalOcr.kt`). Today shared images go through the slip parser only. Also accept several images in one share (`ACTION_SEND_MULTIPLE`). |
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
-| I15 | Remember the last transfer pair and the last pay-from wallet for each holding | ~2 to 4 taps per transfer or buy | J7 | `RecordSheet.svelte:1044-1092` |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
 | I17 | Show first-visit guides as dismissible Home cards instead of full sheets | 1 tap per guide | J4 | `guides.ts:189-198` |
-| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 10) |
+| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 6) |
 | I19 | Keep a half-typed sheet as a draft, so Android closing the WebView during a long stay in the bank app does not lose it | Re-entry after a lost sheet | J3, J7 | `unverified` on a device; the code has nowhere to restore it from |
-| I21 | **Credit card accounts.** A card is a liability wallet: its outstanding balance has a slot in the balance update, statement lines file on the card instead of the bank, and paying the bill is a transfer from the bank to the card | Makes J3's card round trip record something; J6 lands on the card | J3, J6 | **Owner decided (2026-12-07): yes, #1345**, which takes over item 1 of #1133. Card accounts are left out on purpose today (`wallet.rs:2788-2793` tests it), so it starts with an ADR: the liability model, statement lines, paying the bill, and moving existing statement records |
+| I21 | **Credit card accounts.** A card is a liability wallet: its outstanding balance has a slot in the balance update, statement lines file on the card instead of the bank, and paying the bill is a transfer from the bank to the card | Makes J3's card round trip record something; J6 lands on the card | J3, J6 | **Owner decided (2026-12-07): yes, #1345**, which takes over item 1 of #1133. Card accounts are left out on purpose today (`wallet.rs:2915-2920` tests it), so it starts with an ADR: the liability model, statement lines, paying the bill, and moving existing statement records |
 
 ### Needs a product decision first
 

@@ -13,7 +13,7 @@ const ENGLISH_OPENJOT = OPENJOT_PAGES[0]
 if (ENGLISH_OPENJOT === undefined) throw new Error("the Site has no English OpenJot page")
 const DICTIONARY = openJotDictionaryFor("en")
 
-/** The thanks state's two controls, stacked or side by side, and whether the page scrolls sideways. */
+/** The thanks state's two controls, their tops and bottoms, and whether the page scrolls sideways. */
 async function thanksLayout(page: Page) {
 	return page.evaluate(() => {
 		const links = [...document.querySelectorAll("#tester-thanks .openjot-tester-actions a")]
@@ -65,25 +65,19 @@ test("the two links stay hidden until the thanks state is the target", async ({ 
 	)
 })
 
-test("the thanks state stacks at 360 px and sits side by side at 1280 px", async ({ page }) => {
+test("the thanks links stack under each other at 360 px and 1280 px, with no sideways scroll", async ({
+	page,
+}) => {
 	await openPage(page, ENGLISH_OPENJOT)
-	for (const [width, beside] of [
-		[360, false],
-		[1280, true],
-	] as const) {
+	for (const width of [360, 1280]) {
 		await page.setViewportSize({ width, height: 800 })
 		await page.goto("/openjot/#tester-thanks")
 		const { boxes, scrollWidth, clientWidth } = await thanksLayout(page)
 		expect(boxes).toHaveLength(2)
-		if (beside) {
-			expect(boxes[1]?.left, "the Play opt-in sits beside the group").toBeGreaterThanOrEqual(
-				(boxes[0]?.right ?? 0) - 1,
-			)
-		} else {
-			expect(boxes[1]?.top, "the Play opt-in sits under the group").toBeGreaterThanOrEqual(
-				(boxes[0]?.bottom ?? 0) - 1,
-			)
-		}
+		expect(
+			boxes[1]?.top,
+			`the Play opt-in sits under the group at ${width} px`,
+		).toBeGreaterThanOrEqual((boxes[0]?.bottom ?? 0) - 1)
 		expect(scrollWidth, "no horizontal overflow").toBeLessThanOrEqual(clientWidth + 1)
 	}
 })

@@ -25,7 +25,7 @@ describe("the OpenJot tester goal counter", () => {
 			const dictionary = openJotDictionaryFor(language)
 			const html = await renderComponent(OpenJotTesterProgress, { dictionary })
 			const page = scanComponent(html)
-			// The counter sits inside the testers section, so its count is plain text, not a link to it.
+			// The counter sits in the hero's sign-up, so its count is plain text, not a link to it.
 			const count = one(withClass(page, "openjot-tester-progress-count"), "count")
 			expect(html).not.toContain("<a ")
 			expect(text(page, count)).toBe(testerWords(dictionary.testerProgressCount, TESTER_PROGRESS))

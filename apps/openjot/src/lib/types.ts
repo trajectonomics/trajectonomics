@@ -10,13 +10,22 @@ export type RecordKind = "spending" | "income" | "transfer";
  */
 export type RecordSheetKind = RecordKind | "invest";
 
+/** A wallet and, when it has one, a pocket: where money comes from or goes to. `null` is Outside. */
+export interface WalletSlot {
+  accountId: string | null;
+  pocketId: string | null;
+}
+
 /** A preset that opens the Add record sheet on one tab, from a Wallet or a holding. */
 export interface RecordSheetPreset {
   kind: RecordSheetKind;
-  accountId: string | null;
+  /** Omitted: the default slot (the last wallet used, else Cash). `null` is Other or Outside. */
+  accountId?: string | null;
   pocketId: string | null;
   /** The holding the Invest tab opens with (the holding's Record a buy button). */
   holdingId?: string | null;
+  /** A duplicate: the sheet starts from this record's amount, category, payee, note and slots (#1340). */
+  copyOf?: RecordItem;
 }
 
 export type RecordSource =

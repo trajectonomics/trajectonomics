@@ -14,7 +14,6 @@ import OpenJotFaq from "./OpenJotFaq.astro"
 import OpenJotFeatures from "./OpenJotFeatures.astro"
 import OpenJotHero from "./OpenJotHero.astro"
 import OpenJotPrivacy from "./OpenJotPrivacy.astro"
-import OpenJotTesters from "./OpenJotTesters.astro"
 
 interface Props {
 	readonly language: Language
@@ -66,7 +65,6 @@ const home = dictionaryFor(language)
 		</script>
 	</Fragment>
 	<OpenJotHero dictionary={dictionary} language={language} />
-	<OpenJotTesters dictionary={dictionary} language={language} />
 	<OpenJotFeatures dictionary={dictionary} />
 	<OpenJotPrivacy dictionary={dictionary} language={language} />
 	<OpenJotFaq dictionary={dictionary} language={language} />

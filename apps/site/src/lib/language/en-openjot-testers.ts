@@ -32,7 +32,7 @@ export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerHeroLink: "Become a tester",
 })
 
-/** The English words of the tester goal counter in the testers section. */
+/** The English words of the tester goal counter in the hero's sign-up. */
 export const ENGLISH_OPENJOT_TESTER_PROGRESS: OpenJotTesterProgressWords = Object.freeze({
 	testerProgressEyebrow: "Help OpenJot reach the Play Store",
 	testerProgressCount: "{current}/{goal} testers",

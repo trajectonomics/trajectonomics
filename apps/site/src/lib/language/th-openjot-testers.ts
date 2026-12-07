@@ -26,7 +26,7 @@ export const THAI_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerHeroLink: "สมัครเป็นผู้ทดสอบ",
 })
 
-/** The Thai words of the tester goal counter in the testers section. */
+/** The Thai words of the tester goal counter in the hero's sign-up. */
 export const THAI_OPENJOT_TESTER_PROGRESS: OpenJotTesterProgressWords = Object.freeze({
 	testerProgressEyebrow: "ช่วยพา OpenJot ขึ้น Google Play",
 	testerProgressCount: "{current} จาก {goal} คน",

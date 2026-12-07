@@ -286,6 +286,8 @@ const en = {
 
   // Actions
   save: "Save",
+  saveAndAddAnother: "Save & add another",
+  duplicate: "Duplicate",
   cancel: "Cancel",
   delete: "Delete",
   backspace: "Delete last digit",
@@ -354,6 +356,7 @@ const en = {
   personName: "Name",
   fromContacts: "From contacts",
   half: "Half",
+  splitEqually: "Split equally",
   owes: "{name} owes {amount}",
   peopleOwe: "{n} people owe {amount}",
   youOwe: "You owe {name} {amount}",
@@ -1021,6 +1024,8 @@ const th: Record<I18nKey, string> = {
 
   // Actions
   save: "บันทึก",
+  saveAndAddAnother: "บันทึกและเพิ่มอีก",
+  duplicate: "ทำซ้ำ",
   cancel: "ยกเลิก",
   delete: "ลบ",
   backspace: "ลบตัวเลขตัวสุดท้าย",
@@ -1089,6 +1094,7 @@ const th: Record<I18nKey, string> = {
   personName: "ชื่อ",
   fromContacts: "จากรายชื่อติดต่อ",
   half: "ครึ่ง",
+  splitEqually: "หารเท่ากัน",
   owes: "{name} ติด {amount}",
   peopleOwe: "{n} คนติด {amount}",
   youOwe: "เราติด {name} {amount}",

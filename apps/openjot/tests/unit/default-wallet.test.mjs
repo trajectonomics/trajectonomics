@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultRecordAccountId } from "../../src/lib/defaultWallet.ts";
+import { defaultRecordAccountId, defaultRecordSlot } from "../../src/lib/defaultWallet.ts";
 
 function account(id, enabled, kind = "bank") {
   return {
@@ -35,4 +35,58 @@ test("investment apps are never the default wallet", () => {
 test("no wallet at all still starts on Cash", () => {
   assert.equal(defaultRecordAccountId([]), "cash");
   assert.equal(defaultRecordAccountId([account("cash", false, "cash")]), "cash");
+});
+
+const pocket = (id, accountId, archived = false) => ({ id, accountId, archived });
+
+test("a new record starts on the last wallet used, not Cash", () => {
+  const accounts = [account("cash", true, "cash"), account("kbank", true)];
+  const last = { accountId: "kbank", pocketId: null };
+  assert.deepEqual(defaultRecordSlot(accounts, last, []), { accountId: "kbank", pocketId: null });
+});
+
+test("the last pocket used is the default, while it still exists", () => {
+  const accounts = [account("cash", true, "cash"), account("kbank", true)];
+  const last = { accountId: "kbank", pocketId: "p-save" };
+  assert.deepEqual(defaultRecordSlot(accounts, last, [pocket("p-save", "kbank")]), {
+    accountId: "kbank",
+    pocketId: "p-save",
+  });
+});
+
+test("a last pocket that is gone or archived falls back to the wallet's main slot", () => {
+  const accounts = [account("kbank", true)];
+  const last = { accountId: "kbank", pocketId: "p-save" };
+  assert.deepEqual(defaultRecordSlot(accounts, last, []), { accountId: "kbank", pocketId: null });
+  assert.deepEqual(defaultRecordSlot(accounts, last, [pocket("p-save", "kbank", true)]), {
+    accountId: "kbank",
+    pocketId: null,
+  });
+});
+
+test("a pocket that belongs to another wallet is not the last pocket used", () => {
+  const accounts = [account("kbank", true), account("scb", true)];
+  const last = { accountId: "kbank", pocketId: "p-save" };
+  assert.deepEqual(defaultRecordSlot(accounts, last, [pocket("p-save", "scb")]), {
+    accountId: "kbank",
+    pocketId: null,
+  });
+});
+
+test("a last wallet that is off, or an investment app, falls back to today's rule", () => {
+  const accounts = [
+    account("cash", true, "cash"),
+    account("kbank", false),
+    account("bitkub", true, "invest"),
+  ];
+  const fallback = { accountId: "cash", pocketId: null };
+  assert.deepEqual(defaultRecordSlot(accounts, { accountId: "kbank", pocketId: null }, []), fallback);
+  assert.deepEqual(defaultRecordSlot(accounts, { accountId: "bitkub", pocketId: null }, []), fallback);
+});
+
+test("no remembered wallet, or a remembered Outside, gives today's default", () => {
+  const accounts = [account("cash", true, "cash"), account("kbank", true)];
+  const fallback = { accountId: "cash", pocketId: null };
+  assert.deepEqual(defaultRecordSlot(accounts, null, []), fallback);
+  assert.deepEqual(defaultRecordSlot(accounts, { accountId: null, pocketId: null }, []), fallback);
 });
