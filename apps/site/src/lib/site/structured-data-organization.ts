@@ -1,6 +1,7 @@
 import {
 	APPLE_TOUCH_ICON_URL,
 	GITHUB_CLI_URL,
+	GITHUB_OPENJOT_URL,
 	GITHUB_ORG_URL,
 	GITHUB_SKILLS_URL,
 	SITE_BRAND_NAME,
@@ -15,6 +16,7 @@ const SAME_AS: readonly string[] = Object.freeze([
 	GITHUB_ORG_URL,
 	GITHUB_CLI_URL,
 	GITHUB_SKILLS_URL,
+	GITHUB_OPENJOT_URL,
 ])
 
 /** The Organization node: who publishes the Site, where it publishes and the mark it uses. */

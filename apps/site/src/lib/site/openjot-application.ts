@@ -1,12 +1,15 @@
 import type { Language } from "../language/language"
 import { localizedUrl } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
-import { SITE_ORIGIN } from "../site"
+import { GITHUB_OPENJOT_URL, SITE_ORIGIN } from "../site"
 import { OPENJOT_LICENCE_URL, OPENJOT_PATH } from "../site/openjot"
 import { ORGANIZATION_ID } from "./structured-data-organization"
 
 /** The category schema.org gives an app that tracks a person's money. */
 const APPLICATION_CATEGORY = "FinanceApplication"
+
+/** The finer kind of finance app OpenJot is: a budget, a payday cycle and a wealth tracker, not a bank. */
+const APPLICATION_SUB_CATEGORY = "Personal Finance, Budgeting & Wealth Tracking"
 
 /** The platform the app installs on: Android, the only one the page names. */
 const OPERATING_SYSTEM = "Android"
@@ -23,6 +26,7 @@ export interface MobileApplicationNode {
 	readonly name: string
 	readonly alternateName: string
 	readonly applicationCategory: string
+	readonly applicationSubCategory: string
 	readonly operatingSystem: string
 	readonly isAccessibleForFree: true
 	readonly offers: {
@@ -38,6 +42,7 @@ export interface MobileApplicationNode {
 	readonly inLanguage: Language
 	readonly license: string
 	readonly publisher: { readonly "@id": string }
+	readonly sameAs: readonly string[]
 }
 
 /** OpenJot as one Language's page describes it: the app's facts, its features in that Language, and its download. */
@@ -48,6 +53,7 @@ export function openJotApplication(language: Language): MobileApplicationNode {
 		name: "OpenJot",
 		alternateName: "MooJot",
 		applicationCategory: APPLICATION_CATEGORY,
+		applicationSubCategory: APPLICATION_SUB_CATEGORY,
 		operatingSystem: OPERATING_SYSTEM,
 		isAccessibleForFree: true,
 		offers: Object.freeze({ "@type": "Offer", price: "0", priceCurrency: "THB" }),
@@ -59,5 +65,6 @@ export function openJotApplication(language: Language): MobileApplicationNode {
 		inLanguage: language,
 		license: OPENJOT_LICENCE_URL,
 		publisher: Object.freeze({ "@id": ORGANIZATION_ID }),
+		sameAs: Object.freeze([GITHUB_OPENJOT_URL]),
 	})
 }

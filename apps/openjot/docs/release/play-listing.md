@@ -1,6 +1,6 @@
 # Play Console — store listing and declarations
 
-Text and answers for the Google Play listing (#35), ready to paste. They only claim what the app does today. Check them against `docs/privacy-policy.md` and [play-data-safety.md](play-data-safety.md) before each submission. Play's limits: name 30 characters, short description 80, full description 4000.
+Text and answers for the Google Play listing (#35), ready to paste. They only claim what the app does today. Check them against `docs/privacy-policy.md` and [play-data-safety.md](play-data-safety.md) before each submission. Play's limits: name 30 characters, short description 80, full description 4000. Play counts UTF-16 code units, so check each field's length with `.length` in JavaScript, not by eye.
 
 ## Store listing
 
@@ -8,30 +8,38 @@ Default language: Thai (th-TH). Add English (en-US) as a translation.
 
 ### Thai (th-TH)
 
-**App name:** OpenJot จดรายจ่ายจากสลิป
+**App name:** OpenJot จดรายจ่าย งบ ทรัพย์สิน
 
-**Short description:** อ่านสลิปธนาคารไทยแล้วจดรายจ่ายให้เอง ในมือถือคุณ ฟรี ไม่ต้องสมัคร ไม่มีโฆษณา
+**Short description:** อ่านสลิปธนาคารไทย 20 แอป ตั้งงบตามวันเงินเดือน ติดตามทรัพย์สิน ฟรี ไม่มีโฆษณา
 
 **Full description:**
 
 ```text
-OpenJot อ่านสลิปที่แอปธนาคารบันทึกไว้ในมือถือ แล้วจดรายจ่ายพร้อมแยกหมวดให้เอง ไม่ต้องสมัคร ไม่มีโฆษณา ฟรีทุกฟีเจอร์
+OpenJot จดรายจ่ายจากสลิปธนาคารให้เอง ตั้งงบตามวันเงินเดือน และติดตามทรัพย์สินรวมในที่เดียว ไม่ต้องสมัคร ไม่มีโฆษณา ฟรีทุกฟีเจอร์
 
-OpenJot ทำอะไรได้บ้าง
-• อ่านสลิปได้ 20 แอปธนาคารและวอลเล็ต เช่น K PLUS, SCB EASY, Krungthai NEXT, MAKE และ TrueMoney อ่าน QR บนสลิป และข้อความภาษาไทยและอังกฤษในเครื่อง
-• แยกหมวดให้เอง มีกฎร้านค้าในตัว 247 ข้อ ตั้งแต่ 7-Eleven ถึง BTS แก้หมวดครั้งเดียว OpenJot จำไว้ใช้ครั้งหน้า
-• รู้ว่าเป็นการโอนเข้าบัญชีตัวเอง จึงไม่นับเป็นรายจ่ายซ้ำ
-• สรุปตามหมวดหรือแท็ก เทียบย้อนหลัง 6 เดือน และงบที่บอกว่ายังใช้ได้อีกวันละเท่าไหร่
-• กระเป๋าเงินดูยอดธนาคารและกระเป๋าย่อย ติดตามการลงทุน (กองทุน หุ้น คริปโต ทอง) และจดว่าใครต้องคืนใคร
+3 อย่างหลักของ OpenJot
+• จดอัตโนมัติจากสลิป: อ่านสลิปจาก 20 แอปธนาคารและวอลเล็ต เช่น K PLUS, SCB EASY, Krungthai NEXT, MAKE และ TrueMoney อ่าน QR บนสลิปและข้อความภาษาไทยหรืออังกฤษในเครื่อง แล้วแยกหมวดให้เองด้วยกฎร้านค้าในตัว 279 ข้อ ตั้งแต่ 7-Eleven ถึง BTS แก้หมวดครั้งเดียว OpenJot จำไว้ใช้ครั้งหน้า
+• งบตามวันเงินเดือน: เริ่มรอบเดือนได้ตั้งแต่วันที่ 1 ถึงวันที่ 28 ดูได้ว่ายังใช้ได้อีกวันละเท่าไหร่ และเทียบกับย้อนหลัง 6 เดือน
+• ติดตามทรัพย์สิน: กระเป๋าเงินสด ยอดในบัญชีธนาคาร กระเป๋าย่อย การลงทุน (กองทุน หุ้น คริปโต ทอง) และรายการที่ใครต้องคืนใคร (IOU) คริปโตคิดราคาเป็นบาทจากราคาตลาดของ Bitkub
+
+บัตรเครดิต
+• บัตรแต่ละใบเป็นกระเป๋าที่แสดงยอดที่ค้างจ่าย
 • นำเข้า e-Statement บัตรเครดิต (PDF ที่ล็อกรหัส) ของ KBank, SCB, KTC, Krungsri, BBL, ttb, UOB และ AEON
-• ส่งออก CSV หรือ JSON ได้ตลอด ใช้ได้ทั้งไทยและอังกฤษ เลือกธีมได้ 2 แบบ: ชมพูขาว หรือดำส้ม
+• สลิปจ่ายบิลบัตรบันทึกเป็นการโอนเข้าบัตร และรายการที่ตรงกับยอดที่บัตรแสดงไว้แล้วจะไม่ถูกนับซ้ำ
+
+อัปเดตยอดทั้งหมดในครั้งเดียว
+ไล่ตรวจทุกกระเป๋าและการลงทุนต่อกันในรอบเดียว ถ้าแอปปิดไปก็ทำต่อจากเดิมได้
+
+ส่งออกได้ตลอด: CSV หรือ JSON ใช้ได้ทั้งภาษาไทยและอังกฤษ เลือกธีมได้ 2 แบบ คือ ชมพูขาว หรือดำส้ม
 
 ความเป็นส่วนตัว
 • รายการรายรับรายจ่ายเก็บในมือถือคุณ จะเข้าสู่ระบบหรือไม่ก็ได้ รายการของคุณจะไม่ถูกส่งไปที่บัญชี และไม่มีเซิร์ฟเวอร์ของ OpenJot ที่เก็บรายการของคุณ
-• ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคาร ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ยกเว้นเมื่อเพิ่งสแกนสำเร็จภายใน 10 นาที) และเมื่อคุณสแกนเอง
-• สถิติการใช้งานแบบไม่ระบุตัวตนปิดไว้ จนกว่าคุณจะเปิดเอง และไม่มีรายการหรือยอดเงินของคุณ
-• ส่งความคิดเห็น หรือแชร์สลิปที่เก็บผิดกระเป๋า เฉพาะเมื่อคุณเลือก ชื่อและเลขบัญชีบนสลิปถูกปิดบนมือถือ และคุณเห็นสิ่งที่จะส่งทั้งหมดก่อนส่ง ลบได้ในแอป และบริการเก็บไว้ไม่เกิน 180 วัน
-• การอ่านข้อความภาษาอังกฤษบนสลิปใช้ ML Kit ของ Google ซึ่งส่งสถิติการใช้งานของตัวเองให้ Google (ไม่ส่งรูปหรือข้อความในสลิป)
+• ค่าเริ่มต้นอ่านเฉพาะอัลบั้มสลิปของแอปธนาคารที่คุณเปิดไว้ ไม่เปิดรูปจากกล้อง ภาพหน้าจอ หรือโฟลเดอร์ดาวน์โหลด อ่านเมื่อเปิดแอปหรือกลับมาใช้แอป (ยกเว้นเมื่อเพิ่งสแกนสำเร็จภายใน 10 นาที) และเมื่อคุณกดสแกนหรือดึงลงเพื่อสแกนเอง
+• การอัปเดตราคาการลงทุนจะขอไฟล์ชื่อประเภทสินทรัพย์ที่คุณถืออยู่ (fund.json, stock.json, crypto.json หรือ gold.json) จากรายการราคาสาธารณะของ trajectonomics.com ซึ่งเปิดไว้เป็นค่าเริ่มต้นและปิดได้ในหน้าข้อมูล (ตอนนี้มีราคาคริปโตเป็นบาท) คำขอมีแค่ชื่อไฟล์ ไม่มีรายการ ยอดเงิน หรือบัญชีของคุณ
+• รูปสลิปจะถูกส่งไปที่ AksonOCR เฉพาะเมื่อมีคีย์ API ของ AksonOCR เก็บอยู่ในเครื่องแล้ว และสลิปยังต้องอ่านภาษาไทย หน้าตั้งค่าไม่มีช่องให้ใส่คีย์นี้ และการติดตั้งใหม่ไม่มีคีย์
+• การอ่านข้อความภาษาอังกฤษบนสลิปใช้ ML Kit ของ Google ซึ่งส่งสถิติการทำงานของตัวเองให้ Google (ไม่ส่งรูปหรือข้อความในสลิป)
+• สถิติการใช้งานแบบไม่ระบุตัวตนปิดไว้จนกว่าคุณจะเปิดเอง และไม่มีรายการหรือยอดเงินของคุณ
+• ส่งความคิดเห็น หรือแชร์สลิปที่เก็บผิดกระเป๋า เฉพาะเมื่อคุณเลือก ชื่อและเลขบัญชีบนสลิปถูกปิดบนมือถือ คุณเห็นทุกอย่างที่จะส่งก่อนส่ง ลบได้ในแอป และบริการเก็บไว้ไม่เกิน 180 วัน
 
 โอเพนซอร์ส
 โค้ดของ OpenJot เปิดให้ดูได้ทุกบรรทัด ภายใต้สัญญาอนุญาต AGPL-3.0-only: https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot
@@ -41,30 +49,38 @@ OpenJot ไม่มีส่วนเกี่ยวข้องกับธน
 
 ### English (en-US)
 
-**App name:** OpenJot: Slip Expense Tracker
+**App name:** OpenJot: Budget, Slip & Wealth
 
-**Short description:** Reads Thai bank slips and logs every expense on your phone. Free, no sign-up.
+**Short description:** Free open-source Android expense, budget & wealth tracker for Thai bank slips.
 
 **Full description:**
 
 ```text
-OpenJot reads the payment slips your banking apps save to your phone, then logs and sorts every expense for you. No sign-up, no ads, every feature free.
+OpenJot logs the expenses from the payment slips your Thai banking apps save to your phone, and sorts them for you. It also sets a budget on your payday cycle and tracks your wealth in one place. No sign-up, no ads, every feature free.
 
-What OpenJot can do
-• Reads slips from 20 banking and wallet apps, including K PLUS, SCB EASY, Krungthai NEXT, MAKE and TrueMoney: the slip QR, plus the Thai and English text, read on your phone
-• Sorts itself: 247 built-in merchant rules, from 7-Eleven to BTS. Fix a category once and OpenJot remembers it
-• Spots transfers between your own accounts, so they aren't counted as spending
-• Summaries by category or tag, a 6-month comparison, and budgets that show what you can still spend per day
-• Wallets for bank balances and pockets, investments (funds, stocks, crypto, gold), and who owes whom
-• Imports password-protected credit card e-statements (PDF) from KBank, SCB, KTC, Krungsri, BBL, ttb, UOB and AEON
-• Export to CSV or JSON any time. Thai or English, with two themes: pink and white, or black and orange
+The three main things OpenJot does
+• Auto-logs from slips: reads slips from 20 banking and wallet apps, including K PLUS, SCB EASY, Krungthai NEXT, MAKE and TrueMoney. It reads the slip QR and the Thai or English text on your phone, then sorts each expense with 279 built-in merchant rules, from 7-Eleven to BTS. Fix a category once and OpenJot remembers it
+• Payday budgeting: start your month on any day from 1 to 28, and see how much you can still spend each day. Compare with the 6 months before
+• Wealth tracking: cash, bank balances, pockets, investments (funds, stocks, crypto, gold) and IOUs, so you know who owes whom. Crypto is priced in baht from Bitkub's market prices
+
+Credit cards
+• A card is a wallet that shows what you owe
+• Import password-protected credit card e-statements (PDF) from KBank, SCB, KTC, Krungsri, BBL, ttb, UOB and AEON
+• A card-bill slip is saved as a transfer to the card, and a record that matches a payment the card already shows is not counted twice
+
+Update every balance at once
+Go through all your wallets and investments in one session. If the app closes, you pick up where you left off.
+
+Export any time: CSV or JSON. Thai or English, with two themes: pink and white, or black and orange.
 
 Private by design
-• Your ledger is stored on your phone. The Trajectonomics account is optional, your records are never sent to it, and no OpenJot server holds them
-• By default it reads only your banking apps' slip albums, never your camera photos, screenshots or downloads. It scans when you open or return to the app (unless a scan succeeded in the last 10 minutes), and when you tap Scan or pull down
+• Your ledger stays in a private database on your phone. The Trajectonomics account is optional, your records are never sent to it, and no OpenJot server holds them
+• By default it reads only the slip albums of the banking apps you turn on, never your camera photos, screenshots or downloads. It scans when you open or return to the app (unless a scan succeeded in the last 10 minutes), and when you tap Scan or pull down
+• Investment price updates request plain asset-class files (fund.json, stock.json, crypto.json or gold.json) for the classes you hold from trajectonomics.com, which is on by default and can be turned off in Info (currently only crypto.json publishes prices). The request names only the class file, never a holding, amount or account
+• A slip photo can be sent to AksonOCR only if an AksonOCR API key is already stored on the phone and the slip still needs Thai text. The settings screen does not ask for that key, and a new install has none
+• To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
 • Anonymous usage stats are off until you turn them on, and never include your records or amounts
 • Send feedback or share a misfiled slip only when you choose. A slip's names and account numbers are masked on your phone, you see exactly what will be sent, and you can delete it in the app; the service keeps it at most 180 days
-• To read English text on slips, OpenJot uses Google ML Kit, which sends Google its own usage metrics (not your photos or their text)
 
 Open source
 OpenJot's code is open source under the AGPL-3.0-only license: https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot
@@ -78,6 +94,19 @@ OpenJot isn't affiliated with any bank or e-wallet. Bank and app names belong to
 - Feature graphic (1024×500): export [play-feature-graphic.svg](play-feature-graphic.svg) to PNG.
 - Phone screenshots: see "Listing assets" in [play-data-safety.md](play-data-safety.md). Use sample data only, never a real ledger.
 
+### Screenshot captions
+
+Use these in the order of the screenshots. Sample data only.
+
+| # | Thai (th-TH) | English (en-US) |
+|---|---|---|
+| 1 | สแกนสลิปจาก 20 แอปธนาคารอัตโนมัติ | Auto-scan slips from 20 Thai apps |
+| 2 | งบตามวันเงินเดือน พร้อมยอดที่ใช้ได้ต่อวัน | Custom payday budget & daily pace |
+| 3 | ติดตามทรัพย์สินรวม: เงินสด กองทุน หุ้น คริปโต และทอง | Track total wealth: cash, funds, stocks, crypto & gold |
+| 4 | นำเข้าใบแจ้งยอดบัตรเครดิต PDF โดยไม่นับซ้ำ | Credit card PDF import without double-counting |
+| 5 | อัปเดตยอดทุกกระเป๋าในครั้งเดียว | Update every balance in one session |
+| 6 | ฟรี 100% โอเพนซอร์ส ข้อมูลอยู่บนมือถือคุณ | 100% free, open source, on-device privacy |
+
 ## Store settings
 
 | Field | Value |
@@ -86,7 +115,7 @@ OpenJot isn't affiliated with any bank or e-wallet. Bank and app names belong to
 | Package name | com.trajectonomics.openjot |
 | Developer name | Trajectonomics |
 | Category | Finance |
-| Tags | Budgeting, expense tracking (pick the closest ones Play offers) |
+| Tags | Budgeting, expense tracking, personal finance, wealth management (pick the closest ones Play offers) |
 | Website | https://trajectonomics.com/openjot/ |
 | Email | privacy@trajectonomics.com |
 | Privacy policy | https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/docs/privacy-policy.md |

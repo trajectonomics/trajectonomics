@@ -40,6 +40,16 @@ describe("the Structured data the OpenJot page carries, in each Language", () =>
 		}
 	})
 
+	it("names the app's sub-category and its verified source as sameAs, in both Languages", () => {
+		for (const language of ["en", "th"] as const) {
+			expect(nodeOf(language, "MobileApplication")).toMatchObject({
+				applicationCategory: "FinanceApplication",
+				applicationSubCategory: "Personal Finance, Budgeting & Wealth Tracking",
+				sameAs: ["https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot"],
+			})
+		}
+	})
+
 	it("lists the app's features in the Language the page is read in", () => {
 		for (const language of ["en", "th"] as const) {
 			const application = nodeOf(language, "MobileApplication")
