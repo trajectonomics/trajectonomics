@@ -1,0 +1,72 @@
+name: Sync simulator (nightly)
+
+# The nightly run of the sync simulator (ADR 0008, decision 3): 100,000 seeds of 500 ticks, in ten shards
+# of 10,000 seeds each. A shard runs `bun run sim --seeds a..b` in packages/sync-sim, which prints
+# `SEED=<n> TICKS=<t> FAIL <kind>: <detail>` for each failing seed and exits 1. The first failing seed of a
+# shard is shrunk to its minimal trace, which is uploaded as an artifact.
+#
+# To replay a failure, take its SEED and TICKS from the log and run, in packages/sync-sim:
+#   bun run sim --seed <n> --ticks <t> --trace
+# A shrunk trace replays with `bun run sim --replay <file.json>`. A failure that is a real bug is saved
+# under packages/sync-sim/scenarios/ with the kind it failed with, so every later run replays it.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read # check out the simulator and read the lockfile
+
+jobs:
+  simulate:
+    name: Seeds shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # The simulator imports sync-core's built output, so build it first.
+      - name: Build sync-core
+        run: bunx turbo run build --filter=@trajectonomics/sync-core --concurrency=2
+
+      - name: Run the shard
+        working-directory: packages/sync-sim
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          from=$((SHARD * 10000 + 1))
+          to=$(((SHARD + 1) * 10000))
+          bun run sim --seeds "${from}..${to}" --ticks 500 2>&1 | tee shard.log
+
+      - name: Shrink the first failing seed
+        if: failure()
+        working-directory: packages/sync-sim
+        run: |
+          seed=$(grep -m1 '^SEED=' shard.log | sed 's/^SEED=\([0-9]*\).*/\1/')
+          if [ -n "$seed" ]; then
+            bun run sim --seed "$seed" --ticks 500 --shrink --out "shrunk-${seed}.json"
+          fi
+
+      - name: Upload the shrunk trace
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sync-sim-shard-${{ matrix.shard }}
+          path: |
+            packages/sync-sim/shard.log
+            packages/sync-sim/shrunk-*.json
+          if-no-files-found: ignore

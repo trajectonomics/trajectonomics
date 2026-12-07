@@ -77,7 +77,8 @@ export function valuesOf(state: RecordState): JsonObject {
 	)
 }
 
-function checkedFields(state: RecordState): Readonly<Record<string, FieldValue>> {
+/** The record's fields after the check every merge runs: each a `[value, clock]` pair with a valid clock. */
+export function checkedFields(state: RecordState): Readonly<Record<string, FieldValue>> {
 	const fields: unknown = state.fields
 	if (typeof fields !== "object" || fields === null || Array.isArray(fields)) {
 		throw new SyncError("invalid-input", "a record's fields are an object")

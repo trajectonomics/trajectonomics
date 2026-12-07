@@ -1,0 +1,112 @@
+import type {
+	Clock,
+	LogEntry,
+	LogState,
+	mergeRecords,
+	PulledChange,
+	RecordState,
+	Remembered,
+} from "@trajectonomics/sync-core"
+
+/** A record's wire form for one epoch, log head and cause, and the signature over it (ADR 0003). */
+export type Sealed = {
+	readonly content: string
+	readonly epoch: number
+	readonly logHead: string
+	readonly cause: "restore" | undefined
+	readonly blind: Uint8Array
+	readonly ciphertext: Uint8Array
+	readonly signature: Uint8Array
+	/** The same bytes in the wire's base64url, which a re-push sends again without encoding. */
+	readonly wire: {
+		readonly blind_id: string
+		readonly log_head: string
+		readonly ciphertext: string
+		readonly signature: string
+	}
+}
+
+/** A change whose signature verified and whose record decrypted, its clocks not yet checked. */
+export type Decoded = {
+	readonly change: PulledChange
+	readonly key: string
+	readonly incoming: RecordState
+}
+
+/** A change held back for the person (ADR 0002, decision 4), with its decrypted version. */
+export type HeldChange = {
+	readonly key: string
+	readonly seq: number
+	readonly author: string
+	readonly headN: number
+	readonly incoming: RecordState
+}
+
+export type HeldPull = {
+	readonly tick: number
+	readonly author: string
+	readonly changes: HeldChange[]
+}
+
+/** The record of one hold, one per author per page (ADR 0008: every hold is reported). */
+export type Report = {
+	readonly tick: number
+	readonly space: number
+	readonly author: string
+	readonly count: number
+}
+
+/** What a device knows of one space. Each map is keyed by `keyOf` unless it says otherwise. */
+export type DeviceSpace = {
+	readonly index: number
+	readonly spaceId: string
+	log: LogEntry[]
+	/** Each entry's hash in hex, kept as the log grows, so a head's number is a lookup. */
+	heads: string[]
+	/** The replay as it stood at `length` entries, kept until the log grows. */
+	replayed: { readonly length: number; readonly state: LogState } | undefined
+	remembered: Remembered | undefined
+	readonly records: Map<string, RecordState>
+	readonly baseSeq: Map<string, number>
+	readonly dirty: Map<string, boolean>
+	readonly authorOf: Map<string, { readonly author: string; readonly headN: number }>
+	/** The last sealed version of each record, reused by a push whose content has not changed since. */
+	readonly sealed: Map<string, Sealed>
+	cursor: number
+	cleanEpoch: number | undefined
+	readonly waiting: Map<string, PulledChange>
+	quarantine: Decoded[]
+	held: HeldPull[]
+	readonly reports: Report[]
+}
+
+/** The one request a device has in flight (ADR 0002): it times out after a few ticks. */
+export type Outstanding = {
+	readonly id: string
+	readonly op: "push" | "pull"
+	readonly space: number
+	readonly sent: number
+	readonly keys: readonly string[]
+	readonly snapshot: ReadonlyMap<string, string>
+	readonly epoch: number
+}
+
+export type Device = {
+	readonly index: number
+	readonly id: string
+	readonly account: number
+	drift: number
+	online: boolean
+	restartAt: number | undefined
+	clock: Clock
+	readonly spaces: Map<number, DeviceSpace>
+	outstanding: Outstanding | undefined
+	sequence: number
+	holdsDetected: number
+	silentApplies: number
+	quarantines: number
+	merge: typeof mergeRecords
+}
+
+/** A record in a device's state, keyed by its type and id. */
+export const keyOf = (type: string, id: string): string => `${type}\u0000${id}`
