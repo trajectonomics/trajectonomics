@@ -37,6 +37,10 @@ sheets write, and every figure stays derived from them.
   counterpart at its computed balance from before the transfer, dated the check's day and set
   after the transfer record. The session sets it when the counterpart's step is already
   `updated` or `checked` in this session, so a balance the person just confirmed does not move.
+  From session PR B, the same transaction also shrinks the counterpart's same-day spending or
+  income check adjustment (found by ADR 0020's `adjusts_since`) by the transfer's amount, and
+  deletes it at 0, so the counterpart's earlier explanation does not stay beside the transfer.
+  A record with debt links is never shrunk or deleted (ADR 0020 section 5).
 
 Absent, each field leaves the command as it was.
 
@@ -67,6 +71,19 @@ outcome was) is a per-device convenience kept in the WebView's localStorage unde
 
 The cost is that a session of six items is six round trips to SQLite. On one person's ledger
 each one is a few milliseconds.
+
+## Why the counterpart's adjustment shrinks
+
+Re-anchoring keeps a confirmed counterpart's balance, but not its explanation. KBank is checked
+first, 5,000 lower, and saved as spending. SCB is then 5,000 higher, explained as a transfer from
+KBank. Without more, KBank keeps 5,000 of spending that was really the move to SCB, and the
+month's spending is 5,000 too high. A visible hint was rejected: the person would have to find
+that "Balance adjustment" record and edit it by hand, the work the session exists to save. The
+shrink touches only a spending or income adjustment on that slot, written the same day, before
+its anchor, so no balance moves, and never a record with debt links, whose debts a delete would
+cascade away (`debts.rs:167`). It lands in session PR B: PR A comes before `adjusts_since`
+exists (card PR 1), and nothing sends the flag until PR B. The rules are in
+[`docs/design/balance-session.md`](../design/balance-session.md) section 1.
 
 ## Why `expectedSatang`
 
