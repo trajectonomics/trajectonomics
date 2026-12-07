@@ -98,7 +98,9 @@ unit of encryption and of sharing is decided now, before any code exists.
        An entry that starts an epoch, the `rotate` or a `remove` that came first, also concerns
        everyone who left since the previous epoch.
      - **After a `key-change`:** the pusher is the member whose key changed, re-signing their
-       own records under the new key, and still holds a writing role.
+       own records under the new key, and still holds a writing role. The entry must replace
+       the member's signing key: a `key-change` that writes the same keys back opens no
+       exemption.
    - **A restore** by an owner or admin. Each change carries `cause: restore`, and every member's
      apps show one notice instead: "Somchai restored the space to 3 December".
 
