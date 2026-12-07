@@ -949,6 +949,11 @@ fn add_recurring_rule_templates(conn: &Connection) -> Result<(), String> {
 /// again, and an untouched one carries the floor clock so an edit on any phone wins.
 fn seed_defaults(conn: &Connection) -> Result<(), String> {
     use rusqlite::types::Value;
+    // One transaction for every seed, so a first start after the upgrade commits once, not once
+    // per seed. The statements below run on `conn`, inside it.
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin seeding: {e}"))?;
     let text = |s: &str| Value::Text(s.to_string());
     // Seed all 20 Thai banks/wallets + Cash
     for bank in ALL_BANKS {
@@ -1120,7 +1125,7 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("seed merchant {pattern}: {e}"))?;
     }
 
-    Ok(())
+    tx.commit().map_err(|e| format!("commit seeding: {e}"))
 }
 
 pub fn load_settings(conn: &Connection) -> Result<AppSettings, String> {
@@ -2235,10 +2240,6 @@ struct DueRule {
     counts_as_income: bool,
 }
 
-/// Posts a record for every occurrence of an active recurring rule dated on or
-/// before `today`, catching up on missed runs, and moves each rule's
-/// `next_run_date` past `today`. Everything happens in one transaction, so a
-/// second call posts nothing new. Returns the number of records posted.
 /// The id of a recurring posting, a UUIDv8 made from its rule and due date. Every install gives
 /// the same id for the same rule and day, so two phones that post the same due rent write one
 /// record (ADR 0023). The first 16 bytes of its SHA-256 are the id's bytes.
@@ -2263,6 +2264,10 @@ fn posting_exists(conn: &Connection, id: &str) -> Result<bool, String> {
     .map_err(|e| format!("check recurring posting: {e}"))
 }
 
+/// Posts a record for every occurrence of an active recurring rule dated on or
+/// before `today`, catching up on missed runs, and moves each rule's
+/// `next_run_date` past `today`. Everything happens in one transaction, so a
+/// second call posts nothing new. Returns the number of records posted.
 pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, String> {
     let tx = conn
         .unchecked_transaction()

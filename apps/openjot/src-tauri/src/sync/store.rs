@@ -457,8 +457,6 @@ fn backfill(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
-/// Inserts a tombstone's row. `Ok(false)` when a foreign key refuses it (its target was deleted
-/// since), so the caller can skip it; the statement leaves nothing behind.
 /// True when every key column of a row is set. A row with a NULL key is never synced.
 fn key_present(prefix: &str, key: &[&str]) -> String {
     key.iter()
@@ -467,6 +465,8 @@ fn key_present(prefix: &str, key: &[&str]) -> String {
         .join(" AND ")
 }
 
+/// Inserts a tombstone's row. `Ok(false)` when a foreign key refuses it (its target was deleted
+/// since), so the caller can skip it; the statement leaves nothing behind.
 fn insert_from_json(
     conn: &Connection,
     table: &str,
