@@ -33,6 +33,7 @@
   import LockScreen from "$lib/components/LockScreen.svelte";
   import SearchOverlay from "$lib/components/SearchOverlay.svelte";
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
+  import { appUnlocked } from "$lib/clipboardOffer";
   import { claimBack } from "$lib/backClaims";
   import {
     countLabel,
@@ -612,6 +613,9 @@
   //   checking: setting not read yet  · open: no cover  · away: in the background, covered
   //   locked: the lock card, waiting for the fingerprint or phone PIN
   let lockState = $state<"checking" | "open" | "away" | "locked">(hasAndroidBridge() ? "checking" : "open");
+  // The copied-amount chip reads the clipboard only once the lock is gone (#1341).
+  // "away" counts as locked: on return the page settles open or locked, and the chip waits for "open".
+  $effect(() => appUnlocked.set(lockState === "open"));
   let unlocking = $state(false);
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;

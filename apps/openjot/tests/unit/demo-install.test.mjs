@@ -209,6 +209,7 @@ test("the Android stand-in answers each bridge call the way Kotlin would", () =>
   assert.equal(bridge.widgetCount(), 0);
   assert.equal(bridge.takeWidgetAction(), "");
   assert.equal(bridge.readSlipImageDataUrl(), null);
+  assert.equal(bridge.readClipboardText(), "");
   for (const noop of [
     "setStatusBarLight",
     "prunePhotos",
