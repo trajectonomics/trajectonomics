@@ -627,6 +627,15 @@ pub fn create_category(
 #[tauri::command]
 pub fn delete_category(state: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
+    delete_category_in_db(&conn, &id)
+}
+
+/// Deletes a person's category, or archives a system one, after taking it off every record.
+/// The Salary category is refused: every payslip is filed under it (ADR 0022 decision 4).
+pub fn delete_category_in_db(conn: &rusqlite::Connection, id: &str) -> Result<(), String> {
+    if id == crate::legs::SALARY_CATEGORY {
+        return Err("The Salary category holds your payslips, so it can't be deleted.".to_string());
+    }
     conn.execute(
         // The category is gone, so the person's choice is too: a later rule match must not train.
         "UPDATE records SET category_id = NULL, category_confirmed = 0 WHERE category_id = ?1",

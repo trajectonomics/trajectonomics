@@ -514,7 +514,8 @@
   const canSave = $derived(satangValue > 0 && !saving && !sameSlot && (tab !== "invest" || investReady));
   const showPayslip = $derived(tab === "income" && editing === null && onOpenSalary !== undefined);
 
-  /** The Payslip button: the typed amount becomes the gross pay, and the date and wallet carry over. */
+  /** The Payslip button: the typed amount becomes the gross pay and the date carries over; the wallet
+   *  carries over unless an earlier salary sets it (ADR 0022 decision 8). */
   function openPayslip() {
     onOpenSalary?.({
       grossSatang: satangValue > 0 ? satangValue : undefined,

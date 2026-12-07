@@ -15,6 +15,9 @@ pub const DEDUCTION_KINDS: [&str; 4] = [
     "other-deduction",
 ];
 
+/// The system category every salary is filed under (ADR 0022 decision 4).
+pub const SALARY_CATEGORY: &str = "cat_salary";
+
 const SINGLE_KINDS: [&str; 3] = ["tax-withheld", "social-security", "provident-fund"];
 const MAX_LEGS: usize = 20;
 const MAX_LABEL_CHARS: usize = 60;
@@ -71,7 +74,7 @@ pub fn validate_salary_legs(
     if kind != "income" {
         return Err("A salary must be an income record.".to_string());
     }
-    if category_id != Some("cat_salary") {
+    if category_id != Some(SALARY_CATEGORY) {
         return Err("A salary must be in the Salary category.".to_string());
     }
     if !counts_as_income {
@@ -691,6 +694,46 @@ mod tests {
         assert_eq!(newest.local_date, "2026-03-01");
         assert_eq!(newest.amount_satang, 4_465_000);
         assert_eq!(newest.legs, standard_legs());
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_salary_category_cannot_be_deleted_and_comes_back_with_a_salary() {
+        let (conn, path) = temp_db();
+        let saved = save_typed_record(
+            &conn,
+            &salary(None, 4_465_000, "2026-03-01", Some(standard_legs())),
+        )
+        .expect("save");
+        let refused = crate::commands::delete_category_in_db(&conn, SALARY_CATEGORY)
+            .expect_err("Salary is refused");
+        assert!(refused.contains("Salary category"), "{refused}");
+        let kept = get_record_by_id(&conn, &saved.id).unwrap().unwrap();
+        assert_eq!(kept.category_id.as_deref(), Some(SALARY_CATEGORY));
+        assert_eq!(kept.legs, standard_legs());
+
+        // A database where Salary was archived before this rule: the next salary restores it.
+        conn.execute(
+            "UPDATE categories SET archived = 1 WHERE id = ?1",
+            rusqlite::params![SALARY_CATEGORY],
+        )
+        .unwrap();
+        save_typed_record(
+            &conn,
+            &salary(None, 4_465_000, "2026-04-01", Some(standard_legs())),
+        )
+        .expect("save the next salary");
+        let archived: i64 = conn
+            .query_row(
+                "SELECT archived FROM categories WHERE id = ?1",
+                rusqlite::params![SALARY_CATEGORY],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(archived, 0);
+
+        // Any other category still deletes as before.
+        crate::commands::delete_category_in_db(&conn, "cat_wages").expect("wages archive");
         cleanup(&path);
     }
 }

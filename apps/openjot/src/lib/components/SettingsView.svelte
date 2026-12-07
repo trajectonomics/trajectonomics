@@ -1497,15 +1497,20 @@
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onclick={() => removeCategory(c.id)}
-                  disabled={deletingCatId === c.id}
-                  aria-label="Delete {c.nameEn}"
-                  class="size-11 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
-                >
-                  <Icon name="trash" class="size-5" />
-                </button>
+                <!-- Salary holds every payslip (ADR 0022), so it has no delete. -->
+                {#if c.id === "cat_salary"}
+                  <span class="size-11 shrink-0" aria-hidden="true"></span>
+                {:else}
+                  <button
+                    type="button"
+                    onclick={() => removeCategory(c.id)}
+                    disabled={deletingCatId === c.id}
+                    aria-label="Delete {c.nameEn}"
+                    class="size-11 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 active:bg-rose-500/15 disabled:opacity-40 shrink-0"
+                  >
+                    <Icon name="trash" class="size-5" />
+                  </button>
+                {/if}
               </div>
             {/each}
           </div>
