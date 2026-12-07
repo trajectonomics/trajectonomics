@@ -4,9 +4,9 @@ Read-only, from `apps/openjot` on `main` at b1c0b44e8 (2026-12-06). Nothing was 
 
 **Counting.** A tap is one touch on a button, row, chip, field, key on the in-app numpad, Save or confirm. Characters typed on the system keyboard are one **field**, plus the tap that focuses it. A swipe, pull or long-press is a **gesture**. An **app switch** is one move from one app to another (each ⇄). Leaving OpenJot and coming back is two switches.
 
-**Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). A new spending or income record starts on the wallet last saved for one (`src/lib/defaultWallet.ts:17-25`, `src/routes/+page.svelte:675-680`), and on Cash until one is saved (`defaultWallet.ts:9-17`; Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
+**Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). A new spending or income record starts on the wallet last saved for one (`src/lib/defaultWallet.ts:17-25`, `src/routes/+page.svelte:676-681`), and on Cash until one is saved (`defaultWallet.ts:9-17`; Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
 
-Imported slips and statement lines are saved with no confirm step (`src/routes/+page.svelte:1994-2005`, `2319-2338`, `2988-3011`).
+Imported slips and statement lines are saved with no confirm step (`src/routes/+page.svelte:2021-2032`, `2319-2338`, `2988-3011`).
 
 ---
 
@@ -14,7 +14,7 @@ Imported slips and statement lines are saved with no confirm step (`src/routes/+
 
 The bank app saves an e-slip. That save, and every tap inside the bank app, is **unverified**. OpenJot then has five routes.
 
-A scan reads bank-album folders whose names match the registry keywords (`src-tauri/src/banks.rs:83` for K PLUS, `src-tauri/gen/android/.../MooJotScanner.kt:38-39`, `126`). `Camera/` and `Screenshots/` are skipped even when shared albums are on (`MooJotScanner.kt:118-123`). A shared album still requires a BOT or TrueMoney slip QR before OCR (`MooJotScanner.kt:163`, `208`). An automatic scan runs on open and on return only when photo permission is already granted and the last successful scan was at least 10 minutes ago (`src/lib/autoScan.ts:8-9`, `38-41`; `src/routes/+page.svelte:1886-1899`, `2399-2401`).
+A scan reads bank-album folders whose names match the registry keywords (`src-tauri/src/banks.rs:83` for K PLUS, `src-tauri/gen/android/.../MooJotScanner.kt:38-39`, `126`). `Camera/` and `Screenshots/` are skipped even when shared albums are on (`MooJotScanner.kt:118-123`). A shared album still requires a BOT or TrueMoney slip QR before OCR (`MooJotScanner.kt:163`, `208`). An automatic scan runs on open and on return only when photo permission is already granted and the last successful scan was at least 10 minutes ago (`src/lib/autoScan.ts:8-9`, `38-41`; `src/routes/+page.svelte:1912-1925`, `2399-2401`).
 
 ### Auto gallery scan
 
@@ -29,8 +29,8 @@ The 1 tap is the launcher. If they opened OpenJot less than 10 minutes ago, this
 ### Manual scan
 
 1. ⇄ Open OpenJot (1 tap).
-2. Pull down on Home until the ring passes 68px (`src/routes/+page.svelte:775`, `1202-1209`) — 1 gesture. Or tap the chevron (1) then Scan E-Slips (1) (`src/routes/+page.svelte:3965-3973`).
-3. If this month is not in the scanned list, a sheet asks where to start and they tap a month (1) (`src/routes/+page.svelte:2073-2077`, `4318-4335`). After the first successful scan of the month, that sheet stays closed.
+2. Pull down on Home until the ring passes 68px (`src/routes/+page.svelte:776`, `1202-1209`) — 1 gesture. Or tap the chevron (1) then Scan E-Slips (1) (`src/routes/+page.svelte:3998-4006`).
+3. If this month is not in the scanned list, a sheet asks where to start and they tap a month (1) (`src/routes/+page.svelte:2100-2104`, `4318-4335`). After the first successful scan of the month, that sheet stays closed.
 
 Pull, month already scanned: `Taps: 1 · Fields: 0 · Gestures: 1 · App switches: 1`
 
@@ -38,7 +38,7 @@ Chevron, month already scanned: `Taps: 3 · Fields: 0 · Gestures: 0 · App swit
 
 ### Share sheet
 
-The share target exists for `image/*` (`AndroidManifest.xml:25-30`). A shared image is OCR'd with the slip-QR gate off (`MainActivity.kt:195-208`) and imported (`src/routes/+page.svelte:2277-2279`).
+The share target exists for `image/*` (`AndroidManifest.xml:25-30`). A shared image is OCR'd with the slip-QR gate off (`MainActivity.kt:195-208`) and imported (`src/routes/+page.svelte:2304-2306`).
 
 1. In the bank app or gallery, open the slip (**unverified** taps).
 2. ⇄ Share (1) → tap OpenJot (1).
@@ -48,7 +48,7 @@ The share target exists for `image/*` (`AndroidManifest.xml:25-30`). A shared im
 
 ### Widget
 
-The widget has three targets (#1339). The picture opens the app with `ACTION_MAIN` (`MooWidget.kt:86`, `107`). Its Add and Scan buttons send `WIDGET_ADD` and `WIDGET_SCAN` (`MooWidget.kt:87-88`, `106-109`, `MainActivity.kt:148-158`, `src/routes/+page.svelte:1842-1889`).
+The widget has three targets (#1339). The picture opens the app with `ACTION_MAIN` (`MooWidget.kt:86`, `107`). Its Add and Scan buttons send `WIDGET_ADD` and `WIDGET_SCAN` (`MooWidget.kt:87-88`, `106-109`, `MainActivity.kt:148-158`, `src/routes/+page.svelte:1843-1915`).
 
 1. ⇄ Tap the widget (1).
 2. The same auto-scan rules as above. A scan that is not due still needs the pull or the chevron.
@@ -57,7 +57,7 @@ Due: `Taps: 1 · Fields: 0 · Gestures: 0 · App switches: 1`
 
 Not due: add the manual-scan taps or the pull.
 
-Or tap the widget's Scan button (1): the app opens and scans, with the Scan from sheet first if this month is not scanned yet (`src/routes/+page.svelte:2100-2103`). `Taps: 1 · Fields: 0 · Gestures: 0 · App switches: 1`, or `Taps: 2` for an unscanned month.
+Or tap the widget's Scan button (1): the app opens and scans, with the Scan from sheet first if this month is not scanned yet (`src/routes/+page.svelte:2127-2130`). `Taps: 1 · Fields: 0 · Gestures: 0 · App switches: 1`, or `Taps: 2` for an unscanned month.
 
 ### Type it
 
@@ -65,7 +65,7 @@ Or tap the widget's Scan button (1): the app opens and scans, with the Scan from
 2. Add record (1). The spending tab is already selected and the numpad is already open (`RecordSheet.svelte:101-104`, `166`).
 3. Two amount keys.
 4. Category row (1) and Food (1) (`RecordSheet.svelte:985-1022`).
-5. Wallet row (1) and the bank (1), unless the bank was the last wallet saved on a record: the sheet then starts on it (`+page.svelte:675-680`, `defaultWallet.ts:20-28`). Without that, the sheet files the lunch under Cash.
+5. Wallet row (1) and the bank (1), unless the bank was the last wallet saved on a record: the sheet then starts on it (`+page.svelte:676-681`, `defaultWallet.ts:20-28`). Without that, the sheet files the lunch under Cash.
 6. Save (1). Save stays on screen while the pad is open (`RecordSheet.svelte:1637-1683`).
 
 `Taps: 7 · Fields: 0 · Gestures: 0 · App switches: 1` when the bank was the last wallet saved; `Taps: 9` when it was not.
@@ -82,7 +82,7 @@ Already set up. Three cash, two from a bank wallet (a debit card has no card acc
 
 1. Open OpenJot (1).
 2. Cash item one: Add record (1), two amount keys, category (2), Save and add another (1, `RecordSheet.svelte:1880-1885`). Six taps. Cash items two and three: the same without Add record, so five taps each. The sheet keeps the date and the wallet (`RecordSheet.svelte:903-928`).
-3. Bank item one: the wallet row and the bank (2, since the last wallet saved was Cash), two keys, category (2), Save and add another (1). Seven taps. Bank item two starts on the bank (`+page.svelte:675-680`): two keys, category (2), Save (1). Five taps.
+3. Bank item one: the wallet row and the bank (2, since the last wallet saved was Cash), two keys, category (2), Save and add another (1). Seven taps. Bank item two starts on the bank (`+page.svelte:676-681`): two keys, category (2), Save (1). Five taps.
 
 `Taps: 29 · Fields: 0 · Gestures: 0 · App switches: 0`
 
@@ -98,8 +98,8 @@ Wallets already exist, each with a balance. Three source apps for the money (KBa
 
 Each statement issuer's credit card is a wallet of its own, seeded disabled (`src-tauri/src/cards.rs:30`, `ALL_CARD_ISSUERS`). Its amount owed is checked like a bank's balance (ADR 0020 section 5), so the card has a slot, and the Demo's KTC card owes 9,850 ฿ at the start.
 
-1. Wallet tab (1) (`+page.svelte:4458-4466`).
-2. Update balances (1) (`WalletView.svelte:499-505`, the hero button). The balance session (`balanceSession.ts:48`) walks the card first, then each bank, then each holding, with the pad up on the old value and that value selected, so the first digit replaces it (`ReconcileSheet.svelte:116-130`, `amountInput.ts:62-78`).
+1. Wallet tab (1) (`+page.svelte:4493-4501`).
+2. Update balances (1) (`WalletView.svelte:514-520`, the hero button). The balance session (`balanceSession.ts:48`) walks the card first, then each bank, then each holding, with the pad up on the old value and that value selected, so the first digit replaces it (`ReconcileSheet.svelte:116-130`, `amountInput.ts:62-78`).
 3. Credit card (the first step): ⇄ open the card app, read the amount owed, ⇄ come back to the open step. Five digit keys, which are taps on the pad, then the check key (1) (`Numpad.svelte:253-261`). The save moves on, and the session never closes between steps.
 4. For each of KBank, SCB, TrueMoney: ⇄ leave OpenJot, read the number, ⇄ come back to the open step. Five digit keys, then the check key (6). A difference is already classed as spending or income (`ReconcileSheet.svelte:231`, `defaultKind`), and the category can stay empty, so no extra tap. A transfer explanation into a wallet already confirmed in the session shrinks the spending that wallet's own step wrote (`wallet.rs:1657`, `shrink_counterpart_adjustments`), so nothing is booked twice.
 5. For each holding: ⇄ the broker, read the value, ⇄ come back. Five digit keys, then the check key (6) (`SessionHoldingStep.svelte:118-138`). An equal value is a check that keeps the value deriving. Units are never asked in a session: a changed unit count is the Units changed? link, which opens the holding sheet and is not on this route.
@@ -119,10 +119,10 @@ Play Store taps are **unverified**. A new database enables all 20 banks and Cash
 
 1. ⇄ Open the new app (1).
 2. Eight-step tour (`Onboarding.svelte:84`): Next on welcome, private, scan, setup and habits (5); Not now on the stats step (1) (`Onboarding.svelte:873-878`); focus the name and type it (1 tap, 1 field); Allow photo access (1) (`Onboarding.svelte:824-829`); the system Allow (1); Let's go (1) (`Onboarding.svelte:855-862`). Theme and month-start can stay on their defaults.
-3. With permission granted, Let's go scans the last 3 months (`src/lib/firstScan.ts:7`, `+page.svelte:1250-1255`). No extra tap.
+3. With permission granted, Let's go scans the last 3 months (`src/lib/firstScan.ts:7`, `+page.svelte:1251-1256`). No extra tap.
 4. Wallet tab. The first visit opens the wallet guide; Got it is 1 tap (`GuideSheet.svelte:174-178`, `src/lib/guides.ts:165`).
-5. For KBank, SCB and TrueMoney: Add wallet (1) (`WalletView.svelte:585-591`), tap the bank (1), five digit keys on the already-open first-balance pad, check (1). Eight taps each. `chooseAvailable` opens that pad when the slot has never been checked (`WalletView.svelte:273-286`).
-6. Add wallet again, search for a credit card (1 tap to focus, 1 field). The Credit cards group lists the matching cards (`WalletView.svelte:831-854`). Close (1).
+5. For KBank, SCB and TrueMoney: Add wallet (1) (`WalletView.svelte:600-606`), tap the bank (1), five digit keys on the already-open first-balance pad, check (1). Eight taps each. `chooseAvailable` opens that pad when the slot has never been checked (`WalletView.svelte:288-301`).
+6. Add wallet again, search for a credit card (1 tap to focus, 1 field). The Credit cards group lists the matching cards (`WalletView.svelte:846-869`). Close (1).
 7. Home (1), then one cash expense: Add record (1), two amount keys, category (2), Save (1).
 
 `Taps: 46 · Fields: 2 · Gestures: 0 · App switches: 1`
@@ -136,7 +136,7 @@ The 46 is open (1) + tour including the system Allow (10) + Wallet tab (1) + gui
 The dinner was paid from a bank wallet. Friends are new. Each owes ฿300 of ฿1,200. The owed-back editor has All, Half and Split equally on each row (`RecordSheet.svelte:1486-1503`, `src/lib/debtSplit.ts:6-9`). Split equally gives every row the same share, so no amount is typed row by row.
 
 1. ⇄ Open OpenJot after paying (1).
-2. Add record (1), four amount keys, category (2), wallet row and bank (2; 0 when the bank was the last wallet saved, `+page.svelte:675-680`).
+2. Add record (1), four amount keys, category (2), wallet row and bank (2; 0 when the bank was the last wallet saved, `+page.svelte:676-681`).
 3. Someone pays this back (1) (`RecordSheet.svelte:1567`). That adds one row whose amount is the whole bill (`RecordSheet.svelte:586`, `603`).
 4. For each friend: the add-person button (1) and type the name (1 field; blur saves it, `RecordSheet.svelte:1389`). Friends 2 and 3 also need Add another person (1 each) (`RecordSheet.svelte:1583-1590`). Then Split equally (1) on any row: each row takes ฿1,200 ÷ 4 = ฿300, and the payer keeps the rest (`RecordSheet.svelte:666-673`, `debtSplit.ts:6-9`).
 5. Save (1).
@@ -156,7 +156,7 @@ Mark all paid on Debts (`DebtsView.svelte:721-728`) writes a second money-in on 
 
 ## J6. Credit-card statement
 
-Share target for `application/pdf` exists (`AndroidManifest.xml:32-37`). Import parses on device, asks for a password when the PDF needs one, and does not keep the password (`src-tauri/src/statement.rs:3`, `421-427`; `+page.svelte:4379-4416`). Lines become records. There is no per-line review screen (`+page.svelte:2988-3011`). A duplicate of an existing slip is skipped (`statement.rs:595-602`). Each line moves the card it is filed on, and no bank (`wallet.rs:27-30`, ADR 0020 section 3).
+Share target for `application/pdf` exists (`AndroidManifest.xml:32-37`). Import parses on device, asks for a password when the PDF needs one, and does not keep the password (`src-tauri/src/statement.rs:3`, `421-427`; `+page.svelte:4414-4451`). Lines become records. There is no per-line review screen (`+page.svelte:3021-3044`). A duplicate of an existing slip is skipped (`statement.rs:595-602`). Each line moves the card it is filed on, and no bank (`wallet.rs:27-30`, ADR 0020 section 3).
 
 Each issuer's statement is filed on its own card wallet: KBank, SCB, KTC, Krungsri, BBL, ttb, UOB and AEON. The import enables a card that receives lines (`statement.rs:60`, `:574`). KTC is no longer filed on Krungthai, and AEON is no longer filed on no account.
 
@@ -191,7 +191,7 @@ Wallets and one holding already exist. The real transfer in the bank app and the
 
 `Taps: 30 · Fields: 1 · Gestures: 0 · App switches: 4` (36 in the first month, before the transfer pair and the holding's pay-from are remembered)
 
-The 36 is income (12) + transfer (12) + invest (12) in the first month, before any pair or pay-from is remembered. (Corrected on review from 37.) The income's wallet row is 2 taps unless the salary bank was the last wallet saved on a record, which makes it 0 (`+page.svelte:675-680`).
+The 36 is income (12) + transfer (12) + invest (12) in the first month, before any pair or pay-from is remembered. (Corrected on review from 37.) The income's wallet row is 2 taps unless the salary bank was the last wallet saved on a record, which makes it 0 (`+page.svelte:676-681`).
 
 If both bank slips scan in and the savings slip is recognised as a self-transfer, the income and transfer sheets drop out and the remaining work is the buy: 12 taps, 1 field, and the same 4 switches.
 
@@ -216,7 +216,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 
 2. **Attach an imported credit to the open debt.** When a new income's amount matches one friend's outstanding, ask once, on the scan banner, instead of opening the row. Helps J5. Saves the row, the chip and Save: 3 taps per payback day, 6 taps across the two days. Effort M. Privacy: low. The match stays on the phone. The question has to be dismissible so a salary is not marked as a payback.
 
-3. **A quick-settings tile for Add.** `WIDGET_ADD` already opens a new record (`+page.svelte:1872-1889`), and the widget's Add button sends it (#1339). A tile with the same intent would give the same one-tap entry from the notification shade. There is no `TileService` in the manifest. Helps J2. Saves the launcher and the Add record tap: 2 taps per expense, 10 across five. Effort M. No privacy risk.
+3. **A quick-settings tile for Add.** `WIDGET_ADD` already opens a new record (`+page.svelte:1873-1915`), and the widget's Add button sends it (#1339). A tile with the same intent would give the same one-tap entry from the notification shade. There is no `TileService` in the manifest. Helps J2. Saves the launcher and the Add record tap: 2 taps per expense, 10 across five. Effort M. No privacy risk.
 
 4. **Notification access for bank pushes.** A listener could read a balance or a slip total off a bank notification and offer it. Helps J1, J3 and J7, and could remove the open-the-bank half of a round trip when the notification already contains the number. Effort L. Risk: high. Notification access is a special permission, the text is financial, and Play treats it as sensitive. A bad parse files the wrong amount. Ship it off by default, with the notification text shown before anything is saved, or leave it.
 
