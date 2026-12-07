@@ -146,6 +146,8 @@ export interface DemoState {
   categories: Category[];
   tags: Tag[];
   records: RecordItem[];
+  /** The day each balance-check adjustment adjusts since, by record id (`records.adjusts_since`, ADR 0020 section 5). */
+  adjustsSince: Record<string, string>;
   people: DemoPerson[];
   debts: DemoDebt[];
   debtPayments: DemoDebtPayment[];
@@ -809,6 +811,7 @@ export function buildInitialState(now: Date, language: "en" | "th", version: str
       },
     ],
     intakeReceipts: [],
+    adjustsSince: {},
     nextId: 1,
   };
 }

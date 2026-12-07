@@ -1398,3 +1398,169 @@ test("reconcile_balance re-anchors an already checked transfer counterpart", () 
   const shifted = moved(false);
   assert.equal(shifted.kbank, shifted.before + 7_000, "without the flag the transfer moves the counterpart");
 });
+
+const SPENDING = {
+  kind: "spending",
+  categoryId: "cat_other_spend",
+  countsAsIncome: true,
+  counterpartAccountId: null,
+  counterpartPocketId: null,
+  note: null,
+};
+
+test("a Demo session step on card_ktc saves the signed balance", () => {
+  const state = demoState();
+  const computed = slotBalance(state, "card_ktc", null, TODAY).balanceSatang;
+  const actual = computed === null ? -1_245_000 : computed - 50_000;
+  reconcileBalance(
+    state,
+    {
+      accountId: "card_ktc",
+      pocketId: null,
+      actualSatang: actual,
+      localDate: TODAY,
+      resolution: computed === null ? null : SPENDING,
+      expectedSatang: computed,
+    },
+    NOW,
+  );
+  assert.equal(slotBalance(state, "card_ktc", null, TODAY).balanceSatang, actual);
+});
+
+test("a card step explained as a transfer from an already checked bank leaves the bank where it was", () => {
+  const state = demoState();
+  const cardComputed = slotBalance(state, "card_ktc", null, TODAY).balanceSatang;
+  const kbankBefore = slotBalance(state, "kbank", null, TODAY).balanceSatang;
+  // The card's balance rose 10,000: a payment that came from KBank.
+  reconcileBalance(
+    state,
+    {
+      accountId: "card_ktc",
+      pocketId: null,
+      actualSatang: cardComputed + 10_000,
+      localDate: TODAY,
+      resolution: {
+        kind: "transfer",
+        categoryId: null,
+        countsAsIncome: true,
+        counterpartAccountId: "kbank",
+        counterpartPocketId: null,
+        note: null,
+      },
+      expectedSatang: cardComputed,
+      counterpartAlreadyChecked: true,
+    },
+    NOW,
+  );
+  assert.equal(slotBalance(state, "kbank", null, TODAY).balanceSatang, kbankBefore);
+  assert.equal(slotBalance(state, "card_ktc", null, TODAY).balanceSatang, cardComputed + 10_000);
+});
+
+test("a transfer from an already checked bank shrinks the spending adjustment that bank's step wrote", () => {
+  const state = demoState();
+  const kbankComputed = slotBalance(state, "kbank", null, TODAY).balanceSatang;
+  reconcileBalance(
+    state,
+    {
+      accountId: "kbank",
+      pocketId: null,
+      actualSatang: kbankComputed - 5_000,
+      localDate: TODAY,
+      resolution: SPENDING,
+      expectedSatang: kbankComputed,
+      adjustmentId: "adj-kbank",
+    },
+    NOW,
+  );
+  const kbankAfterStep = slotBalance(state, "kbank", null, TODAY).balanceSatang;
+  assert.equal(state.records.find((record) => record.id === "adj-kbank")?.amountSatang, 5_000);
+
+  const scbComputed = scbBalance(state);
+  reconcileBalance(
+    state,
+    {
+      accountId: "scb",
+      pocketId: null,
+      actualSatang: scbComputed + 5_000,
+      localDate: TODAY,
+      resolution: {
+        kind: "transfer",
+        categoryId: null,
+        countsAsIncome: true,
+        counterpartAccountId: "kbank",
+        counterpartPocketId: null,
+        note: null,
+      },
+      expectedSatang: scbComputed,
+      counterpartAlreadyChecked: true,
+      counterpartAdjustmentIds: ["adj-kbank"],
+    },
+    NOW,
+  );
+  assert.equal(state.records.some((record) => record.id === "adj-kbank"), false);
+  assert.equal(slotBalance(state, "kbank", null, TODAY).balanceSatang, kbankAfterStep);
+});
+
+test("a transfer with no ids shrinks nothing", () => {
+  const state = demoState();
+  const kbankComputed = slotBalance(state, "kbank", null, TODAY).balanceSatang;
+  reconcileBalance(
+    state,
+    {
+      accountId: "kbank",
+      pocketId: null,
+      actualSatang: kbankComputed - 5_000,
+      localDate: TODAY,
+      resolution: SPENDING,
+      expectedSatang: kbankComputed,
+      adjustmentId: "adj-kbank",
+    },
+    NOW,
+  );
+  const scbComputed = scbBalance(state);
+  reconcileBalance(
+    state,
+    {
+      accountId: "scb",
+      pocketId: null,
+      actualSatang: scbComputed + 5_000,
+      localDate: TODAY,
+      resolution: {
+        kind: "transfer",
+        categoryId: null,
+        countsAsIncome: true,
+        counterpartAccountId: "kbank",
+        counterpartPocketId: null,
+        note: null,
+      },
+      expectedSatang: scbComputed,
+      counterpartAlreadyChecked: true,
+    },
+    NOW,
+  );
+  assert.equal(state.records.find((record) => record.id === "adj-kbank")?.amountSatang, 5_000);
+});
+
+test("reconcile_balance refuses an adjustment id already taken and writes nothing", () => {
+  const state = demoState();
+  const computed = slotBalance(state, "kbank", null, TODAY).balanceSatang;
+  const records = state.records.length;
+  assert.throws(
+    () =>
+      reconcileBalance(
+        state,
+        {
+          accountId: "kbank",
+          pocketId: null,
+          actualSatang: computed - 1_000,
+          localDate: TODAY,
+          resolution: SPENDING,
+          expectedSatang: computed,
+          adjustmentId: state.records[0].id,
+        },
+        NOW,
+      ),
+    /adjustment_id_taken/,
+  );
+  assert.equal(state.records.length, records);
+});

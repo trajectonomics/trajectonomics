@@ -198,6 +198,10 @@ export interface ReconcileBalanceInput {
   expectedSatang?: number | null;
   /** The transfer's counterpart was already confirmed in this session (ADR 0021). */
   counterpartAlreadyChecked?: boolean;
+  /** The id the adjustment record takes; a record that already has it refuses the check. */
+  adjustmentId?: string | null;
+  /** Adjustments this session's steps wrote on the transfer's counterpart, shrunk by the transfer. */
+  counterpartAdjustmentIds?: string[];
 }
 
 /** The selections ReconcileSheet starts from, learned from the last 90 days of records. */

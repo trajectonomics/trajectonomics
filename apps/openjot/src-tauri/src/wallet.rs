@@ -161,6 +161,14 @@ pub struct ReconcileBalanceInput {
     /// The transfer's counterpart slot was already confirmed in this session (ADR 0021).
     #[serde(default)]
     pub counterpart_already_checked: bool,
+    /// The id the adjustment record takes (ADR 0021). Refused with `adjustment_id_taken` when a
+    /// record already has it.
+    #[serde(default)]
+    pub adjustment_id: Option<String>,
+    /// Adjustments this session's steps wrote on the transfer's counterpart (ADR 0021): shrunk by
+    /// the transfer when the counterpart was already confirmed.
+    #[serde(default)]
+    pub counterpart_adjustment_ids: Vec<String>,
 }
 
 /// One debt a balance check settles: at most its outstanding amount.
@@ -1642,6 +1650,60 @@ fn write_adjustment(
     Ok(record)
 }
 
+/// Shrinks the adjustments a session's steps wrote on a transfer's counterpart (ADR 0021),
+/// oldest first, each by at most its own amount and all together by at most the transfer. A
+/// record that is gone, is on another slot or day, is not a check adjustment of the transfer's
+/// kind, or carries debt links is passed over. Only the listed ids are touched.
+fn shrink_counterpart_adjustments(
+    conn: &Connection,
+    ids: &[String],
+    counterpart: &str,
+    counterpart_pocket: Option<&str>,
+    kind: &str,
+    local_date: &str,
+    transfer: i64,
+) -> Result<(), String> {
+    let mut found: Vec<(String, i64, String)> = Vec::new();
+    for id in ids {
+        let row: Option<(String, i64, String)> = conn
+            .query_row(
+                "SELECT id, amount_satang, created_at FROM records
+                 WHERE id = ?1 AND kind = ?2 AND account_id = ?3 AND pocket_id IS ?4
+                   AND local_date = ?5 AND adjusts_since IS NOT NULL",
+                params![id, kind, counterpart, counterpart_pocket, local_date],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(|e| format!("read counterpart adjustment: {e}"))?;
+        if let Some(row) = row
+            && !crate::debts::has_debt_links(conn, &row.0)
+        {
+            found.push(row);
+        }
+    }
+    found.sort_by(|a, b| a.2.cmp(&b.2));
+    let now = Local::now().to_rfc3339();
+    let mut left = transfer;
+    for (id, amount, _) in found {
+        if left <= 0 {
+            break;
+        }
+        let shrink = amount.min(left);
+        left -= shrink;
+        if shrink == amount {
+            conn.execute("DELETE FROM records WHERE id = ?1", params![id])
+                .map_err(|e| format!("delete counterpart adjustment: {e}"))?;
+        } else {
+            conn.execute(
+                "UPDATE records SET amount_satang = amount_satang - ?2, updated_at = ?3 WHERE id = ?1",
+                params![id, shrink, now],
+            )
+            .map_err(|e| format!("shrink counterpart adjustment: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
 /// Sets a slot's true balance and records the difference that explains it.
 pub fn reconcile_balance(
     conn: &Connection,
@@ -1679,6 +1741,15 @@ pub fn reconcile_balance(
     {
         // The slot moved since the person was shown it (ADR 0021): nothing is written.
         return Err("balance_changed".to_string());
+    }
+    if let Some(id) = input.adjustment_id.as_deref().filter(|s| !s.is_empty()) {
+        let taken: Option<i64> = tx
+            .query_row("SELECT 1 FROM records WHERE id = ?1", params![id], |r| r.get(0))
+            .optional()
+            .map_err(|e| format!("read adjustment id: {e}"))?;
+        if taken.is_some() {
+            return Err("adjustment_id_taken".to_string());
+        }
     }
 
     let mut record_created_at: Option<String> = None;
@@ -1867,7 +1938,7 @@ pub fn reconcile_balance(
 
                 let adjustment = RecordInput {
                     out_of_budget: false,
-                    id: None,
+                    id: input.adjustment_id.clone().filter(|s| !s.is_empty()),
                     kind: kind.to_string(),
                     amount_satang: remainder.abs(),
                     local_date: input.local_date.clone(),
@@ -1907,6 +1978,7 @@ pub fn reconcile_balance(
                     )?,
                     None => (write_adjustment(&tx, &adjustment, &adjusts_since)?, false),
                 };
+                let counterpart_confirmed = counterpart_hold.is_some();
                 // The placeholder rule already kept the card at its balance before the transfer.
                 if let Some((anchor, held)) = counterpart_hold.filter(|_| !replaced) {
                     let set_at = set_after(
@@ -1926,6 +1998,17 @@ pub fn reconcile_balance(
                         ],
                     )
                     .map_err(|e| format!("insert counterpart anchor: {e}"))?;
+                }
+                if let Some(other) = counterpart_account.filter(|_| counterpart_confirmed) {
+                    shrink_counterpart_adjustments(
+                        &tx,
+                        &input.counterpart_adjustment_ids,
+                        other,
+                        counterpart_pocket,
+                        if remainder > 0 { "spending" } else { "income" },
+                        &input.local_date,
+                        remainder.abs(),
+                    )?;
                 }
                 record_created_at = Some(match record_created_at.take() {
                     Some(previous) if previous > record.created_at => previous,
@@ -2030,6 +2113,8 @@ mod tests {
             paybacks: Vec::new(),
             expected_satang: None,
             counterpart_already_checked: false,
+            adjustment_id: None,
+            counterpart_adjustment_ids: Vec::new(),
         }
     }
 
@@ -4835,6 +4920,252 @@ mod tests {
             ),
             1
         );
+        cleanup(&path);
+    }
+
+    fn insert_adjustment(
+        conn: &Connection,
+        id: &str,
+        kind: &str,
+        account: &str,
+        amount: i64,
+        local_date: &str,
+        created_at: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO records (id, kind, amount_satang, local_date, account_id, source, created_at, updated_at, adjusts_since)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'manual', ?6, ?6, ?7)",
+            params![id, kind, amount, local_date, account, created_at, days_ago(2)],
+        )
+        .expect("insert adjustment");
+    }
+
+    fn amount_of(conn: &Connection, id: &str) -> Option<i64> {
+        conn.query_row(
+            "SELECT amount_satang FROM records WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .optional()
+        .expect("read amount")
+    }
+
+    #[test]
+    fn a_transfer_from_an_already_checked_wallet_shrinks_the_adjustment_its_step_wrote() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 10_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+
+        let mut kbank = reconcile_input("kbank", None, 5_000);
+        kbank.resolution = Some(spending_resolution(5_000));
+        kbank.adjustment_id = Some("adj-kbank".to_string());
+        reconcile_balance(&conn, &kbank).unwrap();
+
+        let mut scb = reconcile_input("scb", None, 25_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        scb.counterpart_adjustment_ids = vec!["adj-kbank".to_string()];
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'spending'"),
+            0
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'transfer'"),
+            1
+        );
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(5_000)
+        );
+        assert_eq!(
+            slot_balance(&conn, "scb", None).unwrap().balance_satang,
+            Some(25_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_into_an_already_checked_wallet_shrinks_the_income_adjustment_its_step_wrote() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 10_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+
+        let mut kbank = reconcile_input("kbank", None, 15_000);
+        kbank.resolution = Some(income_resolution(5_000, true));
+        kbank.adjustment_id = Some("adj-kbank".to_string());
+        reconcile_balance(&conn, &kbank).unwrap();
+
+        let mut scb = reconcile_input("scb", None, 15_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        scb.counterpart_adjustment_ids = vec!["adj-kbank".to_string()];
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'income'"),
+            0
+        );
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'transfer'"),
+            1
+        );
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(15_000)
+        );
+        assert_eq!(
+            slot_balance(&conn, "scb", None).unwrap().balance_satang,
+            Some(15_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_transfer_never_shrinks_an_adjustment_the_session_did_not_write() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 10_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_record(
+            &conn,
+            "spending",
+            300,
+            &today(),
+            Some("kbank"),
+            Some("cat_other_spend"),
+            None,
+            None,
+            None,
+        );
+
+        reconcile_balance(&conn, &reconcile_input("kbank", None, 9_700)).unwrap();
+
+        let mut scb = reconcile_input("scb", None, 25_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(
+            count_rows(&conn, "SELECT COUNT(*) FROM records WHERE kind = 'spending' AND amount_satang = 300"),
+            1
+        );
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(9_700)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_counterparts_adjustments_shrink_oldest_first_by_at_most_the_transfer() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_adjustment(&conn, "older", "spending", "kbank", 3_000, &today(), "2026-01-01T09:00:00+07:00");
+        insert_adjustment(&conn, "newer", "spending", "kbank", 4_000, &today(), "2026-01-01T10:00:00+07:00");
+
+        let mut scb = reconcile_input("scb", None, 25_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        scb.counterpart_adjustment_ids = vec!["newer".to_string(), "older".to_string()];
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(amount_of(&conn, "older"), None);
+        assert_eq!(amount_of(&conn, "newer"), Some(2_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_counterparts_adjustment_shrinks_by_the_transfer_and_stays_when_larger() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_adjustment(&conn, "big", "spending", "kbank", 8_000, &today(), "2026-01-01T09:00:00+07:00");
+
+        let mut scb = reconcile_input("scb", None, 25_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        scb.counterpart_adjustment_ids = vec!["big".to_string()];
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(amount_of(&conn, "big"), Some(3_000));
+        assert_eq!(
+            slot_balance(&conn, "kbank", None).unwrap().balance_satang,
+            Some(12_000)
+        );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_counterparts_adjustment_with_a_debt_is_never_shrunk() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_adjustment(&conn, "lent", "spending", "kbank", 8_000, &today(), "2026-01-01T09:00:00+07:00");
+        conn.execute(
+            "INSERT INTO people (id, name, created_at) VALUES ('ann', 'Ann', '2026-01-01T00:00:00+07:00')",
+            [],
+        )
+        .expect("insert person");
+        conn.execute(
+            "INSERT INTO debts (id, record_id, person_id, kind, amount_satang, created_at)
+             VALUES ('debt', 'lent', 'ann', 'lent', 8000, '2026-01-01T09:00:00+07:00')",
+            [],
+        )
+        .expect("insert debt");
+
+        let mut scb = reconcile_input("scb", None, 25_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        scb.counterpart_adjustment_ids = vec!["lent".to_string()];
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(amount_of(&conn, "lent"), Some(8_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_listed_id_that_is_an_earlier_days_or_a_transfer_adjustment_or_on_another_slot_is_left_alone() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_anchor(&conn, "scb", None, 20_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_adjustment(&conn, "earlier", "spending", "kbank", 4_000, &days_ago(1), "2026-01-01T09:00:00+07:00");
+        insert_adjustment(&conn, "moved", "transfer", "kbank", 2_000, &today(), "2026-01-01T09:30:00+07:00");
+        insert_adjustment(&conn, "other", "spending", "scb", 4_000, &today(), "2026-01-01T10:00:00+07:00");
+
+        let mut scb = reconcile_input("scb", None, 21_000);
+        scb.resolution = Some(transfer_to("kbank"));
+        scb.counterpart_already_checked = true;
+        scb.counterpart_adjustment_ids = vec![
+            "earlier".to_string(),
+            "moved".to_string(),
+            "other".to_string(),
+        ];
+        reconcile_balance(&conn, &scb).unwrap();
+
+        assert_eq!(amount_of(&conn, "earlier"), Some(4_000));
+        assert_eq!(amount_of(&conn, "moved"), Some(2_000));
+        assert_eq!(amount_of(&conn, "other"), Some(4_000));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reconcile_refuses_an_adjustment_id_already_taken() {
+        let (conn, path) = temp_db();
+        insert_anchor(&conn, "kbank", None, 10_000, &days_ago(2), "2020-01-01T10:00:00+07:00");
+        insert_adjustment(&conn, "taken", "spending", "kbank", 100, &today(), "2026-01-01T09:00:00+07:00");
+
+        let mut input = reconcile_input("kbank", None, 9_000);
+        input.resolution = Some(spending_resolution(1_000));
+        input.adjustment_id = Some("taken".to_string());
+        assert_eq!(
+            reconcile_balance(&conn, &input).err().as_deref(),
+            Some("adjustment_id_taken")
+        );
+
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM records"), 1);
+        assert_eq!(count_rows(&conn, "SELECT COUNT(*) FROM balance_anchors"), 1);
         cleanup(&path);
     }
 }
