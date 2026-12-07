@@ -43,7 +43,9 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
      entries form a chain.
    - **An entry that starts an epoch carries `key_commit`**, the new epoch's key commitment (ADR
      0003). **Any entry that comes with envelopes carries `envelopes_hash`**: the SHA-256 of the
-     envelopes sorted by recipient and epoch.
+     envelopes sorted by recipient and epoch. Each envelope is exactly 113 bytes (suite, HPKE
+     `enc`, sealed keys and tag), and no `(recipient, epoch)` appears twice, so a relay can't
+     merge two envelopes into one or drop one without changing the hash.
    - **A recipient checks both.** It unwraps its envelope, recomputes the commitment, and rejects
      a key that doesn't match the signed `key_commit` of that epoch. HPKE base mode doesn't say
      who sealed an envelope, so without this check a relay could seal a key it made itself and
@@ -59,7 +61,7 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    | `remove` | Account id | Owner or admin, never against the owner; an admin never removes another admin or an `emergency` member, which only the owner removes | **Yes** |
    | `leave` | – | Any member but the owner, who must `transfer` first | No: the next admin device to see it writes a `rotate` |
    | `rotate` | – | Owner or admin | **Yes** |
-   | `key-change` | Account id, its new public keys | Owner or admin, after the member's safety code changed | No: re-seals the current epoch to the new key |
+   | `key-change` | Account id, its new public keys | The owner, for any other member; an admin, for a `writer` or `reader`; the owner's own key-change is written by the owner, signed with the old key | No: re-seals the current epoch to the new key |
    | `transfer` | New owner's account id: a current `admin`, `writer` or `reader` | The owner, who becomes an `admin` | No |
 
    **Envelopes travel with their entry.** An entry that starts an epoch is posted together with
@@ -93,8 +95,10 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    - The re-sign's changes skip the mass-change hold and the rate limit through their `cause`
      (ADR 0002).
 
-   A device remembers the head it last saw, and the `log_head` in every change (ADR 0003). A relay
-   that rewinds or forks the log is caught when a head doesn't extend the one remembered, or when
+   A device remembers the space id and the head it last saw (`n` and its hash), and the
+   `log_head` in every change (ADR 0003). Replaying fails unless the log is for that space and
+   contains that entry at that `n`. A relay that rewinds, truncates or forks the log, or serves a
+   fresh genesis for the same space, is caught when a head doesn't extend the one remembered, or when
    a change names a head the device has never seen. The relay checks the same rules before
    storing an entry or a change, as defence in depth.
 4. **Removing someone protects the future, not the past.**
@@ -144,11 +148,12 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    builds it.
 9. **A member's new identity key needs a person's approval.** When a member rotates their identity
    keys (ADR 0003), the other members' devices show "Somchai's safety code changed". Changes
-   signed by the new key are held back until an admin writes `key-change`. Then the member's own
-   device re-signs their records under the new key (decision 3). This is the step that stops a
-   relay from silently replacing someone's key after they joined. In a space with no other admin
-   (a personal space, for example), the member's own device writes the `key-change`, signed with
-   the old key, as part of the rotation.
+   signed by the new key are held back until someone allowed to writes `key-change` (decision 2's
+   table): the owner for anyone, or an admin for a writer or reader. An admin can never change
+   the owner's or another admin's key, which would let them take that account over. Then the
+   member's own device re-signs their records under the new key (decision 3). This is the step
+   that stops a relay from silently replacing someone's key after they joined. The owner's own
+   key-change is written by the owner's device, signed with the old key, as part of the rotation.
 10. **Deleting a space.** The owner deletes it; the relay drops its changes, log and envelopes at
     once. Members' apps remove its records on their next sync and say so. A copy someone made
     outside the app can't be recalled.
