@@ -109,6 +109,16 @@
     showNumpad = true;
   }
 
+  // The open numpad leaves a short form above it: keep the row being typed into in view, on
+  // the first open as well as on every row tap. A frame later, once the numpad has its height.
+  $effect(() => {
+    if (!showNumpad || active === null) return;
+    const frame = requestAnimationFrame(() =>
+      document.querySelector('[data-salary-row][aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  });
+
   function toggleRow(row: RowKey) {
     if (showNumpad && active === row) showNumpad = false;
     else activate(row);
