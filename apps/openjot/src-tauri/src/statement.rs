@@ -61,6 +61,20 @@ impl Issuer {
         crate::cards::card_for_issuer(self).id
     }
 
+    /// The bank account this issuer's lines were filed on before cards (ADR 0020 section 8).
+    pub(crate) fn legacy_bank_account(self) -> Option<&'static str> {
+        match self {
+            Self::KBank => Some("kbank"),
+            Self::Scb => Some("scb"),
+            Self::Ktc => Some("ktb"),
+            Self::Krungsri => Some("bay"),
+            Self::Bbl => Some("bbl"),
+            Self::Ttb => Some("ttb"),
+            Self::Uob => Some("uob"),
+            Self::Aeon => None,
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::KBank => "KBank",
@@ -379,6 +393,22 @@ fn looks_like_payment(desc: &str) -> bool {
         || lower.starts_with("เงินคืน")
 }
 
+/// The issuer of a statement line filed before cards: its note's label (`KTC · stmt:`), else the
+/// bank account it was filed on (ADR 0020 section 8).
+pub(crate) fn legacy_issuer(note: Option<&str>, account_id: Option<&str>) -> Option<Issuer> {
+    let by_label = note.and_then(|note| {
+        Issuer::ALL
+            .into_iter()
+            .find(|issuer| note.starts_with(&format!("{} · stmt:", issuer.label())))
+    });
+    by_label.or_else(|| {
+        let account = account_id?;
+        Issuer::ALL
+            .into_iter()
+            .find(|issuer| issuer.legacy_bank_account() == Some(account))
+    })
+}
+
 /// A credit line that is a bill payment: `payment` or `ชำระ` (ADR 0020 section 6). Other
 /// credits (refunds, cashback, `CR`, brackets) are income on the card when nothing matches them.
 pub(crate) fn is_payment_line(desc: &str) -> bool {
@@ -540,8 +570,11 @@ pub fn import_statement_text(
     let tx = conn
         .unchecked_transaction()
         .map_err(|error| format!("begin statement import: {error}"))?;
-    tx.execute("UPDATE accounts SET enabled = 1 WHERE id = ?1", params![card])
-        .map_err(|error| format!("enable card wallet: {error}"))?;
+    tx.execute(
+        "UPDATE accounts SET enabled = 1 WHERE id = ?1",
+        params![card],
+    )
+    .map_err(|error| format!("enable card wallet: {error}"))?;
 
     let now = Local::now().to_rfc3339();
     let mut occurrence: HashMap<(String, i64, String), i64> = HashMap::new();
@@ -567,7 +600,12 @@ pub fn import_statement_text(
         if fingerprint_exists(&tx, fingerprint)? {
             duplicates += 1;
         } else if let Some((record, created_at)) = exact_match(&tx, card, line, payee_norm)? {
-            claim(&tx, &format!("stmt:{fingerprint}"), &record, line.amount_satang)?;
+            claim(
+                &tx,
+                &format!("stmt:{fingerprint}"),
+                &record,
+                line.amount_satang,
+            )?;
             if !line.credit {
                 shrink_covering_spending(
                     &tx,
@@ -1821,7 +1859,14 @@ CREDIT CARD STATEMENT
     }
 
     /// An unreviewed or reviewed slip record of a spending from `kbank`, as the slip import saves.
-    fn slip(conn: &Connection, id: &str, amount: i64, local_date: &str, payee: &str, reviewed: i64) {
+    fn slip(
+        conn: &Connection,
+        id: &str,
+        amount: i64,
+        local_date: &str,
+        payee: &str,
+        reviewed: i64,
+    ) {
         conn.execute(
             "INSERT INTO records (id, kind, amount_satang, local_date, account_id, payee_raw,
                                   payee_normalized, source, parse_status, is_reviewed, created_at, updated_at)
@@ -1868,7 +1913,8 @@ CREDIT CARD STATEMENT
             count(&conn, "SELECT enabled FROM accounts WHERE id = 'card_ktc'"),
             0
         );
-        let report = import_statement_text(&conn, &format!("{KTC}15/10/26 SPOTIFY 129.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}15/10/26 SPOTIFY 129.00\n")).unwrap();
         assert_eq!(report.imported, 1);
         assert_eq!(
             count(&conn, "SELECT enabled FROM accounts WHERE id = 'card_ktc'"),
@@ -1882,7 +1928,10 @@ CREDIT CARD STATEMENT
             1
         );
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE account_id = 'ktb'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE account_id = 'ktb'"
+            ),
             0
         );
         drop(conn);
@@ -1892,7 +1941,8 @@ CREDIT CARD STATEMENT
     #[test]
     fn an_aeon_statement_files_on_the_aeon_card() {
         let (conn, path) = temp_db();
-        let report = import_statement_text(&conn, &format!("{AEON}15/10/2026 SHOPEE 150.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{AEON}15/10/2026 SHOPEE 150.00\n")).unwrap();
         assert_eq!(report.issuer.as_deref(), Some("aeon"));
         assert_eq!(report.imported, 1);
         assert_eq!(
@@ -1924,7 +1974,8 @@ CREDIT CARD STATEMENT
             "7-ELEVEN",
             "2026-10-15T10:00:00+07:00",
         );
-        let report = import_statement_text(&conn, &format!("{KTC}15/10/26 7-ELEVEN 89.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}15/10/26 7-ELEVEN 89.00\n")).unwrap();
         assert_eq!(report.imported, 1);
         assert_eq!(report.duplicates, 0);
         assert_eq!(report.matched, 0);
@@ -1946,8 +1997,11 @@ CREDIT CARD STATEMENT
             "KBANK TRANSFER",
             "2026-10-15T10:00:00+07:00",
         );
-        let report =
-            import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n")).unwrap();
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
         assert_eq!(report.imported, 0);
         assert_eq!(report.matched, 1);
         assert_eq!(claims(&conn, "transfer"), 1);
@@ -1971,7 +2025,8 @@ CREDIT CARD STATEMENT
             "2026-10-20T10:00:00+07:00",
         );
         let report =
-            import_statement_text(&conn, &format!("{KTC}20/10/26 KTC ONLINE 5,000.00 CR\n")).unwrap();
+            import_statement_text(&conn, &format!("{KTC}20/10/26 KTC ONLINE 5,000.00 CR\n"))
+                .unwrap();
         assert_eq!(report.imported, 0);
         assert_eq!(report.matched, 1);
         assert_eq!(claims(&conn, "transfer"), 1);
@@ -1987,8 +2042,11 @@ CREDIT CARD STATEMENT
     fn a_payment_line_turns_an_unreviewed_card_bill_slip_into_a_transfer() {
         let (conn, path) = temp_db();
         slip(&conn, "slip", 500_000, "2026-10-18", "KTC", 0);
-        let report =
-            import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n")).unwrap();
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
         assert_eq!(report.imported, 0);
         assert_eq!(report.matched, 1);
         let (kind, to, account, category): (String, Option<String>, Option<String>, Option<String>) = conn
@@ -2011,11 +2069,17 @@ CREDIT CARD STATEMENT
     fn a_payment_line_leaves_a_reviewed_slip_alone() {
         let (conn, path) = temp_db();
         slip(&conn, "slip", 500_000, "2026-10-18", "KTC", 1);
-        let report =
-            import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n")).unwrap();
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
         assert_eq!(report.imported, 1);
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'slip' AND kind = 'spending'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE id = 'slip' AND kind = 'spending'"
+            ),
             1
         );
         assert_eq!(
@@ -2034,11 +2098,17 @@ CREDIT CARD STATEMENT
         let (conn, path) = temp_db();
         slip(&conn, "slip", 500_000, "2026-10-18", "KTC", 0);
         debt_on(&conn, "slip");
-        let report =
-            import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n")).unwrap();
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
         assert_eq!(report.imported, 1);
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'slip' AND kind = 'spending'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE id = 'slip' AND kind = 'spending'"
+            ),
             1
         );
         drop(conn);
@@ -2048,15 +2118,32 @@ CREDIT CARD STATEMENT
     #[test]
     fn an_unmatched_payment_line_is_a_placeholder_needing_review() {
         let (conn, path) = temp_db();
-        let report =
-            import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n")).unwrap();
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"),
+        )
+        .unwrap();
         assert_eq!(report.imported, 1);
-        let (kind, account, parse_status, reviewed, counts): (String, Option<String>, String, i64, i64) = conn
+        let (kind, account, parse_status, reviewed, counts): (
+            String,
+            Option<String>,
+            String,
+            i64,
+            i64,
+        ) = conn
             .query_row(
                 "SELECT kind, account_id, parse_status, is_reviewed, counts_as_income
                  FROM records WHERE source = 'pdf_statement'",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
             )
             .unwrap();
         assert_eq!(kind, "transfer");
@@ -2065,7 +2152,10 @@ CREDIT CARD STATEMENT
         assert_eq!(reviewed, 0);
         assert_eq!(counts, 1);
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE to_account_id = 'card_ktc' AND account_id IS NULL"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE to_account_id = 'card_ktc' AND account_id IS NULL"
+            ),
             1
         );
         drop(conn);
@@ -2076,7 +2166,8 @@ CREDIT CARD STATEMENT
     fn an_unmatched_refund_line_is_income_that_does_not_count_as_income() {
         let (conn, path) = temp_db();
         let report =
-            import_statement_text(&conn, &format!("{KTC}16/10/26 REFUND FROM SHOP 25.00\n")).unwrap();
+            import_statement_text(&conn, &format!("{KTC}16/10/26 REFUND FROM SHOP 25.00\n"))
+                .unwrap();
         assert_eq!(report.imported, 1);
         let (kind, account, category, counts): (String, String, Option<String>, i64) = conn
             .query_row(
@@ -2107,7 +2198,8 @@ CREDIT CARD STATEMENT
             "GRAB",
             "2026-10-14T09:00:00+07:00",
         );
-        let report = import_statement_text(&conn, &format!("{KTC}16/10/26 GRABFOOD 120.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}16/10/26 GRABFOOD 120.00\n")).unwrap();
         assert_eq!(report.imported, 0);
         assert_eq!(report.matched, 1);
         assert_eq!(claims(&conn, "grab"), 1);
@@ -2164,10 +2256,12 @@ CREDIT CARD STATEMENT
             "SHOP A",
             "2026-10-05T09:00:00+07:00",
         );
-        let first = import_statement_text(&conn, &format!("{KTC}05/10/26 SHOP B 150.00\n")).unwrap();
+        let first =
+            import_statement_text(&conn, &format!("{KTC}05/10/26 SHOP B 150.00\n")).unwrap();
         assert_eq!(first.imported, 0);
         assert_eq!(first.matched, 1);
-        let second = import_statement_text(&conn, &format!("{KTC}06/10/26 SHOP C 150.00\n")).unwrap();
+        let second =
+            import_statement_text(&conn, &format!("{KTC}06/10/26 SHOP C 150.00\n")).unwrap();
         assert_eq!(second.imported, 1);
         assert_eq!(second.matched, 0);
         assert_eq!(claims(&conn, "typed"), 1);
@@ -2191,7 +2285,8 @@ CREDIT CARD STATEMENT
         );
         let text = format!("{KTC}05/10/26 SHOP B 150.00\n");
         assert_eq!(import_statement_text(&conn, &text).unwrap().matched, 1);
-        conn.execute("DELETE FROM records WHERE id = 'typed'", []).unwrap();
+        conn.execute("DELETE FROM records WHERE id = 'typed'", [])
+            .unwrap();
         assert_eq!(claims(&conn, "typed"), 0);
         let again = import_statement_text(&conn, &text).unwrap();
         assert_eq!(again.imported, 1, "the person said that record was wrong");
@@ -2298,12 +2393,15 @@ CREDIT CARD STATEMENT
         );
 
         // Five days after the transfer: absorbed. Six days after: a placeholder.
-        let five = import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT 5,000.00 CR\n")).unwrap();
+        let five =
+            import_statement_text(&conn, &format!("{KTC}20/10/26 PAYMENT 5,000.00 CR\n")).unwrap();
         assert_eq!((five.imported, five.matched), (0, 1));
-        let six = import_statement_text(&conn, &format!("{KTC}16/10/26 PAYMENT 3,000.00 CR\n")).unwrap();
+        let six =
+            import_statement_text(&conn, &format!("{KTC}16/10/26 PAYMENT 3,000.00 CR\n")).unwrap();
         assert_eq!((six.imported, six.matched), (1, 0));
         // Three days before the line: absorbed. Four days before, or a day after: written.
-        let three = import_statement_text(&conn, &format!("{KTC}16/10/26 SHOP Y 120.00\n")).unwrap();
+        let three =
+            import_statement_text(&conn, &format!("{KTC}16/10/26 SHOP Y 120.00\n")).unwrap();
         assert_eq!((three.imported, three.matched), (0, 1));
         let four = import_statement_text(&conn, &format!("{KTC}16/10/26 SHOP W 100.00\n")).unwrap();
         assert_eq!((four.imported, four.matched), (1, 0));
@@ -2316,7 +2414,13 @@ CREDIT CARD STATEMENT
     #[test]
     fn statement_purchases_shrink_a_spending_check_adjustment_and_delete_it_at_zero() {
         let (conn, path) = temp_db();
-        anchor(&conn, "card_ktc", 0, "2026-10-01", "2026-10-01T10:00:00+07:00");
+        anchor(
+            &conn,
+            "card_ktc",
+            0,
+            "2026-10-01",
+            "2026-10-01T10:00:00+07:00",
+        );
         adjustment(
             &conn,
             "adj",
@@ -2328,9 +2432,13 @@ CREDIT CARD STATEMENT
             None,
             "2026-10-15T10:00:00+07:00",
         );
-        let report = import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
         assert_eq!(report.imported, 1);
-        assert_eq!(count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'adj'"), 0);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'adj'"),
+            0
+        );
         assert_eq!(
             count(
                 &conn,
@@ -2367,14 +2475,21 @@ CREDIT CARD STATEMENT
             None,
             "2026-10-15T18:00:00+07:00",
         );
-        let report = import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
         assert_eq!(report.imported, 1);
         assert_eq!(
-            count(&conn, "SELECT amount_satang FROM records WHERE id = 'morning'"),
+            count(
+                &conn,
+                "SELECT amount_satang FROM records WHERE id = 'morning'"
+            ),
             200_000
         );
         assert_eq!(
-            count(&conn, "SELECT amount_satang FROM records WHERE id = 'evening'"),
+            count(
+                &conn,
+                "SELECT amount_satang FROM records WHERE id = 'evening'"
+            ),
             50_000
         );
         drop(conn);
@@ -2408,13 +2523,22 @@ CREDIT CARD STATEMENT
         );
         let text = format!("{KTC}14/10/26 SHOP 1,000.00\n");
         assert_eq!(import_statement_text(&conn, &text).unwrap().imported, 1);
-        assert_eq!(count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'morning'"), 0);
         assert_eq!(
-            count(&conn, "SELECT amount_satang FROM records WHERE id = 'evening'"),
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'morning'"),
+            0
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT amount_satang FROM records WHERE id = 'evening'"
+            ),
             230_000
         );
         assert_eq!(
-            count(&conn, "SELECT amount_satang FROM record_claims WHERE record_id = 'evening'"),
+            count(
+                &conn,
+                "SELECT amount_satang FROM record_claims WHERE record_id = 'evening'"
+            ),
             70_000
         );
         let again = import_statement_text(&conn, &text).unwrap();
@@ -2484,10 +2608,14 @@ CREDIT CARD STATEMENT
             "SHOP",
             "2026-10-15T12:00:00+07:00",
         );
-        let report = import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
         assert_eq!(report.imported, 0);
         assert_eq!(report.matched, 1);
-        assert_eq!(count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'adj'"), 0);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'adj'"),
+            0
+        );
         assert_eq!(claims(&conn, "typed"), 1);
         drop(conn);
         cleanup(&path);
@@ -2518,10 +2646,14 @@ CREDIT CARD STATEMENT
             "SHOP",
             "2026-10-15T12:00:00+07:00",
         );
-        let report = import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
         assert_eq!(report.duplicates, 1);
         assert_eq!(report.imported, 0);
-        assert_eq!(count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'adj'"), 0);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'adj'"),
+            0
+        );
         drop(conn);
         cleanup(&path);
     }
@@ -2551,18 +2683,27 @@ CREDIT CARD STATEMENT
             Some("card_ktc"),
             "2026-10-15T18:00:00+07:00",
         );
-        let report =
-            import_statement_text(&conn, &format!("{KTC}14/10/26 PAYMENT THANK YOU 6,000.00 CR\n")).unwrap();
+        let report = import_statement_text(
+            &conn,
+            &format!("{KTC}14/10/26 PAYMENT THANK YOU 6,000.00 CR\n"),
+        )
+        .unwrap();
         assert_eq!(report.imported, 0);
         assert_eq!(report.matched, 1);
         assert_eq!(claims(&conn, "first"), 1);
         assert_eq!(claims(&conn, "second"), 1);
         assert_eq!(
-            count(&conn, "SELECT amount_satang FROM record_claims WHERE record_id = 'second'"),
+            count(
+                &conn,
+                "SELECT amount_satang FROM record_claims WHERE record_id = 'second'"
+            ),
             100_000
         );
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc'"
+            ),
             0,
             "no placeholder: the card is credited once"
         );
@@ -2573,7 +2714,13 @@ CREDIT CARD STATEMENT
     #[test]
     fn shrinking_a_check_adjustment_leaves_the_card_balance_unchanged() {
         let (conn, path) = temp_db();
-        anchor(&conn, "card_ktc", -100_000, "2026-10-15", "2026-10-15T11:00:00+07:00");
+        anchor(
+            &conn,
+            "card_ktc",
+            -100_000,
+            "2026-10-15",
+            "2026-10-15T11:00:00+07:00",
+        );
         adjustment(
             &conn,
             "adj",
@@ -2587,7 +2734,8 @@ CREDIT CARD STATEMENT
         );
         let before = card_balance(&conn, "card_ktc");
         assert_eq!(before, Some(-100_000));
-        let report = import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
         assert_eq!(report.imported, 1);
         assert_eq!(card_balance(&conn, "card_ktc"), before);
         drop(conn);
@@ -2614,7 +2762,10 @@ CREDIT CARD STATEMENT
         assert_eq!(report.matched, 1);
         assert_eq!(claims(&conn, "adj"), 1);
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc'"
+            ),
             0
         );
         drop(conn);
@@ -2622,7 +2773,8 @@ CREDIT CARD STATEMENT
     }
 
     #[test]
-    fn one_transfer_check_adjustment_absorbs_a_bill_paid_in_two_lines_and_a_reimport_writes_nothing() {
+    fn one_transfer_check_adjustment_absorbs_a_bill_paid_in_two_lines_and_a_reimport_writes_nothing()
+     {
         let (conn, path) = temp_db();
         adjustment(
             &conn,
@@ -2641,7 +2793,10 @@ CREDIT CARD STATEMENT
         assert_eq!(first.matched, 2);
         assert_eq!(claims(&conn, "adj"), 2);
         assert_eq!(
-            count(&conn, "SELECT SUM(amount_satang) FROM record_claims WHERE record_id = 'adj'"),
+            count(
+                &conn,
+                "SELECT SUM(amount_satang) FROM record_claims WHERE record_id = 'adj'"
+            ),
             1_000_000
         );
         let second = import_statement_text(&conn, &text).unwrap();
@@ -2689,7 +2844,10 @@ CREDIT CARD STATEMENT
         assert_eq!(claims(&conn, "adj"), 2, "the slip's claim and the line's");
         assert_eq!(claims(&conn, "slip_rest"), 1);
         assert_eq!(
-            count(&conn, "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc'"),
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM records WHERE account_id IS NULL AND to_account_id = 'card_ktc'"
+            ),
             0
         );
         drop(conn);
@@ -2699,7 +2857,13 @@ CREDIT CARD STATEMENT
     #[test]
     fn a_check_adjustment_with_a_debt_is_never_shrunk_or_deleted() {
         let (conn, path) = temp_db();
-        anchor(&conn, "card_ktc", 0, "2026-10-01", "2026-10-01T10:00:00+07:00");
+        anchor(
+            &conn,
+            "card_ktc",
+            0,
+            "2026-10-01",
+            "2026-10-01T10:00:00+07:00",
+        );
         adjustment(
             &conn,
             "adj",
@@ -2712,7 +2876,8 @@ CREDIT CARD STATEMENT
             "2026-10-15T10:00:00+07:00",
         );
         debt_on(&conn, "adj");
-        let report = import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
+        let report =
+            import_statement_text(&conn, &format!("{KTC}14/10/26 SHOP 1,000.00\n")).unwrap();
         assert_eq!(report.imported, 1, "the line is still written");
         assert_eq!(
             count(&conn, "SELECT amount_satang FROM records WHERE id = 'adj'"),
