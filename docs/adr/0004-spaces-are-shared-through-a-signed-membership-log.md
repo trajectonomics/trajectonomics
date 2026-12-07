@@ -167,9 +167,11 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
 10. **Deleting a space.** The owner's device signs a deletion notice with the owner's identity
     key, over the space id and the current log head (ADR 0003's `space delete` label). The relay
     drops the space's changes, history and envelopes at once, and keeps its log and the notice for
-    one year. A member's device replays the log from the head it remembers, checks that the notice
-    is signed by the space's owner at the head it names, and only then removes the space's records
-    and says so. A space that is gone without such a notice leaves every device's records in
+    one year. A member's device replays the log from the head it remembers, and removes the space's
+    records, saying so, only when the notice names the log's last entry, that entry is at or after
+    the remembered head, and the notice is signed by the space's owner as of that entry. A notice
+    over an earlier head, such as one signed by an owner who has since transferred the space, is
+    refused. The relay accepts `DELETE` only under the same conditions. A space that is gone without such a notice leaves every device's records in
     place, whether the relay lost it, deleted it for a lapsed plan (ADR 0002, decision 10) or after
     the year, or lies. A copy someone made outside the app can't be recalled.
 
