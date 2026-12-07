@@ -39,6 +39,8 @@ export const TIMEZONE = "Asia/Bangkok";
  *   crypto holdings, for the Wallet tab's investments scenes and the Invest record scenes.
  * @param {boolean} [options.numberPocket] Adds SCB's first pocket with the masked account
  *   number name `•••2218`, the pocket the slip learner makes (ADR 0018).
+ * @param {boolean} [options.cards] Adds the KTC credit card, which owes ฿8,200 and is listed, and
+ *   KBank's card, still available to add, for the card scenes (ADR 0020).
  * @param {boolean} [options.tallWallet] Adds five more pockets to K PLUS, so its sheet is
  *   taller than half the viewport and has a half stop to open at.
  * @param {string[]} [options.showGuides] Guide ids that may auto-show. Every other guide is
@@ -218,6 +220,30 @@ function pageFixture(config) {
     : [];
   if (config.invest) accounts.push(...investAccounts);
 
+  // The credit cards the card scenes add (ADR 0020): KTC is listed and owes ฿8,200, and KBank's
+  // card is still available to add.
+  const cardAccounts = config.cards
+    ? [
+        { id: "card_ktc", nameEn: "KTC", nameTh: "เคทีซี", kind: "card", bankCode: null, color: "#0B4F9C", usesSharedAlbum: false, enabled: true },
+        { id: "card_kbank", nameEn: "KBank credit card", nameTh: "บัตรเครดิตกสิกรไทย", kind: "card", bankCode: null, color: "#138F2D", usesSharedAlbum: false, enabled: false },
+      ]
+    : [];
+  if (config.cards) accounts.push(...cardAccounts);
+
+  // A card's balance is negative while money is owed (ADR 0020 section 1).
+  const cardWallet = config.cards
+    ? {
+        account: accounts.find((account) => account.id === "card_ktc"),
+        balanceSatang: -820000,
+        isComplete: true,
+        main: { balanceSatang: -820000, checkedAt: "2026-03-15T09:00:00+07:00" },
+        mainInUse: true,
+        holdings: [],
+        pockets: [],
+      }
+    : null;
+  const cardBalanceSatang = cardWallet ? cardWallet.balanceSatang : 0;
+
   // Two crypto holdings worth ฿45,312.50 and ฿98,770.00, the second at a loss.
   const bitkubHoldings = config.invest
     ? [
@@ -278,9 +304,9 @@ function pageFixture(config) {
   // TrueMoney. Cash and Krungsri are the accounts still available to add.
   const walletsPayload = {
     totalAssetsSatang:
-      5095000 + kbankExtraSatang + 321050 + (bitkubWallet ? bitkubWallet.balanceSatang : 0),
+      5095000 + kbankExtraSatang + 321050 + cardBalanceSatang + (bitkubWallet ? bitkubWallet.balanceSatang : 0),
     investedSatang: bitkubWallet ? investedSatang : 0,
-    owedSatang: 0,
+    owedSatang: 0 - cardBalanceSatang,
     unsetCount: 1,
     wallets: [
       {
@@ -316,11 +342,13 @@ function pageFixture(config) {
         holdings: [],
         pockets: [],
       },
+      ...(cardWallet ? [cardWallet] : []),
       ...(bitkubWallet ? [bitkubWallet] : []),
     ],
     availableAccounts: [
       accounts[0],
       accounts[4],
+      ...cardAccounts.filter((account) => !account.enabled),
       ...investAccounts.filter((account) => account.id !== "bitkub"),
     ],
   };

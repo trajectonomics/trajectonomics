@@ -259,7 +259,7 @@
   const slotLabel = $derived(
     account === null
       ? ""
-      : `${account.nameEn}${pocket !== null ? ` · ${pocketName}` : ` · ${t(lang, "main")}`}`
+      : `${account.nameEn}${pocket !== null ? ` · ${pocketName}` : ` · ${t(lang, isCard ? "amountOwed" : "main")}`}`
   );
 
   function tapKey(key: string) {
@@ -477,7 +477,7 @@
       <Icon name="x" class="size-6" />
     </button>
     <div class="min-w-0 text-center">
-      <div class="truncate text-sm font-extrabold">{t(lang, "updateBalance")}</div>
+      <div class="truncate text-sm font-extrabold">{t(lang, isCard ? "updateAmountOwed" : "updateBalance")}</div>
       <div class="truncate text-[11px] font-semibold text-white/85">{slotLabel}</div>
     </div>
     <div class="size-10"></div>
@@ -493,7 +493,7 @@
         ? 'border-[var(--brand)]'
         : 'border-[var(--border-strong)]'}"
     >
-      <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "actualBalance")}</div>
+      <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, isCard ? "amountOwed" : "actualBalance")}</div>
       <div class="mt-1 flex items-center gap-1.5">
         <span
           data-reconcile-selected={replacing ? "" : undefined}
@@ -516,7 +516,7 @@
       </div>
       <div class="mt-1 text-xs text-[var(--text-muted)]">
         {#if computed !== null}
-          {t(lang, "appSays").replace("{amount}", formatBaht(computed, true))}
+          {t(lang, "appSays").replace("{amount}", formatBaht(liveField ?? 0, true))}
         {:else}
           {t(lang, "firstBalanceHint")}
         {/if}
@@ -528,6 +528,11 @@
         <span class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t(lang, "difference")}</span>
         {#if diff === 0}
           <span class="text-sm font-bold text-[var(--text-muted)]">{t(lang, "matchesApp")}</span>
+        {:else if isCard}
+          <!-- The card's difference is the change in what it owes: owing more is the spending colour. -->
+          <span class="text-sm font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
+            {diff < 0 ? "↑" : "↓"} {t(lang, "owed")} {diff < 0 ? "+" : "-"}{formatBaht(Math.abs(diff), true)}
+          </span>
         {:else}
           <span class="text-sm font-extrabold {diff > 0 ? 'text-emerald-500' : 'text-rose-500'}">
             {diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)}
@@ -676,7 +681,7 @@
               ? 'bg-[var(--brand)] text-[var(--brand-contrast)]'
               : 'text-[var(--text-secondary)]'}"
           >
-            {t(lang, "income")}
+            {t(lang, isCard ? "refund" : "income")}
           </button>
           <button
             type="button"

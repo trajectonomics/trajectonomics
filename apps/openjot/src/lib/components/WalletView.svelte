@@ -31,6 +31,7 @@
     Category,
     HoldingItem,
     RecordSheetPreset,
+    WalletItem,
     WalletsPayload,
   } from "$lib/types";
 
@@ -107,10 +108,11 @@
         account.nameTh.toLowerCase().includes(needle)
     );
   });
-  // Cards keep out of the bank grid; their own group comes with the card screens (PR 2).
+  // Cards keep out of the bank grid and sit in their own group under it (ADR 0020 section 1).
   const availableBanks = $derived(
     matches.filter((account) => account.kind !== "invest" && account.kind !== "card")
   );
+  const availableCards = $derived(matches.filter((account) => account.kind === "card"));
   const availableInvest = $derived(
     matches
       .filter((account) => account.kind === "invest")
@@ -321,6 +323,22 @@
   }
 
   /**
+   * Pay the bill: a transfer into the card, from the bank the card's bills were last paid from
+   * (reconcile_guess's counterpart), else the default wallet, starting on the amount owed.
+   */
+  async function payBill(card: WalletItem) {
+    const guess = await api.reconcileGuess(card.account.id, null).catch(() => null);
+    const owed = card.balanceSatang === null ? 0 : -card.balanceSatang;
+    const from = guess?.counterpartAccountId ?? undefined;
+    handleRecord({
+      kind: "transfer",
+      accountId: from,
+      pocketId: from === undefined ? null : (guess?.counterpartPocketId ?? null),
+      payBill: { cardId: card.account.id, amountSatang: owed > 0 ? owed : null },
+    });
+  }
+
+  /**
    * Record a buy: Pay from the holding's own Wallet when its cash is the Wallet itself (a bank
    * or an e-wallet) or an investment app whose cash is in use; otherwise Outside.
    */
@@ -424,6 +442,11 @@
             </span>
           </div>
         {/if}
+        {#if payload && payload.owedSatang !== 0}
+          <div data-owed-on-cards class="mt-1 text-[11px] font-semibold text-white/90">
+            {t(lang, "owedOnCards")} {formatBaht(-payload.owedSatang, true)}
+          </div>
+        {/if}
         {#if unsetCount > 0}
           <div class="mt-1 text-[11px] font-bold text-white">
             {t(lang, unsetCount === 1 ? "walletNeedsBalance" : "walletsNeedBalance").replace("{n}", String(unsetCount))}
@@ -516,12 +539,17 @@
               <span class="shrink-0 text-right">
                 {#if wallet.balanceSatang === null}
                   <span class="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-text)]">
-                    {t(lang, "setBalance")}
+                    {t(lang, wallet.account.kind === "card" ? "setAmountOwed" : "setBalance")}
                   </span>
                 {:else}
-                  <span class="text-sm font-extrabold text-[var(--text-primary)]">
+                  <span class="block text-sm font-extrabold text-[var(--text-primary)]">
                     {formatBaht(wallet.balanceSatang, true)}
                   </span>
+                  {#if wallet.account.kind === "card" && wallet.balanceSatang !== 0}
+                    <span class="block text-[11px] font-semibold text-[var(--text-muted)]">
+                      {t(lang, wallet.balanceSatang < 0 ? "owed" : "inCredit")}
+                    </span>
+                  {/if}
                 {/if}
               </span>
             </span>
@@ -736,6 +764,26 @@
             {/each}
           </div>
         {/if}
+        {#if availableCards.length > 0}
+          <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
+            {t(lang, "creditCards")}
+          </div>
+          <div data-add-wallet-section="cards" class="grid grid-cols-4 gap-2">
+            {#each availableCards as account (account.id)}
+              <button
+                type="button"
+                data-available-wallet={account.id}
+                onclick={() => void chooseAvailable(account)}
+                class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-black/5"
+              >
+                <WalletBadge {account} size="sm" />
+                <span class="line-clamp-2 text-center text-[11px] leading-tight text-[var(--text-primary)]">
+                  {account.nameEn}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
         {#if availableInvest.length > 0}
           <div class="mt-4 mb-1.5 px-1 text-xs font-bold text-[var(--text-muted)]">
             {t(lang, "investments")}
@@ -756,7 +804,7 @@
             {/each}
           </div>
         {/if}
-        {#if availableBanks.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
+        {#if availableBanks.length === 0 && availableCards.length === 0 && availableInvest.length === 0 && addSearch.trim() !== ""}
           <p class="py-4 text-center text-sm text-[var(--text-muted)]">{t(lang, "noAppMatches")}</p>
         {/if}
       {:else}
@@ -817,6 +865,7 @@
     }}
     onChanged={load}
     onUpdateBalance={(pocketId) => openReconcile(detailWallet.account.id, pocketId)}
+    onPayBill={() => void payBill(detailWallet)}
     onAddRecord={handleRecord}
     onAddHolding={() => (holdingSheet = { accountId: detailWallet.account.id, holdingId: null })}
     onEditHolding={(holding) =>

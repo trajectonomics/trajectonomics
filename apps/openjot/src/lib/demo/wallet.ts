@@ -567,7 +567,7 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
     unsetCount: wallets.filter((wallet) => !wallet.isComplete).length,
     wallets,
     availableAccounts: state.accounts.filter(
-      (account) => isWalletAccount(account) && !shown.has(account.id),
+      (account) => (isWalletAccount(account) || account.kind === "card") && !shown.has(account.id),
     ),
   };
 }

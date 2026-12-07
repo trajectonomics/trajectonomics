@@ -46,6 +46,18 @@ const openWallet = async (page) => {
   await page.waitFor('[data-wallet="kbank"]');
 };
 
+const openWalletWithCard = async (page) => {
+  await openWallet(page);
+  await page.waitFor('[data-wallet="card_ktc"]');
+  await page.waitFor("[data-owed-on-cards]");
+};
+
+const openCardSheet = async (page) => {
+  await openWalletWithCard(page);
+  await page.click('[data-wallet="card_ktc"]');
+  await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
+};
+
 const openDebts = async (page) => {
   await page.click('[data-quick-action="debts"]');
   await page.waitFor("[data-debts-total]");
@@ -542,6 +554,83 @@ export const scenes = [
       await page.clickText("Done");
       await page.click('[data-reconcile-option="income"]');
       await page.waitFor('[data-reconcile-option="income"]');
+    },
+  },
+  // Credit cards (ADR 0020): KTC owes ฿8,200 and sits in the list with its amount owed, under
+  // the header's Owed on cards line.
+  { name: "wallet-tab-with-card", fixture: { cards: true }, run: openWalletWithCard },
+  { name: "wallet-tab-with-card-dark", fixture: { ...DARK, cards: true }, run: openWalletWithCard },
+  { name: "card-sheet", fixture: { cards: true }, run: openCardSheet },
+  { name: "card-sheet-dark", fixture: { ...DARK, cards: true }, run: openCardSheet },
+  {
+    // The check opens on the amount owed, selected, so an untouched check confirms ฿8,200.
+    name: "card-check-amount-owed",
+    fixture: { cards: true },
+    run: async (page) => {
+      await openCardSheet(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-selected]");
+    },
+  },
+  {
+    name: "card-check-amount-owed-dark",
+    fixture: { ...DARK, cards: true },
+    run: async (page) => {
+      await openCardSheet(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-selected]");
+    },
+  },
+  {
+    // The minus key types a credit: AC, −, 2, 0, 0 is ฿-200, and the check key stays enabled.
+    name: "card-check-in-credit",
+    fixture: { cards: true },
+    run: async (page) => {
+      await openCardSheet(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="-"]');
+      await page.click('[data-numpad-key="2"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.waitForText("-200", "[data-reconcile-amount] span");
+    },
+  },
+  {
+    name: "card-check-in-credit-dark",
+    fixture: { ...DARK, cards: true },
+    run: async (page) => {
+      await openCardSheet(page);
+      await page.click('[data-wallet-slot="main"]');
+      await page.waitFor("[data-reconcile-amount]");
+      await page.click('[data-numpad-key="AC"]');
+      await page.click('[data-numpad-key="-"]');
+      await page.click('[data-numpad-key="2"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.click('[data-numpad-key="0"]');
+      await page.waitForText("-200", "[data-reconcile-amount] span");
+    },
+  },
+  {
+    // Pay the bill from the card's menu: a transfer into KTC, from Cash, starting on ฿8,200.
+    name: "card-pay-the-bill",
+    fixture: { cards: true },
+    run: async (page) => {
+      await openCardSheet(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.click('[data-wallet-sheet-action="pay-the-bill"]');
+      await page.waitFor("[data-record-sheet]");
+    },
+  },
+  {
+    name: "card-pay-the-bill-dark",
+    fixture: { ...DARK, cards: true },
+    run: async (page) => {
+      await openCardSheet(page);
+      await page.click('[data-wallet-sheet-actions] button[aria-label="More actions"]');
+      await page.click('[data-wallet-sheet-action="pay-the-bill"]');
+      await page.waitFor("[data-record-sheet]");
     },
   },
   // Investment apps and a Bitkub wallet with two crypto holdings (ADR 0014).

@@ -26,6 +26,8 @@ export interface RecordSheetPreset {
   holdingId?: string | null;
   /** A duplicate: the sheet starts from this record's amount, category, payee, note and slots (#1340). */
   copyOf?: RecordItem;
+  /** Pay the bill (ADR 0020 section 7): a transfer into the card, starting on the amount owed, selected. */
+  payBill?: { cardId: string; amountSatang: number | null };
 }
 
 export type RecordSource =

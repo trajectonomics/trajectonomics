@@ -681,6 +681,8 @@
   // A new transfer with no wallet of its own starts on the pair it was last saved with (#1340).
   const startTransfer = $derived.by<TransferPair | null>(() => {
     void showRecordSheet;
+    const bill = recordPreset?.payBill;
+    if (bill !== undefined) return { from: sheetStart, to: { accountId: bill.cardId, pocketId: null } };
     return recordPreset?.accountId === undefined ? freshTransferPair() : null;
   });
   function freshTransferPair(): TransferPair | null {
@@ -4630,6 +4632,7 @@
       initialPocketId={sheetStart.pocketId}
       initialHoldingId={recordPreset?.holdingId ?? null}
       initialTransfer={startTransfer}
+      initialAmountSatang={recordPreset?.payBill?.amountSatang ?? null}
       payFromOf={holdingStartSlot}
       copyOf={recordPreset?.copyOf ?? null}
       startOwed={recordStartOwed}
