@@ -609,6 +609,8 @@
   function openSplit() {
     splitOpen = true;
     showNumpad = false;
+    // A recurring rule carries no parts, so a repeat chosen before the split is dropped.
+    recurringFreq = "none";
   }
   function addSplitRow() {
     splitRows = [...splitRows, { key: ++splitKey, categoryId: null, expr: "" }];
@@ -1042,6 +1044,8 @@
     countsAsIncome = true;
     outOfBudget = false;
     recurringFreq = "none";
+    splitOpen = false;
+    splitRows = [];
     owedOn = false;
     owedTouched = false;
     debtRows = [];
@@ -1108,6 +1112,12 @@
         if ((editing?.legs?.length ?? 0) > 0) input.legs = [];
       } else if (splitActive) {
         input.legs = legsFromParts(kind, extraParts);
+      } else if (
+        editSplitTransactions &&
+        (editing?.legs ?? []).some((leg) => leg.kind === "category")
+      ) {
+        // The parts section was closed, so the record goes back to a plain record.
+        input.legs = [];
       }
       // Every Invest save goes through buy_holding, which writes the holding first when it
       // is new; an edited buy keeps its id there, so moving it to a new holding works too
@@ -1395,6 +1405,7 @@
             </div>
           {/if}
           <div class="flex items-center gap-2 rounded-xl bg-[var(--bg-elevated)] px-3 py-2.5" data-split-rest>
+            <span class="size-2.5 shrink-0 rounded-full" style="background: {categoryColour(categoryId)};" aria-hidden="true"></span>
             <CategoryIcon icon={activeCategory?.icon ?? "leaf"} color={activeCategory?.color ?? "#71717a"} size="sm" />
             <span class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)]">
               {activeCategory ? (lang === "th" ? activeCategory.nameTh : activeCategory.nameEn) : t(lang, "selectCategory")}
@@ -1402,10 +1413,12 @@
             <span class="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">{t(lang, "rest")}</span>
             <span class="text-sm font-bold text-[var(--text-primary)]" data-split-rest-amount>{formatBaht(Math.max(0, splitRest))}</span>
           </div>
-          {#each splitRows as row (row.key)}
+          {#each splitRows as row, index (row.key)}
             <div class="flex items-center gap-2" data-split-part-row={row.key}>
+              <span class="size-2.5 shrink-0 rounded-full" style="background: {categoryColour(row.categoryId)};" aria-hidden="true"></span>
               <select
                 data-split-part-category={row.key}
+                aria-label={t(lang, "partCategoryLabel").replace("{n}", String(index + 2))}
                 value={row.categoryId ?? ""}
                 onchange={(event) => {
                   row.categoryId = event.currentTarget.value === "" ? null : event.currentTarget.value;
@@ -1420,6 +1433,7 @@
               </select>
               <input
                 data-split-part-amount={row.key}
+                aria-label={t(lang, "partAmountLabel").replace("{n}", String(index + 2))}
                 type="text"
                 inputmode="decimal"
                 value={row.expr}
@@ -1789,7 +1803,7 @@
       </div>
     {/snippet}
 
-    {#if kind === "spending" && paybackPersonId === null && splitRows.length === 0}
+    {#if kind === "spending" && paybackPersonId === null && !splitOpen}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2.5 shadow-xs"
         data-owed-card
@@ -1838,7 +1852,7 @@
       </div>
     {/if}
 
-    {#if kind === "spending" && !owedOn && !hasSavedDebts && paybackToChips.length > 0 && splitRows.length === 0}
+    {#if kind === "spending" && !owedOn && !hasSavedDebts && paybackToChips.length > 0 && !splitOpen}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-to-card
@@ -1876,7 +1890,7 @@
       </div>
     {/if}
 
-    {#if kind === "income" && paybackPersonId === null && splitRows.length === 0}
+    {#if kind === "income" && paybackPersonId === null && !splitOpen}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2.5 shadow-xs"
         data-owe-card
@@ -1925,7 +1939,7 @@
       </div>
     {/if}
 
-    {#if kind === "income" && !owedOn && !hasSavedDebts && paybackChips.length > 0 && splitRows.length === 0}
+    {#if kind === "income" && !owedOn && !hasSavedDebts && paybackChips.length > 0 && !splitOpen}
       <div
         class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-3 space-y-2 shadow-xs"
         data-paid-back-by-card
@@ -2001,7 +2015,7 @@
     </div>
 
     <!-- Recurring record -->
-    {#if !editing && tab !== "invest"}
+    {#if !editing && tab !== "invest" && !splitActive}
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
         <div class="flex items-center gap-2 text-sm text-[var(--text-primary)]">
           <Icon name="repeat" class="size-4 text-[var(--brand)]" />

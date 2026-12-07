@@ -528,3 +528,38 @@ test("deleting a repayment removes its paid part when the tick is on and nothing
   assert.deepEqual(droppedOn.byCategory, []);
   assert.deepEqual(droppedOn.byTag, []);
 });
+
+test("deleting a split takes each part off its own category", () => {
+  const split = spendingRecord({
+    id: "split",
+    amountSatang: 64000,
+    categoryId: "cat_entertainment",
+    legs: [{ kind: "category", categoryId: "cat_food", label: null, amountSatang: 21300 }],
+  });
+  const row = (categoryId, nameEn, amountSatang, count) => ({
+    categoryId,
+    nameEn,
+    nameTh: "",
+    icon: "",
+    color: "",
+    amountSatang,
+    nonBudgetSatang: 0,
+    count,
+    percentage: 0,
+  });
+  const summary = {
+    incomeSatang: 0,
+    spendingSatang: 69000,
+    transferSatang: 0,
+    remainingSatang: -69000,
+    byCategory: [row("cat_entertainment", "Entertainment", 42700, 1), row("cat_food", "Food", 26300, 2)],
+    byTag: [],
+  };
+
+  const out = omitFromSummary(summary, split, "spending", false);
+  assert.equal(out.spendingSatang, 5000);
+  assert.deepEqual(
+    out.byCategory.map((r) => [r.categoryId, r.amountSatang, r.count]),
+    [["cat_food", 5000, 1]]
+  );
+});

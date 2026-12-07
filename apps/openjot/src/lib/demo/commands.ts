@@ -1174,9 +1174,23 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       state.categories.push(category);
       return category;
     }
-    case "delete_category":
-      state.categories = state.categories.filter((category) => category.id !== text(args, "id"));
+    case "delete_category": {
+      const id = text(args, "id");
+      // The same refusal as the engine: a split that uses the category as its main category or as a part.
+      const inSplits = state.records.filter(
+        (record) =>
+          (record.legs ?? []).some((leg) => leg.kind === "category") &&
+          (record.categoryId === id ||
+            (record.legs ?? []).some((leg) => leg.categoryId === id))
+      ).length;
+      if (inSplits > 0) {
+        throw new Error(
+          `category used by a split: ${inSplits} split records use this category. Change their parts first.`
+        );
+      }
+      state.categories = state.categories.filter((category) => category.id !== id);
       return null;
+    }
     case "get_tags":
       return state.tags;
     case "create_tag": {

@@ -381,7 +381,8 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
             PRIMARY KEY (record_id, position)
         );
 
-        CREATE VIEW IF NOT EXISTS record_category_parts AS
+        DROP VIEW IF EXISTS record_category_parts;
+        CREATE VIEW record_category_parts AS
           SELECT r.id AS record_id, r.category_id AS category_id,
                  r.amount_satang - COALESCE((SELECT SUM(ABS(l.amount_satang)) FROM record_legs l
                                              WHERE l.record_id = r.id AND l.kind = 'category'), 0) AS amount_satang,
@@ -1702,41 +1703,7 @@ pub fn save_typed_record(conn: &Connection, input: &RecordInput) -> Result<Recor
 }
 
 fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
-    let current = match input.id.as_deref().filter(|s| !s.is_empty()) {
-        Some(id) => crate::legs::legs_of(conn, id)?,
-        None => Vec::new(),
-    };
-    let legs = match input.legs.as_deref() {
-        Some(list) => crate::legs::normalise_legs(list)?,
-        None => current,
-    };
-    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
-    let counts_as_income = input.kind != "income" || input.counts_as_income;
-    let check = crate::legs::LegCheck {
-        kind: input.kind.clone(),
-        amount_satang: input.amount_satang,
-        category_id: input.category_id.clone(),
-        counts_as_income,
-        has_debts,
-        has_payback,
-        to_holding_id: input.to_holding_id.clone().filter(|s| !s.is_empty()),
-    };
-    crate::legs::validate_legs(conn, &check, &legs)?;
-    let record = save_record_row(conn, input)?;
-    if input.legs.is_none() {
-        return Ok(record);
-    }
-    crate::legs::replace_legs(conn, &record.id, &legs)?;
-    if input.category_id.as_deref() == Some(crate::legs::SALARY_CATEGORY) {
-        // A Salary category deleted before it could not be (ADR 0022) comes back with the next
-        // record filed under it, a payslip with no deductions included.
-        conn.execute(
-            "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
-            params![crate::legs::SALARY_CATEGORY],
-        )
-        .map_err(|e| format!("restore the Salary category: {e}"))?;
-    }
-    get_record_by_id(conn, &record.id)?.ok_or_else(|| "record disappeared after legs".to_string())
+    save_record_row(conn, input)
 }
 
 fn save_record_row(conn: &Connection, input: &RecordInput) -> Result<RecordItem, String> {
@@ -1871,6 +1838,40 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     };
     // The hand mark is a spending rule only (ADR 0019).
     let out_of_budget = input.kind == "spending" && input.out_of_budget;
+
+    // The legs the record will have after this save, checked before anything is written. A
+    // save without `legs` keeps the record's own legs, so every writer is checked (ADR 0022 7).
+    let legs = match input.legs.as_deref() {
+        Some(list) => crate::legs::normalise_legs(list)?,
+        None => match input.id.as_deref().filter(|s| !s.is_empty()) {
+            Some(existing) => crate::legs::legs_of(conn, existing)?,
+            None => Vec::new(),
+        },
+    };
+    let (has_debts, has_payback) = crate::legs::debts_and_payback_after(conn, input)?;
+    let is_check_adjustment = match input.id.as_deref().filter(|s| !s.is_empty()) {
+        Some(existing) => conn
+            .query_row(
+                "SELECT adjusts_since IS NOT NULL FROM records WHERE id = ?1",
+                params![existing],
+                |r| r.get::<_, bool>(0),
+            )
+            .optional()
+            .map_err(|e| format!("read check adjustment: {e}"))?
+            .unwrap_or(false),
+        None => false,
+    };
+    let check = crate::legs::LegCheck {
+        kind: input.kind.clone(),
+        amount_satang: input.amount_satang,
+        category_id: input.category_id.clone(),
+        counts_as_income,
+        has_debts,
+        has_payback,
+        to_holding_id: to_holding_id.map(str::to_string),
+        is_check_adjustment,
+    };
+    crate::legs::validate_legs(conn, &check, &legs)?;
 
     // Optional recurring rule creation
     let mut recurring_rule_id: Option<String> = None;
@@ -2053,6 +2054,19 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
     // Debts and their paybacks belong to the same write as the record they change.
     crate::debts::apply_debts(conn, &id, input)?;
     crate::debts::apply_payback(conn, &id, input)?;
+
+    if input.legs.is_some() {
+        crate::legs::replace_legs(conn, &id, &legs)?;
+        if input.category_id.as_deref() == Some(crate::legs::SALARY_CATEGORY) {
+            // A Salary category deleted before it could not be (ADR 0022) comes back with the next
+            // record filed under it, a payslip with no deductions included.
+            conn.execute(
+                "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
+                params![crate::legs::SALARY_CATEGORY],
+            )
+            .map_err(|e| format!("restore the Salary category: {e}"))?;
+        }
+    }
 
     get_record_by_id(conn, &id)?.ok_or_else(|| "record disappeared after upsert".to_string())
 }

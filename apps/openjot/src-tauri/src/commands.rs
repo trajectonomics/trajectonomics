@@ -1490,6 +1490,7 @@ fn run_reparse_slips_inner(
              FROM records r
              JOIN slips s ON s.record_id = r.id
              WHERE r.source LIKE 'slip%'
+               AND NOT EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id)
              ORDER BY r.created_at, r.id",
         )
         .map_err(|e| e.to_string())?;
@@ -2370,6 +2371,28 @@ Ref. 202611211728ABC12";
         assert_eq!(untouched.payee_raw.as_deref(), Some("MS. TEST RECEIVER"));
         assert_eq!(untouched.note.as_deref(), Some("Lunch"));
         assert_eq!(untouched.local_time.as_deref(), Some("17:28"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reparse_skips_a_slip_record_with_parts() {
+        let (conn, path) = temp_db();
+        insert_slip_record(&conn, "rec-split");
+        insert_slip_record(&conn, "rec-plain");
+        conn.execute(
+            "INSERT INTO record_legs (record_id, position, kind, category_id, label, amount_satang)
+             VALUES ('rec-split', 0, 'category', 'cat_necessities', NULL, 40000)",
+            [],
+        )
+        .unwrap();
+
+        run_reparse_slips_inner(&conn, false).unwrap();
+
+        let plain = get_record_by_id(&conn, "rec-plain").unwrap().unwrap();
+        assert_eq!(plain.payee_raw.as_deref(), Some("MS. TEST RECEIVER"));
+        let split = get_record_by_id(&conn, "rec-split").unwrap().unwrap();
+        assert_eq!(split.payee_raw, None, "a split slip keeps what the person confirmed");
+        assert_eq!(split.legs.len(), 1);
         cleanup(&path);
     }
 

@@ -66,6 +66,9 @@ pub struct LegCheck {
     pub has_payback: bool,
     /// The holding a buy puts money into; `None` on every other record.
     pub to_holding_id: Option<String>,
+    /// A balance check adjustment (`adjusts_since` is set). Its amount is lowered by plain SQL
+    /// (statement.rs, wallet.rs), so it cannot carry parts.
+    pub is_check_adjustment: bool,
 }
 
 /// Checks the legs a record will have after a save. Empty legs are always allowed. Deduction
@@ -103,6 +106,9 @@ fn check_split(conn: &Connection, v: &LegCheck, legs: &[RecordLeg]) -> Result<()
     }
     if v.to_holding_id.is_some() {
         return Err("A buy cannot be split.".to_string());
+    }
+    if v.is_check_adjustment {
+        return Err("A balance check adjustment can't be split.".to_string());
     }
     if v.kind == "income" && !v.counts_as_income {
         return Err("A split income record must count as income.".to_string());
@@ -464,6 +470,7 @@ pub fn last_salary(conn: &Connection) -> Result<Option<RecordItem>, String> {
 mod tests {
     use super::*;
     use crate::db::{RecordInput, get_record_by_id, init_db, save_typed_record};
+    use crate::holdings::{BuyHoldingInput, NewHoldingInput, buy_holding};
     use chrono::Local;
     use uuid::Uuid;
 
@@ -545,6 +552,7 @@ mod tests {
             has_debts,
             has_payback,
             to_holding_id: None,
+            is_check_adjustment: false,
         };
         let err = validate_legs(&conn, &check, legs).expect_err("refused");
         cleanup(&path);
@@ -560,6 +568,7 @@ mod tests {
             has_debts: false,
             has_payback: false,
             to_holding_id: None,
+            is_check_adjustment: false,
         }
     }
 
@@ -1233,6 +1242,86 @@ mod tests {
         save_typed_record(&conn, &spending(Some(&saved.id), 100_000, &today(), Some(vec![])))
             .expect("unsplit");
         crate::commands::delete_category_in_db(&conn, "cat_necessities").expect("now deletable");
+        cleanup(&path);
+    }
+
+    fn buy_of(id: &str, legs: Option<Vec<RecordLeg>>) -> BuyHoldingInput {
+        BuyHoldingInput {
+            holding_id: None,
+            new_holding: Some(NewHoldingInput {
+                account_id: "bitkub".to_string(),
+                asset_class: "crypto".to_string(),
+                market: None,
+                name: "BTC".to_string(),
+            }),
+            record: RecordInput {
+                kind: "transfer".to_string(),
+                account_id: Some("bitkub".to_string()),
+                category_id: None,
+                units: Some("0.5".to_string()),
+                ..salary(Some(id), 100_000, &today(), legs)
+            },
+        }
+    }
+
+    #[test]
+    fn a_buy_with_no_legs_clears_a_split_and_a_buy_without_legs_is_refused() {
+        let (conn, path) = temp_db();
+        let split = save_typed_record(
+            &conn,
+            &spending(None, 100_000, &today(), Some(vec![part("cat_necessities", 40_000)])),
+        )
+        .expect("save split");
+        let holdings = || -> i64 {
+            conn.query_row("SELECT COUNT(*) FROM holdings", [], |r| r.get(0))
+                .unwrap()
+        };
+
+        let refused_holdings = holdings();
+        let refused = buy_holding(&conn, &buy_of(&split.id, None)).expect_err("refused");
+        assert!(refused.contains("split"), "{refused}");
+        assert_eq!(holdings(), refused_holdings, "a refused buy writes no holding");
+        let kept = get_record_by_id(&conn, &split.id).unwrap().unwrap();
+        assert_eq!(kept.kind, "spending");
+        assert_eq!(kept.legs, vec![part("cat_necessities", 40_000)]);
+
+        let bought = buy_holding(&conn, &buy_of(&split.id, Some(vec![]))).expect("buy");
+        assert_eq!(bought.kind, "transfer");
+        assert!(bought.to_holding_id.is_some());
+        assert!(bought.legs.is_empty());
+        assert!(legs_of(&conn, &split.id).unwrap().is_empty());
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_balance_check_adjustment_cannot_be_split() {
+        let (conn, path) = temp_db();
+        let plain = save_typed_record(&conn, &spending(None, 100_000, &today(), None))
+            .expect("save record");
+        conn.execute(
+            "UPDATE records SET adjusts_since = ?2 WHERE id = ?1",
+            params![plain.id, "2026-01-01"],
+        )
+        .unwrap();
+
+        let refused = save_typed_record(
+            &conn,
+            &spending(
+                Some(&plain.id),
+                100_000,
+                &today(),
+                Some(vec![part("cat_necessities", 40_000)]),
+            ),
+        )
+        .expect_err("an adjustment is not split");
+        assert!(
+            refused.contains("A balance check adjustment can't be split."),
+            "{refused}"
+        );
+        assert!(legs_of(&conn, &plain.id).unwrap().is_empty());
+
+        save_typed_record(&conn, &spending(Some(&plain.id), 90_000, &today(), None))
+            .expect("an adjustment still saves without parts");
         cleanup(&path);
     }
 }

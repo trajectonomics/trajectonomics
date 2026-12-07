@@ -2838,6 +2838,11 @@
       closeCategoryPicker();
       return;
     }
+    // A record with parts keeps them: its category is changed in the record sheet, not here.
+    if ((record.legs ?? []).length > 0) {
+      closeCategoryPicker();
+      return;
+    }
     categoryPicker = null;
     categoryPickerTrigger = null;
     try {
