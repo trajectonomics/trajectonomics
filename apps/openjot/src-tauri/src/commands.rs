@@ -1490,7 +1490,6 @@ fn run_reparse_slips_inner(
              FROM records r
              JOIN slips s ON s.record_id = r.id
              WHERE r.source LIKE 'slip%'
-               AND NOT EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id)
              ORDER BY r.created_at, r.id",
         )
         .map_err(|e| e.to_string())?;
@@ -1698,6 +1697,11 @@ fn run_reparse_slips_inner(
         // A record with debts or paybacks is never rewritten from under them: its kind and
         // amount are what the person's owed money is measured against (ADR 0013).
         if crate::debts::has_debt_links(conn, &rec_id) {
+            continue;
+        }
+        // A split's amount and parts are the person's (ADR 0022): the re-parse never rewrites or
+        // prunes it, though its own-account hints were still learned above.
+        if !crate::legs::legs_of(conn, &rec_id)?.is_empty() {
             continue;
         }
         // ADR 0020 section 7: a slip that the statement turned into a card bill payment is a
