@@ -76,7 +76,9 @@
   // The leave prompt (#1285), as on the record sheet: closing with unsaved changes asks first.
   let leaveAsk = $state<boolean>(false);
   const snapshot = () => JSON.stringify([form, localDate, localTime, accountId, pocketId, note]);
-  let startKey = $state<string>(snapshot());
+  // An amount carried over from the Income tab was typed by the person, so it counts as unsaved.
+  const carried = start === null && (startPreset?.grossSatang ?? 0) > 0;
+  let startKey = $state<string>(carried ? "" : snapshot());
   const dirty = $derived(snapshot() !== startKey);
 
   function requestClose() {
@@ -198,7 +200,7 @@
           form = { ...prefilled, grossSatang: startPreset?.grossSatang ?? prefilled.grossSatang };
           accountId = last.accountId;
           pocketId = last.pocketId;
-          startKey = snapshot();
+          if (!carried) startKey = snapshot();
           if (active === "gross") activate("gross");
         })
         .catch(() => {

@@ -686,8 +686,11 @@
   let showRecordSheet = $state<boolean>(false);
   let recordLightboxOpen = $state<boolean>(false);
   let editingRecord = $state<RecordItem | null>(null);
-  // A split opened read-only, while Settings → Advanced → Edit split transactions is off (ADR 0022).
-  let splitViewRecord = $state<RecordItem | null>(null);
+  // A split opens read-only while Settings → Advanced → Edit split transactions is off (ADR 0022),
+  // whichever list opened it: Home, search, a Summary list or Debts.
+  const splitReadOnly = $derived(
+    showRecordSheet && editingRecord !== null && isSplit(editingRecord) && !settings.editSplitTransactions,
+  );
   let recordPreset = $state<RecordSheetPreset | null>(null);
   // A new salary, opened from the record sheet's Payslip button (ADR 0022). Editing a salary uses
   // showRecordSheet with the salary as editingRecord, and the page shows the Salary form for it.
@@ -3890,10 +3893,6 @@
                               activate: (button) => openCategoryPicker(rec, button),
                             }}
                         onActivate={() => {
-                          if (isSplit(rec) && !settings.editSplitTransactions) {
-                            splitViewRecord = rec;
-                            return;
-                          }
                           editingRecord = rec;
                           recordPreset = null;
                           recordStartOwed = false;
@@ -4771,7 +4770,7 @@
   </nav>
 
   <!-- Add / Edit Record Modal -->
-  {#if showRecordSheet && !(editingRecord !== null && isSalary(editingRecord))}
+  {#if showRecordSheet && !splitReadOnly && !(editingRecord !== null && isSalary(editingRecord))}
     <RecordSheet
       {lang}
       {accounts}
@@ -4805,15 +4804,19 @@
     />
   {/if}
 
-  {#if splitViewRecord !== null}
+  {#if splitReadOnly && editingRecord !== null}
     <SplitView
       {lang}
       {accounts}
       {categories}
-      record={splitViewRecord}
-      onClose={() => (splitViewRecord = null)}
+      record={editingRecord}
+      onClose={() => {
+        showRecordSheet = false;
+        editingRecord = null;
+      }}
       onOpenSettings={() => {
-        splitViewRecord = null;
+        showRecordSheet = false;
+        editingRecord = null;
         activeTab = "settings";
       }}
     />

@@ -1727,8 +1727,9 @@ fn save_typed_record_inner(conn: &Connection, input: &RecordInput) -> Result<Rec
         return Ok(record);
     }
     crate::legs::replace_legs(conn, &record.id, &legs)?;
-    if !legs.is_empty() && !crate::legs::is_split(&legs) {
-        // A Salary category deleted before it could not be (ADR 0022) comes back with its payslips.
+    if input.category_id.as_deref() == Some(crate::legs::SALARY_CATEGORY) {
+        // A Salary category deleted before it could not be (ADR 0022) comes back with the next
+        // record filed under it, a payslip with no deductions included.
         conn.execute(
             "UPDATE categories SET archived = 0 WHERE id = ?1 AND archived = 1",
             params![crate::legs::SALARY_CATEGORY],
