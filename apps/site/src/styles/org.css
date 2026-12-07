@@ -59,24 +59,6 @@
 	text-wrap: pretty;
 }
 
-.org-product-shot {
-	margin: 8px 0;
-	overflow: hidden;
-	border: 1px solid var(--ds-color-border);
-	border-radius: 4px;
-}
-
-.org-product-shot img {
-	display: block;
-	width: 100%;
-	height: auto;
-}
-
-.org-product-shot-phone {
-	max-width: 11rem;
-	margin-inline: auto;
-}
-
 .org-product-actions {
 	display: flex;
 	flex-wrap: wrap;

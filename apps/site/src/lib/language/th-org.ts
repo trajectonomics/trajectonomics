@@ -25,8 +25,6 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	openRetireLine: "แอปวางแผนเกษียณบนคอมพิวเตอร์ บอกว่าคุณหยุดทำงานได้เมื่อไหร่ และคำนวณภาษีเงินได้ให้ด้วย",
 	openRetirePlatforms: "คอมพิวเตอร์",
 	openRetireStatus: "ดาวน์โหลดได้เร็วๆ นี้",
-	openRetireImageAlt:
-		"หน้าวันที่หยุดทำงานได้ในแอป: วันที่คุณหยุดทำงานได้ กราฟความมั่งคั่งสุทธิ วันที่ของข้อมูล และเวอร์ชันที่ใช้คำนวณ",
 	openRetireLink: "ดู OpenRetire",
 	openRetireDemoLink: "ลองใช้แอป",
 	openJotName: "OpenJot",
@@ -34,7 +32,6 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	openJotLine: "อ่านสลิปในมือถือ แล้วจดรายจ่ายให้เอง ฟรี ไม่มีโฆษณา",
 	openJotPlatforms: "Android",
 	openJotStatus: "ทดสอบก่อนขึ้น Google Play · รับผู้ทดสอบ",
-	openJotImageAlt: "หน้าแรกของ OpenJot: รายจ่ายของวันเรียงตามเวลา แต่ละรายการมีหมวด",
 	openJotLink: "ดู OpenJot",
 	buildEyebrow: "หลักการ",
 	buildHeading: "เราทำแอปแบบนี้",
@@ -67,5 +64,5 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	footerBlogLink: "บล็อก",
 	footerDataLink: "ข้อมูล",
 	footerPrivacyLink: "ความเป็นส่วนตัว",
-	shareStatement: "เห็นตัวเลขก่อน ค่อยตัดสินใจเรื่องเงิน ด้วย OpenRetire และ OpenJot",
+	shareStatement: "เห็นว่าเงินไปไหน และหยุดทำงานได้เมื่อไหร่",
 })

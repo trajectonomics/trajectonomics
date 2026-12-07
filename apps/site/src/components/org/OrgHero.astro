@@ -6,6 +6,7 @@ import { dictionaryFor } from "../../lib/language/languages"
 import { openJotDictionaryFor } from "../../lib/language/openjot-dictionary"
 import type { OrgDictionary } from "../../lib/language/org-dictionary"
 import { DEMO_PATH } from "../../lib/site"
+import Arrow from "../icons/Arrow.astro"
 import LiveWindow from "../LiveWindow.astro"
 import OpenJotWindow from "../openjot/OpenJotWindow.astro"
 import OrgTrustStrip from "./OrgTrustStrip.astro"
@@ -40,7 +41,7 @@ const openJot = openJotDictionaryFor(language)
 				</a>
 				<a class="org-hero-demo text-foreground" href={DEMO_PATH}>
 					<span class="org-hero-demo-text">{dictionary.heroDemoLink}</span>
-					<span aria-hidden="true">→</span>
+					<Arrow class="org-hero-demo-arrow" />
 				</a>
 			</div>
 		</div>

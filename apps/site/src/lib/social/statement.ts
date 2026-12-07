@@ -33,24 +33,30 @@ export function drawableThai(text: string): string {
 }
 
 /**
- * A statement split into lines at its spaces: no line is longer than `lineChars` unless it is one word,
- * and no word is ever broken, so Thai is never cut mid-word and nothing is hyphenated.
+ * A statement split into lines: a newline always starts a new line, and within a paragraph no line is
+ * longer than `lineChars` unless it is one word. No word is ever broken, so Thai is never cut mid-word
+ * and nothing is hyphenated.
  */
 export function statementLines(
 	text: string,
 	lineChars: number = STATEMENT_LINE_CHARS,
 ): readonly string[] {
+	return Object.freeze(text.split("\n").flatMap((paragraph) => wrapWords(paragraph, lineChars)))
+}
+
+/** One paragraph's words, wrapped at its spaces into lines no longer than `lineChars` but for one word. */
+function wrapWords(paragraph: string, lineChars: number): string[] {
 	const lines: string[] = []
 	let line = ""
-	for (const word of text.split(/\s+/).filter((candidate) => candidate !== "")) {
+	for (const word of paragraph.split(/\s+/).filter((candidate) => candidate !== "")) {
 		const candidate = line === "" ? word : `${line} ${word}`
 		if (line !== "" && candidate.length > lineChars) {
 			lines.push(line)
 			line = word
-			continue
+		} else {
+			line = candidate
 		}
-		line = candidate
 	}
 	if (line !== "") lines.push(line)
-	return Object.freeze(lines)
+	return lines
 }

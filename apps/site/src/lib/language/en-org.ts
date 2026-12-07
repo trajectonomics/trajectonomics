@@ -32,8 +32,6 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 		"A retirement planner for your desktop: it shows when you can stop working, and works out your Thai income tax too.",
 	openRetirePlatforms: "Desktop",
 	openRetireStatus: "Download coming soon",
-	openRetireImageAlt:
-		"The desktop app's FI date view: the date you can stop working, the net worth chart behind it, and the as-of date and app version that produced it.",
 	openRetireLink: "See OpenRetire",
 	openRetireDemoLink: "Try the app",
 	openJotName: "OpenJot",
@@ -41,7 +39,6 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	openJotLine: "Reads the slips on your phone and logs every expense for you. Free, no ads.",
 	openJotPlatforms: "Android",
 	openJotStatus: "In testing before Google Play · testers wanted",
-	openJotImageAlt: "Home: the day's expenses in time order, each with a category",
 	openJotLink: "See OpenJot",
 	buildEyebrow: "Principles",
 	buildHeading: "How we build",
@@ -75,5 +72,5 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	footerBlogLink: "Blog",
 	footerDataLink: "Data",
 	footerPrivacyLink: "Privacy",
-	shareStatement: "Make informed decisions about your money. OpenRetire and OpenJot.",
+	shareStatement: "See where your money goes, and when you can stop.",
 })

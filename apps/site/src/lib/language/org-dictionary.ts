@@ -50,8 +50,6 @@ export interface OrgDictionary {
 	readonly openRetirePlatforms: string
 	/** The card's status line: what is available and what is still coming. */
 	readonly openRetireStatus: string
-	/** The alt text of OpenRetire's screenshot: the desktop app's FI date view. */
-	readonly openRetireImageAlt: string
 	/** The card's filled link to the OpenRetire page. */
 	readonly openRetireLink: string
 	/** The card's outlined link to the hosted Demo. */
@@ -66,8 +64,6 @@ export interface OrgDictionary {
 	readonly openJotPlatforms: string
 	/** The card's status line: its closed test, as its own page states it. */
 	readonly openJotStatus: string
-	/** The alt text of OpenJot's screenshot: the app's home screen. */
-	readonly openJotImageAlt: string
 	/** The card's link to the OpenJot page. */
 	readonly openJotLink: string
 	/** The small label above the build principles. */

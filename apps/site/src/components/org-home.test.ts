@@ -62,21 +62,14 @@ describe("the organisation home in every Language", () => {
 			expect(poster?.attributes["alt"]).toBe("")
 		})
 
-		it(`shows each product's own screenshot in its card with its alt text (${language})`, async () => {
+		it(`keeps the product cards to a name, a question and a link, with no second picture (${language})`, async () => {
 			const page = scanComponent(await renderComponent(OrgHome, { language }))
-			const shots = elementsByTag(page, "img").filter((image) =>
+			const cardImages = elementsByTag(page, "img").filter((image) =>
 				image.ancestors.some((ancestor) =>
-					(ancestor.attributes["class"] ?? "").split(" ").includes("org-product-shot"),
+					(ancestor.attributes["class"] ?? "").split(" ").includes("org-product"),
 				),
 			)
-			expect(shots.map((image) => image.attributes["src"])).toEqual([
-				"/features/fi.webp",
-				"/openjot/home.webp",
-			])
-			expect(shots.map((image) => image.attributes["alt"])).toEqual([
-				dictionary.openRetireImageAlt,
-				dictionary.openJotImageAlt,
-			])
+			expect(cardImages).toHaveLength(0)
 		})
 	}
 })

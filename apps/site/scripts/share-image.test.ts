@@ -49,11 +49,12 @@ function inkExtent(
 	rendered: RenderedImage,
 ): { readonly left: number; readonly right: number } | undefined {
 	const pixels = rendered.pixels
+	const ground = pixels[0] ?? 0
 	let left = rendered.width
 	let right = -1
 	for (let y = META_BASELINE + 14; y < rendered.height; y += 1) {
 		for (let x = 0; x < rendered.width; x += 1) {
-			if ((pixels[(y * rendered.width + x) * 4] ?? 0) < 128) continue
+			if (Math.abs((pixels[(y * rendered.width + x) * 4] ?? 0) - ground) < 128) continue
 			left = Math.min(left, x)
 			right = Math.max(right, x)
 		}
