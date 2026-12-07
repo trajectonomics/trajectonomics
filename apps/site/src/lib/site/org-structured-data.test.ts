@@ -3,6 +3,7 @@ import { CLEAN_URL, localizedUrl } from "../language/languages"
 import {
 	APPLE_TOUCH_ICON_URL,
 	GITHUB_CLI_URL,
+	GITHUB_OPENJOT_URL,
 	GITHUB_ORG_URL,
 	GITHUB_SKILLS_URL,
 	SITE_BRAND_NAME,
@@ -33,7 +34,12 @@ describe("the Structured data the organisation home carries", () => {
 		expect(node.url).toBe(SITE_ORIGIN)
 		expect(node["@id"]).toBe(`${SITE_ORIGIN}/#organization`)
 		expect(node.logo).toBe(APPLE_TOUCH_ICON_URL)
-		expect(node.sameAs).toEqual([GITHUB_ORG_URL, GITHUB_CLI_URL, GITHUB_SKILLS_URL])
+		expect(node.sameAs).toEqual([
+			GITHUB_ORG_URL,
+			GITHUB_CLI_URL,
+			GITHUB_SKILLS_URL,
+			GITHUB_OPENJOT_URL,
+		])
 	})
 
 	it("hands the block out frozen and serializes to the same JSON", () => {

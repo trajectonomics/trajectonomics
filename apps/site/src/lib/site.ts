@@ -145,6 +145,9 @@ export const GITHUB_SKILLS_URL = `${GITHUB_REPO_URL}/tree/main/skills/customer`
 /** The traj CLI's source folder in the monorepo, which the SoftwareApplication node still names. */
 export const GITHUB_CLI_URL = `${GITHUB_REPO_URL}/tree/main/apps/cli`
 
+/** OpenJot's source folder in the monorepo, which the MobileApplication node names as its `sameAs`. */
+export const GITHUB_OPENJOT_URL = `${GITHUB_REPO_URL}/tree/main/apps/openjot`
+
 /** The repository's issue tracker, where the footer sends a visitor who finds a bug. */
 export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues`
 

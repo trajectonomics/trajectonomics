@@ -6,6 +6,7 @@ import {
 	APPLE_TOUCH_ICON_URL,
 	CLI_NAME,
 	GITHUB_CLI_URL,
+	GITHUB_OPENJOT_URL,
 	GITHUB_ORG_URL,
 	GITHUB_REPO_URL,
 	GITHUB_SKILLS_URL,
@@ -92,7 +93,12 @@ describe("the Structured data the OpenRetire page carries", () => {
 		expect(organization("th").name).toBe(SITE_BRAND_NAME)
 		expect(organization("th").logo).toBe(APPLE_TOUCH_ICON_URL)
 		expect(organization("th").logo.startsWith(SITE_ORIGIN)).toBe(true)
-		expect(organization("en").sameAs).toEqual([GITHUB_ORG_URL, GITHUB_CLI_URL, GITHUB_SKILLS_URL])
+		expect(organization("en").sameAs).toEqual([
+			GITHUB_ORG_URL,
+			GITHUB_CLI_URL,
+			GITHUB_SKILLS_URL,
+			GITHUB_OPENJOT_URL,
+		])
 		expect(openRetire("en").publisher).toEqual({ "@id": organization("en")["@id"] })
 	})
 

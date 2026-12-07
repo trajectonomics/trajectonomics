@@ -15,6 +15,7 @@ import {
 	FI_DEMO_COMMAND,
 	FI_DEMO_DATE,
 	FI_DEMO_OUTPUT,
+	GITHUB_OPENJOT_URL,
 	GITHUB_ORG_URL,
 	GITHUB_REPO_URL,
 	GITHUB_SKILLS_URL,
@@ -45,6 +46,12 @@ describe("the Site's own constants", () => {
 
 	it("keeps the footer's organisation link on the organisation", () => {
 		expect(GITHUB_ORG_URL).toBe("https://github.com/trajectonomics")
+	})
+
+	it("points OpenJot's sameAs at its source folder in the monorepo", () => {
+		expect(GITHUB_OPENJOT_URL).toBe(
+			"https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot",
+		)
 	})
 
 	it("names the one repository the header links, and its GitHub name", () => {
