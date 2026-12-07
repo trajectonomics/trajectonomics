@@ -40,15 +40,17 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
 2. **Clocks are computed in SQL and match `packages/sync-core`.** A clock is 12 hex digits of
    milliseconds, 4 of a counter and 16 of a device id (ADR 0006, decision 5). The pure Rust
    functions in `sync/clock.rs` and the SQL in `tick_sql` are checked against the same shared
-   vectors (`packages/sync-core/vectors/merge.json`). Every trigger ticks once, and every clock
-   it writes in that statement is the same tick.
+   vectors (`packages/sync-core/vectors/merge.json`). There is one tick per row per trigger,
+   not per statement.
 
 3. **Ids: UUIDv7 for new rows, UUIDv8 for recurring postings.** A new row id is `Uuid::now_v7()`
    (prefixes such as `tag_` and `cat_custom_` stay). Existing ids are never rewritten. A posting
    of a recurring rule takes its id from the rule and the due date: the first 16 bytes of the
    SHA-256 of `openjot.recurring-posting`, the rule id and the date, made into a UUIDv8. Two
    phones that post the same due rent write the same record. A posting whose record already
-   exists is skipped without an error, and its tags are not added again.
+   exists is skipped without an error, and its tags are not added again. The app shell makes
+   the id of a reconciliation adjustment the same way, with `uuidV7` (`src/lib/uuid.ts`), so
+   such ids sort by when they were made.
 
 4. **Legs are one field of the record (`_legs`).** A leg has no clock of its own. Editing a
    record's legs stamps the `_legs` field, and a merge takes the whole list from the newer
@@ -66,24 +68,42 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
    - **Holdings** are `openjot.holding` and `openjot.holding-check`; a buy is a transaction
      (ADR 0017), as before.
 
+6. **Rows the app writes by itself carry the floor clock.** The seeds (the banks, the cash
+   wallet, the investment apps, the card wallets, the default categories and the merchant rules)
+   and each recurring posting are written by the app, not by a person. Their base clock is the
+   floor: millisecond 0, counter 0 and this device's id (`FLOOR_CLOCK_SQL` in `sync/clock.rs`).
+   Every real clock is greater, so a person's edit or delete on any phone wins over a default
+   another phone wrote later. Without the floor, the default's tick would be the newer clock. `store::seed_row` writes a seed: a seed the person deleted is never seeded again
+   (its tombstone holds), and a seed that is still exactly as written, with no edit, gets the
+   floor. `store::set_floor` gives a posting the floor after its record and tags are written. A
+   backfill of a row that existed before sync keeps a real tick, because that row may hold the
+   person's edits.
+
 ## Consequences
 
 - **Tombstones are never purged.** ADR 0006 keeps a deleted record, with its fields, so other
   devices learn of the delete and it can be restored, so `sync_rows` grows with every delete. The size is one row per
   delete, and it is not read by any screen.
-- **Re-saving a record's tags or legs stamps the field even when nothing changed.** The child
-  rows are deleted and inserted again, and each insert stamps `_tags` or `_legs`. A merge then
-  takes the newer list, which is the same list, so no value changes.
+- **A save writes only the tags that changed.** The tag writer deletes the tags that left and
+  inserts the new ones with `INSERT OR IGNORE`; an ignored insert fires no trigger, so a save
+  that keeps its tags leaves `_tags` alone.
+- **A child table that replaces all its rows on save stamps its field on every save.** Legs
+  (#1356) are deleted and inserted again, so each insert stamps `_legs`. Such a table should
+  write only the rows that changed, as the tag writer does.
 - **A cloned install shares a device id.** A restored disk image has the same `sync_clock` row
-  as the original, so two devices can write the same clock. The clock's device id is the
-  tie-breaker; a clone should be given a new one before it syncs.
+  as the original, so two devices can write the same clock. Two devices with the same id cannot
+  break a tie, so #1355 must give a clone a new device id before it syncs.
 - **Seeded wallets and categories share fixed ids across phones.** The banks, the cash wallet,
   the investment apps and the default categories have the same ids on every install, so they
   merge rather than duplicate.
-- **A recurring posting deleted on one phone can come back.** Its id is fixed by the rule and
-  the date. A posting checks only for a live record with that id, so when another phone posts
-  the same date, it writes the record again under the same id, and that insert is newer than
-  the tombstone, so it wins.
+- **A recurring posting deleted on this phone is not posted again here.** Its id is fixed by the
+  rule and the date, and a posting counts as present when its live record exists or its
+  tombstone does, so this phone skips that date and advances the rule. Another phone's post of
+  the same date carries the floor clock (decision 6), so the delete wins over it.
+- **A key change is a rename.** An update that changes a row's key moves its clock state to the
+  new key and leaves no tombstone for the old one.
+- **`restore_row` skips a child whose target is gone.** A tag deleted since the record was
+  deleted is not restored onto it; the record and its other children come back.
 - **Tests that drop columns call `drop_triggers` first.** SQLite refuses to drop a column that a
   trigger names. The migration tests that simulate an old database do this.
 - **Device-local columns keep no clock.** The `device_local` list in `tables.rs` (for example a

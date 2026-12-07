@@ -76,3 +76,19 @@ sync's own state.
 
 The triggers are generated from the table's columns at each start, so a new column is covered as
 soon as the table is altered; a test that drops a column calls `drop_triggers` first.
+
+## Rebuilding a table
+
+A migration that rebuilds a synced or child table (create a new table, copy the rows, drop the
+old one, rename the new one) drops the sync triggers first, and `store::install` recreates them.
+Without that, the record's delete trigger names a table that no longer exists. `drop_triggers`
+is `#[cfg(test)]` today; the first such migration makes it `pub(crate)` for production use.
+
+## Seeds and the floor clock
+
+The app writes some rows itself: the banks, the cash wallet, the investment apps, the card
+wallets, the default categories and the merchant rules (`seed_defaults` in `db.rs`), and each
+recurring posting. They go through `store::seed_row` or get `store::set_floor`, so their base
+clock is the floor (millisecond 0, counter 0, this device's id) and a person's edit or delete on
+any phone beats them. A seed the person deleted is never seeded again. ADR 0023, decision 6, has
+the reasons.
