@@ -42,6 +42,7 @@ export {
 	SUITE_1_ARGON2,
 } from "./password"
 export { unwrapArkWithPassword, wrapArkWithPassword } from "./password-wrap"
+export * from "./public-ledger"
 export {
 	BLIND_ID_BYTES,
 	blindId,

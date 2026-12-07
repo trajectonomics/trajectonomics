@@ -1,0 +1,1180 @@
+{
+  "note": "The shared ledger's rules (ADR 0006, decisions 2 to 4 and 6): accounts and transactions validated, and the shape each one takes. Amounts are decimal strings in each currency's minor digits (THB and JPY here), and a leg of zero, an unbalanced sum or an unknown account is reported by its stable code, not thrown.",
+  "cases": [
+    {
+      "name": "a wallet against a category is simple",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "kbank",
+            "amount": "-120.00",
+            "currency": "THB"
+          },
+          {
+            "account": "food",
+            "amount": "120.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "simple"
+      }
+    },
+    {
+      "name": "a card against a category is simple",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "card",
+            "amount": "-80.50",
+            "currency": "THB"
+          },
+          {
+            "account": "food",
+            "amount": "80.50",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "simple"
+      }
+    },
+    {
+      "name": "two wallets are a transfer",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "kbank",
+            "amount": "-100.00",
+            "currency": "THB"
+          },
+          {
+            "account": "savings",
+            "amount": "100.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "transfer"
+      }
+    },
+    {
+      "name": "a salary of 50,000.00 gross with its deductions is a salary",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "salary",
+            "amount": "-50000.00",
+            "currency": "THB"
+          },
+          {
+            "account": "kbank",
+            "amount": "44500.00",
+            "currency": "THB"
+          },
+          {
+            "account": "tax",
+            "amount": "2750.00",
+            "currency": "THB"
+          },
+          {
+            "account": "sso",
+            "amount": "750.00",
+            "currency": "THB"
+          },
+          {
+            "account": "pvd",
+            "amount": "2000.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "salary"
+      }
+    },
+    {
+      "name": "a bonus where the gross pay should be is not a salary, so it is split",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "bonus",
+            "amount": "-50000.00",
+            "currency": "THB"
+          },
+          {
+            "account": "kbank",
+            "amount": "44500.00",
+            "currency": "THB"
+          },
+          {
+            "account": "tax",
+            "amount": "5500.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "split"
+      }
+    },
+    {
+      "name": "an expense split across two categories is split",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "kbank",
+            "amount": "-120.00",
+            "currency": "THB"
+          },
+          {
+            "account": "food",
+            "amount": "100.00",
+            "currency": "THB"
+          },
+          {
+            "account": "tax",
+            "amount": "20.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "split"
+      }
+    },
+    {
+      "name": "a leg on an account that is not listed makes the shape split",
+      "op": "ledger-shape",
+      "inputs": {
+        "legs": [
+          {
+            "account": "kbank",
+            "amount": "-120.00",
+            "currency": "THB"
+          },
+          {
+            "account": "deleted-account",
+            "amount": "120.00",
+            "currency": "THB"
+          }
+        ],
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "shape": "split"
+      }
+    },
+    {
+      "name": "a salary record balances with all its deductions",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "salary",
+              "amount": "-50000.00",
+              "currency": "THB"
+            },
+            {
+              "account": "kbank",
+              "amount": "44500.00",
+              "currency": "THB"
+            },
+            {
+              "account": "tax",
+              "amount": "2750.00",
+              "currency": "THB"
+            },
+            {
+              "account": "sso",
+              "amount": "750.00",
+              "currency": "THB"
+            },
+            {
+              "account": "pvd",
+              "amount": "2000.00",
+              "currency": "THB"
+            }
+          ]
+        },
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a THB record balances to the satang",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "memo": "coffee",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.50",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.50",
+              "currency": "THB"
+            }
+          ]
+        },
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a JPY record balances with no minor digits",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "cash",
+              "amount": "-1200",
+              "currency": "JPY"
+            },
+            {
+              "account": "food",
+              "amount": "1200",
+              "currency": "JPY"
+            }
+          ]
+        },
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a record with an app field it does not own is valid",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "openjot.source": "slip",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "THB"
+            }
+          ]
+        },
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a complete account is valid",
+      "op": "ledger-account",
+      "inputs": {
+        "values": {
+          "name": "KBank",
+          "type": "asset",
+          "currency": "THB",
+          "kind": "bank",
+          "archived": false
+        }
+      },
+      "outputs": {
+        "ok": true
+      }
+    },
+    {
+      "name": "bad-date: a date that is not a calendar day",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-02-30",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "THB"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-date",
+            "field": "date"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-time: a time that is not HH:MM",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "THB"
+            }
+          ],
+          "time": "24:00"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-time",
+            "field": "time"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-field: a memo that is not text",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "THB"
+            }
+          ],
+          "memo": 3
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "memo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-legs: a transaction with one leg",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-legs",
+            "field": "legs"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-leg: a leg with no currency",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-leg",
+            "leg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-currency: a currency with no minor-unit count",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "XYZ"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "unknown-currency",
+            "leg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-amount: a THB amount with one digit after the point",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.5",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "THB"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-amount",
+            "leg": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-amount: a JPY amount with decimals",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-1200.50",
+              "currency": "JPY"
+            },
+            {
+              "account": "food",
+              "amount": "1200",
+              "currency": "JPY"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-amount",
+            "leg": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "zero-leg: a leg of zero amount",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "savings",
+              "amount": "0.00",
+              "currency": "THB"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "zero-leg",
+            "leg": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "unbalanced: the legs differ by one satang",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "food",
+              "amount": "119.99",
+              "currency": "THB"
+            }
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "unbalanced",
+            "field": "legs"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-account: a leg on an account that was deleted",
+      "op": "ledger-transaction",
+      "inputs": {
+        "values": {
+          "date": "2026-12-07",
+          "legs": [
+            {
+              "account": "kbank",
+              "amount": "-120.00",
+              "currency": "THB"
+            },
+            {
+              "account": "deleted-account",
+              "amount": "120.00",
+              "currency": "THB"
+            }
+          ]
+        },
+        "accounts": {
+          "kbank": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "savings": {
+            "type": "asset",
+            "kind": "bank"
+          },
+          "card": {
+            "type": "liability",
+            "kind": "card"
+          },
+          "cash": {
+            "type": "asset",
+            "kind": "cash"
+          },
+          "food": {
+            "type": "expense",
+            "kind": "food"
+          },
+          "salary": {
+            "type": "income",
+            "kind": "salary"
+          },
+          "bonus": {
+            "type": "income",
+            "kind": "bonus"
+          },
+          "tax": {
+            "type": "expense",
+            "kind": "tax-withheld"
+          },
+          "sso": {
+            "type": "expense",
+            "kind": "social-security"
+          },
+          "pvd": {
+            "type": "expense",
+            "kind": "provident-fund"
+          }
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "unknown-account",
+            "leg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "bad-field: an account with no name",
+      "op": "ledger-account",
+      "inputs": {
+        "values": {
+          "type": "asset",
+          "currency": "THB"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-currency: an account in a currency with no minor-unit count",
+      "op": "ledger-account",
+      "inputs": {
+        "values": {
+          "name": "Wallet",
+          "type": "asset",
+          "currency": "XYZ"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "unknown-currency",
+            "field": "currency"
+          }
+        ]
+      }
+    }
+  ]
+}

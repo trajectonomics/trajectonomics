@@ -12,6 +12,9 @@
  * - `invalid-plaintext`: a decrypted record does not have the expected shape.
  * - `blind-id-mismatch`: a decrypted record's type and id do not reproduce its blind id.
  * - `commitment-mismatch`: a key does not match its epoch's key commitment.
+ * - `invalid-clock`: a hybrid logical clock is not 32 lowercase hex characters in the clock format.
+ * - `clock-conflict`: two field values carry the same clock but differ, which no edit can produce.
+ * - `unknown-currency`: a currency code has no minor-unit count in `MINOR_DIGITS`.
  */
 export type SyncErrorCode =
 	| "invalid-input"
@@ -27,6 +30,9 @@ export type SyncErrorCode =
 	| "invalid-plaintext"
 	| "blind-id-mismatch"
 	| "commitment-mismatch"
+	| "invalid-clock"
+	| "clock-conflict"
+	| "unknown-currency"
 
 export class SyncError extends Error {
 	readonly code: SyncErrorCode
