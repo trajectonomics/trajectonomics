@@ -3,9 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { OPENJOT_DOWNLOAD_URL } from "../../lib/site/openjot"
 import HeroStage from "../HeroStage.astro"
-import Arrow from "../icons/Arrow.astro"
 import Mascot from "../Mascot.astro"
 import OpenJotWindow from "./OpenJotWindow.astro"
 
@@ -41,16 +39,8 @@ const { dictionary, language } = Astro.props
 				{dictionary.heroLede}
 			</p>
 			<div class="openjot-actions mt-6 justify-center sm:mt-8">
-				<a
-					class="closing-primary bg-primary text-primary-foreground"
-					data-bevel
-					href={OPENJOT_DOWNLOAD_URL}
-					referrerpolicy="no-referrer-when-downgrade"
-				>
-					{dictionary.downloadCta}
-				</a>
-				<a class="window-exit" data-bevel href="#testers">
-					{dictionary.testerHeroLink}<Arrow class="window-exit-arrow" />
+				<a class="closing-primary bg-primary text-primary-foreground" data-bevel href="#testers">
+					{dictionary.testerHeroLink}
 				</a>
 			</div>
 		</div>

@@ -12,9 +12,9 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	heroHeadingPrefix: "โอนปุ๊บ",
 	heroHeadingAccent: "OpenJot จดให้ปั๊บ",
 	heroLede: "แอป Android ที่อ่านสลิปในมือถือ แล้วจดรายจ่ายให้เอง ฟรี ไม่ต้องสมัคร ไม่มีโฆษณา",
-	downloadCta: "ดาวน์โหลดแอป",
 	inAppTitle: "เปิดจากในแอป Instagram, LINE หรือ Facebook อยู่ใช่ไหม",
-	inAppText: "แตะ ⋮ หรือ ⋯ มุมขวาบน แล้วเลือก “เปิดในเบราว์เซอร์” ก่อนดาวน์โหลด จะดาวน์โหลดได้ชัวร์กว่า",
+	inAppText:
+		"แตะ ⋮ หรือ ⋯ มุมขวาบน แล้วเลือก “เปิดในเบราว์เซอร์” ก่อนเข้าร่วมการทดสอบ ล็อกอิน Google ใช้ได้เฉพาะในเบราว์เซอร์",
 	demoStart: "ลองใช้แอป",
 	demoHint: "แอปจริง ใช้ข้อมูลตัวอย่าง ลองเพิ่มรายการหรือสแกนสลิปได้เลย",
 	demoOpen: "เปิดเต็มจอ",
