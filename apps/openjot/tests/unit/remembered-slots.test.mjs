@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  enabledSlot,
   LAST_RECORD_WALLET_KEY,
+  lastPaybackSlot,
   lastRecordSlot,
+  PAYBACK_WALLETS_KEY,
   parseSlot,
   rememberLastRecordSlot,
+  rememberPaybackSlot,
   usableSlot,
 } from "../../src/lib/rememberedSlots.ts";
 
@@ -96,4 +100,50 @@ test("usableSlot refuses a wallet that is off or unknown", () => {
   const accounts = [account("scb", false)];
   assert.equal(usableSlot({ accountId: "scb", pocketId: null }, accounts, []), null);
   assert.equal(usableSlot({ accountId: "kbank", pocketId: null }, accounts, []), null);
+});
+
+test("the payback wallet is remembered per person, and the last save wins", () => {
+  const storage = memoryStorage();
+  rememberPaybackSlot("p-ann", { accountId: "kbank", pocketId: "p1" }, storage);
+  rememberPaybackSlot("p-ben", { accountId: "scb", pocketId: null }, storage);
+  rememberPaybackSlot("p-ann", { accountId: "cash", pocketId: null }, storage);
+  assert.equal(
+    storage.values.get(PAYBACK_WALLETS_KEY),
+    '{"p-ann":{"accountId":"cash","pocketId":null},"p-ben":{"accountId":"scb","pocketId":null}}',
+  );
+  assert.deepEqual(lastPaybackSlot("p-ann", storage), { accountId: "cash", pocketId: null });
+  assert.deepEqual(lastPaybackSlot("p-ben", storage), { accountId: "scb", pocketId: null });
+  assert.equal(lastPaybackSlot("p-cy", storage), null);
+});
+
+test("a payback map that is not an object, or holds bad entries, remembers only the good ones", () => {
+  assert.equal(lastPaybackSlot("p-ann", memoryStorage({ [PAYBACK_WALLETS_KEY]: "[1,2]" })), null);
+  assert.equal(lastPaybackSlot("p-ann", memoryStorage({ [PAYBACK_WALLETS_KEY]: "null" })), null);
+  const storage = memoryStorage({
+    [PAYBACK_WALLETS_KEY]: '{"p-ann":{"accountId":7},"p-ben":{"accountId":"scb","pocketId":null}}',
+  });
+  assert.equal(lastPaybackSlot("p-ann", storage), null);
+  assert.deepEqual(lastPaybackSlot("p-ben", storage), { accountId: "scb", pocketId: null });
+  rememberPaybackSlot("p-cy", { accountId: "kbank", pocketId: null }, storage);
+  assert.equal(lastPaybackSlot("p-ann", storage), null);
+});
+
+test("a person id that is an object property name is not a remembered payback", () => {
+  assert.equal(lastPaybackSlot("constructor", memoryStorage()), null);
+  assert.equal(lastPaybackSlot("toString", null), null);
+});
+
+test("a payback wallet that is off is not used, and Outside always is", () => {
+  const accounts = [account("kbank", true), account("scb", false)];
+  assert.deepEqual(enabledSlot({ accountId: "kbank", pocketId: "p1" }, accounts), {
+    accountId: "kbank",
+    pocketId: "p1",
+  });
+  assert.equal(enabledSlot({ accountId: "scb", pocketId: null }, accounts), null);
+  assert.equal(enabledSlot({ accountId: "gone", pocketId: null }, accounts), null);
+  assert.deepEqual(enabledSlot({ accountId: null, pocketId: null }, accounts), {
+    accountId: null,
+    pocketId: null,
+  });
+  assert.equal(enabledSlot(null, accounts), null);
 });

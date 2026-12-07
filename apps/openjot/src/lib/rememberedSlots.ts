@@ -7,6 +7,7 @@ import type { Account, WalletSlot } from "./types";
 
 // A new identifier, so it uses `openjot` rather than the `moojot` localStorage keys.
 export const LAST_RECORD_WALLET_KEY = "openjot_last_record_wallet";
+export const PAYBACK_WALLETS_KEY = "openjot_payback_wallets";
 
 /** A pocket as the remembered slots need it. An archived pocket is not picked again. */
 export interface SlotPocket {
@@ -84,4 +85,39 @@ export function usableSlot(
         pocket.id === slot.pocketId && pocket.accountId === slot.accountId && !pocket.archived,
     );
   return { accountId: slot.accountId, pocketId: live ? slot.pocketId : null };
+}
+
+/** The slots remembered under each key, by id (a person's id for the payback map). */
+function readSlotMap(key: string, storage?: Storage | null): Record<string, WalletSlot> {
+  const raw = readJson(key, storage);
+  const map: Record<string, WalletSlot> = {};
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return map;
+  for (const [id, value] of Object.entries(raw)) {
+    const slot = parseSlot(value);
+    if (slot !== null) map[id] = slot;
+  }
+  return map;
+}
+
+/** The wallet this person was last paid back into, or `null` when none is remembered. */
+export function lastPaybackSlot(personId: string, storage?: Storage | null): WalletSlot | null {
+  const map = readSlotMap(PAYBACK_WALLETS_KEY, storage);
+  return Object.hasOwn(map, personId) ? map[personId] : null;
+}
+
+export function rememberPaybackSlot(
+  personId: string,
+  slot: WalletSlot,
+  storage?: Storage | null,
+): void {
+  const map = readSlotMap(PAYBACK_WALLETS_KEY, storage);
+  map[personId] = slot;
+  writeJson(PAYBACK_WALLETS_KEY, map, storage);
+}
+
+/** A remembered slot whose wallet is still enabled (Outside always is), else `null`. Pockets are checked later, once wallets load. */
+export function enabledSlot(slot: WalletSlot | null, accounts: readonly Account[]): WalletSlot | null {
+  if (slot === null) return null;
+  if (slot.accountId === null) return slot;
+  return accounts.some((account) => account.id === slot.accountId && account.enabled) ? slot : null;
 }

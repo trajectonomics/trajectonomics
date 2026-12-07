@@ -9,6 +9,7 @@
   import { messageFor } from "$lib/debtErrors";
   import { formatBaht, todayYmd } from "$lib/format";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
+  import { enabledSlot, lastPaybackSlot, rememberPaybackSlot, usableSlot } from "$lib/rememberedSlots";
   import { t } from "$lib/i18n";
   import type { Account, DebtDirection, DebtItem, WalletsPayload } from "$lib/types";
 
@@ -51,8 +52,16 @@
 
   let wallets = $state<WalletsPayload | null>(null);
   let expr = $state<string>(bahtText(owedSatang));
-  let accountId = $state<string | null>(newest?.record.accountId ?? null);
-  let pocketId = $state<string | null>(newest?.record.pocketId ?? null);
+  // The wallet this person was last paid back into, while it is still enabled; else the newest debt's.
+  const startSlot = untrack(
+    () =>
+      enabledSlot(lastPaybackSlot(person.id), accounts) ?? {
+        accountId: newest?.record.accountId ?? null,
+        pocketId: newest?.record.pocketId ?? null,
+      },
+  );
+  let accountId = $state<string | null>(startSlot.accountId);
+  let pocketId = $state<string | null>(startSlot.pocketId);
   let localDate = $state<string>(todayYmd());
   let saving = $state<boolean>(false);
   let error = $state<string | null>(null);
@@ -62,7 +71,18 @@
     api
       .getWallets()
       .then((payload) => {
-        if (!cancelled) wallets = payload;
+        if (cancelled) return;
+        wallets = payload;
+        // A remembered pocket that is gone or archived falls back to the wallet's main slot.
+        const pockets = payload.wallets.flatMap((wallet) =>
+          wallet.pockets.map((pocket) => ({
+            id: pocket.id,
+            accountId: wallet.account.id,
+            archived: pocket.archived,
+          })),
+        );
+        const usable = usableSlot({ accountId, pocketId }, accounts, pockets);
+        if (usable !== null) pocketId = usable.pocketId;
       })
       .catch(() => {
         // The picker still lists the accounts it was given.
@@ -76,6 +96,14 @@
   function bahtText(satang: number): string {
     const baht = satang / 100;
     return Number.isInteger(baht) ? String(baht) : baht.toFixed(2);
+  }
+
+  function setAll() {
+    expr = bahtText(owedSatang);
+  }
+
+  function setHalf() {
+    expr = bahtText(Math.floor(owedSatang / 2));
   }
 
   function parseBaht(value: string): number {
@@ -129,6 +157,7 @@
         localDate,
         ...(payingBack ? { direction } : {}),
       });
+      rememberPaybackSlot(person.id, { accountId, pocketId });
       track("debt_paid_back", { via: "debts", partial: amountSatang < owedSatang });
       onPaid({ amountSatang, walletLabel });
     } catch (caught) {
@@ -173,6 +202,25 @@
             : `${t(lang, "owedToYou")} ${formatBaht(owedSatang, true)}`}
         </div>
       </div>
+    </div>
+
+    <div class="flex gap-1.5">
+      <button
+        type="button"
+        data-payback-all
+        onclick={setAll}
+        class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+      >
+        {t(lang, "all")}
+      </button>
+      <button
+        type="button"
+        data-payback-half
+        onclick={setHalf}
+        class="min-h-11 rounded-full bg-[var(--bg-elevated)] px-3 text-[11px] font-bold text-[var(--text-primary)] active:opacity-75"
+      >
+        {t(lang, "half")}
+      </button>
     </div>
 
     <label class="block rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-sub)] px-4 py-3">
