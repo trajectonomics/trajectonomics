@@ -6,7 +6,7 @@ Read-only, from `apps/openjot` on `main` at b1c0b44e8 (2026-12-06). Nothing was 
 
 **Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). A new spending or income record starts on the wallet last saved for one (`src/lib/defaultWallet.ts:17-25`, `src/routes/+page.svelte:676-681`), and on Cash until one is saved (`defaultWallet.ts:9-17`; Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
 
-Imported slips and statement lines are saved with no confirm step (`src/routes/+page.svelte:2021-2032`, `2319-2338`, `2988-3011`).
+Imported slips and statement lines are saved with no confirm step (`src/routes/+page.svelte:2021-2032`, `2346-2365`, `3021-3044`).
 
 ---
 
@@ -14,7 +14,7 @@ Imported slips and statement lines are saved with no confirm step (`src/routes/+
 
 The bank app saves an e-slip. That save, and every tap inside the bank app, is **unverified**. OpenJot then has five routes.
 
-A scan reads bank-album folders whose names match the registry keywords (`src-tauri/src/banks.rs:83` for K PLUS, `src-tauri/gen/android/.../MooJotScanner.kt:38-39`, `126`). `Camera/` and `Screenshots/` are skipped even when shared albums are on (`MooJotScanner.kt:118-123`). A shared album still requires a BOT or TrueMoney slip QR before OCR (`MooJotScanner.kt:163`, `208`). An automatic scan runs on open and on return only when photo permission is already granted and the last successful scan was at least 10 minutes ago (`src/lib/autoScan.ts:8-9`, `38-41`; `src/routes/+page.svelte:1912-1925`, `2399-2401`).
+A scan reads bank-album folders whose names match the registry keywords (`src-tauri/src/banks.rs:83` for K PLUS, `src-tauri/gen/android/.../MooJotScanner.kt:38-39`, `126`). `Camera/` and `Screenshots/` are skipped even when shared albums are on (`MooJotScanner.kt:118-123`). A shared album still requires a BOT or TrueMoney slip QR before OCR (`MooJotScanner.kt:163`, `208`). An automatic scan runs on open and on return only when photo permission is already granted and the last successful scan was at least 10 minutes ago (`src/lib/autoScan.ts:8-9`, `38-41`; `src/routes/+page.svelte:1912-1925`, `2429-2431`).
 
 ### Auto gallery scan
 
@@ -29,8 +29,8 @@ The 1 tap is the launcher. If they opened OpenJot less than 10 minutes ago, this
 ### Manual scan
 
 1. ⇄ Open OpenJot (1 tap).
-2. Pull down on Home until the ring passes 68px (`src/routes/+page.svelte:776`, `1202-1209`) — 1 gesture. Or tap the chevron (1) then Scan E-Slips (1) (`src/routes/+page.svelte:3998-4006`).
-3. If this month is not in the scanned list, a sheet asks where to start and they tap a month (1) (`src/routes/+page.svelte:2100-2104`, `4318-4335`). After the first successful scan of the month, that sheet stays closed.
+2. Pull down on Home until the ring passes 68px (`src/routes/+page.svelte:776`, `1203-1210`) — 1 gesture. Or tap the chevron (1) then Scan E-Slips (1) (`src/routes/+page.svelte:3998-4006`).
+3. If this month is not in the scanned list, a sheet asks where to start and they tap a month (1) (`src/routes/+page.svelte:2100-2104`, `4353-4370`). After the first successful scan of the month, that sheet stays closed.
 
 Pull, month already scanned: `Taps: 1 · Fields: 0 · Gestures: 1 · App switches: 1`
 
