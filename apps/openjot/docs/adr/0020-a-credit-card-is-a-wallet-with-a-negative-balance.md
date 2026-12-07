@@ -410,7 +410,8 @@ Before writing that transfer (amount `A`, slip date `d`, card `C`, slip wallet `
    on to the next rules and is written as its own transfer;
 2. else, when **transfer check adjustments into `C` from `W`** (a card check that found the card
    owing less, or a check of `W` that found it lower, each explained as a transfer between `W`
-   and `C`) have windows `(adjusts_since, local_date]` that hold `d` and `slip:` room left, they
+   and `C`) have windows `(adjusts_since, local_date]` that hold `d` and `slip:` room left (a claim
+   whose `slips` row is gone holds no room), they
    are the payment the checks could only guess at. `A` is spread over them oldest first
    (section 5), each part a `slip:<slips.id>` claim (section 6). Only the rest, if any, is written,
    as the slip's transfer of that amount. The slip's `slips` row points at that transfer, or at
