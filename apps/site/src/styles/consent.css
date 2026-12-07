@@ -1,9 +1,10 @@
 /*
  * The cookie banner (ADR 0024, placed by ADR 0028): a small card fixed to the bottom-left corner of the screen, so it
- * never pushes the hero down; from 40 rem up it stays clear of the copy toast at the bottom right. Its background is opaque, so the
- * question is judged against the card alone and never against what scrolls under it. On a phone it spans the width
- * inside the 16 px gutter and never scrolls sideways. The Worker writes `data-consent` once the visitor has answered,
- * so the card is never painted. Colours are Theme roles, so both themes keep their contrast.
+ * never pushes the hero down. The OpenJot page puts it bottom-right from 40 rem up, because the hero's tester form sits
+ * bottom-left of the first screen (ADR 0028 amendment). Its background is opaque, so the question is judged against the
+ * card alone and never against what scrolls under it. On a phone it spans the width inside the 16 px gutter and never
+ * scrolls sideways. The Worker writes `data-consent` once the visitor has answered, so the card is never painted.
+ * Colours are Theme roles, so both themes keep their contrast.
  */
 
 .consent {
@@ -11,7 +12,7 @@
 	right: 16px;
 	bottom: 16px;
 	left: 16px;
-	/* Under the fixed header (z-index 50) and the copy toast (40), over every section. */
+	/* Under the fixed header (z-index 50), over every section. */
 	z-index: 30;
 	display: flex;
 	flex-direction: column;
@@ -28,6 +29,11 @@
 	.consent {
 		right: auto;
 		width: 22rem;
+	}
+
+	.consent-right {
+		right: 16px;
+		left: auto;
 	}
 }
 
