@@ -52,8 +52,8 @@ The "with the ideas" numbers are estimates from the step lists in [journeys.md](
 
 Ranked by taps lost per month for a typical person, not per action.
 
-1. **Every new record starts on Cash with no category.** `defaultWallet.ts:7-11` and `RecordSheet.svelte:91` reset both on every new record. A person who pays by PromptPay or card spends 2 taps on the wallet and 2 on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
-2. **The monthly wealth update is 37 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:75-88`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
+1. **Every new record starts on Cash with no category.** `defaultWallet.ts:7-14` and `RecordSheet.svelte:91` reset both on every new record. A person who pays by PromptPay or card spends 2 taps on the wallet and 2 on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
+2. **The monthly wealth update is 37 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:85-98`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **The reminder notification lands on Home, not on a new record.** The widget and launcher part of this item is fixed (#1339): the widget's Add and Scan buttons and the launcher's Add and Scan shortcuts open the record sheet or the scan in one tap (`MooWidget.kt:87-88`, `LauncherShortcuts.kt:32-33`). The reminder notification still opens Home only (`DailyReminder.kt:135-147`). ([home.md](home.md) H50 to H59)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
@@ -71,7 +71,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 
 | # | Idea | Saves | Helps | Where |
 |---|---|---|---|---|
-| I1 | Start a new record on the last wallet used (or the payee's last wallet), not Cash | ~2 taps per non-cash record | J1, J2, J7 | `defaultWallet.ts`, `+page.svelte:4514` |
+| I1 | Start a new record on the last wallet used (or the payee's last wallet), not Cash | ~2 taps per non-cash record | J1, J2, J7 | `defaultWallet.ts`, `+page.svelte:4518` |
 | I5 | Focus the search field when search opens | 1 tap per search | — | `SearchOverlay.svelte:47-54` |
 | I6 | Add "Split equally" next to Half on the owed-back row | 3 fields and 3 taps on a 4-way split | J5 | `RecordSheet.svelte:1278-1292` |
 | I7 | Payback sheet: add All and Half; start on the wallet this person last paid back into | 2 to 3 taps per payback | J5 | `PaybackSheet.svelte:46-55` |

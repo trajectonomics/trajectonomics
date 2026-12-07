@@ -280,6 +280,7 @@ function pageFixture(config) {
     totalAssetsSatang:
       5095000 + kbankExtraSatang + 321050 + (bitkubWallet ? bitkubWallet.balanceSatang : 0),
     investedSatang: bitkubWallet ? investedSatang : 0,
+    owedSatang: 0,
     unsetCount: 1,
     wallets: [
       {

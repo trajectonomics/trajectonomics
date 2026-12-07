@@ -116,6 +116,7 @@
     if (code.includes("amount_invalid")) return t(lang, "amountInvalid");
     if (code.includes("holding_name_invalid")) return t(lang, "holdingNameInvalid");
     if (code.includes("holding_taken")) return t(lang, "holdingTaken");
+    if (code.includes("card_no_holdings")) return t(lang, "cardNoHoldings");
     return t(lang, "error");
   }
 

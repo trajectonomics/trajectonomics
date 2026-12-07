@@ -63,6 +63,8 @@ export interface DemoAnchor {
   balanceSatang: number;
   localDate: string;
   setAt: string;
+  /** True for an anchor the engine wrote to keep a balance it already showed (ADR 0020 section 5). */
+  kept: boolean;
 }
 
 /** One asset in one investment Wallet; its value is worked out from the checks. */
@@ -268,7 +270,7 @@ function defaultAccounts(): Account[] {
     { id: "kbank", nameEn: "Kasikornbank", nameTh: "กสิกรไทย", kind: "bank", bankCode: "004", color: "#138f2d", usesSharedAlbum: true, enabled: true },
     { id: "scb", nameEn: "Siam Commercial Bank", nameTh: "ไทยพาณิชย์", kind: "bank", bankCode: "014", color: "#4e2e7f", usesSharedAlbum: true, enabled: true },
     { id: "truemoney", nameEn: "TrueMoney Wallet", nameTh: "ทรูมันนี่", kind: "wallet", bankCode: null, color: "#f36f21", usesSharedAlbum: false, enabled: true },
-    { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: true },
+    { id: "card", nameEn: "Credit card", nameTh: "บัตรเครดิต", kind: "card", bankCode: null, color: "#64748b", usesSharedAlbum: false, enabled: false },
   ];
   // Every investment app is seeded too, as the backend does (ADR 0014). Bitkub and Finnomena
   // hold something in the Demo, so the Wallet tab opens with two investments; the rest stay
@@ -423,6 +425,7 @@ function seedWallets(now: Date): { pockets: DemoPocket[]; balanceAnchors: DemoAn
     balanceSatang,
     localDate: local,
     setAt,
+    kept: false,
   });
   return {
     pockets,

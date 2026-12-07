@@ -92,6 +92,9 @@
   function messageFor(error: unknown): string {
     const code = String(error);
     if (code.includes("wallet_has_scheduled")) return t(lang, "removeWalletScheduled");
+    if (code.includes("card_no_pockets")) return t(lang, "cardNoPockets");
+    if (code.includes("card_no_holdings")) return t(lang, "cardNoHoldings");
+    if (code.includes("card_has_balance")) return t(lang, "cardHasBalance");
     return t(lang, "error");
   }
 

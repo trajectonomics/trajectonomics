@@ -8,7 +8,14 @@
   import { api } from "$lib/api";
   import { track } from "$lib/analytics";
   import { applyReconcileKey } from "$lib/amountInput";
-  import { padKeyTouches, reconcilePadValue } from "$lib/reconcilePad";
+  import {
+    actualFromField,
+    canSaveAmount,
+    defaultOption,
+    fieldComputed,
+    padKeyTouches,
+    reconcilePadValue,
+  } from "$lib/reconcilePad";
   import { evalCalcExpression, formatBaht, todayYmd } from "$lib/format";
   import { pocketLook } from "$lib/pocketLook";
   import { isAccountNumberName, pocketLabel, pocketOrdinals } from "$lib/pocketName";
@@ -67,20 +74,23 @@
   );
   const computed = $derived(pocket !== null ? pocket.balanceSatang : (wallet?.main.balanceSatang ?? null));
   const startComputed = untrack(() => computed);
+  // A card's field is the amount owed, so it is the balance with its sign flipped (ADR 0020 section 5).
+  const isCard = $derived(account?.kind === "card");
+  const liveField = $derived(fieldComputed(computed, isCard));
 
   // A slot that has never been checked opens on 0 ฿: the display already reads 0, so the
   // check key must save it, and a first digit replaces the leading zero (`tapKey`) so typing
   // 5 gives 5, not 05. A checked slot opens on its old value with that value selected, so the
   // first digit replaces it (`applyReconcileKey`).
-  const startValueText = startComputed === null ? "0" : String(startComputed / 100);
+  const startValueText = untrack(() => (liveField === null ? "0" : String(liveField / 100)));
   let expr = $state<string>(startValueText);
   let replacing = $state<boolean>(startComputed !== null);
   // Until the person types, the pad follows the live balance and stays selected (#1338), so a
   // balance that moves while the sheet is open is what an untouched check confirms (ADR 0021).
   let touched = $state<boolean>(false);
-  const liveValueText = $derived(computed === null ? "0" : String(computed / 100));
+  const liveValueText = $derived(liveField === null ? "0" : String(liveField / 100));
   $effect(() => {
-    const next = reconcilePadValue(untrack(() => expr), touched, computed);
+    const next = reconcilePadValue(untrack(() => expr), touched, liveField);
     if (next === untrack(() => expr)) return;
     expr = next;
     replacing = true;
@@ -91,7 +101,8 @@
   let categoryPicked = $state<boolean>(false);
   // The grid of categories stays folded: the amount is the one thing to fill in first.
   let categoryOpen = $state<boolean>(false);
-  let countsAsIncome = $state<boolean>(true);
+  // A card's income is a refund, which does not count as income (ADR 0020, the lead's choice 2).
+  let countsAsIncome = $state<boolean>(untrack(() => account?.kind !== "card"));
   let counterpartAccountId = $state<string | null>(null);
   let counterpartPocketId = $state<string | null>(null);
   let counterpartPicked = $state<boolean>(false);
@@ -123,8 +134,12 @@
     });
 
   const evaluatedBaht = $derived(evalCalcExpression(expr) ?? 0);
-  const satangValue = $derived(Math.max(0, Math.round(evaluatedBaht * 100)));
-  const diff = $derived(computed === null ? null : satangValue - computed);
+  // What the field shows, signed: a card's amount owed may be below 0 (a credit), and a
+  // wallet's field is refused below 0 by canSave, so no clamp here.
+  const fieldSatang = $derived(Math.round(evaluatedBaht * 100));
+  // What the check sends: a card sends −owed, a wallet keeps today's clamp at 0.
+  const actualSatang = $derived(actualFromField(fieldSatang, isCard));
+  const diff = $derived(computed === null ? null : actualSatang - computed);
   const isFirstBalance = $derived(computed === null);
 
   // Money coming in can be someone paying a debt back; money going out can be the person
@@ -138,7 +153,7 @@
   let paybacksOpen = $state(false);
 
   $effect(() => {
-    if (debtsRequested || computed === null || diff === null || diff === 0) return;
+    if (debtsRequested || isCard || computed === null || diff === null || diff === 0) return;
     debtsRequested = true;
     void api
       .listDebts("open")
@@ -161,8 +176,9 @@
   const sortedDebts = $derived(
     openDebts === null ? [] : sortReconcileDebts(cardDebts, differenceSize)
   );
+  // A card takes no paybacks: the engine refuses them there (ADR 0020 section 5).
   const paybacks = $derived(
-    diff !== null && diff !== 0 && openDebts !== null
+    diff !== null && diff !== 0 && openDebts !== null && !isCard
       ? allocateReconcilePaybacks(cardDebts, tickedDebtIds, differenceSize)
       : []
   );
@@ -172,21 +188,15 @@
   const explainSatang = $derived(
     diff === null ? null : diff > 0 ? remainingSatang : -remainingSatang
   );
-  const showPaybacks = $derived(diff !== null && diff > 0 && sortedDebts.length > 0);
-  const showRepayments = $derived(diff !== null && diff < 0 && sortedDebts.length > 0);
+  const showPaybacks = $derived(!isCard && diff !== null && diff > 0 && sortedDebts.length > 0);
+  const showRepayments = $derived(!isCard && diff !== null && diff < 0 && sortedDebts.length > 0);
   const visibleDebts = $derived(
     showAllPaybacks ? sortedDebts : sortedDebts.slice(0, 6)
   );
 
   // The sign of what is left picks the kind; a tap can still pick the other one.
-  const defaultOption = $derived<"spending" | "income" | null>(
-    explainSatang === null || explainSatang === 0
-      ? null
-      : explainSatang < 0
-        ? "spending"
-        : "income"
-  );
-  const effectiveOption = $derived(option ?? defaultOption);
+  const defaultKind = $derived(defaultOption(explainSatang, isCard));
+  const effectiveOption = $derived(option ?? defaultKind);
 
   const allowedOption = $derived.by(() => {
     if (explainSatang === null || explainSatang === 0) return null;
@@ -221,7 +231,7 @@
 
   const canSave = $derived(
     !saving &&
-      satangValue >= 0 &&
+      canSaveAmount(fieldSatang, isCard) &&
       amountIsReal &&
       (explainSatang === null ||
         explainSatang === 0 ||
@@ -431,7 +441,7 @@
       const next = await api.reconcileBalance({
         accountId,
         pocketId,
-        actualSatang: satangValue,
+        actualSatang,
         localDate: todayYmd(),
         resolution: resolution(),
         ...(computed !== null ? { expectedSatang: computed } : {}),
@@ -491,7 +501,7 @@
             ? 'bg-[var(--brand-border)] px-1'
             : ''}"
         >
-          {formatBaht(satangValue)}
+          {formatBaht(fieldSatang)}
         </span>
         {#if showNumpad}
           <span
@@ -842,9 +852,10 @@
   {#if showNumpad}
     <Numpad
       {lang}
-      {satangValue}
+      satangValue={fieldSatang}
       {saving}
       allowZero
+      allowNegative={isCard}
       submitDisabled={!canSave}
       onKey={(key) => {
         if (padKeyTouches(key)) touched = true;

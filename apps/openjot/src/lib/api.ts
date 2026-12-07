@@ -112,6 +112,8 @@ export interface ImportStatementReport {
   issuer: string | null;
   imported: number;
   duplicates: number;
+  /** Lines a record already in OpenJot absorbed: the card or bank already has them (ADR 0020 section 6). */
+  matched: number;
   skipped: number;
   needsPassword: boolean;
   wrongPassword: boolean;

@@ -7,6 +7,9 @@ import type { Account } from "./types";
 export function defaultRecordAccountId(accounts: Account[]): string {
   const cash = accounts.find((account) => account.id === "cash");
   if (cash !== undefined && cash.enabled) return "cash";
-  const first = accounts.find((account) => account.enabled && account.kind !== "invest");
+  // A card is a debt, not a place money starts from, so a new record never defaults to one.
+  const first = accounts.find(
+    (account) => account.enabled && account.kind !== "invest" && account.kind !== "card",
+  );
   return first?.id ?? "cash";
 }
