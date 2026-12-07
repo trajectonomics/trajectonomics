@@ -72,12 +72,20 @@ function pickCount(rng: Rng): number {
 
 type Step = { readonly root: unknown; readonly label: string }
 
-function randomStep(root: unknown, sites: readonly Site[], rng: Rng): Step | undefined {
+/** One random operator on one site. A mutant takes at most one `deep-nest`: stacked nests overflow the stack. */
+function randomStep(
+	root: unknown,
+	sites: readonly Site[],
+	rng: Rng,
+	nested: boolean,
+): Step | undefined {
 	for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
 		const site = rng.pick(sites)
 		const node = locate(root, site.segs)
 		if (node === undefined) continue
-		const weights = weightsFor(site, node.value, node.present)
+		const weights = weightsFor(site, node.value, node.present).filter(
+			([name]) => !nested || name !== "deep-nest",
+		)
 		if (weights.length === 0) continue
 		const name = rng.weighted(weights)
 		const change = opNamed(name)({
@@ -97,11 +105,13 @@ export function mutate(input: unknown, sites: readonly Site[], rng: Rng): Mutant
 	let root = structuredClone(input)
 	const ops: string[] = []
 	const count = pickCount(rng)
+	let nested = false
 	for (let k = 0; k < count; k++) {
-		const step = randomStep(root, sites, rng)
+		const step = randomStep(root, sites, rng, nested)
 		if (step === undefined) continue
 		root = step.root
 		ops.push(step.label)
+		nested = nested || step.label.startsWith("deep-nest@")
 	}
 	return { input: root, ops }
 }

@@ -95,5 +95,5 @@ export async function keyNegatives(
 		],
 		["JCS refuses a non-integer", "jcs", { value: 0.5 }],
 	])
-	return [...cases, ...(await guardCases(bundleInputs, bundleSigned))]
+	return [...cases, ...(await guardCases(bundleInputs, bundleSigned, wrapSuite1))]
 }

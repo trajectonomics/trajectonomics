@@ -17,6 +17,16 @@ const selected = (target: Target): boolean =>
 const skipped = (target: Target): boolean =>
 	!selected(target) || (target.argon2 === true && !config.argon2)
 
+// A SYNC_FUZZ_ONLY that names no runnable target (an Argon2 target without SYNC_FUZZ_ARGON2=1 counts
+// as none) fails, so a typo cannot pass with nothing run.
+if (config.only !== undefined && !TARGETS.some((target) => !skipped(target))) {
+	test("SYNC_FUZZ_ONLY selects a target that runs", () => {
+		throw new Error(
+			`SYNC_FUZZ_ONLY="${config.only?.target ?? ""}" selects no runnable target (an Argon2 target needs SYNC_FUZZ_ARGON2=1)`,
+		)
+	})
+}
+
 for (const target of TARGETS) {
 	if (skipped(target)) {
 		test.skip(`fuzz ${target.name}`, () => undefined)

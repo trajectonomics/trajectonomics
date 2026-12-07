@@ -1,5 +1,5 @@
 import { refusedWhen, type Target } from "./target"
-import { entryBound, entryLeaves } from "./targets-shared"
+import { entryLeaves, entryOptional } from "./targets-shared"
 
 const deletionWire: Target = {
 	name: "deletion-wire",
@@ -31,8 +31,9 @@ const deletionCheck: Target = {
 			"notice.signature": "hex64",
 			...entryLeaves("entries[*]"),
 		},
-		bound: ["notice.space_id", "notice.log_head", "notice.signature", ...entryBound("entries[*]")],
-		free: ["entries"],
+		bound: ["notice.space_id", "notice.log_head", "notice.signature", "entries"],
+		optional: entryOptional("entries[*]"),
+		truncatable: ["entries"],
 		trusted: ["spaceId", "remembered"],
 	},
 	candidates: (v) =>

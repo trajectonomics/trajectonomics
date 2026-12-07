@@ -1,19 +1,25 @@
 import { errorOr, refusedWhen, type Target } from "./target"
-import { entryBound, entryLeaves } from "./targets-shared"
+import { entryLeaves, entryOptional } from "./targets-shared"
 
 const ENTRIES = "entries[*]"
 
-/** The membership-log shape shared by the replay and the two checks built on it (ADR 0002, ADR 0004). */
+/**
+ * The membership-log shape shared by the replay and the two checks built on it (ADR 0002, ADR 0004).
+ * Every change to a signed entry is bound, so an appended, a duplicated or a retyped entry is
+ * refused; only dropping the end of the log is free (a shorter log is still a valid log).
+ */
 const logSpec = {
 	json: ["entries"],
 	leaves: entryLeaves(ENTRIES),
-	bound: entryBound(ENTRIES),
+	bound: ["entries"],
+	optional: entryOptional(ENTRIES),
+	truncatable: ["entries"],
 }
 
 const replay: Target = {
 	name: "log-replay",
 	op: "log-replay",
-	spec: { ...logSpec, free: ["entries"] },
+	spec: logSpec,
 	candidates: (v) =>
 		v.cases("log.json", "log-replay").map((c) => ({ name: c.name, input: c.inputs })),
 	refused: refusedWhen("ok", false),

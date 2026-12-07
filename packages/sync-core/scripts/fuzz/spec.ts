@@ -46,4 +46,8 @@ export type Spec = {
 	readonly bound?: readonly string[]
 	/** A mutant whose changed paths all lie under these is `free`: only typed and slow oracles apply. */
 	readonly free?: readonly string[]
+	/** Leaves that may be absent: a fixed-length leaf that became absent under one of these is not a broken length. */
+	readonly optional?: readonly string[]
+	/** Arrays whose trailing elements may be removed: a removed `X[k]` of one is a truncation, which a signed log allows. */
+	readonly truncatable?: readonly string[]
 }

@@ -3,16 +3,23 @@ import { isObj, type OpFn } from "./ops-types"
 const GROWN_LENGTH = 2049
 /** Grown arrays stay within this many JSON nodes, so a deep element cannot make one mutant a ten-million-node input. */
 const GROWTH_NODE_BUDGET = 200_000
+/** Grown arrays also stay within this many string characters, so a big string cannot make one mutant slow. */
+const GROWTH_CHAR_BUDGET = 8_000_000
 
-/** The JSON nodes in a value, counted up to `limit`, with an explicit stack so depth cannot overflow. */
-function nodesOf(value: unknown, limit: number): number {
-	let count = 0
+type Size = { readonly nodes: number; readonly chars: number }
+
+/** The JSON nodes and string characters in a value, counted up to `limit` nodes, with an explicit stack so depth cannot overflow. */
+function sizeOf(value: unknown, limit: number): Size {
+	let nodes = 0
+	let chars = 0
 	const pending: unknown[] = [value]
-	while (pending.length > 0 && count < limit) {
-		count++
-		for (const child of childrenOf(pending.pop())) pending.push(child)
+	while (pending.length > 0 && nodes < limit) {
+		const item = pending.pop()
+		nodes++
+		if (typeof item === "string") chars += item.length
+		for (const child of childrenOf(item)) pending.push(child)
 	}
-	return count
+	return { nodes, chars }
 }
 
 function childrenOf(item: unknown): unknown[] {
@@ -20,9 +27,18 @@ function childrenOf(item: unknown): unknown[] {
 	return isObj(item) ? Object.values(item) : []
 }
 
+/** The characters of the grown array: each element's string length, repeated as the grow operator repeats it. */
+function charsAfterGrowth(chars: readonly number[]): number {
+	let total = 0
+	for (let k = 0; k < GROWN_LENGTH; k++) total += chars[k % chars.length] ?? 0
+	return total
+}
+
 function growthFits(value: unknown[]): boolean {
-	const nodes = value.reduce<number>((sum, item) => sum + nodesOf(item, GROWTH_NODE_BUDGET), 0)
-	return nodes * (GROWN_LENGTH / value.length) <= GROWTH_NODE_BUDGET
+	const sizes = value.map((item) => sizeOf(item, GROWTH_NODE_BUDGET))
+	const nodes = sizes.reduce((sum, size) => sum + size.nodes, 0)
+	if (nodes * (GROWN_LENGTH / value.length) > GROWTH_NODE_BUDGET) return false
+	return charsAfterGrowth(sizes.map((size) => size.chars)) <= GROWTH_CHAR_BUDGET
 }
 
 /** Array operators, under a json root or on a structural array: each keeps the elements' own shape. */

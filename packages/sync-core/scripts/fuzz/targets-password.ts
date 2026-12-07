@@ -27,7 +27,7 @@ const passwordOpen: Target = {
 		json: ["wrap"],
 		params: ["m", "t", "p"],
 		leaves: { ...WRAP_LEAVES, m: "int", t: "int", p: "int" },
-		bound: ["wrap.sealed", "wrap.salt"],
+		bound: ["wrap.sealed", "wrap.salt", "m", "t", "p"],
 	},
 	candidates: (v) =>
 		v.cases("password.json", "password-open").map((c) => ({ name: c.name, input: c.inputs })),

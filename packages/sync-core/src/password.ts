@@ -30,11 +30,24 @@ export function encodeArgon2Params(params: Argon2Params): string {
 	return `${params.m}:${params.t}:${params.p}`
 }
 
+/** Throws `argon2-params` unless the stored parameters are an object whose m, t and p are numbers. */
+function checkArgon2Shape(params: Argon2Params): void {
+	if (typeof params !== "object" || params === null) {
+		throw new SyncError("argon2-params", "Argon2id parameters are not an object")
+	}
+	for (const value of [params.m, params.t, params.p]) {
+		if (typeof value !== "number") {
+			throw new SyncError("argon2-params", "Argon2id m, t and p must be numbers")
+		}
+	}
+}
+
 /**
  * Throws `argon2-params` unless each value is a positive safe integer within the ceilings: at most
  * 1 GiB of memory, 10 passes and 16 lanes. Lanes are an integer from 1 to 16.
  */
 export function checkArgon2Params(params: Argon2Params): void {
+	checkArgon2Shape(params)
 	for (const [name, value] of [
 		["m", params.m],
 		["t", params.t],
@@ -48,9 +61,6 @@ export function checkArgon2Params(params: Argon2Params): void {
 		throw new SyncError("argon2-params", "Argon2id memory is above 1 GiB")
 	if (params.t > MAX_PASSES) throw new SyncError("argon2-params", "Argon2id passes are above 10")
 	if (params.p > MAX_LANES) throw new SyncError("argon2-params", "Argon2id lanes are above 16")
-	if (params.m < 8 * params.p) {
-		throw new SyncError("argon2-params", "Argon2id memory is below 8 KiB per lane")
-	}
 }
 
 /**
@@ -87,6 +97,9 @@ export async function deriveArgon2Key(input: {
 	readonly salt: Uint8Array
 	readonly params: Argon2Params
 }): Promise<Uint8Array> {
+	if (input.params.m < 8 * input.params.p) {
+		throw new SyncError("argon2-params", "Argon2id memory is below 8 KiB per lane")
+	}
 	if (!isWellFormed(input.password)) {
 		throw new SyncError(
 			"invalid-input",

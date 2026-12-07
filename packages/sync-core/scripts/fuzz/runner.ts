@@ -1,18 +1,9 @@
-import { canon } from "./canon"
-import { classify } from "./classify"
 import type { Config } from "./config"
-import { changedPaths } from "./diff"
-import { judge } from "./judge"
-import { mutate } from "./mutate"
-import { mutantSeedText, rngFor } from "./prng"
-import { printMutant, reportFailure } from "./report"
-import { runOne } from "./run"
+import { fuzzSeed, MAX_FAILURES } from "./seed-run"
 import { type Seed, seedsOf } from "./seeds"
-import { sitesOf } from "./sites"
-import type { Inputs, Target } from "./target"
+import type { Target } from "./target"
 import type { Vectors } from "./vectors"
 
-const MAX_FAILURES = 20
 const BASE_BUDGET = 1000
 /** A seed larger than this (its expanded input as JSON text) is heavy: one call takes ~250 ms. */
 const HEAVY_INPUT_CHARS = 256 * 1024
@@ -45,13 +36,16 @@ export async function runTarget(
 	const started = performance.now()
 	const only = config.only?.target === target.name ? config.only : undefined
 	const seeds = await seedsOf(target, vectors, only?.caseName)
-	if (seeds.length === 0) throw new Error(`${target.name}: no seed is accepted`)
+	if (seeds.length === 0) {
+		const named = only?.caseName === undefined ? "" : ` named "${only.caseName}"`
+		throw new Error(`${target.name}: no accepted case${named} to fuzz`)
+	}
 	const counts = { mutants: 0, failures: 0 }
-	for (const seed of seeds) {
-		if (counts.failures >= MAX_FAILURES) break
-		const chars = JSON.stringify(seed.input).length
-		const budget = budgetOf(target, seeds.length, config, chars)
-		await fuzzSeed(target, seed, budget, config, only?.index, counts)
+	const fuzzed = await fuzzSeeds(target, seeds, config, only?.index, counts)
+	if (only?.index !== undefined && fuzzed === 0) {
+		throw new Error(
+			`${target.name}: mutant ${only.index} is past every budget, so it selects nothing`,
+		)
 	}
 	return {
 		name: target.name,
@@ -62,32 +56,21 @@ export async function runTarget(
 	}
 }
 
-async function fuzzSeed(
+/** Fuzzes each seed within its budget and returns how many it fuzzed; a named mutant past a budget is skipped. */
+async function fuzzSeeds(
 	target: Target,
-	seed: Seed,
-	budget: number,
+	seeds: readonly Seed[],
 	config: Config,
 	onlyIndex: number | undefined,
 	counts: { mutants: number; failures: number },
-): Promise<void> {
-	const sites = sitesOf(seed.input, target.spec)
-	if (sites.length === 0) throw new Error(`${target.name}/${seed.name} has no mutable site`)
-	const original = canon(seed.answer)
-	const first = onlyIndex ?? 0
-	const end = onlyIndex === undefined ? budget : onlyIndex + 1
-	for (let index = first; index < end; index++) {
-		if (counts.failures >= MAX_FAILURES) return
-		const rng = rngFor(mutantSeedText(config.seed, target.name, seed.name, index))
-		const mutant = mutate(seed.input, sites, rng)
-		const verdict = classify(changedPaths(seed.input, mutant.input, target.spec), target.spec)
-		const run = await runOne(target, mutant.input as Inputs)
-		counts.mutants++
-		const failure = judge(target, verdict, original, run, mutant.input as Inputs, config.callMs)
-		const site = { target, seed, index, config, mutant, verdict }
-		if (onlyIndex !== undefined) printMutant({ ...site, run })
-		if (failure !== undefined) {
-			counts.failures++
-			reportFailure({ ...site, failure })
-		}
+): Promise<number> {
+	let fuzzed = 0
+	for (const seed of seeds) {
+		if (counts.failures >= MAX_FAILURES) break
+		const budget = budgetOf(target, seeds.length, config, JSON.stringify(seed.input).length)
+		if (onlyIndex !== undefined && onlyIndex >= budget) continue
+		fuzzed++
+		await fuzzSeed(target, seed, budget, config, onlyIndex, counts)
 	}
+	return fuzzed
 }

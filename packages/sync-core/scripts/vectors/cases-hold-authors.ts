@@ -17,6 +17,18 @@ export async function holdAuthorsCases() {
 			"Held authors are sorted by name, and a name that is not text has no UTF-8 form to sort by: invalid-input.",
 		],
 		[
+			"a non-text author is refused even when it is the only held author",
+			"should-hold",
+			pull(1_000, [{ ...run("zoe", "delete", 501), author: 7 }]),
+			"zoe's author is text; the 7 is not, and a held author with no text form is invalid-input.",
+		],
+		[
+			"a non-text author is refused even when no author is held",
+			"should-hold",
+			pull(1_000, [{ ...run("ben", "delete", 3), author: 7 }]),
+			"ben's 3 deletes are 0.3% of 1,000, so nothing is held, yet the author 7 still has no text form: invalid-input.",
+		],
+		[
 			"with no records held, one delete is more than 20% of zero, so it is held",
 			"should-hold",
 			pull(0, [run("x", "delete", 1)]),

@@ -4,11 +4,13 @@ name: Sync fuzz (nightly)
 # verifier accepts, from seeded inputs, and checks each mutant against the oracles of ADR 0008, layer 5.
 # `check` runs the default budget on every pull request; this run runs a budget that is about a
 # million mutants, with the Argon2id targets on, under a new seed each night, so a rare path is found
-# by a night's run rather than by luck. A failure opens one issue with the seed and the first failing
-# mutants (each carries the command that reproduces it) and uploads the full JSON-line report.
+# by a night's run rather than by luck. A failure opens one issue, or comments on the open "Sync fuzz
+# failed" issue, with the seed and the first failing mutants (each carries the command that reproduces
+# it), and uploads the full JSON-line report.
 #
-# It changes nothing: it opens an issue for the owner and triage, and it never edits a branch or a
-# vector. A failure is a finding to fix in a pull request, not a red build with no cause.
+# It changes nothing: it opens an issue for the owner and triage (or comments on the open one), and it
+# never edits a branch or a vector. A failure is a finding to fix in a pull request, not a red build
+# with no cause.
 #
 # GitHub turns a schedule off after 60 days without repository activity, and a disabled workflow
 # cannot be dispatched; turn it back on with `gh workflow enable sync-fuzz.yml`.
@@ -52,6 +54,8 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run the sync fuzz at the nightly budget
+        # A hang fails this step, so the failure steps below still run; the job's own limit is 120.
+        timeout-minutes: 100
         working-directory: packages/sync-core
         env:
           SYNC_FUZZ_SEED: ${{ inputs.seed || format('nightly-{0}-{1}', github.run_id, github.run_attempt) }}
@@ -74,7 +78,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Open an issue for the failure
+      - name: Open an issue for the failure, or comment on the open one
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,4 +100,11 @@ jobs:
             echo
             echo "The full report is the \`sync-fuzz-report\` artifact of the run."
           } > "$body"
-          gh issue create --title "Sync fuzz failed (seed $SEED)" --label needs-triage --body-file "$body"
+          # One open issue collects the failures: a night that fails again adds a comment to it.
+          open=$(gh issue list --state open --search 'in:title "Sync fuzz failed"' --json number,title \
+            --jq '[.[] | select(.title | startswith("Sync fuzz failed"))][0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$body"
+          else
+            gh issue create --title "Sync fuzz failed (seed $SEED)" --label needs-triage --body-file "$body"
+          fi

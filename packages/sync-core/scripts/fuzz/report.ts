@@ -34,8 +34,24 @@ export function printable(value: unknown, spec: Spec, segs: readonly Seg[] = [])
 	return bytes === undefined ? value : toHex(bytes)
 }
 
-export function reproduceOf(target: string, caseName: string, index: number, seed: string): string {
-	return `SYNC_FUZZ_SEED=${seed} SYNC_FUZZ_ONLY='${target}/${caseName}/${index}' bun run fuzz`
+/** Quotes a value for a POSIX shell: single quotes, with an embedded `'` written as `'\\''`. */
+export function shellQuote(text: string): string {
+	return `'${text.replace(/'/g, "'\\''")}'`
+}
+
+export type Reproduce = {
+	readonly target: string
+	readonly caseName: string
+	readonly index: number
+	readonly seed: string
+	readonly argon2: boolean
+}
+
+/** The shell command that reruns one mutant; an Argon2 target needs `SYNC_FUZZ_ARGON2=1` to be selected. */
+export function reproduceOf(site: Reproduce): string {
+	const argon2 = site.argon2 ? "SYNC_FUZZ_ARGON2=1 " : ""
+	const only = `${site.target}/${site.caseName}/${site.index}`
+	return `${argon2}SYNC_FUZZ_SEED=${shellQuote(site.seed)} SYNC_FUZZ_ONLY=${shellQuote(only)} bun run fuzz`
 }
 
 export type FailureSite = {
@@ -63,9 +79,14 @@ export function reportFailure(site: FailureSite): void {
 	}
 	const line = JSON.stringify(record)
 	console.log(line)
-	console.log(
-		`reproduce: ${reproduceOf(site.target.name, site.seed.name, site.index, site.config.seed)}`,
-	)
+	const reproduce = reproduceOf({
+		target: site.target.name,
+		caseName: site.seed.name,
+		index: site.index,
+		seed: site.config.seed,
+		argon2: site.target.argon2 === true,
+	})
+	console.log(`reproduce: ${reproduce}`)
 	if (site.config.report !== undefined) appendFileSync(site.config.report, `${line}\n`)
 }
 

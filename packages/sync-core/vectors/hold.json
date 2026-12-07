@@ -260,6 +260,44 @@
       "note": "Held authors are sorted by name, and a name that is not text has no UTF-8 form to sort by: invalid-input."
     },
     {
+      "name": "a non-text author is refused even when it is the only held author",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 1000,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": 7,
+            "kind": "delete",
+            "count": 501
+          }
+        ]
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "zoe's author is text; the 7 is not, and a held author with no text form is invalid-input."
+    },
+    {
+      "name": "a non-text author is refused even when no author is held",
+      "op": "should-hold",
+      "inputs": {
+        "heldRecordCount": 1000,
+        "firstPull": false,
+        "runs": [
+          {
+            "author": 7,
+            "kind": "delete",
+            "count": 3
+          }
+        ]
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "ben's 3 deletes are 0.3% of 1,000, so nothing is held, yet the author 7 still has no text form: invalid-input."
+    },
+    {
       "name": "with no records held, one delete is more than 20% of zero, so it is held",
       "op": "should-hold",
       "inputs": {

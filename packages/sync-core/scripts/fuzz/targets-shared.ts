@@ -13,21 +13,13 @@ export function entryLeaves(prefix: string): Record<string, string> {
 	}
 }
 
-/** The fields of a log entry the signature and the chain cover: a change to any of them must be refused. */
-export function entryBound(prefix: string): string[] {
-	return [
-		`${prefix}.space_id`,
-		`${prefix}.n`,
-		`${prefix}.prev_hash`,
-		`${prefix}.author`,
-		`${prefix}.kind`,
-		`${prefix}.body`,
-		`${prefix}.epoch`,
-		`${prefix}.key_commit`,
-		`${prefix}.envelopes_hash`,
-		`${prefix}.signature`,
-	]
+/** The leaves of a log entry that an older entry may omit (ADR 0004, decision 2). */
+export function entryOptional(prefix: string): string[] {
+	return [`${prefix}.key_commit`, `${prefix}.envelopes_hash`]
 }
+
+/** The optional leaves of a wire change: its cause is omitted when there is none. */
+export const CHANGE_OPTIONAL = ["changes[*].cause"]
 
 /** The leaves of one wire change in a push (ADR 0002, decision 5). */
 export const CHANGE_LEAVES: Record<string, string> = {
