@@ -1,0 +1,37 @@
+{
+  "note": "The ARK wrapped under a recovery key, and under an emergency kit key. Random streams list the nonce only.",
+  "cases": [
+    {
+      "name": "recovery wrap of the ARK",
+      "op": "recovery-wrap",
+      "inputs": {
+        "ark": "52c4acad3f93ba41508dc9778e3cbca1c992162e0572a7c0f59a83b137c73337",
+        "recoveryKey": "8de2bc8d02e9e3f7ca4a3c81e4018b3ec1442275a802cbd71af13c3374823e74",
+        "random": "d275375865c086fd16e191b496e8e0b940fd640cf6bb1b06"
+      },
+      "outputs": {
+        "wrap": {
+          "kind": "recovery",
+          "sealed": "01d275375865c086fd16e191b496e8e0b940fd640cf6bb1b062decb8f423354e7e4d978d37df259f8b5cb21d34b848307dbd21cce02d1d11fc1afecdcd71e2be91b0ddd433621dc1e3"
+        }
+      }
+    },
+    {
+      "name": "emergency kit wrap of the ARK",
+      "op": "emergency-wrap",
+      "inputs": {
+        "ark": "52c4acad3f93ba41508dc9778e3cbca1c992162e0572a7c0f59a83b137c73337",
+        "kitKey": "4c21eff1cc22048aa7154ec1651466795865ca2e265c569587241ce8ef0bd775",
+        "kitId": "kit-2026-001",
+        "random": "1d1fabfe7866202ff1e2639a65f445197b3fb3f49294d94f"
+      },
+      "outputs": {
+        "wrap": {
+          "kind": "emergency",
+          "kitId": "kit-2026-001",
+          "sealed": "011d1fabfe7866202ff1e2639a65f445197b3fb3f49294d94f155225d0f05a1733555f57735fefc81d08e5430833a7eb5f362da2f0b28cd000b493c6b38872c75fcbd68fac7eb10cc1"
+        }
+      }
+    }
+  ]
+}

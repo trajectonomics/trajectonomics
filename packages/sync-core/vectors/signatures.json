@@ -1,0 +1,70 @@
+{
+  "note": "Strict Ed25519 (ADR 0003, decision 3) against noble's ZIP-215 mode. The small-order case is the one Chalkias, Garillot, Kondi and Nikolaenko describe in 'Taming the many EdDSAs' (2020), with A = R = the identity point and S = 0, and it appears in the ed25519 speccheck cases (C2SP). The mixed-order case is built by ed25519-mixed.ts: R has a torsion part, and the cofactored equation accepts it. Both were run through noble in this repository and give the results shown.",
+  "cases": [
+    {
+      "name": "RFC 8032 test 1 is accepted by both modes",
+      "op": "signature",
+      "inputs": {
+        "publicKey": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "message": "",
+        "signature": "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+      },
+      "outputs": {
+        "strict": true,
+        "zip215": true
+      }
+    },
+    {
+      "name": "ZIP-215 accepts a small-order A and R with S = 0; strict verification rejects it",
+      "op": "signature",
+      "inputs": {
+        "publicKey": "0100000000000000000000000000000000000000000000000000000000000000",
+        "message": "00",
+        "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "outputs": {
+        "strict": false,
+        "zip215": true
+      }
+    },
+    {
+      "name": "a non-canonical S (S + L) is rejected by strict verification",
+      "op": "signature",
+      "inputs": {
+        "publicKey": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        "message": "",
+        "signature": "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901554c8c7872aa064e049dbb3013fbf29380d25bf5f0595bbe24655141438e7a101b"
+      },
+      "outputs": {
+        "strict": false,
+        "zip215": false
+      }
+    },
+    {
+      "name": "a non-canonical public key encoding is rejected",
+      "op": "signature",
+      "inputs": {
+        "publicKey": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "message": "",
+        "signature": "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+      },
+      "outputs": {
+        "strict": false,
+        "zip215": false
+      }
+    },
+    {
+      "name": "a mixed-order R is accepted by the cofactored check and refused by the cofactorless one",
+      "op": "signature",
+      "inputs": {
+        "publicKey": "858353489581d17b7d319674cb0bb7232c881a6d94047349d5becf3c5b77987b",
+        "message": "6d69786564206f726465722052",
+        "signature": "2bdb41cf90cc9178595f147d20a5982828628ac0255f1e159d961156f7a6ac9aec4f102687b4ca8edbc43561c36c6bb6fa7280e4fefa1a3266507098ae64f40e"
+      },
+      "outputs": {
+        "strict": false,
+        "zip215": true
+      }
+    }
+  ]
+}

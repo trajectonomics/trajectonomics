@@ -16,6 +16,7 @@
 		"packages/brand",
 		"packages/language",
 		"packages/site-header",
+		"packages/sync-core",
 		"apps/cli",
 		"apps/site",
 		"apps/docs",

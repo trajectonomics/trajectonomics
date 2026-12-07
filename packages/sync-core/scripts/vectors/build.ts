@@ -1,0 +1,32 @@
+import { basicCases } from "./cases-basic"
+import { mainCases } from "./cases-main"
+import { negativeFile } from "./cases-negative"
+import { recoveryCases } from "./cases-recovery"
+import { signatureFiles } from "./cases-signatures"
+import type { VectorFile } from "./helpers"
+
+export type { VectorCase, VectorFile } from "./helpers"
+export { runCase } from "./ops"
+
+async function buildFiles(): Promise<Record<string, VectorFile>> {
+	const basic = await basicCases()
+	const recovery = await recoveryCases()
+	const main = await mainCases()
+	return {
+		...basic.files,
+		...recovery.files,
+		...main.files,
+		...(await signatureFiles()),
+		"negative.json": await negativeFile(basic, recovery, main),
+	}
+}
+
+/** The committed vector files, as the text the generator writes. */
+export async function buildVectorFiles(): Promise<Record<string, string>> {
+	const files = await buildFiles()
+	const out: Record<string, string> = {}
+	for (const [name, file] of Object.entries(files)) {
+		out[name] = `${JSON.stringify(file, null, 2)}\n`
+	}
+	return out
+}
