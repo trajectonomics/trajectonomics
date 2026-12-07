@@ -92,7 +92,7 @@ unit of encryption and of sharing is decided now, before any code exists.
      `cause`, the number of the log entry that required it. The relay and devices accept the
      exemption only if the record's previous change was authored by the member the entry
      concerns and was signed at a log head older than the entry, and the new change is signed at
-     a head no older than the entry, so one exemption can't be replayed later. Two cases:
+     a head no older than the entry and no newer than the log, so one exemption can't be replayed later. Two cases:
      - **After a `remove`, a `set-role` that takes away writing, or the `rotate` after one or
        more `leave`s:** the pusher wrote that entry and is still an owner or admin at the head.
        An entry that starts an epoch, the `rotate` or a `remove` that came first, also concerns
