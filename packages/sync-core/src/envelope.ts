@@ -1,4 +1,4 @@
-import { concat, equalBytes, expectLength, type Random, u32be, utf8 } from "./bytes"
+import { concat, equalBytes, expectLength, lengthPrefixed, type Random, u32be, utf8 } from "./bytes"
 import { SyncError } from "./errors"
 import { hpkeOpen, hpkeSeal } from "./hpke"
 import { LABELS } from "./labels"
@@ -7,14 +7,19 @@ import { sha256 } from "./suite"
 
 const KEY_BYTES = 32
 
-/** The HPKE `info` of an envelope: envelope label ‖ space id ‖ epoch (u32 big-endian) ‖ recipient id. */
+/** The HPKE `info` of an envelope: envelope label ‖ space id ‖ epoch (u32 big-endian) ‖ u16-prefixed recipient id. */
 export function envelopeInfo(input: {
 	readonly spaceId: Uint8Array
 	readonly epoch: number
 	readonly recipientId: string
 }): Uint8Array {
 	expectLength("space id", input.spaceId, SPACE_ID_BYTES)
-	return concat(utf8(LABELS.envelope), input.spaceId, u32be(input.epoch), utf8(input.recipientId))
+	return concat(
+		utf8(LABELS.envelope),
+		input.spaceId,
+		u32be(input.epoch),
+		lengthPrefixed(input.recipientId),
+	)
 }
 
 /**

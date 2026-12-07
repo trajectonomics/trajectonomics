@@ -1,4 +1,4 @@
-import { concat, equalBytes, expectLength, type Random, u32be, utf8 } from "./bytes"
+import { concat, equalBytes, expectLength, isWellFormed, type Random, u32be, utf8 } from "./bytes"
 import { SyncError } from "./errors"
 import { canonicalize, type JsonObject } from "./jcs"
 import { LABELS } from "./labels"
@@ -28,6 +28,9 @@ export function blindId(indexKey: Uint8Array, type: string, id: string): Uint8Ar
 	expectLength("index key", indexKey, KEY_BYTES)
 	if (type.includes("\u0000")) {
 		throw new SyncError("invalid-input", "a record type can't contain a NUL byte")
+	}
+	if (!isWellFormed(type) || !isWellFormed(id)) {
+		throw new SyncError("invalid-input", "a record type and id must be well-formed Unicode")
 	}
 	return hmac(indexKey, concat(utf8(type), Uint8Array.of(0), utf8(id))).slice(0, BLIND_ID_BYTES)
 }

@@ -61,6 +61,12 @@ describe("record key and blind ids", () => {
 		expect(codeOf(() => blindId(new Uint8Array(31), "a", "c"))).toBe("invalid-input")
 	})
 
+	test("refuses a type or id with a lone surrogate, which would encode as U+FFFD and collide", () => {
+		expect(codeOf(() => blindId(indexKey, "a\ud800", "c"))).toBe("invalid-input")
+		expect(codeOf(() => blindId(indexKey, "a", "\udc00"))).toBe("invalid-input")
+		expect(toHex(blindId(indexKey, "a", "\u{1f600}"))).toHaveLength(32)
+	})
+
 	test("the AAD is suite ‖ space id ‖ epoch ‖ blind id", () => {
 		const blind = blindId(indexKey, "account", "a1")
 		expect(toHex(recordAad(spaceId, 258, blind))).toBe(`01${toHex(spaceId)}00000102${toHex(blind)}`)

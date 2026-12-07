@@ -1,8 +1,8 @@
-import { toHex } from "../../src/index"
+import { type JsonObject, toHex } from "../../src/index"
 import type { BasicResult } from "./cases-basic"
 import type { MainResult } from "./cases-main"
 import type { RecoveryResult } from "./cases-recovery"
-import { FIX, SMALL } from "./fixtures"
+import { FIX, RFC8032_PUBLIC, SMALL } from "./fixtures"
 import { fixed, type VectorCase } from "./helpers"
 import { casesOf } from "./ops"
 
@@ -16,6 +16,12 @@ export async function keyNegatives(
 	const { recoveryText, recoveryWrap } = recovery
 	const { bundleSigned } = main
 	const recoveryTypo = (recoveryText.charAt(0) === "2" ? "3" : "2") + recoveryText.slice(1)
+	const bundleInputs = {
+		signed: bundleSigned,
+		trustedSigningKey: (bundleSigned["publicKeys"] as JsonObject)["ed25519"] as string,
+		accountId: FIX.accountId,
+		lastSeenVersion: 1,
+	}
 
 	return casesOf([
 		[
@@ -57,11 +63,25 @@ export async function keyNegatives(
 			},
 		],
 		[
-			"bundle with a rolled-back version",
+			"bundle older than the last version the device saw is refused",
 			"bundle-verify",
-			{ signed: { ...bundleSigned, version: 0 } },
+			{ ...bundleInputs, lastSeenVersion: 2 },
 		],
-		["bundle with a changed wrap", "bundle-verify", { signed: { ...bundleSigned, wraps: [] } }],
+		[
+			"bundle under another key than the device's trusted key is refused",
+			"bundle-verify",
+			{ ...bundleInputs, trustedSigningKey: RFC8032_PUBLIC },
+		],
+		[
+			"bundle for another account is refused",
+			"bundle-verify",
+			{ ...bundleInputs, accountId: "another-account" },
+		],
+		[
+			"bundle with a changed wrap is refused",
+			"bundle-verify",
+			{ ...bundleInputs, signed: { ...bundleSigned, wraps: [] } },
+		],
 		["JCS refuses a non-integer", "jcs", { value: 0.5 }],
 	])
 }

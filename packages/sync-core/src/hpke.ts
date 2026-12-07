@@ -1,5 +1,6 @@
 import { Chacha20Poly1305 } from "@hpke/chacha20poly1305"
 import { CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from "@hpke/core"
+import { x25519 } from "@noble/curves/ed25519.js"
 import { concat, drawBytes, expectLength, type Random } from "./bytes"
 import { SyncError } from "./errors"
 import { checkFraming, SUITE_1, TAG_BYTES, X25519_BYTES } from "./suite"
@@ -11,13 +12,17 @@ const suite = new CipherSuite({
 	aead: new Chacha20Poly1305(),
 })
 
+/** A fixed multiple of 8: X25519 clamps the scalar, so the product is zero only for a low-order point. */
+const PROBE_SCALAR = new Uint8Array(32).fill(9)
+
 /**
  * HPKE base mode (RFC 9180) to a recipient's X25519 public key, with `info` bound in. The output
  * is `suite ‖ enc ‖ ciphertext-and-tag`.
  *
  * The ephemeral key pair is derived from 32 bytes drawn from `random`, and passed to
- * `@hpke/core` as `ekm`. Its own comment marks `ekm` for testing, but the value here is fresh
- * per call, and this keeps the core free of any entropy source (ADR 0003, decision 10).
+ * `@hpke/common` as `ekm`, which feeds `DeriveKeyPair` (RFC 9180 §7.1.3). Its own comment marks
+ * `ekm` for testing, but the value here is fresh per call, and this keeps the core free of any
+ * entropy source (ADR 0003, decisions 3 and 10).
  */
 export async function hpkeSeal(input: {
 	readonly recipientPublicKey: Uint8Array
@@ -26,14 +31,15 @@ export async function hpkeSeal(input: {
 	readonly random: Random
 }): Promise<Uint8Array> {
 	expectLength("recipient public key", input.recipientPublicKey, X25519_BYTES)
+	if (isLowOrder(input.recipientPublicKey)) {
+		throw new SyncError("invalid-input", "recipient public key is a low-order point")
+	}
 	const ephemeralSeed = drawBytes(input.random, 32)
 	const recipientPublicKey = await kem.deserializePublicKey(input.recipientPublicKey)
-	// A low-order point makes the shared secret all zero, and HPKE refuses to encapsulate to it.
-	const sealed = await suite
-		.seal({ recipientPublicKey, info: input.info, ekm: ephemeralSeed }, input.plaintext)
-		.catch(() => {
-			throw new SyncError("invalid-input", "recipient public key is a low-order point")
-		})
+	const sealed = await suite.seal(
+		{ recipientPublicKey, info: input.info, ekm: ephemeralSeed },
+		input.plaintext,
+	)
 	return concat(Uint8Array.of(SUITE_1), new Uint8Array(sealed.enc), new Uint8Array(sealed.ct))
 }
 
@@ -53,5 +59,15 @@ export async function hpkeOpen(input: {
 		return new Uint8Array(plaintext)
 	} catch {
 		throw new SyncError("authentication-failed", "HPKE value did not open")
+	}
+}
+
+/** True only when the X25519 shared secret with a probe scalar is all zero, which needs a low-order point. */
+function isLowOrder(publicKey: Uint8Array): boolean {
+	try {
+		x25519.getSharedSecret(PROBE_SCALAR, publicKey)
+		return false
+	} catch {
+		return true
 	}
 }

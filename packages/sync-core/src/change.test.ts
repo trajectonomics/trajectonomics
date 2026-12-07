@@ -43,10 +43,10 @@ describe("change signatures", () => {
 	const { ciphertext } = encrypted()
 	const base = { spaceId, author: "acct", epoch, logHead, blindId: blind, ciphertext }
 
-	test("the signed bytes are change label ‖ space ‖ author ‖ epoch ‖ log head ‖ blind id ‖ SHA-256(ciphertext)", () => {
+	test("the signed bytes are change label ‖ space ‖ u16 author ‖ epoch ‖ log head ‖ blind id ‖ SHA-256(ciphertext)", () => {
 		const message = changeMessage(base)
 		expect(message.length).toBe(
-			utf8("trajectonomics sync v1 change").length + 16 + 4 + 4 + 32 + 16 + 32,
+			utf8("trajectonomics sync v1 change").length + 16 + (2 + 4) + 4 + 32 + 16 + 32,
 		)
 	})
 

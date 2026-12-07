@@ -1,8 +1,8 @@
-import { concat, fromHex, toHex, utf8 } from "./bytes"
+import { concat, expectLength, fromHex, toHex, utf8 } from "./bytes"
 import { sign, verify } from "./ed25519"
 import { canonicalize } from "./jcs"
 import { LABELS } from "./labels"
-import { sha256 } from "./suite"
+import { ED25519_PUBLIC_BYTES, SUITE_1, sha256, X25519_BYTES } from "./suite"
 import type { Wrap } from "./wraps"
 
 /**
@@ -25,36 +25,59 @@ export type SignedKeyBundle = KeyBundle & {
 	readonly signature: string
 }
 
+/** What a device already knows when it reads a bundle from the relay. */
+export type BundleExpectation = {
+	readonly trustedSigningKey: Uint8Array
+	readonly accountId: string
+	readonly lastSeenVersion: number
+}
+
 /**
- * Signs a bundle with the identity signing key. The signed bytes are the bundle label followed by
- * the JCS of the bundle without its signature (ADR 0003, decision 5).
+ * Signs a bundle with the identity signing key and returns it with its signature. The signed bytes
+ * are the bundle label and the JCS of the bundle's signed fields, so a signed bundle that is
+ * re-signed with a new version verifies (ADR 0003, decision 5).
  */
 export function signKeyBundle(input: {
 	readonly bundle: KeyBundle
 	readonly ed25519Seed: Uint8Array
 }): SignedKeyBundle {
-	const signature = sign({ seed: input.ed25519Seed, message: bundleMessage(input.bundle) })
-	return { ...input.bundle, signature: toHex(signature) }
+	const body = bodyOf(input.bundle)
+	const signature = sign({ seed: input.ed25519Seed, message: bundleMessage(body) })
+	return { ...body, signature: toHex(signature) }
 }
 
-/** True when the bundle's signature verifies under the Ed25519 key the bundle itself carries. */
-export function verifyKeyBundle(signed: SignedKeyBundle): boolean {
+/**
+ * True only when all of these hold: the signature verifies under `trustedSigningKey`, the device's
+ * own key; the bundle names that key as its Ed25519 public key; the account id and suite match;
+ * and the version is not older than `lastSeenVersion`. The key inside the bundle is never trusted,
+ * so a relay that keeps old wraps, raises the version and signs with its own key gets `false`.
+ */
+export function verifyKeyBundle(signed: SignedKeyBundle, expected: BundleExpectation): boolean {
+	expectLength("trusted signing key", expected.trustedSigningKey, ED25519_PUBLIC_BYTES)
+	if (signed.suite !== SUITE_1 || signed.accountId !== expected.accountId) return false
+	if (signed.version < expected.lastSeenVersion) return false
+	if (signed.publicKeys.ed25519 !== toHex(expected.trustedSigningKey)) return false
+	if (hexOrEmpty(signed.publicKeys.x25519).length !== X25519_BYTES) return false
+	const message = bundleMessageOrUndefined(bodyOf(signed))
+	if (message === undefined) return false
 	return verify({
-		publicKey: fromHex(signed.publicKeys.ed25519),
-		message: bundleMessage(bodyOf(signed)),
-		signature: fromHex(signed.signature),
+		publicKey: expected.trustedSigningKey,
+		message,
+		signature: hexOrEmpty(signed.signature),
 	})
 }
 
 /**
  * The safety code of an account: the first 20 bytes of SHA-256(X25519 public ‖ Ed25519 public),
  * shown as five groups of eight decimal digits. Each group is a 4-byte big-endian integer taken
- * mod 10^8 and zero-padded. The groups are separated by one space.
+ * mod 10^8 and zero-padded. The groups are separated by one space. Both keys are 32 bytes.
  */
 export function safetyCode(publicKeys: {
 	readonly x25519: Uint8Array
 	readonly ed25519: Uint8Array
 }): string {
+	expectLength("X25519 public key", publicKeys.x25519, X25519_BYTES)
+	expectLength("Ed25519 public key", publicKeys.ed25519, ED25519_PUBLIC_BYTES)
 	const digest = sha256(concat(publicKeys.x25519, publicKeys.ed25519)).subarray(0, 20)
 	const view = new DataView(digest.buffer, digest.byteOffset, digest.byteLength)
 	const groups: string[] = []
@@ -64,19 +87,36 @@ export function safetyCode(publicKeys: {
 	return groups.join(" ")
 }
 
-/** The bytes a bundle signature covers. */
+/** The bytes a bundle signature covers: the bundle label, then the JCS of the signed fields. */
 export function bundleMessage(body: KeyBundle): Uint8Array {
-	return concat(utf8(LABELS.bundle), utf8(canonicalize(body)))
+	return concat(utf8(LABELS.bundle), utf8(canonicalize(bodyOf(body))))
 }
 
-/** The bundle without its signature: only the signed fields, so an extra field is never signed over. */
-function bodyOf(signed: SignedKeyBundle): KeyBundle {
+function bundleMessageOrUndefined(body: KeyBundle): Uint8Array | undefined {
+	try {
+		return bundleMessage(body)
+	} catch {
+		return undefined
+	}
+}
+
+/** The bytes of a hex string a relay sent, or none when it is not hex. */
+function hexOrEmpty(hex: string): Uint8Array {
+	try {
+		return fromHex(hex)
+	} catch {
+		return new Uint8Array(0)
+	}
+}
+
+/** Only the signed fields, so an extra field is never signed over and a stale signature is never reused. */
+function bodyOf(bundle: KeyBundle): KeyBundle {
 	return {
-		version: signed.version,
-		suite: signed.suite,
-		accountId: signed.accountId,
-		publicKeys: signed.publicKeys,
-		encryptedIdentity: signed.encryptedIdentity,
-		wraps: signed.wraps,
+		version: bundle.version,
+		suite: bundle.suite,
+		accountId: bundle.accountId,
+		publicKeys: bundle.publicKeys,
+		encryptedIdentity: bundle.encryptedIdentity,
+		wraps: bundle.wraps,
 	}
 }

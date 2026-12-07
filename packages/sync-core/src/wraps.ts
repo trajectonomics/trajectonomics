@@ -1,4 +1,4 @@
-import { concat, expectLength, fromHex, type Random, toHex, utf8 } from "./bytes"
+import { concat, expectLength, fromHex, lengthPrefixed, type Random, toHex, utf8 } from "./bytes"
 import { SyncError } from "./errors"
 import { ARK_BYTES } from "./identity"
 import { LABELS } from "./labels"
@@ -96,7 +96,7 @@ export function openWrapped(sealedHex: string, key: Uint8Array, aad: Uint8Array)
 }
 
 function emergencyAad(kitId: string): Uint8Array {
-	return concat(utf8(LABELS.arkEmergency), utf8(kitId))
+	return concat(utf8(LABELS.arkEmergency), lengthPrefixed(kitId))
 }
 
 function recoveryKek(recoveryKey: Uint8Array): Uint8Array {

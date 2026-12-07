@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test"
-import { canonicalize, SyncError } from "./index"
+import { canonicalize, type JsonValue, SyncError } from "./index"
+
+function thrownMessage(call: () => unknown): string {
+	try {
+		call()
+		return ""
+	} catch (error) {
+		return (error as Error).message
+	}
+}
 
 describe("canonicalize (RFC 8785 subset)", () => {
 	test("writes null, booleans, strings and integers", () => {
@@ -52,6 +61,23 @@ describe("canonicalize (RFC 8785 subset)", () => {
 			SyncError,
 		)
 		expect(() => canonicalize(new Date(0) as unknown as Record<string, number>)).toThrow(SyncError)
+	})
+
+	test("rejects a lone surrogate in a string or an object key, and a sparse array", () => {
+		expect(() => canonicalize("\ud800")).toThrow(/lone surrogate/)
+		expect(() => canonicalize({ "\udc00": 1 })).toThrow(/lone surrogate/)
+		expect(canonicalize("\u{1f600}")).toBe(JSON.stringify("\u{1f600}"))
+		const sparse: JsonValue[] = []
+		sparse[1] = 1
+		expect(() => canonicalize(sparse)).toThrow(/sparse array/)
+	})
+
+	test("error messages never repeat the rejected value, because a value can be an amount", () => {
+		for (const value of [1.2345678, 9007199254740992, "\ud800x"]) {
+			const message = thrownMessage(() => canonicalize(value as JsonValue))
+			expect(message).not.toBe("")
+			expect(message).not.toContain(String(value))
+		}
 	})
 
 	test("rejects a value outside the JSON subset", () => {

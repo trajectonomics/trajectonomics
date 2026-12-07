@@ -55,6 +55,16 @@
       "outputs": {
         "error": "invalid-json-value"
       }
+    },
+    {
+      "name": "a lone surrogate is refused",
+      "op": "jcs",
+      "inputs": {
+        "value": "\ud800"
+      },
+      "outputs": {
+        "error": "invalid-json-value"
+      }
     }
   ]
 }

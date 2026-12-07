@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { codeOfAsync } from "../scripts/test-support"
+import { concat, lengthPrefixed, u32be, utf8 } from "./bytes"
 import {
-	concat,
 	envelopeInfo,
 	fromHex,
 	hpkeSeal,
@@ -10,8 +10,6 @@ import {
 	openEnvelope,
 	sealEnvelope,
 	toHex,
-	u32be,
-	utf8,
 	x25519PublicKey,
 } from "./index"
 
@@ -26,9 +24,11 @@ const recipientPrivate = rnd(4)(32)
 const recipientPublic = x25519PublicKey(recipientPrivate)
 
 describe("envelope info and key commitment", () => {
-	test("info is envelope label ‖ space id ‖ epoch u32BE ‖ recipient id", () => {
+	test("info is envelope label ‖ space id ‖ epoch u32BE ‖ u16-prefixed recipient id", () => {
 		const info = envelopeInfo({ spaceId, epoch: 7, recipientId: "acct" })
-		expect(toHex(info)).toBe(toHex(concat(utf8(LABELS.envelope), spaceId, u32be(7), utf8("acct"))))
+		expect(toHex(info)).toBe(
+			toHex(concat(utf8(LABELS.envelope), spaceId, u32be(7), lengthPrefixed("acct"))),
+		)
 	})
 
 	test("the commitment is SHA-256 over the key commit label, space, epoch and both keys", () => {

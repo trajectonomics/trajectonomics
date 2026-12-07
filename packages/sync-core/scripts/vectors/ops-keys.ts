@@ -5,14 +5,13 @@ import {
 	type JsonValue,
 	LABELS,
 	type LabelName,
-	openPasswordWrap,
 	type PasswordWrap,
 	recordKey,
 	toHex,
 	unwrapArkWithPassword,
 	utf8,
-	wrapArkWithPassword,
 } from "../../src/index"
+import { openPasswordWrap, wrapArkWithPasswordUnchecked } from "../../src/password-wrap"
 import { asJson, bytesOf, type Handler, paramsOf, str, streamOf } from "./helpers"
 
 /** Labels, JCS, blind ids, record keys and the password wrap. */
@@ -37,7 +36,7 @@ export const KEY_OPS: Record<string, Handler> = {
 	}),
 	"password-wrap": async (inputs) => {
 		const stream = streamOf(str(inputs, "random"))
-		const wrap = await wrapArkWithPassword({
+		const wrap = await wrapArkWithPasswordUnchecked({
 			ark: bytesOf(inputs, "ark"),
 			password: str(inputs, "password"),
 			accountId: str(inputs, "accountId"),

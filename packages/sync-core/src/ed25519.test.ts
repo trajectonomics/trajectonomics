@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { ed25519 } from "@noble/curves/ed25519.js"
 import {
 	concat,
 	ed25519PublicKey,
@@ -87,6 +88,19 @@ describe("Ed25519 sign and strict verify", () => {
 		expect(
 			verify({ publicKey: new Uint8Array(32).fill(0xff), message, signature: rfcSignature }),
 		).toBe(false)
+	})
+
+	test("rejects a mixed-order R that the cofactored check accepts, as ed25519-dalek's verify_strict does", () => {
+		// Chalkias, Garillot, Kondi and Nikolaenko, "Taming the many EdDSAs" (2020). R = [r]B + T with
+		// T of order 8, built by scripts/vectors/ed25519-mixed.ts. noble's cofactored equation holds,
+		// and [S]B − [k]A = [r]B, which is not R, so the cofactorless equation fails.
+		const publicKey = fromHex("858353489581d17b7d319674cb0bb7232c881a6d94047349d5becf3c5b77987b")
+		const mixedMessage = fromHex("6d69786564206f726465722052")
+		const signature = fromHex(
+			"2bdb41cf90cc9178595f147d20a5982828628ac0255f1e159d961156f7a6ac9aec4f102687b4ca8edbc43561c36c6bb6fa7280e4fefa1a3266507098ae64f40e",
+		)
+		expect(ed25519.verify(signature, mixedMessage, publicKey, { zip215: false })).toBe(true)
+		expect(verify({ publicKey, message: mixedMessage, signature })).toBe(false)
 	})
 })
 

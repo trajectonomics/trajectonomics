@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test"
+import { codeOf } from "../scripts/test-support"
+import {
+	concat,
+	drawBytes,
+	equalBytes,
+	expectLength,
+	fromHex,
+	isWellFormed,
+	lengthPrefixed,
+	toHex,
+	u32be,
+	utf8,
+} from "./bytes"
 import { SyncError } from "./errors"
-import { concat, drawBytes, equalBytes, expectLength, fromHex, toHex, u32be, utf8 } from "./index"
 
 describe("bytes", () => {
 	test("utf8 encodes text as UTF-8", () => {
@@ -42,5 +54,29 @@ describe("bytes", () => {
 	test("expectLength returns the bytes or throws invalid-input", () => {
 		expect(expectLength("x", Uint8Array.of(1), 1).length).toBe(1)
 		expect(() => expectLength("x", Uint8Array.of(1), 2)).toThrow(/x must be 2 bytes/)
+	})
+
+	test("lengthPrefixed writes a u16 big-endian byte length, then the UTF-8 bytes", () => {
+		expect(toHex(lengthPrefixed("abc"))).toBe("0003616263")
+		expect(toHex(lengthPrefixed("é"))).toBe("0002c3a9")
+		expect(toHex(lengthPrefixed(""))).toBe("0000")
+	})
+
+	test("lengthPrefixed keeps 'abc6' ‖ '5536' apart from 'abc' ‖ '65536'", () => {
+		const a = concat(lengthPrefixed("abc6"), utf8("5536:3:1"))
+		const b = concat(lengthPrefixed("abc"), utf8("65536:3:1"))
+		expect(toHex(a)).not.toBe(toHex(b))
+	})
+
+	test("lengthPrefixed accepts 65535 bytes and refuses 65536, or a lone surrogate", () => {
+		expect(lengthPrefixed("a".repeat(65535)).length).toBe(65537)
+		expect(codeOf(() => lengthPrefixed("a".repeat(65536)))).toBe("invalid-input")
+		expect(codeOf(() => lengthPrefixed("\ud800"))).toBe("invalid-input")
+	})
+
+	test("isWellFormed refuses a lone high or low surrogate, and accepts a surrogate pair", () => {
+		expect(isWellFormed("a\u{1f600}")).toBe(true)
+		expect(isWellFormed("\ud800a")).toBe(false)
+		expect(isWellFormed("a\udc00")).toBe(false)
 	})
 })

@@ -12,6 +12,28 @@ export function utf8(text: string): Uint8Array {
 	return utf8ToBytes(text)
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+
+/** True unless the text has a lone surrogate, which has no UTF-8 encoding and would collapse to U+FFFD. */
+export function isWellFormed(text: string): boolean {
+	return !LONE_SURROGATE.test(text)
+}
+
+/**
+ * A variable-length string inside a concatenation: its UTF-8 byte length as a u16 big-endian,
+ * then the bytes (ADR 0003, decision 3). Labels and fixed-length ids take no prefix.
+ */
+export function lengthPrefixed(text: string): Uint8Array {
+	if (!isWellFormed(text)) {
+		throw new SyncError("invalid-input", "a string has a lone surrogate, which has no UTF-8 form")
+	}
+	const bytes = utf8(text)
+	if (bytes.length > 0xffff) {
+		throw new SyncError("invalid-input", "a string is longer than 65535 bytes")
+	}
+	return concat(Uint8Array.of(bytes.length >> 8, bytes.length & 0xff), bytes)
+}
+
 /**
  * Concatenates byte strings. This is the one place the spec's `‖` operator is written, so every
  * AAD, signed message and key input is built the same way.

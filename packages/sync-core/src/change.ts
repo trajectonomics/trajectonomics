@@ -1,4 +1,4 @@
-import { concat, expectLength, u32be, utf8 } from "./bytes"
+import { concat, expectLength, lengthPrefixed, u32be, utf8 } from "./bytes"
 import { sign, verify } from "./ed25519"
 import { LABELS } from "./labels"
 import { BLIND_ID_BYTES, SPACE_ID_BYTES } from "./record"
@@ -7,8 +7,8 @@ import { sha256 } from "./suite"
 const LOG_HEAD_BYTES = 32
 
 /**
- * The bytes a change signature covers: change label ‖ space id ‖ author ‖ epoch ‖ log head ‖ blind
- * id ‖ SHA-256(ciphertext) (ADR 0003, decision 4).
+ * The bytes a change signature covers: change label ‖ space id ‖ u16-prefixed author ‖ epoch ‖ log
+ * head ‖ blind id ‖ SHA-256(ciphertext) (ADR 0003, decisions 3 and 4).
  */
 export function changeMessage(input: {
 	readonly spaceId: Uint8Array
@@ -24,7 +24,7 @@ export function changeMessage(input: {
 	return concat(
 		utf8(LABELS.change),
 		input.spaceId,
-		utf8(input.author),
+		lengthPrefixed(input.author),
 		u32be(input.epoch),
 		input.logHead,
 		input.blindId,

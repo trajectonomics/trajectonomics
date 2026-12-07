@@ -3,6 +3,7 @@ import {
 	type KeyBundle,
 	makeIdentity,
 	openIdentity,
+	type SignedKeyBundle,
 	safetyCode,
 	sealIdentity,
 	signKeyBundle,
@@ -56,7 +57,11 @@ export const BUNDLE_OPS: Record<string, Handler> = {
 		return {
 			signed: asJson(signed),
 			signedMessageHex: toHex(bundleMessage(body)),
-			verifies: verifyKeyBundle(signed),
+			verifies: verifyKeyBundle(signed, {
+				trustedSigningKey: identity.ed25519Public,
+				accountId,
+				lastSeenVersion: 1,
+			}),
 			safetyCode: safetyCode({ x25519: identity.x25519Public, ed25519: identity.ed25519Public }),
 			openedIdentityX25519Hex: toHex(openIdentity({ ark, encryptedIdentity }).x25519Private),
 			unwrapped: {
@@ -71,6 +76,10 @@ export const BUNDLE_OPS: Record<string, Handler> = {
 		}
 	},
 	"bundle-verify": (inputs) => ({
-		verifies: verifyKeyBundle(inputs["signed"] as Parameters<typeof verifyKeyBundle>[0]),
+		verifies: verifyKeyBundle(inputs["signed"] as SignedKeyBundle, {
+			trustedSigningKey: bytesOf(inputs, "trustedSigningKey"),
+			accountId: str(inputs, "accountId"),
+			lastSeenVersion: num(inputs, "lastSeenVersion"),
+		}),
 	}),
 }

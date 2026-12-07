@@ -1,3 +1,4 @@
+import { mixedOrderSignature } from "./ed25519-mixed"
 import { IDENTITY_POINT, RFC8032_PUBLIC, RFC8032_SIGNATURE } from "./fixtures"
 import { addOrderLE, type VectorFile } from "./helpers"
 import { casesOf } from "./ops"
@@ -33,10 +34,15 @@ export async function signatureFiles(): Promise<Record<string, VectorFile>> {
 			"signature",
 			{ publicKey: "ff".repeat(32), message: "", signature: RFC8032_SIGNATURE },
 		],
+		[
+			"a mixed-order R is accepted by the cofactored check and refused by the cofactorless one",
+			"signature",
+			mixedOrderSignature(),
+		],
 	])
 	return {
 		"signatures.json": {
-			note: "Strict Ed25519 (ADR 0003, decision 3) against noble's ZIP-215 mode. The small-order case is the published cofactored-acceptance case with A = R = the identity point and S = 0, from Henry de Valence, 'Taming the many EdDSAs' (2020), and the ed25519 speccheck cases (C2SP). It was run through noble in this repository and gives the result shown.",
+			note: "Strict Ed25519 (ADR 0003, decision 3) against noble's ZIP-215 mode. The small-order case is the one Chalkias, Garillot, Kondi and Nikolaenko describe in 'Taming the many EdDSAs' (2020), with A = R = the identity point and S = 0, and it appears in the ed25519 speccheck cases (C2SP). The mixed-order case is built by ed25519-mixed.ts: R has a torsion part, and the cofactored equation accepts it. Both were run through noble in this repository and give the results shown.",
 			cases: signatureCases,
 		},
 	}

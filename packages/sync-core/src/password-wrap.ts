@@ -1,9 +1,19 @@
-import { concat, drawBytes, expectLength, fromHex, type Random, toHex, utf8 } from "./bytes"
+import {
+	concat,
+	drawBytes,
+	expectLength,
+	fromHex,
+	lengthPrefixed,
+	type Random,
+	toHex,
+	utf8,
+} from "./bytes"
 import { ARK_BYTES } from "./identity"
 import { LABELS } from "./labels"
 import {
 	ARGON2_SALT_BYTES,
 	type Argon2Params,
+	checkWrapParams,
 	clampArgon2Params,
 	deriveArgon2Key,
 	encodeArgon2Params,
@@ -13,8 +23,9 @@ import { seal } from "./suite"
 import { openWrapped, type PasswordWrap } from "./wraps"
 
 /**
- * Wraps the ARK under the sync password. The AAD is the password label, the account id and the
- * Argon2id parameters as `m:t:p`. The parameters default to suite 1's.
+ * Wraps the ARK under the sync password at suite 1's parameters, or at stricter ones within the
+ * ceilings. Anything else throws `argon2-params`. The AAD is the password label, the account id
+ * and the Argon2id parameters as `m:t:p`, each length-prefixed (ADR 0003, decision 3).
  */
 export async function wrapArkWithPassword(input: {
 	readonly ark: Uint8Array
@@ -25,15 +36,36 @@ export async function wrapArkWithPassword(input: {
 }): Promise<PasswordWrap> {
 	expectLength("account root key", input.ark, ARK_BYTES)
 	const params = input.params ?? SUITE_1_ARGON2
+	checkWrapParams(params)
+	return wrapArkWithPasswordUnchecked({ ...input, params })
+}
+
+/**
+ * Wraps the ARK with the parameters it is given, without suite 1's floor or the ceilings. Tests and
+ * the vectors use it for small parameters. The package entry point does not export it.
+ */
+export async function wrapArkWithPasswordUnchecked(input: {
+	readonly ark: Uint8Array
+	readonly password: string
+	readonly accountId: string
+	readonly params: Argon2Params
+	readonly random: Random
+}): Promise<PasswordWrap> {
+	expectLength("account root key", input.ark, ARK_BYTES)
 	const salt = drawBytes(input.random, ARGON2_SALT_BYTES)
-	const key = await deriveArgon2Key({ password: input.password, salt, params })
+	const key = await deriveArgon2Key({ password: input.password, salt, params: input.params })
 	const sealed = seal({
 		key,
 		plaintext: input.ark,
-		aad: passwordAad(input.accountId, params),
+		aad: passwordAad(input.accountId, input.params),
 		random: input.random,
 	})
-	return { kind: "password", argon2: copyParams(params), salt: toHex(salt), sealed: toHex(sealed) }
+	return {
+		kind: "password",
+		argon2: copyParams(input.params),
+		salt: toHex(salt),
+		sealed: toHex(sealed),
+	}
 }
 
 /**
@@ -50,7 +82,7 @@ export async function unwrapArkWithPassword(input: {
 
 /**
  * Opens a password wrap with the parameters it is given, without clamping them. Devices use
- * `unwrapArkWithPassword`. Tests use this to open a wrap made with small test parameters.
+ * `unwrapArkWithPassword`. Tests and the vectors use this for a wrap made with small parameters.
  */
 export async function openPasswordWrap(input: {
 	readonly wrap: PasswordWrap
@@ -64,7 +96,11 @@ export async function openPasswordWrap(input: {
 }
 
 function passwordAad(accountId: string, params: Argon2Params): Uint8Array {
-	return concat(utf8(LABELS.arkPassword), utf8(accountId), utf8(encodeArgon2Params(params)))
+	return concat(
+		utf8(LABELS.arkPassword),
+		lengthPrefixed(accountId),
+		lengthPrefixed(encodeArgon2Params(params)),
+	)
 }
 
 function copyParams(params: Argon2Params): Argon2Params {

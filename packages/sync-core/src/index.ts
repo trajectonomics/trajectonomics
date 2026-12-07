@@ -1,4 +1,5 @@
 export {
+	type BundleExpectation,
 	bundleMessage,
 	type KeyBundle,
 	type SignedKeyBundle,
@@ -41,7 +42,7 @@ export {
 	encodeArgon2Params,
 	SUITE_1_ARGON2,
 } from "./password"
-export { openPasswordWrap, unwrapArkWithPassword, wrapArkWithPassword } from "./password-wrap"
+export { unwrapArkWithPassword, wrapArkWithPassword } from "./password-wrap"
 export {
 	BLIND_ID_BYTES,
 	blindId,

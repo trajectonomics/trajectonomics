@@ -9,6 +9,10 @@ export const IDENTITY_POINT = `01${"00".repeat(31)}`
 export const SMALL: Argon2Params = { m: 8192, t: 1, p: 1 }
 export const SUITE_1_PARAMS: Argon2Params = SUITE_1_ARGON2
 
+/** A Thai word whose sara u (U+0E38) and tone mark (U+0E48) are typed in either order (ADR 0003, decision 7). */
+export const THAI_SARA_U_FIRST = "\u0e01\u0e38\u0e48"
+export const THAI_TONE_FIRST = "\u0e01\u0e48\u0e38"
+
 /** The fixed inputs every vector is derived from. Changing one changes every vector that uses it. */
 export const FIX = {
 	accountId: "0190f5a0-0000-7000-8000-00000000a11c",
