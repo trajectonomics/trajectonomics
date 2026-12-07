@@ -46,20 +46,24 @@ Abbreviations: **WV** = `src/lib/components/WalletView.svelte`, **WS** = `Wallet
 | 32b | Pay the bill (a bank pays a card) | Card sheet ⋮ menu → Pay the bill | card → chevron → Pay the bill → (record sheet opens on Transfers: To = the card, From = the bank `reconcile_guess` names, else the default wallet; the amount owed is selected) → Save | 4/4 | 0 (+1 to type a different amount) | 0 | 0 (the bank's app is not opened: the amount is the card's own check) | WS:382-394 (menu item); WV:329-340 (`payBill`); `+page.svelte:682-687` (`startTransfer`, To = the card) and `:4635` (`initialAmountSatang`); `RecordSheet.svelte:110-112, 174` (starts selected); `types.ts` (`RecordSheetPreset.payBill`) |
 | 33 | Transfer or record from the Wallet tab | Wallet tab FAB chevron → Transfer / Add record | FAB chevron → Transfer (or Add record) | 2/2 | 0 | 0 | 0 | WV:477-515 (FAB menu); WV:486-499; WV:500-513; WV:491 and 505 (`accountId: "cash"`) |
 | 34 | Dismiss a sheet without saving | Header X or sheet close | tap X | 1/1 | 0 | 0 | 0 | RS:464-471; WS:174-182 (ThumbSheet close) |
-| 35 | Pick a suggested symbol for a holding name | Holding name field, suggestion row | type 1+ letters → tap suggestion (optional) | 1 extra | 0 | 0 | 0 | SymbolSuggest.svelte:79-87 (onValue), HS:265-289; instrumentSearch.ts:81-139 (own holdings first, then catalogue) |
+| 36 | Start a balance session | Wallet tab hero, "Update balances (N)" under the total | hero → Update balances → the session opens on its first step (`WalletView.svelte:117-126`, card wallets first) | 1/1 | 0 | 0 | 0 | WV:494 (`data-session-start`); WV:117-126 (`openSession`); WV:115 (`heroAction`); BS:`balanceSession.ts:48` (`sessionItems`, card wallets first, then the saved order) |
+| 37 | A session step (slot): one bank, pocket or card balance | Session step, the pad is up | the old balance is selected → type the new one (five digits) → check key → next step. Untouched and equal: the check key alone. The line above the pad names the difference's explanation; a tap on it opens the full controls | 1 (equal) / 6 (typed) | 0 (digits are taps on the pad) | 0 | 1 (to the bank or card app) | RS:262 (`canSave`: a first balance waits for a key); RS:470-476 (`adjustmentId`, counterpart fields); RS:493 (`counterpartAlreadyChecked`); RS:955 (summary line over the pad); NP:253-261 (check key); BS:201 (`ReconcileSheet` in session mode) |
+| 38 | A session step (holding): one holding's value | Session step, the value pad is up | the old value is selected → type the new value → check key → next step. Equal to the old value: a check with the value still deriving | 1 (equal) / 6 (typed) | 0 | 0 | 1 (to the broker app) | SHS:77-96 (`save`, `valueSatang: null` when equal); SHS:152 (`data-session-units`); BS:225 (`SessionHoldingStep`) |
+| 39 | Skip / Back in a session | Session header | ‹ Back (not on the first step) goes to the previous step; Skip leaves the item for the summary; the X quits and keeps every saved step | 1/1 | 0 | 0 | 0 | RS:535 (`data-session-back`); RS:562 (`data-session-skip`); RS:570 (`data-session-quit`); SHS:105, 122, 127 (the holding step's three controls); BS:77-80 (`quit`); `balanceSession.ts:129` (`reduceSession`: skip, back, goto, resolve) |
+| 40 | Continue a session | Wallet tab hero, "Continue (k of N)" | hero → Continue → the stored step; only today's unfinished session is offered (`balanceSession.ts:292`, `loadSession`) | 1/1 | 0 | 0 | 0 | WV:115 (`heroAction`); WV:117-126 (`openSession`); BS:`balanceSession.ts:277` (`heroAction`) |
 
-### Monthly session: 4 bank wallets + 3 holdings (one slot each, one pass)
+### Monthly session: 4 bank wallets + 3 holdings (one pass)
 
-Start: the Wallet tab (row 1), then one pass through the list: rows 19 or 20 for each bank wallet and rows 27 for each holding (the row 27 min case is an unchanged value with Save, then close).
+Start: the Wallet tab (row 1), then Update balances (row 36). One pass walks every bank, pocket and card slot (row 37) and each holding (row 38). Card wallets come first (`balanceSession.ts:48`), so a bank's transfer explanation finds the card's step already confirmed.
 
 | Step set | Taps min | Taps typ | Fields typed typ | Gestures | App switches |
 |---|---|---|---|---|---|
-| Open Wallet tab | 1 | 1 | 0 | 0 | 0 |
-| 4 bank wallets (rows 19 / 20) | 12 (3 each) | 12 (3 each) | 4 | 0 | 4 |
-| 3 holdings (rows 27; min = unchanged value, Save then close) | 12 (4 each) | 15 (5 each) | 3 | 0 | 3 |
-| **Total** | **25** | **28** | **7** | **0** | **7** |
+| Open Wallet tab (row 1) and Update balances (row 36) | 2 | 2 | 0 | 0 | 0 |
+| 4 bank wallets (row 37; typed = five digits and the check key; min = the check key alone, the value equal) | 4 | 24 | 0 | 0 | 4 |
+| 3 holdings (row 38; the same counting) | 3 | 18 | 0 | 0 | 3 |
+| **Total** | **9** | **44** | **0** | **0** | **7** |
 
-Notes on the session: no batch entry point exists (each slot calls `api.reconcileBalance` once, RS:441, and each holding saves on its own, HS:164-170). The app switch count is one per institution, because the number is read in that institution's app. Paste (NP:57-67 and `clampPastedAmount` in `src/lib/amountInput.ts:86-95`) or the copied-amount chip (row 19b) can replace the typing, but a copy in the bank app must come first, and it is not measured here.
+Notes on the session: each step is one save, `reconcile_balance` for a slot (`ReconcileSheet.svelte:482`, called from the session with `adjustmentId` and the counterpart fields) and `update_holding` for a holding (`SessionHoldingStep.svelte:77-96`). The sheet does not close between steps, so no Back is spent after a save. The digits are taps on the pad, not fields: the pad is the same numpad for a slot and a holding. Paste (`Numpad.svelte:57-67`) or the copied-amount chip (row 19b) replaces five digit taps with one, when the bank or broker app lets the person copy the number. The app switch count is one per institution, because the number is read in that institution's app.
 
 ### Net-worth view
 
@@ -69,7 +73,6 @@ Row 2 only. There is no per-wallet net-worth screen; the wallet card and sheet s
 
 - **Row 19, 21, 23: three taps per balance, every time.** Card, "Update balance" (or the pocket row), check key. The five digits are typing. For 4 banks that is 12 taps before any typing. Real case: the person reads 4 bank apps and comes back to type 4 numbers, each costing 3 taps and one app switch (WS:467-468, RS:87-98, NP:253-261).
 - **Holdings still end with a Back.** WV:628-632 clears `holdingSheet` only, so the wallet sheet stays open after a holding save, and each holding needs one more tap or Back to return to the list (rows 27 and 28).
-- **No batch update.** A monthly update of 4 banks and 3 holdings is 25 to 28 taps and 7 app switches (see the session table), and nothing lets the person edit all the numbers in one sheet. Each `api.reconcileBalance` call is per slot (RS:441).
 - **The list card is one big button.** Balances and holdings shown on the card (WV:387-468) cannot be tapped on their own; a tap on any part opens the full sheet (WV:387-391), which adds one tap per slot (rows 4, 27).
 - **The holding has one total value field, not a price.** The only price-like input is "Value now" in baht (HS:310-331), and the person must do units × price in their head or in a calculator app. `parseBahtInput` only checks the text (`src/lib/holdings.ts:68-82`). No per-unit price field exists.
 - **No automatic price feed.** ADR 0014's "The price feed" section (docs/adr/0014:134-150) describes a future client that does not exist yet. The only network fetch in this area loads the symbol catalogue for suggestions (`instrumentSearch.ts:201`), not prices. Every holding is updated by hand, so the price step is always typed.
@@ -82,7 +85,6 @@ Row 2 only. There is no per-wallet net-worth screen; the wallet card and sheet s
 
 ## Ideas to cut taps
 
-- **A batch "Update balances" sheet.** One screen lists every bank, e-wallet, cash slot and holding with its current value in an editable field, and one Save sends them together. Session drops from 28 taps (typ) to about 14 (1 tab, 7 field taps, about 6 scrolls and taps, 1 Save), saving about 14. Needs a batch command in the engine (`reconcile_balance` at `src-tauri/src/wallet.rs:1530`, and the holding update), plus Demo handlers under AGENTS rule 9. App switches stay at 7, because the numbers come from the apps.
 - **Balance and value directly on the card.** Tapping the balance figure opens the numpad at once (RS:487-488 path), skipping the sheet and the "Update balance" tap. A balance update falls from 3 taps to 2 (card balance, check), saving 1 per bank or pocket, about 4 in the session. A holding value falls from 5 to 3, saving about 6.
 - **Return to the list after a holding save.** Clear `detailId` when a holding save completes (WV:628-632), so the stack closes in one step. Saves 1 tap per holding, 3 per session.
 - **Holding price-per-unit field.** Let the person enter units and price, and compute the value from them (one tap and one field more, no calculator app). Saves 1 to 3 app switches across a session if the person otherwise uses a calculator (unverified), and removes the mental arithmetic.

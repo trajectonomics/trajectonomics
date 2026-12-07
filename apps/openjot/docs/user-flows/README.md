@@ -33,14 +33,14 @@ xychart-beta
     x-axis ["J1 PromptPay lunch typed", "J2 Five expenses", "J3 Monthly balances", "J4 First week", "J5 Dinner split", "J6 Card statement", "J7 Payday"]
     y-axis "Taps" 0 --> 50
     bar [7, 29, 45, 46, 24, 4, 30]
-    line [7, 29, 12, 38, 18, 4, 30]
+    line [7, 29, 16, 38, 18, 4, 30]
 ```
 
 | Journey | Today: taps · fields · moves between apps | With the ideas (taps) | Ideas that do it |
 |---|---|---|---|
 | J1 Lunch paid by PromptPay, typed by hand | 7 · 0 · 1 (9 when the last wallet was not the bank) | 7 | Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
 | J2 Five expenses from memory, end of day | 29 · 0 · 0 | 29 | I8 saves a category tap per item only when a payee is typed, which costs a tap and a field of its own. |
-| J3 Monthly update: 3 banks, 1 card, 3 holdings | 45 · 3 · **14** (7 round trips) | ~31 with I11 alone; ~12 with I13 too; 12 moves | I11 balance session, I13 balance screenshot. The copied-amount chip (#1341) removes the typing for each bank balance when the bank app lets the person copy and the pad is open; holdings use keyboard fields, so not those |
+| J3 Monthly update: 3 banks, 1 card, 3 holdings | 44 · 0 · **14** (7 round trips) typed; 16 with the copied-amount chip | 16 with the chip (#1341); ~12 with I13 too | The balance session (#1342) walks every slot and holding in one sheet, so the controls cost 2 taps and the digits are pad taps. The chip replaces each step's five digits when the bank or broker app lets the person copy the number |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 24 · 3 · 3 (26 when the bank was not the last wallet saved) | ~18 | I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
@@ -53,7 +53,7 @@ The "with the ideas" numbers are estimates from the step lists in [journeys.md](
 Ranked by taps lost per month for a typical person, not per action.
 
 1. **Every new record starts with no category, and a wallet change costs 2 taps.** The wallet starts on the last one saved for a record (`defaultWallet.ts:20-28`, `+page.svelte:675-680`), so a person who keeps paying from one wallet no longer taps it each time. The category still resets on every new record (`RecordSheet.svelte:114`), so a categorised expense costs 2 taps on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
-2. **The monthly wealth update is 45 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the five digits and the check key. The credit card's amount owed costs the same. The old balance is selected when the sheet opens, so the first digit replaces it (`ReconcileSheet.svelte:85-98`), and a save lands on the wallet list. There is still no way to step from one wallet to the next, so each one starts from its card (I11). ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
+2. **The monthly wealth update is 44 taps and 7 round trips to other apps (14 moves).** The balance session (#1342) walks the card, every bank and pocket, and every holding in one sheet. Each step costs its five digits and the check key, and the old value is selected when the step opens, so the first digit replaces it (`ReconcileSheet.svelte:85-98`). A round trip to the bank or broker is still needed for each number, because the number lives in that app. ([wallets.md](wallets.md) rows 36 to 40 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1844`). Accepting a category guess does not clear it (`db.rs:1336`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
 4. **The reminder notification lands on Home, not on a new record.** The widget and launcher part of this item is fixed (#1339): the widget's Add and Scan buttons and the launcher's Add and Scan shortcuts open the record sheet or the scan in one tap (`MooWidget.kt:87-88`, `LauncherShortcuts.kt:32-33`). The reminder notification still opens Home only (`DailyReminder.kt:135-147`). ([home.md](home.md) H50 to H59)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
@@ -79,7 +79,6 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | # | Idea | Saves | Helps | Notes |
 |---|---|---|---|---|
 | I8 | Show the payee's category guess on the category bar while the person types | 2 taps when the rule matches, net ~1 after the payee field's own tap | J1, J2 | Not built: the sheet has no live guess today; `classify_local` (`categorizer.rs:444`) runs only on slip import and save. Needs a new command and a Demo handler (AGENTS.md rule 9). |
-| I11 | **Balance update session.** One sheet on the Wallet tab walks every wallet and holding: type it or Paste, check, then the next one comes up | ~14 taps a month (45 → ~31), and the three holding Backs; ~12 with I13 | J3 | The biggest single win. Needs a batch reconcile in the engine (`wallet.rs:1594`). Pairs with I13. |
 | I13 | **Share a balance screenshot.** Share one screenshot from a bank or broker app; on-device OCR reads the balance and fills the check | All typing per wallet; removes the need to remember the number across the switch | J3 | OCR is already on the phone (`AksonLocalOcr.kt`). Today shared images go through the slip parser only. Also accept several images in one share (`ACTION_SEND_MULTIPLE`). |
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
