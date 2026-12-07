@@ -2887,4 +2887,139 @@ CREDIT CARD STATEMENT
         drop(conn);
         cleanup(&path);
     }
+
+    /// One line per record a step can move, and the card's amount owed after it.
+    fn proof_state(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, kind, account_id, to_account_id, amount_satang FROM records
+                 WHERE source = 'pdf_statement' OR id IN ('typed-buy', 'adj', 'slip') ORDER BY id",
+            )
+            .unwrap();
+        let mut lines: Vec<String> = stmt
+            .query_map([], |r| {
+                Ok(format!(
+                    "  {:<12} {:<9} account={:<10} to={:<10} {:>9}",
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<String>>(2)?.unwrap_or("-".into()),
+                    r.get::<_, Option<String>>(3)?.unwrap_or("-".into()),
+                    r.get::<_, i64>(4)?
+                ))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        lines.push(format!(
+            "  owedSatang = {}",
+            crate::wallet::build_wallets(conn).unwrap().owed_satang
+        ));
+        lines
+    }
+
+    /// The Card PR 1 proof (credit-cards.md, "Proof"): a fixture of KTC lines on Krungthai and an
+    /// AEON line on no account, opened with `init_db`, then a KTC statement imported twice with a
+    /// typed purchase, a card-bill slip and a spending check adjustment in place.
+    #[test]
+    fn the_card_pr1_proof_replays_a_ktc_statement_twice() {
+        let path = std::env::temp_dir().join(format!("moojot-proof-{}.sqlite3", Uuid::new_v4()));
+        {
+            // The fixture is a database the importer wrote before cards: no migration key yet.
+            let conn = init_db(&path).expect("init fixture");
+            for (id, amount, date, account, note) in [
+                ("old-ktc", 120_000_i64, "2026-09-20", Some("ktb"), "KTC · stmt:f-old-ktc"),
+                ("old-aeon", 80_000, "2026-09-22", None, "AEON · stmt:f-old-aeon"),
+            ] {
+                conn.execute(
+                    "INSERT INTO records (id, kind, amount_satang, currency, local_date, account_id, note,
+                                          source, parse_status, is_reviewed, created_at, updated_at)
+                     VALUES (?1, 'spending', ?2, 'THB', ?3, ?4, ?5, 'pdf_statement', 'ok', 1,
+                             '2026-09-22T10:00:00+07:00', '2026-09-22T10:00:00+07:00')",
+                    params![id, amount, date, account, note],
+                )
+                .expect("old statement line");
+            }
+            anchor(&conn, "card_ktc", -1_300_000, "2026-10-15", "2026-10-15T10:00:00+07:00");
+            adjustment(
+                &conn,
+                "adj",
+                "spending",
+                300_000,
+                "2026-10-15",
+                "2026-10-01",
+                Some("card_ktc"),
+                None,
+                "2026-10-15T09:00:00+07:00",
+            );
+            // Typed after the check, dated in its window: it is the purchase the adjustment guessed at.
+            typed(
+                &conn,
+                "typed-buy",
+                "spending",
+                15_000,
+                "2026-10-12",
+                Some("card_ktc"),
+                None,
+                "SHOP X",
+                "2026-10-16T09:00:00+07:00",
+            );
+            slip(&conn, "slip", 500_000, "2026-10-18", "KTC", 0);
+            conn.execute("DELETE FROM app_settings WHERE key = 'cards_migrated'", [])
+                .expect("unset the migration key");
+        }
+
+        let conn = init_db(&path).expect("open the fixture with init_db");
+        println!("step 0: init_db ran the migration on the fixture");
+        for line in proof_state(&conn) {
+            println!("{line}");
+        }
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'old-ktc' AND account_id = 'card_ktc'"),
+            1
+        );
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'old-aeon' AND account_id = 'card_aeon'"),
+            1
+        );
+        assert_eq!(crate::wallet::build_wallets(&conn).unwrap().owed_satang, 1_300_000);
+
+        let text = format!(
+            "{KTC}05/10/26 COFFEE 60.00\n12/10/26 SHOP X 150.00\n18/10/26 SPOTIFY 129.00\n\
+             20/10/26 PAYMENT THANK YOU 5,000.00 CR\n"
+        );
+        let first = import_statement_text(&conn, &text).unwrap();
+        println!(
+            "step 1: first import: imported {} duplicates {} matched {}",
+            first.imported, first.duplicates, first.matched
+        );
+        for line in proof_state(&conn) {
+            println!("{line}");
+        }
+        // The typed purchase is an exact match, which counts as a duplicate (ADR 0020 section 6);
+        // the card-bill slip absorbs the payment line, which counts as matched.
+        assert_eq!((first.imported, first.duplicates, first.matched), (2, 1, 1));
+        assert_eq!(claims(&conn, "typed-buy"), 1);
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM records WHERE id = 'slip' AND kind = 'transfer' AND to_account_id = 'card_ktc'"),
+            1
+        );
+        // 3,000 less the 150 typed purchase and the 60 written line, both dated in its window.
+        assert_eq!(count(&conn, "SELECT amount_satang FROM records WHERE id = 'adj'"), 279_000);
+        // 13,000 owed, plus the 129 spent after the check, less the 5,000 bill paid.
+        assert_eq!(crate::wallet::build_wallets(&conn).unwrap().owed_satang, 812_900);
+
+        let second = import_statement_text(&conn, &text).unwrap();
+        println!(
+            "step 2: second import: imported {} duplicates {} matched {}",
+            second.imported, second.duplicates, second.matched
+        );
+        for line in proof_state(&conn) {
+            println!("{line}");
+        }
+        assert_eq!((second.imported, second.duplicates, second.matched), (0, 4, 0));
+        assert_eq!(count(&conn, "SELECT amount_satang FROM records WHERE id = 'adj'"), 279_000);
+        assert_eq!(crate::wallet::build_wallets(&conn).unwrap().owed_satang, 812_900);
+        drop(conn);
+        cleanup(&path);
+    }
 }
