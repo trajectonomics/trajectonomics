@@ -1,0 +1,77 @@
+import { tick } from "../../src/clock"
+import { checkDeletionNotice, type DeletionNotice } from "../../src/deletion"
+import { replayLog } from "../../src/index"
+import { type RecordState, setField } from "../../src/merge"
+import { pull } from "./scenario-pull"
+import { type Device, endStateOf, headOf, keyOf, startDevice } from "./scenario-state"
+import { bundleStep, envelope } from "./scenario-trust"
+import type { Outcome, Scenario, Step, Verdict } from "./scenario-types"
+
+/** Runs a scenario's steps on a device. Pure and deterministic. It throws only on a broken start fixture: a hostile step gets a verdict, never a throw. */
+export async function runScenario(scenario: Scenario): Promise<Outcome> {
+	const device = startDevice(scenario.start)
+	const steps: Verdict[][] = []
+	for (const step of scenario.steps) steps.push(await runStep(device, step))
+	return { steps, state: endStateOf(device) }
+}
+
+async function runStep(device: Device, step: Step): Promise<Verdict[]> {
+	if ("client" in step) return [edit(device, step)]
+	switch (step.relay) {
+		case "pull":
+			return pull(device, step.response)
+		case "log":
+			return adoptLog(device, step.entries)
+		case "deletion":
+			return [deletion(device, step.notice)]
+		case "envelope":
+			return envelope(device, step.epoch, step.envelope)
+		case "bundle":
+			return bundleStep(device, step.bundle)
+		case "unavailable":
+			return [{ verdict: "warned", problem: "unavailable" }]
+		case "space-deleted":
+			return [{ verdict: "warned", problem: "space-deleted" }]
+	}
+}
+
+/** A membership log: adopted when it replays and holds the head the device remembers, else refused or warned. */
+function adoptLog(device: Device, entries: unknown): Verdict[] {
+	if (!Array.isArray(entries)) return [{ verdict: "refused", problem: "bad-shape" }]
+	const result = replayLog(entries, {
+		spaceId: device.start.spaceId,
+		remembered: device.remembered,
+	})
+	if (result.ok) {
+		device.logState = result.state
+		device.remembered = { n: result.state.n, head: result.state.head }
+		device.knownHeads = entries.map(headOf)
+		device.entries = [...entries]
+		return [{ verdict: "applied" }]
+	}
+	if (result.problem === "forked") return [{ verdict: "warned", problem: "forked" }]
+	return [{ verdict: "refused", problem: result.problem }]
+}
+
+/** A deletion notice: the owner's, over the current log head, clears the space's records and held changes; anything else is refused. */
+function deletion(device: Device, notice: DeletionNotice): Verdict {
+	const result = checkDeletionNotice(notice, device.entries, {
+		spaceId: device.start.spaceId,
+		remembered: device.remembered,
+	})
+	if (!result.ok) return { verdict: "refused", problem: result.problem }
+	device.records.clear()
+	device.held.length = 0
+	device.sync.length = 0
+	device.quarantined.length = 0
+	return { verdict: "applied" }
+}
+
+/** A local edit: the clock ticks past the device's, and the field takes the value at the new clock. */
+function edit(device: Device, step: Extract<Step, { readonly client: "edit" }>): Verdict {
+	device.clock = tick(device.clock, device.start.nowMs)
+	const key = keyOf(step.type, step.id)
+	const local: RecordState = device.records.get(key) ?? { type: step.type, id: step.id, fields: {} }
+	device.records.set(key, setField(local, step.field, step.value, device.clock))
+	return { verdict: "applied" }
+}

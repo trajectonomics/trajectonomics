@@ -318,6 +318,42 @@
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"d6cb01d48946755a56ac55799d69d3c0a60dfffb156a9d7405cce704654b12b8","author":"acc-ana","kind":"add","body":{"account_id":"acc-bo","public_keys":{"x25519":"28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962","ed25519":"c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"28e6857eae3b6996b9cd980049d886729d77c09ed70ffb1ecc3006994ad2ae357a87f5079f9aa277532acf139690cacf4f02d629aec10d2d6106f66d27514d01"},
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":4,"prev_hash":"c84e68b64eda809bc09d0113524cbf1bb7b1da8ff35cc4c7492e3fdf224d4f62","author":"acc-ana","kind":"rotate","body":{},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"4b365eaa3c613c2f5f8effb1de9fd2313ad35593f2094c43ec3178525c4e14c4053a257341bfa905f57175d4d7c57bdca61d61c9dd4e94d96f0f8c4718386108"}
       ]
+    },
+    "scenario-add-unsigned": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"add","body":{"account_id":"acc-mal","public_keys":{"x25519":"a4784ae3cea5523663e0397b391cfc71101b0415e8e1bd13272888c492be9245","ed25519":"960254aec931eb29125f1d54c5d6012e0876bd538d988c4d5c19f1dc6e124534"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"149edac0d6cba9eacee82992c68461a6256376ec765fcd1917c2a5faa9746cbe3d982b4330e6cd984964d3381b5d9c2996728a8dd18c9a8717a733bd0e434909"}
+      ]
+    },
+    "scenario-ana-bo-cam": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"add","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"},"role":"writer","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"6f613765cd34caa2322caa32cdb28515062055730dc400004c82910fe56bca8b3b3f1134d61c76ec8f8d997d5e0a783fa534860c640afd66bd7107a1384a2b07"}
+      ]
+    },
+    "scenario-writer-swaps-key": {
+      "from": "scenario-ana-bo-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"ee370410ede7de1fd16809dc894b9d764653cb9cdcbaa0181de71c46bd9eec90","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"c68749b151bd2b1fdbeb891f74067292ff20395ef5a8d3bc54497c1f20b2740e","ed25519":"101882aa654d5581a08256792b0b03697f15ed7d52e6d008904f2eed9cfe601e"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"cb583045088aa44ab10ef2636daaf5f46a4997ede54c3ad8d7b09e426d556334c65c7d1848d797e04dffd17014ad906ab2f4b9715dcb10f8b69595812725db0e"}
+      ]
+    },
+    "scenario-bo-removed": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"remove","body":{"account_id":"acc-bo"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"fa7728708dd7b30cc8fcf3cadc5fc2a2f7771e3d40688644ab0cb4aae8c87ad0455fe714210bce96dc2dfb465ddd5d8245a7cd5e4f23e61bd7377a654cde190b"}
+      ]
+    },
+    "scenario-bo-rekeyed": {
+      "from": "ana-bo",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b","author":"acc-ana","kind":"key-change","body":{"account_id":"acc-bo","public_keys":{"x25519":"462c2c58eb09177a5edbfad4c0c3dbf3cebbb3a7be0c708a8e6db923506f7b24","ed25519":"2ba9a323fe7aab690d70094d956c574d57e595ccf497e79b954c6c30f3720492"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"31814f1ea172927c706b28770906f2626a6e525919c1528ec3439d7e40797fe8675453364a4d1322a1498bb09a5e777ae13efd342349d4b4aa3d6d70e9dd5505"}
+      ]
+    },
+    "scenario-mcp-reader": {
+      "from": "ana",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-mcp","public_keys":{"x25519":"d246e9fea79274392f734009717b728d729c7165e5e16c36b29519cad6555e64","ed25519":"c30caaf1384308fa7748af9ea7afe6038db262e83724ab6e055eec6273f58fa5"},"role":"reader","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"578f13892e219563b4d928fca2a873b567bb129af9ca229ec2bdcf0023c3330909d263aeb7569b14a478a7c5a16aa0366435977645f77f8dc33204ab2015f503"}
+      ]
     }
   }
 }
