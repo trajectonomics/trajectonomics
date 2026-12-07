@@ -47,6 +47,11 @@ pub const NOW_MS_SQL: &str = "CAST(ROUND((julianday('now') - 2440587.5) * 864000
 pub const CLOCK_SQL: &str =
     "(SELECT printf('%012x%04x%s', ms, counter, device_id) FROM sync_clock WHERE id = 1)";
 
+/// The floor clock: millisecond 0, counter 0, this device's id. Every real clock is greater, so an
+/// edit or a delete on any phone beats a row the app wrote by itself (seeds, recurring postings).
+pub const FLOOR_CLOCK_SQL: &str =
+    "(SELECT printf('%012x%04x%s', 0, 0, device_id) FROM sync_clock WHERE id = 1)";
+
 /// Reads a clock into its milliseconds, counter and device id.
 pub fn parse_clock(text: &str) -> Result<Parts, ClockError> {
     let well_formed = text.len() == 32

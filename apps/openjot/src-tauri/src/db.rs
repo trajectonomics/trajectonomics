@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::banks::ALL_BANKS;
 use crate::cards::ALL_CARD_ISSUERS;
 use crate::invest_apps::ALL_INVEST_APPS;
+use crate::sync::store::{seed_row, set_floor};
 
 pub struct DbState(pub Mutex<Connection>);
 
@@ -927,29 +928,43 @@ fn add_recurring_rule_templates(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("migrate recurring rules: {e}"))
 }
 
+/// Seeds the rows the app writes by itself (ADR 0023): a seed the person deleted is never seeded
+/// again, and an untouched one carries the floor clock so an edit on any phone wins.
 fn seed_defaults(conn: &Connection) -> Result<(), String> {
+    use rusqlite::types::Value;
+    let text = |s: &str| Value::Text(s.to_string());
     // Seed all 20 Thai banks/wallets + Cash
     for bank in ALL_BANKS {
-        conn.execute(
-            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)",
-            params![
-                bank.id,
-                bank.name_en,
-                bank.name_th,
-                bank.kind,
-                bank.bot_code,
-                bank.color,
-                if bank.uses_shared_album { 1 } else { 0 }
+        seed_row(
+            conn,
+            "accounts",
+            &[("id", text(bank.id))],
+            &[
+                ("name_en", text(bank.name_en)),
+                ("name_th", text(bank.name_th)),
+                ("kind", text(bank.kind)),
+                ("bank_code", bank.bot_code.map_or(Value::Null, text)),
+                ("color", text(bank.color)),
+                ("uses_shared_album", Value::from(i64::from(bank.uses_shared_album))),
+                ("enabled", Value::Integer(1)),
             ],
         )
         .map_err(|e| format!("seed bank {}: {e}", bank.id))?;
     }
 
-    conn.execute(
-        "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-         VALUES ('cash', 'Cash', 'เงินสด', 'cash', NULL, '#10b981', 0, 1)",
-        [],
+    seed_row(
+        conn,
+        "accounts",
+        &[("id", text("cash"))],
+        &[
+            ("name_en", text("Cash")),
+            ("name_th", text("เงินสด")),
+            ("kind", text("cash")),
+            ("bank_code", Value::Null),
+            ("color", text("#10b981")),
+            ("uses_shared_album", Value::Integer(0)),
+            ("enabled", Value::Integer(1)),
+        ],
     )
     .map_err(|e| format!("seed cash: {e}"))?;
 
@@ -957,10 +972,19 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     // wallet picker, the record filter or the slip-scanning bank list until the person adds
     // one (ADR 0014). `add_holding` enables the app it writes to.
     for app in ALL_INVEST_APPS {
-        conn.execute(
-            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-             VALUES (?1, ?2, ?3, 'invest', NULL, ?4, 0, 0)",
-            params![app.id, app.name_en, app.name_th, app.color],
+        seed_row(
+            conn,
+            "accounts",
+            &[("id", text(app.id))],
+            &[
+                ("name_en", text(app.name_en)),
+                ("name_th", text(app.name_th)),
+                ("kind", text("invest")),
+                ("bank_code", Value::Null),
+                ("color", text(app.color)),
+                ("uses_shared_album", Value::Integer(0)),
+                ("enabled", Value::Integer(0)),
+            ],
         )
         .map_err(|e| format!("seed investment app {}: {e}", app.id))?;
     }
@@ -968,10 +992,19 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     // The credit-card wallets (ADR 0020 section 2) are disabled until a statement enables one or
     // the person adds one. A card has no bank code, so it has no slip album and no BOT code.
     for card in ALL_CARD_ISSUERS {
-        conn.execute(
-            "INSERT OR IGNORE INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
-             VALUES (?1, ?2, ?3, 'card', NULL, ?4, 0, 0)",
-            params![card.id, card.name_en, card.name_th, card.color],
+        seed_row(
+            conn,
+            "accounts",
+            &[("id", text(card.id))],
+            &[
+                ("name_en", text(card.name_en)),
+                ("name_th", text(card.name_th)),
+                ("kind", text("card")),
+                ("bank_code", Value::Null),
+                ("color", text(card.color)),
+                ("uses_shared_album", Value::Integer(0)),
+                ("enabled", Value::Integer(0)),
+            ],
         )
         .map_err(|e| format!("seed card wallet {}: {e}", card.id))?;
     }
@@ -1002,10 +1035,20 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     ];
 
     for (id, en, th, kind, icon, color, order) in default_categories {
-        conn.execute(
-            "INSERT OR IGNORE INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, 0)",
-            params![id, en, th, kind, icon, color, order],
+        seed_row(
+            conn,
+            "categories",
+            &[("id", text(*id))],
+            &[
+                ("name_en", text(*en)),
+                ("name_th", text(*th)),
+                ("kind", text(*kind)),
+                ("icon", text(*icon)),
+                ("color", text(*color)),
+                ("is_system", Value::Integer(1)),
+                ("sort_order", Value::Integer(i64::from(*order))),
+                ("archived", Value::Integer(0)),
+            ],
         )
         .map_err(|e| format!("seed category {id}: {e}"))?;
     }
@@ -1047,9 +1090,15 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     ];
     for (pattern, cat_id) in merchant_seeds {
         let id = format!("seed_{}", pattern.replace(' ', "_"));
-        conn.execute(
-            "INSERT OR IGNORE INTO payee_rules (id, pattern, category_id, hit_count) VALUES (?1, ?2, ?3, 1)",
-            params![id, pattern, cat_id],
+        seed_row(
+            conn,
+            "payee_rules",
+            &[("id", text(id.as_str()))],
+            &[
+                ("pattern", text(*pattern)),
+                ("category_id", text(*cat_id)),
+                ("hit_count", Value::Integer(1)),
+            ],
         )
         .map_err(|e| format!("seed merchant {pattern}: {e}"))?;
     }
@@ -1957,9 +2006,26 @@ fn upsert_record_inner(conn: &Connection, input: &RecordInput) -> Result<RecordI
         }
     }
 
-    // Sync tags
-    conn.execute("DELETE FROM record_tags WHERE record_id = ?1", params![id])
+    // Sync tags. Only the tags that left are deleted and only the new ones inserted, so a save that
+    // keeps its tags writes nothing to the record's `_tags` field (ADR 0023).
+    let current_tags: Vec<String> = {
+        let mut stmt = conn
+            .prepare("SELECT tag_id FROM record_tags WHERE record_id = ?1")
+            .map_err(|e| e.to_string())?;
+        let tags = stmt
+            .query_map(params![id], |r| r.get(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        tags
+    };
+    for tag_id in current_tags.iter().filter(|tag| !input.tag_ids.contains(tag)) {
+        conn.execute(
+            "DELETE FROM record_tags WHERE record_id = ?1 AND tag_id = ?2",
+            params![id, tag_id],
+        )
         .map_err(|e| e.to_string())?;
+    }
     for tag_id in &input.tag_ids {
         let _ = conn.execute(
             "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
@@ -2130,9 +2196,12 @@ pub fn recurring_posting_id(rule_id: &str, due: NaiveDate) -> String {
     uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string()
 }
 
+/// A posting exists when its record is live, or when this phone deleted it: a posting the person
+/// deleted is never posted again here (ADR 0023).
 fn posting_exists(conn: &Connection, id: &str) -> Result<bool, String> {
     conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM records WHERE id = ?1)",
+        "SELECT EXISTS (SELECT 1 FROM records WHERE id = ?1)
+            OR EXISTS (SELECT 1 FROM sync_rows WHERE tbl = 'records' AND row_id = ?1 AND deleted = 1)",
         params![id],
         |r| r.get(0),
     )
@@ -2257,6 +2326,7 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                     params![id, tag_id],
                 );
             }
+            set_floor(&tx, "records", &id)?;
             posted += 1;
             due = next_occurrence(due, &rule.frequency, rule.day_of_month);
         }

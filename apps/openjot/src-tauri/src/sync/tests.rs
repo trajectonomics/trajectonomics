@@ -5,13 +5,16 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use chrono::{Datelike, Local, NaiveDate};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, params};
 
-use super::clock::CLOCK_SQL;
+use super::clock::{CLOCK_SQL, FLOOR_CLOCK_SQL};
 use super::store::{self, field_clock, restore_row, row_state};
 use super::tables::{CHILDREN, DEVICE_ONLY, SYNCED, key_expr, quote};
-use crate::db::init_db;
+use crate::db::{
+    RecordInput, init_db, post_due_recurring, recurring_posting_id, save_typed_record,
+};
 
 const FIXTURE: &str = include_str!("fixtures/openjot-1.12.0.sql");
 
@@ -182,22 +185,45 @@ fn foreign_key_problems(conn: &Connection) -> Vec<String> {
     .collect()
 }
 
-#[test]
-fn totals_and_exports_are_unchanged_by_the_migration() {
-    let scratch = Scratch::from_fixture();
-    let before = Connection::open(&scratch.0).unwrap();
-    let report_before = report(&before);
-    drop(before);
-
-    let conn = init_db(&scratch.0).unwrap();
-    assert_eq!(report(&conn), report_before);
+/// The summary period offset of a calendar month, counted from the month of `today`: -1 is the
+/// month before it. The fixture's months are fixed, so the offset moves as the clock moves.
+fn offset_of(today: NaiveDate, year: i32, month: u32) -> i32 {
+    (year * 12 + month as i32) - (today.year() * 12 + today.month() as i32)
 }
 
-/// Everything a screen or an export shows: the summary totals for two months, every wallet
-/// balance, the backup and the CSV.
-fn report(conn: &Connection) -> Vec<serde_json::Value> {
+#[test]
+fn the_period_offset_follows_today() {
+    let today = NaiveDate::from_ymd_opt(2026, 12, 8).unwrap();
+    assert_eq!(offset_of(today, 2026, 11), -1);
+    assert_eq!(offset_of(today, 2026, 10), -2);
+    let later = NaiveDate::from_ymd_opt(2027, 3, 15).unwrap();
+    assert_eq!(offset_of(later, 2026, 11), -4);
+    assert_eq!(offset_of(later, 2026, 10), -5);
+    assert_eq!(offset_of(later, 2027, 3), 0);
+}
+
+#[test]
+fn totals_and_exports_are_unchanged_by_the_migration() {
+    let today = Local::now().date_naive();
+    let scratch = Scratch::from_fixture();
+    let before = Connection::open(&scratch.0).unwrap();
+    let report_before = report(&before, today);
+    drop(before);
+
+    for summary in &report_before[..4] {
+        let total =
+            summary["spendingSatang"].as_i64().unwrap() + summary["incomeSatang"].as_i64().unwrap();
+        assert_ne!(total, 0, "a compared period holds money: {summary}");
+    }
+    let conn = init_db(&scratch.0).unwrap();
+    assert_eq!(report(&conn, today), report_before);
+}
+
+/// Everything a screen or an export shows: the summary totals for the two fixture months, every
+/// wallet balance, the backup and the CSV.
+fn report(conn: &Connection, today: NaiveDate) -> Vec<serde_json::Value> {
     let mut out = Vec::new();
-    for period in [-1, -2] {
+    for period in [offset_of(today, 2026, 11), offset_of(today, 2026, 10)] {
         for kind in ["spending", "income"] {
             let summary =
                 crate::analytics::build_summary_payload(conn, period, kind, None, true).unwrap();
@@ -528,9 +554,15 @@ const RECORD_LEGS_DDL: &str = "CREATE TABLE IF NOT EXISTS record_legs (
     PRIMARY KEY (record_id, position)
 );";
 
-fn spending_total(conn: &Connection) -> i64 {
-    let summary =
-        crate::analytics::build_summary_payload(conn, -1, "spending", None, true).unwrap();
+fn spending_total(conn: &Connection, today: NaiveDate) -> i64 {
+    let summary = crate::analytics::build_summary_payload(
+        conn,
+        offset_of(today, 2026, 11),
+        "spending",
+        None,
+        true,
+    )
+    .unwrap();
     serde_json::to_value(summary).unwrap()["spendingSatang"]
         .as_i64()
         .unwrap()
@@ -564,8 +596,13 @@ fn deleting_a_record_tombstones_it_and_hides_it_everywhere() {
             VALUES ('dpay_a', 'debt_a', 'rec_pay', 5000, '2026-11-01T00:00:00Z');",
     )
     .unwrap();
+    let today = Local::now().date_naive();
     let lines_before = crate::analytics::export_csv(&conn).unwrap().lines().count();
-    let spending_before = spending_total(&conn);
+    let spending_before = spending_total(&conn, today);
+    assert_ne!(
+        spending_before, 0,
+        "the November spending the delete changes is not zero"
+    );
     let untouched = rows(&conn, "records")
         .into_iter()
         .filter(|r| r.contains("'rec_b'"))
@@ -593,7 +630,7 @@ fn deleting_a_record_tombstones_it_and_hides_it_everywhere() {
             .iter()
             .all(|r| r["id"] != "rec_a")
     );
-    assert_eq!(spending_total(&conn), spending_before - 10_000);
+    assert_eq!(spending_total(&conn, today), spending_before - 10_000);
 
     let state = row_state(&conn, "records", "rec_a").unwrap().unwrap();
     assert!(state.deleted);
@@ -736,4 +773,322 @@ fn deleting_a_holding_tombstones_its_checks() {
     let check = row_state(&conn, "holding_checks", "hc_a").unwrap().unwrap();
     assert!(check.deleted);
     assert_eq!(check.tombstone.unwrap()["units"], "10");
+}
+
+fn floor_clock(conn: &Connection) -> String {
+    conn.query_row(&format!("SELECT {FLOOR_CLOCK_SQL}"), [], |r| r.get(0))
+        .unwrap()
+}
+
+fn record_input(id: Option<&str>, tag_ids: &[&str]) -> RecordInput {
+    RecordInput {
+        out_of_budget: false,
+        id: id.map(str::to_string),
+        kind: "spending".to_string(),
+        amount_satang: 10_000,
+        local_date: "2026-11-01".to_string(),
+        local_time: None,
+        account_id: Some("cash".to_string()),
+        category_id: None,
+        payee_raw: None,
+        note: None,
+        tag_ids: tag_ids.iter().map(|t| t.to_string()).collect(),
+        recurring_frequency: None,
+        pocket_id: None,
+        to_account_id: None,
+        to_pocket_id: None,
+        to_holding_id: None,
+        units: None,
+        counts_as_income: true,
+        debts: None,
+        payback: None,
+    }
+}
+
+#[test]
+fn a_fresh_install_seeds_carry_the_floor_clock_and_no_field_clocks() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    let floor = floor_clock(&conn);
+    assert!(floor < clock_now(&conn));
+    let wallets = crate::banks::ALL_BANKS.len()
+        + 1
+        + crate::invest_apps::ALL_INVEST_APPS.len()
+        + crate::cards::ALL_CARD_ISSUERS.len();
+    for (table, seeds) in [
+        ("accounts", wallets),
+        ("categories", 21),
+        ("payee_rules", 32),
+    ] {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sync_rows WHERE tbl = ?1",
+                params![table],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, seeds as i64, "{table} seeds");
+        let off_floor: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sync_rows WHERE tbl = ?1 AND base_hlc <> ?2",
+                params![table, floor],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(off_floor, 0, "{table} seeds at the floor");
+    }
+    let field_clocks: i64 = conn
+        .query_row("SELECT COUNT(*) FROM sync_field_clocks", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(field_clocks, 0);
+}
+
+#[test]
+fn a_seed_the_person_deleted_is_never_seeded_again() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute("DELETE FROM payee_rules WHERE id = 'seed_grab'", [])
+        .unwrap();
+    drop(conn);
+
+    let conn = init_db(&scratch.0).unwrap();
+    let live: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM payee_rules WHERE id = 'seed_grab'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(live, 0);
+    let state = row_state(&conn, "payee_rules", "seed_grab")
+        .unwrap()
+        .unwrap();
+    assert!(state.deleted);
+    assert!(state.tombstone.is_some());
+}
+
+#[test]
+fn a_seed_the_person_hid_keeps_its_real_clock_when_seeded_again() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute("UPDATE accounts SET enabled = 0 WHERE id = 'cash'", [])
+        .unwrap();
+    drop(conn);
+
+    let conn = init_db(&scratch.0).unwrap();
+    let floor = floor_clock(&conn);
+    let enabled = field_clock(&conn, "accounts", "cash", "enabled")
+        .unwrap()
+        .unwrap();
+    assert!(enabled > floor);
+    let value: i64 = conn
+        .query_row("SELECT enabled FROM accounts WHERE id = 'cash'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(value, 0);
+}
+
+#[test]
+fn on_upgrade_an_untouched_seed_gets_the_floor_and_a_changed_one_keeps_its_tick() {
+    let scratch = Scratch::from_fixture();
+    let before = Connection::open(&scratch.0).unwrap();
+    before
+        .execute(
+            "UPDATE categories SET name_en = 'Groceries' WHERE id = 'cat_food'",
+            [],
+        )
+        .unwrap();
+    drop(before);
+
+    let conn = init_db(&scratch.0).unwrap();
+    let floor = floor_clock(&conn);
+    let changed = row_state(&conn, "categories", "cat_food").unwrap().unwrap();
+    assert!(changed.base_hlc > floor);
+    let untouched = row_state(&conn, "categories", "cat_transport")
+        .unwrap()
+        .unwrap();
+    assert_eq!(untouched.base_hlc, floor);
+    assert!(untouched.field_clocks.is_empty());
+}
+
+const RENT_RULE: &str = "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, payee_raw,
+    tag_ids, frequency, next_run_date, active, counts_as_income)
+    VALUES ('rule_rent', 'spending', 500000, 'cash', 'Landlord', '[]', 'monthly', '2026-11-01', 1, 1)";
+
+#[test]
+fn a_recurring_posting_carries_the_floor_clock_and_an_edit_beats_it() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute(RENT_RULE, []).unwrap();
+    let due = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+    assert_eq!(post_due_recurring(&conn, due).unwrap(), 1);
+
+    let id = recurring_posting_id("rule_rent", due);
+    let floor = floor_clock(&conn);
+    let state = row_state(&conn, "records", &id).unwrap().unwrap();
+    assert_eq!(state.base_hlc, floor);
+    assert!(state.field_clocks.is_empty());
+
+    conn.execute(
+        "UPDATE records SET amount_satang = 600000 WHERE id = ?1",
+        params![id],
+    )
+    .unwrap();
+    let amount = field_clock(&conn, "records", &id, "amount_satang")
+        .unwrap()
+        .unwrap();
+    assert!(amount > floor);
+}
+
+#[test]
+fn a_recurring_posting_the_person_deleted_is_not_posted_again_and_the_rule_advances() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    conn.execute(RENT_RULE, []).unwrap();
+    let due = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+    assert_eq!(post_due_recurring(&conn, due).unwrap(), 1);
+    let id = recurring_posting_id("rule_rent", due);
+    conn.execute("DELETE FROM records WHERE id = ?1", params![id])
+        .unwrap();
+    conn.execute(
+        "UPDATE recurring_rules SET next_run_date = '2026-11-01' WHERE id = 'rule_rent'",
+        [],
+    )
+    .unwrap();
+
+    assert_eq!(post_due_recurring(&conn, due).unwrap(), 0);
+    let live: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM records WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(live, 0);
+    let next: String = conn
+        .query_row(
+            "SELECT next_run_date FROM recurring_rules WHERE id = 'rule_rent'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(next, "2026-12-01");
+}
+
+#[test]
+fn a_note_only_save_leaves_the_tags_clock_alone_and_a_tag_change_moves_it() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    insert_tag(&conn, "tag_a", "Alpha");
+    insert_tag(&conn, "tag_b", "Beta");
+    let saved = save_typed_record(&conn, &record_input(None, &["tag_a"])).unwrap();
+    let id = saved.id;
+    let tags = |conn: &Connection| field_clock(conn, "records", &id, "_tags").unwrap().unwrap();
+    let first = tags(&conn);
+
+    let mut note = record_input(Some(&id), &["tag_a"]);
+    note.note = Some("lunch".to_string());
+    save_typed_record(&conn, &note).unwrap();
+    assert_eq!(tags(&conn), first);
+
+    let added = save_typed_record(&conn, &record_input(Some(&id), &["tag_a", "tag_b"])).unwrap();
+    assert_eq!(added.id, id);
+    let after_add = tags(&conn);
+    assert!(after_add > first);
+
+    save_typed_record(&conn, &record_input(Some(&id), &["tag_b"])).unwrap();
+    let after_remove = tags(&conn);
+    assert!(after_remove > after_add);
+    let kept: Vec<String> = conn
+        .prepare("SELECT tag_id FROM record_tags WHERE record_id = ?1")
+        .unwrap()
+        .query_map(params![id], |r| r.get(0))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
+    assert_eq!(kept, ["tag_b"]);
+}
+
+#[test]
+fn restore_skips_a_child_whose_tag_was_deleted_since_and_keeps_the_rest() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    insert_record(&conn, "rec_a");
+    insert_tag(&conn, "tag_a", "Alpha");
+    insert_tag(&conn, "tag_b", "Beta");
+    conn.execute(
+        "INSERT INTO record_tags (record_id, tag_id) VALUES ('rec_a', 'tag_a'), ('rec_a', 'tag_b')",
+        [],
+    )
+    .unwrap();
+    conn.execute("DELETE FROM records WHERE id = 'rec_a'", [])
+        .unwrap();
+    conn.execute("DELETE FROM tags WHERE id = 'tag_a'", [])
+        .unwrap();
+
+    assert!(restore_row(&conn, "records", "rec_a").unwrap());
+    let kept: Vec<String> = conn
+        .prepare("SELECT tag_id FROM record_tags WHERE record_id = 'rec_a'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
+    assert_eq!(kept, ["tag_b"]);
+    assert!(
+        !row_state(&conn, "records", "rec_a")
+            .unwrap()
+            .unwrap()
+            .deleted
+    );
+}
+
+#[test]
+fn a_row_with_a_null_key_is_never_synced_and_blocks_no_write_or_start() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    let sync_before = rows(&conn, "sync_rows");
+    conn.execute(
+        "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES (NULL, 'Nameless', '#3b82f6', 0, 0)",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE tags SET color = '#000000' WHERE name = 'Nameless'",
+        [],
+    )
+    .unwrap();
+    conn.execute("DELETE FROM tags WHERE name = 'Nameless'", [])
+        .unwrap();
+    assert_eq!(rows(&conn, "sync_rows"), sync_before);
+    drop(conn);
+
+    init_db(&scratch.0).expect("a start with a NULL-key row still runs");
+}
+
+#[test]
+fn the_floor_clock_is_below_every_real_clock_of_this_device() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    let floor = floor_clock(&conn);
+    insert_tag(&conn, "tag_a", "Alpha");
+    let real = row_state(&conn, "tags", "tag_a").unwrap().unwrap().base_hlc;
+    assert!(floor < real);
+    assert_eq!(&floor[16..], &real[16..]);
+}
+
+#[test]
+fn set_floor_clears_the_field_clocks_and_writes_no_tick() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    insert_tag(&conn, "tag_a", "Alpha");
+    conn.execute("UPDATE tags SET color = '#000000' WHERE id = 'tag_a'", [])
+        .unwrap();
+    let before = clock_now(&conn);
+    store::set_floor(&conn, "tags", "tag_a").unwrap();
+    assert_eq!(clock_now(&conn), before);
+    let state = row_state(&conn, "tags", "tag_a").unwrap().unwrap();
+    assert_eq!(state.base_hlc, floor_clock(&conn));
+    assert!(state.field_clocks.is_empty());
 }

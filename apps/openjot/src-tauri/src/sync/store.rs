@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter, types::Value};
 use serde_json::{Map, Value as Json};
 
-use super::clock::{self, CLOCK_SQL, NOW_MS_SQL};
+use super::clock::{self, CLOCK_SQL, FLOOR_CLOCK_SQL, NOW_MS_SQL};
 use super::tables::{CHILDREN, Child, SYNCED, Synced, key_expr, quote};
 
 const SIDE_TABLES: &str = "
@@ -206,7 +206,11 @@ pub fn restore_row(conn: &Connection, tbl: &str, key: &str) -> Result<bool, Stri
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("begin restore: {e}"))?;
-    insert_from_json(&tx, tbl, object, &[])?;
+    if !insert_from_json(&tx, tbl, object, &[])? {
+        return Err(format!(
+            "{tbl} {key} cannot be restored: a foreign key refuses it"
+        ));
+    }
     if tbl == "records" {
         for child in CHILDREN {
             if !table_exists(&tx, child.table)? {
@@ -222,6 +226,7 @@ pub fn restore_row(conn: &Connection, tbl: &str, key: &str) -> Result<bool, Stri
                         child.field
                     ));
                 };
+                // A child whose target was deleted since (a tag, say) is skipped; the rest return.
                 insert_from_json(
                     &tx,
                     child.table,
@@ -252,6 +257,98 @@ pub fn restore_row(conn: &Connection, tbl: &str, key: &str) -> Result<bool, Stri
     .map_err(|e| format!("restore sync row: {e}"))?;
     tx.commit().map_err(|e| format!("commit restore: {e}"))?;
     Ok(true)
+}
+
+/// Gives a live row the floor clock: its base becomes the floor and its field clocks are cleared,
+/// so an edit or a delete on any phone is newer than the row (ADR 0023). Writes no tick.
+pub fn set_floor(conn: &Connection, tbl: &str, key: &str) -> Result<(), String> {
+    conn.execute(
+        &format!(
+            "UPDATE sync_rows SET base_hlc = {FLOOR_CLOCK_SQL} WHERE tbl = ?1 AND row_id = ?2"
+        ),
+        params![tbl, key],
+    )
+    .map_err(|e| format!("floor clock of {tbl} {key}: {e}"))?;
+    conn.execute(
+        "DELETE FROM sync_field_clocks WHERE tbl = ?1 AND row_id = ?2",
+        params![tbl, key],
+    )
+    .map_err(|e| format!("clear field clocks of {tbl} {key}: {e}"))?;
+    Ok(())
+}
+
+/// Writes one seed the app makes itself (a bank, a default category, a merchant rule). A seed the
+/// person deleted is never written again. Otherwise it is inserted if missing; a row still exactly
+/// as seeded, with no edit and this device's backfill or insert tick, gets the floor clock.
+pub fn seed_row(
+    conn: &Connection,
+    tbl: &str,
+    key_cols: &[(&str, Value)],
+    cols: &[(&str, Value)],
+) -> Result<(), String> {
+    let key = match key_cols {
+        [(_, Value::Text(text))] => text.as_str(),
+        _ => return Err(format!("a seed of {tbl} needs one text key")),
+    };
+    let deleted: Option<i64> = conn
+        .query_row(
+            "SELECT deleted FROM sync_rows WHERE tbl = ?1 AND row_id = ?2",
+            params![tbl, key],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("read seed {tbl} {key}: {e}"))?;
+    if deleted == Some(1) {
+        return Ok(());
+    }
+    let all: Vec<&(&str, Value)> = key_cols.iter().chain(cols).collect();
+    let names: Vec<String> = all.iter().map(|(name, _)| quote(name)).collect();
+    let marks: Vec<String> = (1..=all.len()).map(|i| format!("?{i}")).collect();
+    conn.execute(
+        &format!(
+            "INSERT OR IGNORE INTO {} ({}) VALUES ({})",
+            quote(tbl),
+            names.join(", "),
+            marks.join(", ")
+        ),
+        params_from_iter(all.iter().map(|(_, v)| v.clone())),
+    )
+    .map_err(|e| format!("seed {tbl} {key}: {e}"))?;
+
+    let matching: Vec<String> = all
+        .iter()
+        .enumerate()
+        .map(|(i, (name, _))| format!("{} IS ?{}", quote(name), i + 1))
+        .collect();
+    let same: i64 = conn
+        .query_row(
+            &format!(
+                "SELECT COUNT(*) FROM {} WHERE {}",
+                quote(tbl),
+                matching.join(" AND ")
+            ),
+            params_from_iter(all.iter().map(|(_, v)| v.clone())),
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check seed {tbl} {key}: {e}"))?;
+    if same == 0 {
+        return Ok(());
+    }
+    let untouched: bool = conn
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM sync_rows s
+                WHERE s.tbl = ?1 AND s.row_id = ?2
+                  AND substr(s.base_hlc, 17) = (SELECT device_id FROM sync_clock WHERE id = 1)
+                  AND NOT EXISTS (SELECT 1 FROM sync_field_clocks f
+                      WHERE f.tbl = s.tbl AND f.row_id = s.row_id))",
+            params![tbl, key],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("check seed clock {tbl} {key}: {e}"))?;
+    if untouched {
+        set_floor(conn, tbl, key)?;
+    }
+    Ok(())
 }
 
 fn table_exists(conn: &Connection, name: &str) -> Result<bool, String> {
@@ -318,10 +415,11 @@ fn backfill(conn: &Connection) -> Result<(), String> {
             continue;
         }
         let key = key_expr(&quote(synced.table), synced.key);
+        let present = key_present(&quote(synced.table), synced.key);
         let count: i64 = conn
             .query_row(
                 &format!(
-                    "SELECT COUNT(*) FROM {t} WHERE NOT EXISTS (
+                    "SELECT COUNT(*) FROM {t} WHERE {present} AND NOT EXISTS (
                         SELECT 1 FROM sync_rows s WHERE s.tbl = '{name}' AND s.row_id = {key})",
                     t = quote(synced.table),
                     name = synced.table,
@@ -332,7 +430,7 @@ fn backfill(conn: &Connection) -> Result<(), String> {
             .map_err(|e| format!("count unsynced {}: {e}", synced.table))?;
         missing += count;
         if count > 0 {
-            pending.push((synced, key));
+            pending.push((synced, key, present));
         }
     }
     if missing == 0 {
@@ -340,12 +438,12 @@ fn backfill(conn: &Connection) -> Result<(), String> {
     }
     conn.execute(&clock::tick_sql(NOW_MS_SQL), [])
         .map_err(|e| format!("tick for backfill: {e}"))?;
-    for (synced, key) in pending {
+    for (synced, key, present) in pending {
         conn.execute(
             &format!(
                 "INSERT INTO sync_rows (tbl, row_id, base_hlc)
                  SELECT '{name}', {key}, {CLOCK_SQL} FROM {t}
-                 WHERE NOT EXISTS (SELECT 1 FROM sync_rows s WHERE s.tbl = '{name}' AND s.row_id = {key})",
+                 WHERE {present} AND NOT EXISTS (SELECT 1 FROM sync_rows s WHERE s.tbl = '{name}' AND s.row_id = {key})",
                 t = quote(synced.table),
                 name = synced.table,
             ),
@@ -356,12 +454,22 @@ fn backfill(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
+/// Inserts a tombstone's row. `Ok(false)` when a foreign key refuses it (its target was deleted
+/// since), so the caller can skip it; the statement leaves nothing behind.
+/// True when every key column of a row is set. A row with a NULL key is never synced.
+fn key_present(prefix: &str, key: &[&str]) -> String {
+    key.iter()
+        .map(|c| format!("{prefix}.{} IS NOT NULL", quote(c)))
+        .collect::<Vec<_>>()
+        .join(" AND ")
+}
+
 fn insert_from_json(
     conn: &Connection,
     table: &str,
     object: &Map<String, Json>,
     extra: &[(&str, Value)],
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let present: Vec<String> = columns(conn, table)?.into_iter().map(|c| c.name).collect();
     let mut names = Vec::new();
     let mut values = Vec::new();
@@ -381,7 +489,7 @@ fn insert_from_json(
         ));
     }
     let placeholders: Vec<String> = (1..=names.len()).map(|i| format!("?{i}")).collect();
-    conn.execute(
+    match conn.execute(
         &format!(
             "INSERT INTO {} ({}) VALUES ({})",
             quote(table),
@@ -389,9 +497,19 @@ fn insert_from_json(
             placeholders.join(", ")
         ),
         params_from_iter(values),
+    ) {
+        Ok(_) => Ok(true),
+        Err(error) if is_foreign_key_violation(&error) => Ok(false),
+        Err(error) => Err(format!("restore into {table}: {error}")),
+    }
+}
+
+fn is_foreign_key_violation(error: &rusqlite::Error) -> bool {
+    matches!(
+        error,
+        rusqlite::Error::SqliteFailure(code, _)
+            if code.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY
     )
-    .map_err(|e| format!("restore into {table}: {e}"))?;
-    Ok(())
 }
 
 fn json_value(value: &Json) -> Result<Value, String> {
@@ -437,6 +555,8 @@ pub(crate) fn synced_triggers(
     let tick = format!("{};", clock::tick_sql(NOW_MS_SQL));
     let key_new = key_expr("NEW", synced.key);
     let key_old = key_expr("OLD", synced.key);
+    let present_new = key_present("NEW", synced.key);
+    let present_old = key_present("OLD", synced.key);
     let stamped: Vec<&str> = columns
         .iter()
         .map(|c| c.name.as_str())
@@ -498,21 +618,21 @@ pub(crate) fn synced_triggers(
         Trigger {
             name: format!("sync_ins_{table}"),
             sql: format!(
-                "CREATE TRIGGER sync_ins_{table} AFTER INSERT ON {t}\nBEGIN\n{ins_body}\nEND",
+                "CREATE TRIGGER sync_ins_{table} AFTER INSERT ON {t}\nWHEN {present_new}\nBEGIN\n{ins_body}\nEND",
                 t = quote(table)
             ),
         },
         Trigger {
             name: format!("sync_upd_{table}"),
             sql: format!(
-                "CREATE TRIGGER sync_upd_{table} AFTER UPDATE ON {t}\nWHEN {when}\nBEGIN\n{upd_body}\nEND",
+                "CREATE TRIGGER sync_upd_{table} AFTER UPDATE ON {t}\nWHEN ({when}) AND {present_new}\nBEGIN\n{upd_body}\nEND",
                 t = quote(table)
             ),
         },
         Trigger {
             name: format!("sync_del_{table}"),
             sql: format!(
-                "CREATE TRIGGER sync_del_{table} BEFORE DELETE ON {t}\nBEGIN\n{del_body}\nEND",
+                "CREATE TRIGGER sync_del_{table} BEFORE DELETE ON {t}\nWHEN {present_old}\nBEGIN\n{del_body}\nEND",
                 t = quote(table)
             ),
         },
