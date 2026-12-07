@@ -1,11 +1,12 @@
 /*
- * The Web Consumer Contract, in its documented order: Tailwind, the dark Prebuilt Theme CSS, then the
+ * The Web Consumer Contract, in its documented order: Tailwind, the light Prebuilt Theme CSS, then the
  * Tailwind Theme Stylesheet that turns the Semantic Token Roles into utility colours (design-system
- * ADR 0005). The Site ships the dark Theme only ([ADR 0043]). There is no `dark:` variant: it would
- * follow the device scheme rather than `data-theme`, and the colour-literal check rejects one.
+ * ADR 0005). This cream demo ships the light Theme (production ships dark only, ADR 0043). There is
+ * no `dark:` variant: it would follow the device scheme rather than `data-theme`, and the
+ * colour-literal check rejects one.
  */
 @import "tailwindcss";
-@import "@trajectonomics/brand/current/dark.css";
+@import "@trajectonomics/brand/current/light.css";
 @import "@trajectonomics/brand/tailwind.css";
 /* The Theme's own type: the sans stack with its Thai fallback, line height 1.7 and Thai 1.8. */
 @import "@trajectonomics/brand/typography.css";
@@ -69,11 +70,11 @@
 
 /*
  * The one Theme states its own `color-scheme`, so the browser's own scrollbars and controls follow
- * the page and not the device: the pinned Theme CSS states no `color-scheme`, and every build ships
- * the dark Theme only ([ADR 0043]).
+ * the page and not the device: the pinned Theme CSS states no `color-scheme`. This cream demo
+ * ships the light Theme (production ships dark only, ADR 0043).
  */
-[data-theme="dark"] {
-	color-scheme: dark;
+[data-theme="light"] {
+	color-scheme: light;
 }
 
 /*

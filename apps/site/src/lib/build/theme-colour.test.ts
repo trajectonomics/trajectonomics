@@ -3,11 +3,11 @@ import type { BuiltFile } from "./built-files"
 import { TEST_TOKENS } from "./test-page"
 import { checkThemeColour } from "./theme-colour"
 
-/** The one paint every build writes: the dark Theme's background, with no device query. */
-const DARK = '<meta name="theme-color" content="#0a0a0a">'
+/** The one paint every build writes: the light Theme's background in the fixture, with no device query. */
+const PAINT = '<meta name="theme-color" content="#ffffff">'
 
 /** One built page with the head a test hands it. */
-function page(path: string, head = DARK): BuiltFile {
+function page(path: string, head = PAINT): BuiltFile {
 	return {
 		path,
 		content: `<html lang="en" data-theme="dark"><head>${head}</head><body><main></main></body></html>`,
@@ -35,11 +35,11 @@ describe("the browser bar every build paints", () => {
 	})
 
 	it("fails a page that carries the paint twice", () => {
-		expect(codes(build(page("index.html", `${DARK}${DARK}`)))).toEqual(["THEME_COLOUR_DUPLICATE"])
+		expect(codes(build(page("index.html", `${PAINT}${PAINT}`)))).toEqual(["THEME_COLOUR_DUPLICATE"])
 	})
 
 	it("fails a page whose paint is a colour the Theme does not publish", () => {
-		const wrong = DARK.replace("#0a0a0a", "#111111")
+		const wrong = PAINT.replace("#ffffff", "#111111")
 		expect(codes(build(page("index.html", wrong)))).toEqual(["THEME_COLOUR_NOT_PUBLISHED"])
 	})
 
@@ -56,12 +56,12 @@ describe("the browser bar every build paints", () => {
 
 	it("names the Theme, the colour the build wrote and the colour the Theme publishes", () => {
 		const failure = checkThemeColour(
-			build(page("index.html", DARK.replace("#0a0a0a", "#111111"))),
+			build(page("index.html", PAINT.replace("#ffffff", "#111111"))),
 			TEST_TOKENS,
 		)[0]
-		expect(failure?.message).toContain("dark")
+		expect(failure?.message).toContain("light")
 		expect(failure?.message).toContain("#111111")
-		expect(failure?.message).toContain("#0a0a0a")
+		expect(failure?.message).toContain("#ffffff")
 		expect(failure?.path).toBe("/")
 	})
 })

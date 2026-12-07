@@ -15,12 +15,12 @@ const PUBLISHED = themes(
 
 describe("the browser bar the Site's shipped Theme paints", () => {
 	it("paints one bar at the shipped Theme's background", () => {
-		expect(themePaint(PUBLISHED)).toEqual({ theme: "dark", colour: "#0a0a0a" })
+		expect(themePaint(PUBLISHED)).toEqual({ theme: "light", colour: "#ffffff" })
 	})
 
 	it("follows the published value, so a Theme change moves the bar with it", () => {
-		const restyled = themes('[data-theme="dark"] { --ds-color-background: #111111; }')
-		expect(themePaint(restyled)?.colour).toBe("#111111")
+		const restyled = themes('[data-theme="light"] { --ds-color-background: #faf7f0; }')
+		expect(themePaint(restyled)?.colour).toBe("#faf7f0")
 	})
 
 	it("paints nothing when the shipped Theme publishes no background colour", () => {
