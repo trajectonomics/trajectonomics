@@ -116,6 +116,7 @@
     if (code.includes("amount_invalid")) return t(lang, "amountInvalid");
     if (code.includes("holding_name_invalid")) return t(lang, "holdingNameInvalid");
     if (code.includes("holding_taken")) return t(lang, "holdingTaken");
+    if (code.includes("card_no_holdings")) return t(lang, "cardNoHoldings");
     return t(lang, "error");
   }
 
@@ -296,6 +297,7 @@
           type="text"
           inputmode="decimal"
           autocomplete="off"
+          onfocus={(event) => event.currentTarget.select()}
           value={units}
           oninput={(event) => {
             const next = sanitizeDecimalInput(event.currentTarget.value);
@@ -316,6 +318,7 @@
             type="text"
             inputmode="decimal"
             autocomplete="off"
+            onfocus={(event) => event.currentTarget.select()}
             value={valueText}
             oninput={(event) => {
               const next = sanitizeDecimalInput(event.currentTarget.value);
@@ -343,6 +346,7 @@
             type="text"
             inputmode="decimal"
             autocomplete="off"
+            onfocus={(event) => event.currentTarget.select()}
             value={costText}
             oninput={(event) => {
               const next = sanitizeDecimalInput(event.currentTarget.value);

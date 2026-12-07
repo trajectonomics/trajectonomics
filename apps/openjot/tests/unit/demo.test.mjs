@@ -232,7 +232,9 @@ test("the Demo's wallets start from the seeded checks and show an unset TrueMone
   assert.equal(truemoney.isComplete, false);
   assert.equal(payload.unsetCount, 1);
   assert.equal(wallet("scb").balanceSatang !== null, true);
-  assert.ok(payload.availableAccounts.every((account) => account.kind !== "card"));
+  // The enabled KTC card is listed; the other seven cards are still offered in Add wallet.
+  assert.equal(payload.availableAccounts.some((account) => account.id === "card_ktc"), false);
+  assert.equal(payload.availableAccounts.filter((account) => account.kind === "card").length, 7);
 });
 
 test("reconciling a wallet records the shortfall and lands on the actual balance", () => {

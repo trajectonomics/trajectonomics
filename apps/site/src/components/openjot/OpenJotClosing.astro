@@ -2,7 +2,6 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { OPENJOT_DOWNLOAD_URL } from "../../lib/site/openjot"
 import Mascot from "../Mascot.astro"
 
 interface Props {
@@ -12,7 +11,7 @@ interface Props {
 const { dictionary } = Astro.props
 ---
 
-{/* The download block keeps the `install` anchor, so an inbound /openjot/#install still lands (ADR 0046). */}
+{/* The sign-up action keeps the `install` anchor, so an inbound /openjot/#install still lands (ADR 0046). */}
 <section class="section-surface bg-background" aria-labelledby="openjot-closing">
 	<div class="section-inner closing">
 		<Mascot pose="wave" class="mascot-closing" />
@@ -21,13 +20,8 @@ const { dictionary } = Astro.props
 		</h2>
 		<p class="section-lede closing-lede text-foreground">{dictionary.closingLede}</p>
 		<div id="install" class="install-row closing-actions">
-			<a
-				class="closing-primary bg-primary text-primary-foreground"
-				data-bevel
-				href={OPENJOT_DOWNLOAD_URL}
-				referrerpolicy="no-referrer-when-downgrade"
-			>
-				{dictionary.downloadCta}
+			<a class="closing-primary bg-primary text-primary-foreground" data-bevel href="#testers">
+				{dictionary.testerHeroLink}
 			</a>
 		</div>
 	</div>

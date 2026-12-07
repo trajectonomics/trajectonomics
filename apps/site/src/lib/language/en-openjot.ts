@@ -13,10 +13,9 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	heroHeadingAccent: "OpenJot jots it down.",
 	heroLede:
 		"An Android app that reads the slips on your phone and logs every expense. Free, no sign-up, no ads.",
-	downloadCta: "Download the app",
 	inAppTitle: "Opened inside Instagram, LINE or Facebook?",
 	inAppText:
-		"Tap ⋮ or ⋯ at the top right and choose “Open in browser” before you download. The download works more reliably there.",
+		"Tap ⋮ or ⋯ at the top right and choose “Open in browser” before you join the test. Google sign-in only works there.",
 	demoStart: "Try the app",
 	demoHint: "Live app, sample data. Add a record, scan a slip.",
 	demoOpen: "Open full screen",

@@ -10,13 +10,24 @@ export type RecordKind = "spending" | "income" | "transfer";
  */
 export type RecordSheetKind = RecordKind | "invest";
 
+/** A wallet and, when it has one, a pocket: where money comes from or goes to. `null` is Outside. */
+export interface WalletSlot {
+  accountId: string | null;
+  pocketId: string | null;
+}
+
 /** A preset that opens the Add record sheet on one tab, from a Wallet or a holding. */
 export interface RecordSheetPreset {
   kind: RecordSheetKind;
-  accountId: string | null;
+  /** Omitted: the default slot (the last wallet used, else Cash). `null` is Other or Outside. */
+  accountId?: string | null;
   pocketId: string | null;
   /** The holding the Invest tab opens with (the holding's Record a buy button). */
   holdingId?: string | null;
+  /** A duplicate: the sheet starts from this record's amount, category, payee, note and slots (#1340). */
+  copyOf?: RecordItem;
+  /** Pay the bill (ADR 0020 section 7): a transfer into the card, starting on the amount owed, selected. */
+  payBill?: { cardId: string; amountSatang: number | null };
 }
 
 export type RecordSource =
@@ -106,6 +117,8 @@ export interface WalletsPayload {
   totalAssetsSatang: number;
   /** The known holding values of the listed wallets. */
   investedSatang: number;
+  /** What the listed cards owe: their known balances with the sign flipped (ADR 0020 section 4). */
+  owedSatang: number;
   unsetCount: number;
   wallets: WalletItem[];
   availableAccounts: Account[];
@@ -181,6 +194,10 @@ export interface ReconcileBalanceInput {
   resolution: BalanceResolution | null;
   /** Debts the difference settles: owed to you when it is positive, borrowed when negative. */
   paybacks?: ReconcilePayback[];
+  /** The computed balance the person was shown (ADR 0021). Omitted or null skips the check. */
+  expectedSatang?: number | null;
+  /** The transfer's counterpart was already confirmed in this session (ADR 0021). */
+  counterpartAlreadyChecked?: boolean;
 }
 
 /** The selections ReconcileSheet starts from, learned from the last 90 days of records. */

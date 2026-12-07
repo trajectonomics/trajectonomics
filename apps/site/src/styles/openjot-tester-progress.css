@@ -1,29 +1,29 @@
 /*
- * The OpenJot tester goal in the testers section: the count on the bar and the sentence that says what
- * is left. Nothing in it is interactive; the sign-up links follow it.
+ * The OpenJot tester goal in the sign-up: the count on the bar and the sentence that says what is left.
+ * Nothing in it is interactive; the sign-up links follow it.
  */
 
 .openjot-tester-progress {
 	display: flex;
 	width: 100%;
-	max-width: 26rem;
+	max-width: none;
 	flex-direction: column;
-	gap: 10px;
-	margin: 32px 0 0;
-	padding-top: 20px;
+	gap: 6px;
+	margin: 12px auto 0;
+	padding-top: 12px;
 	border-top: 1px solid var(--ds-color-border);
 }
 
 .openjot-tester-progress-count {
 	margin: 0;
-	font-size: 30px;
+	font-size: 24px;
 	font-variant-numeric: tabular-nums;
 	line-height: 1.1;
 }
 
 @media (min-width: 40rem) {
 	.openjot-tester-progress-count {
-		font-size: 36px;
+		font-size: 28px;
 	}
 }
 
@@ -48,4 +48,11 @@
 	font-size: 14px;
 	line-height: 1.5;
 	text-wrap: pretty;
+}
+
+/* From 64 rem the goal counter sits beside the copy, so it takes the copy's left edge. */
+@media (min-width: 64rem) {
+	.openjot-tester-progress {
+		margin-left: 0;
+	}
 }

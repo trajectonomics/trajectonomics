@@ -10,7 +10,8 @@ import {
 	OPENJOT_TESTERS_URL,
 	openJotPrivacyPolicyUrl,
 } from "../lib/site/openjot"
-import OpenJotTesters from "./openjot/OpenJotTesters.astro"
+import OpenJotHero from "./openjot/OpenJotHero.astro"
+import OpenJotSignup from "./openjot/OpenJotSignup.astro"
 import { renderComponent } from "./testing/render"
 import { scanComponent, withAttribute, withClass } from "./testing/scan"
 
@@ -36,19 +37,30 @@ function inside(page: ScannedPage, ancestor: HtmlElement, token: string): HtmlEl
 	)
 }
 
-/** The component as a scanned page, in each Language the Site builds. */
+/** The hero, which holds the sign-up and the steps, as a scanned page, in each Language the Site builds. */
 async function rendered(language: Language) {
 	const dictionary = openJotDictionaryFor(language)
-	const html = await renderComponent(OpenJotTesters, { dictionary, language })
+	const html = await renderComponent(OpenJotHero, { dictionary, language })
 	return { page: scanComponent(html), html, dictionary }
 }
 
 describe("the OpenJot tester sign-up form", () => {
 	for (const { language } of LANGUAGES) {
+		it(`sits in the hero's copy, with one id and no section of its own (${language})`, async () => {
+			const { page } = await rendered(language)
+			const signup = one(withAttribute(page, "id", "testers"), "sign-up block")
+			expect(signup.tag).toBe("div")
+			expect(signup.ancestors.some((ancestor) => "data-hero" in ancestor.attributes)).toBe(true)
+			expect(page.elements.filter((element) => element.tag === "section")).toHaveLength(1)
+			expect(
+				page.elements.some((element) =>
+					(element.attributes["class"] ?? "").includes("section-surface"),
+				),
+			).toBe(false)
+		})
+
 		it(`posts one required email to the Worker, with no script (${language})`, async () => {
-			const { page, html, dictionary } = await rendered(language)
-			const section = one(withAttribute(page, "id", "testers"), "testers section")
-			expect((section.attributes["class"] ?? "").split(/\s+/)).toContain("section-surface")
+			const { page, dictionary } = await rendered(language)
 			const form = one(withClass(page, "openjot-tester-form"), "form")
 			expect(form.attributes["method"]).toBe("post")
 			expect(form.attributes["action"]).toBe(OPENJOT_TESTERS_URL)
@@ -64,6 +76,11 @@ describe("the OpenJot tester sign-up form", () => {
 				"email label",
 			)
 			expect(text(page, label)).toBe(dictionary.testerEmailLabel)
+		})
+
+		it(`carries no script of its own, so the form works without one (${language})`, async () => {
+			const dictionary = openJotDictionaryFor(language)
+			const html = await renderComponent(OpenJotSignup, { dictionary, language })
 			expect(scriptElements(html)).toEqual([])
 		})
 
@@ -112,9 +129,15 @@ describe("the OpenJot tester sign-up form", () => {
 				OPENJOT_TESTER_OPT_IN_URL,
 			])
 			expect(links.map((link) => text(page, link))).toEqual([
-				dictionary.testerGroupLink,
-				dictionary.testerOptInLink,
+				`${dictionary.testerGroupLink}${dictionary.testerNewTabHint}`,
+				`${dictionary.testerOptInLink}${dictionary.testerNewTabHint}`,
 			])
+			for (const link of links) {
+				expect({ target: link.attributes["target"], rel: link.attributes["rel"] }).toEqual({
+					target: "_blank",
+					rel: "noopener",
+				})
+			}
 			for (const href of [OPENJOT_TESTER_GROUP_URL, OPENJOT_TESTER_OPT_IN_URL]) {
 				expect(withAttribute(page, "href", href)).toHaveLength(1)
 			}
@@ -138,7 +161,7 @@ describe("the OpenJot tester sign-up form", () => {
 			}
 			const note = one(withClass(page, "openjot-tester-note"), "privacy note")
 			expect(text(page, note)).toContain(dictionary.testerNote)
-			const link = one(withClass(page, "openjot-link"), "policy link")
+			const link = inside(page, note, "openjot-link")
 			expect(link.attributes["href"]).toBe(openJotPrivacyPolicyUrl(language))
 			expect(text(page, link)).toBe(dictionary.testerPrivacyLink)
 		})

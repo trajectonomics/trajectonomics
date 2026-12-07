@@ -3,9 +3,16 @@ import assert from "node:assert/strict";
 import {
   evalCalcExpression,
   formatBaht,
+  formatCardBaht,
   formatShortDate,
   todayYmd,
 } from "../../src/lib/format.ts";
+
+test("a card balance shows an explicit plus only in credit", () => {
+  assert.equal(formatCardBaht(-985_000), "-9,850 ฿");
+  assert.equal(formatCardBaht(20_000), "+200 ฿");
+  assert.equal(formatCardBaht(0), "0 ฿");
+});
 
 test("baht amounts group thousands and keep the satang when there are any", () => {
   assert.equal(formatBaht(0), "0");
@@ -35,6 +42,10 @@ test("amounts are rounded to whole satang, including huge ones", () => {
 test("the calculator applies precedence and rounds to two decimals", () => {
   assert.equal(evalCalcExpression("1+2*3"), 7);
   assert.equal(evalCalcExpression("(none)"), null);
+  for (const op of ["+", "-", "×", "÷", "%"]) {
+    assert.equal(evalCalcExpression(`12450${op}`), 12450, `trailing ${op}`);
+  }
+  assert.equal(evalCalcExpression("12450+500×"), 12950);
   assert.equal(evalCalcExpression("10/4"), 2.5);
   assert.equal(evalCalcExpression("10%3"), 1);
   assert.equal(evalCalcExpression("1/3"), 0.33);

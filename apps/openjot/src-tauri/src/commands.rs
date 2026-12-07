@@ -174,7 +174,7 @@ pub fn delete_budget(state: State<'_, DbState>, id: String) -> Result<(), String
 #[tauri::command]
 pub fn save_record(state: State<'_, DbState>, input: RecordInput) -> Result<RecordItem, String> {
     let conn = state.0.lock().map_err(|_| "db lock poisoned".to_string())?;
-    upsert_record(&conn, &input)
+    crate::db::save_typed_record(&conn, &input)
 }
 
 /// Confirms a category guess: files the record without marking it reviewed or touching any
@@ -1450,6 +1450,13 @@ fn run_reparse_slips_inner(
         if crate::debts::has_debt_links(conn, &rec_id) {
             continue;
         }
+        // ADR 0020 section 7: a slip that the statement turned into a card bill payment is a
+        // transfer into the card, and the re-parse never rewrites it.
+        if let Some(target) = to_account_id.as_deref()
+            && crate::cards::is_card_account(conn, target)?
+        {
+            continue;
+        }
 
         let should_prune = parsed.is_non_slip
             || (qr.is_none() && parsed.amount_satang.unwrap_or(0) <= 0);
@@ -1594,7 +1601,9 @@ fn is_known_wallet(conn: &rusqlite::Connection, account_id: &str) -> Result<bool
         )
         .optional()
         .map_err(|e| format!("check learn wallet: {e}"))?;
-    Ok(kind.is_some_and(|kind| crate::wallet::is_wallet_kind(&kind)))
+    Ok(kind.is_some_and(|kind| {
+        crate::wallet::is_wallet_kind(&kind) && !crate::cards::is_card_kind(&kind)
+    }))
 }
 
 #[tauri::command]
@@ -1733,6 +1742,39 @@ pub fn export_backup_json(state: State<'_, DbState>) -> Result<String, String> {
     serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
 }
 
+/// The window start each check adjustment carries, by record id (ADR 0020 section 9).
+fn list_adjusts_since(
+    conn: &rusqlite::Connection,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id, adjusts_since FROM records WHERE adjusts_since IS NOT NULL")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+/// Every claim a statement line or a slip holds on a record (ADR 0020 section 9).
+fn list_record_claims(conn: &rusqlite::Connection) -> Result<Vec<serde_json::Value>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT claim_key, record_id, amount_satang FROM record_claims
+             ORDER BY claim_key, record_id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(serde_json::json!({
+                "claimKey": r.get::<_, String>(0)?,
+                "recordId": r.get::<_, String>(1)?,
+                "amountSatang": r.get::<_, i64>(2)?,
+            }))
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
 /// The backup's JSON, with the intake receipt secrets on purpose (ADR 0001,
 /// decision 10): the backup is how the person can delete what they shared from
 /// another phone.
@@ -1740,7 +1782,21 @@ pub fn backup_payload(conn: &rusqlite::Connection) -> Result<serde_json::Value, 
     let accounts = list_accounts(conn)?;
     let categories = list_categories(conn)?;
     let tags = list_tags(conn)?;
-    let records = crate::analytics::query_records_in_range(conn, "1970-01-01", "2999-12-31", None)?;
+    let mut records = serde_json::to_value(crate::analytics::query_records_in_range(
+        conn,
+        "1970-01-01",
+        "2999-12-31",
+        None,
+    )?)
+    .map_err(|e| e.to_string())?;
+    let adjusts_since = list_adjusts_since(conn)?;
+    for record in records.as_array_mut().into_iter().flatten() {
+        let Some(date) = record["id"].as_str().and_then(|id| adjusts_since.get(id)) else {
+            continue;
+        };
+        record["adjustsSince"] = serde_json::json!(date);
+    }
+    let record_claims = list_record_claims(conn)?;
     let pockets = wallet::list_all_pockets(conn)?;
     let balance_anchors = wallet::list_all_anchors(conn)?;
     let own_bank_accounts = wallet::list_own_bank_accounts(conn)?;
@@ -1760,6 +1816,7 @@ pub fn backup_payload(conn: &rusqlite::Connection) -> Result<serde_json::Value, 
         "categories": categories,
         "tags": tags,
         "records": records,
+        "recordClaims": record_claims,
         "pockets": pockets,
         "balanceAnchors": balance_anchors,
         "ownBankAccounts": own_bank_accounts,
@@ -2599,6 +2656,83 @@ Scan to verify";
             payload["ownBankAccounts"][0]["last4"].as_str(),
             Some("2222")
         );
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_slip_never_teaches_an_account_number_to_a_card() {
+        let (conn, path) = temp_db();
+        assert!(is_known_wallet(&conn, "kbank").unwrap());
+        assert!(!is_known_wallet(&conn, "card_ktc").unwrap());
+        wallet::teach_own_account(&conn, "card_ktc", "1234", None, "now").unwrap();
+        let taught: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM own_bank_accounts WHERE account_id = 'card_ktc'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(taught, 0);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_reparse_never_rewrites_a_transfer_into_a_card() {
+        let (conn, path) = temp_db();
+        insert_slip_record(&conn, "rec-bill");
+        // ADR 0020 section 7, rule 2: the statement turned this unreviewed slip into a bill payment.
+        conn.execute(
+            "UPDATE records SET kind = 'transfer', account_id = 'kbank', to_account_id = 'card_ktc',
+                 to_pocket_id = NULL, category_id = NULL
+             WHERE id = 'rec-bill'",
+            [],
+        )
+        .unwrap();
+        run_reparse_slips_inner(&conn, false).unwrap();
+        run_reparse_slips_inner(&conn, true).unwrap();
+        let bill = get_record_by_id(&conn, "rec-bill").unwrap().unwrap();
+        assert_eq!(bill.kind, "transfer");
+        assert_eq!(bill.account_id.as_deref(), Some("kbank"));
+        assert_eq!(bill.to_account_id.as_deref(), Some("card_ktc"));
+        assert_eq!(bill.category_id, None);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_backup_carries_adjusts_since_and_record_claims() {
+        let (conn, path) = temp_db();
+        insert_slip_record(&conn, "adj");
+        insert_slip_record(&conn, "plain");
+        conn.execute(
+            "UPDATE records SET adjusts_since = '2026-11-01' WHERE id = 'adj'",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO record_claims (claim_key, record_id, amount_satang)
+             VALUES ('stmt:abc', 'adj', 292250)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
+             VALUES ('anchor-kept', 'card_ktc', NULL, -1000000, '2026-11-20', 'now', 1)",
+            [],
+        )
+        .unwrap();
+        let payload = backup_payload(&conn).expect("backup");
+        let records = payload["records"].as_array().expect("records");
+        let adj = records.iter().find(|r| r["id"] == "adj").expect("adj record");
+        assert_eq!(adj["adjustsSince"].as_str(), Some("2026-11-01"));
+        let plain = records.iter().find(|r| r["id"] == "plain").expect("plain record");
+        assert!(plain.get("adjustsSince").is_none());
+        assert_eq!(payload["recordClaims"][0]["claimKey"].as_str(), Some("stmt:abc"));
+        assert_eq!(payload["recordClaims"][0]["recordId"].as_str(), Some("adj"));
+        assert_eq!(payload["recordClaims"][0]["amountSatang"].as_i64(), Some(292250));
+        let anchors = payload["balanceAnchors"].as_array().expect("anchors");
+        let kept = anchors.iter().find(|a| a["id"] == "anchor-kept").expect("kept anchor");
+        assert_eq!(kept["kept"].as_bool(), Some(true));
+        assert_eq!(kept["balanceSatang"].as_i64(), Some(-1_000_000));
         cleanup(&path);
     }
 

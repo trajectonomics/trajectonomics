@@ -97,7 +97,7 @@
   let showBudgetForm = $state(false);
   let budgetScopeType = $state<"total" | "category">("total");
   let budgetCategoryId = $state<string>("cat_food");
-  let budgetLimitInput = $state<string>("5000");
+  let budgetLimitInput = $state<string>("");
   let showFabMenu = $state(false);
 
   // One category, tag or all-spending list stacked over this page. Summary stays mounted
@@ -283,6 +283,7 @@
       scopeId: budgetScopeType === "category" ? budgetCategoryId : null,
       limitSatang: Math.round(num * 100),
     });
+    budgetLimitInput = "";
     showBudgetForm = false;
   }
 
@@ -809,6 +810,7 @@
           <input
             type="number"
             bind:value={budgetLimitInput}
+            onfocus={(event) => event.currentTarget.select()}
             placeholder="5000"
             class="w-full rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none"
           />

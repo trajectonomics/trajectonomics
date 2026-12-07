@@ -644,15 +644,6 @@ test("a reconcile cannot go negative or name another wallet's pocket", () => {
     () =>
       reconcileBalance(
         state,
-        { accountId: "card", pocketId: null, actualSatang: 1, localDate: TODAY, resolution: null },
-        NOW,
-      ),
-    /unknown_account/,
-  );
-  assert.throws(
-    () =>
-      reconcileBalance(
-        state,
         {
           accountId: "scb",
           pocketId: "pocket-kbank-savings",
@@ -1314,4 +1305,96 @@ test("the Demo's wallet commands reach the same rules through runCommand", () =>
     () => runCommand(state, "add_holding", { input: { accountId: "card" } }, NOW),
     /unknown_account/,
   );
+});
+
+test("reconcile_balance refuses balance_changed and writes nothing", () => {
+  const state = demoState();
+  const computed = scbBalance(state);
+  const records = state.records.length;
+  const anchors = state.balanceAnchors.length;
+  assert.throws(
+    () =>
+      reconcileBalance(
+        state,
+        {
+          accountId: "scb",
+          pocketId: null,
+          actualSatang: computed,
+          localDate: TODAY,
+          resolution: null,
+          expectedSatang: computed + 1,
+        },
+        NOW,
+      ),
+    /balance_changed/,
+  );
+  assert.equal(state.records.length, records);
+  assert.equal(state.balanceAnchors.length, anchors);
+  assert.equal(scbBalance(state), computed);
+});
+
+test("reconcile_balance with the expected balance saves", () => {
+  const state = demoState();
+  const computed = scbBalance(state);
+  const actual = computed - 12_345;
+  reconcileBalance(
+    state,
+    {
+      accountId: "scb",
+      pocketId: null,
+      actualSatang: actual,
+      localDate: TODAY,
+      resolution: {
+        kind: "spending",
+        categoryId: "cat_other_spend",
+        countsAsIncome: true,
+        counterpartAccountId: null,
+        counterpartPocketId: null,
+        note: null,
+      },
+      expectedSatang: computed,
+    },
+    NOW,
+  );
+  assert.equal(scbBalance(state), actual);
+});
+
+test("reconcile_balance re-anchors an already checked transfer counterpart", () => {
+  const moved = (counterpartAlreadyChecked) => {
+    const state = demoState();
+    const kbankBefore = slotBalance(state, "kbank", null, TODAY).balanceSatang;
+    const actual = scbBalance(state) - 7_000;
+    reconcileBalance(
+      state,
+      {
+        accountId: "scb",
+        pocketId: null,
+        actualSatang: actual,
+        localDate: TODAY,
+        resolution: {
+          kind: "transfer",
+          categoryId: null,
+          countsAsIncome: true,
+          counterpartAccountId: "kbank",
+          counterpartPocketId: null,
+          note: null,
+        },
+        counterpartAlreadyChecked,
+      },
+      NOW,
+    );
+    return {
+      before: kbankBefore,
+      kbank: slotBalance(state, "kbank", null, TODAY).balanceSatang,
+      scb: scbBalance(state),
+      actual,
+    };
+  };
+
+  const held = moved(true);
+  assert.equal(held.kbank, held.before, "the counterpart stays at the balance the person confirmed");
+  assert.equal(held.scb, held.actual);
+
+  const shifted = moved(false);
+  assert.equal(shifted.kbank, shifted.before + 7_000, "without the flag the transfer moves the counterpart");
 });

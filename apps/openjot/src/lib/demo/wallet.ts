@@ -53,6 +53,10 @@ export function isWalletAccount(account: Account): boolean {
   );
 }
 
+function isCardAccount(state: DemoState, accountId: string | null): boolean {
+  return state.accounts.some((account) => account.id === accountId && account.kind === "card");
+}
+
 function instant(stamp: string): number {
   const parsed = Date.parse(stamp);
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -63,10 +67,16 @@ function oneMillisecondAfter(stamp: string): string {
   return new Date(instant(stamp) + 1).toISOString();
 }
 
-function latestAnchor(state: DemoState, accountId: string, pocketId: string | null): DemoAnchor | null {
+function latestAnchor(
+  state: DemoState,
+  accountId: string,
+  pocketId: string | null,
+  checkedOnly = false,
+): DemoAnchor | null {
   let latest: DemoAnchor | null = null;
   for (const anchor of state.balanceAnchors) {
     if (anchor.accountId !== accountId || anchor.pocketId !== pocketId) continue;
+    if (checkedOnly && anchor.kept) continue;
     if (latest === null || instant(anchor.setAt) > instant(latest.setAt)) latest = anchor;
   }
   return latest;
@@ -88,7 +98,14 @@ function balanceForward(
   let balance = anchor.balanceSatang;
   for (const record of state.records) {
     if (record.localDate > today) continue;
-    if (record.source === "pdf_statement") continue;
+    // A statement line moves a balance only when a card is on one side of it (ADR 0020 section 3).
+    if (
+      record.source === "pdf_statement" &&
+      !isCardAccount(state, record.accountId) &&
+      !isCardAccount(state, record.toAccountId)
+    ) {
+      continue;
+    }
     if (!countsFrom(anchor, record)) continue;
     const fromSlot = record.accountId === accountId && record.pocketId === pocketId;
     const toSlot = record.toAccountId === accountId && record.toPocketId === pocketId;
@@ -111,9 +128,11 @@ export function slotBalance(
 ): SlotBalance {
   const anchor = latestAnchor(state, accountId, pocketId);
   if (anchor === null) return { balanceSatang: null, checkedAt: null };
+  // "Last checked" is the person's check, never a kept anchor (ADR 0020 section 5).
+  const checked = latestAnchor(state, accountId, pocketId, true);
   return {
     balanceSatang: balanceForward(state, anchor, accountId, pocketId, today),
-    checkedAt: anchor.setAt,
+    checkedAt: checked?.setAt ?? null,
   };
 }
 
@@ -436,7 +455,8 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
   const wallets: WalletItem[] = [];
   const shown = new Set<string>();
   for (const account of state.accounts) {
-    if (!isWalletAccount(account) || !account.enabled) continue;
+    // A card is listed once it is enabled, by its first check (ADR 0020 section 1).
+    if (!(isWalletAccount(account) || account.kind === "card") || !account.enabled) continue;
     // The backend's order: known value, largest first, unknown last, then name.
     const holdings = state.holdings
       .filter((holding) => holding.accountId === account.id)
@@ -530,13 +550,24 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
       ),
     0,
   );
+  // What the listed cards owe: their known balances with the sign flipped (ADR 0020 section 4).
+  const owedSatang =
+    0 -
+    wallets.reduce(
+      (sum, wallet) =>
+        wallet.account.kind === "card" && wallet.balanceSatang !== null
+          ? sum + wallet.balanceSatang
+          : sum,
+      0,
+    );
   return {
     totalAssetsSatang,
     investedSatang,
+    owedSatang,
     unsetCount: wallets.filter((wallet) => !wallet.isComplete).length,
     wallets,
     availableAccounts: state.accounts.filter(
-      (account) => isWalletAccount(account) && !shown.has(account.id),
+      (account) => (isWalletAccount(account) || account.kind === "card") && !shown.has(account.id),
     ),
   };
 }
@@ -588,6 +619,14 @@ function findWallet(state: DemoState, accountId: string): Account {
   return account;
 }
 
+function findWalletOrCard(state: DemoState, accountId: string): Account {
+  const account = state.accounts.find((candidate) => candidate.id === accountId);
+  if (account === undefined || (!isWalletAccount(account) && account.kind !== "card")) {
+    throw new Error("unknown_account");
+  }
+  return account;
+}
+
 export function createPocket(
   state: DemoState,
   accountId: string,
@@ -620,6 +659,7 @@ export function createPocket(
     balanceSatang: 0,
     localDate: localDate(now),
     setAt: stamp,
+    kept: false,
   });
   account.enabled = true;
   return pocketItem(state, pocket, localDate(now));
@@ -669,7 +709,11 @@ export function archivePocket(state: DemoState, id: string, today: string): void
 
 /** Hides a wallet; its records and checks stay, so adding it back brings the balance with it. */
 export function removeWallet(state: DemoState, accountId: string, today: string): void {
-  const account = findWallet(state, accountId);
+  const account = findWalletOrCard(state, accountId);
+  // A card that owes money, or is in credit, stays listed (wallet.rs remove_wallet); at 0 or unchecked it goes.
+  if (account.kind === "card" && (slotBalance(state, account.id, null, today).balanceSatang ?? 0) !== 0) {
+    throw new Error("card_has_balance");
+  }
   const touches = (r: { accountId: string | null; toAccountId: string | null }) =>
     r.accountId === account.id || r.toAccountId === account.id;
   if (state.recurringRules.some(touches) || state.records.some((r) => r.localDate > today && touches(r))) {
@@ -771,7 +815,7 @@ export function reconcileGuess(
   pocketId: string | null,
   today: string,
 ): ReconcileGuess {
-  const account = findWallet(state, accountId);
+  const account = findWalletOrCard(state, accountId);
   if (pocketId !== null) {
     const pocket = findPocket(state, pocketId);
     if (pocket.accountId !== account.id) throw new Error("unknown_pocket");
@@ -826,8 +870,12 @@ export function reconcileBalance(
   input: ReconcileBalanceInput,
   now: Date,
 ): WalletsPayload {
-  if (input.actualSatang < 0) throw new Error("negative_balance");
-  const account = findWallet(state, input.accountId);
+  // A card is checked like a wallet (ADR 0020 section 5); pockets and holdings still refuse one.
+  const found = state.accounts.find((candidate) => candidate.id === input.accountId);
+  const account = found?.kind === "card" ? found : findWallet(state, input.accountId);
+  // A card's balance may be a credit (ADR 0020 section 5); no other wallet's may be negative.
+  if (input.actualSatang < 0 && account.kind !== "card") throw new Error("negative_balance");
+  if (account.kind === "card" && (input.paybacks ?? []).length > 0) throw new Error("invalid_payback");
   const pocketId = input.pocketId === "" ? null : input.pocketId;
   if (pocketId !== null) {
     const pocket = findPocket(state, pocketId);
@@ -837,6 +885,8 @@ export function reconcileBalance(
   const today = localDate(now);
   const anchor = latestAnchor(state, account.id, pocketId);
   const computed = anchor === null ? null : balanceForward(state, anchor, account.id, pocketId, today);
+  const expected = input.expectedSatang ?? null;
+  if (expected !== null && computed !== expected) throw new Error("balance_changed");
   let recordStamp: string | null = null;
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
@@ -940,6 +990,17 @@ export function reconcileBalance(
         throw new Error("transfer_same_slot");
       }
 
+      // A counterpart the session already confirmed keeps its balance from before this transfer
+      // (ADR 0021), read before the transfer record is written.
+      const counterpartAnchor =
+        isTransfer && input.counterpartAlreadyChecked === true && counterpartAccountId !== null
+          ? latestAnchor(state, counterpartAccountId, counterpartPocketId)
+          : null;
+      const counterpartHeld =
+        counterpartAnchor === null || counterpartAccountId === null
+          ? null
+          : balanceForward(state, counterpartAnchor, counterpartAccountId, counterpartPocketId, today);
+
       state.records.push({
         id: `rec-demo-${state.nextId++}`,
         kind,
@@ -971,6 +1032,21 @@ export function reconcileBalance(
           ? (b.localTime ?? "").localeCompare(a.localTime ?? "")
           : b.localDate.localeCompare(a.localDate),
       );
+      if (counterpartAnchor !== null && counterpartAccountId !== null && counterpartHeld !== null) {
+        let holdSetAt = oneMillisecondAfter(demoStamp(now));
+        if (instant(holdSetAt) <= instant(counterpartAnchor.setAt)) {
+          holdSetAt = oneMillisecondAfter(counterpartAnchor.setAt);
+        }
+        state.balanceAnchors.push({
+          id: `anchor-demo-${state.nextId++}`,
+          accountId: counterpartAccountId,
+          pocketId: counterpartPocketId,
+          balanceSatang: counterpartHeld,
+          localDate: input.localDate,
+          setAt: holdSetAt,
+          kept: true,
+        });
+      }
     }
   }
 
@@ -988,6 +1064,7 @@ export function reconcileBalance(
     balanceSatang: input.actualSatang,
     localDate: input.localDate,
     setAt,
+    kept: false,
   });
   return walletsPayload(state, today);
 }

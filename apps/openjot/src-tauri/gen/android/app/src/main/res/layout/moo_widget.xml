@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Home-screen widget (#81): one full-bleed robot picture for the person's state, with the open
      streak and one short line in the picture's empty top-left corner. Drawn by MooWidget.kt from
-     the app's snapshot; the whole widget opens the app. -->
+     the app's snapshot; the whole widget opens the app, and the Add and Scan buttons open it on
+     their own intents. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -69,5 +70,35 @@
                 android:layout_height="0dp"
                 android:layout_weight="3" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- Scan above Add (#1339), stacked in the bottom-start corner: every tile keeps the robot
+         centre or right and the top-left for the streak, so the lower-left column is the one
+         place they cover nothing. MooWidget.kt hides Scan on a widget too short for both. -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="8dp"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/widget_scan"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/widget_button_round"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_scan" />
+
+        <ImageView
+            android:id="@+id/widget_add"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/widget_button_round"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_add" />
     </LinearLayout>
 </FrameLayout>
