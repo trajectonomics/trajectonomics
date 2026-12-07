@@ -40,8 +40,8 @@ This ADR models a card. The edge cases and the build plan are in
 - **Record claim**: a row saying that an existing record stands for one statement line or one
   slip, so that line or slip is not written again (section 6).
 - **Kept anchor**: an anchor the engine writes to keep a slot at a balance it already showed,
-  marked `kept = 1`. It moves neither "last checked" nor the start of a later check's window
-  (section 5).
+  marked `kept = 1`. It moves neither "last checked", nor the start of a later check's window,
+  nor the day from which records count (section 5).
 
 ## Decision
 
@@ -205,8 +205,8 @@ re-import only when every adjustment it shrank is gone too, and then nothing is 
 **A purchase typed after the check.** A card purchase typed after the check but dated in its
 window does not move the card (the anchor covers it), yet the month's spending counts it beside
 the adjustment that already guessed at it. When a debit line is absorbed by such a record (created
-after the adjustment), the line's amount also shrinks the covering adjustments, as a written line
-would.
+after the adjustment), or exact-matched by one (section 6, rule 2), the line's amount also shrinks
+the covering adjustments, as a written line would.
 
 **Kept anchors.** Two rules write an anchor the person did not type, to keep a slot at a balance
 it already showed: section 6's placeholder rule, and ADR 0021's counterpart re-anchor. Each is
@@ -214,7 +214,9 @@ saved with `balance_anchors.kept = 1` (new column, default 0, added the way `ini
 columns, `db.rs:453`). A slot's balance counts forward from its latest anchor of either kind, as
 ADR 0009 says. `checked_at` (`slot_balance`, `wallet.rs:351-362`) and `adjusts_since` read only
 anchors with `kept = 0`, so the card's "last checked" stays the person's check, and a later
-check's window still starts at that check: a line dated between the two anchors falls in it.
+check's window still starts at that check. Section 6's kept anchor also keeps the latest anchor's
+`local_date`, so the day from which records count does not move: a card record dated after the
+person's check still moves the card, even when it is entered after the kept anchor.
 
 **A record with debt links is never shrunk or deleted.** When `has_debt_links` (`debts.rs:621`) is
 true for an adjustment, it stays whole. Deleting it would delete its debts, because
@@ -252,7 +254,11 @@ several payment lines (rule 1 below: a bill paid in two parts), and each line's 
 be found again on a re-import. Limiting an adjustment to one line was rejected: the second part
 would become a placeholder, and completing it would move the bank a second time. The key pairs
 the claim with its record, because one line can be spread over two covering adjustments
-(section 5); the sum of one `claim_key`'s amounts never exceeds the line or the slip. With
+(section 5); the parts of one line or slip spread over covering adjustments never add up to more
+than the line or the slip. A record that takes a whole line (an exact match or an absorbed line)
+holds a claim of the full amount, and a debit taken by a purchase typed after the check also
+shrinks the covering adjustments (section 5), so that line's `claim_key` may sum to up to twice
+the line. With
 `ON DELETE CASCADE`, a record the person deletes releases its claims. The next import writes a
 released line again, which is right (the person said that record was wrong), unless another
 record still holds a claim of that line (section 5: a line shrinks an adjustment at most once).
@@ -266,7 +272,9 @@ record still holds a claim of that line (section 5: a line shrinks an adjustment
    either side, the line's `local_date`, `amount_satang` and `payee_normalized`,
    `adjusts_since IS NULL`, and moves the card the line's way (a debit takes spending or a buy
    paid from the card; a credit takes income on the card or a transfer into it) gets the line's
-   `stmt:` claim and counts in `duplicates`. Each exact match uses up one record. Today's
+   `stmt:` claim and counts in `duplicates`. Each exact match uses up one record. A debit matched
+   by a record created after a covering spending check adjustment also shrinks the covering
+   adjustments (section 5). Today's
    `matching_records` (`statement.rs:627`) only counts such records against the line's occurrence
    number `nth` (`statement.rs:539`, compared at `:543`) and marks nothing, so a record skipped that way could absorb
    a second line through the debit rule below. `nth` stays in the fingerprint only.
@@ -295,7 +303,17 @@ absorbed (it gets a `stmt:` claim of `A` on `B`) by the oldest record `B` with n
    record may be rewritten). The importer rewrites `B` with a direct `UPDATE`, as it writes every
    line today (`statement.rs:564-585`), never through `upsert_record`, so no save hook runs.
 
-An unmatched payment line, or the part of one that no adjustment took, is written as a **payment
+**The rest of a spread line.** When adjustments took part of a credit line, the rest `R` first
+looks for the oldest transfer into this card from a wallet, not claimed by a statement, with no
+debt links, `amount_satang = R`, `local_date` within `d ± 5` days and
+`source != 'pdf_statement'`. That record gets a `stmt:` claim of `R`, is not changed beyond it,
+and nothing is written for the rest. This is the transfer a slip writes for its own rest
+(section 7, rule 2). Example: a card check finds 5,000 less owed, explained as a transfer from
+KBank. The 6,000 KBank slip claims 5,000 on the adjustment and writes a 1,000 transfer. The
+statement's 6,000 payment line then claims 5,000 of the adjustment's `stmt:` room and the 1,000
+transfer. No placeholder is written, so KBank drops 6,000 in all and the card is credited once.
+
+An unmatched payment line, or the part of one that nothing took, is written as a **payment
 placeholder** of that amount: a transfer with `account_id = NULL`, `to_account_id` = the card,
 `parse_status = 'needs_review'`, `is_reviewed = 0`, the line's fingerprint in its note. Any other
 unmatched credit (refund, cashback, `CR`, brackets), or its rest, is income on the card with
@@ -306,8 +324,8 @@ claimed by a statement, with `R.account_id` = this card, `kind = 'spending'`, `a
 `local_date` within `d − 3 … d`, `source != 'pdf_statement'` and `adjusts_since IS NULL`; the
 payee is not compared. Otherwise it is written as spending on the card, category from
 `classify_local`, `needs_review` when none. Each written debit, and each debit absorbed by a
-record created after a covering spending check adjustment, then shrinks the covering adjustments
-(section 5).
+or exact-matched record created after a covering spending check adjustment, then shrinks the
+covering adjustments (section 5).
 
 **A bill payment recorded after the import.** Three paths can put a second credit on a card beside
 an unreviewed placeholder for the same payment. Each one deletes, in its own transaction, the
@@ -347,14 +365,21 @@ while the record that replaces it may still count: a bank check's adjustment is 
 card would then be credited twice. So `replace_placeholder` works out the card's computed balance
 before the save, and again after the placeholder is deleted and the record is written. When the
 two differ (exactly one of the placeholder and the record counts from the card's latest anchor),
-it writes a kept anchor (section 5) on the card at the balance from before the save, dated
-today, with `set_at` after the record's save and after the card's latest anchor, the rule
-`reconcile_balance` uses for its own anchor (`wallet.rs:1758-1772`). A save writes at most one
-such anchor on a card. When ADR 0021's counterpart re-anchor applies to the same save (the card
-was confirmed earlier in the session), both rules ask for the same value, the card's balance
-before the transfer, and one anchor is written. Example: a placeholder of 5,000 dated the 10th,
-a card check on the 12th, then on the 15th a KBank check 5,000 lower explained as a transfer to
-the card. The placeholder is deleted, KBank drops 5,000, and the card stays at what it showed.
+it writes a kept anchor (section 5) on the card with the latest anchor's `local_date`, `set_at`
+1 ms after the latest anchor's (`latest_anchor` picks the greatest `set_at`,
+`wallet.rs:301-309`), and the latest anchor's balance less (after − before). Every record that
+counted from the latest anchor still counts from the kept one (`counts_from`,
+`wallet.rs:198-212`), so the card shows its balance from before the save, and a record dated
+after the latest anchor that is entered later still moves the card. An anchor dated today would
+not: a card purchase dated between the check and today, imported later, would count from neither
+anchor, and the next card check would book it again as spending. A save writes at most one such
+anchor on a card. When ADR 0021's counterpart re-anchor applies to the same save (the card was
+confirmed earlier in the session), both rules keep the card at its balance before the transfer,
+and one anchor is written, by this rule. Example: a placeholder of 5,000 dated the 10th, a card
+check on the 12th owing 7,000, then on the 15th a KBank check 5,000 lower explained as a transfer
+to the card. The placeholder is deleted, KBank drops 5,000, and the kept anchor is dated the 12th
+at −12,000, so the card still shows 7,000 owed. A statement imported on the 20th with a 1,000
+purchase dated the 14th then shows 8,000 owed, and the next card check finds no difference.
 
 The statement's summary rows stay skipped, and the new balance is not turned into a check.
 

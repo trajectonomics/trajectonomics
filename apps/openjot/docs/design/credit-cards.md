@@ -117,9 +117,9 @@ errors are shown today).
 | A check found "owes 3,000 more", then the statement names those purchases | The spending check adjustment shrinks by the purchases written in its window and is deleted at 0; the balance does not move. The month's spending counts each purchase once. |
 | The same statement imported after that | Its lines are fingerprinted, so nothing is written and the adjustment does not shrink again. |
 | Two checks on one day: the morning owes 3,000 more, the evening 500 more; then the statement names 1,000 of purchases dated before that day | Each line's amount is used once, oldest adjustment first: the morning adjustment shrinks to 2,000 and the evening one stays 500. 1,000 is taken off in all, against 1,000 named. |
-| The same, with a morning adjustment of 300 and a 1,000 line | The morning adjustment takes 300 and is deleted; the other 700 shrinks the evening one. The line holds two claims, 300 and 700. |
+| The same, with a morning adjustment of 300 and a 1,000 line | The morning adjustment takes 300 and is deleted, and its 300 claim goes with it (`ON DELETE CASCADE`, `foreign_keys = ON` at `db.rs:293`); the other 700 shrinks the evening one. The line keeps one claim, 700 on the evening adjustment, so a re-import still finds its fingerprint. |
 | The person deletes a statement line the import wrote and that shrank an adjustment, then imports the statement again | The adjustment still holds the line's shrink claim, so the fingerprint is found: nothing is written and nothing shrinks again. Decided: the line stays deleted, as the person asked. If the adjustment is gone too (shrunk to 0), the line is written again and there is nothing left to shrink. |
-| A card purchase typed after the check, dated in its window, then the statement prints it | The line is absorbed by the typed record, and because that record was created after the adjustment, the line's amount also shrinks the adjustment, so the purchase is not counted in both. |
+| A card purchase typed after the check, dated in its window, then the statement prints it | The line is absorbed or exact-matched by the typed record, and because that record was created after the adjustment, the line's amount also shrinks the adjustment, so the purchase is not counted in both. |
 | A check found "owes less", explained as a transfer from KBank, then the statement prints the payment | The payment line falls in the adjustment's window and is absorbed by it (rule 1); no placeholder. |
 | The same, but the bill was paid in two lines (5,000 + 5,000 against a 10,000 adjustment) | Both lines are absorbed: the adjustment holds two `stmt:` claims, and its amount less them still covered each. A re-import finds both fingerprints in `record_claims` and writes nothing. |
 | A spending check adjustment that carries a debt, then the statement names its purchases | The adjustment is never shrunk or deleted (`has_debt_links`; deleting would cascade to its debts). The lines are written; the window's spending counts twice until the person edits it. Accepted. |
@@ -137,14 +137,15 @@ errors are shown today).
 | A placeholder the person completes ("from KBank"), then the KBank slip arrives | The slip is recorded against the completed placeholder (its `slips` row points at it); no second transfer. |
 | A second KBank slip of the same amount after that | The placeholder already has a `slips` row, so it is not reused: the slip is written as its own transfer. |
 | A card check found "owes less", explained as a transfer from KBank, then the KBank slip for that payment arrives | The slip is recorded against the covering transfer adjustment (its `slips` row points at it, plus a `slip:` claim); KBank does not drop twice. |
+| A card check found 5,000 less owed, explained as a transfer from KBank; a 6,000 KBank slip claims 5,000 and writes a 1,000 transfer; then the statement's 6,000 payment line | The line claims 5,000 of the adjustment's `stmt:` room, and its 1,000 rest claims the slip's 1,000 transfer (unclaimed, within 5 days). No placeholder: KBank drops 6,000 in all and the card is credited once. |
 | A placeholder, then the person types the bill payment by hand | The record sheet's save (`save_typed_record`) deletes the unreviewed placeholder of that card and amount within 5 days; the typed transfer replaces it. A transfer dated after today deletes nothing. |
 | A placeholder, then the person edits an existing slip or purchase into a transfer to the card | The same: any record sheet save that makes a record a transfer into the card deletes the placeholder. Completing the placeholder itself does not. |
 | A placeholder, then a KBank check is lower and explained as a transfer to the card | `reconcile_balance` deletes the unreviewed placeholder of that amount dated in the check's window, so the card is not credited twice. Its adjustment saves through `upsert_record`, which deletes nothing. |
 | Two equal unreviewed placeholders, then a KBank check explained as a transfer to the card | Exactly one is deleted, by the check's own rule. The other stays for review. |
-| A placeholder dated the 10th, a card check on the 12th, then a KBank check on the 15th explained as a transfer to the card | The placeholder is deleted. The card's check already counted it, and the adjustment (dated the 15th) would credit the card again, so the card gets a kept anchor at its balance from before the save. KBank drops 5,000; the card stays at what it showed. "Last checked" stays the 12th. |
+| A placeholder dated the 10th, a card check on the 12th, then a KBank check on the 15th explained as a transfer to the card | The placeholder is deleted. The card's check already counted it, and the adjustment (dated the 15th) would credit the card again, so the card gets a kept anchor dated the 12th, `set_at` 1 ms after the check's, at the check's balance less the adjustment. KBank drops 5,000; the card stays at what it showed. "Last checked" stays the 12th. |
 | The same, but the card was not checked after the placeholder | The placeholder counted on the card and the adjustment replaces it one for one: the card's balance does not change, and no anchor is written. |
 | A placeholder, then a recurring transfer into the card falls due | `post_due_recurring` deletes the unreviewed placeholder of that amount within 5 days, through the same helper, so an automatic card payment is not credited twice. |
-| A statement line dated between a card's check and a kept anchor, imported later | It does not move the balance (ADR 0009's rule for a line dated before the latest anchor). The next check's window starts at the person's check, not the kept anchor, so its adjustment shrinks by that line. |
+| The same, owing 7,000 on the 12th, then a statement imported on the 20th with a 1,000 purchase dated the 14th | The kept anchor keeps the check's date, so the line counts: the card owes 8,000. The next card check finds no difference, so nothing is counted twice. |
 | A placeholder or slip record with a debt or payback | Never absorbed, rewritten or deleted (ADR 0013). |
 | An unreviewed card-bill slip turned into a transfer, then any slip import | The re-parse passes over a record whose `to_account_id` is a card, so the transfer stays. |
 | A bank slip paying a card that is not enabled | Stays spending under Loans & cards, as today. The re-parse never converts it later. |
@@ -258,6 +259,7 @@ Rust tests:
 - `wallet::tests::a_placeholder_the_cards_check_already_counted_is_replaced_without_crediting_the_card_again` (placeholder of 5,000 on the 10th, a card check on the 12th, a KBank check on the 15th explained as a transfer to the card: the placeholder is gone, KBank is 5,000 lower, the card's balance and `checked_at` are as before, one kept anchor)
 - `wallet::tests::a_replaced_placeholder_the_card_had_not_checked_writes_no_anchor`
 - `wallet::tests::a_kept_anchor_moves_neither_checked_at_nor_the_next_checks_window`
+- `wallet::tests::a_card_purchase_dated_after_the_check_and_imported_after_a_kept_anchor_still_moves_the_card` (card check on the 12th owing 7,000; a KBank check on the 15th explained as a transfer to the card replaces a 5,000 placeholder dated the 10th; a statement imported on the 20th has a 1,000 purchase dated the 14th: the kept anchor's `local_date` is the 12th, the card owes 8,000, and a card check at 8,000 writes no adjustment)
 - `wallet::tests::the_counterpart_reanchor_is_a_kept_anchor`
 - `wallet::tests::teaching_an_own_account_never_targets_a_card` (an edit points a slip's transfer at `card_ktc` through `upsert_record`; `own_bank_accounts` stays empty)
 - `wallet::tests::a_card_refuses_pockets_and_holdings`
@@ -282,13 +284,15 @@ Rust tests:
 - `statement::tests::a_matched_window_is_five_days_for_payments_and_three_for_purchases`
 - `statement::tests::statement_purchases_shrink_a_spending_check_adjustment_and_delete_it_at_zero`
 - `statement::tests::two_same_day_adjustments_shrink_by_each_line_once_oldest_first` (morning 3,000 more, evening 500 more, 1,000 of lines: 2,000 and 500 left)
-- `statement::tests::a_line_larger_than_the_oldest_adjustment_carries_its_rest_to_the_next` (300 and 3,000, a 1,000 line: the first deleted, the second 2,300, two claims summing to 1,000)
+- `statement::tests::a_line_larger_than_the_oldest_adjustment_carries_its_rest_to_the_next` (300 and 3,000, a 1,000 line: the first deleted with its claim, the second 2,300 holding one 700 claim; a re-import writes nothing)
 - `statement::tests::deleting_a_written_line_and_reimporting_never_shrinks_an_adjustment_twice`
 - `statement::tests::a_line_absorbed_by_a_purchase_typed_after_the_check_shrinks_the_adjustment`
+- `statement::tests::a_line_exact_matched_by_a_purchase_typed_after_the_check_shrinks_the_adjustment`
 - `statement::tests::a_payment_line_is_spread_over_two_same_day_transfer_adjustments`
 - `statement::tests::shrinking_a_check_adjustment_leaves_the_card_balance_unchanged`
 - `statement::tests::a_payment_line_in_a_transfer_check_adjustments_window_is_absorbed`
 - `statement::tests::one_transfer_check_adjustment_absorbs_a_bill_paid_in_two_lines_and_a_reimport_writes_nothing`
+- `statement::tests::a_slip_then_its_payment_line_claims_the_slips_transfer_for_the_rest` (a card check 5,000 less owed, explained as a transfer from KBank; a 6,000 KBank slip claims 5,000 and writes a 1,000 transfer; the 6,000 payment line: two `stmt:` claims, 5,000 and 1,000, no placeholder, KBank 6,000 lower in all, the card's balance unchanged by the import)
 - `statement::tests::a_check_adjustment_with_a_debt_is_never_shrunk_or_deleted`
 - update `statement::tests::every_issuer_names_itself_and_reads_a_dated_line` to the card ids
 - `commands::tests::a_slip_never_teaches_an_account_number_to_a_card`
