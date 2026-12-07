@@ -194,21 +194,36 @@ unit of encryption and of sharing is decided now, before any code exists.
     Founding Member keeps including Sync.
 
     **A lapsed plan (owner, 2026-12-07).** A plan lapses when its subscription has ended and the
-    daily reconcile against Polar confirms it, never on a webhook alone (#1386). Then, for every
-    space owned by an account on that plan:
+    daily reconcile against Polar confirms it, never on a webhook alone (#1386). Payment is checked
+    from stage 3 of [ADR 0008](0008-sync-is-tested-before-it-takes-money.md); an account with no
+    plan on the day stage 3 starts lapses that day. A lapse applies to every space owned by an
+    account on that plan:
 
-    - The relay refuses pushes. It still accepts the log entries that take access away or replace
-      a key (`remove`, `leave`, `rotate`, `key-change`, and a `set-role` that takes a right away),
-      with their envelopes, so a lapse never stops someone cutting off access.
-    - Pulls and the export keep working for 30 days. Paying again within them restores pushes,
-      and nothing is lost.
-    - An email warns at the lapse and again 7 days before the end. Then the relay deletes the
-      space's records, log and envelopes.
+    - **Writing stops.** The relay refuses ordinary pushes, new spaces, and the log entries that
+      give access (`add`, `transfer`, a `set-role` that gives a right).
+    - **Taking access away keeps working.** The relay still accepts `remove`, `leave`, `rotate`,
+      `key-change` and a `set-role` that takes a right away, with their envelopes, and the re-sign
+      each one requires: pushes whose `cause` is that entry's number (decision 4). Changing one's
+      own keys (`PUT /v1/me/keys`), cancelling a kit and the owner deleting a space keep working
+      too.
+    - **Emergency access keeps working** (ADR 0005): requests, Deny, Allow now, release, and a kit
+      holder's `add` of their own account as a `reader`.
+    - **Reading keeps working for 30 days.** Pulls and history keep working, so a new device can
+      still fetch the records and export them. A device that already has them can export at any
+      time.
+    - **Paying again within the 30 days** restores everything, and nothing is lost.
+    - **The owner and the members of each space are emailed** on day 0 and day 23.
+    - **On day 30 the relay deletes** the space's records, their history, its log and envelopes,
+      and keeps only a marker: the space id and the reason `lapsed`. Before it deletes, it checks
+      Polar again and that both emails were sent, and waits while it can't confirm either. An
+      emergency request that is pending, or was answered in the last 30 days, holds the deletion
+      until 30 days after it was released or denied.
+    - **Paying again after the deletion** starts a new space with a new id, seeded from a device
+      (ADR 0006, decision 7). The members of a shared space are invited again.
 
-    Devices keep their full local copies throughout. A device that finds its space deleted keeps
-    its records and tells the person; it never reads the deletion as the records being deleted.
-    The rule applies from stage 3 of [ADR 0008](0008-sync-is-tested-before-it-takes-money.md);
-    stages 1 and 2 check no payment.
+    Devices keep their full local copies throughout. A device that finds the `lapsed` marker, or
+    finds its space missing with no owner's deletion notice (ADR 0004, decision 10), keeps its
+    records and tells the person. It never reads the deletion as the records being deleted.
 
 ## Consequences
 

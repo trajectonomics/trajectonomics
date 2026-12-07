@@ -164,9 +164,13 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    member's own device re-signs their records under the new key (decision 3). This is the step
    that stops a relay from silently replacing someone's key after they joined. The owner's own
    key-change is written by the owner's device, signed with the old key, as part of the rotation.
-10. **Deleting a space.** The owner deletes it; the relay drops its changes, log and envelopes at
-    once. Members' apps remove its records on their next sync and say so. A copy someone made
-    outside the app can't be recalled.
+10. **Deleting a space.** The owner's device signs a deletion notice with the owner's identity key,
+    over the space id and the current log head. The relay drops the space's changes, log and
+    envelopes at once and keeps only that notice. Members' apps remove its records on their next
+    sync, and say so, only when the notice verifies under the owner's key at a head that is or extends
+    the one they last saw. A space that is gone without such a notice, whether the relay lost it,
+    deleted it for a lapsed plan (ADR 0002, decision 10) or lies, leaves every device's records in
+    place. A copy someone made outside the app can't be recalled.
 
 ## Consequences
 
