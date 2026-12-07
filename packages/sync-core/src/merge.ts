@@ -1,6 +1,7 @@
 import { type Clock, compareClocks, isClock, parseClock } from "./clock"
 import { SyncError } from "./errors"
 import { canonicalize, type JsonObject, type JsonValue } from "./jcs"
+import { compareUtf8 } from "./order"
 
 /** One field's value and the clock of the edit that wrote it. */
 export type FieldValue = readonly [JsonValue, Clock]
@@ -31,7 +32,7 @@ export function mergeRecords(a: RecordState, b: RecordState): MergeResult {
 	}
 	const left = checkedFields(a)
 	const right = checkedFields(b)
-	const names = [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()
+	const names = [...new Set([...Object.keys(left), ...Object.keys(right)])].sort(compareUtf8)
 	const merged: Array<[string, FieldValue]> = []
 	const conflicts: string[] = []
 	for (const name of names) {
@@ -106,7 +107,7 @@ function winner(
 	if (order !== 0) return { field: order > 0 ? x : y, clash: false }
 	const [left, right] = [canonicalize(x[0]), canonicalize(y[0])]
 	if (left === right) return { field: x, clash: false }
-	return { field: left > right ? x : y, clash: true }
+	return { field: compareUtf8(left, right) > 0 ? x : y, clash: true }
 }
 
 function freezeState(

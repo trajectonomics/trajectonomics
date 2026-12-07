@@ -1,4 +1,5 @@
 import { SyncError } from "./errors"
+import { compareUtf8 } from "./order"
 
 /**
  * One change in a pull. `kind` is `create` for a record the device does not hold yet, which never
@@ -38,7 +39,7 @@ export function shouldHold(pull: PullState): string[] {
 	}
 	return [...counts.keys()]
 		.filter((author) => exceeds(counts.get(author) ?? 0, pull.heldRecordCount))
-		.sort()
+		.sort(compareUtf8)
 }
 
 function countsTowardHold(change: Incoming): boolean {

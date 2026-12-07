@@ -55,5 +55,14 @@ export async function mergeTieCases() {
 			},
 			"The mirror of the previous case: merging in the other order must give the same value, so the merge is commutative (ADR 0006, decision 5).",
 		],
+		[
+			"an equal-clock tie is decided by UTF-8 byte order, not UTF-16: an astral character beats a BMP one",
+			"merge-records",
+			{
+				a: record(withField("memo", "Ａ", at(7, 0, PHONE))),
+				b: record(withField("memo", "😀", at(7, 0, PHONE))),
+			},
+			"Canonical JSON '\"Ａ\"' starts with bytes 22 EF BC A1, and '\"😀\"' starts with 22 F0 9F 98 80. F0 > EF, so the emoji wins. JavaScript's < compares UTF-16 code units (0xFF21 > 0xD83D) and would pick Ａ, which is why the merge orders by UTF-8 bytes as Rust's str does.",
+		],
 	])
 }

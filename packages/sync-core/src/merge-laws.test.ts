@@ -28,7 +28,7 @@ const pick = <T>(random: () => number, items: readonly T[]): T =>
 
 /**
  * A random record. A field's value is a function of its name and clock, so two states can never
- * hold one clock with two values, which is the one thing a merge refuses.
+ * hold one clock with two values; the collision tests below cover that case.
  */
 function randomState(random: () => number): RecordState {
 	const fields: Record<string, [string, string]> = {}
