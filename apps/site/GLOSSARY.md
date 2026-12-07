@@ -216,7 +216,7 @@ _Avoid_: Preview card, OG tags
 The 1200 × 630 PNG a page advertises as `og:image`, painted in the shipped Theme's colours and
 written to `public/og/<name>.png` by `scripts/share-image.ts` before every build (`org-<language>.png`
 for the organisation's home, `<language>.png` for the OpenRetire page, `openjot-<language>.png` for
-OpenJot). The organisation's card prints the headline and both product names as text; OpenRetire's
+OpenJot). The organisation's card prints the headline as text, on the two lines the hero breaks it into; OpenRetire's
 card shows the answer as a picture: the Language's category line above a net-worth line, grey while
 working and orange once free to stop, with the FI date written on the curve, and the Mascot
 standing at its right pointing back at it; OpenJot's card keeps the page's one-line summary. It is generated and never committed, and it is no

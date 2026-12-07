@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded
 ---
 
 # Every build ships the dark Theme only
+
+Superseded for the Site by [ADR 0047](./0047-the-site-ships-a-warm-cream-light-theme.md) on 2026-12-07: the Site ships the warm cream light Theme only.
 
 [ADR 0016](./0016-the-site-ships-the-dark-theme.md) forced the dark Theme in production, but a
 preview build, `astro dev` and the component tests shipped both Themes and followed the device, so

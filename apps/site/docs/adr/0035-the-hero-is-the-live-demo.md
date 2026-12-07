@@ -161,3 +161,17 @@ click.
 The window opens at 90%, not 100%. The markup, the `<noscript>` iframe and the script's first step all
 start there, so there is no flash and nothing is announced on load, and the percentage button resets to
 90%. The eight browser-zoom steps and the rest of the policy are unchanged.
+
+## Amendment (2026-12-07): the organisation home shows both windows
+
+On 2026-12-07 the owner moved the live Dashboard into the organisation home's hero, beside the copy,
+with the OpenJot phone in front of its lower-right corner ([ADR 0047](./0047-the-site-ships-a-warm-cream-light-theme.md)).
+Three points of this record change with it:
+
+- **The org home shows both windows.** `OrgHero.astro` renders `LiveWindow` and `OpenJotWindow`
+  together; `/openretire/` keeps its own hero and the same `LiveWindow`.
+- **`LiveWindow` takes an optional `poster`.** Its `poster` is an image shown in the viewport before
+  the Dashboard loads, so the window has a picture to show until a visitor starts it. Without a
+  poster the window renders as above.
+- **A window hidden by CSS does not load.** Below 900px the Dashboard window is hidden with CSS, and
+  its start handler returns early while it is hidden, so its iframe is never created on a phone.
