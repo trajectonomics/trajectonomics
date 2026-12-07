@@ -3,9 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { OPENJOT_DOWNLOAD_URL } from "../../lib/site/openjot"
 import HeroStage from "../HeroStage.astro"
-import Arrow from "../icons/Arrow.astro"
 import Mascot from "../Mascot.astro"
 import OpenJotWindow from "./OpenJotWindow.astro"
 
@@ -19,10 +17,10 @@ const { dictionary, language } = Astro.props
 
 {/*
 	The hero is the home's stage with the app in the window's place (ADR 0039): the same grain-gradient
-	ground, the headline and the two actions, then the real app in a portrait phone frame behind its
+	ground, the headline and the one action, then the real app in a portrait phone frame behind its
 	click-to-load facade, with the mascot peeking over the frame's top edge. From 64 rem the copy and
 	the phone share two columns (ADR 0041); below it the hero stacks and centres. The headline, the
-	lede, both actions and the whole phone fit the first screen (ADR 0046). Both stay in this order in
+	lede, the one action and the whole phone fit the first screen (ADR 0046). Both stay in this order in
 	the document, so a keyboard or a screen reader still meets the copy before the app.
 */}
 <HeroStage class="openjot-hero">
@@ -41,16 +39,8 @@ const { dictionary, language } = Astro.props
 				{dictionary.heroLede}
 			</p>
 			<div class="openjot-actions mt-6 justify-center sm:mt-8">
-				<a
-					class="closing-primary bg-primary text-primary-foreground"
-					data-bevel
-					href={OPENJOT_DOWNLOAD_URL}
-					referrerpolicy="no-referrer-when-downgrade"
-				>
-					{dictionary.downloadCta}
-				</a>
-				<a class="window-exit" data-bevel href="#testers">
-					{dictionary.testerHeroLink}<Arrow class="window-exit-arrow" />
+				<a class="closing-primary bg-primary text-primary-foreground" data-bevel href="#testers">
+					{dictionary.testerHeroLink}
 				</a>
 			</div>
 		</div>

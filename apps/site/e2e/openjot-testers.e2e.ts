@@ -46,8 +46,9 @@ test("the sign-up is a plain POST to the Worker with a required email", async ({
 test("the two links stay hidden until the thanks state is the target", async ({ page }) => {
 	await openPage(page, ENGLISH_OPENJOT)
 	const thanks = page.locator("#tester-thanks")
-	const group = thanks.getByRole("link", { name: DICTIONARY.testerGroupLink, exact: true })
-	const optIn = thanks.getByRole("link", { name: DICTIONARY.testerOptInLink, exact: true })
+	const hint = DICTIONARY.testerNewTabHint
+	const group = thanks.getByRole("link", { name: DICTIONARY.testerGroupLink + hint, exact: true })
+	const optIn = thanks.getByRole("link", { name: DICTIONARY.testerOptInLink + hint, exact: true })
 	await expect(group).toBeHidden()
 	await expect(optIn).toBeHidden()
 	await page.goto("/openjot/#tester-thanks")
@@ -55,6 +56,10 @@ test("the two links stay hidden until the thanks state is the target", async ({ 
 	await expect(group).toHaveAttribute("href", OPENJOT_TESTER_GROUP_URL)
 	await expect(optIn).toBeVisible()
 	await expect(optIn).toHaveAttribute("href", OPENJOT_TESTER_OPT_IN_URL)
+	for (const link of [group, optIn]) {
+		await expect(link).toHaveAttribute("target", "_blank")
+		await expect(link).toHaveAttribute("rel", "noopener")
+	}
 	await expect(thanks.locator(".openjot-tester-same-account")).toHaveText(
 		DICTIONARY.testerSameAccount,
 	)

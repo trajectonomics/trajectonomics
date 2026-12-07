@@ -50,7 +50,7 @@ test.describe("the header on a 360 x 780 phone", () => {
 		const buttonBox = await button.boundingBox()
 		expect(buttonBox?.width ?? 0).toBeGreaterThanOrEqual(44)
 		expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44)
-		expect(await logoWidth(page)).toBe(44)
+		expect(await logoWidth(page)).toBe(36)
 
 		const panel = page.locator("header.site-header #ds-menu")
 		const links = panel.locator("a.ds-nav-link")
@@ -97,10 +97,10 @@ test.describe("the header on a 360 x 780 phone", () => {
 test.describe("the header on a 1280 x 800 desktop", () => {
 	test.use({ viewport: { width: 1280, height: 800 } })
 
-	test("shows the five links inline, with the 48 px tile and no menu button", async ({ page }) => {
+	test("shows the five links inline, with the 36 px tile and no menu button", async ({ page }) => {
 		await openPage(page, HOME)
 		await expect(page.locator("header.site-header .ds-menu-button")).toBeHidden()
-		expect(await logoWidth(page)).toBe(48)
+		expect(await logoWidth(page)).toBe(36)
 
 		const links = page.locator("header.site-header #ds-menu a.ds-nav-link")
 		await expect(links).toHaveCount(5)

@@ -864,5 +864,6 @@
       detailId = null;
     }}
     onChanged={load}
+    onStale={load}
   />
 {/if}

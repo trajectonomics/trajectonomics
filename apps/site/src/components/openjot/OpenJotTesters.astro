@@ -46,11 +46,19 @@ const { dictionary, language } = Astro.props
 					class="closing-primary bg-primary text-primary-foreground"
 					data-bevel
 					href={OPENJOT_TESTER_GROUP_URL}
+					target="_blank"
+					rel="noopener"
 				>
-					{dictionary.testerGroupLink}
+					{dictionary.testerGroupLink}<span class="sr-only">{dictionary.testerNewTabHint}</span>
 				</a>
-				<a class="window-exit" data-bevel href={OPENJOT_TESTER_OPT_IN_URL}>
-					{dictionary.testerOptInLink}
+				<a
+					class="window-exit"
+					data-bevel
+					href={OPENJOT_TESTER_OPT_IN_URL}
+					target="_blank"
+					rel="noopener"
+				>
+					{dictionary.testerOptInLink}<span class="sr-only">{dictionary.testerNewTabHint}</span>
 				</a>
 			</div>
 			<p class="openjot-tester-same-account">{dictionary.testerSameAccount}</p>

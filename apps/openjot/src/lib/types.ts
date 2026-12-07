@@ -190,6 +190,10 @@ export interface ReconcileBalanceInput {
   resolution: BalanceResolution | null;
   /** Debts the difference settles: owed to you when it is positive, borrowed when negative. */
   paybacks?: ReconcilePayback[];
+  /** The computed balance the person was shown (ADR 0021). Omitted or null skips the check. */
+  expectedSatang?: number | null;
+  /** The transfer's counterpart was already confirmed in this session (ADR 0021). */
+  counterpartAlreadyChecked?: boolean;
 }
 
 /** The selections ReconcileSheet starts from, learned from the last 90 days of records. */

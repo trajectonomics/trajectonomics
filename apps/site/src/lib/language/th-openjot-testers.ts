@@ -21,6 +21,7 @@ export const THAI_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerError: "ส่งไม่สำเร็จ ตรวจอีเมลแล้วลองอีกครั้ง",
 	testerGroupLink: "1. เข้ากลุ่มผู้ทดสอบ",
 	testerOptInLink: "2. เป็นผู้ทดสอบใน Google Play",
+	testerNewTabHint: " (เปิดในแท็บใหม่)",
 	testerSameAccount: "ทั้ง 2 ขั้นตอนใช้บัญชี Google เดียวกับในมือถือ",
 	testerHeroLink: "สมัครเป็นผู้ทดสอบ",
 })
