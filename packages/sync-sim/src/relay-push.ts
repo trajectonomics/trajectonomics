@@ -1,5 +1,11 @@
-import { currentKeyOf, type PushChange, validatePush } from "@trajectonomics/sync-core"
-import { type ChangeFields, verifyMemo } from "./memo"
+import {
+	type CauseClaim,
+	currentKeyOf,
+	type PushChange,
+	toHex,
+	validatePush,
+} from "@trajectonomics/sync-core"
+import { causeMemo, type ChangeFields, verifyMemo } from "./memo"
 import type { Relay, RelaySpace, Reply, Request, Row } from "./relay"
 import { refuse, storeRow } from "./relay-store"
 import { administers, roleIn, writes } from "./roles"
@@ -55,14 +61,36 @@ function problemOf(
 	change: PushChange,
 ): Reply | undefined {
 	if (change.epoch !== space.state.epoch) return refuse(400, "bad-epoch")
-	if (typeof change.cause === "number") return refuse(400, "unsupported-cause")
 	if (change.cause === "restore" && !administers(roleIn(space.state, author))) {
 		return refuse(403, "not-an-administrator")
+	}
+	if (typeof change.cause === "number" && !causeHolds(relay, space, author, change)) {
+		return refuse(403, "bad-cause")
 	}
 	const publicKey = currentKeyOf(space.state, author)
 	if (publicKey === undefined) return refuse(403, "not-a-member")
 	const ok = verifyMemo(relay.memo, publicKey, change.signature, fieldsOf(space, author, change))
 	return ok ? undefined : refuse(400, "bad-signature")
+}
+
+/**
+ * A numeric cause holds when the log allows it for the previous change of this blind id (ADR 0002,
+ * decision 4): the previous author and the number of the head it was signed at, against this change's head.
+ */
+function causeHolds(relay: Relay, space: RelaySpace, author: string, change: PushChange): boolean {
+	const previous = space.rows.get(hexOf(change.blind_id))
+	const claim: CauseClaim = {
+		cause: change.cause as number,
+		pusher: author,
+		previousAuthor: previous?.author ?? "",
+		previousHeadN: previous === undefined ? -1 : headNumber(space, previous.logHead),
+		newHeadN: headNumber(space, change.log_head),
+	}
+	return causeMemo(relay.memo, claim, space.log)
+}
+
+function headNumber(space: RelaySpace, head: Uint8Array): number {
+	return space.heads.indexOf(toHex(head))
 }
 
 function fieldsOf(space: RelaySpace, author: string, change: PushChange): ChangeFields {
@@ -101,6 +129,7 @@ function accept(
 		ackTick: tick,
 	}
 	relay.accepted += 1
+	if (typeof change.cause === "number") relay.resigned += 1
 	relay.onAccept(space.index, row)
 	if (relay.accepted !== relay.dropAckAt) storeRow(relay, space, row)
 	return row.seq

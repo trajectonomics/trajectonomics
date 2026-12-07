@@ -11,22 +11,29 @@ import {
 	toHex,
 } from "@trajectonomics/sync-core"
 import { type Decoded, type Device, type DeviceSpace, keyOf, nowOf } from "./device"
-import { keysFor } from "./device-log"
+import { keysFor } from "./device-epoch"
+import { headNOf } from "./device-log"
 import { type ChangeFields, verifyMemo } from "./memo"
-import type { Sim } from "./sim-types"
+import { addFailure, type Sim } from "./sim-types"
 
 /**
  * The first checks on a pulled change (ADR 0004, ADR 0002): its signature verifies under its author's
- * current key, and its author writes at the device's head. A change that fails waits, and is kept
- * out of the record. The signature and the decryption are not repeated for a retried change.
+ * current key, and its author writes at the device's head. A change that fails waits, and is kept out
+ * of the record, and it becomes the latest change the device has seen for its blind id.
  */
 export function decodeOne(
 	sim: Sim,
+	device: Device,
 	space: DeviceSpace,
 	state: LogState,
 	change: PulledChange,
 ): Decoded | undefined {
-	const keys = keysFor(sim, space.index, change.epoch)
+	const blind = toHex(change.blind_id)
+	const keys = keysFor(sim, device, space, change.epoch)
+	if (keys === undefined) {
+		addFailure(sim, "key-unavailable", `device ${device.index} space ${space.index} epoch ${change.epoch}`)
+		return undefined
+	}
 	const fields: ChangeFields = {
 		spaceId: keys.spaceId,
 		author: change.author,
@@ -45,7 +52,8 @@ export function decodeOne(
 		[state.head],
 	)
 	if (!validity.valid) {
-		space.waiting.set(toHex(change.blind_id), change)
+		space.waiting.set(blind, change)
+		space.seen.set(blind, { author: change.author, headN: headNOf(space, change.log_head) })
 		return undefined
 	}
 	const plain = decryptRecord({
@@ -59,7 +67,7 @@ export function decodeOne(
 		id: plain.id,
 		fields: plain.fields as unknown as Record<string, FieldValue>,
 	}
-	return { change, key: keyOf(plain.type, plain.id), incoming }
+	return { change, key: keyOf(plain.type, plain.id), blind, incoming }
 }
 
 /**

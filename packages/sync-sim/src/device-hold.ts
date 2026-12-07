@@ -6,7 +6,7 @@ import {
 } from "@trajectonomics/sync-core"
 import type { Device, DeviceSpace, HeldChange, HeldPull } from "./device"
 import { nowOf } from "./device"
-import { applyOne } from "./device-apply"
+import { applyOne } from "./device-admit"
 import { logStateOf } from "./device-log"
 import { administers, roleIn, writes } from "./roles"
 import { accountOf, type Sim } from "./sim-types"
@@ -15,7 +15,8 @@ import { accountOf, type Sim } from "./sim-types"
  * The person's answer to the oldest held pull on a device (ADR 0002, decision 4). An approve applies
  * it. A deny re-stamps the device's own version of each record with fresh clocks, so it beats the
  * held one, and marks it dirty to push. A restore is marked only for an owner or admin: anyone else's
- * push goes without a cause. A reader cannot push, so a reader's answer is always an approve.
+ * push goes without a cause. A reader cannot push, so a reader's answer is always an approve. An
+ * approved change whose author no longer writes at the device's head is not applied (ADR 0004).
  */
 export function decide(sim: Sim, device: Device, approve: boolean, tickNow: number): boolean {
 	const found = oldestHeld(device)
@@ -25,7 +26,10 @@ export function decide(sim: Sim, device: Device, approve: boolean, tickNow: numb
 	const state = logStateOf(sim, space)
 	const role = state === undefined ? undefined : roleIn(state, accountOf(sim, device).id)
 	if (approve || !writes(role)) {
-		for (const change of pull.changes) applyOne(device, space, change)
+		for (const change of pull.changes) {
+			const authorRole = state === undefined ? undefined : roleIn(state, change.author)
+			if (writes(authorRole)) applyOne(sim, device, space, change)
+		}
 		return true
 	}
 	for (const change of pull.changes) denyOne(device, space, change, tickNow, administers(role))

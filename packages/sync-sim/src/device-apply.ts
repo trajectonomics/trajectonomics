@@ -22,7 +22,7 @@ export function processPage(
 	firstPull: boolean,
 	tick: number,
 ): void {
-	const decoded = changes.flatMap((change) => decodeOne(sim, space, state, change) ?? [])
+	const decoded = changes.flatMap((change) => decodeOne(sim, device, space, state, change) ?? [])
 	admit(sim, device, space, decoded, firstPull, tick)
 }
 

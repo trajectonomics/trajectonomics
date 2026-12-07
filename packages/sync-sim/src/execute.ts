@@ -7,11 +7,13 @@ import {
 	executeSpace,
 } from "./execute-device"
 import { executeEdit, executeTie } from "./execute-edit"
+import { executeMember } from "./execute-member"
+import { executeRestore } from "./execute-restore"
 import type { Sim } from "./sim-types"
 
 type Executor<K extends EventKind> = (sim: Sim, event: EventOf<K>) => void
 
-/** One executor per event kind. A new kind joins `Event` and gets its entry here (the Stage 2 seam). */
+/** One executor per event kind. A new kind joins `Event` and gets its entry here. */
 const EXECUTORS: { readonly [K in EventKind]: Executor<K> } = {
 	edit: executeEdit,
 	tie: executeTie,
@@ -27,6 +29,8 @@ const EXECUTORS: { readonly [K in EventKind]: Executor<K> } = {
 		if (device !== undefined) device.drift = event.ms
 	},
 	decide: executeDecide,
+	member: executeMember,
+	restore: executeRestore,
 	idle: () => undefined,
 }
 

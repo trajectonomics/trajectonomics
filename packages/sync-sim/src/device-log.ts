@@ -1,28 +1,8 @@
-import {
-	entryHash,
-	keyCommit,
-	type LogEntry,
-	type LogState,
-	toHex,
-} from "@trajectonomics/sync-core"
-import type { DeviceSpace } from "./device"
+import { entryHash, keyCommit, type LogEntry, type LogState, toHex } from "@trajectonomics/sync-core"
+import type { DeviceSpace } from "./device-types"
 import { replayMemo } from "./memo"
 import { addFailure, type Sim } from "./sim-types"
 import { hexOf } from "./wire"
-
-/** The space and epoch keys a device holds for an epoch (ADR 0003). */
-export function keysFor(
-	sim: Sim,
-	space: number,
-	epoch: number,
-): { readonly spaceId: Uint8Array; readonly indexKey: Uint8Array; readonly spaceKey: Uint8Array } {
-	const ring = sim.world.keyring
-	return {
-		spaceId: ring.spaceId(space),
-		indexKey: ring.indexKey(space),
-		spaceKey: ring.spaceKey(space, epoch),
-	}
-}
 
 /**
  * The state a device's log replays to, or `undefined` when it has no log yet or the log does not
@@ -63,11 +43,21 @@ function remembersHead(space: DeviceSpace): boolean {
 	return entry !== undefined && toHex(entryHash(entry)) === remembered.head
 }
 
-/** Each epoch's key must match the commitment the log signs for it (ADR 0004). */
+/**
+ * Each epoch's commitment in the log must match the key the keyring derives for it (ADR 0004). This
+ * checks the log, not a record, so it reads the keyring directly and is not a use of the key.
+ */
 function keysMatch(sim: Sim, space: number, state: LogState): boolean {
+	const ring = sim.world.keyring
 	for (const commitment of state.commitments) {
-		const keys = keysFor(sim, space, commitment.epoch)
-		const commit = toHex(keyCommit({ ...keys, epoch: commitment.epoch }))
+		const commit = toHex(
+			keyCommit({
+				spaceId: ring.spaceId(space),
+				indexKey: ring.indexKey(space),
+				spaceKey: ring.spaceKey(space, commitment.epoch),
+				epoch: commitment.epoch,
+			}),
+		)
 		if (commit !== commitment.key_commit) {
 			addFailure(sim, "bad-key-commit", `space ${space} epoch ${commitment.epoch}`)
 			return false

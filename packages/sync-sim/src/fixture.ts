@@ -11,7 +11,7 @@ import {
 import { keyOf } from "./device-types"
 import { signMemo } from "./memo"
 import { createSim } from "./sim"
-import type { Sim } from "./sim-types"
+import { currentKeys, type Sim } from "./sim-types"
 import { b64 } from "./wire"
 
 /** A fresh run with no bug, for the tests that drive its relay and devices directly. */
@@ -46,6 +46,7 @@ export function signedChange(
 	const relay = sim.relay.spaces[space]
 	const author = sim.world.accounts[account]
 	if (relay === undefined || author === undefined) throw new Error("no such space or account")
+	const keys = currentKeys(sim, account)
 	const logHead = fromHex(relay.state.head)
 	const sealed = encryptRecord({
 		spaceKey: ring.spaceKey(space, 1),
@@ -60,7 +61,7 @@ export function signedChange(
 	})
 	const ciphertext = options.ciphertext ?? sealed.ciphertext
 	const cause = options.cause
-	const signature = signMemo(sim.memo, author.ed25519, author.ed25519Public, {
+	const signature = signMemo(sim.memo, keys.seed, keys.publicKey, {
 		spaceId: ring.spaceId(space),
 		author: author.id,
 		epoch: 1,

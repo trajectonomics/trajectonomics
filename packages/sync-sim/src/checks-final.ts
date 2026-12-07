@@ -65,6 +65,7 @@ function viewsOf(sim: Sim, space: number): View[] {
 	})
 	const devices = sim.devices
 		.filter((device) => device.spaces.has(space) && isMember(sim, device, space))
+		.filter((device) => !device.spaces.get(space)?.evicted)
 		.filter((device) => canConverge(sim, device, space))
 		.map(
 			(device): View => ({
@@ -90,7 +91,10 @@ function canConverge(sim: Sim, device: Device, space: number): boolean {
 function countExcluded(sim: Sim, space: number): number {
 	return sim.devices.filter(
 		(device) =>
-			device.spaces.has(space) && isMember(sim, device, space) && !canConverge(sim, device, space),
+			device.spaces.has(space) &&
+			isMember(sim, device, space) &&
+			!device.spaces.get(space)?.evicted &&
+			!canConverge(sim, device, space),
 	).length
 }
 

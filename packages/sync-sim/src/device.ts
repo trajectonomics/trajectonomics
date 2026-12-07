@@ -4,7 +4,6 @@ import { BASE_MS, TICK_MS } from "./constants"
 import type { Device, DeviceSpace } from "./device-types"
 import type { Bug } from "./types"
 import type { DeviceSpec, World } from "./world"
-import { startingRole } from "./world"
 
 export {
 	type Decoded,
@@ -15,6 +14,7 @@ export {
 	keyOf,
 	type Outstanding,
 	type Report,
+	type Resign,
 	type Sealed,
 } from "./device-types"
 
@@ -35,9 +35,16 @@ export function emptySpace(index: number, spaceId: string): DeviceSpace {
 		baseSeq: new Map(),
 		dirty: new Map(),
 		authorOf: new Map(),
+		seen: new Map(),
 		sealed: new Map(),
 		cursor: 0,
 		cleanEpoch: undefined,
+		memberEpoch: 0,
+		usedEpochs: new Set(),
+		evicted: false,
+		rejoined: false,
+		attempted: false,
+		resignDone: new Set(),
 		waiting: new Map(),
 		quarantine: [],
 		held: [],
@@ -45,14 +52,13 @@ export function emptySpace(index: number, spaceId: string): DeviceSpace {
 	}
 }
 
-/** A device of the world, with an empty copy of every space its account belongs to. */
+/**
+ * A device of the world, with an empty copy of every space: its log is empty until it pulls, and a
+ * space its account does not belong to stays empty, since the relay refuses that pull (ADR 0004).
+ */
 export function createDevice(world: World, spec: DeviceSpec, bug: Bug | undefined): Device {
 	const spaces = new Map<number, DeviceSpace>()
-	for (const space of world.spaces) {
-		if (startingRole(space, spec.account) !== undefined) {
-			spaces.set(space.index, emptySpace(space.index, space.spaceId))
-		}
-	}
+	for (const space of world.spaces) spaces.set(space.index, emptySpace(space.index, space.spaceId))
 	return {
 		index: spec.index,
 		id: spec.id,
@@ -63,6 +69,7 @@ export function createDevice(world: World, spec: DeviceSpec, bug: Bug | undefine
 		clock: formatClock({ ms: 0, counter: 0, device: spec.id }),
 		spaces,
 		outstanding: undefined,
+		resign: undefined,
 		sequence: 0,
 		holdsDetected: 0,
 		silentApplies: 0,
@@ -84,6 +91,7 @@ export function cloneDevice(source: Device, index: number): Device {
 		online: true,
 		restartAt: undefined,
 		outstanding: undefined,
+		resign: undefined,
 		spaces,
 		sequence: 0,
 		merge: mergeRecords,
@@ -99,7 +107,10 @@ function copySpace(space: DeviceSpace): DeviceSpace {
 		baseSeq: new Map(space.baseSeq),
 		dirty: new Map(space.dirty),
 		authorOf: new Map(space.authorOf),
+		seen: new Map(space.seen),
 		sealed: new Map(space.sealed),
+		usedEpochs: new Set(space.usedEpochs),
+		resignDone: new Set(space.resignDone),
 		waiting: new Map(space.waiting),
 		quarantine: [...space.quarantine],
 		held: [...space.held],

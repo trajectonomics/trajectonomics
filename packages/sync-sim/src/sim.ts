@@ -14,7 +14,7 @@ import type { Acked, Sim } from "./sim-types"
 import type { Bug } from "./types"
 import { buildWorld, type World } from "./world"
 
-/** A fresh run: the world from the seed, a relay, devices with no state yet, and an empty network. */
+/** A fresh run: the world from the seed, a relay, devices with empty copies, and an empty network. */
 export function createSim(seed: number, bug: Bug | undefined): Sim {
 	const world = buildWorld(seed)
 	const memo = newMemo()
@@ -42,6 +42,8 @@ export function createSim(seed: number, bug: Bug | undefined): Sim {
 		acked,
 		failures: [],
 		counts: {},
+		tally: {},
+		generations: world.accounts.map(() => 0),
 		realTies: 0,
 		clones: 0,
 		texts: 0,

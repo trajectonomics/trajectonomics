@@ -13,7 +13,6 @@ import {
 	type UnsignedEntry,
 } from "@trajectonomics/sync-core"
 import { SALT } from "./constants"
-import type { Account } from "./identities"
 import type { Keyring } from "./keys"
 import { bytesFrom, stream } from "./random"
 
@@ -22,23 +21,19 @@ export type Member = { readonly account: number; readonly role: Role }
 
 /**
  * A space's signed membership log: the genesis entry the owner signs, then one `add` per other
- * member, all in epoch 1 (ADR 0004). Each entry is signed by its author's key and chained to the one
- * before it. A device that has never replayed the log must not depend on these bytes beyond what the
- * replay checks, so the envelopes are model bytes derived from the seed.
+ * member, all in epoch 1 (ADR 0004). Each entry is signed by its author's key at generation 0 and
+ * chained to the one before it. The envelopes are model bytes derived from the seed.
  */
 export function buildSpaceLog(input: {
 	readonly seed: number
 	readonly space: number
 	readonly members: readonly Member[]
-	readonly accounts: readonly Account[]
 	readonly keyring: Keyring
 }): LogEntry[] {
 	const entries: LogEntry[] = []
 	for (const [index, member] of input.members.entries()) {
-		const account = input.accounts[member.account] as Account
-		const owner = input.accounts[input.members[0]?.account ?? 0] as Account
 		const kind = index === 0 ? "genesis" : "add"
-		entries.push(entryFor({ ...input, entries, kind, account, owner, role: member.role }))
+		entries.push(entryFor({ ...input, entries, kind, account: member.account, role: member.role }))
 	}
 	return entries
 }
@@ -48,18 +43,20 @@ function entryFor(input: {
 	readonly space: number
 	readonly entries: readonly LogEntry[]
 	readonly kind: "genesis" | "add"
-	readonly account: Account
-	readonly owner: Account
+	readonly account: number
+	readonly members: readonly Member[]
 	readonly role: Role
 	readonly keyring: Keyring
 }): LogEntry {
 	const genesis = input.kind === "genesis"
+	const owner = input.members[0]?.account ?? 0
+	const keys = input.keyring.account(input.account, 0)
 	const last = input.entries.at(-1)
 	const body: JsonObject = genesis
-		? { account_id: input.account.id, public_keys: input.account.publicKeys }
+		? { account_id: accountId(input.account), public_keys: keys.publicKeys }
 		: {
-				account_id: input.account.id,
-				public_keys: input.account.publicKeys,
+				account_id: accountId(input.account),
+				public_keys: keys.publicKeys,
 				role: input.role,
 				history: "all",
 			}
@@ -68,7 +65,7 @@ function entryFor(input: {
 		space_id: toHex(spaceId),
 		n: input.entries.length,
 		prev_hash: last === undefined ? GENESIS_PREV_HASH : toHex(entryHash(last)),
-		author: input.owner.id,
+		author: accountId(owner),
 		kind: input.kind,
 		body,
 		epoch: 1,
@@ -86,14 +83,16 @@ function entryFor(input: {
 			: {}),
 		envelopes_hash: toHex(envelopesHash([envelopeFor(input)])),
 	}
-	return signEntry({ entry: unsigned, ed25519Seed: input.owner.ed25519 })
+	return signEntry({ entry: unsigned, ed25519Seed: input.keyring.account(owner, 0).seed })
 }
+
+const accountId = (index: number): string => `acc-${index}`
 
 function envelopeFor(input: {
 	readonly seed: number
 	readonly space: number
-	readonly account: Account
+	readonly account: number
 }): Envelope {
-	const rng = stream(input.seed, SALT.envelope + input.space * 1000 + input.account.index)
-	return { recipient: input.account.id, epoch: 1, sealed: bytesFrom(rng, SEALED_BYTES) }
+	const rng = stream(input.seed, SALT.envelope + input.space * 1000 + input.account)
+	return { recipient: accountId(input.account), epoch: 1, sealed: bytesFrom(rng, SEALED_BYTES) }
 }

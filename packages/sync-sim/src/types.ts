@@ -23,6 +23,10 @@ export type Stats = {
 	readonly realTies: number
 	readonly convergent: number
 	readonly excluded: number
+	/** Membership ops accepted by the relay, restores applied and cause checks at devices, by name. */
+	readonly tally: Readonly<Record<string, number>>
+	/** Changes the relay accepted with a numeric cause: re-signs (ADR 0002, decision 4). */
+	readonly resigned: number
 }
 
 export type RunResult = {

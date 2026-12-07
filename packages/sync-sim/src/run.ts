@@ -74,5 +74,7 @@ function statsOf(sim: Sim, report: FinalReport | undefined): Stats {
 		realTies: sim.realTies,
 		convergent: report?.convergent ?? 0,
 		excluded: report?.excluded ?? 0,
+		tally: { ...sim.tally },
+		resigned: sim.relay.resigned,
 	}
 }

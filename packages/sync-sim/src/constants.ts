@@ -28,6 +28,8 @@ export const SALT = {
 	spaceKey: 8,
 	envelope: 9,
 	mass: 10,
+	identity: 11,
+	member: 12,
 } as const
 
 /** The text every edit writes, so the relay's stored bytes can be scanned for plain text (ADR 0008). */

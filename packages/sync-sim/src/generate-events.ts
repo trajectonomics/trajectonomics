@@ -1,22 +1,29 @@
 import { LEG_ACCOUNTS, NOTE_IDS, TXN_IDS } from "./constants"
+import { roleAt } from "./device-role"
 import type { Device } from "./device-types"
 import type { Edit, Event, Leg } from "./events"
 import { chance, int, pick } from "./random"
 import { writes } from "./roles"
 import type { Sim } from "./sim-types"
-import { startingRole } from "./world"
 
-/** Whether a device's account writes in a space at genesis: the static roles the world drew. */
+/** Whether a device's account writes in a space, at the device's own log head (ADR 0004). */
 export function writerIn(sim: Sim, device: Device, space: number): boolean {
-	const spec = sim.world.spaces[space]
-	return spec !== undefined && writes(startingRole(spec, device.account))
+	const copy = device.spaces.get(space)
+	return copy !== undefined && writes(roleAt(sim, device, copy))
+}
+
+/** The spaces a device's account belongs to at its own log head: the only ones it edits in. */
+export function memberSpaces(sim: Sim, device: Device): number[] {
+	return [...device.spaces.values()]
+		.filter((copy) => roleAt(sim, device, copy) !== undefined)
+		.map((copy) => copy.index)
 }
 
 export function chooseEdit(sim: Sim, rng: () => number): Event | undefined {
-	const candidates = sim.devices.filter((d) => d.online && d.spaces.size > 0)
+	const candidates = sim.devices.filter((d) => d.online && memberSpaces(sim, d).length > 0)
 	if (candidates.length === 0) return undefined
 	const device = pick(rng, candidates)
-	const space = pick(rng, [...device.spaces.keys()])
+	const space = pick(rng, memberSpaces(sim, device))
 	const txn = chance(rng, 0.6)
 	const type = txn ? "ledger.transaction" : "note"
 	const id = txn ? `t-${String(int(rng, TXN_IDS))}` : `n-${String(int(rng, NOTE_IDS))}`

@@ -1,4 +1,4 @@
-import type { JsonValue } from "@trajectonomics/sync-core"
+import type { JsonValue, Role } from "@trajectonomics/sync-core"
 
 /**
  * One event a tick runs: plain JSON, with its tick and kind and every choice it makes (the record, the
@@ -16,6 +16,9 @@ export type Edit =
 			readonly memo: string
 			readonly legs: readonly Leg[]
 	  }
+
+/** The membership ops an owner's device may write (ADR 0004, decision 2): no emergency, leave or transfer. */
+export type MemberOp = "add" | "remove" | "set-role" | "rotate" | "key-change"
 
 type Base<K extends string> = { readonly tick: number; readonly kind: K }
 type OnDevice<K extends string> = Base<K> & { readonly device: number }
@@ -39,6 +42,16 @@ export type Event =
 	| OnDevice<"clone">
 	| (OnDevice<"drift"> & { readonly ms: number })
 	| (OnDevice<"decide"> & { readonly approve: boolean })
+	| (OnDevice<"member"> &
+			OnSpace<"member"> & {
+				readonly op: MemberOp
+				/** The account the op names, as an index: none for `rotate`. */
+				readonly target?: number
+				readonly role?: Role
+				/** The key generation a new key carries: the target's newest for `add`, the next one for `key-change`. */
+				readonly generation?: number
+			})
+	| (OnDevice<"restore"> & OnSpace<"restore"> & { readonly toTick: number })
 	| Base<"idle">
 
 export type EventKind = Event["kind"]
@@ -58,5 +71,9 @@ export const EVENT_KINDS: readonly EventKind[] = [
 	"drift",
 	"decide",
 	"sync-device",
+	"member",
+	"restore",
 	"idle",
 ]
+
+export const MEMBER_OPS: readonly MemberOp[] = ["add", "remove", "set-role", "rotate", "key-change"]

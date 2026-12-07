@@ -1,6 +1,6 @@
 import { type LogEntry, type Role, toHex } from "@trajectonomics/sync-core"
 import { SALT } from "./constants"
-import { type Account, makeAccount } from "./identities"
+import { accountAt, type Account } from "./identities"
 import { buildSpaceLog, type Member } from "./initial-log"
 import { type Keyring, keyringOf } from "./keys"
 import { bytesFrom, chance, int, pick, stream } from "./random"
@@ -34,7 +34,7 @@ const WRITER_ROLES: readonly Role[] = ["admin", "writer", "reader"]
 export function buildWorld(seed: number): World {
 	const rng = stream(seed, SALT.setup)
 	const keyring = keyringOf(seed)
-	const accounts = Array.from({ length: 1 + int(rng, 3) }, (_, index) => makeAccount(index, rng))
+	const accounts = Array.from({ length: 1 + int(rng, 3) }, (_, index) => accountAt(index))
 	const deviceCount = 3 + int(rng, 3)
 	const devices = Array.from({ length: deviceCount }, (_, index) => ({
 		index,
@@ -62,7 +62,7 @@ function makeSpace(input: {
 		.filter(() => index === 0 || chance(rng, 2 / 3))
 		.map((account): Member => ({ account: account.index, role: pick(rng, WRITER_ROLES) }))
 	const members: Member[] = [{ account: owner, role: "owner" }, ...others]
-	const log = buildSpaceLog({ seed, space: index, members, accounts, keyring })
+	const log = buildSpaceLog({ seed, space: index, members, keyring })
 	return { index, spaceId: toHex(keyring.spaceId(index)), owner, members, log }
 }
 

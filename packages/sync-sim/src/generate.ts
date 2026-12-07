@@ -2,6 +2,8 @@ import { DRIFT_LIMIT_MINUTES, TICK_MS } from "./constants"
 import type { Event, EventKind } from "./events"
 import { chooseCrash, chooseDevice, chooseDeviceSpace } from "./generate-devices"
 import { chooseEdit, chooseTie } from "./generate-events"
+import { chooseMember } from "./generate-member"
+import { chooseRestore } from "./generate-restore"
 import { chance, int, pick } from "./random"
 import type { Sim } from "./sim-types"
 
@@ -18,6 +20,8 @@ const WEIGHTS: ReadonlyArray<readonly [EventKind, number]> = [
 	["drift", 0.6],
 	["decide", 3],
 	["sync-device", 1],
+	["member", 0.4],
+	["restore", 0.15],
 ]
 
 /**
@@ -57,6 +61,8 @@ const CHOOSERS: Record<EventKind, Chooser> = {
 		const device = pick(rng, holder)
 		return { tick: sim.tick, kind: "decide", device: device.index, approve: chance(rng, 0.5) }
 	},
+	member: chooseMember,
+	restore: chooseRestore,
 	idle: () => undefined,
 }
 

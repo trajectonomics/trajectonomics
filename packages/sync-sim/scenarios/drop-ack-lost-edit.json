@@ -1,20 +1,38 @@
 {
-  "seed": 1,
+  "seed": 2,
   "ticks": 500,
   "events": [
     {
-      "tick": 237,
-      "kind": "tie",
+      "tick": 376,
+      "kind": "edit",
+      "device": 1,
+      "space": 1,
+      "type": "note",
+      "id": "n-0",
+      "edit": {
+        "op": "set",
+        "field": "body",
+        "value": "SIMMARK-2-3"
+      }
+    },
+    {
+      "tick": 441,
+      "kind": "edit",
+      "device": 2,
       "space": 0,
       "type": "note",
       "id": "n-1",
-      "field": "body",
-      "first": 2,
-      "second": 0,
-      "values": [
-        "SIMMARK-1-7",
-        "SIMMARK-1-8"
-      ]
+      "edit": {
+        "op": "set",
+        "field": "deleted",
+        "value": false
+      }
+    },
+    {
+      "tick": 464,
+      "kind": "sync-device",
+      "device": 1,
+      "space": 1
     }
   ],
   "bug": "drop-ack",

@@ -1,5 +1,7 @@
-import type { LogEntry, LogState } from "@trajectonomics/sync-core"
+import { entryHash, type LogEntry, type LogState, toHex } from "@trajectonomics/sync-core"
 import { type Memo, replayMemo } from "./memo"
+import { relayHistory } from "./relay-history"
+import { relayLog } from "./relay-log"
 import { relayPull } from "./relay-pull"
 import { relayPush } from "./relay-push"
 import { refuse } from "./relay-store"
@@ -23,7 +25,9 @@ export type RelaySpace = {
 	readonly index: number
 	readonly spaceId: Uint8Array
 	readonly log: LogEntry[]
-	readonly state: LogState
+	/** Each entry's hash in hex, in entry order, so a log head's number is a lookup. */
+	readonly heads: string[]
+	state: LogState
 	readonly rows: Map<string, Row>
 	readonly history: Row[]
 	seq: number
@@ -40,17 +44,20 @@ export type Relay = {
 	readonly onAccept: (space: number, row: Row) => void
 	accepted: number
 	conflicts: number
+	/** Changes accepted with a numeric cause: the re-signs the relay has let in (ADR 0002, decision 4). */
+	resigned: number
 }
 
 /** A request from a device. `author` stands in for the platform token (ADR 0002, decision 6). */
 export type Request = {
 	readonly id: string
-	readonly op: "push" | "pull"
+	readonly op: "push" | "pull" | "log" | "history"
 	readonly space: number
 	readonly author: string
 	readonly push?: unknown
 	readonly logAfter?: number
 	readonly pull?: unknown
+	readonly log?: unknown
 }
 
 export type Reply = { readonly status: number; readonly body: unknown }
@@ -70,6 +77,7 @@ export function createRelay(input: {
 			index: spec.index,
 			spaceId: input.world.keyring.spaceId(spec.index),
 			log,
+			heads: log.map((entry) => toHex(entryHash(entry))),
 			state: result.state,
 			rows: new Map(),
 			history: [],
@@ -92,6 +100,7 @@ export function createRelay(input: {
 		onAccept: input.onAccept,
 		accepted: 0,
 		conflicts: 0,
+		resigned: 0,
 	}
 }
 
@@ -99,5 +108,8 @@ export function createRelay(input: {
 export function handleRelay(relay: Relay, request: Request, tick: number): Reply {
 	const space = relay.spaces[request.space]
 	if (space === undefined) return refuse(404, "no-such-space")
-	return request.op === "push" ? relayPush(relay, space, request, tick) : relayPull(space, request)
+	if (request.op === "push") return relayPush(relay, space, request, tick)
+	if (request.op === "log") return relayLog(relay, space, request)
+	if (request.op === "history") return relayHistory(space, request)
+	return relayPull(space, request)
 }

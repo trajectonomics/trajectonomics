@@ -2,19 +2,20 @@ import { tickChecks } from "./checks-tick"
 import { DENY_CHANCE, DRAIN_LIMIT, SETTLE_ROUNDS, SETTLE_SHIFT_MS } from "./constants"
 import type { Device, DeviceSpace } from "./device"
 import { decide } from "./device-hold"
-import { logStateOf } from "./device-log"
 import { startPull } from "./device-pull"
 import { startPush } from "./device-push"
+import { driveResign } from "./device-resign"
+import { roleAt } from "./device-role"
 import { chance } from "./random"
-import { roleIn, writes } from "./roles"
+import { writes } from "./roles"
 import { startTick } from "./sim-tick"
-import { accountOf, type Sim } from "./sim-types"
+import type { Sim } from "./sim-types"
 
 /**
  * Settles a run (ADR 0008): every device online, the network without faults, then rounds of drain,
  * decide and time shift. A round ends when nothing is in flight, every writer has pushed, every pull
- * has come back clean since the last push, and no hold or quarantine is left. Deny is drawn only in
- * rounds 1 and 2.
+ * has come back clean since the last write, and no hold or quarantine is left. Deny is drawn only in
+ * rounds 1 and 2. An evicted space is skipped, apart from one pull attempt per drain.
  */
 export function settle(sim: Sim, rng: () => number): boolean {
 	for (const device of sim.devices) {
@@ -41,6 +42,9 @@ function settleRound(sim: Sim, rng: () => number, round: number): boolean {
 
 /** Runs ticks until the network is quiet. Every drain runs at least one tick, so a clock shift is retried. */
 function drain(sim: Sim): boolean {
+	for (const device of sim.devices) {
+		for (const space of device.spaces.values()) space.attempted = false
+	}
 	for (let step = 0; step < DRAIN_LIMIT; step++) {
 		let pushing = sim.devices.some((device) => device.outstanding?.op === "push")
 		for (const device of sim.devices) {
@@ -54,14 +58,26 @@ function drain(sim: Sim): boolean {
 }
 
 /**
- * One request for a device: a pull until its last pull is clean since the latest push, then a push of
- * what is dirty. A space with a held pull or a quarantined clock waits for the person or the clock and
- * pushes nothing until then. While settling, one device pushes at a time, so a push is not stale from
- * another device's push, which would only repeat its signatures. Returns whether a push was sent.
+ * One request for a device. A re-sign in progress drives itself. Otherwise a pull until its last pull is
+ * clean since the latest write, then a push of what is dirty. An evicted space makes one pull attempt per
+ * drain. A space with a held pull or a quarantined clock waits for the person or the clock. While
+ * settling, one device pushes at a time. Returns whether a push was sent.
  */
 function actOn(sim: Sim, device: Device, mayPush: boolean): boolean {
 	if (!device.online || device.outstanding !== undefined) return false
+	if (device.resign !== undefined) {
+		driveResign(sim, device, sim.tick)
+		return false
+	}
 	for (const space of [...device.spaces.values()].sort((a, b) => a.index - b.index)) {
+		if (space.evicted) {
+			if (!space.attempted) {
+				space.attempted = true
+				startPull(sim, device, space, sim.tick)
+				return false
+			}
+			continue
+		}
 		if (space.cleanEpoch !== sim.epoch) {
 			startPull(sim, device, space, sim.tick)
 			return false
@@ -85,18 +101,18 @@ function isBlocked(space: DeviceSpace): boolean {
 
 function isWriter(sim: Sim, device: Device, index: number): boolean {
 	const space = device.spaces.get(index)
-	const state = space === undefined ? undefined : logStateOf(sim, space)
-	return state !== undefined && writes(roleIn(state, accountOf(sim, device).id))
+	return space !== undefined && writes(roleAt(sim, device, space))
 }
 
 function drained(sim: Sim): boolean {
 	if (sim.net.queue.length > 0) return false
 	return sim.devices.every((device) => {
-		if (device.outstanding !== undefined) return false
+		if (device.outstanding !== undefined || device.resign !== undefined) return false
 		return [...device.spaces.values()].every(
 			(space) =>
-				space.cleanEpoch === sim.epoch &&
-				(isBlocked(space) || space.dirty.size === 0 || !isWriter(sim, device, space.index)),
+				space.evicted ||
+				(space.cleanEpoch === sim.epoch &&
+					(isBlocked(space) || space.dirty.size === 0 || !isWriter(sim, device, space.index))),
 		)
 	})
 }
@@ -113,7 +129,7 @@ function quiet(sim: Sim): boolean {
 	if (!drained(sim)) return false
 	return sim.devices.every((device) =>
 		[...device.spaces.values()].every(
-			(space) => space.held.length === 0 && space.quarantine.length === 0,
+			(space) => space.evicted || (space.held.length === 0 && space.quarantine.length === 0),
 		),
 	)
 }

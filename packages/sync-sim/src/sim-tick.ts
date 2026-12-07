@@ -1,10 +1,13 @@
 import { TIMEOUT_TICKS } from "./constants"
 import { retryQuarantine } from "./device-apply"
+import { finishHistory } from "./device-restore"
+import { finishLog } from "./device-member"
 import { finishPull } from "./device-pull"
 import { finishPush } from "./device-push"
-import type { Device } from "./device-types"
+import { finishResignPush } from "./device-resign"
+import type { Device, DeviceSpace, Outstanding } from "./device-types"
 import { count, due, send } from "./network"
-import { handleRelay, type Request } from "./relay"
+import { handleRelay, type Reply, type Request } from "./relay"
 import type { Sim } from "./sim-types"
 import { decodeWire, encodeWire } from "./wire"
 
@@ -64,6 +67,25 @@ function receiveAt(sim: Sim, index: number, body: string): void {
 	device.outstanding = undefined
 	const space = device.spaces.get(outstanding.space)
 	if (space === undefined) return
-	if (outstanding.op === "push") finishPush(sim, space, outstanding, reply)
-	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
+	dispatchReply(sim, device, space, outstanding, reply)
+}
+
+/** A reply goes to the handler of its request: a push, a pull (or re-sign scan), a log entry or a history. */
+function dispatchReply(
+	sim: Sim,
+	device: Device,
+	space: DeviceSpace,
+	outstanding: Outstanding,
+	reply: Reply,
+): void {
+	if (outstanding.op === "push") {
+		if (outstanding.purpose === "resign") finishResignPush(sim, device, reply, sim.tick)
+		else finishPush(sim, space, outstanding, reply)
+	} else if (outstanding.op === "pull") {
+		finishPull(sim, device, space, outstanding, reply, sim.tick)
+	} else if (outstanding.op === "log") {
+		finishLog(sim, space, outstanding, reply)
+	} else {
+		finishHistory(sim, device, space, outstanding, reply, sim.tick)
+	}
 }

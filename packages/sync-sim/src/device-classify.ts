@@ -7,9 +7,9 @@ import type {
 } from "@trajectonomics/sync-core"
 import type { Prepared } from "./device-admit"
 import { headNOf } from "./device-log"
-import type { Decoded, Device, DeviceSpace } from "./device-types"
+import type { Decoded, Device, DeviceSpace, Seen } from "./device-types"
 import { causeMemo } from "./memo"
-import type { Sim } from "./sim-types"
+import { tallyOf, type Sim } from "./sim-types"
 
 /** The kind of change, and the cause it carries if the cause checks out (ADR 0002, decision 4). */
 export function classify(
@@ -21,7 +21,8 @@ export function classify(
 ): Prepared {
 	device.clock = clock
 	const headN = headNOf(space, item.change.log_head)
-	const previous = space.authorOf.get(item.key)
+	const previous = space.seen.get(item.blind)
+	space.seen.set(item.blind, { author: item.change.author, headN })
 	const local = space.records.get(item.key)
 	const kind =
 		local === undefined
@@ -31,6 +32,7 @@ export function classify(
 				: "change"
 	return {
 		key: item.key,
+		blind: item.blind,
 		seq: item.change.seq,
 		author: item.change.author,
 		headN,
@@ -40,31 +42,35 @@ export function classify(
 	}
 }
 
+/** A numeric cause is checked against the log and the previous change the device saw (ADR 0002, decision 4). */
 function verifiedCause(
 	sim: Sim,
 	space: DeviceSpace,
 	change: PulledChange,
 	headN: number,
-	previous: { readonly author: string; readonly headN: number } | undefined,
+	previous: Seen | undefined,
 ): number | "restore" | undefined {
 	if (change.cause === undefined) return undefined
-	const claim: CauseClaim =
-		change.cause === "restore"
-			? {
-					cause: "restore",
-					pusher: change.author,
-					previousAuthor: "",
-					previousHeadN: -1,
-					newHeadN: 0,
-				}
-			: {
-					cause: change.cause,
-					pusher: change.author,
-					previousAuthor: previous?.author ?? "",
-					previousHeadN: previous?.headN ?? -1,
-					newHeadN: headN,
-				}
-	return causeMemo(sim.memo, claim, space.log) ? change.cause : undefined
+	if (change.cause === "restore") {
+		const claim: CauseClaim = {
+			cause: "restore",
+			pusher: change.author,
+			previousAuthor: "",
+			previousHeadN: -1,
+			newHeadN: 0,
+		}
+		return causeMemo(sim.memo, claim, space.log) ? change.cause : undefined
+	}
+	const claim: CauseClaim = {
+		cause: change.cause,
+		pusher: change.author,
+		previousAuthor: previous?.author ?? "",
+		previousHeadN: previous?.headN ?? -1,
+		newHeadN: headN,
+	}
+	const passed = causeMemo(sim.memo, claim, space.log)
+	tallyOf(sim, passed ? "cause:true" : "cause:false")
+	return passed ? change.cause : undefined
 }
 
 const isDeleted = (state: RecordState): boolean => state.fields["deleted"]?.[0] === true

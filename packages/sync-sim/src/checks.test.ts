@@ -32,7 +32,12 @@ describe("the per-tick checks", () => {
 		const space = device?.spaces.get(0)
 		if (device === undefined || space === undefined) throw new Error("no device")
 		logStateOf(sim, space)
-		space.authorOf.set(keyOf("note", "n-1"), { author: "acc-42", headN: 0 })
+		space.authorOf.set(keyOf("note", "n-1"), {
+			author: "acc-42",
+			headN: 0,
+			appliedN: 0,
+			writer: false,
+		})
 		tickChecks(sim)
 		expect(failuresOf(sim)).toEqual(["unauthorized-apply"])
 	})
