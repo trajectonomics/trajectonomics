@@ -54,6 +54,30 @@ export function appendAmountKey(expr: string, key: string): string {
 }
 
 /**
+ * One key on the balance check's pad. A prefilled value starts selected (`replacing`): a digit
+ * replaces it, `.` gives `0.`, BS gives `0`, and an operator appends to it so 12450 + 500 still
+ * works. Any key ends the selection. `=` is returned unchanged for the caller to evaluate; AC
+ * gives `0`. Without a selection the keys act as they always have.
+ */
+export function applyReconcileKey(
+  expr: string,
+  key: string,
+  replacing: boolean
+): { expr: string; replacing: boolean } {
+  if (key === "AC") return { expr: "0", replacing: false };
+  if (key === "=") return { expr, replacing: false };
+  if (replacing) {
+    if (key === "BS") return { expr: "0", replacing: false };
+    if (key === ".") return { expr: "0.", replacing: false };
+    if (key.length === 1 && key >= "0" && key <= "9") return { expr: key, replacing: false };
+    return { expr: expr + key, replacing: false };
+  }
+  if (key === "BS") return { expr: expr.length <= 1 ? "0" : expr.slice(0, -1), replacing: false };
+  if (expr === "0" && /[0-9]/.test(key)) return { expr: key, replacing: false };
+  return { expr: expr + key, replacing: false };
+}
+
+/**
  * The first number in pasted text, truncated (never rounded) to two decimals. A leading
  * dot is read as a decimal (`.5` is half a baht), and a negative number is refused.
  * `null` when the text holds no number, a negative one, or one with more than ten

@@ -123,6 +123,11 @@ export function evalCalcExpression(expr: string): number | null {
     }
   }
 
+  // A trailing operator is a half-typed expression ("12450+" while the next number is on its
+  // way): read it as the part before it, so the pad never fails mid-typing.
+  const last = cleaned[cleaned.length - 1];
+  if (cleaned.length > 1 && last !== undefined && isOperatorToken(last)) cleaned.pop();
+
   // Require a strict number/operator/number/... alternation.
   for (let i = 0; i < cleaned.length; i += 1) {
     const mustBeNumber = i % 2 === 0;

@@ -3,9 +3,55 @@ import assert from "node:assert/strict";
 import {
   amountSatang,
   appendAmountKey,
+  applyReconcileKey,
   clampPastedAmount,
   MAX_AMOUNT_SATANG,
 } from "../../src/lib/amountInput.ts";
+
+test("a digit on a selected value replaces it and ends the selection", () => {
+  assert.deepEqual(applyReconcileKey("12450", "7", true), { expr: "7", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450", "0", true), { expr: "0", replacing: false });
+});
+
+test("a dot on a selected value gives 0.", () => {
+  assert.deepEqual(applyReconcileKey("12450", ".", true), { expr: "0.", replacing: false });
+});
+
+test("an operator on a selected value appends to it, so 12450 + 500 still works", () => {
+  assert.deepEqual(applyReconcileKey("12450", "+", true), { expr: "12450+", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450", "-", true), { expr: "12450-", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450", "×", true), { expr: "12450×", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450", "÷", true), { expr: "12450÷", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450", "%", true), { expr: "12450%", replacing: false });
+  const typed = applyReconcileKey("12450", "+", true);
+  assert.deepEqual(applyReconcileKey(typed.expr, "5", typed.replacing), {
+    expr: "12450+5",
+    replacing: false,
+  });
+});
+
+test("BS on a selected value gives 0", () => {
+  assert.deepEqual(applyReconcileKey("12450", "BS", true), { expr: "0", replacing: false });
+});
+
+test("AC clears to 0 whether or not the value is selected", () => {
+  assert.deepEqual(applyReconcileKey("12450", "AC", true), { expr: "0", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450", "AC", false), { expr: "0", replacing: false });
+});
+
+test("= leaves the expression for the caller to evaluate and ends the selection", () => {
+  assert.deepEqual(applyReconcileKey("12450+500", "=", true), { expr: "12450+500", replacing: false });
+  assert.deepEqual(applyReconcileKey("12450+500", "=", false), { expr: "12450+500", replacing: false });
+});
+
+test("without a selection the keys act as they did before", () => {
+  assert.deepEqual(applyReconcileKey("0", "7", false), { expr: "7", replacing: false });
+  assert.deepEqual(applyReconcileKey("12", "3", false), { expr: "123", replacing: false });
+  assert.deepEqual(applyReconcileKey("12", ".", false), { expr: "12.", replacing: false });
+  assert.deepEqual(applyReconcileKey("12", "+", false), { expr: "12+", replacing: false });
+  assert.deepEqual(applyReconcileKey("125", "BS", false), { expr: "12", replacing: false });
+  assert.deepEqual(applyReconcileKey("5", "BS", false), { expr: "0", replacing: false });
+});
 
 test("a second decimal digit is accepted and a third is ignored", () => {
   assert.equal(appendAmountKey("9999999999.9", "9"), "9999999999.99");
