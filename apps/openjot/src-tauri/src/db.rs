@@ -473,6 +473,9 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
     add_card_schema(&conn)?;
+    // Sync state (ADR 0023). Every table created later in init_db must be created before this call,
+    // so its triggers are generated.
+    crate::sync::store::install(&conn)?;
 
     seed_defaults(&conn)?;
     // The card wallets exist now. A failed migration is logged and tried again on the next start.
@@ -2835,6 +2838,7 @@ mod tests {
         conn.execute("DELETE FROM records WHERE id = ?1", params![orphan.id])
             .expect("delete second source record");
         // Make the rules look like ones saved before rules stored a payee and tags.
+        crate::sync::store::drop_triggers(&conn).expect("drop sync triggers");
         conn.execute_batch(
             "ALTER TABLE recurring_rules DROP COLUMN payee_raw;
              ALTER TABLE recurring_rules DROP COLUMN tag_ids;",
@@ -2992,6 +2996,7 @@ mod tests {
     fn the_category_confirmed_migration_backfills_once() {
         let (conn, path) = temp_db();
         // Simulate a database written before `category_confirmed` existed.
+        crate::sync::store::drop_triggers(&conn).expect("drop sync triggers");
         conn.execute_batch("ALTER TABLE records DROP COLUMN category_confirmed")
             .expect("drop new column");
         let insert = |id: &str,

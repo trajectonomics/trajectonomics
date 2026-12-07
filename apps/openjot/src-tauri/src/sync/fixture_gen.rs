@@ -10,7 +10,8 @@ use std::path::PathBuf;
 
 use crate::db::init_db;
 
-const BANK_1_QUERY: &str = "SELECT id FROM accounts WHERE kind NOT IN ('cash','invest','card') ORDER BY id LIMIT 1";
+const BANK_1_QUERY: &str =
+    "SELECT id FROM accounts WHERE kind NOT IN ('cash','invest','card') ORDER BY id LIMIT 1";
 const BANK_2_QUERY: &str = "SELECT id FROM accounts WHERE kind NOT IN ('cash','invest','card') ORDER BY id LIMIT 1 OFFSET 1";
 const INVEST_QUERY: &str = "SELECT id FROM accounts WHERE kind = 'invest' ORDER BY id LIMIT 1";
 const CARD_QUERY: &str = "SELECT id FROM accounts WHERE kind = 'card' ORDER BY id LIMIT 1";

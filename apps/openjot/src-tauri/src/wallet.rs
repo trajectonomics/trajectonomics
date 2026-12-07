@@ -2949,6 +2949,7 @@ mod tests {
         )
         .unwrap();
         // Make the table look like one saved before pockets had a style.
+        crate::sync::store::drop_triggers(&conn).unwrap();
         conn.execute_batch(
             "ALTER TABLE pockets DROP COLUMN icon;
              ALTER TABLE pockets DROP COLUMN color;",
@@ -3636,6 +3637,7 @@ mod tests {
         )
         .unwrap();
         // Make the database look like one saved before wallets existed.
+        crate::sync::store::drop_triggers(&conn).unwrap();
         conn.execute_batch(
             "ALTER TABLE records DROP COLUMN pocket_id;
              ALTER TABLE records DROP COLUMN to_account_id;
