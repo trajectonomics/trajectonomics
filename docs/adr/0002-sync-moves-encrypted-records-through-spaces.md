@@ -94,7 +94,8 @@ unit of encryption and of sharing is decided now, before any code exists.
      concerns, and was signed at a log head older than the entry. Two cases:
      - **After a `remove`, a `set-role` that takes away writing, or the `rotate` after one or
        more `leave`s:** the pusher wrote that entry and is still an owner or admin at the head.
-       The `rotate` concerns everyone who left since the last new epoch.
+       An entry that starts an epoch, the `rotate` or a `remove` that came first, also concerns
+       everyone who left since the previous epoch.
      - **After a `key-change`:** the pusher is the member whose key changed, re-signing their
        own records under the new key, and still holds a writing role.
    - **A restore** by an owner or admin. Each change carries `cause: restore`, and every member's
