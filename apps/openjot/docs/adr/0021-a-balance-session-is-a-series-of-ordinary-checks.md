@@ -26,7 +26,7 @@ There is no batch command and no session table. The engine never learns that a s
 the records, anchors and holding checks a session writes are exactly the ones the single-slot
 sheets write, and every figure stays derived from them.
 
-`reconcile_balance` gains two optional fields:
+`reconcile_balance` gains two optional fields in session PR A, and two more in session PR B:
 
 - `expectedSatang`: the computed balance the person was shown (signed, so a card's is negative
   when money is owed, ADR 0020). When it is present and the slot's computed balance is now
@@ -37,10 +37,18 @@ sheets write, and every figure stays derived from them.
   counterpart at its computed balance from before the transfer, dated the check's day and set
   after the transfer record. The session sets it when the counterpart's step is already
   `updated` or `checked` in this session, so a balance the person just confirmed does not move.
-  From session PR B, the same transaction also shrinks the counterpart's same-day spending or
-  income check adjustment (found by ADR 0020's `adjusts_since`) by the transfer's amount, and
-  deletes it at 0, so the counterpart's earlier explanation does not stay beside the transfer.
-  A record with debt links is never shrunk or deleted (ADR 0020 section 5).
+  From card PR 1 that anchor is a kept anchor (ADR 0020 section 5): it moves neither the
+  counterpart's "last checked" nor the start of its next check's window.
+- `adjustmentId` (PR B): the id the check's adjustment record takes, chosen by the client. A
+  record that already has that id refuses the check with `adjustment_id_taken`, and nothing is
+  written.
+- `counterpartAdjustmentIds` (PR B): the ids of the spending or income adjustments that this
+  session's own steps wrote on the counterpart slot today, each step `updated`. With a transfer,
+  the same transaction shrinks those records, oldest first, by the transfer's amount in all, and
+  deletes each one at 0, so the counterpart's earlier explanation does not stay beside the
+  transfer. Only a listed record is touched, and only while it is still a check adjustment
+  (`adjusts_since` set, ADR 0020) on that slot, dated the check's day, of the kind the transfer
+  undoes. A record with debt links is never shrunk or deleted (ADR 0020 section 5).
 
 Absent, each field leaves the command as it was.
 
@@ -78,11 +86,17 @@ Re-anchoring keeps a confirmed counterpart's balance, but not its explanation. K
 first, 5,000 lower, and saved as spending. SCB is then 5,000 higher, explained as a transfer from
 KBank. Without more, KBank keeps 5,000 of spending that was really the move to SCB, and the
 month's spending is 5,000 too high. A visible hint was rejected: the person would have to find
-that "Balance adjustment" record and edit it by hand, the work the session exists to save. The
-shrink touches only a spending or income adjustment on that slot, written the same day, before
-its anchor, so no balance moves, and never a record with debt links, whose debts a delete would
-cascade away (`debts.rs:167`). It lands in session PR B: PR A comes before `adjusts_since`
-exists (card PR 1), and nothing sends the flag until PR B. The rules are in
+that "Balance adjustment" record and edit it by hand, the work the session exists to save.
+
+The shrink touches only records this session's own counterpart step wrote, named by id. A search
+for "the newest same-day adjustment" was rejected: a morning check can record a real 300 purchase
+on KBank; in the evening session KBank is `checked` with no record, because the 5,000 move was
+already imported as a slip; and SCB explained as a transfer from KBank would then delete the
+morning's real purchase. With ids, an evening step that wrote nothing sends none, and nothing
+shrinks. Each listed record is dated the check's day and created before the counterpart's anchor,
+so no balance moves, and a record with debt links is never touched, because a delete would cascade
+its debts away (`debts.rs:167`). It lands in session PR B: PR A comes before `adjusts_since`
+exists (card PR 1), and nothing sends the ids until PR B. The rules are in
 [`docs/design/balance-session.md`](../design/balance-session.md) section 1.
 
 ## Why `expectedSatang`
