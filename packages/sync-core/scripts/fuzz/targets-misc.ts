@@ -23,6 +23,11 @@ const mergeRecords = merge("merge-records", "merge-records", {
 	spec: { json: ["a", "b"], leaves: {}, free: [""] },
 })
 
+/** The state hash reads a device's records: a bad field or a duplicate record must be refused, never hashed. */
+const stateHash = merge("state-hash", "state-hash", {
+	spec: { json: ["records"], leaves: {}, free: [""] },
+})
+
 const setField = merge("set-field", "set-field", {
 	spec: {
 		json: ["state", "value"],
@@ -89,6 +94,7 @@ export const MISC_TARGETS: Target[] = [
 	clockParse,
 	clockReceive,
 	mergeRecords,
+	stateHash,
 	setField,
 	ledger("ledger-transaction", ["values", "accounts"]),
 	ledger("ledger-account", ["values"]),

@@ -1,0 +1,46 @@
+import type { Random, RecordState } from "@trajectonomics/sync-core"
+import type { Device } from "./device"
+import type { Account } from "./identities"
+import type { Memo } from "./memo"
+import type { Network } from "./network"
+import type { Relay } from "./relay"
+import type { Bug, Failure } from "./types"
+import type { World } from "./world"
+
+/**
+ * One version of a record the oracle expects to survive (ADR 0008): every version the relay
+ * acknowledged, and every writer's local edit from the moment it is made.
+ */
+export type Acked = { readonly space: number; readonly state: RecordState }
+
+/** Everything one run holds. Devices and the relay reach the world, the network and the stream of nonces through it. */
+export type Sim = {
+	readonly seed: number
+	readonly bug: Bug | undefined
+	readonly marker: string
+	readonly world: World
+	readonly memo: Memo
+	readonly net: Network
+	readonly nonce: Random
+	readonly relay: Relay
+	readonly devices: Device[]
+	readonly acked: Acked[]
+	readonly failures: Failure[]
+	readonly counts: Record<string, number>
+	realTies: number
+	clones: number
+	texts: number
+	tick: number
+	/** How many pushes a run has sent: a pull that answers clean at an earlier epoch has missed one. */
+	epoch: number
+}
+
+/** Records a failure once per kind: the first detail found for it, in detection order. */
+export function addFailure(sim: Sim, kind: string, detail: string): void {
+	if (!sim.failures.some((failure) => failure.kind === kind)) sim.failures.push({ kind, detail })
+}
+
+/** The account a device signs for. A device always has one, since the world draws it from the accounts. */
+export function accountOf(sim: Sim, device: Device): Account {
+	return sim.world.accounts[device.account] as Account
+}
