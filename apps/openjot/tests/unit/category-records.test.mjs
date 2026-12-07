@@ -411,3 +411,25 @@ test("a hand-marked record opens under Not in budget, not under a debt entry", (
   assert.equal(categoryRecordAmount(lent, { type: "non-budget", key: "manual" }), null);
   assert.equal(categoryRecordAmount(lent, { type: "non-budget", key: "lent" }), 30000);
 });
+
+test("a split is listed under each category it has a part in, for that part (ADR 0022)", () => {
+  const split = record({
+    id: "split",
+    amountSatang: 64000,
+    categoryId: "cat_entertainment",
+    legs: [{ kind: "category", categoryId: "cat_food", label: null, amountSatang: 21300 }],
+  });
+  const under = (categoryId, includeNonBudget = false, rec = split) =>
+    filterCategoryRecords([rec], { type: "category", categoryId, kind: "spending", includeNonBudget }, PERIOD, TODAY);
+
+  assert.equal(under("cat_food").totalSatang, 21300);
+  assert.equal(under("cat_food").count, 1);
+  assert.equal(categoryRecordAmount(split, { type: "category", categoryId: "cat_food", kind: "spending" }), 21300);
+  assert.equal(under("cat_entertainment").totalSatang, 42700);
+  assert.equal(under("cat_health").count, 0);
+
+  // Outside the budget, the budget view leaves every part out and the tick counts each one.
+  const outside = { ...split, outOfBudget: true, nonBudgetSatang: 64000 };
+  assert.equal(under("cat_food", false, outside).count, 0);
+  assert.equal(under("cat_food", true, outside).totalSatang, 21300);
+});
