@@ -22,10 +22,10 @@ describe("a re-sign's new head is no older than its entry", () => {
 		expect(checkCause({ ...replayed, newHeadN: 0 }, keys)).toBe(false)
 	})
 
-	test("the same writer re-signs at the key change's own head, or later", () => {
+	test("the same writer re-signs at the key change's own head, but not at a head that doesn't exist", () => {
 		const resign = { cause: 2, pusher: "acc-bo", previousAuthor: "acc-bo", previousHeadN: 1 }
 		expect(checkCause({ ...resign, newHeadN: 2 }, keys)).toBe(true)
-		expect(checkCause({ ...resign, newHeadN: 3 }, keys)).toBe(true)
+		expect(checkCause({ ...resign, newHeadN: 3 }, keys)).toBe(false)
 	})
 
 	test("a remove's cause is refused when the new change is signed before the remove", () => {

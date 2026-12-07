@@ -21,8 +21,8 @@ export type CauseClaim = {
 /**
  * Whether a push may skip the mass-change hold and the rate limit through its `cause` (ADR 0002,
  * decision 4). A `restore` needs an owner or admin at the head. A log entry number needs the
- * previous change to be signed before that entry and the new change at or after it, so a re-sign
- * cannot be replayed from before the entry. Then one of: a `remove`, a write-removing `set-role` or
+ * previous change to be signed before that entry and the new change at or after it but no later
+ * than the log's head, so a re-sign cannot be replayed from before the entry. Then one of: a `remove`, a write-removing `set-role` or
  * a `rotate` that the owner or an admin at the head wrote and that concerns the previous author; or
  * a `key-change` of the pusher's own keys by a pusher who writes at the head.
  *
@@ -35,7 +35,7 @@ export function checkCause(claim: CauseClaim, entries: readonly LogEntry[]): boo
 	if (head === undefined) return false
 	if (claim.cause === "restore") return administers(head, claim.pusher)
 	const index = claim.cause
-	if (!bracketsEntry(claim, index)) return false
+	if (!bracketsEntry(claim, index, head.n)) return false
 	const entry = entries[index]
 	if (entry === undefined) return false
 	if (entry.kind === "key-change") return ownKeyChange(entry, claim, head)
@@ -46,13 +46,14 @@ export function checkCause(claim: CauseClaim, entries: readonly LogEntry[]): boo
 	)
 }
 
-function bracketsEntry(claim: CauseClaim, index: number): boolean {
+function bracketsEntry(claim: CauseClaim, index: number, headN: number): boolean {
 	return (
 		Number.isSafeInteger(index) &&
 		Number.isSafeInteger(claim.previousHeadN) &&
 		claim.previousHeadN < index &&
 		Number.isSafeInteger(claim.newHeadN) &&
-		claim.newHeadN >= index
+		claim.newHeadN >= index &&
+		claim.newHeadN <= headN
 	)
 }
 
