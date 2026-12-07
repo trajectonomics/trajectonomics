@@ -7,4 +7,5 @@ Not published. No I/O, no clock, no randomness: every function that needs bytes 
 ```sh
 bun run check   # lint, typecheck, tests with coverage, build, dist smoke check, publint and attw
 bun run generate-vectors   # rewrite vectors/ from the generator in scripts/vectors/
+bun run freeze-vectors   # once per sync release: freeze every vector case in released-vectors.json
 ```

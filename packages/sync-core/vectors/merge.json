@@ -38,6 +38,6 @@
     {"name":"a clock with the same millisecond and a lower remote counter moves nothing","op":"clock-receive","inputs":{"local":"0000000003e800020123456789abcdef","remote":"0000000003e80001fedcba9876543210","nowMs":1000},"outputs":{"accepted":true,"local":"0000000003e800020123456789abcdef"},"note":"Same millisecond and a counter of 1, which is behind the device's 2, so the device's own clock is unchanged."},
     {"name":"a clock reads back into its milliseconds, counter and device","op":"clock-parse","inputs":{"clock":"000000001234abcd0123456789abcdef"},"outputs":{"ms":4660,"counter":43981,"device":"0123456789abcdef"}},
     {"name":"a text that is not a clock is refused","op":"clock-parse","inputs":{"clock":"not-a-clock"},"outputs":{"error":"invalid-clock"}},
-    {"name":"a clock that is a number, not text, is refused","op":"clock-parse","inputs":{"clock":5},"outputs":{"error":"invalid-clock"},"note":"parseClock takes only text in the clock format, so a number is invalid-clock (ADR 0006, decision 5)."}
+    {"name":"parseClock refuses a number, not text, as a clock","op":"clock-parse","inputs":{"clock":5},"outputs":{"error":"invalid-clock"},"note":"parseClock takes only text in the clock format, so a number is invalid-clock (ADR 0006, decision 5)."}
   ]
 }
