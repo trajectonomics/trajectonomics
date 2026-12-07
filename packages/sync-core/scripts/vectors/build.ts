@@ -7,6 +7,7 @@ import { signatureFiles } from "./cases-signatures"
 import { causeFile } from "./cause-file"
 import { changeFile } from "./change-file"
 import { currenciesFile } from "./currencies-file"
+import { deletionFile } from "./deletion-file"
 import { linedJson } from "./format"
 import { holdFile } from "./hold-file"
 import { ledgerFile } from "./ledger-file"
@@ -22,6 +23,7 @@ export { runCase } from "./ops"
 /** The files whose cases are written one per line, so the membership log, cause and wire vectors stay small. */
 const LINED = new Set([
 	"cause.json",
+	"deletion.json",
 	"log.json",
 	"log-fixtures.json",
 	"validity.json",
@@ -53,6 +55,7 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"cause.json": await causeFile(),
 		"wire.json": await wireFile(),
 		"change.json": await changeFile(),
+		"deletion.json": await deletionFile(),
 		...(await scenarioFiles()),
 	}
 }
