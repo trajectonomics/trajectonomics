@@ -203,7 +203,6 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 
 1. **Balance session.** One sheet on the Wallet tab walks every wallet and holding that already has a value, last number selected rather than appended, Paste on the first field, check, next. Helps J3. Saves the card, the row, AC and the Back: about 4 taps and 1 gesture per item, 24 taps and 6 gestures across the six items that have a slot. The credit card joins once it has a slot (README I21, #1345). Effort M. Privacy: low. The copied-amount chip (#1341) offers each number, and reads the clipboard only while the pad is open.
 
-
 2. **Share a balance screenshot into the OCR they already have.** Slip OCR is on-device (`AksonLocalOcr.kt`, `MooJotScanner.kt`). It refuses screenshots and non-slip images. A share of one image, chosen by the person, that looks for a balance rather than a slip QR, would fill the reconcile field. Helps J3, and J1 when the bank saved a screenshot. Saves the five digit taps per item, and makes the credit-card round trip record something. Effort M. Privacy: low. The person sends one picture. This is the Play-safe shape. A standing read of `Screenshots/` is the one to avoid.
 
 3. **Split equally.** Next to Half, a control that divides the bill by the number of owed rows, leaving the payer the remainder. Helps J5. Removes the three amount fields and the three focus taps (6 taps in the count above, since each field's focus is a tap). Effort S. No privacy risk.
