@@ -8,7 +8,7 @@ Proposed, 2026-12-07. Part of the sync design that
 
 ## Context
 
-Sync is end-to-end encrypted, so we can never read a customer's data, and we can't repair it
+Sync is end-to-end encrypted, so the relay can't read a customer's data, and we can't repair it
 after a bug either. Five failures are the ones a paying customer can't forgive and we can't undo:
 
 1. **Lost data:** a bug writes something no device can decrypt, or a merge drops an edit.
@@ -18,8 +18,8 @@ after a bug either. Five failures are the ones a paying customer can't forgive a
 5. **Billed wrong,** or cut off by mistake.
 
 Sync also runs as two implementations (TypeScript in `packages/sync-core` and the `openretire`
-CLI, Rust in OpenJot) against two relay builds (Bun on SQLite, and a Durable Object with R2), so
-the tests have to hold all four to one behaviour.
+CLI, Rust in OpenJot) against two relay builds (Bun on SQLite, and a Durable Object with SQLite
+storage), so the tests have to hold all four to one behaviour.
 
 ## Decision
 
@@ -27,18 +27,20 @@ the tests have to hold all four to one behaviour.
 
    | # | Layer | Catches | Issue |
    |---|---|---|---|
-   | 1 | Unit tests, 100% line coverage in sync-core | Logic bugs | done (#1354) |
-   | 2 | Shared test vectors, read by both implementations | TypeScript and Rust disagreeing | done (#1354); Rust in #1355 |
+   | 1 | Unit tests, 100% line coverage in sync-core | Logic bugs | #1354 (in review: #1369, #1371, #1374) |
+   | 2 | Shared test vectors, read by both implementations | TypeScript and Rust disagreeing | #1354; the Rust side in #1355 |
    | 3 | A seeded simulator: devices, a relay and a faulty network | Lost edits, devices that disagree | #1380 |
-   | 4 | Hostile-relay scenarios, one per row of ADR 0007 | Each attack in the threat model | #1381 |
+   | 4 | Hostile-relay scenarios, one or more per row of ADR 0007, or a written reason | Each attack in the threat model | #1381 |
    | 5 | Fuzzing, and a differential run of TypeScript against Rust | Crashes, accepting bad input, disagreements no vector named | #1382 |
-   | 6 | End-to-end: OpenJot's engine, the CLI and both relay builds | What breaks only when the real apps meet | #1383 |
+   | 6 | End-to-end: the real clients and both relay builds, release by release | What breaks only when the real apps meet | #1383 |
    | 7 | Production checks: a canary account and a plain-text marker search | What every test missed | #1384 |
 
-2. **Engines are sans-I/O.** The relay's protocol core (#954) and each client's sync engine (#955,
-   #1355) are state machines: `step(state, input) → [state, outputs]`, with the network, the
-   clock and storage outside them. That lets one simulator drive the real code with a seed, and
-   lets the scenario vectors drive both clients the same way.
+2. **The code under test takes its world as inputs.** The relay's protocol core is a request
+   handler over a storage port (ADR 0002, decision 8), so the simulator gives it an in-memory
+   store. Each client's sync engine (#955, #1355) is a state machine,
+   `step(state, input) → [state, outputs]`, with the network, the clock, randomness and storage
+   outside it. That lets one simulator drive the real code from a seed, and lets the scenario
+   vectors drive both clients the same way.
 3. **A failure is reproducible from a seed.** The simulator and the fuzzers draw everything from a
    seed and print it when they fail. A failure the simulator finds is shrunk and kept as a
    scenario vector, so both clients replay it from then on.
@@ -46,29 +48,39 @@ the tests have to hold all four to one behaviour.
    `T18`). A guard in `tooling/guards` fails when a row has neither a scenario that names it nor
    a written reason it has none, or when a scenario names a row that doesn't exist.
 5. **Released vectors are frozen** (#1385). After a sync release, a vector case may be added but
-   never changed or removed, because a released client still reads what newer ones write. A
-   change to released behaviour is a new suite or a new ADR.
-6. **Devices check themselves.** A device decrypts its own ciphertext once before each push, and
-   opens a new key wrap before it discards the old one. Either failure is reported as a fixed
-   error code with no data in it.
+   never changed or removed, so a new build keeps every answer a released one gave. That alone
+   doesn't prove an old client reads what a new one writes; the mixed-version journey in #1383
+   does. A change to released behaviour is a new suite or a new ADR.
+6. **Devices check themselves.**
+   - A device decrypts its own ciphertext once before each push. If that fails, the push stops.
+   - It opens a new key wrap before it discards the old one. If that fails, it keeps the old wrap.
+   - Devices of one account write their latest `seq` and a hash of their state at that `seq`
+     into their `sync.device` record (ADR 0006). A device that reaches the same `seq` and finds
+     a different hash reports that the devices disagree.
+
+   Each of these failures is reported as a fixed error code with no data in it.
 7. **Three stages before money** (owner, 2026-12-07):
    1. The owner and family, on the hosted relay with their real data, for at least 4 weeks.
    2. A free public beta, for at least 4 weeks.
    3. Paid.
 
-   Each stage starts only when its checklist in #1386 is done, and ends only with nothing lost,
-   no devices disagreeing and the canary green.
+   The stages run on release 1 (ADR 0002, decision 9: OpenJot on all of one person's phones).
+   Releases 2 and 3 each pass stage 1 again before they reach paying users. A stage starts only
+   when its checklist in #1386 is done. It ends only when the canary has stayed green and no
+   device has reported lost data or a disagreement (decision 6).
 8. **No outside audit for now** (owner, 2026-12-07). This replaces ADR 0007's plan for a
-   third-party review before paying users. The protection instead is open source, independent
-   reviews on several models for every sync pull request, and the layers above. A bug bounty is
-   considered after the paid launch.
+   third-party review before paying users. The protection instead is open source, a review of
+   every sync pull request by a different AI model from its author, and the layers above. A bug
+   bounty is considered after the paid launch.
 
 ## Consequences
 
 - Layers 3, 4 and 5 start now on sync-core's pure code. The simulator and the scenarios move
   onto the real engines once #954, #955 and #1355 have built them.
-- #955 and #1355 gain three done-when items: the sans-I/O engine, every scenario vector passing,
-  and the self-checks in decision 6.
+- #955 and #1355 gain three done-when items: the engine shape in decision 2, every scenario
+  vector passing, and the self-checks in decision 6.
+- A relay restored from an older backup must not lose data that devices still hold, or be read as
+  "everything was deleted". The recovery rule is a protocol decision for #954; #1383 tests it.
 - Nightly scheduled runs carry the large budgets (100,000 simulator seeds, 1,000,000 fuzz
   mutants, the differential run); a pull request runs a small budget inside `bun run check`.
 - Without an outside audit, nothing outside the team checks the cryptography before it takes

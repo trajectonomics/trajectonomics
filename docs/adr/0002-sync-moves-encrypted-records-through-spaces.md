@@ -4,7 +4,7 @@
 
 Proposed, 2026-12-07 (owner, thread "live sync status and E2E design"; issues #462 and #953).
 It replaces the "one data key per person" direction in #462's 2026-11-28 comment. It is the
-first of six sync ADRs:
+first of seven sync ADRs:
 
 | ADR | Decides |
 |---|---|
