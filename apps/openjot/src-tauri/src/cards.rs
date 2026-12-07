@@ -1,0 +1,238 @@
+//! Registry of the credit-card wallets: one per statement issuer (ADR 0020 section 2).
+//!
+//! Each card is a Wallet whose `accounts.kind` is `card`. They are seeded disabled (db.rs), so
+//! they appear in Add wallet until the person enables one or a statement enables it. Each entry
+//! carries `payee_marks`, the receiver names a bank slip prints when it pays this card's bill
+//! (ADR 0020 section 7). See docs/design/credit-cards.md, "Starting payee marks".
+
+use crate::statement::Issuer;
+
+/// One credit-card wallet: the account for one statement issuer.
+#[derive(Debug, Clone)]
+pub struct CardIssuerDef {
+    /// Stable slug, e.g. `"card_ktc"`. Also the account id.
+    pub id: &'static str,
+    pub issuer: Issuer,
+    pub name_en: &'static str,
+    pub name_th: &'static str,
+    /// Brand colour as a `#RRGGBB` hex string.
+    pub color: &'static str,
+    /// Lowercase receiver names that identify this card's bill payment (see `mark_in`).
+    pub payee_marks: &'static [&'static str],
+}
+
+/// Every credit-card wallet, one per statement issuer.
+pub const ALL_CARD_ISSUERS: &[CardIssuerDef] = &[
+    CardIssuerDef {
+        id: "card_kbank",
+        issuer: Issuer::KBank,
+        name_en: "KBank credit card",
+        name_th: "บัตรเครดิตกสิกรไทย",
+        color: "#138F2D",
+        payee_marks: &["kbank plustinum", "kbank platinum", "บัตรเครดิตกสิกร"],
+    },
+    CardIssuerDef {
+        id: "card_scb",
+        issuer: Issuer::Scb,
+        name_en: "CardX (SCB)",
+        name_th: "บัตรเครดิตคาร์ดเอ็กซ์",
+        color: "#4E2A84",
+        payee_marks: &["cardx", "scb card"],
+    },
+    CardIssuerDef {
+        id: "card_ktc",
+        issuer: Issuer::Ktc,
+        name_en: "KTC",
+        name_th: "เคทีซี",
+        color: "#0B4F9C",
+        payee_marks: &["ktc", "krungthai card", "เคทีซี", "บัตรกรุงไทย"],
+    },
+    CardIssuerDef {
+        id: "card_krungsri",
+        issuer: Issuer::Krungsri,
+        name_en: "Krungsri credit card",
+        name_th: "บัตรเครดิตกรุงศรี",
+        color: "#FEC43B",
+        payee_marks: &["krungsri card", "krungsri first choice", "central the1"],
+    },
+    CardIssuerDef {
+        id: "card_bbl",
+        issuer: Issuer::Bbl,
+        name_en: "Bangkok Bank credit card",
+        name_th: "บัตรเครดิตกรุงเทพ",
+        color: "#1E4598",
+        payee_marks: &["bbl card", "bangkok bank card"],
+    },
+    CardIssuerDef {
+        id: "card_ttb",
+        issuer: Issuer::Ttb,
+        name_en: "ttb credit card",
+        name_th: "บัตรเครดิตทีทีบี",
+        color: "#F26B21",
+        payee_marks: &["ttb card"],
+    },
+    CardIssuerDef {
+        id: "card_uob",
+        issuer: Issuer::Uob,
+        name_en: "UOB credit card",
+        name_th: "บัตรเครดิตยูโอบี",
+        color: "#0A2A6B",
+        payee_marks: &["uob card"],
+    },
+    CardIssuerDef {
+        id: "card_aeon",
+        issuer: Issuer::Aeon,
+        name_en: "AEON",
+        name_th: "อิออน",
+        color: "#E60012",
+        payee_marks: &[
+            "aeon thana sinsap",
+            "aeon credit",
+            "aeon card",
+            "อิออน ธนสินทรัพย์",
+        ],
+    },
+];
+
+/// The card wallet for a statement issuer. Every issuer has one (a test checks it), so this
+/// never returns `None` (ADR 0020 section 2).
+pub fn card_for_issuer(issuer: Issuer) -> &'static CardIssuerDef {
+    ALL_CARD_ISSUERS
+        .iter()
+        .find(|card| card.issuer == issuer)
+        .expect("every statement issuer has a card wallet")
+}
+
+/// `accounts.kind` of a credit-card wallet.
+pub fn is_card_kind(kind: &str) -> bool {
+    kind == "card"
+}
+
+/// Lowercases a receiver name and collapses its whitespace.
+fn normalize_receiver(name: &str) -> String {
+    name.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Whether one payee mark matches a normalized receiver name. An ASCII mark matches only where
+/// it starts and ends at the start or end of the name, or next to a character that is not a
+/// letter or digit, so `ktc` matches `KTC PAYMENT` and not `BKTC`. A Thai mark matches as a
+/// substring, because Thai has no word spaces and each mark is a whole company or product name.
+fn mark_in(receiver: &str, mark: &str) -> bool {
+    if !mark.is_ascii() {
+        return receiver.contains(mark);
+    }
+    receiver.match_indices(mark).any(|(start, _)| {
+        let end = start + mark.len();
+        let before = receiver[..start].chars().next_back();
+        let after = receiver[end..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    })
+}
+
+/// The card whose payee mark names this receiver, when exactly one card does. A receiver that
+/// matches no card, or two, is no card payee (ADR 0020 section 7).
+pub fn card_for_payee(receiver: &str) -> Option<&'static CardIssuerDef> {
+    let normalized = normalize_receiver(receiver);
+    let mut found = ALL_CARD_ISSUERS.iter().filter(|card| {
+        card.payee_marks
+            .iter()
+            .any(|mark| mark_in(&normalized, mark))
+    });
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::statement::Issuer;
+
+    #[test]
+    fn registry_has_one_card_per_statement_issuer() {
+        for issuer in Issuer::ALL {
+            let cards: Vec<_> = ALL_CARD_ISSUERS
+                .iter()
+                .filter(|card| card.issuer == issuer)
+                .collect();
+            assert_eq!(cards.len(), 1, "{issuer:?} has one card wallet");
+            assert_eq!(card_for_issuer(issuer).id, cards[0].id);
+        }
+        assert_eq!(ALL_CARD_ISSUERS.len(), Issuer::ALL.len());
+        let mut ids: Vec<&str> = ALL_CARD_ISSUERS.iter().map(|card| card.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), ALL_CARD_ISSUERS.len());
+        assert!(
+            ALL_CARD_ISSUERS
+                .iter()
+                .all(|card| card.id.starts_with("card_"))
+        );
+    }
+
+    #[test]
+    fn no_payee_mark_matches_two_issuers() {
+        for card in ALL_CARD_ISSUERS {
+            for mark in card.payee_marks {
+                let matching: Vec<&str> = ALL_CARD_ISSUERS
+                    .iter()
+                    .filter(|other| {
+                        other
+                            .payee_marks
+                            .iter()
+                            .any(|m| mark_in(&normalize_receiver(mark), m))
+                    })
+                    .map(|other| other.id)
+                    .collect();
+                assert_eq!(matching, vec![card.id], "mark {mark:?}");
+                assert_eq!(card_for_payee(mark).map(|c| c.id), Some(card.id));
+            }
+        }
+    }
+
+    #[test]
+    fn an_ascii_mark_matches_only_on_word_boundaries() {
+        assert_eq!(
+            card_for_payee("KTC PAYMENT").map(|c| c.id),
+            Some("card_ktc")
+        );
+        assert_eq!(card_for_payee("  ktc  ").map(|c| c.id), Some("card_ktc"));
+        assert_eq!(card_for_payee("BKTC").map(|c| c.id), None);
+        assert_eq!(card_for_payee("KTCX").map(|c| c.id), None);
+        assert_eq!(
+            card_for_payee("PAY KTC-ONLINE").map(|c| c.id),
+            Some("card_ktc")
+        );
+    }
+
+    #[test]
+    fn the_bare_aeon_brand_is_not_a_card_payee() {
+        assert_eq!(card_for_payee("อิออน").map(|c| c.id), None);
+        assert_eq!(
+            card_for_payee("AEON Thana Sinsap").map(|c| c.id),
+            Some("card_aeon")
+        );
+        assert_eq!(
+            card_for_payee("อิออน ธนสินทรัพย์").map(|c| c.id),
+            Some("card_aeon")
+        );
+    }
+
+    #[test]
+    fn a_shop_named_first_choice_is_not_a_card_payee() {
+        assert_eq!(card_for_payee("First Choice").map(|c| c.id), None);
+        assert_eq!(
+            card_for_payee("KRUNGSRI FIRST CHOICE").map(|c| c.id),
+            Some("card_krungsri")
+        );
+    }
+
+    #[test]
+    fn a_card_kind_is_only_card() {
+        assert!(is_card_kind("card"));
+        assert!(!is_card_kind("bank"));
+        assert!(!is_card_kind("wallet"));
+    }
+}

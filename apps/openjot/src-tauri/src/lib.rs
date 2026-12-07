@@ -1,5 +1,6 @@
 pub mod analytics;
 pub mod banks;
+pub mod cards;
 pub mod categorizer;
 pub mod commands;
 pub mod db;

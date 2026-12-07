@@ -32,6 +32,17 @@ pub enum Issuer {
 }
 
 impl Issuer {
+    pub const ALL: [Issuer; 8] = [
+        Issuer::KBank,
+        Issuer::Scb,
+        Issuer::Ktc,
+        Issuer::Krungsri,
+        Issuer::Bbl,
+        Issuer::Ttb,
+        Issuer::Uob,
+        Issuer::Aeon,
+    ];
+
     fn as_str(self) -> &'static str {
         match self {
             Self::KBank => "kbank",
