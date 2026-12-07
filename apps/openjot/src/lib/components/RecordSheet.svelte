@@ -9,7 +9,7 @@
   import WalletPicker from "./WalletPicker.svelte";
   import HoldingPicker from "./HoldingPicker.svelte";
   import { api } from "$lib/api";
-  import { amountSatang, appendAmountKey } from "$lib/amountInput";
+  import { amountSatang, appendAmountKey, applyReconcileKey } from "$lib/amountInput";
   import { track } from "$lib/analytics";
   import { registerBackClaim } from "$lib/backClaims";
   import { canPickContact, pickContact } from "$lib/contacts";
@@ -130,6 +130,8 @@
   let walletPicked = $state<boolean>(false);
   /** The Spending or Income wallet, kept while the sheet is on Transfers or Invest (#1340). */
   let spendingSlot: WalletSlot | null = null;
+  /** The Transfers or Invest wallets (From or Pay from, and the transfer To), kept while the sheet is on Spending or Income. */
+  let transferSlot: { from: WalletSlot; to: WalletSlot } | null = null;
   const startPair = untrack(() => (initial === null ? initialTransfer : null));
   function applyStartPair(pair: TransferPair) {
     accountId = pair.from.accountId;
@@ -342,14 +344,28 @@
 
   function switchKind(next: RecordSheetKind) {
     if (next === tab) return;
-    // Transfers and Invest share the wallet fields with Spending: the spending wallet is kept for the way back.
+    // Spending and Income on one side, Transfers and Invest on the other, share the wallet fields:
+    // each side's wallets are kept for the way back, so a trip across the sides changes neither.
     const spendingTab = (value: RecordSheetKind) => value === "spending" || value === "income";
-    if (spendingTab(tab) && !spendingTab(next)) {
+    const spendingNow = spendingTab(tab);
+    const spendingNext = spendingTab(next);
+    if (spendingNow && !spendingNext) {
       spendingSlot = { accountId, pocketId };
-    } else if (!spendingTab(tab) && spendingTab(next) && spendingSlot !== null) {
-      accountId = spendingSlot.accountId;
-      pocketId = spendingSlot.pocketId;
-      spendingSlot = null;
+      if (transferSlot !== null) {
+        accountId = transferSlot.from.accountId;
+        pocketId = transferSlot.from.pocketId;
+        toAccountId = transferSlot.to.accountId;
+        toPocketId = transferSlot.to.pocketId;
+      }
+    } else if (!spendingNow && spendingNext) {
+      transferSlot = {
+        from: { accountId, pocketId },
+        to: { accountId: toAccountId, pocketId: toPocketId },
+      };
+      if (spendingSlot !== null) {
+        accountId = spendingSlot.accountId;
+        pocketId = spendingSlot.pocketId;
+      }
     }
     tab = next;
     if (next === "transfer" && startPair !== null && !walletPicked) applyStartPair(startPair);
@@ -811,22 +827,13 @@
   });
 
   function tapKey(key: string) {
-    const selected = replacing;
-    replacing = false;
-    if (selected && key !== "AC" && key !== "=") {
-      if (key === "BS") {
-        expr = "0";
-        return;
-      }
-      if (key === ".") {
-        expr = "0.";
-        return;
-      }
-      if (key.length === 1 && key >= "0" && key <= "9") {
-        expr = key;
-        return;
-      }
+    if (replacing && key !== "=") {
+      const next = applyReconcileKey(expr, key, true);
+      expr = next.expr;
+      replacing = next.replacing;
+      return;
     }
+    replacing = false;
     if (key === "AC") {
       expr = "0";
       return;
@@ -1086,7 +1093,12 @@
           >
             {kind === "income" ? "↓" : kind === "transfer" ? "⇄" : "↑"}
           </span>
-          <span class="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          <span
+            data-amount-selected={replacing ? "" : undefined}
+            class="rounded-lg text-4xl font-extrabold tracking-tight text-[var(--text-primary)] {replacing
+              ? 'bg-[var(--brand-border)] px-1'
+              : ''}"
+          >
             {formatBaht(satangValue)}
           </span>
           <span class="text-xl text-[var(--text-muted)]">฿</span>

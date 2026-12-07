@@ -10,7 +10,8 @@ export function copiedFlags(source: RecordItem | null | undefined): {
   tagIds: string[];
 } {
   return {
-    countsAsIncome: source?.countsAsIncome ?? true,
+    // A payback is an income that counts; a copy does not carry the link, so it must count on its own.
+    countsAsIncome: source?.payback ? true : (source?.countsAsIncome ?? true),
     outOfBudget: source?.outOfBudget ?? false,
     tagIds: source?.tagIds ? [...source.tagIds] : [],
   };

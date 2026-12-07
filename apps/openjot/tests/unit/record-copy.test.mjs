@@ -16,6 +16,16 @@ test("a duplicate keeps the source's flags and tags", () => {
   });
 });
 
+test("a duplicate of a payback income still counts as income", () => {
+  const source = {
+    countsAsIncome: false,
+    outOfBudget: false,
+    tagIds: [],
+    payback: { personId: "person-office" },
+  };
+  assert.equal(copiedFlags(source).countsAsIncome, true);
+});
+
 test("the tags are a copy, so the form never edits the source record", () => {
   const source = { countsAsIncome: true, outOfBudget: false, tagIds: ["trip"] };
   copiedFlags(source).tagIds.push("food");
