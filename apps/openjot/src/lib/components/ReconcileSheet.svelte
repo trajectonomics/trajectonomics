@@ -48,6 +48,8 @@
     onSaved,
     onChanged,
     onStale,
+    session = undefined,
+    backHandler = undefined,
   }: {
     lang: "en" | "th";
     accounts: Account[];
@@ -56,12 +58,43 @@
     accountId: string;
     pocketId: string | null;
     onClose: () => void;
-    onSaved: (payload: WalletsPayload) => void;
+    /** In session mode the sheet does not close; the session moves on (ADR 0021). */
+    onSaved: (payload: WalletsPayload, outcome?: "updated" | "checked", adjustmentId?: string | null) => void;
     /** Reloads the wallet list after a rename or a removal, before the sheet closes. */
     onChanged: () => void | Promise<void>;
     /** Reloads the wallet list when a save is refused because the balance moved (ADR 0021). */
     onStale: () => void | Promise<void>;
+    /** A balance session's step: its progress, its controls and what the session saved. */
+    session?: {
+      position: number;
+      total: number;
+      onSkip: () => void;
+      onBack: (() => void) | null;
+      onQuit: () => void;
+      counterpartChecked: (accountId: string, pocketId: string | null) => boolean;
+      counterpartAdjustments: (accountId: string, pocketId: string | null) => string[];
+    };
+    /** Lets Android's Back close the open pad before the session quits. */
+    backHandler?: { current: (() => boolean) | null };
   } = $props();
+
+  $effect(() => {
+    if (!backHandler) return;
+    backHandler.current = () => {
+      if (showNumpad) {
+        showNumpad = false;
+        return true;
+      }
+      if (removeOpen) {
+        removeOpen = false;
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      backHandler.current = null;
+    };
+  });
 
   const wallet = $derived(wallets?.wallets.find((item) => item.account.id === accountId) ?? null);
   const account = $derived(wallet?.account ?? accounts.find((item) => item.id === accountId) ?? null);
@@ -229,8 +262,10 @@
 
   const amountIsReal = $derived(expr.trim() !== "" && evalCalcExpression(expr) !== null);
 
+  // In a session the first balance waits for a key the person pressed, so a stray tap cannot save 0.
   const canSave = $derived(
     !saving &&
+      !(session !== undefined && isFirstBalance && !touched) &&
       canSaveAmount(fieldSatang, isCard) &&
       amountIsReal &&
       (explainSatang === null ||
@@ -246,6 +281,20 @@
   const shownCategoryName = $derived.by(() => {
     const chosen = filteredCategories.find((category) => category.id === shownCategoryId);
     return chosen === undefined ? null : lang === "th" ? chosen.nameTh : chosen.nameEn;
+  });
+
+  /** What the check key will save, named for the line above the pad (ADR 0021). */
+  const explainLabel = $derived.by(() => {
+    if (explainSatang === 0) return t(lang, "paybackExplain");
+    if (effectiveOption === "transfer") {
+      const counterpart =
+        shownCounterpartAccountId === null ? undefined : accounts.find((item) => item.id === shownCounterpartAccountId);
+      if (counterpart === undefined) return t(lang, "outside");
+      return lang === "th" ? counterpart.nameTh : counterpart.nameEn;
+    }
+    // A card's decrease is money it gets back, not income (ADR 0020, the lead's choice 2).
+    if (effectiveOption === "income" && isCard) return t(lang, "refund");
+    return effectiveOption === "income" ? t(lang, "income") : t(lang, "spending");
   });
 
   const saveLabel = $derived(
@@ -436,6 +485,18 @@
     if (!canSave) return;
     saving = true;
     submitError = null;
+    const explained = resolution();
+    // A spending or income step names its record, so a later transfer can shrink it (ADR 0021).
+    const adjustmentId =
+      session !== undefined && (explained?.kind === "spending" || explained?.kind === "income")
+        ? crypto.randomUUID()
+        : null;
+    const counterpartAccount = explained?.kind === "transfer" ? shownCounterpartAccountId : null;
+    const counterpartSlotPocket = shownCounterpartPocketId;
+    const counterpartConfirmed =
+      session !== undefined && counterpartAccount !== null
+        ? session.counterpartChecked(counterpartAccount, counterpartSlotPocket)
+        : false;
     try {
       const sentPaybacks = diff !== null && diff !== 0 ? paybacks : [];
       const next = await api.reconcileBalance({
@@ -443,9 +504,16 @@
         pocketId,
         actualSatang,
         localDate: todayYmd(),
-        resolution: resolution(),
+        resolution: explained,
         ...(computed !== null ? { expectedSatang: computed } : {}),
         ...(sentPaybacks.length > 0 ? { paybacks: sentPaybacks } : {}),
+        ...(session !== undefined ? { adjustmentId } : {}),
+        ...(counterpartConfirmed && counterpartAccount !== null
+          ? {
+              counterpartAlreadyChecked: true,
+              counterpartAdjustmentIds: session?.counterpartAdjustments(counterpartAccount, counterpartSlotPocket) ?? [],
+            }
+          : {}),
       });
       if (sentPaybacks.length > 0) {
         track("debt_paid_back", {
@@ -453,8 +521,12 @@
           partial: openDebts !== null && paybacksArePartial(cardDebts, sentPaybacks),
         });
       }
-      onSaved(next);
-      onClose();
+      if (session !== undefined) {
+        onSaved(next, diff === 0 ? "checked" : "updated", adjustmentId);
+      } else {
+        onSaved(next);
+        onClose();
+      }
     } catch (error) {
       submitError = messageFor(error);
       saving = false;
@@ -468,19 +540,64 @@
     class="text-white px-3 pb-0 flex items-center justify-between gap-2 shrink-0"
     style="background: linear-gradient(135deg, var(--hero-from), var(--hero-to)); outline: 1px solid var(--hero-border); outline-offset: -1px; padding-top: max(env(safe-area-inset-top), 36px);"
   >
-    <button
-      type="button"
-      onclick={onClose}
-      class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
-      aria-label={t(lang, "close")}
-    >
-      <Icon name="x" class="size-6" />
-    </button>
+    {#if session === undefined}
+      <button
+        type="button"
+        onclick={onClose}
+        class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
+        aria-label={t(lang, "close")}
+      >
+        <Icon name="x" class="size-6" />
+      </button>
+    {:else if session.onBack !== null}
+      <button
+        type="button"
+        data-session-back
+        onclick={session.onBack}
+        disabled={saving}
+        class="h-10 rounded-full px-2 text-sm font-bold active:bg-black/15 disabled:opacity-40"
+      >
+        ‹ {t(lang, "back")}
+      </button>
+    {:else}
+      <div class="size-10"></div>
+    {/if}
     <div class="min-w-0 text-center">
       <div class="truncate text-sm font-extrabold">{t(lang, isCard ? "updateAmountOwed" : "updateBalance")}</div>
       <div class="truncate text-[11px] font-semibold text-white/85">{slotLabel}</div>
+      {#if session !== undefined}
+        <div class="mx-auto mt-1 h-1 w-24 overflow-hidden rounded-full bg-white/30">
+          <div class="h-full rounded-full bg-white" style="width: {(session.position / session.total) * 100}%"></div>
+        </div>
+        <div class="text-[11px] font-semibold text-white/85">
+          {t(lang, "sessionStepOf").replace("{n}", String(session.position)).replace("{total}", String(session.total))}
+        </div>
+      {/if}
     </div>
-    <div class="size-10"></div>
+    {#if session === undefined}
+      <div class="size-10"></div>
+    {:else}
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          data-session-skip
+          onclick={session.onSkip}
+          disabled={saving}
+          class="h-10 rounded-full px-2 text-sm font-bold active:bg-black/15 disabled:opacity-40"
+        >
+          {t(lang, "skip")}
+        </button>
+        <button
+          type="button"
+          data-session-quit
+          onclick={session.onQuit}
+          class="size-10 flex items-center justify-center rounded-full active:bg-black/15"
+          aria-label={t(lang, "close")}
+        >
+          <Icon name="x" class="size-6" />
+        </button>
+      </div>
+    {/if}
   </header>
 
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3">
@@ -641,7 +758,7 @@
       {@render debtSettleCard("repay", t(lang, "paidSomeoneBackQuestion"))}
     {/if}
 
-    {#if explainSatang !== null && explainSatang !== 0}
+    {#if explainSatang !== null && explainSatang !== 0 && !(session !== undefined && showNumpad)}
       <div class="grid grid-cols-2 gap-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1.5 shadow-xs">
         {#if explainSatang < 0}
           <button
@@ -775,7 +892,7 @@
       {/if}
     {/if}
 
-    {#if pocket !== null}
+    {#if pocket !== null && session === undefined}
       <!-- A sub-wallet's own page: edit its name, icon and colour here, or remove it with the
            same confirm the wallet sheet used, including moving a non-zero balance to Main. -->
       <div class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] overflow-hidden divide-y divide-[var(--border-subtle)] shadow-xs">
@@ -853,6 +970,24 @@
       {/if}
     {/if}
   </div>
+
+  {#if session !== undefined && showNumpad && diff !== null && diff !== 0}
+    <button
+      type="button"
+      data-session-explain
+      onclick={() => (showNumpad = false)}
+      class="mx-4 mb-2 flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left text-sm font-bold text-[var(--text-primary)] shadow-xs"
+    >
+      <span class="truncate">
+        <!-- A card reads as the change in what it owes, as the difference line above does (ADR 0020). -->
+        {#if isCard}{diff < 0 ? "↑" : "↓"} {t(lang, "owed")} {diff < 0 ? "+" : "-"}{formatBaht(Math.abs(diff), true)}{:else}{diff > 0 ? "↑" : "↓"} {formatBaht(Math.abs(diff), true)}{/if} · {explainLabel}{explainSatang !== 0 &&
+        effectiveOption !== "transfer" &&
+        shownCategoryName !== null
+          ? ` · ${shownCategoryName}`
+          : ""}
+      </span>
+    </button>
+  {/if}
 
   {#if showNumpad}
     <Numpad

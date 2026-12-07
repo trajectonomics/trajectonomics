@@ -82,6 +82,72 @@ function latestAnchor(
   return latest;
 }
 
+/** The day a check adjustment's window starts from (wallet.rs `adjustment_window_start`). */
+function adjustmentWindowStart(
+  state: DemoState,
+  accountId: string,
+  pocketId: string | null,
+  localDate: string,
+): string {
+  let earlier: DemoAnchor | null = null;
+  for (const anchor of state.balanceAnchors) {
+    if (anchor.accountId !== accountId || anchor.pocketId !== pocketId || anchor.kept) continue;
+    if (anchor.localDate >= localDate) continue;
+    if (
+      earlier === null ||
+      anchor.localDate > earlier.localDate ||
+      (anchor.localDate === earlier.localDate && instant(anchor.setAt) > instant(earlier.setAt))
+    ) {
+      earlier = anchor;
+    }
+  }
+  return earlier?.localDate ?? localDate;
+}
+
+function hasDebtLinks(state: DemoState, recordId: string): boolean {
+  return (
+    state.debts.some((debt) => debt.recordId === recordId) ||
+    state.debtPayments.some((payment) => payment.recordId === recordId)
+  );
+}
+
+/** Shrinks the adjustments a session's steps wrote on a transfer's counterpart (ADR 0021), as wallet.rs does. */
+function shrinkCounterpartAdjustments(
+  state: DemoState,
+  ids: readonly string[],
+  counterpartId: string,
+  counterpartPocketId: string | null,
+  kind: "spending" | "income",
+  localDate: string,
+  transfer: number,
+): void {
+  const found = ids
+    .map((id) => state.records.find((record) => record.id === id))
+    .filter(
+      (record): record is RecordItem =>
+        record !== undefined &&
+        state.adjustsSince[record.id] !== undefined &&
+        record.kind === kind &&
+        record.accountId === counterpartId &&
+        (record.pocketId ?? null) === counterpartPocketId &&
+        record.localDate === localDate &&
+        !hasDebtLinks(state, record.id),
+    )
+    .sort((a, b) => instant(a.createdAt) - instant(b.createdAt));
+  let left = transfer;
+  for (const record of found) {
+    if (left <= 0) break;
+    const shrink = Math.min(record.amountSatang, left);
+    left -= shrink;
+    if (shrink === record.amountSatang) {
+      state.records.splice(state.records.indexOf(record), 1);
+      delete state.adjustsSince[record.id];
+    } else {
+      record.amountSatang -= shrink;
+    }
+  }
+}
+
 function countsFrom(anchor: DemoAnchor, record: RecordItem): boolean {
   if (record.localDate > anchor.localDate) return true;
   if (record.localDate < anchor.localDate) return false;
@@ -887,6 +953,10 @@ export function reconcileBalance(
   const computed = anchor === null ? null : balanceForward(state, anchor, account.id, pocketId, today);
   const expected = input.expectedSatang ?? null;
   if (expected !== null && computed !== expected) throw new Error("balance_changed");
+  const adjustmentId = input.adjustmentId ?? "";
+  if (adjustmentId !== "" && state.records.some((record) => record.id === adjustmentId)) {
+    throw new Error("adjustment_id_taken");
+  }
   let recordStamp: string | null = null;
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
@@ -1001,8 +1071,11 @@ export function reconcileBalance(
           ? null
           : balanceForward(state, counterpartAnchor, counterpartAccountId, counterpartPocketId, today);
 
+      const windowStart = adjustmentWindowStart(state, account.id, pocketId, input.localDate);
+      const recordId = adjustmentId !== "" ? adjustmentId : `rec-demo-${state.nextId++}`;
+      state.adjustsSince[recordId] = windowStart;
       state.records.push({
-        id: `rec-demo-${state.nextId++}`,
+        id: recordId,
         kind,
         amountSatang: Math.abs(remainder),
         currency: "THB",
@@ -1046,6 +1119,15 @@ export function reconcileBalance(
           setAt: holdSetAt,
           kept: true,
         });
+        shrinkCounterpartAdjustments(
+          state,
+          input.counterpartAdjustmentIds ?? [],
+          counterpartAccountId,
+          counterpartPocketId,
+          remainder > 0 ? "spending" : "income",
+          input.localDate,
+          Math.abs(remainder),
+        );
       }
     }
   }

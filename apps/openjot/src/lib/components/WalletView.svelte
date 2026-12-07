@@ -8,6 +8,7 @@
   import WalletBadge from "./WalletBadge.svelte";
   import WalletSheet from "./WalletSheet.svelte";
   import ReconcileSheet from "./ReconcileSheet.svelte";
+  import BalanceSession from "./BalanceSession.svelte";
   import SplitActionButton from "./SplitActionButton.svelte";
   import { api } from "$lib/api";
   import { formatBaht, formatCardBaht } from "$lib/format";
@@ -16,6 +17,14 @@
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
   import { heroSplit } from "$lib/walletTotals";
+  import {
+    heroAction,
+    loadSession,
+    saveSession,
+    sessionItems,
+    startSession,
+    type BalanceSession as SessionState,
+  } from "$lib/balanceSession";
   import {
     WALLET_SORT_MODES,
     loadWalletOrder,
@@ -66,6 +75,11 @@
     computed: number | null;
   } | null>(null);
   let holdingSheet = $state<{ accountId: string; holdingId: string | null } | null>(null);
+  // A balance session (ADR 0021) is walked over this tab; its controller keeps the live copy.
+  let session = $state<SessionState | null>(null);
+  let storedSession = $state<SessionState | null>(loadSession(new Date()));
+  let sessionNotice = $state<string | null>(null);
+  const sessionBack: { current: (() => boolean) | null } = { current: null };
   let showAddWallet = $state<boolean>(false);
   let addSearch = $state<string>("");
   let fabMenuOpen = $state<boolean>(false);
@@ -95,6 +109,35 @@
     detailId === null ? null : (wallets.find((wallet) => wallet.account.id === detailId) ?? null)
   );
   const unsetCount = $derived(payload?.unsetCount ?? 0);
+  const sessionItemsNow = $derived(
+    payload === null ? [] : sessionItems(payload, { mode: sortMode, customOrder, lang }, new Date()),
+  );
+  const hero = $derived(heroAction(sessionItemsNow, storedSession));
+
+  function openSession() {
+    if (payload === null) return;
+    // Read the stored session now, not the copy from mount: yesterday's must never be continued.
+    const stored = loadSession(new Date());
+    storedSession = stored;
+    const next = stored ?? startSession(sessionItemsNow, payload, new Date());
+    saveSession(next);
+    session = next;
+    sessionNotice = null;
+  }
+
+  $effect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") storedSession = loadSession(new Date());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  });
+
+  function leaveSession(notice: string | null) {
+    session = null;
+    storedSession = loadSession(new Date());
+    sessionNotice = notice;
+  }
 
   // The add-wallet picker's two sections, filtered by the search box. Investment apps keep
   // the registry's order rather than the payload's.
@@ -172,6 +215,7 @@
   $effect(() => {
     if (!backHandler) return;
     backHandler.current = () => {
+      if (session !== null) return sessionBack.current?.() ?? false;
       if (sortMenuOpen) {
         sortMenuOpen = false;
         return true;
@@ -452,10 +496,30 @@
             {t(lang, unsetCount === 1 ? "walletNeedsBalance" : "walletsNeedBalance").replace("{n}", String(unsetCount))}
           </div>
         {/if}
+        {#if hero !== null}
+          <button
+            type="button"
+            data-session-start
+            onclick={openSession}
+            class="mt-3 min-h-10 w-full rounded-full bg-white px-4 text-sm font-extrabold text-[var(--hero-from)] shadow-xs active:bg-white/85"
+          >
+            {#if hero.kind === "continue"}
+              {t(lang, "continueSession").replace("{n}", String(hero.position)).replace("{total}", String(hero.total))}
+            {:else}
+              {t(lang, "updateBalances")} ({hero.count})
+            {/if}
+          </button>
+        {/if}
       </div>
     </div>
     <PeekRobot variant="work" />
   </header>
+
+  {#if sessionNotice !== null}
+    <p data-session-notice class="mx-4 mt-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 text-xs font-semibold text-[var(--text-secondary)] shadow-xs">
+      {sessionNotice}
+    </p>
+  {/if}
 
   {#if loadFailed}
     <div class="mx-4 mt-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm font-semibold text-[var(--text-secondary)] shadow-xs">
@@ -887,6 +951,19 @@
     }}
     onRecordBuy={recordBuy}
     bind:confirmOpen={holdingConfirmOpen}
+  />
+{/if}
+
+{#if session !== null && payload !== null}
+  <BalanceSession
+    {lang}
+    {accounts}
+    {categories}
+    {payload}
+    initial={session}
+    backHandler={sessionBack}
+    onReload={load}
+    onExit={leaveSession}
   />
 {/if}
 

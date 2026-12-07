@@ -742,6 +742,25 @@ const en = {
   empty: "Nothing here yet",
   all: "All",
   searchPlaceholder: "Search payees, notes, amounts...",
+
+  // Balance session (ADR 0021)
+  updateBalances: "Update balances",
+  continueSession: "Continue ({n} of {total})",
+  skip: "Skip",
+  sessionDone: "Done",
+  sessionSummaryLine: "{updated} updated · {checked} confirmed · {skipped} skipped",
+  sessionGone: "{n} gone",
+  paybackExplain: "Payback",
+  unknownHolding: "That holding is not here any more.",
+  sessionTotalLine: "Total {total} ({change})",
+  sessionSkipped: "Skipped",
+  sessionValueNow: "Value now",
+  sessionNotice: "{updated} updated · {checked} confirmed · Total {total} ({change})",
+  unitsChanged: "Units changed?",
+  valueFromCheck: "from your check on {date}",
+  valueFromBuy: "from your buy",
+  valueFromFeed: "from the price feed",
+  sessionStepOf: "{n} / {total}",
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -1486,6 +1505,25 @@ const th: Record<I18nKey, string> = {
   empty: "ยังไม่มีอะไรที่นี่",
   all: "ทั้งหมด",
   searchPlaceholder: "ค้นหาผู้รับเงิน หมายเหตุ จำนวนเงิน...",
+
+  // Balance session (ADR 0021)
+  updateBalances: "อัปเดตยอดทุกบัญชี",
+  continueSession: "ทำต่อ ({n} จาก {total})",
+  skip: "ข้าม",
+  sessionDone: "เสร็จแล้ว",
+  sessionSummaryLine: "อัปเดต {updated} · ยืนยัน {checked} · ข้าม {skipped}",
+  sessionGone: "{n} หายไปแล้ว",
+  paybackExplain: "คืนหนี้",
+  unknownHolding: "ไม่พบรายการนี้แล้ว",
+  sessionTotalLine: "ยอดรวม {total} ({change})",
+  sessionSkipped: "ที่ข้ามไว้",
+  sessionValueNow: "มูลค่าตอนนี้",
+  sessionNotice: "อัปเดต {updated} · ยืนยัน {checked} · ยอดรวม {total} ({change})",
+  unitsChanged: "จำนวนหน่วยเปลี่ยนไหม?",
+  valueFromCheck: "จากการตรวจเมื่อ {date}",
+  valueFromBuy: "จากการซื้อ",
+  valueFromFeed: "จากราคาตลาด",
+  sessionStepOf: "{n} / {total}",
 };
 
 const dictionaries: Record<"en" | "th", Record<I18nKey, string>> = { en, th };
