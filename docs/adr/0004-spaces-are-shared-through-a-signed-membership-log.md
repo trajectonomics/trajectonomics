@@ -94,7 +94,8 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
    So that no valid data is lost, **an entry that takes away someone's right to write is followed
    by a re-sign**. This covers `remove`, a demoting `set-role`, the `rotate` after a `leave`, and
    `key-change`. The device that writes the entry pulls the space and re-signs, under the new
-   epoch and its own key, the latest change of every record that person authored.
+   epoch and its own key, the latest change of every record that person authored. After a
+   `key-change`, the member's own device re-signs instead, under their new key (decision 9).
    - Until the re-sign arrives, other devices keep the versions they already hold.
    - A new device shows those records as "waiting for an admin".
    - The re-sign keeps each record's content as it is, so it vouches for whatever the person
