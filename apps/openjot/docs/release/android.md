@@ -155,3 +155,9 @@ The build is arm64 only (`aarch64`), which covers current Android phones.
 - Data safety and photo declaration: [play-data-safety.md](play-data-safety.md)
 - Store text, settings, declarations and the signing-key choice: [play-listing.md](play-listing.md)
 - Upload the `.aab` from the release build. The GitHub Release is the APK channel.
+
+### In-app updates
+
+- OpenJot uses Google Play's in-app updates, **flexible flow only**. Home's Update card opens Play's consent dialog, Play downloads the update in the background while the person keeps using the app, and the card becomes "Update ready · Restart", which installs it. The full-screen immediate flow is never used, and the update priority is not used.
+- It works only for copies installed from Play. A GitHub APK, a browser preview or the Demo sees no card, and nothing fails. No OpenJot server is involved: the check talks only to the Play Store app on the phone (`PlayUpdates.kt`, and the card in `src/lib/appUpdate.ts`).
+- To test, use the closed track: publish version N and install it on a phone as a tester from the Play link. Publish N+1 (a higher `versionCode`) to the same track, wait until Play lists it for that tester, then open OpenJot: Home shows the Update card. Internal App Sharing can stand in for the track when the phone already has N from Play.

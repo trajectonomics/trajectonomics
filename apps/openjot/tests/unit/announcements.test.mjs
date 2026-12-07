@@ -30,6 +30,7 @@ const throwing = {
 function input(over = {}) {
   return {
     onboarding: false,
+    update: false,
     whatsNew: false,
     feedback: false,
     store: emptyAnnouncementStore(),
@@ -62,6 +63,20 @@ test("the order is what's new, then the invitations, then feedback", () => {
     "widget",
     "feedback",
   ]);
+});
+
+test("a Play update is the first card and is never trimmed for room", () => {
+  assert.deepEqual(homeAnnouncements(input({ update: true })), ["update", "wallet", "debts", "widget"]);
+  assert.deepEqual(homeAnnouncements(input({ update: true, whatsNew: true, feedback: true })), [
+    "update",
+    "whats-new",
+    "wallet",
+    "feedback",
+  ]);
+});
+
+test("a Play update is absent during the welcome tour", () => {
+  assert.deepEqual(homeAnnouncements(input({ onboarding: true, update: true })), []);
 });
 
 test("a finished invitation, an existing debt, a placed widget, a reminder and a browser each drop their card", () => {

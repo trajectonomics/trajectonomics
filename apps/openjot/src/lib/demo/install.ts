@@ -248,5 +248,9 @@ export function installDemo(): void {
           : { status: "signed-out" },
       ),
     platformOpen: () => {},
+    // The Demo is never installed from Play, so it never has an update to offer.
+    updateState: () => JSON.stringify({ state: "none" }),
+    startUpdate: () => {},
+    completeUpdate: () => {},
   };
 }
