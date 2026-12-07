@@ -120,7 +120,7 @@ unit of encryption and of sharing is decided now, before any code exists.
    | Call | Does |
    |---|---|
    | `GET /v1/me` | The caller's key bundle (ADR 0003) and the spaces they belong to |
-   | `PUT /v1/me/keys` | Replace the key bundle, if its `version` matches |
+   | `PUT /v1/me/keys` | Replace the key bundle, if its `version` is newer than the stored one (decision 11) |
    | `POST /v1/spaces` | Create a space from its signed genesis entry (ADR 0004) |
    | `GET /v1/spaces/{id}/log?after=` | Membership log entries and the caller's key envelopes |
    | `POST /v1/spaces/{id}/log` | Append one membership entry, if its `prev_hash` is the log's head |
@@ -232,6 +232,39 @@ unit of encryption and of sharing is decided now, before any code exists.
     Devices keep their full local copies throughout. A device that finds its space gone keeps its
     records and tells the person, unless the owner deleted the space with a signed notice (ADR
     0004, decision 10). It never reads a lapse as the records being deleted.
+11. **A relay restored from a backup (amended 2026-12-08, #954; [ADR 0008](0008-sync-is-tested-before-it-takes-money.md)
+    asks for this rule).** A relay's storage can come back from an older backup. Its devices then
+    hold cursors, `base_seq`s, log entries and a key bundle that are ahead of it. Without a rule,
+    their pushes get `409` forever, `seq` numbers are reused, and a shorter space reads as records
+    deleted.
+    - **Every space and every account on the relay has a generation**: 16 random bytes, written
+      when it is created and replaced by new random bytes whenever its storage is restored.
+      Every response about a space carries the space's generation in a `Sync-Generation` header,
+      in lowercase hex. `GET /v1/me` carries the account's generation in its body.
+    - **A restore writes the new generation before the space answers again.** The space is closed
+      by a flag kept outside the data being restored, then restored, then given its new
+      generation, and only then reopened. So no device reaches restored data under the old
+      generation, and restoring can never bring an old generation back. The self-hosted relay
+      restores only through `relay restore`, which does this for its whole database. It also
+      refuses to start on a database older than the one it last shut down cleanly. The hosted
+      relay does the same for each space's object (#956).
+    - **A device that sees a new generation for a space:**
+      - pulls from `seq` 0;
+      - appends again, in order, the log entries it holds that the relay lacks;
+      - merges and pushes again every record whose version the relay lacks, with `base_seq` from
+        what it just pulled;
+      - never reads a record the relay lacks as deleted.
+
+      An entry that came with envelopes needs all of them to be appended again, so a device keeps
+      the envelopes of every entry it wrote. The pull is not a first pull: the hold of decision 4
+      applies to it.
+    - **After a restore the relay holds back each account's key bundle.** `GET /v1/me` answers
+      `keys: null` and `keys_held: true` until a device of that account puts a bundle at least as
+      new as the stored one. So a new device never gets an older password wrap; it asks the person
+      to open Sync on a device they already use first. `PUT /v1/me/keys` takes a bundle whose
+      `version` is greater than the stored one, or the same version with the same bytes. A device
+      can therefore put back a newer bundle the restore lost, and two devices that raise the
+      version at once can't both win.
 
 ## Consequences
 
