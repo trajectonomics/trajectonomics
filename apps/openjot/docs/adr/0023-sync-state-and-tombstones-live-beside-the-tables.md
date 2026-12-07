@@ -73,7 +73,8 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
    and each recurring posting are written by the app, not by a person. Their base clock is the
    floor: millisecond 0, counter 0 and this device's id (`FLOOR_CLOCK_SQL` in `sync/clock.rs`).
    Every real clock is greater, so a person's edit or delete on any phone wins over a default
-   another phone wrote later. Without the floor, the default's tick would be the newer clock. `store::seed_row` writes a seed: a seed the person deleted is never seeded again
+   another phone wrote later. Without the floor, the default's tick would be the newer clock.
+   `store::seed_row` writes a seed: a seed the person deleted is never seeded again
    (its tombstone holds), and a seed that is still exactly as written, with no edit, gets the
    floor. `store::set_floor` gives a posting the floor after its record and tags are written. A
    backfill of a row that existed before sync keeps a real tick, because that row may hold the
@@ -87,9 +88,10 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
 - **A save writes only the tags that changed.** The tag writer deletes the tags that left and
   inserts the new ones with `INSERT OR IGNORE`; an ignored insert fires no trigger, so a save
   that keeps its tags leaves `_tags` alone.
-- **A child table that replaces all its rows on save stamps its field on every save.** Legs
-  (#1356) are deleted and inserted again, so each insert stamps `_legs`. Such a table should
-  write only the rows that changed, as the tag writer does.
+- **A child table stamps its field whenever a row of it is written.** So a save must not rewrite
+  rows that did not change: the tag writer touches only the tags that changed, and the legs
+  writer (#1412) writes nothing when a record's legs are unchanged and replaces them only on a
+  real change, which moves `_legs` once.
 - **A cloned install shares a device id.** A restored disk image has the same `sync_clock` row
   as the original, so two devices can write the same clock. Two devices with the same id cannot
   break a tie, so #1355 must give a clone a new device id before it syncs.

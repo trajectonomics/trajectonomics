@@ -207,6 +207,9 @@ fn totals_and_exports_are_unchanged_by_the_migration() {
     let today = Local::now().date_naive();
     let scratch = Scratch::from_fixture();
     let before = Connection::open(&scratch.0).unwrap();
+    // Today's report code reads record_legs (#1412), which 1.12.0 lacks. The table init_db adds is
+    // empty, so creating it here changes no total; the comparison still isolates the sync install.
+    before.execute_batch(RECORD_LEGS_DDL).unwrap();
     let report_before = report(&before, today);
     drop(before);
 
@@ -497,6 +500,10 @@ fn a_key_change_moves_the_clock_state() {
 fn without_record_legs_the_triggers_install_and_a_delete_works() {
     let scratch = Scratch::new();
     let conn = init_db(&scratch.0).unwrap();
+    // init_db creates record_legs since #1412; take it away to stand for a database without it.
+    store::drop_triggers(&conn).unwrap();
+    conn.execute_batch("DROP TABLE record_legs").unwrap();
+    store::install(&conn).unwrap();
     assert!(!table_names(&conn).contains(&"record_legs".to_string()));
     insert_record(&conn, "rec_a");
     conn.execute("DELETE FROM records WHERE id = 'rec_a'", [])
@@ -802,6 +809,7 @@ fn record_input(id: Option<&str>, tag_ids: &[&str]) -> RecordInput {
         counts_as_income: true,
         debts: None,
         payback: None,
+        legs: None,
     }
 }
 

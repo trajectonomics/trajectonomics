@@ -2964,6 +2964,17 @@ mod tests {
     }
 
     #[test]
+    fn seeding_again_on_a_later_start_writes_nothing() {
+        // seed_defaults runs on every start; once the seeds sit at the floor clock, a second run
+        // must change no row, or every launch would commit a write per seed.
+        let (conn, path) = temp_db();
+        let before = conn.total_changes();
+        seed_defaults(&conn).expect("seed again");
+        assert_eq!(conn.total_changes(), before);
+        cleanup(&path);
+    }
+
+    #[test]
     fn a_posting_whose_record_already_exists_is_skipped_without_an_error() {
         let (conn, path) = temp_db();
         conn.execute_batch(

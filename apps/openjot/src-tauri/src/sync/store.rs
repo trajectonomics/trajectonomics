@@ -264,7 +264,10 @@ pub fn restore_row(conn: &Connection, tbl: &str, key: &str) -> Result<bool, Stri
 pub fn set_floor(conn: &Connection, tbl: &str, key: &str) -> Result<(), String> {
     conn.execute(
         &format!(
-            "UPDATE sync_rows SET base_hlc = {FLOOR_CLOCK_SQL} WHERE tbl = ?1 AND row_id = ?2"
+            // A row already at the floor is left alone, so a start with nothing to change writes
+            // nothing (seed_defaults calls this for every seed on every start).
+            "UPDATE sync_rows SET base_hlc = {FLOOR_CLOCK_SQL}
+             WHERE tbl = ?1 AND row_id = ?2 AND base_hlc <> {FLOOR_CLOCK_SQL}"
         ),
         params![tbl, key],
     )
