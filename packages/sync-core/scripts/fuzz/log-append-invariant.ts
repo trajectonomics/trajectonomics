@@ -1,9 +1,14 @@
 import { toHex } from "../../src/index"
 import { type Envelope, envelopesHash } from "../../src/log-envelopes"
 import { decodeStrict } from "./codec"
+import { isObj } from "./ops-types"
 import type { Answer, Inputs } from "./target"
 
 type Item = Record<string, unknown>
+
+/** An envelope has exactly its three fields; an extra or missing one is not an envelope. */
+const isEnvelopeShaped = (item: unknown): item is Item =>
+	isObj(item) && Object.keys(item).sort().join() === "epoch,recipient,sealed"
 
 /** The envelopes as the validator decodes them, or `undefined` when one cannot be. */
 function decoded(envelopes: readonly Item[]): Envelope[] | undefined {
@@ -34,8 +39,12 @@ function hashOf(envelopes: readonly Envelope[]): string | undefined {
  */
 export function logAppendInvariant(input: Inputs, answer: Answer): string | undefined {
 	if (answer["valid"] !== true) return undefined
-	const entry = input["entry"] as Item
-	const envelopes = input["envelopes"] as Item[]
+	const entry = input["entry"]
+	if (!isObj(entry)) return "accepted an entry that is not an object"
+	const envelopes = input["envelopes"]
+	if (!Array.isArray(envelopes) || !envelopes.every(isEnvelopeShaped)) {
+		return "accepted envelopes that are not a list of envelopes"
+	}
 	const hash = entry["envelopes_hash"]
 	if (hash === undefined) {
 		return envelopes.length === 0 ? undefined : "accepted envelopes with no envelopes_hash"
