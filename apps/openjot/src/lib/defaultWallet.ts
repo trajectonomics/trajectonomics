@@ -24,6 +24,8 @@ export function defaultRecordSlot(
 ): WalletSlot {
   const usable = last === null ? null : usableSlot(last, accounts, pockets);
   const account = usable?.accountId ? accounts.find((item) => item.id === usable.accountId) : undefined;
-  if (usable !== null && account !== undefined && account.kind !== "invest") return usable;
+  if (usable !== null && account !== undefined && account.kind !== "invest" && account.kind !== "card") {
+    return usable;
+  }
   return { accountId: defaultRecordAccountId(accounts), pocketId: null };
 }
