@@ -42,7 +42,7 @@
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(155deg, transparent 72%, var(--ds-color-foreground));
+	background: linear-gradient(155deg, transparent 72%, var(--ds-color-accent-soft));
 	opacity: 0.55;
 }
 

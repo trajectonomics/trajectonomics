@@ -19,7 +19,7 @@ precision highp float;
 precision mediump float;
 #endif
 uniform vec2 r;uniform vec3 w;uniform vec2 c;uniform float k;uniform float f;
-vec3 ramp(float x){vec3 m=mix(vec3(.039),vec3(.11,.051,.027),smoothstep(0.,1.,x*4.));m=mix(m,vec3(.486,.176,.071),smoothstep(1.,2.,x*4.));m=mix(m,vec3(.918,.345,.047),smoothstep(2.,3.,x*4.));m=mix(m,vec3(.992,.729,.455),smoothstep(3.,4.,x*4.));return m;}
+vec3 ramp(float x){vec3 m=mix(vec3(.980,.969,.941),vec3(.965,.914,.851),smoothstep(0.,1.,x*4.));m=mix(m,vec3(.976,.804,.659),smoothstep(1.,2.,x*4.));m=mix(m,vec3(.961,.620,.384),smoothstep(2.,3.,x*4.));m=mix(m,vec3(.918,.345,.047),smoothstep(3.,4.,x*4.));return m;}
 void main(){vec2 p=gl_FragCoord.xy/r;float a=r.x/r.y;
 float pm=(1.-smoothstep(.75,1.,a))*(1.-smoothstep(560.,640.,r.x));
 vec2 q=vec2(p.x*a,p.y);vec2 d=q-vec2(c.x*a,c.y);float s=max(0.,1.-k/2.4);float g=2.6*s*s*exp(-dot(d,d)*7.);float co=cos(g);float si=sin(g);d=mat2(co,si,-si,co)*d;q=vec2(c.x*a,c.y)+d;vec2 ps=vec2(q.x/a,q.y);
