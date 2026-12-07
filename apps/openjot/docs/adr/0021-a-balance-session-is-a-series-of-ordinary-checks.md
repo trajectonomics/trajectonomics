@@ -26,10 +26,19 @@ There is no batch command and no session table. The engine never learns that a s
 the records, anchors and holding checks a session writes are exactly the ones the single-slot
 sheets write, and every figure stays derived from them.
 
-`reconcile_balance` gains one optional field, `expectedSatang`: the computed balance the person
-was shown. When it is present and the slot's computed balance is now different, or the slot
-now has no computed balance, the command writes nothing and fails with `balance_changed`. When
-it is absent the command behaves as before. Both the session and `ReconcileSheet` send it.
+`reconcile_balance` gains two optional fields:
+
+- `expectedSatang`: the computed balance the person was shown (signed, so a card's is negative
+  when money is owed, ADR 0020). When it is present and the slot's computed balance is now
+  different, or the slot now has no computed balance, the command writes nothing and fails with
+  `balance_changed`. Both the session and `ReconcileSheet` send it.
+- `counterpartAlreadyChecked`: when true and the difference is explained as a transfer with a
+  counterpart slot that has an anchor, the same transaction writes a new anchor on that
+  counterpart at its computed balance from before the transfer, dated the check's day and set
+  after the transfer record. The session sets it when the counterpart's step is already
+  `updated` or `checked` in this session, so a balance the person just confirmed does not move.
+
+Absent, each field leaves the command as it was.
 
 The session's own state (which items, in what order, which step is current, what each step's
 outcome was) is a per-device convenience kept in the WebView's localStorage under
@@ -37,9 +46,12 @@ outcome was) is a per-device convenience kept in the WebView's localStorage unde
 
 ## Why not one batch write
 
-- **Each check is already atomic, and the checks are independent.** ADR 0009 anchors each slot
-  on its own. KBank's balance being right does not depend on SCB's. An all-or-nothing batch
-  gives no money guarantee that the per-slot transactions do not already give.
+- **Each check is already atomic.** ADR 0009 anchors each slot on its own, and a check explained
+  as spending or income touches only its slot. A check explained as a transfer also moves the
+  counterpart slot; that is the one dependency between steps, and it is handled per step: the
+  session walks card wallets first (a bill payment moves a bank before the bank is asked), and
+  `counterpartAlreadyChecked` re-anchors a counterpart already confirmed. An all-or-nothing batch
+  would give no money guarantee beyond that.
 - **Partial progress must survive.** The person leaves OpenJot for a bank app at every step, and
   Android can kill the WebView while they are away (J3's friction note). With per-step writes,
   a kill or a quit loses at most the step on screen. With a batch held in the client until the
@@ -59,8 +71,9 @@ each one is a few milliseconds.
 ## Why `expectedSatang`
 
 The person returns from the bank app, and OpenJot's gallery scan can import a slip for the same
-account on resume. The slot's computed balance then moves while the step is open. Without a
-guard the engine adjusts against the new computed balance. It writes a different amount from
+account on resume. The slot's computed balance then moves while the step is open. Until the
+person types, the pad follows the live balance, so an untouched check confirms it. After they
+type, without a guard the engine adjusts against the new computed balance. It writes a different amount from
 the difference the person saw, or, when the sign flips, it refuses the resolution with
 `resolution_kind_invalid`, which the person cannot act on. With the guard the step reloads,
 shows the new old value and difference, keeps what the person typed, and asks for the check
@@ -70,9 +83,9 @@ A holding check needs no guard: it states an absolute value, not a difference.
 
 ## Consequences
 
-- A credit card joins the session as soon as it is a wallet slot (#1345). The session never
-  reads the sign of a difference itself. It hands the step to `ReconcileSheet`, so whatever
-  card rules #1345 gives that sheet, the session follows.
+- A credit card (#1345, ADR 0020) is a slot with a signed balance, negative when owed. The
+  session compares signed balances, sends the signed `expectedSatang`, and hands the step to
+  `ReconcileSheet`'s card mode, which asks for the amount owed. Cards are walked first.
 - A future "update all" screen of a different shape (a grid of fields, a screenshot read by
   OCR, #1343) is still a series of the same per-slot calls, and it keeps this ADR's guard.
 - Undo for a session (#1348) is per step, the same as undo for one balance check.

@@ -7,7 +7,8 @@ step, the edge cases, the tap count, and the PRs with their tests.
 
 Builds on #1338 (the old value opens selected, so the first digit replaces it) and #1341 (the
 "Use ฿N?" clipboard chip inside `Numpad.svelte`). The session gets both because every step uses
-the same pad. Credit cards (#1345) join without a redesign (see "A credit card, later").
+the same pad. Credit cards (#1345, [ADR 0020](../adr/0020-a-credit-card-is-a-wallet-with-a-negative-balance.md))
+are walked first, with the card check sheet (see "A credit card").
 
 Code read for this design: `src-tauri/src/wallet.rs:1529-1788` (`reconcile_balance`),
 `src-tauri/src/holdings.rs:1114-1151` (`update_holding`), `ReconcileSheet.svelte`,
@@ -23,7 +24,8 @@ No new command. Two existing commands do the writes:
 | Slot (a wallet's main slot or a pocket) | `reconcile_balance` (`api.reconcileBalance`) | ADR 0009's anchor, plus an adjustment or payback record when the balance differs |
 | Holding | `update_holding` (`api.updateHolding`) | ADR 0014's holding check |
 
-One change to `reconcile_balance`: the optional guard `expectedSatang`.
+Two changes to `reconcile_balance`: the optional guard `expectedSatang`, and the optional
+`counterpartAlreadyChecked`.
 
 Rust (`src-tauri/src/wallet.rs`, `ReconcileBalanceInput`):
 
@@ -39,6 +41,9 @@ pub struct ReconcileBalanceInput {
     /// The computed balance the person was shown (ADR 0021). `None` skips the check.
     #[serde(default)]
     pub expected_satang: Option<i64>,
+    /// The transfer's counterpart slot was already confirmed in this session (ADR 0021).
+    #[serde(default)]
+    pub counterpart_already_checked: bool,
 }
 ```
 
@@ -53,6 +58,20 @@ if let Some(expected) = input.expected_satang {
 }
 ```
 
+When `counterpart_already_checked` is true, the remainder is explained as a `transfer`, and the
+counterpart slot has an anchor, the transaction also:
+
+1. works out the counterpart slot's computed balance `c` **before** writing the transfer record;
+2. writes the transfer record as today;
+3. inserts an anchor on the counterpart slot at `c`, `local_date = input.local_date`, with
+   `set_at` after the transfer record's `created_at` and after the counterpart's latest anchor
+   (the same rule the slot's own anchor follows);
+4. writes the slot's own anchor as today.
+
+The counterpart then stays at the balance the person confirmed, plus anything recorded on it
+since. A counterpart with no anchor, a counterpart in Outside, or any other resolution kind
+ignores the flag. The Demo's `reconcileBalance` mirrors it.
+
 TypeScript (`src/lib/types.ts`):
 
 ```ts
@@ -65,6 +84,8 @@ export interface ReconcileBalanceInput {
   paybacks?: ReconcilePayback[];
   /** The computed balance the person was shown (ADR 0021). Omitted or null skips the check. */
   expectedSatang?: number | null;
+  /** The transfer's counterpart was already confirmed in this session (ADR 0021). */
+  counterpartAlreadyChecked?: boolean;
 }
 ```
 
@@ -74,12 +95,20 @@ export interface ReconcileBalanceInput {
 `balance_changed` to the new i18n key `balanceChanged`: "A new record changed this balance.
 Check the difference, then save again."
 
+**The untouched pad follows the live balance** (in `ReconcileSheet`, alone and in a session).
+The sheet keeps a `touched` flag, set by any pad key, Paste or the clipboard chip. Until it is set,
+`expr` is re-derived from the live `computed` whenever the payload reloads, and stays selected
+(#1338's selection is re-applied), so the first digit still replaces it. "Equal" (outcome
+`checked`, no resolution) is judged against the live `computed`, never against the value the step
+opened on. Once `touched` is set, the typed value stays and only the difference follows the live
+`computed`. So a slip imported while the step is open is never booked back by an untouched check.
+
 Error codes a step can show, all existing except the first:
 
 | Code | When | The step |
 |---|---|---|
 | `balance_changed` | the slot's computed balance moved since the step showed it | reloads the wallets, keeps the typed value, shows the new difference and `balanceChanged`, waits for the check key |
-| `negative_balance` | `actualSatang < 0` | stays and shows the message. The pad clamps to 0 today, so this is the engine's backstop |
+| `negative_balance` | `actualSatang < 0` on a wallet that is not a card | stays and shows the message. The pad clamps to 0 on such a wallet, so this is the engine's backstop. A card accepts a negative balance (ADR 0020) |
 | `resolution_required`, `resolution_kind_invalid` | the explanation does not match the difference's sign | stays and shows the message. With the guard this happens only on a client bug |
 | `invalid_payback`, `paybacks_exceed_difference`, `unknown_debt` | as in `ReconcileSheet` | the same |
 | `unknown_holding`, `units_invalid`, `amount_invalid` | `update_holding` | stays and shows the message. `unknown_holding` marks the step `gone` |
@@ -89,9 +118,11 @@ Error codes a step can show, all existing except the first:
 Items are worked out once, when the session starts, by `sessionItems` in `src/lib/balanceSession.ts`
 from the `WalletsPayload` that `WalletView` already holds:
 
-1. Wallets in the Wallet tab's order: `sortWallets(payload.wallets, mode, customOrder, lang)`
-   with the saved mode and order (`loadWalletSortMode`, `loadWalletOrder`). The list already
-   holds only listed wallets, so hidden and never-used wallets are not walked.
+1. Card wallets first, then every other wallet, each group in the Wallet tab's order:
+   `sortWallets(payload.wallets, mode, customOrder, lang)` with the saved mode and order
+   (`loadWalletSortMode`, `loadWalletOrder`), split stably on `account.kind === "card"`. A bill
+   payment explained on a card step moves a bank before that bank's step shows its balance. The
+   list already holds only listed wallets, so hidden and never-used wallets are not walked.
 2. Inside each wallet, in this order:
    - the **main slot**, unless the wallet is an investment app whose cash is not in use
      (`account.kind === "invest" && !mainInUse`, ADR 0014);
@@ -140,14 +171,19 @@ either way. The "N wallets need a balance" line stays as text.
   counterpart, paybacks card). Their own Save button saves and moves on.
 - The pocket's Edit and Remove are hidden in session mode.
 - **Check key:**
-  - value equal to the old one → `reconcileBalance` with no resolution. That writes an anchor at
-    the same amount, the sheet's existing "mark as checked" (wallets.md row 20). Outcome
-    `checked`. Then the next step.
+  - value equal to the live `computed` (always so while the pad is untouched) →
+    `reconcileBalance` with no resolution and `expectedSatang`. That writes an anchor at the same
+    amount, the sheet's existing "mark as checked" (wallets.md row 20). Outcome `checked`. Then
+    the next step.
   - value different → `reconcileBalance` with the summary line's explanation (or what the
-    person chose in the full controls) and `expectedSatang`. Outcome `updated`. Then the next
-    step.
+    person chose in the full controls) and `expectedSatang`. When the explanation is a transfer
+    whose counterpart slot's key is `updated` or `checked` in this session, it also sends
+    `counterpartAlreadyChecked: true`. Outcome `updated`. Then the next step.
   - a first balance (no old value) → `reconcileBalance` with no resolution and no
-    `expectedSatang`, as the sheet does today. Outcome `updated`.
+    `expectedSatang`. In session mode the check key stays disabled until `touched` is set (a
+    digit, Paste or the chip), so a stray tap on a step that opened on 0 cannot save 0; typing
+    `0` and the check key still saves a real 0. The sheet alone keeps today's behaviour (#1333:
+    opening on 0 and saving it). Outcome `updated`.
 - In session mode the sheet calls `onSaved(next, outcome)` and does **not** call `onClose`. The
   controller moves on. It moves on because the call succeeded, never because the payload
   changed, because the screenshot fixture's mock returns the same payload.
@@ -192,6 +228,9 @@ A new `SessionHoldingStep.svelte`, the same chrome as a slot step:
   - something skipped → a summary step: counts per outcome, the change in Total assets since the
     session started, and the skipped items as rows (a tap goes back to that step), with **Done**
     (clears the stored session and closes).
+  - a step opened from the summary returns to the summary when it is saved or skipped, never to
+    the step after it, so finished steps are not walked again. Back on that step also returns to
+    the summary.
 
 ## 4. Edge cases
 
@@ -201,31 +240,41 @@ A new `SessionHoldingStep.svelte`, the same chrome as a slot step:
 | One item | The same flow with `1 / 1`. No Back. The end rules apply. |
 | A skipped item | Nothing written. Listed on the summary, where a tap goes back to it. |
 | Value equal to the old one | Slot: an anchor at the same amount (`checked`, no record). Holding: a check with `valueSatang: null` (`checked`, the value keeps deriving). |
-| Typed 0 on a slot | Saved. A real 0 is an emptied wallet (`allowZero`, as `ReconcileSheet` does today). |
+| Typed 0 on a slot | Saved. A real 0 is an emptied wallet (`allowZero`, as `ReconcileSheet` does today). On a slot with no balance the 0 must be typed: the check key is disabled until a key is pressed. |
+| A card in the session | Walked before the other wallets. The step asks for the amount owed (ADR 0020 section 5); `startValue`, `stepOutcome` and `expectedSatang` use the signed balance. |
+| A transfer explanation into a wallet already confirmed in the session | `counterpartAlreadyChecked: true`: the counterpart is re-anchored at its balance from before the transfer, so it stays at what the person confirmed. |
+| A transfer explanation into a wallet not yet walked | No flag. The counterpart's computed balance moves now, and its own step shows the new value. |
 | Typed 0 on a holding | The check key is disabled. Units changed? opens `HoldingSheet`. |
-| Negative | The pad cannot make one. The engine refuses `negative_balance`, and the step stays with the message. |
-| A slip import moves the slot while its step is open | The controller reloads `get_wallets` after every save and when the page becomes visible again (`visibilitychange`). The difference line then follows the live `computed`. If the reload lost the race, `expectedSatang` makes the engine refuse `balance_changed`, and the step reloads, keeps the typed value and asks again. |
+| Negative | On a wallet that is not a card the pad cannot make one; the engine refuses `negative_balance`, and the step stays with the message. On a card a negative amount owed is a credit balance and is saved. |
+| A slip import moves the slot while its step is open | The controller reloads `get_wallets` after every save and when the page becomes visible again (`visibilitychange`). An untouched pad then shows the new `computed`, selected, and the check key saves it as `checked`. A typed value stays, and the difference line follows the live `computed`. If the reload lost the race, `expectedSatang` makes the engine refuse `balance_changed`, and the step reloads, keeps the typed value and asks again. |
+| A step reopened from the summary | Saving or skipping it returns to the summary, not to the next step. |
 | A slot or holding disappears mid-session (a wallet removed, a holding removed through Units changed?) | At step start its key is not in the payload: outcome `gone`, passed over by the walk and by Back, and counted on the summary. |
 | A new wallet or holding appears mid-session | Not added. It joins the next session. |
 | The WebView is killed mid-session | Saved steps are in SQLite. The session state is in localStorage (`openjot_balance_session`, written after every action). On return, the hero offers Continue at the current step. PR C also reopens it on its own after a cold start within 30 minutes of the last action. |
 | The session spans midnight | Each save uses `todayYmd()` at save time, as the sheet does. A stored session whose `localDate` is not today is discarded on load. What it saved stays. |
 | A malformed or old-version stored session | Read as none (`loadSession` returns `null`). |
-| A credit card, later | See below. |
+| A credit card | See below. |
 
-### A credit card, later (#1345)
+### A credit card (#1345, ADR 0020)
 
-A card is a wallet with a main slot whose balance is the amount owed. `sessionItems` takes it like
-any listed wallet: no list of kinds lives in the session, so the card appears in the Wallet tab's
-order with no change. The session never reads the sign of a difference. The explanation is
-`ReconcileSheet`'s, so the card rules #1345 gives that sheet (owed up = card spending, owed down =
-a bill payment transfer from a bank) apply in the session too. If #1345 lets an amount owed go
-negative (an overpaid card), that is a change to `reconcile_balance`'s `negative_balance` rule
-for card slots, and the session needs nothing more.
+A card is a wallet whose main slot holds a **signed** balance: minus the amount owed, above 0 when
+the card is in credit. The session follows that model and never flips a sign itself:
+
+- `sessionItems` walks every listed card wallet first, a card with no balance included (its step
+  is a first check asking for the amount owed). ADR 0020 section 5 says the same.
+- `startValue` returns the signed `balanceSatang`; `stepOutcome` compares it with the signed value
+  the sheet will send (`−owed`); `expectedSatang` is the signed computed balance.
+- The step is `ReconcileSheet`'s card mode: the field is the amount owed, opening on `−computed`,
+  with no clamp; the difference line reads as the change in the amount owed; owing less defaults
+  to a transfer from the guessed bank, and the payback cards are hidden.
+- With cards first, a card's transfer explanation usually names a bank not yet walked, so the
+  bank's own step shows the moved balance. When the bank was already confirmed (Back, or a step
+  reopened from the summary), `counterpartAlreadyChecked` keeps it where the person put it.
 
 ## 5. Tap count for J3
 
 The J3 setup from `journeys.md`: three bank wallets (KBank, SCB, TrueMoney, one main slot each), a
-credit card with no slot, and three holdings in a Thai-fund app, a US-stock app and a gold app.
+credit card (a card wallet once card PR 2 has landed), and three holdings in a Thai-fund app, a US-stock app and a gold app.
 The feed serves only crypto today (ADR 0014), so all three holdings are asked. The counts follow
 the README's rules, with each numpad key counted as a tap, as journeys do. Five digit keys per
 number, as in J3 today.
@@ -240,40 +289,57 @@ number, as in J3 today.
 3. For each of KBank, SCB, TrueMoney: ⇄ the bank app, read the number, ⇄ back to the open step.
    Five digit keys, then the check key (6). The difference line already reads spending or
    income, so no extra tap. Three times: 18.
-4. The credit card: ⇄ the card app, ⇄ back. Still recorded nowhere (2 moves, 0 taps) until #1345.
+4. The credit card (walked first in the session; listed here to keep J3's order): ⇄ the card
+   app, ⇄ back, five digit keys for the amount owed, then the check key (6).
 5. For each holding: ⇄ the broker, ⇄ back. Five digit keys, then the check key (6). Three times: 18.
 6. The last check closes the session with a notice. Nothing was skipped, so there is no Done.
 
-`Taps: 38 · Fields: 0 · Gestures: 0 · App switches: 14`
+`Taps: 44 · Fields: 0 · Gestures: 0 · App switches: 14` (38 for the six non-card steps and the
+controls, 6 for the card)
 
 With the chip filling every number (only when each app lets the person copy it, **unverified**
-for Thai bank apps): steps 3 and 5 are chip and check, 2 each, so
-`Taps: 14 · Fields: 0 · Gestures: 0 · App switches: 14`.
+for Thai bank apps): steps 3, 4 and 5 are chip and check, 2 each, so
+`Taps: 16 · Fields: 0 · Gestures: 0 · App switches: 14`.
+
+The "before" figure PR B compares against is J3 as `main` holds it then: card PR 2 adds the card's
+own standalone check to it, so the before total is 43 plus that check's cost, which PR B reads
+from `journeys.md` rather than this file.
 
 What moved: the controls around the numbers go from 28 taps and 6 Back gestures (wallet tab,
 card, Update balance, amount, AC, check or Save, holding row, value field) to 8 taps and no
 gestures. The three holding values move from three keyboard fields to 15 digit keys on the pad.
-That is why the typed total (38) stays close to 43, and why the README's estimate of "~19 with
+That is why the typed total for the non-card steps (38) stays close to 43, and why the README's estimate of "~19 with
 I11 alone" was too low: it took 4 taps off each holding but did not count the value's digits as
 taps once they are typed on the pad. The docs update in PR B replaces the README's `~19` with
-`38` (typed) and `14` (with the chip), replaces the J3 line in the chart with 38, and once #1345
-ships adds 6 taps for the card's own step.
+`44` (typed) and `16` (with the chip), and replaces the J3 line in the chart with 16.
 
 ## 6. Build plan
 
-Three PRs, in order. Each one follows the repo's and the app's AGENTS.md (rule 9: Demo handler and
-fixture mock; rule 11: user-flow docs).
+One order for both designs (this file and [credit-cards.md](credit-cards.md) list the same one):
+
+1. **Session PR A** (below).
+2. **Card PR 1**: the card engine, the migration and the importer.
+3. **Card PR 2**: the card screens, the Demo's cards and the docs.
+4. **Session PR B** (below), with its card tests and a card screenshot scene.
+5. **Card PR 3**: a bank slip that pays a card bill.
+6. **Session PR C** (below).
+
+Each PR follows the repo's and the app's AGENTS.md (rule 9: Demo handler and fixture mock; rule 11:
+user-flow docs).
 
 ### PR A: `feat(openjot): a balance check refuses a balance that moved since it was shown`
 
-Does not depend on #1338 or #1341.
+First in the shared order. It can land before or after #1338; when #1338 is already on `main`,
+the untouched-pad rule re-applies its selection.
 
-- `src-tauri/src/wallet.rs`: `expected_satang` as in section 1.
-- `src/lib/types.ts`: `expectedSatang`.
-- `src/lib/demo/wallet.ts`: the same guard in `reconcileBalance`.
+- `src-tauri/src/wallet.rs`: `expected_satang` and `counterpart_already_checked` as in section 1.
+- `src/lib/types.ts`: `expectedSatang`, `counterpartAlreadyChecked`.
+- `src/lib/demo/wallet.ts`: the same guard and the same counterpart re-anchor in
+  `reconcileBalance`.
 - `ReconcileSheet.svelte`: send `expectedSatang: computed` when `computed !== null`. On
   `balance_changed`, call a new `onStale` prop (WalletView reloads `get_wallets`), keep `expr`,
-  and show `balanceChanged`.
+  and show `balanceChanged`. The `touched` flag and the untouched pad following the live
+  `computed` (section 1). Nothing sends `counterpartAlreadyChecked` yet; PR B does.
 - `src/lib/i18n.ts`: `balanceChanged` in English and Thai.
 - Rust tests (in `wallet.rs`'s `mod tests`):
   - `reconcile_with_the_expected_balance_saves_as_before`
@@ -282,15 +348,25 @@ Does not depend on #1338 or #1341.
     anchor and record counts have not changed.
   - `reconcile_refuses_an_expected_balance_on_a_slot_with_no_anchor`
   - `reconcile_without_an_expected_balance_keeps_the_old_behaviour`
+  - `a_transfer_into_an_already_checked_wallet_reanchors_it_at_its_balance_before_the_transfer`:
+    KBank anchored at 10,000 today; SCB checked lower, explained as a transfer to KBank with the
+    flag → KBank still computes 10,000, SCB at its typed value, one transfer record.
+  - `without_the_flag_a_transfer_moves_its_counterpart_as_before`
+  - `the_flag_is_ignored_for_a_counterpart_with_no_anchor_and_for_spending`
 - TS tests (`tests/unit/demo-wallet.test.mjs`): `reconcile_balance refuses balance_changed and
-  writes nothing`, and `reconcile_balance with the expected balance saves`.
+  writes nothing`, `reconcile_balance with the expected balance saves`, and
+  `reconcile_balance re-anchors an already checked transfer counterpart`. The untouched-pad rule
+  lives in a pure helper, `reconcilePadValue(expr, touched, computed)` in
+  `src/lib/reconcilePad.ts` (added to `tests/unit/coverage-scope.test.mjs`), tested by
+  `tests/unit/reconcile-pad.test.mjs`: `an untouched pad follows the live balance`, `a touched
+  pad keeps what was typed`, `equal is judged against the live balance`.
 - No new command, so `HANDLED_COMMANDS` and the fixture's `handlers` stay as they are. The
   existing `reconcile_balance` mock ignores the new field.
 - Docs: no user-flow cost changes. The ADR has already landed with this design.
 
 ### PR B: `feat(openjot): update every balance and holding in one session`
 
-Waits for PR A, #1338 and #1341 to merge.
+Waits for PR A, card PR 2, #1338 and #1341 to merge.
 
 **`src/lib/balanceSession.ts`** (new, pure except for the storage helpers, in the style of
 `walletSort.ts`):
@@ -315,6 +391,7 @@ export interface BalanceSession {
   keys: string[];             // fixed at the start
   cursor: number;             // 0..keys.length; keys.length is the end
   outcomes: Record<string, StepOutcome>;
+  returnToSummary: boolean;   // the current step was opened from the summary
 }
 
 export type SessionAction =
@@ -335,8 +412,9 @@ export function startSession(items: readonly SessionItem[], payload: WalletsPayl
 export function reduceSession(session: BalanceSession, action: SessionAction): BalanceSession;
 export function currentKey(session: BalanceSession): string | null; // null at the end
 export function itemForKey(key: string, payload: WalletsPayload): SessionItem | null;
-export function startValue(item: SessionItem, payload: WalletsPayload): number | null;
-export function stepOutcome(startSatang: number | null, typedSatang: number): "updated" | "checked";
+export function startValue(item: SessionItem, payload: WalletsPayload): number | null; // signed
+export function stepOutcome(liveSatang: number | null, sentSatang: number): "updated" | "checked"; // signed
+export function counterpartChecked(session: BalanceSession, accountId: string, pocketId: string | null): boolean;
 export function endsQuietly(session: BalanceSession): boolean; // finished, nothing skipped or gone
 export function sessionSummary(session: BalanceSession, payload: WalletsPayload): {
   updated: number; checked: number; skipped: number; gone: number;
@@ -354,7 +432,9 @@ export function clearSession(storage?: Storage | null): void;
 `reduceSession` rules: `saved` sets the current key's outcome and moves to the next key that is
 not `gone`. `skip` does the same with `skipped`, unless the key is already `updated` or
 `checked`. `back` moves to the previous key that is not `gone`, and does nothing on the first
-key. `goto` moves to that key. `resolve` marks each key that is missing from `presentKeys` as
+key. `goto` moves to that key and sets `returnToSummary`. While `returnToSummary` is set,
+`saved`, `skip` and `back` move the cursor to `keys.length` (the summary) and clear it.
+`counterpartChecked` is true when that slot's key is `updated` or `checked`. `resolve` marks each key that is missing from `presentKeys` as
 `gone` and moves the cursor past `gone` keys. Every action sets `touchedAt`. The reducer never
 mutates its input.
 
@@ -362,6 +442,8 @@ mutates its input.
 `tests/unit/coverage-scope.test.mjs`):
 
 - `sessionItems walks wallets in the saved sort order`, once for each mode, including `custom`
+- `sessionItems walks card wallets first, each group in the saved order`
+- `sessionItems keeps a card with no balance`
 - `sessionItems puts the main slot, then pockets, then holdings inside a wallet`
 - `sessionItems leaves out an investment app's unused cash slot`
 - `sessionItems leaves out archived pockets and sold-out holdings`
@@ -369,9 +451,13 @@ mutates its input.
 - `sessionItems keeps a slot with no balance and a holding with no value`
 - `sessionItems returns nothing for an empty payload`
 - `stepOutcome is checked for an equal value, updated for a different or first value`
+- `startValue and stepOutcome use a card's signed balance` (owing 12,450: start −1_245_000; sent
+  −1_245_000 is `checked`, −1_300_000 is `updated`)
+- `counterpartChecked is true only for an updated or checked slot`
 - `saved and skip move to the next key; skip keeps an earlier saved outcome`
 - `back passes over gone keys and stops at the first`
 - `goto from the end reopens a skipped key`
+- `saving, skipping or going back on a step opened from the summary returns to the summary`
 - `resolve marks missing keys gone and moves past them`
 - `endsQuietly is true only when finished with nothing skipped or gone`
 - `sessionSummary counts outcomes and the total change`
@@ -401,7 +487,13 @@ mutates its input.
 
 **Demo and fixture:** no new command. The session calls `get_wallets`, `reconcile_guess`,
 `list_debts`, `reconcile_balance` and `update_holding`, which all have a Demo case and a fixture
-mock already (`fixture.mjs:765-834`). Walk the session once in the Demo build as well.
+mock already (`fixture.mjs:765-834`). Walk the session once in the Demo build as well. The
+fixture's wallets payload for the session scenes includes an enabled card wallet with a negative
+balance (card PR 1 already gave every payload `owedSatang`).
+
+**Card tests** (`tests/unit/demo-wallet.test.mjs`): `a Demo session step on card_ktc saves the
+signed balance`, `a card step explained as a transfer from an already checked bank leaves the bank
+where it was`.
 
 **Screenshot scenes** (`tests/screenshots/scenes.mjs`; add baselines for the new scenes only,
 never regenerate existing ones):
@@ -413,6 +505,7 @@ never regenerate existing ones):
 - `wallet-session-holding`: a holding step
 - `wallet-session-summary`: the end with one item skipped
 - `wallet-session-thai`: `wallet-session-slot` in Thai
+- `wallet-session-card`: the first step on the Demo's `card_ktc`, asking for the amount owed
 
 **Docs (rule 11), in the same PR:**
 
@@ -422,12 +515,27 @@ never regenerate existing ones):
   balances sheet" idea and the "No batch update" friction line.
 - `journeys.md`: rewrite J3's steps and totals as in section 5, and delete idea 1 (Balance
   session).
-- `README.md`: the J3 row and the chart's J3 values (bar 43 stays as today's figure, the line
-  becomes 14 with the chip, and the table says 38 typed and 14 with the chip), and delete I11
-  from the ideas list.
-- Proof (root rule 14): walk the session in the built app at 360px and at 1280px. Show a
-  `balance_changed` retry by importing a slip in the Demo while a step is open, and an equal
-  value giving `checked`. Read the anchors back on the Wallet tab.
+- `README.md`: the J3 row and the chart's J3 values (the bar stays as `main`'s figure after card
+  PR 2, the line becomes 16 with the chip, and the table says 44 typed and 16 with the chip),
+  and delete I11 from the ideas list.
+- Proof (root rule 14): walk the session in the Demo build at 360px and at 1280px, cards first.
+  Read the anchors back on the Wallet tab. To move a balance while a step is open without
+  reloading, run this in the page (Playwright `page.evaluate`, or the browser console; the same
+  call works in the Android app through `chrome://inspect`, because both expose
+  `__TAURI_INTERNALS__.invoke`):
+
+  ```js
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
+  await window.__TAURI_INTERNALS__.invoke("save_record", {
+    input: { kind: "spending", amountSatang: 20000, localDate: today, accountId: "kbank", tagIds: [] },
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+  ```
+
+  With the KBank step open and untouched, the pad must then show the old value less 200 ฿,
+  selected, and the check key must save `checked` with no record. Run it again after typing a
+  value but **without** the `visibilitychange` line, press the check key, and the step must show
+  `balanceChanged`, keep the typed value, and save on the next press.
 
 ### PR C: `feat(openjot): reopen an unfinished balance session after the app restarts`
 
@@ -452,3 +560,9 @@ After PR B.
    the hero already asks for.
 2. **Should a holding priced by the feed in the last 7 days be left out?** Default: yes. The feed
    values it, and a typed value would lose to the next feed price anyway.
+3. **Should card wallets come before the saved wallet order?** Default: yes. A card's
+   difference is usually an unrecorded bill payment from a bank; asking the card first lets that
+   bank's own step show the moved balance, and `counterpartAlreadyChecked` covers the rest.
+4. **Should the untouched pad follow the live balance in the single-slot sheet too, not only in a
+   session?** Default: yes. The stale-value bug is the same there, and one rule in one helper is
+   simpler than two.
