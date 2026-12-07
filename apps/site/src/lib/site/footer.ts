@@ -1,4 +1,5 @@
 import type { Language } from "../language/language"
+import { localizedPath } from "../language/languages"
 import type { OrgDictionary } from "../language/org-dictionary"
 import {
 	blogPathFor,
@@ -42,8 +43,8 @@ export function organisationFooterColumns(
 		{
 			label: dictionary.footerProductsLabel,
 			links: [
-				{ text: dictionary.openRetireName, href: OPENRETIRE_PATH },
-				{ text: dictionary.openJotName, href: OPENJOT_PATH },
+				{ text: dictionary.openRetireName, href: localizedPath(language, OPENRETIRE_PATH) },
+				{ text: dictionary.openJotName, href: localizedPath(language, OPENJOT_PATH) },
 				{ text: dictionary.footerLiveDemoLink, href: DEMO_PATH },
 			],
 		},
@@ -61,7 +62,7 @@ export function organisationFooterColumns(
 				{ text: dictionary.footerDocsLink, href: DOCS_PATH },
 				{ text: dictionary.footerBlogLink, href: blogPathFor(language) },
 				{ text: dictionary.footerDataLink, href: DATA_PATH },
-				{ text: dictionary.footerPrivacyLink, href: PLATFORM_PATH },
+				{ text: dictionary.footerPrivacyLink, href: localizedPath(language, PLATFORM_PATH) },
 			],
 		},
 	]

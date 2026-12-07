@@ -3,9 +3,9 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import Layout from "../../layouts/Layout.astro"
 import type { Language } from "../../lib/language/language"
-import { dictionaryFor } from "../../lib/language/languages"
+import { dictionaryFor, localizedPath } from "../../lib/language/languages"
 import { syncDictionaryFor } from "../../lib/language/sync-dictionary"
-import { ABSOLUTE_SYNC_URL, SYNC_PATH, SYNC_SELF_HOST_URL } from "../../lib/site/sync"
+import { SYNC_PATH, SYNC_SELF_HOST_URL } from "../../lib/site/sync"
 import { syncStructuredDataJson } from "../../lib/site/sync-structured-data"
 import { absoluteSyncShareImageUrl, syncShareImageAlt } from "../../lib/social/share-advert"
 import {
@@ -55,7 +55,6 @@ const FEATURE_MASCOTS = [
 	description={dictionary.description}
 	indexed={true}
 	pageAddress={SYNC_PATH}
-	canonicalUrl={ABSOLUTE_SYNC_URL}
 	shareImage={{
 		url: absoluteSyncShareImageUrl(language),
 		alt: syncShareImageAlt(language),
@@ -409,7 +408,7 @@ const FEATURE_MASCOTS = [
 			</div>
 		</div>
 	</section>
-	<Consent dictionary={home} address={SYNC_PATH} />
+	<Consent dictionary={home} address={localizedPath(language, SYNC_PATH)} />
 </Layout>
 
 <script>

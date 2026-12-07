@@ -1,6 +1,8 @@
 import type { Language } from "../language/language"
+import { localizedUrl } from "../language/languages"
 import { openJotDictionaryFor } from "../language/openjot-dictionary"
-import { ABSOLUTE_OPENJOT_URL, OPENJOT_LICENCE_URL } from "../site/openjot"
+import { OPENJOT_PATH } from "../site/openjot"
+import { type MobileApplicationNode, openJotApplication } from "./openjot-application"
 import { serializeStructuredData } from "./structured-data"
 import { type FaqPageNode, faqPageFrom } from "./structured-data-faq"
 import {
@@ -12,13 +14,7 @@ import {
 /** The vocabulary every block states its keys come from. */
 const CONTEXT = "https://schema.org"
 
-/** The category schema.org gives an app that tracks a person's money. */
-const APPLICATION_CATEGORY = "FinanceApplication"
-
-/** The platform the app installs on: Android, the only one the page names. */
-const OPERATING_SYSTEM = "Android"
-
-/** The WebSite node: the OpenJot page as a site, at its one address, in its Language. */
+/** The WebSite node: the OpenJot page as a site, at its URL in the Language, in that Language. */
 export interface OpenJotWebSiteNode {
 	readonly "@type": "WebSite"
 	readonly "@id": string
@@ -26,26 +22,6 @@ export interface OpenJotWebSiteNode {
 	readonly name: string
 	readonly description: string
 	readonly inLanguage: Language
-	readonly publisher: { readonly "@id": string }
-}
-
-/** The MobileApplication node: OpenJot itself, the free Android app the page is about. */
-export interface MobileApplicationNode {
-	readonly "@type": "MobileApplication"
-	readonly name: string
-	readonly alternateName: string
-	readonly applicationCategory: string
-	readonly operatingSystem: string
-	readonly isAccessibleForFree: true
-	readonly offers: {
-		readonly "@type": "Offer"
-		readonly price: string
-		readonly priceCurrency: string
-	}
-	readonly url: string
-	readonly description: string
-	readonly inLanguage: Language
-	readonly license: string
 	readonly publisher: { readonly "@id": string }
 }
 
@@ -60,33 +36,16 @@ export interface OpenJotStructuredData {
 	]
 }
 
-/** The page's WebSite node: its URL, the Language it speaks and who publishes it. */
+/** The page's WebSite node: its URL in the Language, the Language it speaks and who publishes it. */
 function website(language: Language): OpenJotWebSiteNode {
+	const url = localizedUrl(language, OPENJOT_PATH)
 	return Object.freeze({
 		"@type": "WebSite",
-		"@id": `${ABSOLUTE_OPENJOT_URL}#website`,
-		url: ABSOLUTE_OPENJOT_URL,
+		"@id": `${url}#website`,
+		url,
 		name: "OpenJot",
 		description: openJotDictionaryFor(language).description,
 		inLanguage: language,
-		publisher: Object.freeze({ "@id": ORGANIZATION_ID }),
-	})
-}
-
-/** OpenJot as one Language's page describes it, from facts the page and the repository state. */
-function application(language: Language): MobileApplicationNode {
-	return Object.freeze({
-		"@type": "MobileApplication",
-		name: "OpenJot",
-		alternateName: "MooJot",
-		applicationCategory: APPLICATION_CATEGORY,
-		operatingSystem: OPERATING_SYSTEM,
-		isAccessibleForFree: true,
-		offers: Object.freeze({ "@type": "Offer", price: "0", priceCurrency: "THB" }),
-		url: ABSOLUTE_OPENJOT_URL,
-		description: openJotDictionaryFor(language).description,
-		inLanguage: language,
-		license: OPENJOT_LICENCE_URL,
 		publisher: Object.freeze({ "@id": ORGANIZATION_ID }),
 	})
 }
@@ -99,8 +58,13 @@ export function openJotStructuredData(language: Language): OpenJotStructuredData
 		"@graph": Object.freeze([
 			website(language),
 			organization(),
-			application(language),
-			faqPageFrom(language, ABSOLUTE_OPENJOT_URL, dictionary.faqQuestions, dictionary.faqAnswers),
+			openJotApplication(language),
+			faqPageFrom(
+				language,
+				localizedUrl(language, OPENJOT_PATH),
+				dictionary.faqQuestions,
+				dictionary.faqAnswers,
+			),
 		] as const),
 	})
 }

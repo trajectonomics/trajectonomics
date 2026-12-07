@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import type { Language } from "../language/language"
-import { dictionaryFor } from "../language/languages"
+import { dictionaryFor, localizedUrl } from "../language/languages"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import {
 	APPLE_TOUCH_ICON_URL,
@@ -13,7 +13,7 @@ import {
 	SITE_BRAND_NAME,
 	SITE_ORIGIN,
 } from "../site"
-import { ABSOLUTE_OPENRETIRE_URL } from "../site/openretire"
+import { OPENRETIRE_PATH } from "../site/openretire"
 import {
 	OPENRETIRE_APPLICATION_NAME,
 	type OpenRetireStructuredData,
@@ -114,7 +114,7 @@ describe("the Structured data the OpenRetire page carries", () => {
 	})
 
 	it("gives OpenRetire the page's own URL, Language and summary, and the repository it is built in", () => {
-		expect(openRetire("th").url).toBe(ABSOLUTE_OPENRETIRE_URL)
+		expect(openRetire("th").url).toBe(localizedUrl("th", OPENRETIRE_PATH))
 		expect(openRetire("th").inLanguage).toBe("th")
 		expect(openRetire("th").description).toBe(dictionaryFor("th").description)
 		expect(openRetire("en").codeRepository).toBe(GITHUB_REPO_URL)

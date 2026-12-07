@@ -6,16 +6,17 @@
 	"workers_dev": false,
 	// This record states the Custom Domain already attached by hand, so a deploy changes nothing (ADR 0033).
 	"routes": [{ "pattern": "trajectonomics.com", "custom_domain": true }],
-	// The one script the Site has: each page address in the resolved Language, the choice link, the old
-	// prefixes (ADR 0020). OpenJot's, Sync's and the Platform page's addresses are answered by the same
-	// script (ADR 0032, #971, root ADR 0001).
+	// The one script the Site has: each page address in both Languages, the choice link, the old prefix
+	// and the Thai blog's old address (ADR 0020, ADR 0047). OpenJot's, Sync's and the Platform page's
+	// addresses are answered by the same script (ADR 0032, #971, root ADR 0001).
 	"main": "src/worker/index.ts",
 	// No "env": there is no staging Worker yet, so deployment is a later change.
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS",
 		// Each address, its choice link and the old prefixes need the script; every other path is an asset.
-		// `/openretire`, `/openjot`, `/sync` and `/platform` without the slash are listed too, so the
+		// `/th/*` takes every Thai copy, which the Worker serves whatever the visitor's signals say (ADR 0047).
+		// `/openretire`, `/openjot`, `/sync`, `/platform` and `/th` without the slash are listed too, so the
 		// Worker can send them to the address with it.
 		"run_worker_first": [
 			"/",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
 import type { Language } from "../lib/language/language"
-import { LANGUAGES, languageEntry } from "../lib/language/languages"
+import { LANGUAGES, languageEntry, localizedPath } from "../lib/language/languages"
 import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import {
 	DOCS_PATH,
@@ -89,7 +89,7 @@ describe("the product Footer component in every Language", () => {
 			])
 			expect(links).toEqual([
 				[dictionary.footerDocsLink, DOCS_PATH],
-				[dictionary.footerPrivacyLink, PLATFORM_PATH],
+				[dictionary.footerPrivacyLink, localizedPath(language, PLATFORM_PATH)],
 				[dictionary.footerCookieLink, "/?consent=reset"],
 				[dictionary.org, GITHUB_ORG_URL],
 				[dictionary.footerIssues, GITHUB_ISSUES_URL],

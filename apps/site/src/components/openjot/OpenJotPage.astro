@@ -3,9 +3,9 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import Layout from "../../layouts/Layout.astro"
 import type { Language } from "../../lib/language/language"
-import { dictionaryFor } from "../../lib/language/languages"
+import { dictionaryFor, localizedPath } from "../../lib/language/languages"
 import { openJotDictionaryFor } from "../../lib/language/openjot-dictionary"
-import { ABSOLUTE_OPENJOT_URL, OPENJOT_PATH } from "../../lib/site/openjot"
+import { OPENJOT_PATH } from "../../lib/site/openjot"
 import { openJotStructuredDataJson } from "../../lib/site/openjot-structured-data"
 import { absoluteOpenJotShareImageUrl, openJotShareImageAlt } from "../../lib/social/share-advert"
 import Consent from "../Consent.astro"
@@ -31,7 +31,6 @@ const home = dictionaryFor(language)
 	description={dictionary.description}
 	indexed={true}
 	pageAddress={OPENJOT_PATH}
-	canonicalUrl={ABSOLUTE_OPENJOT_URL}
 	shareImage={{
 		url: absoluteOpenJotShareImageUrl(language),
 		alt: openJotShareImageAlt(language),
@@ -69,5 +68,5 @@ const home = dictionaryFor(language)
 	<OpenJotPrivacy dictionary={dictionary} language={language} />
 	<OpenJotFaq dictionary={dictionary} language={language} />
 	<OpenJotClosing dictionary={dictionary} />
-	<Consent dictionary={home} address={OPENJOT_PATH} corner="right" />
+	<Consent dictionary={home} address={localizedPath(language, OPENJOT_PATH)} corner="right" />
 </Layout>

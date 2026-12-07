@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
-import { LANGUAGES } from "../lib/language/languages"
+import { LANGUAGES, localizedPath } from "../lib/language/languages"
 import { orgDictionaryFor } from "../lib/language/org-dictionary"
 import { DEMO_PATH, OPENJOT_PATH, OPENRETIRE_PATH } from "../lib/site"
 import OrgHome from "./org/OrgHome.astro"
@@ -42,9 +42,9 @@ describe("the organisation home in every Language", () => {
 		it(`leads each product card to its own page, and OpenRetire to the live demo (${language})`, async () => {
 			const page = scanComponent(await renderComponent(OrgHome, { language }))
 			const hrefs = elementsByTag(page, "a").map((element) => element.attributes["href"])
-			expect(hrefs).toContain(OPENRETIRE_PATH)
+			expect(hrefs).toContain(localizedPath(language, OPENRETIRE_PATH))
 			expect(hrefs).toContain(DEMO_PATH)
-			expect(hrefs).toContain(OPENJOT_PATH)
+			expect(hrefs).toContain(localizedPath(language, OPENJOT_PATH))
 			const cards = withClass(page, "org-product").map((card) => textOf(page, card))
 			expect(cards[0]).toContain(dictionary.openRetireQuestion)
 			expect(cards[1]).toContain(dictionary.openJotQuestion)

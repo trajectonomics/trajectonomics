@@ -32,20 +32,13 @@ describe("the Sitemap of the Site's page addresses", () => {
 		).toEqual(["SITEMAP_URL_DUPLICATE"])
 	})
 
-	it("fails an entry that names a Language's build path, which is no address", () => {
+	it("fails an entry whose loc is a path under a Language's prefix that the Site does not build", () => {
 		expect(
-			codes(checkSitemap, edited("sitemap.xml", LOC, "<loc>https://trajectonomics.com/th/</loc>")),
+			codes(
+				checkSitemap,
+				edited("sitemap.xml", LOC, "<loc>https://trajectonomics.com/th/nothing/</loc>"),
+			),
 		).toEqual(["SITEMAP_URL_UNKNOWN", "SITEMAP_URL_MISSING"])
-	})
-
-	it("fails a Sitemap that omits the OpenJot page", () => {
-		const without = SITEMAP.replace(
-			/ {2}<url>\n {4}<loc>https:\/\/trajectonomics\.com\/openjot\/[\s\S]*?<\/url>\n/,
-			"",
-		)
-		expect(codes(checkSitemap, [{ path: "sitemap.xml", content: without }])).toEqual([
-			"SITEMAP_URL_MISSING",
-		])
 	})
 
 	it("fails an entry whose loc is that path on another origin", () => {
@@ -83,7 +76,7 @@ describe("the Sitemap of the Site's page addresses", () => {
 		).toEqual(["SITEMAP_ALTERNATE_TARGET"])
 	})
 
-	it("fails an alternate that names a Language's build path", () => {
+	it("fails an x-default that names the Thai copy rather than the English page", () => {
 		expect(
 			codes(
 				checkSitemap,
@@ -94,5 +87,27 @@ describe("the Sitemap of the Site's page addresses", () => {
 				),
 			),
 		).toEqual(["SITEMAP_ALTERNATE_TARGET"])
+	})
+
+	it("fails an entry that names no Thai alternate", () => {
+		expect(
+			codes(
+				checkSitemap,
+				edited("sitemap.xml", /<xhtml:link rel="alternate" hreflang="th"[^>]*\/>\n/, ""),
+			),
+		).toEqual(["SITEMAP_ALTERNATE_MISSING"])
+	})
+
+	it("fails an entry that names an alternate for a Language the page is not built in", () => {
+		expect(
+			codes(
+				checkSitemap,
+				edited(
+					"sitemap.xml",
+					LOC,
+					`<loc>${ABSOLUTE_CLEAN_URL}</loc>\n    <xhtml:link rel="alternate" hreflang="fr" href="https://trajectonomics.com/fr/" />`,
+				),
+			),
+		).toEqual(["SITEMAP_ALTERNATE_LANGUAGE"])
 	})
 })

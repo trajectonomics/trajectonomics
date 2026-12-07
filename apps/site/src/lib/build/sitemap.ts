@@ -7,18 +7,14 @@ import { buildFailure } from "./failures"
 import { entryAlternateFailures } from "./sitemap-alternates"
 import { type SitemapEntry, sitemapEntries } from "./sitemap-entry"
 
-/** The addresses the Site serves, each once: both Languages' pages reduce to the same address. */
-function knownPages(): readonly SitemapPage[] {
-	const byAddress = new Map<string, SitemapPage>()
-	for (const page of languagePages()) {
-		byAddress.set(page.address, { path: page.address, url: page.absoluteUrl })
-	}
-	return [...byAddress.values()]
+/** The addresses the Site serves: every page in every Language, each at its own address (ADR 0047). */
+function knownPages(): readonly string[] {
+	return languagePages().map((page) => page.address)
 }
 
 /** Every entry whose `<loc>` names a path the Site does not serve. */
 function unknownFailures(entries: readonly SitemapEntry[]): readonly BuildFailure[] {
-	const known = new Set(knownPages().map((page) => page.path))
+	const known = new Set(knownPages())
 	return entries
 		.filter((entry) => entry.path === undefined || !known.has(entry.path))
 		.map((entry) =>
@@ -30,7 +26,7 @@ function unknownFailures(entries: readonly SitemapEntry[]): readonly BuildFailur
 		)
 }
 
-/** One address is listed exactly once, at its absolute URL. */
+/** One address is listed exactly once, at its absolute URL, with the alternates its page names. */
 function pageFailures(
 	entries: readonly SitemapEntry[],
 	page: SitemapPage,
@@ -64,7 +60,7 @@ function pageFailures(
 			),
 		]
 	}
-	return entryAlternateFailures(entry, page.path, page.url)
+	return entryAlternateFailures(entry, page.path, page.alternates)
 }
 
 /** Every entry a rule breaks, plus the builds that omit a page or list it twice. */

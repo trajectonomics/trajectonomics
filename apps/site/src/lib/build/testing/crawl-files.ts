@@ -1,16 +1,18 @@
 import { SITEMAP } from "../../crawl/sitemap"
-import { ABSOLUTE_CLEAN_URL } from "../../language/languages"
+import { ABSOLUTE_CLEAN_URL, localizedUrl } from "../../language/languages"
 import { SITE_ORIGIN } from "../../site"
 import type { BuiltFile } from "../built-files"
 import type { BuildFailure } from "../failures"
 
-/** The `<url>` a healthy Sitemap carries, naming `x-default` at the Site's one address. */
+/** The `<url>` a healthy Sitemap carries for the English home: its Thai copy, itself and `x-default`. */
 export const sitemapEntry = `  <url>
     <loc>${ABSOLUTE_CLEAN_URL}</loc>
+    <xhtml:link rel="alternate" hreflang="th" href="${localizedUrl("th", "/")}" />
+    <xhtml:link rel="alternate" hreflang="en" href="${ABSOLUTE_CLEAN_URL}" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${ABSOLUTE_CLEAN_URL}" />
   </url>`
 
-/** The Sitemap a healthy build writes: one `<url>` per page address. */
+/** The Sitemap a healthy build writes: one `<url>` per page in each Language, with its alternates. */
 export const HEALTHY_SITEMAP = SITEMAP
 
 /**
@@ -53,7 +55,6 @@ Allow: /
 Sitemap: ${SITE_ORIGIN}/sitemap.xml
 Sitemap: ${SITE_ORIGIN}/docs/sitemap.xml
 Sitemap: ${SITE_ORIGIN}/blog/sitemap.xml
-Sitemap: ${SITE_ORIGIN}/openjot/meowjot-alternative/sitemap.xml
 `
 
 /** Both Crawler files as the build must write them, with any given file standing in for one. */

@@ -1,5 +1,5 @@
 import type { Language } from "../language/language"
-import { ABSOLUTE_CLEAN_URL } from "../language/languages"
+import { CLEAN_URL, localizedUrl } from "../language/languages"
 import { SITE_BRAND_NAME } from "../site"
 import { serializeStructuredData } from "./structured-data"
 import { type OrganizationNode, organization } from "./structured-data-organization"
@@ -23,7 +23,7 @@ export function orgStructuredData(language: Language): OrgStructuredData {
 	return Object.freeze({
 		"@context": CONTEXT,
 		"@graph": Object.freeze([
-			websiteNode(language, ABSOLUTE_CLEAN_URL, SITE_BRAND_NAME),
+			websiteNode(language, localizedUrl(language, CLEAN_URL), SITE_BRAND_NAME),
 			organization(),
 		] as const),
 	})

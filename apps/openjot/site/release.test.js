@@ -59,7 +59,10 @@ function refsAdvert(...refs) {
   return lines.join("");
 }
 
-const env = { ASSETS: { fetch: async () => new Response("asset") } };
+const env = {};
+
+/** The blog's OpenJot vs MeowJot comparison, where the retired MeowJot alternative address goes. */
+const COMPARISON_POST = "https://trajectonomics.com/th/blog/compare/openjot-vs-meowjot/";
 const req = (path) => new Request(`https://trajectonomics.com/openjot${path}`);
 const oldReq = (path, host = "moojot.trajectonomics.com") =>
   new Request(`https://${host}${path}`);
@@ -266,14 +269,10 @@ test("/api/release answers 503 when GitHub is unavailable", async () => {
   assert.deepEqual(await res.json(), { release: null, error: "unavailable" });
 });
 
-test("the comparison page's files, and paths outside /openjot, are served from static assets", async () => {
-  for (const url of [
-    "https://trajectonomics.com/openjot/meowjot-alternative/",
-    "https://trajectonomics.com/openjot/meowjot-alternative/styles.css",
-    "https://trajectonomics.com/blog/",
-  ]) {
+test("paths outside /openjot, and unknown paths under it, answer 404: the Site serves them", async () => {
+  for (const url of ["https://trajectonomics.com/blog/", "https://trajectonomics.com/openjot/nothing-here"]) {
     const res = await handle(new Request(url), env, null, {});
-    assert.equal(await res.text(), "asset", url);
+    assert.equal(res.status, 404, url);
   }
 });
 
@@ -306,18 +305,14 @@ test("the old comparison page answers 301 to its new address with a trailing sla
   for (const path of ["/meowjot-alternative", "/meowjot-alternative.html", "/meowjot-alternative/"]) {
     const res = await handle(oldReq(path), env, null, {});
     assert.equal(res.status, 301, path);
-    assert.equal(res.headers.get("location"), "https://trajectonomics.com/openjot/meowjot-alternative/");
+    assert.equal(res.headers.get("location"), COMPARISON_POST);
   }
 });
 
-test("the old comparison page's files answer 301 to the same file under its new path", async () => {
-  const page = "https://trajectonomics.com/openjot/meowjot-alternative/";
+test("the old comparison page's files, which retired, answer 301 to the same path under /openjot", async () => {
   for (const [path, location] of [
-    ["/img/og.jpg", `${page}img/og.jpg`],
-    ["/fonts/x.woff2", `${page}fonts/x.woff2`],
-    ["/styles.css?v=2", `${page}styles.css?v=2`],
-    ["/app.js", `${page}app.js`],
-    ["/sitemap.xml", `${page}sitemap.xml`],
+    ["/img/og.jpg", "https://trajectonomics.com/openjot/img/og.jpg"],
+    ["/styles.css?v=2", "https://trajectonomics.com/openjot/styles.css?v=2"],
     ["/robots.txt", "https://trajectonomics.com/robots.txt"],
     ["/llms.txt", "https://trajectonomics.com/llms.txt"],
   ]) {
@@ -339,23 +334,27 @@ test("a non-GET/HEAD request on an old host answers 405 instead of forwarding it
   assert.equal(post.headers.get("allow"), "GET, HEAD");
 });
 
-test("the comparison page is served from assets at its new address", async () => {
-  const calls = [];
-  const assets = {
-    fetch: async (request) => {
-      calls.push(request.url);
-      return new Response("asset");
-    },
-  };
-  const res = await handle(
-    new Request("https://trajectonomics.com/openjot/meowjot-alternative/"),
-    { ASSETS: assets },
+test("the retired MeowJot alternative address answers 301 to the comparison post, keeping the query", async () => {
+  for (const path of ["/openjot/meowjot-alternative", "/openjot/meowjot-alternative/", "/openjot/meowjot-alternative/styles.css"]) {
+    const res = await handle(new Request(`https://trajectonomics.com${path}?utm_source=x`), env, null, {});
+    assert.equal(res.status, 301, path);
+    assert.equal(res.headers.get("location"), `${COMPARISON_POST}?utm_source=x`, path);
+  }
+  const head = await handle(
+    new Request("https://trajectonomics.com/openjot/meowjot-alternative/", { method: "HEAD" }),
+    env,
     null,
     {},
   );
-  assert.equal(res.status, 200);
-  assert.equal(await res.text(), "asset");
-  assert.deepEqual(calls, ["https://trajectonomics.com/openjot/meowjot-alternative/"]);
+  assert.equal(head.status, 301);
+  const post = await handle(
+    new Request("https://trajectonomics.com/openjot/meowjot-alternative/", { method: "POST", body: "x" }),
+    env,
+    null,
+    {},
+  );
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get("allow"), "GET, HEAD");
 });
 
 test("both old hosts still proxy /ingest events instead of redirecting them", async () => {

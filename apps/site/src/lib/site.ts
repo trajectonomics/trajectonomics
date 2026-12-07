@@ -119,12 +119,12 @@ export const PLATFORM_PATH = "/platform/"
 export const BLOG_PATH = "/blog/"
 
 /**
- * The blog's front page in one of the Site's Languages. The blog builds a Language Tree per
- * Language it speaks, English at its base and every other Language under its prefix, so a Thai
- * reader's Blog link stays in Thai instead of landing on the English tree (blog ADR 0003).
+ * The blog's front page in one of the Site's Languages, on the Site's own address: English at the
+ * blog's base, and Thai under the Site's `/th/` prefix, so a Thai reader's Blog link stays in Thai
+ * (ADR 0047). The Site sends `/th/blog/` on to the blog's `/blog/th/` tree, which blog ADR 0003 builds.
  */
 export function blogPathFor(language: Language): string {
-	return language === ROOT_LANGUAGE ? BLOG_PATH : `${BLOG_PATH}${language}/`
+	return language === ROOT_LANGUAGE ? BLOG_PATH : `/${language}${BLOG_PATH}`
 }
 
 /** The blog's Sitemap, which the Robots file names beside the Site's own. */

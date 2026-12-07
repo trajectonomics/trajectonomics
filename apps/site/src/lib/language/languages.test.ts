@@ -10,7 +10,9 @@ import {
 	languageEntry,
 	languageHomeFile,
 	languageHomePath,
+	localizedPath,
 	otherLanguages,
+	pageAlternates,
 	spokenLanguage,
 } from "./languages"
 
@@ -58,10 +60,26 @@ describe("the Languages the Site speaks", () => {
 		expect(ABSOLUTE_CLEAN_URL).toBe(`${SITE_ORIGIN}/`)
 	})
 
-	it("gives every Language a Language choice link that returns to the address", () => {
+	it("gives every Language a Language choice link that goes to the page in that Language", () => {
 		for (const entry of LANGUAGES) {
-			expect(languageChoiceLink(entry.language)).toBe(`/?lang=${entry.language}`)
+			expect(languageChoiceLink(entry.language)).toBe(
+				`${localizedPath(entry.language, "/")}?lang=${entry.language}`,
+			)
 		}
+	})
+
+	it("localizes a page's English address under the Language's build path only", () => {
+		expect(localizedPath("en", "/openjot/")).toBe("/openjot/")
+		expect(localizedPath("th", "/openjot/")).toBe("/th/openjot/")
+		expect(localizedPath("th", "/")).toBe("/th/")
+	})
+
+	it("names every copy of a page and x-default at the English one", () => {
+		expect(pageAlternates("/openjot/")).toEqual([
+			{ hreflang: "th", href: "https://trajectonomics.com/th/openjot/" },
+			{ hreflang: "en", href: "https://trajectonomics.com/openjot/" },
+			{ hreflang: "x-default", href: "https://trajectonomics.com/openjot/" },
+		])
 	})
 
 	it("names only a Language the Site speaks from a code", () => {

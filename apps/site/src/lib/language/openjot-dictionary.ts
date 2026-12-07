@@ -66,8 +66,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly faqHeading: string
 	readonly faqQuestions: readonly string[]
 	readonly faqAnswers: readonly string[]
-	/** The quiet link under the questions: OpenJot as a MeowJot alternative. */
-	readonly faqAlternativeLink: string
 	/** The quiet link under the questions: the OpenJot vs MeowJot comparison post. */
 	readonly faqComparisonLink: string
 	readonly closingHeading: string

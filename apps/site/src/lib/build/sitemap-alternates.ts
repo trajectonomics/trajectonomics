@@ -1,23 +1,23 @@
 import { SITEMAP_FILE } from "../crawl/sitemap"
-import { LANGUAGES } from "../language/languages"
+import type { PageAlternate } from "../language/languages"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
 import type { HtmlElement } from "./html"
 import type { SitemapEntry } from "./sitemap-entry"
 
-/** One alternate is present once, and its `href` is the entry's own address. */
-function defaultFailures(
+/** The alternates the expected set names, each once, with the href the page names for it. */
+function expectedFailures(
 	home: string,
-	url: string,
 	alternates: readonly HtmlElement[],
+	expected: PageAlternate,
 ): readonly BuildFailure[] {
-	const matching = alternates.filter((link) => link.attributes["hreflang"] === "x-default")
+	const matching = alternates.filter((link) => link.attributes["hreflang"] === expected.hreflang)
 	if (matching.length === 0) {
 		return [
 			buildFailure(
 				"SITEMAP_ALTERNATE_MISSING",
 				SITEMAP_FILE,
-				`the entry at ${home} names no x-default alternate.`,
+				`the entry at ${home} names no ${expected.hreflang} alternate.`,
 			),
 		]
 	}
@@ -26,45 +26,51 @@ function defaultFailures(
 			buildFailure(
 				"SITEMAP_ALTERNATE_DUPLICATE",
 				SITEMAP_FILE,
-				`the entry at ${home} names ${matching.length} x-default alternates, not one.`,
+				`the entry at ${home} names ${matching.length} ${expected.hreflang} alternates, not one.`,
 			),
 		]
 	}
 	const target = matching[0]?.attributes["href"]
-	if (target === url) return []
+	if (target === expected.href) return []
 	return [
 		buildFailure(
 			"SITEMAP_ALTERNATE_TARGET",
 			SITEMAP_FILE,
-			`the entry at ${home} names x-default at ${target ?? "no href"}, not ${url}.`,
+			`the entry at ${home} names ${expected.hreflang} at ${target ?? "no href"}, not ${expected.href}.`,
 		),
 	]
 }
 
-/** No entry names a per-Language alternate: one address leaves no second URL to list. */
-function languageAlternateFailures(
+/** An alternate the page does not name: the Sitemap lists only the Languages the page is built in. */
+function unexpectedFailures(
 	home: string,
 	alternates: readonly HtmlElement[],
+	expected: readonly PageAlternate[],
 ): readonly BuildFailure[] {
-	return LANGUAGES.filter((entry) =>
-		alternates.some((link) => link.attributes["hreflang"] === entry.language),
-	).map((entry) =>
-		buildFailure(
-			"SITEMAP_ALTERNATE_LANGUAGE",
-			SITEMAP_FILE,
-			`the entry at ${home} names a ${entry.language} alternate, but each page has one address.`,
-		),
-	)
+	return alternates
+		.filter(
+			(link) => !expected.some((alternate) => alternate.hreflang === link.attributes["hreflang"]),
+		)
+		.map((link) =>
+			buildFailure(
+				"SITEMAP_ALTERNATE_LANGUAGE",
+				SITEMAP_FILE,
+				`the entry at ${home} names an alternate ${link.attributes["hreflang"] ?? "with no hreflang"} the page does not have.`,
+			),
+		)
 }
 
-/** An entry names one `x-default` at its own address, and no per-Language alternate. */
+/**
+ * An entry names each alternate its page has once, at the address that alternate points to, and nothing
+ * else: `en`, `th` and `x-default` for every page (ADR 0047).
+ */
 export function entryAlternateFailures(
 	entry: SitemapEntry,
 	home: string,
-	url: string,
+	expected: readonly PageAlternate[],
 ): readonly BuildFailure[] {
 	return [
-		...defaultFailures(home, url, entry.alternates),
-		...languageAlternateFailures(home, entry.alternates),
+		...expected.flatMap((alternate) => expectedFailures(home, entry.alternates, alternate)),
+		...unexpectedFailures(home, entry.alternates, expected),
 	]
 }
