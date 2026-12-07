@@ -14,6 +14,9 @@ import type { Vectors } from "./vectors"
 
 const MAX_FAILURES = 20
 const BASE_BUDGET = 1000
+/** A seed larger than this (its expanded input as JSON text) is heavy: one call takes ~250 ms. */
+const HEAVY_INPUT_CHARS = 256 * 1024
+const HEAVY_BUDGET = 20
 
 export type TargetResult = {
 	readonly name: string
@@ -23,10 +26,14 @@ export type TargetResult = {
 	readonly ms: number
 }
 
-/** Mutants per seed. A costly target shares its budget over its seeds; an Argon2 target is not scaled. */
-export function budgetOf(target: Target, seeds: number, config: Config): number {
+/**
+ * Mutants per seed. A costly target shares its budget over its seeds; an Argon2 target is not
+ * scaled; a heavy seed (the 4 MiB push) gets 20 per scale step, so `check` stays near a minute.
+ */
+export function budgetOf(target: Target, seeds: number, config: Config, inputChars = 0): number {
 	if (target.argon2 === true) return BASE_BUDGET
 	if (target.costly === true) return Math.ceil((BASE_BUDGET * config.scale) / seeds)
+	if (inputChars > HEAVY_INPUT_CHARS) return HEAVY_BUDGET * config.scale
 	return BASE_BUDGET * config.scale
 }
 
@@ -39,10 +46,11 @@ export async function runTarget(
 	const only = config.only?.target === target.name ? config.only : undefined
 	const seeds = await seedsOf(target, vectors, only?.caseName)
 	if (seeds.length === 0) throw new Error(`${target.name}: no seed is accepted`)
-	const budget = budgetOf(target, seeds.length, config)
 	const counts = { mutants: 0, failures: 0 }
 	for (const seed of seeds) {
 		if (counts.failures >= MAX_FAILURES) break
+		const chars = JSON.stringify(seed.input).length
+		const budget = budgetOf(target, seeds.length, config, chars)
 		await fuzzSeed(target, seed, budget, config, only?.index, counts)
 	}
 	return {
