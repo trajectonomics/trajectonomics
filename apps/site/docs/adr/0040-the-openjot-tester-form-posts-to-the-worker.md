@@ -57,7 +57,7 @@ Console list; the privacy policy says the same in both languages.
 ## Amendment, 2026-12-07
 
 The page no longer links the APK download. Its hero and closing actions both go to `#testers`, the
-sign-up form, because the closed test is the only route to the app until Google Play lists it. The
+sign-up form, because the page now offers only the closed test until Google Play lists the app. The
 two thank-you links open in a new tab (`target="_blank" rel="noopener"`), so the thanks state stays
 open on the page for the second step. Each link carries a screen-reader hint that says it opens in a
 new tab. The `/openjot/download` Worker route stays live for links that already exist.

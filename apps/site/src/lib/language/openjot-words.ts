@@ -37,7 +37,7 @@ export interface OpenJotTestersWords {
 	readonly testerNewTabHint: string
 	/** The line under the two links: both steps need the same Google account as the phone. */
 	readonly testerSameAccount: string
-	/** The hero's third action, which scrolls to the form. */
+	/** The hero's and the closing section's one action, which scrolls to the form. */
 	readonly testerHeroLink: string
 }
 

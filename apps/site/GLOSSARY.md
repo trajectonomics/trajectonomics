@@ -85,8 +85,8 @@ _Avoid_: Product page, main page, traj page
 
 **OpenJot page**:
 OpenJot's landing page on the Site, at `/openjot/` ([ADR 0032](docs/adr/0032-the-site-serves-openjot-at-openjot.md)).
-It is built at `openjot/` and `th/openjot/`, served at one address by the Worker, and its download
-leaves for the OpenJot Worker's `/download` short link.
+It is built at `openjot/` and `th/openjot/`, served at one address by the Worker, and its hero and
+closing actions go to the tester sign-up (`#testers`).
 _Avoid_: App page, OpenJot site, second landing page
 
 **Platform page**:

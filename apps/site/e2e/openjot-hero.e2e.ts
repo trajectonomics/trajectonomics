@@ -52,6 +52,8 @@ test("the hero and closing actions land on the sign-up section, where the tester
 	await expect(page.locator('a[href*="openjot/download"]')).toHaveCount(0)
 	await expect(page.locator("#testers .openjot-tester-progress")).toHaveCount(1)
 	await expect(page.locator("[data-hero] .openjot-tester-progress")).toHaveCount(0)
+	await link.click()
+	await expect(page.locator("#testers")).toBeInViewport()
 })
 
 test("the copy sits beside a phone whose label is in the first view at 1280 × 800", async ({

@@ -25,6 +25,9 @@ neither hero fitted the first screen, and the demo under it started below the fo
 - **OpenRetire is the desktop retirement planner.** Its page does not mention the `traj` CLI or AI
   skills: the CLI button, the agents section, the CLI feature, the CLI FAQ entries and the footer's CLI
   links go. The headline says retirement planning (`วางแผนเกษียณ` / "Plan your retirement").
+> Amended 2026-12-07 ([ADR 0040](./0040-the-openjot-tester-form-posts-to-the-worker.md)): the OpenJot page has no
+> download; its one action, in the hero and the closing block, is the tester sign-up.
+
 - **OpenJot keeps one download button and the tester sign-up.** The APK note, releases link, install
   section and screenshots section go. The FAQ keeps one plain-language answer on installing.
 - **The hero fits one screen with its demo.** At 360×780, 390×844, 768×1024, 1280×800 and 1440×900 the
