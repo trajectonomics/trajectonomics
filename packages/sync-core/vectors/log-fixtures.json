@@ -305,6 +305,12 @@
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"8a8ebc284d2c0ff47d233a721aa952c8883c75ccc4cab0ea12014c4b285bb38a","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"3d7aba780f113ef650e8fa4250913644e09605b7a2e8f93ee2b18bb2c249b215","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"1740b1ccbbba5daa25a2c19415da74a8bba584da6211b96f1dec6a0472d851a99226e0431f9c36d371f64cd9fd75a5732e0b4fb62f798b74ba14d4b1692fd603"}
       ]
     },
+    "vouch-x25519-only": {
+      "from": "vouch-cam",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":3,"prev_hash":"8a8ebc284d2c0ff47d233a721aa952c8883c75ccc4cab0ea12014c4b285bb38a","author":"acc-bo","kind":"key-change","body":{"account_id":"acc-cam","public_keys":{"x25519":"ee0f37a6847ced5d7033cb645a07cdfacedb51819519e9d094bc64448c3c827c","ed25519":"4c0aa6167d53c504b42f74b325e9d167e87b81a4ff62af7fb066f3125d2a6e2a"}},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"78930c66793245aee32726d6e6211fce9df9d8a159144eec5d28d1dc7895c9f1f5708a60abf300354ff1fc43b69c96fdc9ef8f827723255364252377469fa30b"}
+      ]
+    },
     "rejoin": {
       "from": "ana-bo",
       "entries": [

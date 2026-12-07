@@ -1,6 +1,7 @@
 import type { LogDefs } from "./expand"
 import { add, buildLog, keyChange, leave, rotate, setRole, tailOf, transfer } from "./log-builder"
 import { ANA, ANA_BO } from "./log-defs-chains"
+import { accountOf, publicKeysOf } from "./log-people"
 
 /** Who vouched for keys (ADR 0004, decision 2): bo, an admin, sets cam's keys, and the owner must confirm them. */
 const ADMIN = buildLog([add("ana", "bo", "admin", "all", 1)], ANA)
@@ -59,6 +60,20 @@ export const VOUCH_DEFS: LogDefs = {
 	"vouch-same-keys": {
 		from: "vouch-cam",
 		entries: tailOf(CAM, [keyChange("bo", "cam", "cam", 1)]),
+	},
+	"vouch-x25519-only": {
+		from: "vouch-cam",
+		entries: tailOf(CAM, [
+			{
+				by: "bo",
+				kind: "key-change",
+				body: {
+					account_id: accountOf("cam"),
+					public_keys: { ...publicKeysOf("cam"), x25519: publicKeysOf("cam-x").x25519 },
+				},
+				epoch: 1,
+			},
+		]),
 	},
 	rejoin: {
 		from: "ana-bo",

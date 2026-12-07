@@ -81,7 +81,7 @@ export function withoutLeft(state: LogState, accountId: string): LogState {
 	return { ...state, rotationPending: state.rotationPending.filter((id) => id !== accountId) }
 }
 
-/** True when the owner vouched for a member's keys, so the owner may promote them or hand them ownership (ADR 0004, decision 2). */
+/** True when the owner vouched for a member's keys, so the owner may make them an admin or an emergency contact, or hand them ownership (ADR 0004, decision 2). */
 export function vouchedByOwner(state: LogState, member: Member): boolean {
 	return member.vouchedBy === state.owner
 }

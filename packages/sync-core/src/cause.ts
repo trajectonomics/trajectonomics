@@ -24,7 +24,8 @@ export type CauseClaim = {
  * previous change to be signed before that entry and the new change at or after it but no later
  * than the log's head, so a re-sign cannot be replayed from before the entry. Then one of: a `remove`, a write-removing `set-role` or
  * a `rotate` that the owner or an admin at the head wrote and that concerns the previous author; or
- * a `key-change` of the pusher's own keys by a pusher who writes at the head.
+ * a `key-change` that replaced the pusher's own Ed25519 key, by a pusher who writes at the head. A
+ * change of the X25519 key alone leaves every signature valid, so it opens no exemption.
  *
  * Callers must first run `replayLog(entries, { spaceId, remembered })`. `checkCause` refuses a log
  * that does not replay, but it takes the space from the first entry and does not check the
