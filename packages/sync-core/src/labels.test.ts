@@ -18,6 +18,7 @@ describe("labels", () => {
 			inviteMac: "trajectonomics sync v1 invite mac",
 			inviteCard: "trajectonomics sync v1 invite card",
 			kitAuth: "trajectonomics sync v1 kit auth",
+			spaceDelete: "trajectonomics sync v1 space delete",
 		})
 	})
 
