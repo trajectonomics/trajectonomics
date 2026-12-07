@@ -636,6 +636,23 @@ pub fn delete_category_in_db(conn: &rusqlite::Connection, id: &str) -> Result<()
     if id == crate::legs::SALARY_CATEGORY {
         return Err("The Salary category holds your payslips, so it can't be deleted.".to_string());
     }
+    // A split needs its main category and every part's (ADR 0022 decision 5): nulling one would
+    // leave a split with no main category or a part on a category that is gone.
+    let in_splits: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM records r
+             WHERE EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.kind = 'category')
+               AND (r.category_id = ?1
+                    OR EXISTS (SELECT 1 FROM record_legs l WHERE l.record_id = r.id AND l.category_id = ?1))",
+            params![id],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("count splits on the category: {e}"))?;
+    if in_splits > 0 {
+        return Err(format!(
+            "category used by a split: {in_splits} split records use this category. Change their parts first."
+        ));
+    }
     conn.execute(
         // The category is gone, so the person's choice is too: a later rule match must not train.
         "UPDATE records SET category_id = NULL, category_confirmed = 0 WHERE category_id = ?1",
@@ -1682,6 +1699,11 @@ fn run_reparse_slips_inner(
         if crate::debts::has_debt_links(conn, &rec_id) {
             continue;
         }
+        // A split's amount and parts are the person's (ADR 0022): the re-parse never rewrites or
+        // prunes it, though its own-account hints were still learned above.
+        if !crate::legs::legs_of(conn, &rec_id)?.is_empty() {
+            continue;
+        }
         // ADR 0020 section 7: a slip that the statement turned into a card bill payment is a
         // transfer into the card, and the re-parse never rewrites it.
         if let Some(target) = to_account_id.as_deref()
@@ -2353,6 +2375,28 @@ Ref. 202611211728ABC12";
         assert_eq!(untouched.payee_raw.as_deref(), Some("MS. TEST RECEIVER"));
         assert_eq!(untouched.note.as_deref(), Some("Lunch"));
         assert_eq!(untouched.local_time.as_deref(), Some("17:28"));
+        cleanup(&path);
+    }
+
+    #[test]
+    fn reparse_skips_a_slip_record_with_parts() {
+        let (conn, path) = temp_db();
+        insert_slip_record(&conn, "rec-split");
+        insert_slip_record(&conn, "rec-plain");
+        conn.execute(
+            "INSERT INTO record_legs (record_id, position, kind, category_id, label, amount_satang)
+             VALUES ('rec-split', 0, 'category', 'cat_necessities', NULL, 40000)",
+            [],
+        )
+        .unwrap();
+
+        run_reparse_slips_inner(&conn, false).unwrap();
+
+        let plain = get_record_by_id(&conn, "rec-plain").unwrap().unwrap();
+        assert_eq!(plain.payee_raw.as_deref(), Some("MS. TEST RECEIVER"));
+        let split = get_record_by_id(&conn, "rec-split").unwrap().unwrap();
+        assert_eq!(split.payee_raw, None, "a split slip keeps what the person confirmed");
+        assert_eq!(split.legs.len(), 1);
         cleanup(&path);
     }
 

@@ -1564,3 +1564,47 @@ test("reconcile_balance refuses an adjustment id already taken and writes nothin
   );
   assert.equal(state.records.length, records);
 });
+
+test("the Demo counts a split's parts under their own categories and keeps their categories (ADR 0022)", () => {
+  const state = buildInitialState(NOW, "en", "1.10.0");
+  const args = { periodOffset: 0, kind: "spending", accountIds: null, includeNonBudget: false };
+  const totals = () =>
+    Object.fromEntries(runCommand(state, "get_summary_data", args, NOW).byCategory.map((c) => [c.categoryId, c.amountSatang]));
+  const before = totals();
+  const saved = runCommand(
+    state,
+    "save_record",
+    {
+      input: {
+        kind: "spending",
+        amountSatang: 100000,
+        localDate: "2026-03-18",
+        localTime: "12:00",
+        accountId: "cash",
+        categoryId: "cat_entertainment",
+        payeeRaw: null,
+        note: null,
+        tagIds: [],
+        pocketId: null,
+        countsAsIncome: true,
+        legs: [{ kind: "category", categoryId: "cat_health", label: null, amountSatang: 40000 }],
+      },
+    },
+    NOW,
+  );
+  assert.equal(saved.legs.length, 1);
+  const after = totals();
+  assert.equal((after.cat_entertainment ?? 0) - (before.cat_entertainment ?? 0), 60000);
+  assert.equal((after.cat_health ?? 0) - (before.cat_health ?? 0), 40000);
+
+  // A category budget counts only its own part.
+  runCommand(state, "upsert_budget", { input: { scopeType: "category", scopeId: "cat_health", periodType: "monthly", limitSatang: 1_000_000, alertThresholdPct: 80 } }, NOW);
+  const health = runCommand(state, "get_budgets", { periodOffset: 0, accountIds: null }, NOW).find((b) => b.scopeId === "cat_health");
+  const healthBefore = before.cat_health ?? 0;
+  assert.equal(health.spentSatang, healthBefore + 40000);
+
+  // A category a split uses cannot be deleted, as in the app.
+  for (const used of ["cat_entertainment", "cat_health"]) {
+    assert.throws(() => runCommand(state, "delete_category", { id: used }, NOW), /used by a split/);
+  }
+});
