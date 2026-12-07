@@ -18,14 +18,16 @@ between issuers, and `บัตรเครดิต` alone is in none.
 | `card_kbank` | `kbank plustinum`, `kbank platinum`, `บัตรเครดิตกสิกร` |
 | `card_scb` | `cardx`, `scb card` |
 | `card_ktc` | `ktc`, `krungthai card`, `เคทีซี`, `บัตรกรุงไทย` |
-| `card_krungsri` | `krungsri card`, `first choice`, `central the1` |
+| `card_krungsri` | `krungsri card`, `krungsri first choice`, `central the1` |
 | `card_bbl` | `bbl card`, `bangkok bank card` |
 | `card_ttb` | `ttb card` |
 | `card_uob` | `uob card` |
 | `card_aeon` | `aeon thana sinsap`, `aeon credit`, `aeon card`, `อิออน ธนสินทรัพย์` |
 
 Unit tests fail when one mark matches two issuers, when `ktc` matches inside a longer word
-(`bktc`, `ktcx`), and when the bare brand `อิออน` (an AEON shop, not the card company) matches.
+(`bktc`, `ktcx`), when the bare brand `อิออน` (an AEON shop, not the card company) matches, and
+when a receiver named `First Choice` alone (a shop) matches: the bare words `first choice` were
+dropped for `krungsri first choice` for that reason.
 
 ## Screens (only what the model forces)
 
@@ -47,15 +49,26 @@ Unit tests fail when one mark matches two issuers, when `ktc` matches inside a l
 - **Check sheet** on a card (`ReconcileSheet.svelte`, when `wallet.account.kind === "card"`):
   - the field is labelled **Amount owed** and holds `owed = −balance`. It opens on `−computed`
     (with #1338, selected), so an untouched check confirms the computed balance and a card in
-    credit opens on its credit (`−200`), never on 0. A first check opens on 0, as a wallet does;
+    credit opens on its credit (`−200`), never on 0. A first check opens on 0, as a wallet does.
+    Session PR A lands first with `reconcilePadValue(expr, touched, computed)` in
+    `src/lib/reconcilePad.ts`, the untouched pad following the live balance: a card passes
+    `−computed` as its `computed`, through `fieldComputed(computed, isCard)` (below), so the
+    untouched card pad follows the live amount owed and "equal" is judged on it;
   - the value is not clamped to 0 on a card: the pad's minus key types a credit. The sheet sends
-    `actualSatang: −owed`; every other wallet keeps `Math.max(0, …)`;
+    `actualSatang: −owed`; every other wallet keeps today's `Math.max(0, …)`
+    (`ReconcileSheet.svelte:108`);
+  - the sign and default rules live in `reconcilePad.ts`, not in the component, so a Node test
+    covers them: `fieldComputed(computed, isCard)` (`−computed` on a card, `null` stays `null`),
+    `actualFromField(fieldSatang, isCard)` (`−fieldSatang` on a card, `Math.max(0, fieldSatang)`
+    elsewhere) and `defaultOption(diffSatang, isCard)` (replacing `ReconcileSheet.svelte:164-169`:
+    `spending` below 0, at 0 `null`, above 0 `transfer` on a card and `income` elsewhere);
   - the difference line shows the change in the amount owed, `−diff`: owing more is
     `↑ Owed +500 ฿` in the spending colour, owing less is `↓ Owed −500 ฿` in the income colour.
     Internally `diff`, `explainSatang` and the default kind keep the balance's sign, so owing more
     defaults to spending and owing less to a transfer from the guessed bank (on a card the default
     for a positive remainder is `transfer`, not `income`);
-  - income is labelled **Refund** with `countsAsIncome: false`;
+  - income is labelled **Refund** and starts with `countsAsIncome: false` (today the state starts
+    `true`, `ReconcileSheet.svelte:76`, and is sent at `:348`);
   - the payback and repayment cards (ADR 0013, ADR 0015) are hidden, and the engine refuses
     paybacks on a card.
 - **Record pickers** list enabled card wallets with the other wallets. A record row on Home shows
@@ -88,15 +101,24 @@ errors are shown today).
 | A check found "owes 3,000 more", then the statement names those purchases | The spending check adjustment shrinks by the purchases written in its window and is deleted at 0; the balance does not move. The month's spending counts each purchase once. |
 | The same statement imported after that | Its lines are fingerprinted, so nothing is written and the adjustment does not shrink again. |
 | A check found "owes less", explained as a transfer from KBank, then the statement prints the payment | The payment line falls in the adjustment's window and is absorbed by it (rule 1); no placeholder. |
+| The same, but the bill was paid in two lines (5,000 + 5,000 against a 10,000 adjustment) | Both lines are absorbed: the adjustment holds two `stmt:` claims, and its amount less them still covered each. A re-import finds both fingerprints in `record_claims` and writes nothing. |
+| A spending check adjustment that carries a debt, then the statement names its purchases | The adjustment is never shrunk or deleted (`has_debt_links`; deleting would cascade to its debts). The lines are written; the window's spending counts twice until the person edits it. Accepted. |
+| A second check on the same day | Its `adjusts_since` is the latest anchor dated before today, the first check's window carried forward, never the empty `(today, today]`. A first check corrected the same day gets an empty window and never shrinks. |
 | A bank or cash record with the same date, amount and payee as a card line | Not a duplicate: `matching_records` counts only records with this card on one side. |
-| A hand-typed card purchase also on the statement | Matched by card, amount and a 3-day window (ADR 0020 section 6). The record stays and is stamped; the line is not written. |
-| A hand-typed purchase near a statement boundary | Stamped by the first statement that absorbs a line, so the next statement cannot absorb another line into it. |
+| A hand-typed card purchase also on the statement | Matched by card, amount and a 3-day window (ADR 0020 section 6). The record stays and gets the line's claim; the line is not written. |
+| "Starbucks 150" typed on the 5th; the statement prints it on the 5th and the 6th | The exact match gives the line of the 5th to the typed record and claims it. The line of the 6th finds no unclaimed record and is written. The card owes 300. |
+| A hand-typed purchase near a statement boundary | Claimed by the first statement that absorbs a line, so the next statement cannot absorb another line into it. |
+| A record that holds a claim is deleted, then the statement is imported again | The claim goes with it (`ON DELETE CASCADE`), and the line is written: the person said that record was wrong. |
 | Two equal purchases, one typed by hand | The first statement line matches the typed record; the second is written. A second import writes nothing. |
 | A hand-typed purchase that the window wrongly matches to a different line of the same amount | The line is not written. The card's balance is still right; only the statement's payee for that line is lost. Accepted. |
 | A credit line with no payment prefix that matches a bill payment | Absorbed by rule 1 or 2 like a payment line; only an unmatched non-payment credit becomes income. |
 | A payment line with no bank record | Written as a payment placeholder, `needs_review`, from Outside. The card balance is right; the bank is named on review. |
 | A placeholder the person completes ("from KBank"), then the KBank slip arrives | The slip is recorded against the completed placeholder (its `slips` row points at it); no second transfer. |
-| A placeholder, then the person types the bill payment by hand | `save_record` deletes the unreviewed placeholder of that card and amount within 5 days; the typed transfer replaces it. |
+| A second KBank slip of the same amount after that | The placeholder already has a `slips` row, so it is not reused: the slip is written as its own transfer. |
+| A card check found "owes less", explained as a transfer from KBank, then the KBank slip for that payment arrives | The slip is recorded against the covering transfer adjustment (its `slips` row points at it, plus a `slip:` claim); KBank does not drop twice. |
+| A placeholder, then the person types the bill payment by hand | The save deletes the unreviewed placeholder of that card and amount within 5 days; the typed transfer replaces it. |
+| A placeholder, then the person edits an existing slip or purchase into a transfer to the card | The same: any save that makes a record a transfer into the card deletes the placeholder. Completing the placeholder itself does not. |
+| A placeholder, then a KBank check is lower and explained as a transfer to the card | `reconcile_balance` deletes the unreviewed placeholder of that amount dated in the check's window, so the card is not credited twice. |
 | A placeholder or slip record with a debt or payback | Never absorbed, rewritten or deleted (ADR 0013). |
 | An unreviewed card-bill slip turned into a transfer, then any slip import | The re-parse passes over a record whose `to_account_id` is a card, so the transfer stays. |
 | A bank slip paying a card that is not enabled | Stays spending under Loans & cards, as today. The re-parse never converts it later. |
@@ -108,7 +130,7 @@ errors are shown today).
 | A debt on card spending | Allowed, unchanged (ADR 0013): the record stays on the card. |
 | A payback ticked on a card check | Not offered; the engine refuses it with `invalid_payback`. |
 | A pocket or a holding on a card | Refused: `card_no_pockets`, `card_no_holdings`. `HoldingPicker` does not offer cards. |
-| Own-account digits on a slip that match a card | Never learned: `is_known_wallet` is false for cards. |
+| Own-account digits on a slip that match a card | Never learned: `is_known_wallet` is false for cards, and `teach_own_account` returns early for a card, so a hand edit pointing a slip's transfer at a card teaches nothing either. |
 | Old credit lines migrated to placeholders | Dated within 35 days of the migration: `needs_review`. Older: reviewed history (no card check covers them, and they move no bank). |
 | An old line the person moved to another wallet before the migration | Left there by the migration, and it still moves no balance. |
 | A line the person moves back to a bank after the migration | It stays there: the migration runs once. With no card on either side, it moves no balance. |
@@ -121,9 +143,10 @@ One order for both designs (this file and [balance-session.md](balance-session.m
 one):
 
 1. **Session PR A**: `expectedSatang`, `counterpartAlreadyChecked`, and the untouched pad
-   following the live balance (balance-session.md).
+   following the live balance (`reconcilePadValue` in `src/lib/reconcilePad.ts`;
+   balance-session.md).
 2. **Card PR 1**: the card engine, the migration and the importer, with every TypeScript change
-   they force.
+   they force, including the check sheet's money rules on a card.
 3. **Card PR 2**: the card screens, the Demo's card data and the docs.
 4. **Session PR B**: the session, with its card tests and a card screenshot scene.
 5. **Card PR 3**: a bank slip that pays a card bill.
@@ -142,20 +165,27 @@ before the new shapes would make a payment raise what is owed, and leaving it on
 `cards_migrated` is set would strand every new line there.
 
 Scope, Rust: `cards.rs` (new: the registry, `payee_marks` and their matcher, `is_card_kind`),
-`db.rs` (seeding; `records.stmt_fingerprint` and `records.adjusts_since` added the way
-`init_db` adds columns today; `migrate_statement_lines_to_cards`), `wallet.rs` (ADR sections 1,
-3, 4, 5: `is_wallet_kind`, `owed_satang`, the signed reconcile rule, paybacks refused on a card,
-`adjusts_since` on check adjustments, the pocket, holding and remove guards), `holdings.rs` (the
-holding guard), `statement.rs` (section 6 whole: `Issuer::card_account_id`, filing and enabling,
-`matching_records` by card, the fingerprint column, the credit and debit match rules, shrinking
-check adjustments, `ImportStatementReport.matched`), `commands.rs` (`is_known_wallet`; the
-re-parse guard of section 7; `save_record` deleting an unreviewed placeholder).
+`db.rs` (seeding; the `record_claims` table, and `records.adjusts_since` added the way
+`init_db` adds columns today; `migrate_statement_lines_to_cards`; `upsert_record_inner` deleting
+an unreviewed placeholder when a save makes a record a transfer into a card), `wallet.rs` (ADR
+sections 1, 2, 3, 4, 5: `is_wallet_kind`, `owed_satang`, the signed reconcile rule, paybacks
+refused on a card, `adjusts_since` on check adjustments with the same-day carry-forward, the
+debt-link rule, a non-card check explained as a transfer into a card deleting the placeholder,
+`teach_own_account` returning early for a card, the pocket, holding and remove guards),
+`holdings.rs` (the holding guard), `statement.rs` (section 6 whole: `Issuer::card_account_id`,
+filing and enabling, the exact match that claims one record per line in place of
+`matching_records`' count, the claims, the credit and debit match rules, shrinking check
+adjustments, `ImportStatementReport.matched`), `commands.rs` (`is_known_wallet`; the re-parse
+guard of section 7; `adjustsSince` and `recordClaims` in `export_backup_json`).
 
 Scope, TypeScript: `src/lib/types.ts` (`owedSatang` required on `WalletsPayload`, `matched` on
 the import report), `src/lib/walletTotals.ts` (new, `heroSplit`), `WalletView.svelte` (use
-`heroSplit`, filter cards out of the bank grid), `ReconcileSheet.svelte` (the card field's sign:
-opens on `−computed`, no clamp, sends `−owed`, hides the payback cards; the labels and the
-difference colour wait for PR 2), `HoldingPicker.svelte` (leave cards out), `defaultWallet.ts`,
+`heroSplit`, filter cards out of the bank grid), `src/lib/reconcilePad.ts` (from session PR A:
+adds `fieldComputed`, `actualFromField` and `defaultOption`, the card rules in "Check sheet"
+above), `ReconcileSheet.svelte` (every rule that changes money on a card: the field opens on
+`−computed` and passes it to `reconcilePadValue`, no clamp, sends `−owed`, owing less defaults to
+a transfer, income starts with `countsAsIncome: false`, the payback cards are hidden; only the
+labels, the Refund wording and the difference colour wait for PR 2), `HoldingPicker.svelte` (leave cards out), `defaultWallet.ts`,
 `SettingsView.svelte` (leave cards out of the slip bank list), the statement import banner
 (`matched`), `i18n.ts` (`statementMatched` and the three error messages), the Demo
 (`src/lib/demo/wallet.ts`: `owedSatang`, the card sign rule; `src/lib/demo/commands.ts`:
@@ -169,6 +199,7 @@ Rust tests:
 - `cards::tests::no_payee_mark_matches_two_issuers`
 - `cards::tests::an_ascii_mark_matches_only_on_word_boundaries`
 - `cards::tests::the_bare_aeon_brand_is_not_a_card_payee`
+- `cards::tests::a_shop_named_first_choice_is_not_a_card_payee`
 - `db::tests::card_wallets_are_seeded_disabled_with_kind_card`
 - `wallet::tests::card_spending_raises_the_amount_owed`
 - `wallet::tests::a_card_refund_lowers_the_amount_owed`
@@ -185,32 +216,43 @@ Rust tests:
 - `wallet::tests::reconcile_on_a_card_resolves_a_lower_amount_owed_as_a_transfer_from_a_bank`
 - `wallet::tests::reconcile_refuses_paybacks_on_a_card`
 - `wallet::tests::a_check_adjustment_records_the_date_it_adjusts_since`
+- `wallet::tests::a_second_check_on_the_same_day_keeps_the_first_checks_window`
+- `wallet::tests::a_bank_check_explained_as_a_transfer_to_a_card_deletes_the_unreviewed_placeholder`
+- `wallet::tests::a_cards_own_check_never_deletes_a_placeholder`
+- `wallet::tests::teaching_an_own_account_never_targets_a_card` (an edit points a slip's transfer at `card_ktc` through `upsert_record`; `own_bank_accounts` stays empty)
 - `wallet::tests::a_card_refuses_pockets_and_holdings`
 - `wallet::tests::removing_a_card_that_owes_money_is_refused`
 - `wallet::tests::cards_appear_in_add_wallet` (replaces the `available_accounts` card assertion in the existing test)
 - `statement::tests::a_ktc_statement_files_its_lines_on_the_ktc_card_and_enables_it`
 - `statement::tests::an_aeon_statement_files_on_the_aeon_card`
 - `statement::tests::a_bank_record_with_the_same_date_amount_and_payee_is_not_a_duplicate`
-- `statement::tests::a_payment_line_matching_a_transfer_into_the_card_is_stamped_on_it_and_not_written`
+- `statement::tests::a_payment_line_matching_a_transfer_into_the_card_is_claimed_by_it_and_not_written`
 - `statement::tests::a_credit_without_a_payment_prefix_still_matches_a_bill_payment`
 - `statement::tests::a_payment_line_turns_an_unreviewed_card_bill_slip_into_a_transfer`
 - `statement::tests::a_payment_line_leaves_a_reviewed_slip_alone`
 - `statement::tests::a_payment_line_leaves_a_slip_with_a_debt_alone`
 - `statement::tests::an_unmatched_payment_line_is_a_placeholder_needing_review`
 - `statement::tests::an_unmatched_refund_line_is_income_that_does_not_count_as_income`
-- `statement::tests::a_hand_typed_card_purchase_absorbs_its_statement_line_and_is_stamped`
-- `statement::tests::a_stamped_purchase_never_absorbs_a_line_from_a_second_statement`
+- `statement::tests::a_hand_typed_card_purchase_absorbs_its_statement_line_and_is_claimed`
+- `statement::tests::an_exact_duplicate_claims_its_record_so_the_next_days_line_is_written` ("Starbucks 150" typed on the 5th, lines on the 5th and the 6th: one written, the card owes 300)
+- `statement::tests::a_claimed_purchase_never_absorbs_a_line_from_a_second_statement`
+- `statement::tests::deleting_a_claimed_record_releases_its_line_to_the_next_import`
 - `statement::tests::two_equal_lines_and_one_typed_purchase_write_one_line`
 - `statement::tests::reimporting_a_statement_writes_nothing`
 - `statement::tests::a_matched_window_is_five_days_for_payments_and_three_for_purchases`
 - `statement::tests::statement_purchases_shrink_a_spending_check_adjustment_and_delete_it_at_zero`
 - `statement::tests::shrinking_a_check_adjustment_leaves_the_card_balance_unchanged`
 - `statement::tests::a_payment_line_in_a_transfer_check_adjustments_window_is_absorbed`
+- `statement::tests::one_transfer_check_adjustment_absorbs_a_bill_paid_in_two_lines_and_a_reimport_writes_nothing`
+- `statement::tests::a_check_adjustment_with_a_debt_is_never_shrunk_or_deleted`
 - update `statement::tests::every_issuer_names_itself_and_reads_a_dated_line` to the card ids
 - `commands::tests::a_slip_never_teaches_an_account_number_to_a_card`
 - `commands::tests::the_reparse_never_rewrites_a_transfer_into_a_card` (rule 2 turns a slip into a bill payment, then `run_reparse_slips_inner(&conn, false)` and `(&conn, true)` leave its kind, `to_account_id` and category as they were)
-- `commands::tests::saving_a_typed_bill_payment_deletes_the_unreviewed_placeholder`
-- `commands::tests::saving_a_typed_bill_payment_keeps_a_reviewed_placeholder`
+- `db::tests::saving_a_typed_bill_payment_deletes_the_unreviewed_placeholder`
+- `db::tests::saving_a_typed_bill_payment_keeps_a_reviewed_placeholder`
+- `db::tests::editing_a_slip_into_a_bill_payment_deletes_the_unreviewed_placeholder`
+- `db::tests::completing_a_placeholder_deletes_no_other_placeholder`
+- `commands::tests::the_backup_carries_adjusts_since_and_record_claims`
 - `db::tests::migration_moves_ktc_lines_from_krungthai_to_the_ktc_card`
 - `db::tests::migration_moves_aeon_lines_from_no_account_to_the_aeon_card`
 - `db::tests::migration_turns_old_credit_lines_into_placeholders_and_refunds`
@@ -222,7 +264,10 @@ Rust tests:
 - `db::tests::migration_runs_once_and_is_a_no_op_on_an_empty_database` (run `init_db` twice; move a line back by hand between runs and check it stays)
 
 TS tests: `wallet-totals.test.mjs` (`heroSplit` with no card, with a card owing, with a card in
-credit, with cash below 0); `demo-cards.test.mjs` (a Demo reconcile on a card accepts a negative
+credit, with cash below 0); `reconcile-pad.test.mjs` gains `a card's untouched pad follows the
+live amount owed` (`reconcilePadValue` with `fieldComputed(−1_245_000, true)` shows 12,450),
+`a card sends minus the amount owed, unclamped; a wallet still clamps at 0`, and `owing less on a
+card defaults to a transfer; a wallet's rise defaults to income`; `demo-cards.test.mjs` (a Demo reconcile on a card accepts a negative
 and a positive balance and refuses paybacks; a negative one on a bank is refused; `owedSatang`
 follows ADR section 4); `demo.test.mjs` keeps passing (no new command). The existing screenshot
 baselines must not change in this PR.
@@ -258,8 +303,9 @@ with the screenshots' paths in `## Verification`.
 ### Card PR 3: a bank slip that pays a card bill (`feat(openjot): a card-bill slip is a transfer to the card ...`)
 
 Scope: the slip import path in `commands.rs` (ADR section 7: the payee-mark match, the
-enabled-card condition, recording a slip against a completed placeholder, deleting an unreviewed
-one). The re-parse guard is already in card PR 1.
+enabled-card condition, recording a slip against a completed placeholder no slip points at yet or
+against a covering transfer check adjustment with a `slip:` claim, deleting an unreviewed
+placeholder). The re-parse guard is already in card PR 1.
 
 Rust tests:
 
@@ -270,6 +316,9 @@ Rust tests:
 - `commands::tests::a_card_bill_slip_replaces_an_unreviewed_placeholder`
 - `commands::tests::a_card_bill_slip_is_recorded_against_a_completed_placeholder_from_its_bank`
 - `commands::tests::a_card_bill_slip_keeps_a_completed_placeholder_from_another_bank`
+- `commands::tests::a_second_card_bill_slip_never_reuses_a_placeholder_a_slip_already_claimed`
+- `commands::tests::a_card_bill_slip_is_recorded_against_a_covering_transfer_check_adjustment` (a KTC check owing 5,000 less, explained as a transfer from KBank, then the KBank slip of 5,000 dated in its window: no new record, KBank's balance unchanged by the slip)
+- `commands::tests::a_card_bill_slip_and_its_statement_line_both_land_on_one_adjustment`
 - `commands::tests::a_card_bill_slip_never_deletes_a_placeholder_with_a_debt`
 - `commands::tests::the_reparse_keeps_a_card_bill_slip_transfer`
 
@@ -286,4 +335,5 @@ the person changes.
 3. **The headline stays "Total assets"**, now with what is owed on cards taken off, and an "Owed on cards −X" line sits under it. It is not renamed "Net worth".
 4. **Removing a card that still owes money is refused**, so a debt can never be hidden from the total.
 5. **Migrated payment placeholders older than 35 days stay reviewed.** Only recent ones ask for the bank; older ones predate any card check and move no bank, so asking would add review items with no effect on a balance.
-6. **A check adjustment shrinks when the statement names its purchases**, rather than the statement's lines being dropped, so the month's spending shows the real merchants and categories.
+6. **A check adjustment shrinks when the statement names its purchases**, rather than the statement's lines being dropped, so the month's spending shows the real merchants and categories. One with a debt never shrinks.
+7. **Claims live in a `record_claims` table, not a column on `records`.** One adjustment can stand for a bill paid in two lines, or for a payment line and its slip; a column would hold one.
