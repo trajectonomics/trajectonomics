@@ -25,6 +25,19 @@ function withTwoRecords(relay: Relay): Built[] {
 	return team
 }
 
+/** Ana's re-sign of `r1` (64 bytes), under the removal at the head of `removed`. */
+function resignOf(removed: Built[]): Record<string, unknown> {
+	return changeOf({
+		by: "ana",
+		record: "r1",
+		baseSeq: 1,
+		epoch: 2,
+		logHead: headOf(removed),
+		ciphertext: fixed("r1", 64),
+		cause: removed.at(-1)?.entry.n ?? 0,
+	})
+}
+
 describe("the size cap, and a lapsed plan", () => {
 	test("a push past the cap is 413 space-full, and the bytes of a replaced change count too", () => {
 		const relay = makeRelay({ plan: planOf(true, 150) })
@@ -74,6 +87,30 @@ describe("the size cap, and a lapsed plan", () => {
 			cause: "restore",
 		})
 		expect(push(relay, "ana", [restore])).toMatchObject({ status: 402, body: { error: "lapsed" } })
+	})
+
+	test("a re-sign-only push into a space already over its cap is 200", () => {
+		const relay = makeRelay({ plan: planOf(true, 150) })
+		const team = withTwoRecords(relay)
+		const removed = buildLog([remove("ana", "ben", 2)], team)
+		append(relay, "ana", removed.at(-1) as Built)
+		relay.setPlan(planOf(true, 100))
+		expect(push(relay, "ana", [resignOf(removed)])).toMatchObject({
+			status: 200,
+			body: { seqs: [3] },
+		})
+	})
+
+	test("under a lapsed plan with a size cap of 0, a re-sign is 200", () => {
+		const relay = makeRelay({ plan: planOf(true, 150) })
+		const team = withTwoRecords(relay)
+		const removed = buildLog([remove("ana", "ben", 2)], team)
+		append(relay, "ana", removed.at(-1) as Built)
+		relay.setPlan(planOf(false, 0))
+		expect(push(relay, "ana", [resignOf(removed)])).toMatchObject({
+			status: 200,
+			body: { seqs: [3] },
+		})
 	})
 
 	test("a cap of null is no cap", () => {

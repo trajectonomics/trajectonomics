@@ -1,6 +1,6 @@
-import type { LogEntry, LogState } from "@trajectonomics/sync-core"
+import { type LogEntry, type LogState, memberOf, takesRightAway } from "@trajectonomics/sync-core"
 import type { Deps } from "./request"
-import { isRole, memberOf, takesRightAway } from "./roles"
+import { isRole } from "./roles"
 
 /** Whether an account's plan covers it now. */
 export const covered = (deps: Deps, accountId: string): boolean =>

@@ -76,6 +76,63 @@ describe("GET /v1/me and PUT /v1/me/keys", () => {
 		expect(relay.send(ana, "PUT", "/v1/me/keys", { version: 1 }).status).toBe(422)
 	})
 
+	test("a bundle with a field beyond its seven is 422 bad-bundle, and is not stored", () => {
+		const relay = makeRelay()
+		expect(
+			relay.send(ana, "PUT", "/v1/me/keys", { ...bundleOf("ana", 1), extra: "x" }),
+		).toMatchObject({ status: 422, body: { error: "rejected", problem: "bad-bundle" } })
+		expect(relay.send(ana, "GET", "/v1/me").body).toMatchObject({ generation: null })
+	})
+
+	test("a float in an extra field is 422 bad-bundle and never throws", () => {
+		const relay = makeRelay()
+		const body = { ...bundleOf("ana", 1), extra: 1.5 }
+		expect(() => relay.send(ana, "PUT", "/v1/me/keys", body)).not.toThrow()
+		expect(relay.send(ana, "PUT", "/v1/me/keys", body).status).toBe(422)
+	})
+
+	test("wraps holding a float or a lone surrogate is 422 bad-bundle, not a throw", () => {
+		const relay = makeRelay()
+		for (const wraps of [[1.5], ["\ud800"]]) {
+			const body = { ...bundleOf("ana", 1), wraps }
+			expect(() => relay.send(ana, "PUT", "/v1/me/keys", body)).not.toThrow()
+			expect(relay.send(ana, "PUT", "/v1/me/keys", body)).toMatchObject({
+				status: 422,
+				body: { problem: "bad-bundle" },
+			})
+		}
+	})
+
+	test("wraps nested 10,000 levels deep is refused with 422 or 413, not a throw", () => {
+		const relay = makeRelay()
+		let deep: unknown = []
+		for (let level = 0; level < 10_000; level += 1) deep = [deep]
+		const body = { ...bundleOf("ana", 1), wraps: deep }
+		let status = 0
+		expect(() => {
+			status = relay.send(ana, "PUT", "/v1/me/keys", body).status
+		}).not.toThrow()
+		expect([422, 413]).toContain(status)
+	})
+
+	test("the stored bundle has exactly its seven fields, and publicKeys exactly two", () => {
+		const relay = makeRelay()
+		relay.send(ana, "PUT", "/v1/me/keys", bundleOf("ana", 1))
+		const keys = (relay.send(ana, "GET", "/v1/me").body as { keys: Record<string, unknown> }).keys
+		expect(Object.keys(keys).sort()).toEqual(
+			[
+				"accountId",
+				"encryptedIdentity",
+				"publicKeys",
+				"signature",
+				"suite",
+				"version",
+				"wraps",
+			].sort(),
+		)
+		expect(Object.keys(keys["publicKeys"] as object).sort()).toEqual(["ed25519", "x25519"])
+	})
+
 	test("a bundle over 65,536 characters of JSON is 413 too-large", () => {
 		const relay = makeRelay()
 		const big = bundleOf("ana", 1, "aa".repeat(40_000))

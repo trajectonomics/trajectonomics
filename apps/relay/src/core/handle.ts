@@ -65,9 +65,11 @@ function spaceCall(spaceId: string, op: SpaceOp, request: CoreRequest, deps: Dep
 	return stamp(outcome, store)
 }
 
+/** A `404` is never stamped, so a stranger learns nothing from the header (relay ADR 0001, decision 5). */
 function stamp(outcome: Outcome, store: SpaceStore): Outcome {
 	const meta = store.meta()
 	if (meta === undefined || store.tombstone() !== undefined) return outcome
+	if (outcome.response.status === 404) return outcome
 	return {
 		...outcome,
 		response: {

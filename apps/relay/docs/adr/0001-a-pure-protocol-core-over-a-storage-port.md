@@ -73,7 +73,7 @@ Durable Objects, clocks or randomness.
    | `GET /v1/me`, `PUT /v1/me/keys` | Any authenticated caller, for their own account |
    | `POST /v1/spaces` | Any caller whose plan covers them, for a genesis they author |
    | `GET /v1/spaces/{id}/log?after=n` | A member at the head, or anyone who was ever a member (the author of an entry, or the `account_id` in one), so a removed device can learn it was removed **(reversible)** |
-   | `POST /v1/spaces/{id}/log` | A member at the head, for an entry they author; the log rules decide the rest |
+   | `POST /v1/spaces/{id}/log` | A member at the head. The entry's own signature and the log rules decide the rest, so a member may append an entry another member signed, as the re-append after a restore needs (root ADR 0002, decision 11) |
    | `POST /v1/spaces/{id}/pull`, `GET /v1/spaces/{id}/live` | `owner`, `admin`, `writer`, `reader`. Not `emergency` until ADR 0005's release flow exists (#1358) |
    | `POST /v1/spaces/{id}/push` | `owner`, `admin`, `writer` |
    | `POST /v1/spaces/{id}/history` | `owner`, `admin` |
@@ -97,12 +97,15 @@ Durable Objects, clocks or randomness.
    | 409 | `not-head`, with `n` and `head` | A log entry whose `n` or `prev_hash` isn't the next one |
    | 409 | `space-exists` | `POST /v1/spaces` with an id in use, or deleted |
    | 409 | `stale-version`, with `version` | A key bundle that isn't newer (root ADR 0002, decision 11) |
-   | 410 | — | A deleted space answers `{notice}`; once its log is dropped after a year, `{reason: "deleted"}`; a lapsed space `{reason: "lapsed"}` |
-   | 413 | `space-full` | A push that would take the space past its plan's size cap |
+   | 410 | `gone` | A deleted space adds `reason: "deleted"` and its `notice`, without the notice once its log is dropped after a year; a lapsed space adds `reason: "lapsed"` |
+   | 413 | `space-full` | A push that adds bytes past its plan's size cap |
+   | 413 | `too-large` | A key bundle whose canonical JSON is over 65,536 bytes |
    | 422 | `rejected`, with `problem` (and `index` for a push) | The relay's checks refuse it: a replay problem from sync-core, `bad-signature`, `wrong-epoch`, `unknown-head`, `cause-refused`, `bad-bundle`, or a `DeletionProblem` |
    | 429 | `rate-limited`, with `retry_after` in seconds | The author passed the hourly limit |
 
-   Every response about a space that exists and isn't deleted carries `Sync-Generation`.
+   Every response about a space that exists and isn't deleted carries `Sync-Generation`, once the
+   caller is a member or a former member. A `404` never carries it, so a stranger learns nothing.
+   `DELETE` answers `200 {deleted: true}`.
 
 6. **A push** is checked in this order, and the first failure refuses the whole batch with nothing
    written: the role; sync-core's `validatePush`; no `blind_id` twice; for each change, its
@@ -115,14 +118,15 @@ Durable Objects, clocks or randomness.
    replace moves to history with `replaced_at = now`.
 
    - **Exempt changes** are those whose `cause` passed. They skip the rate limit. Those with a log
-     entry number (re-signs) also skip the size cap, and are the only pushes a lapsed plan accepts.
+     entry number (re-signs) also skip the size cap, even in a space already over it, and are the
+     only pushes a lapsed plan accepts. `checkCause` replays the log, so a batch checks each
+     distinct claim once.
    - **The rate limit** counts each author's non-exempt changes in one-minute buckets and sums the
      last 60, so it is a sliding hour **(reversible)**. `retry_after` is the time until enough
      buckets fall out of the window.
    - **The size** of a space is the bytes of its current ciphertexts plus its history's.
 
-7. **A log append** checks the role, `validateLogAppend`, that the caller is the entry's author,
-   that its `n` and `prev_hash` are the next ones (`409 not-head` otherwise, so two admins acting at
+7. **A log append** checks that the caller is a member, `validateLogAppend`, that its `n` and `prev_hash` are the next ones (`409 not-head` otherwise, so two admins acting at
    once see a conflict rather than a rejection), the plan (decision 10's list of the entries a
    lapsed plan still takes, and a `transfer` only to an account a plan covers), and then
    `replayLog` over the stored entries plus the new one. It stores the entry, its envelopes and
@@ -133,6 +137,11 @@ Durable Objects, clocks or randomness.
    (all of them when `after` is absent), and the caller's own envelopes among those entries, each
    as `{n, recipient, epoch, sealed}` with `sealed` in base64url. A deleted space whose log is still
    kept adds its `notice`, with no envelopes.
+   - **An `emergency` member gets no envelopes**: the relay holds them until release (root ADR
+     0005, decision 1), which #1358 builds. A former member gets none either.
+   - **When an entry takes a member off the list** (`remove`, `leave`), the relay deletes every
+     envelope addressed to them, as ADR 0005 asks for a removed contact. Someone added again later
+     gets only the envelopes of their new `add` and of the entries after it.
 
 9. **History** takes `{since, cursor}` and returns `{changes, cursor, more}`: the replaced changes
    whose `replaced_at` is after `since`, in the order they were replaced, 1,000 at most, each with
@@ -140,6 +149,9 @@ Durable Objects, clocks or randomness.
    History is kept for `historyDays` (30 by default, set by the self-hoster). The core's
    `maintain(storage, now, config)` drops older history, rate buckets older than an hour, and the
    log and notice of a space deleted more than 365 days ago. The adapter calls it on a timer.
+   `maintain` knows nothing of plans. Root ADR 0002 decision 10 doesn't count a lapsed space's days
+   toward its history, so the hosted adapter (#956) must not prune a lapsed space's history by the
+   calendar alone.
 
 10. **Deletion** checks the owner and `checkDeletionNotice` (sync-core), then drops the space's
     changes, history, envelopes and rate buckets, keeps its log and the notice, and emits a
@@ -152,9 +164,12 @@ Durable Objects, clocks or randomness.
     the reconcile and the lapse emails belong to the hosted adapter (#956), which also writes the
     `lapsed` tombstone. The core only reads it.
 
-12. **The key bundle.** `PUT /v1/me/keys` takes a signed bundle of at most 64 KiB. The relay
-    checks that it is for the caller and that it verifies under its own Ed25519 key
-    (`verifyKeyBundle`), then applies root ADR 0002 decision 11's version rule. It can't check more:
+12. **The key bundle.** `PUT /v1/me/keys` takes a signed bundle with exactly its fields
+    (`version`, `suite`, `accountId`, `publicKeys` with exactly `x25519` and `ed25519`,
+    `encryptedIdentity`, `wraps`, `signature`), whose canonical JSON is at most 65,536 bytes;
+    anything else is `422 bad-bundle`. The relay checks that it is for the caller and that it
+    verifies under its own Ed25519 key (`verifyKeyBundle`), then applies root ADR 0002 decision
+    11's version rule. It stores only those fields. It can't check more:
     devices check a bundle under the key they already trust. The account and its generation are
     created on the first `PUT`; before that `GET /v1/me` answers `generation: null`.
 

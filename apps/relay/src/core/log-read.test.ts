@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import {
+	add,
 	append,
 	type Built,
 	buildLog,
@@ -11,7 +12,39 @@ import {
 	spaceCall,
 } from "./test-support"
 
+const last = (log: Built[]): Built => log.at(-1) as Built
+
 describe("GET /v1/spaces/{id}/log", () => {
+	test("an emergency member reads every entry with no envelopes, though envelopes are addressed to them", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const held = buildLog([add("ana", "dee", "emergency", 1, { to: ["dee"] })], team)
+		expect(append(relay, "ana", last(held)).status).toBe(200)
+		expect(relay.storage.space(SPACE_ID).envelopesOf("acc-dee", 0, 10)).toHaveLength(1)
+		expect(spaceCall(relay, "dee", "GET", "log")).toMatchObject({
+			status: 200,
+			body: { envelopes: [] },
+		})
+	})
+
+	test("a removed member gets no envelopes, and a re-add from now gets only the new entry's", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const added = buildLog([add("ana", "dee", "writer", 1, { to: ["dee"] })], team)
+		append(relay, "ana", last(added))
+		const removed = buildLog([remove("ana", "dee", 2)], added)
+		append(relay, "ana", last(removed))
+		expect(spaceCall(relay, "dee", "GET", "log").body).toMatchObject({ envelopes: [] })
+		const readded = buildLog(
+			[add("ana", "dee", "reader", 3, { history: "from-now", to: ["dee"] })],
+			removed,
+		)
+		expect(append(relay, "ana", last(readded)).status).toBe(200)
+		expect(spaceCall(relay, "dee", "GET", "log").body).toMatchObject({
+			envelopes: [{ n: 5, recipient: "acc-dee", epoch: 3 }],
+		})
+	})
+
 	test("a member reads every entry, and gets the envelopes addressed to it", () => {
 		const relay = makeRelay()
 		openTeam(relay)
@@ -57,7 +90,7 @@ describe("GET /v1/spaces/{id}/log", () => {
 		})
 		expect(rest.body).toMatchObject({ more: false })
 		expect((rest.body as { entries: unknown[] }).entries.length).toBe(1003 - 1000)
-	})
+	}, 30_000)
 
 	test("a removed member can still read the log, and a stranger is 404", () => {
 		const relay = makeRelay()

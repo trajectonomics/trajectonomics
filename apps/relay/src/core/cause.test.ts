@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { causeChecker } from "./cause"
 import {
 	add,
 	append,
@@ -31,6 +32,48 @@ function afterRemoval(relay: Relay): { log: Built[]; cause: number } {
 }
 
 describe("a cause: a re-sign after a removal, a key change, or a restore", () => {
+	test("a 500-change re-sign batch over a 20-entry log is accepted", () => {
+		const relay = makeRelay()
+		const team = openTeam(relay)
+		const grown = buildLog(
+			Array.from({ length: 16 }, (_, index) => add("ana", `p${index}`, "reader")),
+			team,
+		)
+		for (const built of grown.slice(team.length)) append(relay, "ana", built)
+		const pushed = Array.from({ length: 500 }, (_, index) =>
+			changeOf({ by: "ben", record: `r${index}`, baseSeq: 0, epoch: 1, logHead: headOf(grown) }),
+		)
+		expect(push(relay, "ben", pushed).status).toBe(200)
+		const removed = buildLog([remove("ana", "ben", 2)], grown)
+		append(relay, "ana", last(removed))
+		const cause = last(removed).entry.n
+		const resigns = Array.from({ length: 500 }, (_, index) =>
+			changeOf({
+				by: "ana",
+				record: `r${index}`,
+				baseSeq: index + 1,
+				epoch: 2,
+				logHead: headOf(removed),
+				cause,
+			}),
+		)
+		expect(push(relay, "ana", resigns)).toMatchObject({ status: 200 })
+	}, 30_000)
+
+	test("a batch replays the log once per distinct claim, not once per change", () => {
+		let replays = 0
+		const passes = causeChecker([], () => {
+			replays += 1
+			return true
+		})
+		const claim = { cause: 7, pusher: "ana", previousAuthor: "ben", previousHeadN: 3, newHeadN: 7 }
+		for (let index = 0; index < 500; index += 1) passes(claim)
+		expect(replays).toBe(1)
+		passes({ ...claim, previousHeadN: 4 })
+		passes({ ...claim, cause: "restore" })
+		expect(replays).toBe(3)
+	})
+
 	test("the owner's re-sign of a removed writer's record is accepted, under the removal's entry number", () => {
 		const relay = makeRelay()
 		const { log, cause } = afterRemoval(relay)
