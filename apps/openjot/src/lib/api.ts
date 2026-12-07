@@ -104,6 +104,13 @@ declare global {
       platformState?(): string;
       /** Opens `https://platform.trajectonomics.com{path}`; only a path from `/` is allowed. */
       platformOpen?(path: string): void;
+      // Google Play in-app update (flexible flow), see PlayUpdates.kt
+      /** `{ state, versionCode?, progress? }` as JSON; "none" outside Play. */
+      updateState?(): string;
+      /** Opens Play's consent dialog. Answers with the moojot:update-state event. */
+      startUpdate?(): void;
+      /** Installs a downloaded update. Only the Restart card calls this. */
+      completeUpdate?(): void;
     };
   }
 }

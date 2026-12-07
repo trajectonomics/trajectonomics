@@ -113,6 +113,16 @@
     writeAnnouncementStore,
     type AnnouncementId,
   } from "$lib/announcements";
+  import {
+    APP_UPDATE_EVENT,
+    completeAppUpdate,
+    readAppUpdateState,
+    readDismissedVersion,
+    showUpdateCard,
+    startAppUpdate,
+    writeDismissedVersion,
+    type AppUpdateState,
+  } from "$lib/appUpdate";
   import { loadOpenStreak, recordOpen, saveOpenStreak, type OpenStreak } from "$lib/openStreak";
   import {
     chooseGreeting,
@@ -1651,6 +1661,29 @@
   );
 
   let announcementStore = $state(readAnnouncementStore(guideStorage()));
+
+  // Google Play's update is native state. "Not now", or declining Play's dialog, hides the card
+  // for that version; a download or a finished one dismissed here stays hidden for this launch.
+  let appUpdate = $state<AppUpdateState>({ state: "none" });
+  let appUpdateDismissed = $state(readDismissedVersion(guideStorage()));
+  let appUpdateHiddenState = $state<"downloading" | "downloaded" | null>(null);
+  const updateCardShown = $derived(
+    showUpdateCard(appUpdate, appUpdateDismissed) && appUpdateHiddenState !== appUpdate.state,
+  );
+  $effect(() => {
+    const onChange = (event: Event) => {
+      const declined = (event as CustomEvent<{ declined?: boolean } | null>).detail?.declined === true;
+      appUpdate = readAppUpdateState();
+      if (declined && appUpdate.state === "available") {
+        writeDismissedVersion(guideStorage(), appUpdate.versionCode);
+        appUpdateDismissed = appUpdate.versionCode;
+      }
+    };
+    appUpdate = readAppUpdateState();
+    window.addEventListener(APP_UPDATE_EVENT, onChange);
+    return () => window.removeEventListener(APP_UPDATE_EVENT, onChange);
+  });
+
   // Nothing until Home and the settings have loaded: a debt or a reminder that is already on
   // would otherwise show its invitation for a moment and make the row jump.
   const announcements = $derived(
@@ -1658,6 +1691,7 @@
       ? []
       : homeAnnouncements({
           onboarding: showOnboarding,
+          update: updateCardShown,
           whatsNew: whatsNewBanner.length > 0,
           feedback: showFeedbackCard,
           store: announcementStore,
@@ -1750,6 +1784,11 @@
   }
 
   function openAnnouncement(id: AnnouncementId) {
+    if (id === "update") {
+      if (appUpdate.state === "downloaded") completeAppUpdate();
+      else startAppUpdate();
+      return;
+    }
     if (id === "whats-new") {
       const version = whatsNewBanner[0]?.version;
       openWhatsNewPage();
@@ -1776,6 +1815,15 @@
   }
 
   function dismissAnnouncement(id: AnnouncementId) {
+    if (id === "update") {
+      if (appUpdate.state === "available") {
+        writeDismissedVersion(guideStorage(), appUpdate.versionCode);
+        appUpdateDismissed = appUpdate.versionCode;
+      } else if (appUpdate.state === "downloading" || appUpdate.state === "downloaded") {
+        appUpdateHiddenState = appUpdate.state;
+      }
+      return;
+    }
     if (id === "whats-new") {
       const version = whatsNewBanner[0]?.version;
       if (version) hideWhatsNewBanner(version);
@@ -3603,6 +3651,7 @@
         {lang}
         lead={announcementLead}
         leadCount={announcementLeadCount}
+        {appUpdate}
         whatsNewTitle={whatsNewBanner[0]
           ? t(lang, "whatsNewTitle").replace("{version}", whatsNewBanner[0].version)
           : ""}

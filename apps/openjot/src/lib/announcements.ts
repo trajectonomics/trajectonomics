@@ -4,7 +4,7 @@
 export const ANNOUNCEMENT_STORAGE_KEY = "openjot_announcements";
 
 export type InviteId = "wallet" | "debts" | "widget" | "reminder";
-export type AnnouncementId = "whats-new" | InviteId | "feedback";
+export type AnnouncementId = "update" | "whats-new" | InviteId | "feedback";
 
 export const INVITE_ORDER: readonly InviteId[] = ["wallet", "debts", "widget", "reminder"];
 
@@ -61,12 +61,13 @@ export function markInviteDone(store: AnnouncementStore, id: InviteId): Announce
 
 /**
  * The cards Home shows, in order, at most `MAX_ANNOUNCEMENTS`.
- * What's new, then the invitations that still apply, then feedback.
- * What's new and feedback are never dropped to make room; invitations are trimmed from the end.
+ * A Play update first, then what's new, then the invitations that still apply, then feedback.
+ * The update, what's new and feedback are never dropped to make room; invitations are trimmed from the end.
  * Nothing shows while the welcome tour is open.
  */
 export function homeAnnouncements(input: {
   onboarding: boolean;
+  update: boolean;
   whatsNew: boolean;
   feedback: boolean;
   store: AnnouncementStore;
@@ -86,11 +87,12 @@ export function homeAnnouncements(input: {
     invites.push(id);
   }
 
-  const reserved = (input.whatsNew ? 1 : 0) + (input.feedback ? 1 : 0);
+  const reserved = (input.update ? 1 : 0) + (input.whatsNew ? 1 : 0) + (input.feedback ? 1 : 0);
   const room = Math.max(0, MAX_ANNOUNCEMENTS - reserved);
   const shown = invites.slice(0, room);
 
   const ids: AnnouncementId[] = [];
+  if (input.update) ids.push("update");
   if (input.whatsNew) ids.push("whats-new");
   ids.push(...shown);
   if (input.feedback) ids.push("feedback");

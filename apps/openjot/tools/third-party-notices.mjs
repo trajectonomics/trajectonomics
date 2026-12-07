@@ -485,7 +485,7 @@ export function apkArtifacts(zip) {
 
 // Google publishes ML Kit, Play services, Firebase and the data transport under several groups;
 // the APK's properties files only carry the artifact name.
-const CLIENT_GROUPS = ["com.google.mlkit", "com.google.android.gms", "com.google.firebase", "com.google.android.datatransport", "com.google.android.odml"];
+const CLIENT_GROUPS = ["com.google.mlkit", "com.google.android.gms", "com.google.firebase", "com.google.android.datatransport", "com.google.android.odml", "com.google.android.play"];
 
 function directGradleDeps(text) {
   return [...text.matchAll(/^\s*implementation\("([^":]+):([^":]+):([^"]+)"\)/gm)].map((m) => ({ group: m[1], artifact: m[2], version: m[3] }));
@@ -507,7 +507,7 @@ async function tauriAndroidDeps(cacheDir) {
 // Tauri's Android library excludes org.json:json (the platform provides org.json), so it is not bundled.
 const EXCLUDED_ANDROID = new Set(["org.json:json"]);
 
-const GOOGLE_PROPRIETARY = /^(com\.google\.mlkit|com\.google\.android\.gms|com\.google\.firebase|com\.google\.android\.datatransport|com\.google\.android\.odml)$/;
+const GOOGLE_PROPRIETARY = /^(com\.google\.mlkit|com\.google\.android\.gms|com\.google\.firebase|com\.google\.android\.datatransport|com\.google\.android\.odml|com\.google\.android\.play)$/;
 
 function classifyLicense(pomLicenses, group) {
   const names = pomLicenses.map((l) => l.name ?? l.url ?? "").filter(Boolean);
@@ -526,6 +526,9 @@ function classifyLicense(pomLicenses, group) {
 }
 
 const GOOGLE_TERMS = "Proprietary - Google ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) / Android SDK License (https://developer.android.com/studio/terms)";
+// Play Core (in-app updates) has its own terms, which its POM names.
+const PLAY_CORE_TERMS = "Proprietary - Play Core Software Development Kit Terms of Service (https://developer.android.com/guide/playcore/license)";
+const googleTerms = (group) => (group === "com.google.android.play" ? PLAY_CORE_TERMS : GOOGLE_TERMS);
 
 async function androidComponents(cacheDir, apkZip, warnings) {
   const { versioned, clients } = apkArtifacts(apkZip);
@@ -602,7 +605,7 @@ async function androidComponents(cacheDir, apkZip, warnings) {
       version,
       license: proprietary
         ? GOOGLE_PROPRIETARY.test(g)
-          ? GOOGLE_TERMS
+          ? googleTerms(g)
           : `${names.join("; ") || "UNKNOWN"} (not recognised as open source; review)`
         : spdx.join(" AND ") || "UNKNOWN",
       url: info.url ?? info.scm,
@@ -798,7 +801,7 @@ export function render(components, warnings = []) {
     "",
     wrap("OpenJot is free software under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), and it is the first entry below. It also contains software from other projects. This file lists each component with its version and license, and reproduces the copyright notices and license texts that those licenses ask us to pass on."),
     "",
-    wrap("Google ML Kit (on-device text recognition) and the Google Play services libraries it uses are NOT open source. Google provides them under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) and the Android Software Development Kit License (https://developer.android.com/studio/terms). OpenJot's AGPL-3.0-only license covers OpenJot's own source code, not those libraries."),
+    wrap("Google ML Kit (on-device text recognition) and the Google Play services libraries it uses are NOT open source. Google provides them under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) and the Android Software Development Kit License (https://developer.android.com/studio/terms). Google Play's in-app update library (Play Core) is not open source either: Google provides it under the Play Core Software Development Kit Terms of Service (https://developer.android.com/guide/playcore/license). OpenJot's AGPL-3.0-only license covers OpenJot's own source code, not those libraries."),
     "",
     wrap(bankIconNotice()),
     "",
