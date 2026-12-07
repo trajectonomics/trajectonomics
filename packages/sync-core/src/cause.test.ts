@@ -125,4 +125,18 @@ describe("a rotate's cause", () => {
 		const claim = { cause: 5, pusher: "acc-ana", previousAuthor: "acc-dee", previousHeadN: 4 }
 		expect(checkCause(claim, leaves)).toBe(false)
 	})
+
+	test("a leaver stays a concern when a remove of someone else starts the epoch first", () => {
+		const removeFirst = buildLog([
+			genesis("ana"),
+			add("ana", "bo", "writer", "all", 1),
+			add("ana", "cam", "writer", "all", 1),
+			leave("bo", 1),
+			remove("ana", "cam", 2),
+		])
+		const forBo = { cause: 4, pusher: "acc-ana", previousAuthor: "acc-bo", previousHeadN: 2 }
+		expect(checkCause(forBo, removeFirst)).toBe(true)
+		const forCam = { ...forBo, previousAuthor: "acc-cam" }
+		expect(checkCause(forCam, removeFirst)).toBe(true)
+	})
 })

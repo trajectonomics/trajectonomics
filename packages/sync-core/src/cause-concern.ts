@@ -6,7 +6,8 @@ import { memberOf } from "./log-state"
 
 /**
  * Whether the entry at `index` is a re-sign's cause for `previous`: a `remove` of them, a `set-role`
- * that takes their writing away, or a `rotate` after their `leave` (ADR 0002, decision 4).
+ * that takes their writing away, or any entry that starts an epoch after they left, whether it is
+ * the `rotate` or a `remove` of someone else that came first (ADR 0002, decision 4).
  */
 export function concernedBy(
 	entries: readonly LogEntry[],
@@ -15,14 +16,19 @@ export function concernedBy(
 ): boolean {
 	const entry = entries[index]
 	if (entry === undefined) return false
+	const startsEpoch = entry.key_commit !== undefined
+	if (
+		startsEpoch &&
+		stateOf(entries.slice(0, index))?.rotationPending.includes(previous) === true
+	) {
+		return true
+	}
 	const member = bodyText(entry.body, "account_id")
 	switch (entry.kind) {
 		case "remove":
 			return member === previous
 		case "set-role":
 			return member === previous && takesWritingAway(entries, index, entry.body)
-		case "rotate":
-			return stateOf(entries.slice(0, index))?.rotationPending.includes(previous) === true
 		default:
 			return false
 	}
