@@ -62,15 +62,15 @@ Or tap the widget's Scan button (1): the app opens and scans, with the Scan from
 ### Type it
 
 1. ⇄ Open OpenJot (1).
-2. Add record (1). The spending tab is already selected and the numpad is already open (`RecordSheet.svelte:101-104`, `159`).
+2. Add record (1). The spending tab is already selected and the numpad is already open (`RecordSheet.svelte:101-104`, `166`).
 3. Two amount keys.
-4. Category row (1) and Food (1) (`RecordSheet.svelte:973-1010`).
+4. Category row (1) and Food (1) (`RecordSheet.svelte:985-1022`).
 5. Wallet row (1) and the bank (1), unless the bank was the last wallet saved on a record: the sheet then starts on it (`+page.svelte:675-680`, `defaultWallet.ts:17-25`). Without that, the sheet files the lunch under Cash.
-6. Save (1). Save stays on screen while the pad is open (`RecordSheet.svelte:1625-1671`).
+6. Save (1). Save stays on screen while the pad is open (`RecordSheet.svelte:1637-1683`).
 
 `Taps: 7 · Fields: 0 · Gestures: 0 · App switches: 1` when the bank was the last wallet saved; `Taps: 9` when it was not.
 
-A payee is one more focus tap and one field (`RecordSheet.svelte:1542`).
+A payee is one more focus tap and one field (`RecordSheet.svelte:1554`).
 
 The widget's Add button, or the launcher's Add shortcut (long-press the icon, #1339), opens the record sheet with the pad already open, so the open tap and the Add record tap become one. With the bank as the last wallet saved, the widget costs `Taps: 6 · Fields: 0 · Gestures: 0 · App switches: 1`, and `Taps: 8` when it was not; the shortcut is the same plus one long-press (`Gestures: 1`). The table above keeps the icon route at 7 (9 when the bank was not the last wallet saved).
 
@@ -81,7 +81,7 @@ The widget's Add button, or the launcher's Add shortcut (long-press the icon, #1
 Already set up. Three cash, two from a bank wallet (a debit card has no card account; see J3). No other app.
 
 1. Open OpenJot (1).
-2. Cash item one: Add record (1), two amount keys, category (2), Save and add another (1, `RecordSheet.svelte:1868-1873`). Six taps. Cash items two and three: the same without Add record, so five taps each. The sheet keeps the date and the wallet (`RecordSheet.svelte:891-916`).
+2. Cash item one: Add record (1), two amount keys, category (2), Save and add another (1, `RecordSheet.svelte:1880-1885`). Six taps. Cash items two and three: the same without Add record, so five taps each. The sheet keeps the date and the wallet (`RecordSheet.svelte:903-928`).
 3. Bank item one: the wallet row and the bank (2, since the last wallet saved was Cash), two keys, category (2), Save and add another (1). Seven taps. Bank item two starts on the bank (`+page.svelte:675-680`): two keys, category (2), Save (1). Five taps.
 
 `Taps: 29 · Fields: 0 · Gestures: 0 · App switches: 0`
@@ -129,22 +129,22 @@ The 46 is open (1) + tour including the system Allow (10) + Wallet tab (1) + gui
 
 ## J5. Dinner with three friends, then two paybacks
 
-The dinner was paid from a bank wallet. Friends are new. Each owes ฿300 of ฿1,200. The owed-back editor has All, Half and Split equally on each row (`RecordSheet.svelte:1474-1491`, `src/lib/debtSplit.ts:6-9`). Split equally gives every row the same share, so no amount is typed row by row.
+The dinner was paid from a bank wallet. Friends are new. Each owes ฿300 of ฿1,200. The owed-back editor has All, Half and Split equally on each row (`RecordSheet.svelte:1486-1503`, `src/lib/debtSplit.ts:6-9`). Split equally gives every row the same share, so no amount is typed row by row.
 
 1. ⇄ Open OpenJot after paying (1).
 2. Add record (1), four amount keys, category (2), wallet row and bank (2; 0 when the bank was the last wallet saved, `+page.svelte:675-680`).
-3. Someone pays this back (1) (`RecordSheet.svelte:1354-1363`). That adds one row whose amount is the whole bill (`RecordSheet.svelte:490-494`, `491-508`).
-4. For each friend: the add-person button (1) and type the name (1 field; blur saves it, `RecordSheet.svelte:1377`). Friends 2 and 3 also need Add another person (1 each) (`RecordSheet.svelte:1571-1578`). Then Split equally (1) on any row: each row takes ฿1,200 ÷ 4 = ฿300, and the payer keeps the rest (`RecordSheet.svelte:654-661`, `debtSplit.ts:6-9`).
+3. Someone pays this back (1) (`RecordSheet.svelte:1567`). That adds one row whose amount is the whole bill (`RecordSheet.svelte:586`, `603`).
+4. For each friend: the add-person button (1) and type the name (1 field; blur saves it, `RecordSheet.svelte:1389`). Friends 2 and 3 also need Add another person (1 each) (`RecordSheet.svelte:1583-1590`). Then Split equally (1) on any row: each row takes ฿1,200 ÷ 4 = ฿300, and the payer keeps the rest (`RecordSheet.svelte:666-673`, `debtSplit.ts:6-9`).
 5. Save (1).
 
-Two later days, one friend each. An incoming PromptPay slip imports as ordinary income. Nothing in the slip path settles a debt (no debt handling under `src-tauri/src` slip import). The income sheet shows Paid back by once that friend has an open debt (`RecordSheet.svelte:1677-1699`).
+Two later days, one friend each. An incoming PromptPay slip imports as ordinary income. Nothing in the slip path settles a debt (no debt handling under `src-tauri/src` slip import). The income sheet shows Paid back by once that friend has an open debt (`RecordSheet.svelte:1689-1711`).
 
 6. Day two: ⇄ OpenJot (1). Tap the imported row (1), the friend's chip (1), Save (1).
 7. Day three: the same (1 switch, 3 taps).
 
 `Taps: 24 · Fields: 3 · Gestures: 0 · App switches: 3` (26 when the bank was not the last wallet saved; 28 before Split equally).
 
-The 24 is the dinner (16, including the open, with the bank remembered) plus two payback days (4 each, including each open). The three fields are the names; the shares come from Split equally. Contacts can fill a name (`RecordSheet.svelte:1393-1403`); the contact picker's taps are **unverified**.
+The 24 is the dinner (16, including the open, with the bank remembered) plus two payback days (4 each, including each open). The three fields are the names; the shares come from Split equally. Contacts can fill a name (`RecordSheet.svelte:1405-1415`); the contact picker's taps are **unverified**.
 
 Mark all paid on Debts (`DebtsView.svelte:721-728`) writes a second money-in on top of a slip that already imported. The chip on the imported row is the path that keeps one record.
 
@@ -180,10 +180,10 @@ An unlocked PDF drops the focus tap, the field and Confirm: `Taps: 2 · Fields: 
 Wallets and one holding already exist. The real transfer in the bank app and the real buy in the broker are **unverified** taps. A salary credit or a self-transfer can arrive as an e-slip. Self-transfer detection exists (`src-tauri/src/slip_parser.rs:1520`, `1830`). Whether this salary and this savings move produce album images is **unverified**, so the count is the hand path, which always works.
 
 1. ⇄ Bank app, see the salary and send part to savings, ⇄ back.
-2. Income: Add record (1), Income tab (1) (`RecordSheet.svelte:1009-1019`), five amount keys, category (2), wallet row and the salary bank (2), Save (1).
-3. Transfer: Add record (1), Transfer tab (1), five amount keys, From (2), To (2), Save (1) (`RecordSheet.svelte:1231-1266`). From and To are skipped when the last transfer's pair still exists: the sheet starts on it (`src/lib/rememberedSlots.ts` `usableTransfer`, `RecordSheet.svelte:136-148`). That leaves 8 taps.
+2. Income: Add record (1), Income tab (1) (`RecordSheet.svelte:1021-1031`), five amount keys, category (2), wallet row and the salary bank (2), Save (1).
+3. Transfer: Add record (1), Transfer tab (1), five amount keys, From (2), To (2), Save (1) (`RecordSheet.svelte:1243-1278`). From and To are skipped when the last transfer's pair still exists: the sheet starts on it (`src/lib/rememberedSlots.ts` `usableTransfer`, `RecordSheet.svelte:138-150`). That leaves 8 taps.
 4. ⇄ Broker, buy, ⇄ back.
-5. Invest: Add record (1), Invest tab (1), four amount keys, Pay from (2), open the holding picker and tap the holding (2), focus units (1) and type them (1 field), Save (1). Save stays disabled until the holding and the units are set (`RecordSheet.svelte:477-494`, `1882`). When the holding's last buy was paid from a wallet that still exists, tapping the holding sets Pay from, so its two taps go: 10 taps (`RecordSheet.svelte:142-147`, `1293`).
+5. Invest: Add record (1), Invest tab (1), four amount keys, Pay from (2), open the holding picker and tap the holding (2), focus units (1) and type them (1 field), Save (1). Save stays disabled until the holding and the units are set (`RecordSheet.svelte:489-506`, `1894`). When the holding's last buy was paid from a wallet that still exists, tapping the holding sets Pay from, so its two taps go: 10 taps (`RecordSheet.svelte:144-149`, `1305`).
 
 `Taps: 30 · Fields: 1 · Gestures: 0 · App switches: 4` (36 in the first month, before the transfer pair and the holding's pay-from are remembered)
 

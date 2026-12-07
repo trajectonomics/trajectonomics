@@ -132,6 +132,8 @@
   let spendingSlot: WalletSlot | null = null;
   /** The Transfers or Invest wallets (From or Pay from, and the transfer To), kept while the sheet is on Spending or Income. */
   let transferSlot: { from: WalletSlot; to: WalletSlot } | null = null;
+  /** The buy's Pay from, kept while the sheet is on another tab, so a trip to Transfers never swaps it for the transfer's From. */
+  let buySlot: WalletSlot | null = null;
   const startPair = untrack(() => (initial === null ? initialTransfer : null));
   function applyStartPair(pair: TransferPair) {
     accountId = pair.from.accountId;
@@ -145,8 +147,13 @@
     accountId = slot.accountId;
     pocketId = slot.pocketId;
   }
-  if (startPair !== null && untrack(() => initialKind) === "transfer") applyStartPair(startPair);
+  if (startPair !== null && untrack(() => initialKind) === "transfer") {
+    // The slot the sheet was opened with stays the Spending wallet for a switch to Spending.
+    spendingSlot = { accountId, pocketId };
+    applyStartPair(startPair);
+  }
   if (initialHolding !== null && initial === null && untrack(() => copyOf) === null) {
+    spendingSlot = { accountId, pocketId };
     applyPayFrom(initialHolding);
   }
   let unitsText = $state<string>(seed?.units ?? "");
@@ -349,6 +356,7 @@
     const spendingTab = (value: RecordSheetKind) => value === "spending" || value === "income";
     const spendingNow = spendingTab(tab);
     const spendingNext = spendingTab(next);
+    if (tab === "invest") buySlot = { accountId, pocketId };
     if (spendingNow && !spendingNext) {
       spendingSlot = { accountId, pocketId };
       if (transferSlot !== null) {
@@ -369,6 +377,10 @@
     }
     tab = next;
     if (next === "transfer" && startPair !== null && !walletPicked) applyStartPair(startPair);
+    if (next === "invest" && buySlot !== null && !walletPicked) {
+      accountId = buySlot.accountId;
+      pocketId = buySlot.pocketId;
+    }
     if (next === "transfer" || next === "invest") categoryId = null;
     if (next === "spending" || next === "income") {
       // A payback link points the other way once the kind flips: clear it so the engine
