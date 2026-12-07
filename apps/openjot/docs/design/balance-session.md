@@ -519,7 +519,9 @@ export function saveSession(session: BalanceSession, storage?: Storage | null): 
 export function clearSession(storage?: Storage | null): void;
 ```
 
-`reduceSession` rules: `saved` sets the current key's outcome, appends a non-null `adjustmentId`
+`reduceSession` rules: `saved` sets the current key's outcome, except that a `checked` save never
+turns an `updated` key back to `checked` (after Back, an unchanged check keeps the key `updated`, so
+its stored ids are still sent and its earlier difference can still shrink). It appends a non-null `adjustmentId`
 to that key's `adjustmentIds`, and moves to the next key that is not `gone`. `skip` does the same with `skipped`, unless the key is already `updated` or
 `checked`. `back` moves to the previous key that is not `gone`, and does nothing on the first
 key. `goto` moves to that key and sets `returnToSummary`. While `returnToSummary` is set,
@@ -549,6 +551,7 @@ mutates its input.
 - `counterpartChecked is true only for an updated or checked slot`
 - `saved stores the step's adjustment id; counterpartAdjustments returns a slot's ids only while it is updated`
 - `saved and skip move to the next key; skip keeps an earlier saved outcome`
+- `a checked save after Back keeps an updated key updated, so its adjustment ids are still returned`
 - `back passes over gone keys and stops at the first`
 - `goto from the end reopens a skipped key`
 - `saving, skipping or going back on a step opened from the summary returns to the summary`
