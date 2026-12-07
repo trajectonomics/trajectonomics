@@ -27,6 +27,7 @@ export function planGenesis(entry: LogEntry): Outcome {
 		head: "",
 		members: [owner],
 		commitments: [],
+		rotationPending: [],
 	}
 	return { state, startsEpoch: true, envelopes: true }
 }

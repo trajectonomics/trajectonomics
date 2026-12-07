@@ -1,64 +1,53 @@
 import { entryHash, toHex } from "../../src/index"
 import type { VectorFile } from "./helpers"
-import { add, buildLog, genesis, remove } from "./log-builder"
+import { CAUSE } from "./log-defs-chains"
 import { casesOf } from "./ops"
 
-const STEPS = [
-	genesis("ana"),
-	add("ana", "bo", "writer", "all", 1),
-	add("ana", "cam", "writer", "all", 1),
-	add("ana", "dee", "reader", "all", 1),
-	add("ana", "eve", "reader", "all", 1),
-	add("ana", "fay", "writer", "all", 1),
-	add("ana", "gil", "writer", "all", 1),
-	remove("ana", "cam", 2),
-]
-
 const UNSEEN_HEAD = "ab".repeat(32)
+const headAt = (n: number): string =>
+	toHex(entryHash(CAUSE[n] as NonNullable<(typeof CAUSE)[number]>))
 
-/** The change validity file: the removed-member attack, the unknown-head warning and the role checks. */
+/** The change validity file: the removed-member attack, the unknown-head warning and the role checks, on the cause log. */
 export async function validityFile(): Promise<VectorFile> {
-	const entries = buildLog(STEPS)
-	const heads = entries.map((entry) => toHex(entryHash(entry)))
-	const base = { entries, knownHeads: heads }
+	const base = { entries: { log: "cause-14" } }
 	return {
-		note: "checkChange (ADR 0004, decision 3): a change is valid only when its author holds owner, admin or writer at the device's current head and the signature verified under the author's current key, and a head the device has never seen is a warning. The heads are the entries' hashes, in order.",
+		note: "checkChange (ADR 0004, decision 3): a change is valid only when its author holds owner, admin or writer at the device's current head and the signature verified under the author's current key, and a head the device has never seen is a warning. The device has seen every head of the log: the entries' hashes.",
 		cases: await casesOf([
 			[
 				"removed member's change naming an older head",
 				"validity-check",
-				{ ...base, author: "acc-cam", logHead: heads[6], verified: true },
-				"cam was removed by entry 7 (the last entry). cam's change names the head at entry 6, which the device has seen, so there is no warning. verified is true: cam's old signature does verify under the key it held before the removal, so the only thing that refuses the change is the role test at the current head. The result is valid false with no warnings.",
+				{ ...base, author: "acc-cam", logHead: headAt(6), verified: true },
+				"cam's signature verifies under its old key, and the head is known, so only the role test at the current head refuses it. valid false, no warnings.",
 			],
 			[
 				"removed member's change at the current head",
 				"validity-check",
-				{ ...base, author: "acc-cam", logHead: heads[7], verified: true },
-				"The same removed member, naming the current head. Naming the newest head does not help a removed member either: valid false, no warnings.",
+				{ ...base, author: "acc-cam", logHead: headAt(13), verified: true },
+				"Naming the newest head does not help. valid false, no warnings.",
 			],
 			[
 				"writer's change at the current head",
 				"validity-check",
-				{ ...base, author: "acc-bo", logHead: heads[7], verified: true },
-				"bo is a writer at the current head, its signature verifies, and the head is known. valid true with no warnings.",
+				{ ...base, author: "acc-dee", logHead: headAt(13), verified: true },
+				"dee writes at the head and verifies. valid true, no warnings.",
 			],
 			[
 				"writer's change under an unseen head",
 				"validity-check",
-				{ ...base, author: "acc-bo", logHead: UNSEEN_HEAD, verified: true },
-				"bo is a writer and verifies, so the change is valid. The head it names was never seen by this device, which is a warning, not a refusal: valid true with warning unknown-head.",
+				{ ...base, author: "acc-dee", logHead: UNSEEN_HEAD, verified: true },
+				"dee writes and verifies, and the unseen head is a warning, not a refusal. valid true, warning unknown-head.",
 			],
 			[
 				"reader's change",
 				"validity-check",
-				{ ...base, author: "acc-dee", logHead: heads[7], verified: true },
-				"dee was added as a reader and holds no writing role, so the change is not valid even though it verifies. valid false.",
+				{ ...base, author: "acc-bo", logHead: headAt(13), verified: true },
+				"bo is a reader at the head, so a verified change is still refused. valid false.",
 			],
 			[
 				"change that does not verify",
 				"validity-check",
-				{ ...base, author: "acc-bo", logHead: heads[7], verified: false },
-				"bo holds a writing role, but the signature did not verify under bo's current key, so valid false with no warnings.",
+				{ ...base, author: "acc-dee", logHead: headAt(13), verified: false },
+				"dee writes, but the signature does not verify. valid false, no warnings.",
 			],
 		]),
 	}

@@ -4,7 +4,8 @@ import { toBase64url, validateLogAppend, validatePull, validatePush, WIRE_LIMITS
 
 const blind = toBase64url(Uint8Array.from({ length: 16 }, (_, i) => i))
 const signature = toBase64url(Uint8Array.from({ length: 64 }, (_, i) => i))
-const change = { blind_id: blind, base_seq: 0, epoch: 1, ciphertext: "AQ", signature }
+const ciphertext = toBase64url(Uint8Array.from({ length: 41 }, (_, i) => i))
+const change = { blind_id: blind, base_seq: 0, epoch: 1, ciphertext, signature }
 
 describe("wire validators refuse what is not a message, and never throw", () => {
 	test("a push, a pull and a log append must each be a JSON object", () => {
@@ -40,10 +41,12 @@ describe("wire validators refuse what is not a message, and never throw", () => 
 
 	test("the limits are the ones ADR 0002 decision 5 sets", () => {
 		expect(WIRE_LIMITS).toEqual({
+			ciphertextMinBytes: 41,
 			ciphertextBytes: 65536,
 			pushChanges: 500,
 			pushBytes: 4194304,
 			pullPage: 1000,
+			envelopesPerAppend: 2048,
 		})
 	})
 

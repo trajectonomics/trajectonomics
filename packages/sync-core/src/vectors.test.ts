@@ -2,9 +2,13 @@ import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { buildVectorFiles, runCase, type VectorFile } from "../scripts/vectors/build"
+import { expandInputs, type LogDefs } from "../scripts/vectors/expand"
 
 const directory = fileURLToPath(new URL("../vectors/", import.meta.url))
 const TIMEOUT_MS = 120_000
+const logs = (
+	JSON.parse(readFileSync(`${directory}log-fixtures.json`, "utf8")) as { logs: LogDefs }
+).logs
 
 describe("test vectors", () => {
 	test(
@@ -25,7 +29,10 @@ describe("test vectors", () => {
 			for (const name of readdirSync(directory).sort()) {
 				const file = JSON.parse(readFileSync(`${directory}${name}`, "utf8")) as Partial<VectorFile>
 				for (const vector of file.cases ?? []) {
-					const derived = await runCase(vector.op, vector.inputs)
+					const derived = await runCase(
+						vector.op,
+						expandInputs(vector.inputs, logs) as Record<string, unknown>,
+					)
 					expect({ file: name, case: vector.name, outputs: derived }).toEqual({
 						file: name,
 						case: vector.name,

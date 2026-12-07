@@ -10,8 +10,8 @@ export {
 	unsignedOf,
 	verifyEntry,
 } from "./log-entry"
-export { type Envelope, envelopesHash } from "./log-envelopes"
-export { type ReplayResult, replayLog } from "./log-replay"
+export { type Envelope, envelopesHash, envelopesValid, SEALED_BYTES } from "./log-envelopes"
+export { type Remembered, type ReplayOptions, type ReplayResult, replayLog } from "./log-replay"
 export { KINDS, type Kind, ROLES, type Role } from "./log-rules"
 export type {
 	Commitment,
@@ -25,6 +25,7 @@ export type { WireCode, WireFailure, WireResult } from "./wire-fields"
 export { WIRE_LIMITS } from "./wire-limits"
 export { type LogAppendRequest, validateLogAppend } from "./wire-log"
 export { type PullRequest, validatePull } from "./wire-pull"
+export { type PulledChange, type PullResponse, validatePullResponse } from "./wire-pull-response"
 export {
 	type PushAccepted,
 	type PushChange,

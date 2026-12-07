@@ -28,6 +28,11 @@ export function canWrite(role: Role): boolean {
 	return role === "owner" || role === "admin" || role === "writer"
 }
 
+/** Ownership passes only to a current admin, writer or reader (ADR 0004, decision 2). */
+export function canReceiveOwnership(role: Role): boolean {
+	return role === "admin" || role === "writer" || role === "reader"
+}
+
 /** Only the owner grants or takes away an admin or emergency role (ADR 0004, decision 2). */
 export function ownerOnly(role: Role): boolean {
 	return role === "admin" || role === "emergency"

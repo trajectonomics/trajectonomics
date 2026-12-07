@@ -1,15 +1,18 @@
 import { toBase64url } from "../../src/index"
-import { fixed, type Inputs, type VectorCase } from "./helpers"
-import { add, buildLog, envelopesFor, genesis, leave } from "./log-builder"
+import type { Inputs, VectorCase } from "./helpers"
+import { fixed } from "./helpers"
 import { casesOf } from "./ops"
+import { BLIND, CIPHERTEXT_41, SIGNATURE } from "./wire-push-helpers"
 
-/** The envelopes of an entry in their wire form: base64url for the sealed bytes. */
-const wireEnvelopes = (epoch: number, sealed?: Uint8Array): Record<string, unknown>[] =>
-	envelopesFor(epoch).map((envelope) => ({
-		recipient: envelope.recipient,
-		epoch: envelope.epoch,
-		sealed: toBase64url(sealed ?? envelope.sealed),
-	}))
+const pulled = (seq: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+	seq,
+	blind_id: BLIND,
+	epoch: 1,
+	author: "acc-ana",
+	ciphertext: CIPHERTEXT_41,
+	signature: SIGNATURE,
+	...over,
+})
 
 const pullCases: Array<[string, Inputs, string]> = [
 	[
@@ -35,51 +38,40 @@ const pullCases: Array<[string, Inputs, string]> = [
 	],
 ]
 
-/** Pull request and log append cases: the page limit at its edges and the entry's envelope checks. */
+const responseCases: Array<[string, Inputs, string]> = [
+	[
+		"pull response: one change at seq 1",
+		{ changes: [pulled(1)], cursor: 1, more: false },
+		"One change, cursor at its seq. Valid.",
+	],
+	[
+		"pull response: a page of 1001 changes",
+		{ changes: { repeat: pulled(1), count: 1001 }, cursor: 1, more: true },
+		"Over 1000 changes: too-many-changes at changes.",
+	],
+	[
+		"pull response: seq out of order",
+		{ changes: [pulled(2), pulled(1)], cursor: 2, more: false },
+		"Seq 1 after seq 2: out-of-order at changes.",
+	],
+	[
+		"pull response: cursor before the last seq",
+		{ changes: [pulled(3)], cursor: 2, more: false },
+		"Cursor 2 under seq 3: bad-integer at cursor.",
+	],
+	[
+		"pull response: a ciphertext of 40 bytes",
+		{
+			changes: [pulled(1, { ciphertext: toBase64url(fixed("ciphertext", 40)) })],
+			cursor: 1,
+			more: false,
+		},
+		"Under 41 bytes: ciphertext-too-short at ciphertext.",
+	],
+]
+
+/** Pull request and pull response cases: the page limit at its edges and each field of a change on a page. */
 export async function miscWireCases(): Promise<VectorCase[]> {
-	const genesisEntry = buildLog([genesis("ana")])[0] as unknown as Record<string, unknown>
-	const leaveEntry = buildLog([
-		genesis("ana"),
-		add("ana", "bo", "writer", "all", 1),
-		leave("bo", 1),
-	])[2] as unknown as Record<string, unknown>
-	const appendCases: Array<[string, Inputs, string]> = [
-		[
-			"log append: genesis with its envelope",
-			{ entry: genesisEntry, envelopes: wireEnvelopes(1) },
-			"The genesis entry carries envelopes_hash, and its one envelope hashes to it. Valid.",
-		],
-		[
-			"log append: envelope sealed to other bytes",
-			{ entry: genesisEntry, envelopes: wireEnvelopes(1, fixed("other sealed", 40)) },
-			"The envelope's sealed bytes differ from the ones the entry's envelopes_hash covers, so envelopes-mismatch at envelopes.",
-		],
-		[
-			"log append: a leave with no envelopes",
-			{ entry: leaveEntry, envelopes: [] },
-			"A leave carries no envelopes_hash and no envelopes. Valid.",
-		],
-		[
-			"log append: a leave with an envelope",
-			{ entry: leaveEntry, envelopes: wireEnvelopes(1) },
-			"A leave has no envelopes_hash, so it must come with no envelopes: envelopes-mismatch at envelopes.",
-		],
-		[
-			"log append: an unknown kind",
-			{ entry: { ...genesisEntry, kind: "boss" }, envelopes: wireEnvelopes(1) },
-			"boss is not a kind of entry, so bad-entry at entry.",
-		],
-		[
-			"log append: an epoch above u32",
-			{ entry: genesisEntry, envelopes: [{ ...wireEnvelopes(1)[0], epoch: 4294967296 }] },
-			"An envelope's epoch is written as a u32, so 2^32 is bad-envelope at epoch.",
-		],
-		[
-			"log append: a lone surrogate in a recipient",
-			{ entry: genesisEntry, envelopes: [{ ...wireEnvelopes(1)[0], recipient: "\ud800" }] },
-			"A recipient with a lone surrogate has no UTF-8 form, so bad-envelope at recipient.",
-		],
-	]
 	const rows: Array<[string, string, Inputs, string]> = [
 		...pullCases.map(([name, inputs, note]): [string, string, Inputs, string] => [
 			name,
@@ -87,9 +79,9 @@ export async function miscWireCases(): Promise<VectorCase[]> {
 			inputs,
 			note,
 		]),
-		...appendCases.map(([name, inputs, note]): [string, string, Inputs, string] => [
+		...responseCases.map(([name, inputs, note]): [string, string, Inputs, string] => [
 			name,
-			"wire-log-append",
+			"wire-pull-response",
 			inputs,
 			note,
 		]),

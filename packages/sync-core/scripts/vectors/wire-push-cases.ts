@@ -3,18 +3,28 @@ import type { Inputs, VectorCase } from "./helpers"
 import { fixed } from "./helpers"
 import { BLIND, change, nonCanonical, pushVectors } from "./wire-push-helpers"
 
-/** Push cases for each field: its type, its length, and the causes it may name. */
+/** Push cases for each field: its type, its length, its epoch and the causes it may name. */
 export async function pushCases(): Promise<VectorCase[]> {
 	const named: Array<[string, Inputs, string]> = [
 		[
 			"push: one minimal change",
 			{ changes: [change()] },
-			"A change with every required field and a one-byte ciphertext. Valid.",
+			"Every field, a 41-byte ciphertext. Valid.",
+		],
+		[
+			"push: a ciphertext of 40 bytes",
+			{ changes: [change({ ciphertext: toBase64url(fixed("ciphertext", 40)) })] },
+			"Under the 41-byte minimum: ciphertext-too-short at ciphertext.",
 		],
 		[
 			"push: a blind id of 15 bytes",
 			{ changes: [change({ blind_id: toBase64url(fixed("blind id", 15)) })] },
 			"A blind id is exactly 16 bytes: bad-length at blind_id.",
+		],
+		[
+			"push: a blind id of 20 MB",
+			{ changes: [change({ blind_id: { repeat: "A", count: 20971520 } })] },
+			"Length is checked before decoding: bad-length at blind_id.",
 		],
 		[
 			"push: base_seq of -1",
@@ -27,6 +37,16 @@ export async function pushCases(): Promise<VectorCase[]> {
 			"2^53 is not a safe integer, so it is bad-integer at base_seq.",
 		],
 		[
+			"push: an epoch of 2^32",
+			{ changes: [change({ epoch: 4294967296 })] },
+			"An epoch is a u32, so 2^32 is bad-integer at epoch.",
+		],
+		[
+			"push: an epoch of 2^32 - 1",
+			{ changes: [change({ epoch: 4294967295 })] },
+			"The largest epoch a u32 holds is 4294967295. Valid.",
+		],
+		[
 			"push: a signature of 63 bytes",
 			{ changes: [change({ signature: toBase64url(fixed("signature", 63)) })] },
 			"An Ed25519 signature is 64 bytes: bad-length at signature.",
@@ -34,7 +54,7 @@ export async function pushCases(): Promise<VectorCase[]> {
 		[
 			"push: a non-canonical blind id",
 			{ changes: [change({ blind_id: nonCanonical(BLIND) })] },
-			"The last character's padding bit is set, so the text is not the one canonical base64url of those bytes: bad-encoding at blind_id.",
+			"A padding bit is set: bad-encoding at blind_id.",
 		],
 		[
 			"push: a restore cause",
@@ -54,7 +74,7 @@ export async function pushCases(): Promise<VectorCase[]> {
 		[
 			"push: an unknown field",
 			{ changes: [change({ mystery: 1 })] },
-			"A change holds only the fields of the wire form; mystery is unknown-field at change.",
+			"An unknown field: unknown-field at change.",
 		],
 		[
 			"push: changes that is not a list",

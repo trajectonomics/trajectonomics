@@ -1,9 +1,8 @@
 import { BLIND_ID_BYTES } from "./record"
 import { ED25519_SIGNATURE_BYTES } from "./suite"
+import { bytesOf, ciphertextOf } from "./wire-bytes"
 import {
-	bytesOf,
-	CIPHERTEXT_MAX_CHARS,
-	decodeBytes,
+	epochOf,
 	fail,
 	integerOf,
 	isFailure,
@@ -62,9 +61,9 @@ function changeOf(item: unknown): Parsed<PushChange> {
 	if (isFailure(blindId)) return blindId
 	const baseSeq = integerOf(record["base_seq"], "base_seq")
 	if (isFailure(baseSeq)) return baseSeq
-	const epoch = integerOf(record["epoch"], "epoch")
+	const epoch = epochOf(record["epoch"], "epoch")
 	if (isFailure(epoch)) return epoch
-	const ciphertext = decodeBytes(record["ciphertext"], "ciphertext", CIPHERTEXT_MAX_CHARS)
+	const ciphertext = ciphertextOf(record["ciphertext"], "ciphertext")
 	if (isFailure(ciphertext)) return ciphertext
 	const signature = bytesOf(record["signature"], ED25519_SIGNATURE_BYTES, "signature")
 	if (isFailure(signature)) return signature

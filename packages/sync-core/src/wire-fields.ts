@@ -1,6 +1,4 @@
-import { fromBase64url } from "./base64url"
 import { lengthPrefixed } from "./bytes"
-import { WIRE_LIMITS } from "./wire-limits"
 
 /** Every reason a wire message is refused. `field` names the offending field or object. */
 export type WireCode =
@@ -13,11 +11,15 @@ export type WireCode =
 	| "bad-integer"
 	| "bad-cause"
 	| "too-many-changes"
+	| "too-many-envelopes"
 	| "ciphertext-too-large"
+	| "ciphertext-too-short"
 	| "push-too-large"
+	| "out-of-order"
 	| "bad-limit"
 	| "bad-entry"
 	| "bad-envelope"
+	| "duplicate-envelope"
 	| "envelopes-mismatch"
 
 export type WireFailure = { readonly ok: false; readonly code: WireCode; readonly field: string }
@@ -54,29 +56,17 @@ export function recordWith(
 	return record
 }
 
-/** Decodes an unpadded base64url string. The length check runs first, so a huge string is refused cheaply. */
-export function decodeBytes(
-	value: unknown,
-	field: string,
-	maxChars: number = Number.POSITIVE_INFINITY,
-): Parsed<Uint8Array> {
-	if (typeof value !== "string") return fail("bad-field", field)
-	if (value.length > maxChars) return fail("ciphertext-too-large", field)
-	const bytes = fromBase64url(value)
-	return bytes === undefined ? fail("bad-encoding", field) : bytes
-}
-
-/** Decodes exactly `length` bytes. */
-export function bytesOf(value: unknown, length: number, field: string): Parsed<Uint8Array> {
-	const bytes = decodeBytes(value, field)
-	if (isFailure(bytes)) return bytes
-	return bytes.length === length ? bytes : fail("bad-length", field)
-}
-
 /** A safe, non-negative integer. */
 export function integerOf(value: unknown, field: string): Parsed<number> {
 	if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value
 	return fail("bad-integer", field)
+}
+
+/** A key epoch: an integer that fits a u32 (ADR 0003, decision 3). */
+export function epochOf(value: unknown, field: string): Parsed<number> {
+	const epoch = integerOf(value, field)
+	if (isFailure(epoch)) return epoch
+	return epoch <= 0xffffffff ? epoch : fail("bad-integer", field)
 }
 
 /** Whether a string has a UTF-8 form short enough for a u16 length prefix (ADR 0003, decision 3). */
@@ -88,6 +78,3 @@ export function lengthPrefixable(text: string): boolean {
 		return false
 	}
 }
-
-/** The largest base64url length a ciphertext of the limit can have. */
-export const CIPHERTEXT_MAX_CHARS: number = Math.ceil((WIRE_LIMITS.ciphertextBytes * 4) / 3)

@@ -7,6 +7,7 @@ import {
 	type Kind,
 	keyCommit,
 	type LogEntry,
+	SEALED_BYTES,
 	signEntry,
 	toHex,
 	type UnsignedEntry,
@@ -20,14 +21,14 @@ export * from "./log-steps"
 
 const ENVELOPED: readonly Kind[] = ["genesis", "add", "key-change"]
 
-/** The envelopes that travel with an entry that starts epoch `epoch`. */
+/** The envelopes that travel with an entry that starts epoch `epoch`: one sealed value of the exact size. */
 export function envelopesFor(epoch: number): Envelope[] {
-	return [{ recipient: accountOf("ana"), epoch, sealed: fixed(`sealed ${epoch}`, 40) }]
+	return [{ recipient: accountOf("ana"), epoch, sealed: fixed(`sealed ${epoch}`, SEALED_BYTES) }]
 }
 
-/** Signs the planned entries in order, chaining each to the head before it. */
-export function buildLog(steps: readonly Step[]): LogEntry[] {
-	const entries: LogEntry[] = []
+/** Signs the planned entries in order, each chained to the head before it, after the `base` entries. */
+export function buildLog(steps: readonly Step[], base: readonly LogEntry[] = []): LogEntry[] {
+	const entries: LogEntry[] = [...base]
 	for (const step of steps) {
 		const entry = signEntry({
 			entry: unsignedFor(step, entries),
@@ -37,6 +38,10 @@ export function buildLog(steps: readonly Step[]): LogEntry[] {
 	}
 	return entries
 }
+
+/** Only the entries that `steps` add to `base`, so a fixture can name its prefix and give its tail. */
+export const tailOf = (base: readonly LogEntry[], steps: readonly Step[]): LogEntry[] =>
+	buildLog(steps, base).slice(base.length)
 
 function unsignedFor(step: Step, entries: readonly LogEntry[]): UnsignedEntry {
 	const last = entries[entries.length - 1]

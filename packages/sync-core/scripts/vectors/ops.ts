@@ -1,6 +1,8 @@
 import type { JsonObject } from "../../src/index"
 import { SyncError } from "../../src/index"
+import { expandInputs } from "./expand"
 import type { Handler, Inputs, VectorCase } from "./helpers"
+import { LOG_DEFS } from "./log-defs"
 import { BUNDLE_OPS } from "./ops-bundle"
 import { ENVELOPE_OPS } from "./ops-envelope"
 import { HOLD_OPS } from "./ops-hold"
@@ -36,15 +38,16 @@ export async function runCase(op: string, inputs: Inputs): Promise<JsonObject> {
 }
 
 /**
- * Runs each named entry and returns it as a committed case with its derived outputs. An entry may
- * carry a `note` that says why its expected output is right.
+ * Runs each named entry and returns it as a committed case with its derived outputs. The case keeps
+ * its inputs as written, with log and repeat references; the outputs come from the expanded inputs.
+ * An entry may carry a `note` that says why its expected output is right.
  */
 export async function casesOf(
 	entries: Array<[string, string, Inputs, string?]>,
 ): Promise<VectorCase[]> {
 	const out: VectorCase[] = []
 	for (const [name, op, inputs, note] of entries) {
-		const outputs = await runCase(op, inputs)
+		const outputs = await runCase(op, expandInputs(inputs, LOG_DEFS) as Inputs)
 		out.push({
 			name,
 			op,

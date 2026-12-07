@@ -22,6 +22,8 @@ export type LogState = {
 	readonly head: string
 	readonly members: readonly Member[]
 	readonly commitments: readonly Commitment[]
+	/** The members who left since the last new epoch, which the next `rotate` re-signs for (ADR 0004). */
+	readonly rotationPending: readonly string[]
 }
 
 /** Why a membership entry is rejected. The codes are stable and the shared vectors pin them. */
@@ -40,6 +42,7 @@ export type ReplayProblem =
 	| "bad-epoch"
 	| "bad-key-commit"
 	| "bad-envelopes-hash"
+	| "forked"
 
 /** What an accepted entry does: the state after its effect, and whether it starts an epoch or needs envelopes. */
 export type Plan = {
@@ -64,4 +67,9 @@ export function withMembers(state: LogState, members: readonly Member[]): LogSta
 
 export function replaceMember(members: readonly Member[], next: Member): Member[] {
 	return members.map((member) => (member.account_id === next.account_id ? next : member))
+}
+
+/** The state with one more member in `rotationPending`, kept in UTF-8 order. */
+export function withLeft(state: LogState, accountId: string): LogState {
+	return { ...state, rotationPending: [...state.rotationPending, accountId].sort(compareUtf8) }
 }

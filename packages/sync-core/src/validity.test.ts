@@ -27,9 +27,10 @@ const entries: LogEntry[] = buildLog([
 	remove("ana", "cam", 2),
 ])
 const heads = entries.map((entry) => toHex(entryHash(entry)))
+const FIX_SPACE = entries[0]?.space_id ?? ""
 
 function stateAt(count: number) {
-	const replay = replayLog(entries.slice(0, count))
+	const replay = replayLog(entries.slice(0, count), { spaceId: FIX_SPACE })
 	if (!replay.ok) throw new Error(`the fixture log stops at ${replay.at}: ${replay.problem}`)
 	return replay.state
 }
