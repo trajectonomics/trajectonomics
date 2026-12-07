@@ -100,6 +100,27 @@ const href = openJotDemoUrl(language)
 			})
 			box.setAttribute("data-phone-loading", "")
 			box.append(frame)
+			// From 64 rem on the OpenJot page, the app draws at a real phone's 390 px width and is scaled
+			// down to the smaller desktop frame, so it keeps its own layout. Below 64 rem it runs 1:1, so its
+			// text stays readable on a phone (ADR 0046), and the home's hero keeps its own scale.
+			const desktop = window.matchMedia("(min-width: 64rem)")
+			const fit = () => {
+				const width = box.clientWidth
+				if (!phone.closest(".openjot-hero") || !desktop.matches || width === 0) {
+					for (const name of ["width", "height", "transform", "outline-width", "outline-offset"])
+						frame.style.removeProperty(name)
+					return
+				}
+				const scale = width / 390
+				frame.style.width = "390px"
+				frame.style.height = `${(390 * box.clientHeight) / width}px`
+				frame.style.transform = `scale(${scale})`
+				frame.style.outlineWidth = `${2 / scale}px`
+				frame.style.outlineOffset = `${-2 / scale}px`
+			}
+			fit()
+			desktop.addEventListener("change", fit)
+			new ResizeObserver(fit).observe(box)
 		}
 		start.addEventListener("click", startDemo)
 		for (const type of types)

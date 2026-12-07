@@ -13,6 +13,7 @@ import { LABELS } from "./labels"
 import {
 	ARGON2_SALT_BYTES,
 	type Argon2Params,
+	checkArgon2Params,
 	checkWrapParams,
 	clampArgon2Params,
 	deriveArgon2Key,
@@ -90,6 +91,7 @@ export async function openPasswordWrap(input: {
 	readonly accountId: string
 	readonly params: Argon2Params
 }): Promise<Uint8Array> {
+	checkArgon2Params(input.params)
 	const salt = expectLength("password salt", fromHex(input.wrap.salt), ARGON2_SALT_BYTES)
 	const key = await deriveArgon2Key({ password: input.password, salt, params: input.params })
 	return openWrapped(input.wrap.sealed, key, passwordAad(input.accountId, input.params))

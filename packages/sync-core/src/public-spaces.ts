@@ -21,13 +21,22 @@ export {
 } from "./log-entry"
 export { type Envelope, envelopesHash, envelopesValid, SEALED_BYTES } from "./log-envelopes"
 export { type Remembered, type ReplayOptions, type ReplayResult, replayLog } from "./log-replay"
-export { KINDS, type Kind, ROLES, type Role } from "./log-rules"
-export type {
-	Commitment,
-	LogState,
-	Member,
-	PublicKeys,
-	ReplayProblem,
+export {
+	canWrite,
+	isAdministrator,
+	KINDS,
+	type Kind,
+	ROLES,
+	type Role,
+	takesRightAway,
+} from "./log-rules"
+export {
+	type Commitment,
+	type LogState,
+	type Member,
+	memberOf,
+	type PublicKeys,
+	type ReplayProblem,
 } from "./log-state"
 export { type ChangeClaim, checkChange, currentKeyOf, type Validity } from "./validity"
 export { validateDeletion } from "./wire-deletion"

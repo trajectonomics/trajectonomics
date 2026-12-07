@@ -20,8 +20,8 @@ const { dictionary, language } = Astro.props
 	The hero is the home's stage with the app in the window's place (ADR 0039): the same grain-gradient
 	ground, the headline and the lede, then the tester sign-up in the copy column (ADR 0046's
 	2026-12-07 amendment), then the real app in a portrait phone frame behind its click-to-load facade,
-	with the mascot peeking over the frame's top edge, and the three steps in a row under both. From
-	64 rem the copy and the phone share two columns (ADR 0041); below it the hero stacks and centres.
+	with the mascot peeking over the frame's top edge. From 64 rem the copy and the phone share two
+	columns (ADR 0041); below it the hero stacks and centres.
 	The headline, the lede and the sign-up fit the first screen. The copy stays first in the document,
 	so a keyboard or a screen reader meets the sign-up before the app.
 */}
@@ -50,20 +50,5 @@ const { dictionary, language } = Astro.props
 				<OpenJotWindow dictionary={dictionary} language={language} />
 			</div>
 		</div>
-	</div>
-	<div class="mx-auto w-full max-w-6xl px-5 pb-16 sm:px-6 sm:pb-24">
-		<ol class="openjot-steps">
-			{
-				dictionary.testerStepTitles.map((title, index) => (
-					<li class="openjot-step">
-						<span class="openjot-step-num" aria-hidden="true">
-							{String(index + 1).padStart(2, "0")}
-						</span>
-						<p class="openjot-step-title">{title}</p>
-						<p class="openjot-step-copy">{dictionary.testerStepCopies[index]}</p>
-					</li>
-				))
-			}
-		</ol>
 	</div>
 </HeroStage>

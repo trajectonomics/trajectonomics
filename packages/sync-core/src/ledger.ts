@@ -42,7 +42,7 @@ export const DEDUCTION_KINDS: readonly string[] = [
 
 /** True for a currency code with a minor-unit count in `MINOR_DIGITS`. */
 export function isKnownCurrency(currency: string): boolean {
-	return Object.hasOwn(MINOR_DIGITS, currency)
+	return typeof currency === "string" && Object.hasOwn(MINOR_DIGITS, currency)
 }
 
 /** The minor-unit count of a currency. Throws `unknown-currency` for a code it does not know. */

@@ -2,10 +2,14 @@ import { describe, expect, it } from "bun:test"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import {
 	ENGLISH_REFERENCE_ID,
+	FAMILY_ACCOUNTS,
 	FOUNDING_MEMBER_SEATS,
+	familyPrice,
+	familyReferenceId,
 	founderReferenceId,
 	foundingMemberPrice,
 	PRICE_PARAM,
+	SYNC_ACCOUNTS,
 	SYNC_WAITLIST_URL,
 	syncPageUpdate,
 	syncPrices,
@@ -91,16 +95,19 @@ describe("the waitlist link the button opens", () => {
 			prices: { monthly: "฿99", yearly: "฿990" },
 			href: hrefFor("price-thb99"),
 			founderHref: hrefFor("founder-price-thb99"),
+			familyHref: hrefFor("family-price-thb99"),
 		})
 		expect(syncPageUpdate("th", "?price=149")).toEqual({
 			prices: { monthly: "฿149", yearly: "฿1,490" },
 			href: hrefFor("price-thb149", "?price=149"),
 			founderHref: hrefFor("founder-price-thb149", "?price=149"),
+			familyHref: hrefFor("family-price-thb149", "?price=149"),
 		})
 		expect(syncPageUpdate("en", "?price=149")).toEqual({
 			prices: null,
 			href: hrefFor("price-usd6", "?price=149"),
 			founderHref: hrefFor("founder-price-usd6", "?price=149"),
+			familyHref: hrefFor("family-price-usd6", "?price=149"),
 		})
 	})
 })
@@ -129,6 +136,33 @@ describe("the Founding Member seat", () => {
 	it("states the same seat count in both Languages", () => {
 		for (const language of ["th", "en"] as const) {
 			expect(syncDictionaryFor(language).founderSeats).toContain(String(FOUNDING_MEMBER_SEATS))
+		}
+	})
+})
+
+describe("the Family plan", () => {
+	it("has one monthly price per Language", () => {
+		expect(familyPrice("th")).toBe("฿169")
+		expect(familyPrice("en")).toBe("$10")
+	})
+
+	it("names a Family sign-up after the Sync variant the visitor saw", () => {
+		expect(familyReferenceId("price-thb99")).toBe("family-price-thb99")
+		expect(familyReferenceId("price-thb149")).toBe("family-price-thb149")
+		expect(familyReferenceId("price-usd6")).toBe("family-price-usd6")
+	})
+
+	it("keeps the page's attribution on the Family link", () => {
+		const url = new URL(syncPageUpdate("th", "?price=149&utm_source=x").familyHref)
+		expect(url.searchParams.get("reference_id")).toBe("family-price-thb149")
+		expect(url.searchParams.get("utm_source")).toBe("x")
+	})
+
+	it("states the account counts in both Languages", () => {
+		for (const language of ["th", "en"] as const) {
+			const dictionary = syncDictionaryFor(language)
+			expect(dictionary.syncAccounts).toContain(String(SYNC_ACCOUNTS))
+			expect(dictionary.familyAccounts).toContain(String(FAMILY_ACCOUNTS))
 		}
 	})
 })

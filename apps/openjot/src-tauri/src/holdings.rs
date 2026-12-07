@@ -933,7 +933,7 @@ fn insert_check(
         "INSERT INTO holding_checks (id, holding_id, units, value_satang, cost_satang, local_date, set_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
-            Uuid::new_v4().to_string(),
+            Uuid::now_v7().to_string(),
             holding_id,
             units,
             value_satang,
@@ -992,7 +992,7 @@ fn insert_holding_row(
     holding: &CleanHolding,
     created_at: &str,
 ) -> Result<String, String> {
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     conn.execute(
         "INSERT INTO holdings (id, account_id, asset_class, market, name, symbol, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -2055,6 +2055,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         }
     }
 

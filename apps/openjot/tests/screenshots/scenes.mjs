@@ -18,6 +18,10 @@ const DARK = { theme: "orange-black" };
 // The Appendix A data set: the full month plus three people who owe money back. The Android
 // bridge is on so their photos (synthetic SVGs) and the photo controls are drawn (ADR 0015).
 const DEBTS = { data: "debts", android: "granted" };
+// The base month plus one payslip with its deductions (ADR 0022): net 44,650.00 on 1 March.
+const SALARY = { data: "salary" };
+// The base month plus one spending split of ฿1,000.00 at Big C on 10 March (ADR 0022); it is rec-15.
+const SPLIT = { data: "split" };
 // A first run on Android with photo access already allowed.
 const FIRST_RUN_ANDROID = { data: "empty", onboarding: "pending", android: "granted" };
 // The first scan covers this month and the two before it (FIRST_SCAN_MONTHS): from
@@ -923,6 +927,84 @@ export const scenes = [
       await openHomeRecord(page, "rec-01");
       await page.click('[data-record-sheet] header button[aria-label="Delete"]');
       await page.waitFor('[role="status"]');
+    },
+  },
+  // ADR 0022: the Payslip button on the Income tab opens the Salary form, prefilled from the
+  // newest salary (its deductions and wallet), with the gross pay selected for typing.
+  {
+    name: "record-salary-new",
+    fixture: SALARY,
+    run: async (page) => {
+      await page.clickText("Add Record");
+      await page.waitForText("Paste");
+      await page.clickText("Income");
+      await page.click("[data-payslip-button]");
+      await page.waitFor("[data-salary-sheet]");
+      await page.waitForText("−2,100", '[data-salary-row="tax"] span');
+      await page.waitForText("44,650", "[data-salary-net]");
+    },
+  },
+  // ADR 0022: a salary is one Home row of its net pay, with the Salary badge.
+  {
+    name: "home-salary-row",
+    fixture: SALARY,
+    run: async (page) => {
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-15"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.waitFor("[data-salary-badge]");
+    },
+  },
+  // ADR 0022: a split is one Home row of its wallet effect, with the Split badge.
+  {
+    name: "home-split-row",
+    fixture: SPLIT,
+    run: async (page) => {
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-16"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.waitFor("[data-split-badge]");
+    },
+  },
+  // ADR 0022: with Edit split transactions off (the default), a split opens read-only.
+  {
+    name: "record-split-readonly",
+    fixture: SPLIT,
+    run: async (page) => {
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-16"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.click('[data-record-row="rec-16"] button.relative');
+      await page.waitFor("[data-split-view]");
+      await page.waitFor("[data-split-open-settings]");
+    },
+  },
+  // ADR 0022: Settings → Advanced holds Edit split transactions, just above Help.
+  {
+    name: "settings-advanced",
+    run: async (page) => {
+      await openSettings(page);
+      await page.evaluate(
+        `document.getElementById("settings-row-edit-split").scrollIntoView({ block: "center" })`,
+      );
+      await page.waitFor('[data-setting="edit-split"]');
+    },
+  },
+  // ADR 0022: with the setting on, the record sheet of a split opens its parts section.
+  {
+    name: "record-split-edit",
+    fixture: SPLIT,
+    run: async (page) => {
+      await openSettings(page);
+      await page.click('[data-setting="edit-split"]');
+      await page.waitFor('[data-setting="edit-split"] input:checked');
+      await openTab(page, "home");
+      await page.evaluate(
+        `document.querySelector('[data-record-row="rec-16"]').scrollIntoView({ block: "center" })`,
+      );
+      await page.click('[data-record-row="rec-16"] button.relative');
+      await page.waitFor("[data-record-sheet]");
+      await page.waitFor("[data-split-parts]");
     },
   },
   // ADR 0017: Add record's Invest tab is a buy, an amount paid from a Wallet or Outside
