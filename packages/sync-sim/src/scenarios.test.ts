@@ -12,9 +12,8 @@ describe("the saved scenarios", () => {
 			const file = JSON.parse(readFileSync(`${directory}${name}`, "utf8")) as Trace & {
 				readonly expect?: readonly string[]
 			}
-			const kinds = new Set(runTrace(file).failures.map((failure) => failure.kind))
-			for (const kind of file.expect ?? []) expect(kinds.has(kind)).toBe(true)
-			if ((file.expect ?? []).length === 0) expect(kinds.size).toBe(0)
+			const kinds = runTrace(file).failures.map((failure) => failure.kind)
+			expect([...new Set(kinds)].sort()).toEqual([...(file.expect ?? [])].sort())
 		})
 	}
 })

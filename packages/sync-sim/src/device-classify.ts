@@ -1,9 +1,11 @@
-import type {
-	CauseClaim,
-	Clock,
-	Incoming,
-	PulledChange,
-	RecordState,
+import {
+	type CauseClaim,
+	type Clock,
+	canonicalize,
+	type Incoming,
+	type JsonValue,
+	type PulledChange,
+	type RecordState,
 } from "@trajectonomics/sync-core"
 import type { Prepared } from "./device-admit"
 import { headNOf } from "./device-log"
@@ -37,7 +39,17 @@ export function classify(
 		incoming: item.incoming,
 		kind,
 		cause: verifiedCause(sim, space, item.change, headN, previous),
+		noop: local !== undefined && unchanged(device, local, item.incoming),
 	}
+}
+
+/** True when merging the incoming version leaves the local record exactly as it is. */
+function unchanged(device: Device, local: RecordState, incoming: RecordState): boolean {
+	const merged = device.merge(local, incoming).state
+	return (
+		canonicalize(merged.fields as unknown as JsonValue) ===
+		canonicalize(local.fields as unknown as JsonValue)
+	)
 }
 
 function verifiedCause(
@@ -70,9 +82,14 @@ function verifiedCause(
 const isDeleted = (state: RecordState): boolean => state.fields["deleted"]?.[0] === true
 export const isSync = (state: RecordState): boolean => state.type.startsWith("sync.")
 
-/** A create never counts toward the hold, so a held author's new records still apply (ADR 0002, decision 4). */
+/**
+ * A create never counts toward the hold, so a held author's new records still apply (ADR 0002,
+ * decision 4). Nor does a version that changes nothing here.
+ */
 export function isHeld(item: Prepared, held: readonly string[]): boolean {
-	return item.kind !== "create" && !isSync(item.incoming) && held.includes(item.author)
+	return (
+		item.kind !== "create" && !item.noop && !isSync(item.incoming) && held.includes(item.author)
+	)
 }
 
 export function heldCount(space: DeviceSpace): number {

@@ -8,7 +8,8 @@ name: Sync simulator (nightly)
 # To replay a failure, take its SEED and TICKS from the log and run, in packages/sync-sim:
 #   bun run sim --seed <n> --ticks <t> --trace
 # A shrunk trace replays with `bun run sim --replay <file.json>`. A failure that is a real bug is saved
-# under packages/sync-sim/scenarios/ with the kind it failed with, so every later run replays it.
+# under packages/sync-sim/scenarios/ with the kinds it failed with in `expect`, so every later run
+# replays it. The pull request that fixes the bug empties that `expect`: the trace must then pass.
 
 on:
   schedule:

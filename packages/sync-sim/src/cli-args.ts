@@ -37,13 +37,12 @@ export function parseArgs(argv: readonly string[]): Options {
 
 function optionsOf(values: ReadonlyMap<string, string>, switches: ReadonlySet<string>): Options {
 	const seed = values.get("--seed")
-	const range = values.get("--seeds")?.split("..").map(Number)
-	const bug = values.get("--bug")
+	const range = values.get("--seeds")
 	return {
-		...optional("seed", seed === undefined ? undefined : Number(seed)),
-		...(range === undefined ? {} : { seeds: [range[0] ?? 1, range[1] ?? 1] as const }),
-		ticks: Number(values.get("--ticks") ?? 500),
-		...optional("bug", bug as Bug | undefined),
+		...optional("seed", seed === undefined ? undefined : whole("--seed", seed)),
+		...(range === undefined ? {} : { seeds: rangeOf(range) }),
+		ticks: whole("--ticks", values.get("--ticks") ?? "500"),
+		...optional("bug", bugOf(values.get("--bug"))),
 		trace: switches.has("--trace"),
 		shrink: switches.has("--shrink"),
 		...optional("out", values.get("--out")),
@@ -54,4 +53,24 @@ function optionsOf(values: ReadonlyMap<string, string>, switches: ReadonlySet<st
 
 function optional<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
 	return value === undefined ? {} : ({ [key]: value } as Record<K, V>)
+}
+
+/** A mistyped number, range or bug stops the run, so a typo can never print a false green. */
+function whole(name: string, text: string): number {
+	if (!/^[0-9]+$/.test(text))
+		throw new Error(`${name} takes a whole number, not "${text}"\n${USAGE}`)
+	return Number(text)
+}
+
+function rangeOf(text: string): readonly [number, number] {
+	const match = /^([0-9]+)\.\.([0-9]+)$/.exec(text)
+	const [from, to] = [Number(match?.[1]), Number(match?.[2])]
+	if (match === null || from > to)
+		throw new Error(`--seeds takes <a>..<b>, not "${text}"\n${USAGE}`)
+	return [from, to]
+}
+
+function bugOf(text: string | undefined): Bug | undefined {
+	if (text === undefined || text === "tie" || text === "drop-ack") return text
+	throw new Error(`--bug takes tie or drop-ack, not "${text}"\n${USAGE}`)
 }

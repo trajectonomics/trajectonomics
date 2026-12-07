@@ -29,6 +29,22 @@ export async function stateHashCases() {
 		],
 		["a deleted record is hashed with its deleted field", "state-hash", { records: [txn] }],
 		[
+			"two ids of one type given out of order hash as they sort",
+			"state-hash",
+			{ records: [{ ...note, id: "n-2" }, note] },
+		],
+		[
+			"ids sort by UTF-8 bytes, not UTF-16 code units",
+			"state-hash",
+			{
+				records: [
+					{ ...note, id: "n-\u{1F600}" },
+					{ ...note, id: "n-\uFF61" },
+				],
+			},
+			"U+FF61 sorts before U+1F600 in UTF-8 (EF < F0); UTF-16 would put the emoji first (D83D < FF61).",
+		],
+		[
 			"two records with one type and id are refused",
 			"state-hash",
 			{ records: [note, { ...note, fields: { body: ["other", at(6, 0, PHONE)] } }] },

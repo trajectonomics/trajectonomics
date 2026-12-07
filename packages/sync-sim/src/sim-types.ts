@@ -7,7 +7,10 @@ import type { Relay } from "./relay"
 import type { Bug, Failure } from "./types"
 import type { World } from "./world"
 
-/** One acknowledged version of a record: the oracle's ground truth (ADR 0008). */
+/**
+ * One version of a record the oracle expects to survive (ADR 0008): every version the relay
+ * acknowledged, and every writer's local edit from the moment it is made.
+ */
 export type Acked = { readonly space: number; readonly state: RecordState }
 
 /** Everything one run holds. Devices and the relay reach the world, the network and the stream of nonces through it. */

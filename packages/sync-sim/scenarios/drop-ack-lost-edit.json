@@ -3,22 +3,35 @@
   "ticks": 500,
   "events": [
     {
-      "tick": 237,
-      "kind": "tie",
-      "space": 0,
+      "tick": 162,
+      "kind": "edit",
+      "device": 0,
+      "space": 1,
       "type": "note",
-      "id": "n-1",
-      "field": "body",
-      "first": 2,
-      "second": 0,
-      "values": [
-        "SIMMARK-1-7",
-        "SIMMARK-1-8"
-      ]
+      "id": "n-3",
+      "edit": {
+        "op": "set",
+        "field": "body",
+        "value": "SIMMARK-1-8"
+      }
+    },
+    {
+      "tick": 169,
+      "kind": "edit",
+      "device": 2,
+      "space": 1,
+      "type": "note",
+      "id": "n-3",
+      "edit": {
+        "op": "set",
+        "field": "body",
+        "value": "SIMMARK-1-9"
+      }
     }
   ],
   "bug": "drop-ack",
   "expect": [
+    "divergence",
     "lost-edit"
   ]
 }

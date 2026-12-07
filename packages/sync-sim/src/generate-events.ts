@@ -12,11 +12,17 @@ export function writerIn(sim: Sim, device: Device, space: number): boolean {
 	return spec !== undefined && writes(startingRole(spec, device.account))
 }
 
+/** A local edit by a device that writes in the space: an app does not let a reader edit (ADR 0004). */
 export function chooseEdit(sim: Sim, rng: () => number): Event | undefined {
-	const candidates = sim.devices.filter((d) => d.online && d.spaces.size > 0)
+	const candidates = sim.devices.flatMap((device) =>
+		device.online
+			? [...device.spaces.keys()]
+					.filter((space) => writerIn(sim, device, space))
+					.map((space) => ({ device, space }))
+			: [],
+	)
 	if (candidates.length === 0) return undefined
-	const device = pick(rng, candidates)
-	const space = pick(rng, [...device.spaces.keys()])
+	const { device, space } = pick(rng, candidates)
 	const txn = chance(rng, 0.6)
 	const type = txn ? "ledger.transaction" : "note"
 	const id = txn ? `t-${String(int(rng, TXN_IDS))}` : `n-${String(int(rng, NOTE_IDS))}`

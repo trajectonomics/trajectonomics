@@ -1,7 +1,9 @@
 import { type JsonValue, parseClock } from "@trajectonomics/sync-core"
 import type { Device, DeviceSpace } from "./device"
 import { editLocal } from "./device-edit"
+import { keyOf } from "./device-types"
 import type { Edit, EventOf } from "./events"
+import { writerIn } from "./generate-events"
 import type { Sim } from "./sim-types"
 import { targetOf } from "./target"
 
@@ -9,6 +11,18 @@ export function executeEdit(sim: Sim, event: EventOf<"edit">): void {
 	const target = targetOf(sim, event.device, event.space)
 	if (target === undefined) return
 	applyEdit(target.device, target.space, sim.tick, event.type, event.id, event.edit)
+	expectEdit(sim, target.device, target.space, keyOf(event.type, event.id))
+}
+
+/**
+ * A writer's local edit joins the oracle as soon as it is made, before any push: the merge must never
+ * drop an edit (ADR 0008, failure 1), acknowledged or not. A reader's edit is never expected to survive.
+ */
+function expectEdit(sim: Sim, device: Device, space: DeviceSpace, key: string): void {
+	const record = space.records.get(key)
+	if (record !== undefined && writerIn(sim, device, space.index)) {
+		sim.acked.push({ space: space.index, state: record })
+	}
 }
 
 /** Two writers with equal drift edit one field in one tick, so their clocks differ only by device id (ADR 0008). */
@@ -24,6 +38,9 @@ export function executeTie(sim: Sim, event: EventOf<"tie">): void {
 	const right = editLocal(second.device, second.space, sim.tick, event.type, event.id, [
 		[event.field, values[1]],
 	])
+	const key = keyOf(event.type, event.id)
+	expectEdit(sim, first.device, first.space, key)
+	expectEdit(sim, second.device, second.space, key)
 	const [a, b] = [parseClock(left), parseClock(right)]
 	if (a.ms === b.ms && a.counter === b.counter && left !== right) sim.realTies += 1
 }

@@ -16,13 +16,15 @@ The sync simulator (ADR 0008, decision 3): devices, a model relay and a faulty n
 
 - **Time is the tick.** `nowMs = BASE_MS + tick × 60 000 + drift`, with `BASE_MS` at 2026-01-01Z. The sources contain no clock and no entropy: randomness comes from `stream(seed, salt)`, one per concern.
 - **Traces replay exactly.** An event holds every choice it makes, so `runTrace` needs no generator, and the settle stream still comes from the seed.
-- **Memos keep verdicts, and nothing else.** A signature is verified once per (key, signature, message), and a run pre-seeds the verdict of each change it signs. A replay is shared by every device at the same log length, and a device's cached replay is kept until its log grows. Each memo key holds everything its verdict depends on.
+- **Memos keep verdicts, and nothing else.** A signature is verified once per (key, signature, message), and a run pre-seeds the verdict of each change it signs. A replay and a cause check are keyed by the hash of every log entry, so a change to any entry is a new key; one replay serves every device that holds the same entries, and a device's cached replay is kept until its log grows. Each memo key holds everything its verdict depends on.
 - **The drain serialises pushes while settling.** One device pushes at a time, and a device's clean pull counts only if it was sent after the latest push anywhere (`cleanEpoch` against the run's `epoch`). Without that, a device can be clean while another's push is still unseen.
-- **A 409 drops the device's clean pull**, so the device pulls before it pushes again. A held pull or a quarantined clock blocks the space's pushes until the person or the clock resolves it.
+- **A 409 drops the device's clean pull**, so the device pulls before it pushes again. While settling, a held pull or a quarantined clock blocks the space's pushes until the person or the clock resolves it; during the run a `push` event still pushes.
 
 ## Interpretations of the brief, and why
 
-- **Creates are never held.** A held author's new records apply, because adding can't destroy anything (ADR 0002, decision 4). Only deletes and changes are held and reported.
+- **Creates are never held,** and neither is a version that leaves the local record as it is (the device's own push coming back, say). A held author's new records apply, because adding can't destroy anything (ADR 0002, decision 4). Only deletes and changes that change something are held and reported.
+- **The oracle expects every writer's edit,** from the moment it is made, not only what the relay acknowledged: a merge that drops an unpushed edit is a `lost-edit` (ADR 0008, failure 1). Only devices that write in a space make local edits, as an app does not let a reader edit.
+- **A held change applied anyway is counted by the checker,** which compares each held record with the record before its page, independently of the device's own hold bookkeeping.
 - **A denied version keeps the device's own value for each field.** A field only the held change carries keeps that change's value, except `deleted`: an absent `deleted` is a live record, so a deny restamps it `false` and does not re-assert the held deletion.
 - **`firstPull` is the brief's rule**: the page's cursor is 0. A first pull's changes are creates, so it never holds in practice.
 - **A quarantined change keeps its decrypted record.** A retry re-checks only its clocks, so a change refused for a clock a day ahead costs one comparison per tick, not a decryption.

@@ -2,15 +2,14 @@ import {
 	type CauseClaim,
 	changeMessage,
 	checkCause,
-	entryHash,
 	type LogEntry,
 	type ReplayResult,
 	replayLog,
 	sha256,
 	signChange,
-	toHex,
 	verifyChange,
 } from "@trajectonomics/sync-core"
+import { logKey } from "./log-key"
 import { hexOf } from "./wire"
 
 /** The signed fields of a change, as `changeMessage` takes them. */
@@ -72,13 +71,12 @@ export function signMemo(
 }
 
 /**
- * The replay of a log, keyed by its length and its last entry's hash. Every device of a run holds the
- * same entries, so one replay serves them all. What a device remembers is checked by the caller.
+ * The replay of a log, keyed by the hash of every entry, so a change to any entry (a signature, an
+ * earlier body) is a different key. Every device of a run holds the same entries, so one replay
+ * serves them all. What a device remembers is checked by the caller.
  */
 export function replayMemo(memo: Memo, log: readonly LogEntry[], spaceId: string): ReplayResult {
-	const last = log.at(-1)
-	const tail = last === undefined ? "" : toHex(entryHash(last))
-	const key = `${spaceId}|${log.length}|${tail}`
+	const key = `${spaceId}|${logKey(log)}`
 	const known = memo.replays.get(key)
 	if (known !== undefined) return known
 	const result = replayLog(log, { spaceId })
@@ -86,10 +84,9 @@ export function replayMemo(memo: Memo, log: readonly LogEntry[], spaceId: string
 	return result
 }
 
-/** A cause check against the log it names, keyed by the claim and the log's last entry. */
+/** A cause check against the log it names, keyed by the claim and the hash of every entry. */
 export function causeMemo(memo: Memo, claim: CauseClaim, log: readonly LogEntry[]): boolean {
-	const last = log.at(-1)
-	const key = `${JSON.stringify(claim)}|${log.length}|${last === undefined ? "" : toHex(entryHash(last))}`
+	const key = `${JSON.stringify(claim)}|${logKey(log)}`
 	const known = memo.causes.get(key)
 	if (known !== undefined) return known
 	const verdict = checkCause(claim, log)
