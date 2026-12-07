@@ -144,6 +144,7 @@
   import { dayLabel } from "$lib/dayLabel";
   import { transferCountLabel } from "$lib/transferCount";
   import { defaultRecordSlot } from "$lib/defaultWallet";
+  import { loadSession, shouldReopen } from "$lib/balanceSession";
   import {
     holdingPayFrom,
     lastRecordSlot,
@@ -1878,6 +1879,31 @@
     openGuide("widget", "auto");
   });
 
+  // An unfinished balance session from a moment ago reopens on the Wallet tab, as Continue
+  // would open it, once the launch shot, the tour and every sheet are out of the way. It is
+  // checked once per page load; a widget tap keeps Home and skips the check.
+  let sessionReopenChecked = false;
+  let walletReopen = $state(false);
+  $effect(() => {
+    if (sessionReopenChecked) return;
+    if (showLaunchIntro || homeWalkStart !== null || launchContentAnimates || anyModalOpen) return;
+    if (!firstRunCheckDone || !onboardingDone || whatsNewLaunch === null || pendingWidgetAction !== null) return;
+    sessionReopenChecked = true;
+    // Only from Home: a What's new action or a tab the person already chose keeps its place.
+    if (activeTab !== "home") return;
+    const now = new Date();
+    if (!shouldReopen(loadSession(now), now)) return;
+    activeTab = "wallet";
+    // This Wallet visit is the session's, so no guide opens over its step.
+    autoGuideVisitKey = guideVisitKey();
+    walletReopen = true;
+  });
+  // A reopen that never reached WalletView (the person left Wallet first) does not wait for
+  // the next visit.
+  $effect(() => {
+    if (activeTab !== "wallet") walletReopen = false;
+  });
+
   // A widget button opened the app: "+ Jot" opens a new record, "Scan" scans slips. It waits
   // until the app is open (after the lock, if it is on) and the welcome tour is closed.
   let pendingWidgetAction = $state<WidgetAction | null>(null);
@@ -1913,6 +1939,7 @@
     if (lockState !== "open" || showOnboarding || showWhatsNew || !pendingWidgetAction) return;
     const action = pendingWidgetAction;
     pendingWidgetAction = null;
+    sessionReopenChecked = true;
     untrack(() => {
       activeTab = "home";
       if (action === "add") {
@@ -2342,6 +2369,9 @@
       if (Array.isArray(detail)) handleCandidates(detail, "photo");
     };
     const onSharedSlips = (ev: Event) => {
+      // A share launch keeps its import on Home; the session waits for Continue.
+      sessionReopenChecked = true;
+      walletReopen = false;
       const detail = (ev as CustomEvent<SlipScanCandidate[]>).detail;
       if (Array.isArray(detail)) handleCandidates(detail, "shared");
     };
@@ -2459,6 +2489,9 @@
     };
 
     const onSharedPdf = (ev: Event) => {
+      // A share launch keeps its import on Home; the session waits for Continue.
+      sessionReopenChecked = true;
+      walletReopen = false;
       const detail = (ev as CustomEvent<{ pdfBase64?: string }>).detail;
       const pdfBase64 = detail?.pdfBase64;
       if (pdfBase64) void importPdfBase64(pdfBase64, null);
@@ -4142,6 +4175,8 @@
       onAccountsChanged={async () => {
         accounts = await api.getAccounts();
       }}
+      reopenSession={walletReopen}
+      onSessionReopened={() => (walletReopen = false)}
     />
   {:else if activeTab === "debts"}
     <DebtsView

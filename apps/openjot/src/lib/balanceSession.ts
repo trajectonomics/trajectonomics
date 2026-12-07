@@ -8,7 +8,7 @@ import { sortWallets, type WalletSortMode } from "./walletSort.ts";
 
 export const BALANCE_SESSION_KEY = "openjot_balance_session";
 export const FEED_FRESH_DAYS = 7;
-export const REOPEN_WITHIN_MS = 30 * 60 * 1000; // used by PR C
+export const REOPEN_WITHIN_MS = 30 * 60 * 1000;
 
 export type SessionItem =
   | { key: string; kind: "slot"; accountId: string; pocketId: string | null }
@@ -295,12 +295,27 @@ export function loadSession(now: Date, storage?: Storage | null): BalanceSession
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isSession(parsed)) return null;
-    if (parsed.localDate !== localDateOf(now)) return null;
-    if (parsed.cursor >= parsed.keys.length) return null;
+    if (!isOpenToday(parsed, now)) return null;
     return parsed;
   } catch {
     return null;
   }
+}
+
+/** Today's and unfinished: the only session a person can continue. */
+function isOpenToday(session: BalanceSession, now: Date): boolean {
+  return session.localDate === localDateOf(now) && session.cursor < session.keys.length;
+}
+
+/**
+ * Whether the app should reopen this session on its own: today's, unfinished, and the last
+ * action was within `REOPEN_WITHIN_MS` of now, either side. Past that the hero's Continue waits.
+ */
+export function shouldReopen(session: BalanceSession | null, now: Date): boolean {
+  if (session === null || !isOpenToday(session, now)) return false;
+  const touched = Date.parse(session.touchedAt);
+  if (Number.isNaN(touched)) return false;
+  return Math.abs(now.getTime() - touched) <= REOPEN_WITHIN_MS;
 }
 
 export function saveSession(session: BalanceSession, storage?: Storage | null): void {
