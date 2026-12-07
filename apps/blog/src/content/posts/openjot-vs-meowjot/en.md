@@ -80,7 +80,7 @@ On MeowJot's [in-app plan screen](https://www.meowjot.com/pricing) (checked 24 N
 - want budgets, tags, credit card e-statements, and CSV/JSON export without a subscription;
 - prefer not to register a phone number or store your spending ledger on a company server;
 - want to scan up to 1 year of existing bank slips in one go;
-- use Android and are comfortable [installing an APK](/blog/guides/install-moojot-on-android/) until the Google Play listing lands.
+- use Android and are comfortable [installing an APK](/blog/guides/install-openjot-on-android/) until the Google Play listing lands.
 
 **Pick MeowJot if you…**
 
