@@ -59,13 +59,15 @@ storage), so the tests have to hold all four to one behaviour.
    - Devices of one account compare their state. A device's point is the `seq` of the last
      change it applied that isn't a `sync.*` record, and its state hash is the SHA-256 of the JCS
      of its records that aren't `sync.*` (sync-core gains the function and a vector, #1380). A
-     device writes both into its `sync.device` record (ADR 0006) only when that `seq` moves, so
-     the writes don't feed each other. It compares only when it has no unpushed edits, no held
-     pull and no quarantined clock. A device that reaches another's `seq` and finds a different
-     hash reports that the devices disagree.
+     device writes both, with the space's storage generation (#954), into its `sync.device`
+     record (ADR 0006) only when that `seq` moves, so the writes don't feed each other. It
+     writes and compares only after a pull that follows its last push returns `more: false`,
+     and only when it has no unpushed edits, no held pull and no quarantined clock. A device
+     keeping a denied copy it can't push doesn't compare. A device that reaches another's `seq`
+     in the same generation and finds a different hash reports that the devices disagree.
 
-   Each failure shows in the app, and is sent as a fixed code and a count, with no data in it,
-   through the app's usage telemetry when that is on.
+   Each failure shows in the app. Failures and successful comparisons are sent as fixed codes
+   and counts, with no data in them, through the app's usage telemetry when that is on.
 7. **Three stages before money** (owner, 2026-12-07):
    1. The owner and family, on the hosted relay with their real data, for at least 4 weeks.
    2. A free public beta, for at least 4 weeks.
@@ -74,8 +76,9 @@ storage), so the tests have to hold all four to one behaviour.
    The stages run on release 1 (ADR 0002, decision 9: OpenJot on all of one person's phones).
    Releases 2 and 3 each pass stage 1 again before they reach paying users. A stage starts only
    when its checklist in #1386 is done. It ends only when the canary has stayed green, no device
-   has reported a code from decision 6, nobody has reported lost data, and each account's devices
-   have compared state successfully at least once a day.
+   has reported a failure from decision 6, nobody has reported lost data, and every account with
+   telemetry on and two or more devices in use that week sent a successful comparison that
+   week.
 8. **No outside audit for now** (owner, 2026-12-07). This replaces ADR 0007's plan for a
    third-party review before paying users. The protection instead is open source, a review of
    every sync pull request by a different AI model from its author, and the layers above. A bug
@@ -84,7 +87,7 @@ storage), so the tests have to hold all four to one behaviour.
 ## Consequences
 
 - Layers 3, 4 and 5 start now on sync-core's pure code. The simulator and the scenarios move
-  onto the real engines once #954, #955 and #1355 have built them.
+  onto OpenJot's engine once #954 and #1355 have built it, and onto the CLI's once #955 has.
 - #955 and #1355 gain three done-when items: the engine shape in decision 2, every scenario
   vector passing, and the self-checks in decision 6. #1355 also builds the stdio harness.
 - A relay restored from an older backup must not lose records, log entries or key bundles that

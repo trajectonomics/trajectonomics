@@ -85,7 +85,9 @@ unit of encryption and of sharing is decided now, before any code exists.
      from one author in one sync is held until the person approves it. New records never count,
      because adding can't destroy anything: "Somchai's phone deleted 5,000 records. Apply?"
      If the person denies it, their device pushes the versions it held as new changes signed by
-     itself, as a restore does, so every device ends up with them again. An owner or admin pushes
+     itself, as a restore does, so every device ends up with them again. Each restored field gets
+     a clock later than the held change's, so the restore wins the merge, and each change's
+     `base_seq` is the held change's `seq`. An owner or admin pushes
      them with `cause: "restore"`; anyone else's push may be held in turn. A device that can't
      write keeps its own copy and tells the person to ask an owner to restore. `sync.*` records
      never count toward the hold.
@@ -121,7 +123,7 @@ unit of encryption and of sharing is decided now, before any code exists.
    | `POST /v1/spaces` | Create a space from its signed genesis entry (ADR 0004) |
    | `GET /v1/spaces/{id}/log?after=` | Membership log entries and the caller's key envelopes |
    | `POST /v1/spaces/{id}/log` | Append one membership entry, if its `prev_hash` is the log's head |
-   | `POST /v1/spaces/{id}/pull` | `{cursor, limit}` → `{changes: [{seq, blind_id, epoch, author, ciphertext, signature}], cursor, more}`, in `seq` order |
+   | `POST /v1/spaces/{id}/pull` | `{cursor, limit}` → `{changes: [{seq, blind_id, epoch, author, ciphertext, signature, cause?}], cursor, more}`, in `seq` order. A change keeps the `cause` it was pushed with, so devices can check the exemption too |
    | `POST /v1/spaces/{id}/push` | `{changes: [{blind_id, base_seq, epoch, ciphertext, signature, cause?}]}` → `{seqs}`, or `409 {stale}`; all or nothing |
    | `POST /v1/spaces/{id}/history` | `{since, cursor}` → replaced changes from the last 30 days, for a restore (owner and admins only) |
    | `GET /v1/spaces/{id}/live` | WebSocket that sends `{seq}` when the space moves on; the device then pulls |
