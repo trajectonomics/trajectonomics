@@ -15,6 +15,7 @@
   import { pocketLook } from "$lib/pocketLook";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { t } from "$lib/i18n";
+  import { heroSplit } from "$lib/walletTotals";
   import {
     WALLET_SORT_MODES,
     loadWalletOrder,
@@ -106,7 +107,10 @@
         account.nameTh.toLowerCase().includes(needle)
     );
   });
-  const availableBanks = $derived(matches.filter((account) => account.kind !== "invest"));
+  // Cards keep out of the bank grid; their own group comes with the card screens (PR 2).
+  const availableBanks = $derived(
+    matches.filter((account) => account.kind !== "invest" && account.kind !== "card")
+  );
   const availableInvest = $derived(
     matches
       .filter((account) => account.kind === "invest")
@@ -117,20 +121,8 @@
       )
   );
 
-  // The header's split of Total assets into cash and investments, in proportions with a
-  // 3% floor so a tiny part still shows.
-  const heroSplit = $derived.by(() => {
-    const current = payload;
-    if (!current || current.investedSatang <= 0) return null;
-    const cash = current.totalAssetsSatang - current.investedSatang;
-    if (cash < 0) return null;
-    const total = cash + current.investedSatang;
-    if (total <= 0) return null;
-    let cashWidth = (cash / total) * 100;
-    if (cash > 0 && cashWidth < 3) cashWidth = 3;
-    if (cashWidth > 97) cashWidth = 97;
-    return { cash, invested: current.investedSatang, cashWidth, investedWidth: 100 - cashWidth };
-  });
+  // The header's split of Total assets into cash and investments (walletTotals.ts).
+  const split = $derived(heroSplit(payload));
 
   const holdingAccount = $derived.by(() => {
     const open = holdingSheet;
@@ -406,29 +398,29 @@
             …
           {/if}
         </div>
-        {#if heroSplit}
+        {#if split}
           <div
             class="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/20"
             role="img"
-            aria-label="{t(lang, 'heroCash')} {formatBaht(heroSplit.cash, true)}, {t(lang, 'heroInvested')} {formatBaht(heroSplit.invested, true)}"
+            aria-label="{t(lang, 'heroCash')} {formatBaht(split.cash, true)}, {t(lang, 'heroInvested')} {formatBaht(split.invested, true)}"
           >
             <span
               class="h-full bg-white"
-              style="width: {heroSplit.cashWidth}%; opacity: 0.95;"
+              style="width: {split.cashWidth}%; opacity: 0.95;"
             ></span>
             <span
               class="h-full bg-white"
-              style="width: {heroSplit.investedWidth}%; opacity: 0.45;"
+              style="width: {split.investedWidth}%; opacity: 0.45;"
             ></span>
           </div>
           <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             <span class="flex items-center gap-1 text-[11px] font-semibold text-white/90">
               <span class="size-1.5 shrink-0 rounded-full bg-white" style="opacity: 0.95;"></span>
-              {t(lang, "heroCash")} {formatBaht(heroSplit.cash, true)}
+              {t(lang, "heroCash")} {formatBaht(split.cash, true)}
             </span>
             <span class="flex items-center gap-1 text-[11px] font-semibold text-white/90">
               <span class="size-1.5 shrink-0 rounded-full bg-white" style="opacity: 0.45;"></span>
-              {t(lang, "heroInvested")} {formatBaht(heroSplit.invested, true)}
+              {t(lang, "heroInvested")} {formatBaht(split.invested, true)}
             </span>
           </div>
         {/if}

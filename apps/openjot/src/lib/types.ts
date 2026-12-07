@@ -115,6 +115,8 @@ export interface WalletsPayload {
   totalAssetsSatang: number;
   /** The known holding values of the listed wallets. */
   investedSatang: number;
+  /** What the listed cards owe: their known balances with the sign flipped (ADR 0020 section 4). */
+  owedSatang: number;
   unsetCount: number;
   wallets: WalletItem[];
   availableAccounts: Account[];

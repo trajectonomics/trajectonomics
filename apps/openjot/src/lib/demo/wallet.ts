@@ -53,6 +53,10 @@ export function isWalletAccount(account: Account): boolean {
   );
 }
 
+function isCardAccount(state: DemoState, accountId: string | null): boolean {
+  return state.accounts.some((account) => account.id === accountId && account.kind === "card");
+}
+
 function instant(stamp: string): number {
   const parsed = Date.parse(stamp);
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -63,10 +67,16 @@ function oneMillisecondAfter(stamp: string): string {
   return new Date(instant(stamp) + 1).toISOString();
 }
 
-function latestAnchor(state: DemoState, accountId: string, pocketId: string | null): DemoAnchor | null {
+function latestAnchor(
+  state: DemoState,
+  accountId: string,
+  pocketId: string | null,
+  checkedOnly = false,
+): DemoAnchor | null {
   let latest: DemoAnchor | null = null;
   for (const anchor of state.balanceAnchors) {
     if (anchor.accountId !== accountId || anchor.pocketId !== pocketId) continue;
+    if (checkedOnly && anchor.kept) continue;
     if (latest === null || instant(anchor.setAt) > instant(latest.setAt)) latest = anchor;
   }
   return latest;
@@ -88,7 +98,14 @@ function balanceForward(
   let balance = anchor.balanceSatang;
   for (const record of state.records) {
     if (record.localDate > today) continue;
-    if (record.source === "pdf_statement") continue;
+    // A statement line moves a balance only when a card is on one side of it (ADR 0020 section 3).
+    if (
+      record.source === "pdf_statement" &&
+      !isCardAccount(state, record.accountId) &&
+      !isCardAccount(state, record.toAccountId)
+    ) {
+      continue;
+    }
     if (!countsFrom(anchor, record)) continue;
     const fromSlot = record.accountId === accountId && record.pocketId === pocketId;
     const toSlot = record.toAccountId === accountId && record.toPocketId === pocketId;
@@ -111,9 +128,11 @@ export function slotBalance(
 ): SlotBalance {
   const anchor = latestAnchor(state, accountId, pocketId);
   if (anchor === null) return { balanceSatang: null, checkedAt: null };
+  // "Last checked" is the person's check, never a kept anchor (ADR 0020 section 5).
+  const checked = latestAnchor(state, accountId, pocketId, true);
   return {
     balanceSatang: balanceForward(state, anchor, accountId, pocketId, today),
-    checkedAt: anchor.setAt,
+    checkedAt: checked?.setAt ?? null,
   };
 }
 
@@ -436,7 +455,8 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
   const wallets: WalletItem[] = [];
   const shown = new Set<string>();
   for (const account of state.accounts) {
-    if (!isWalletAccount(account) || !account.enabled) continue;
+    // A card is listed once it is enabled, by its first check (ADR 0020 section 1).
+    if (!(isWalletAccount(account) || account.kind === "card") || !account.enabled) continue;
     // The backend's order: known value, largest first, unknown last, then name.
     const holdings = state.holdings
       .filter((holding) => holding.accountId === account.id)
@@ -530,9 +550,20 @@ export function walletsPayload(state: DemoState, today: string): WalletsPayload 
       ),
     0,
   );
+  // What the listed cards owe: their known balances with the sign flipped (ADR 0020 section 4).
+  const owedSatang =
+    0 -
+    wallets.reduce(
+      (sum, wallet) =>
+        wallet.account.kind === "card" && wallet.balanceSatang !== null
+          ? sum + wallet.balanceSatang
+          : sum,
+      0,
+    );
   return {
     totalAssetsSatang,
     investedSatang,
+    owedSatang,
     unsetCount: wallets.filter((wallet) => !wallet.isComplete).length,
     wallets,
     availableAccounts: state.accounts.filter(
@@ -620,6 +651,7 @@ export function createPocket(
     balanceSatang: 0,
     localDate: localDate(now),
     setAt: stamp,
+    kept: false,
   });
   account.enabled = true;
   return pocketItem(state, pocket, localDate(now));
@@ -826,8 +858,12 @@ export function reconcileBalance(
   input: ReconcileBalanceInput,
   now: Date,
 ): WalletsPayload {
-  if (input.actualSatang < 0) throw new Error("negative_balance");
-  const account = findWallet(state, input.accountId);
+  // A card is checked like a wallet (ADR 0020 section 5); pockets and holdings still refuse one.
+  const found = state.accounts.find((candidate) => candidate.id === input.accountId);
+  const account = found?.kind === "card" ? found : findWallet(state, input.accountId);
+  // A card's balance may be a credit (ADR 0020 section 5); no other wallet's may be negative.
+  if (input.actualSatang < 0 && account.kind !== "card") throw new Error("negative_balance");
+  if (account.kind === "card" && (input.paybacks ?? []).length > 0) throw new Error("invalid_payback");
   const pocketId = input.pocketId === "" ? null : input.pocketId;
   if (pocketId !== null) {
     const pocket = findPocket(state, pocketId);
@@ -996,6 +1032,7 @@ export function reconcileBalance(
           balanceSatang: counterpartHeld,
           localDate: input.localDate,
           setAt: holdSetAt,
+          kept: true,
         });
       }
     }
@@ -1015,6 +1052,7 @@ export function reconcileBalance(
     balanceSatang: input.actualSatang,
     localDate: input.localDate,
     setAt,
+    kept: false,
   });
   return walletsPayload(state, today);
 }

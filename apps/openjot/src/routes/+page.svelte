@@ -3110,12 +3110,16 @@
       }
       await refreshPeriodData();
       activeTab = "home";
+      const counts =
+        lang === "th"
+          ? `นำเข้า ${report.imported} รายการ · ซ้ำ ${report.duplicates}`
+          : `Imported ${report.imported} · duplicates ${report.duplicates}`;
       scanBanner =
         report.imported === 0 && report.message
           ? report.message
-          : lang === "th"
-            ? `นำเข้า ${report.imported} รายการ · ซ้ำ ${report.duplicates}`
-            : `Imported ${report.imported} · duplicates ${report.duplicates}`;
+          : report.matched > 0
+            ? `${counts} · ${t(lang, "statementMatched").replace("{n}", String(report.matched))}`
+            : counts;
       setTimeout(() => (scanBanner = null), 5000);
     } catch (error) {
       scanBanner = error instanceof Error ? error.message : t(lang, "error");

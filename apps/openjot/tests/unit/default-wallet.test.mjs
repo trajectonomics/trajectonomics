@@ -84,6 +84,12 @@ test("a last wallet that is off, or an investment app, falls back to today's rul
   assert.deepEqual(defaultRecordSlot(accounts, { accountId: "bitkub", pocketId: null }, []), fallback);
 });
 
+test("a last card used is not the default, as a card is a debt and not where money starts", () => {
+  const accounts = [account("cash", true, "cash"), account("card_ktc", true, "card")];
+  const last = { accountId: "card_ktc", pocketId: null };
+  assert.deepEqual(defaultRecordSlot(accounts, last, []), { accountId: "cash", pocketId: null });
+});
+
 test("no remembered wallet, or a remembered Outside, gives today's default", () => {
   const accounts = [account("cash", true, "cash"), account("kbank", true)];
   const fallback = { accountId: "cash", pocketId: null };

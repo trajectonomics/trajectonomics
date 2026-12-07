@@ -146,7 +146,7 @@ errors are shown today).
 | The same, but the card was not checked after the placeholder | The placeholder counted on the card and the adjustment replaces it one for one: the card's balance does not change, and no anchor is written. |
 | A placeholder, then a recurring transfer into the card falls due | `post_due_recurring` deletes the unreviewed placeholder of that amount within 5 days, through the same helper, so an automatic card payment is not credited twice. |
 | The same, owing 7,000 on the 12th, then a statement imported on the 20th with a 1,000 purchase dated the 14th | The kept anchor keeps the check's date, so the line counts: the card owes 8,000. The next card check finds no difference, so nothing is counted twice. |
-| A placeholder or slip record with a debt or payback | Never absorbed, rewritten or deleted (ADR 0013). |
+| A placeholder or slip record with a debt or payback | Never rewritten, shrunk or deleted, and never absorbs a credit line (ADR 0013). A debt-linked purchase on the card may still be claimed by an exact or debit match, because a claim changes nothing on it. |
 | An unreviewed card-bill slip turned into a transfer, then any slip import | The re-parse passes over a record whose `to_account_id` is a card, so the transfer stays. |
 | A bank slip paying a card that is not enabled | Stays spending under Loans & cards, as today. The re-parse never converts it later. |
 | A card-bill slip naming two issuers' marks, or only `บัตรเครดิต` | Ambiguous: stays spending. |

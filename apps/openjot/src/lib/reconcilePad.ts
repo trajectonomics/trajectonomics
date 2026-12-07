@@ -22,3 +22,36 @@ export function reconcilePadValue(expr: string, touched: boolean, computed: numb
   if (touched || computed === null) return expr;
   return String(computed / 100);
 }
+
+/**
+ * The check field's computed value. A card's field is the amount owed, the balance with its
+ * sign flipped (ADR 0020 section 5); a wallet's field is the balance itself.
+ */
+export function fieldComputed(computed: number | null, isCard: boolean): number | null {
+  if (computed === null) return null;
+  return isCard ? 0 - computed : computed;
+}
+
+/** The balance a check sends for what the field shows: −owed on a card, else never below 0. */
+export function actualFromField(fieldSatang: number, isCard: boolean): number {
+  return isCard ? 0 - fieldSatang : Math.max(0, fieldSatang);
+}
+
+/** A card takes any amount owed, a credit included; a wallet refuses a negative balance. */
+export function canSaveAmount(fieldSatang: number, isCard: boolean): boolean {
+  return isCard || fieldSatang >= 0;
+}
+
+/**
+ * The resolution a difference starts on. Owing more (a balance that fell) is spending; a
+ * balance that rose is income, except on a card, where it is a transfer from a bank, because a
+ * card's rise is a payment that someone else made, not income.
+ */
+export function defaultOption(
+  diffSatang: number | null,
+  isCard: boolean,
+): "spending" | "income" | "transfer" | null {
+  if (diffSatang === null || diffSatang === 0) return null;
+  if (diffSatang < 0) return "spending";
+  return isCard ? "transfer" : "income";
+}

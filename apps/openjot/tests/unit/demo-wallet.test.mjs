@@ -644,15 +644,6 @@ test("a reconcile cannot go negative or name another wallet's pocket", () => {
     () =>
       reconcileBalance(
         state,
-        { accountId: "card", pocketId: null, actualSatang: 1, localDate: TODAY, resolution: null },
-        NOW,
-      ),
-    /unknown_account/,
-  );
-  assert.throws(
-    () =>
-      reconcileBalance(
-        state,
         {
           accountId: "scb",
           pocketId: "pocket-kbank-savings",

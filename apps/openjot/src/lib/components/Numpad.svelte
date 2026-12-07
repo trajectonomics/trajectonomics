@@ -18,6 +18,7 @@
     submitDisabled = false,
     single = false,
     allowZero = false,
+    allowNegative = false,
     onKey,
     onInput,
     onDone,
@@ -38,6 +39,11 @@
      * the record sheet keeps its own rule that an expense is above zero.
      */
     allowZero?: boolean;
+    /**
+     * Lets the check key save a negative value. Only a card's amount owed (ADR 0020 section 5)
+     * is one, so every other pad keeps the sign test.
+     */
+    allowNegative?: boolean;
     onKey: (key: string) => void;
     onInput: (value: string) => void;
     onDone: () => void;
@@ -248,7 +254,7 @@
         type="button"
         onclick={() => onSubmit?.()}
         aria-label={t(lang, "save")}
-        disabled={(allowZero ? satangValue < 0 : satangValue <= 0) || saving || submitDisabled}
+        disabled={(!allowNegative && (allowZero ? satangValue < 0 : satangValue <= 0)) || saving || submitDisabled}
         class="h-12 rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] shadow-xs flex items-center justify-center disabled:opacity-40 active:bg-[var(--brand-deep)]"
       >
         <Icon name="check" class="size-6" />

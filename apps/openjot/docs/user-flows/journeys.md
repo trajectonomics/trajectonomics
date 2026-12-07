@@ -4,7 +4,7 @@ Read-only, from `apps/openjot` on `main` at b1c0b44e8 (2026-12-06). Nothing was 
 
 **Counting.** A tap is one touch on a button, row, chip, field, key on the in-app numpad, Save or confirm. Characters typed on the system keyboard are one **field**, plus the tap that focuses it. A swipe, pull or long-press is a **gesture**. An **app switch** is one move from one app to another (each ⇄). Leaving OpenJot and coming back is two switches.
 
-**Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). A new spending or income record starts on the wallet last saved for one (`src/lib/defaultWallet.ts:17-25`, `src/routes/+page.svelte:675-680`), and on Cash until one is saved (`defaultWallet.ts:9-14`; Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
+**Worked examples used for the numbers.** Cash expenses are two numpad keys (under ฿100). A balance or a salary is five whole-baht keys, no satang. A dinner is ฿1,200. A buy is ฿5,000 plus a units field. Category is chosen. Payee and note are left empty. App lock is off (`app_lock_enabled: false` at `src-tauri/src/db.rs:273`). A new spending or income record starts on the wallet last saved for one (`src/lib/defaultWallet.ts:17-25`, `src/routes/+page.svelte:675-680`), and on Cash until one is saved (`defaultWallet.ts:9-17`; Cash is seeded enabled at `src-tauri/src/db.rs:766-768`).
 
 Imported slips and statement lines are saved with no confirm step (`src/routes/+page.svelte:1994-2005`, `2319-2338`, `2988-3011`).
 
@@ -29,8 +29,8 @@ The 1 tap is the launcher. If they opened OpenJot less than 10 minutes ago, this
 ### Manual scan
 
 1. ⇄ Open OpenJot (1 tap).
-2. Pull down on Home until the ring passes 68px (`src/routes/+page.svelte:775`, `1202-1209`) — 1 gesture. Or tap the chevron (1) then Scan E-Slips (1) (`src/routes/+page.svelte:3961-3969`).
-3. If this month is not in the scanned list, a sheet asks where to start and they tap a month (1) (`src/routes/+page.svelte:2073-2077`, `4314-4331`). After the first successful scan of the month, that sheet stays closed.
+2. Pull down on Home until the ring passes 68px (`src/routes/+page.svelte:775`, `1202-1209`) — 1 gesture. Or tap the chevron (1) then Scan E-Slips (1) (`src/routes/+page.svelte:3965-3973`).
+3. If this month is not in the scanned list, a sheet asks where to start and they tap a month (1) (`src/routes/+page.svelte:2073-2077`, `4318-4335`). After the first successful scan of the month, that sheet stays closed.
 
 Pull, month already scanned: `Taps: 1 · Fields: 0 · Gestures: 1 · App switches: 1`
 
@@ -65,7 +65,7 @@ Or tap the widget's Scan button (1): the app opens and scans, with the Scan from
 2. Add record (1). The spending tab is already selected and the numpad is already open (`RecordSheet.svelte:101-104`, `166`).
 3. Two amount keys.
 4. Category row (1) and Food (1) (`RecordSheet.svelte:985-1022`).
-5. Wallet row (1) and the bank (1), unless the bank was the last wallet saved on a record: the sheet then starts on it (`+page.svelte:675-680`, `defaultWallet.ts:17-25`). Without that, the sheet files the lunch under Cash.
+5. Wallet row (1) and the bank (1), unless the bank was the last wallet saved on a record: the sheet then starts on it (`+page.svelte:675-680`, `defaultWallet.ts:20-28`). Without that, the sheet files the lunch under Cash.
 6. Save (1). Save stays on screen while the pad is open (`RecordSheet.svelte:1637-1683`).
 
 `Taps: 7 · Fields: 0 · Gestures: 0 · App switches: 1` when the bank was the last wallet saved; `Taps: 9` when it was not.
@@ -98,26 +98,26 @@ Wallets already exist, each with a balance. Three source apps for the money (KBa
 
 There is no credit-card account in the bank registry (`src-tauri/src/banks.rs` kinds are `bank` and `wallet` only). The `card` kind exists on the type (`src/lib/types.ts:39`) and in the Demo (`src/lib/demo/data.ts:271`). A credit-card balance has nowhere to go.
 
-1. Wallet tab (1) (`+page.svelte:4454-4462`).
-2. For each of KBank, SCB, TrueMoney: ⇄ leave OpenJot, read the number, ⇄ come back. Tap the card (1) (`WalletView.svelte:395-398`). Tap Update balance (1) (`WalletSheet.svelte:421-428`). The pad opens on the old balance and that balance is selected, so the first digit replaces it (`ReconcileSheet.svelte:75-88`, `amountInput.ts:62-78`). Five digit keys. Tap the check key (1), which saves (`Numpad.svelte:247-255`). A difference is already classed as spending or income (`ReconcileSheet.svelte:182-188`), and the category can stay empty, so no extra tap. The save closes the wallet sheet as well, so the person is back on the wallet list (`WalletView.svelte:861-866`).
+1. Wallet tab (1) (`+page.svelte:4458-4466`).
+2. For each of KBank, SCB, TrueMoney: ⇄ leave OpenJot, read the number, ⇄ come back. Tap the card (1) (`WalletView.svelte:387-390`). Tap Update balance (1) (`WalletSheet.svelte:424-431`). The pad opens on the old balance and that balance is selected, so the first digit replaces it (`ReconcileSheet.svelte:85-98`, `amountInput.ts:62-78`). Five digit keys. Tap the check key (1), which saves (`Numpad.svelte:253-261`). A difference is already classed as spending or income (`ReconcileSheet.svelte:198-198`), and the category can stay empty, so no extra tap. The save closes the wallet sheet as well, so the person is back on the wallet list (`WalletView.svelte:853-858`).
 3. Credit card: ⇄ open the card app, read the number, ⇄ come back. No row accepts it.
-4. For each holding: ⇄ the broker, read the value, ⇄ come back. Tap that app's card (1), the holding row (1) (`WalletSheet.svelte:254-257`), the value field (1), type the new value (1 field), Save (1) (`HoldingSheet.svelte:310-368`). Back (1 gesture). The value field selects its text on focus, so the typed value replaces the old one (`HoldingSheet.svelte:320`).
+4. For each holding: ⇄ the broker, read the value, ⇄ come back. Tap that app's card (1), the holding row (1) (`WalletSheet.svelte:257-260`), the value field (1), type the new value (1 field), Save (1) (`HoldingSheet.svelte:311-369`). Back (1 gesture). The value field selects its text on focus, so the typed value replaces the old one (`HoldingSheet.svelte:321`).
 
 `Taps: 37 · Fields: 3 · Gestures: 3 · App switches: 14`
 
-The 37 is Wallet (1) + three balances (8 each: card, Update balance, five digits, check) + three holdings (4 each). The 3 gestures are the holding Backs; a balance save needs none. The 14 switches include the credit-card round trip, which records nothing. Paste on the reconcile pad (`Numpad.svelte:51-61`, button `184-191`) replaces the five digits with one tap, when the other app put the number on the clipboard. Whether a Thai bank app allows that copy is **unverified**. The copied-amount chip (#1341, `Numpad.svelte:171-182`) offers the same number on return with the pad open, so the tap is the chip (`records.md` row 10b, `wallets.md` row 19b). Whether a Thai bank app lets the person copy the balance is still **unverified**.
+The 37 is Wallet (1) + three balances (8 each: card, Update balance, five digits, check) + three holdings (4 each). The 3 gestures are the holding Backs; a balance save needs none. The 14 switches include the credit-card round trip, which records nothing. Paste on the reconcile pad (`Numpad.svelte:57-67`, button `184-191`) replaces the five digits with one tap, when the other app put the number on the clipboard. Whether a Thai bank app allows that copy is **unverified**. The copied-amount chip (#1341, `Numpad.svelte:177-188`) offers the same number on return with the pad open, so the tap is the chip (`records.md` row 10b, `wallets.md` row 19b). Whether a Thai bank app lets the person copy the balance is still **unverified**.
 
 ---
 
 ## J4. First week
 
-Play Store taps are **unverified**. A new database enables all 20 banks and Cash (`db.rs:749-768`) and leaves the 58 investment apps disabled (`db.rs:773-775`). The Wallet tab lists an account only after a record, a balance, a pocket or a holding (`wallet.rs:827-849`). A fresh install shows an empty wallet list.
+Play Store taps are **unverified**. A new database enables all 20 banks and Cash (`db.rs:917-936`) and leaves the 58 investment apps disabled (`db.rs:941-943`). The Wallet tab lists an account only after a record, a balance, a pocket or a holding (`wallet.rs:870-894`). A fresh install shows an empty wallet list.
 
 1. ⇄ Open the new app (1).
 2. Eight-step tour (`Onboarding.svelte:84`): Next on welcome, private, scan, setup and habits (5); Not now on the stats step (1) (`Onboarding.svelte:873-878`); focus the name and type it (1 tap, 1 field); Allow photo access (1) (`Onboarding.svelte:824-829`); the system Allow (1); Let's go (1) (`Onboarding.svelte:855-862`). Theme and month-start can stay on their defaults.
 3. With permission granted, Let's go scans the last 3 months (`src/lib/firstScan.ts:7`, `+page.svelte:1250-1255`). No extra tap.
 4. Wallet tab. The first visit opens the wallet guide; Got it is 1 tap (`GuideSheet.svelte:174-178`, `src/lib/guides.ts:165`).
-5. For KBank, SCB and TrueMoney: Add wallet (1) (`WalletView.svelte:529-535`), tap the bank (1), five digit keys on the already-open first-balance pad, check (1). Eight taps each. `chooseAvailable` opens that pad when the slot has never been checked (`WalletView.svelte:237-250`).
+5. For KBank, SCB and TrueMoney: Add wallet (1) (`WalletView.svelte:521-527`), tap the bank (1), five digit keys on the already-open first-balance pad, check (1). Eight taps each. `chooseAvailable` opens that pad when the slot has never been checked (`WalletView.svelte:229-242`).
 6. Add wallet again, search for a credit card (1 tap to focus, 1 field). No card is in the grid. Close (1).
 7. Home (1), then one cash expense: Add record (1), two amount keys, category (2), Save (1).
 
@@ -152,9 +152,9 @@ Mark all paid on Debts (`DebtsView.svelte:721-728`) writes a second money-in on 
 
 ## J6. Credit-card statement
 
-Share target for `application/pdf` exists (`AndroidManifest.xml:32-37`). Import parses on device, asks for a password when the PDF needs one, and does not keep the password (`src-tauri/src/statement.rs:3`, `421-427`; `+page.svelte:4375-4412`). Lines become records. There is no per-line review screen (`+page.svelte:2988-3011`). A duplicate of an existing slip is skipped (`statement.rs:542-546`). Those lines are left out of wallet balances (`wallet.rs:832-833`).
+Share target for `application/pdf` exists (`AndroidManifest.xml:32-37`). Import parses on device, asks for a password when the PDF needs one, and does not keep the password (`src-tauri/src/statement.rs:3`, `421-427`; `+page.svelte:4379-4416`). Lines become records. There is no per-line review screen (`+page.svelte:2988-3011`). A duplicate of an existing slip is skipped (`statement.rs:595-602`). Those lines are left out of wallet balances (`wallet.rs:875-876`).
 
-KBank, SCB, Krungsri, BBL, ttb and UOB statements are filed on that bank's account. KTC is filed on Krungthai (`statement.rs:48-55`). AEON is filed on no account.
+KBank, SCB, Krungsri, BBL, ttb and UOB statements are filed on that bank's account. KTC is filed on Krungthai (`statement.rs:59-72`). AEON is filed on no account.
 
 ### Share the PDF
 
@@ -229,7 +229,7 @@ If both bank slips scan in and the savings slip is recognised as a self-transfer
 - Reconcile selects the old balance when the sheet opens, so typing 1, 3, 8, 0, 0 gives 13800. A + or − after it adds to the old value (12450 + 500). Any other key ends the selection.
 - Holding value and units are text fields prefilled with the current number. They select their text on focus, so typing replaces it.
 - Half of a three-friend bill is the wrong share. Split equally gives every row the same satang, and any remainder stays with the payer.
-- A statement import finishes on a banner. Lines that still need a category are `needs_review` in the database (`statement.rs:555-561`) with no review queue on screen. The card's outstanding is unchanged.
+- A statement import finishes on a banner. Lines that still need a category are `needs_review` in the database (`statement.rs:626-644`) with no review queue on screen. The card's outstanding is unchanged.
 - KTC's lines are stored on the Krungthai account and then excluded from that account's balance. The Wallet tab and Home disagree about Krungthai.
 - Screenshot slips never enter the auto scan. The share target is the way in, and it is easy to miss because the tour only mentions pull-to-scan and the + button (`src/lib/i18n.ts:427-428`).
 - The 10-minute cooldown means paying for lunch and coming straight back imports nothing until they pull.
