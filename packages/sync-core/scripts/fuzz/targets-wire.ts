@@ -1,5 +1,5 @@
 import { refusedWhen, type Target } from "./target"
-import { CHANGE_LEAVES, CHANGE_OPTIONAL, entryLeaves, entryOptional } from "./targets-shared"
+import { CHANGE_LEAVES, entryLeaves, entryOptional } from "./targets-shared"
 
 const wireRoot = { json: [""], retype: [""] }
 
@@ -19,7 +19,7 @@ const wire = (
 
 export const WIRE_TARGETS: Target[] = [
 	wire("wire-pull", { cursor: "int", limit: "int" }, { free: [""] }),
-	wire("wire-push", CHANGE_LEAVES, { free: [], optional: CHANGE_OPTIONAL }),
+	wire("wire-push", CHANGE_LEAVES, { free: [] }),
 	wire(
 		"wire-pull-response",
 		{
@@ -29,7 +29,7 @@ export const WIRE_TARGETS: Target[] = [
 			cursor: "int",
 			more: "bool",
 		},
-		{ free: [], optional: CHANGE_OPTIONAL },
+		{ free: [] },
 	),
 	wire(
 		"wire-log-append",

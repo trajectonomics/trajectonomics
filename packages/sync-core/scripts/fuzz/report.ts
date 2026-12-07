@@ -34,7 +34,7 @@ export function printable(value: unknown, spec: Spec, segs: readonly Seg[] = [])
 	return bytes === undefined ? value : toHex(bytes)
 }
 
-/** Quotes a value for a POSIX shell: single quotes, with an embedded `'` written as `'\\''`. */
+/** Quotes a value for a POSIX shell: single quotes, with an embedded `'` written as `'\''`. */
 export function shellQuote(text: string): string {
 	return `'${text.replace(/'/g, "'\\''")}'`
 }

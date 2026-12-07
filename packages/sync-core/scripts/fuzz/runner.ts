@@ -41,12 +41,7 @@ export async function runTarget(
 		throw new Error(`${target.name}: no accepted case${named} to fuzz`)
 	}
 	const counts = { mutants: 0, failures: 0 }
-	const fuzzed = await fuzzSeeds(target, seeds, config, only?.index, counts)
-	if (only?.index !== undefined && fuzzed === 0) {
-		throw new Error(
-			`${target.name}: mutant ${only.index} is past every budget, so it selects nothing`,
-		)
-	}
+	await fuzzSeeds(target, seeds, config, only?.index, counts)
 	return {
 		name: target.name,
 		seeds: seeds.length,
@@ -56,21 +51,20 @@ export async function runTarget(
 	}
 }
 
-/** Fuzzes each seed within its budget and returns how many it fuzzed; a named mutant past a budget is skipped. */
+/**
+ * Fuzzes each seed within its budget. A named mutant runs whatever the budget: a mutant depends only
+ * on the seed, target, case and index, so a nightly failure at scale 12 reruns at the default scale.
+ */
 async function fuzzSeeds(
 	target: Target,
 	seeds: readonly Seed[],
 	config: Config,
 	onlyIndex: number | undefined,
 	counts: { mutants: number; failures: number },
-): Promise<number> {
-	let fuzzed = 0
+): Promise<void> {
 	for (const seed of seeds) {
 		if (counts.failures >= MAX_FAILURES) break
 		const budget = budgetOf(target, seeds.length, config, JSON.stringify(seed.input).length)
-		if (onlyIndex !== undefined && onlyIndex >= budget) continue
-		fuzzed++
 		await fuzzSeed(target, seed, budget, config, onlyIndex, counts)
 	}
-	return fuzzed
 }

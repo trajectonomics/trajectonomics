@@ -18,9 +18,6 @@ export function entryOptional(prefix: string): string[] {
 	return [`${prefix}.key_commit`, `${prefix}.envelopes_hash`]
 }
 
-/** The optional leaves of a wire change: its cause is omitted when there is none. */
-export const CHANGE_OPTIONAL = ["changes[*].cause"]
-
 /** The leaves of one wire change in a push (ADR 0002, decision 5). */
 export const CHANGE_LEAVES: Record<string, string> = {
 	"changes[*].blind_id": "b64u16",
