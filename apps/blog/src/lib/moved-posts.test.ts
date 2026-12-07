@@ -57,9 +57,39 @@ describe("moved Post redirects", () => {
 		expect(movedPostTarget("/blog/compare/ai-subscription-by-budget/")).toBeUndefined()
 	})
 
-	test("never lists the same from-type and to-type", () => {
+	test("redirects a renamed Post's former slug to its current slug in every Language Tree", () => {
+		const rules = movedPostRedirects([{ slug: "new", from: "guide", to: "guide", fromSlug: "old" }])
+		expect(rules).toEqual([
+			{ from: "/blog/guides/old/", to: "/blog/guides/new/" },
+			{ from: "/blog/guides/old", to: "/blog/guides/new/" },
+			{ from: "/th/blog/guides/old/", to: "/th/blog/guides/new/" },
+			{ from: "/th/blog/guides/old", to: "/th/blog/guides/new/" },
+		])
+	})
+
+	test("follows a rename and a later type move in one hop", () => {
+		const rules = movedPostRedirects([
+			{ slug: "new", from: "guide", to: "guide", fromSlug: "old" },
+			{ slug: "new", from: "guide", to: "compare" },
+		])
+		expect(rules).toContainEqual({ from: "/blog/guides/old/", to: "/blog/compare/new/" })
+		expect(rules).toContainEqual({ from: "/th/blog/guides/old", to: "/th/blog/compare/new/" })
+		expect(rules).toContainEqual({ from: "/blog/guides/new/", to: "/blog/compare/new/" })
+	})
+
+	test("answers the renamed install guide's former address with its current one", () => {
+		expect(movedPostTarget("/blog/guides/install-moojot-on-android")).toBe(
+			"/blog/guides/install-openjot-on-android/",
+		)
+		expect(movedPostTarget("/th/blog/guides/install-moojot-on-android/")).toBe(
+			"/th/blog/guides/install-openjot-on-android/",
+		)
+	})
+
+	test("never moves a Post to the address it already has", () => {
 		for (const post of MOVED_POSTS) {
-			expect(post.from).not.toBe(post.to)
+			const former = `${post.fromSlug ?? post.slug}/${post.from}`
+			expect(former).not.toBe(`${post.slug}/${post.to}`)
 		}
 	})
 })
