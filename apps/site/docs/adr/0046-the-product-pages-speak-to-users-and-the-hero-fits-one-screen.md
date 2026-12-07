@@ -74,3 +74,29 @@ at 1440 × 900. The owner decided the same day: **readable first, whole second, 
   it at 390 × 844 and checks.
 
 The browser checks judge this contract in `e2e/openjot-hero-fit.e2e.ts`.
+
+## Amendment (2026-12-07): the tester sign-up is in the OpenJot hero
+
+On 2026-12-07 the owner asked for the tester sign-up inside the OpenJot hero, not as a separate section
+below it. The page exists only to recruit Google Play closed-test testers, so the form, its goal
+counter, the thank-you and error messages, the privacy note and the three steps now sit in the hero's
+copy column and under it. There is no separate testers section and no button in the hero
+([ADR 0040](./0040-the-openjot-tester-form-posts-to-the-worker.md), amended the same day).
+
+- **The copy column holds the sign-up.** It runs: the headline, the lede, then the eyebrow, the heading,
+  the lede, the goal counter, the `:target` messages and the form, then the privacy note. Its wrapper is
+  `#testers`, so `/openjot/#testers` and the closing block's button still land on it. Below 64 rem it is
+  centred; from 64 rem it is left-aligned beside the copy.
+- **The three steps run in a row under both columns**, after the phone.
+- **The first-screen rule changes.** Below 64 rem at 360 × 740, 375 × 667, 360 × 780 and 390 × 844 the
+  headline, the lede, the sign-up heading, the goal bar and the submit button are inside the first
+  screen, and the form follows the goal. The phone follows the form, so it may sit below the fold: the 2026-12-06
+  rule that the first screen shows the phone's top and its facade button no longer applies. From 64 rem
+  at 1024 × 768, 1280 × 800 and 1440 × 900 the copy column down to the submit button and the whole phone
+  are inside the first screen. The phone starts 2.5 rem below the grid's top, so a taller copy column (Thai, with
+  its two-line headline) cannot push the phone below the fold.
+- The 2026-12-06 width of the frame (`min(80vw, 20rem)` below 64 rem) and its height formula from 64 rem
+  stay. The sign-up's spacing and type are tightened, not the headline.
+
+The browser checks judge this contract in `e2e/openjot-hero-fit.e2e.ts`, and the copy's contrast over
+the ground in `e2e/hero-ground.e2e.ts`.

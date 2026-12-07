@@ -61,3 +61,13 @@ sign-up form, because the page now offers only the closed test until Google Play
 two thank-you links open in a new tab (`target="_blank" rel="noopener"`), so the thanks state stays
 open on the page for the second step. Each link carries a screen-reader hint that says it opens in a
 new tab. The `/openjot/download` Worker route stays live for links that already exist.
+
+## Amendment, 2026-12-07: the sign-up is in the hero
+
+The form and the goal counter are in the OpenJot hero's copy column, and the three steps run under both columns, not in a separate
+section after it (owner, 2026-12-07; [ADR 0046](./0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md),
+amended the same day). `OpenJotTesters.astro` is now `OpenJotSignup.astro`, which the hero renders, and
+the hero renders the steps. The form's markup, the Worker, the ids (`#testers`, `#tester-thanks`,
+`#tester-error`) and the `:target` rules are unchanged, so the form still posts to the Worker and hides
+itself on the thank-you state with no script. The thank-you links now stack at every width, because in
+the copy column two labels side by side would wrap.
