@@ -87,7 +87,7 @@ Each line: name, version, license, and the numbers of the license texts in Part 
 ------------------------------------------------------------------------------
 OpenJot - 1
 ------------------------------------------------------------------------------
-OpenJot 1.11.0 - AGPL-3.0-only [L1]
+OpenJot 1.12.0 - AGPL-3.0-only [L1]
 
 ------------------------------------------------------------------------------
 Rust crates (compiled into libmoojot_lib.so) - 548
@@ -848,7 +848,7 @@ PART 2. LICENSE TEXTS AND NOTICES
 L1
 ------------------------------------------------------------------------------
 Applies to (1):
-  OpenJot 1.11.0
+  OpenJot 1.12.0
 
 GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007

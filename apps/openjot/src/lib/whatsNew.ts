@@ -25,6 +25,21 @@ export interface WhatsNewRelease {
 /** Newest first. Add an entry for every release: a unit test fails when the newest one is older than package.json. */
 export const CHANGELOG: WhatsNewRelease[] = [
   {
+    version: "1.12.0",
+    date: "2026-12-08",
+    items: [
+      {
+        id: "play-update",
+        icon: "sparkles",
+        title: { en: "Updates on Home", th: "อัปเดตได้จากหน้าหลัก" },
+        body: {
+          en: "If you installed from Google Play, Home shows a card when a newer version is ready. It downloads while you keep using the app.",
+          th: "ถ้าติดตั้งจาก Google Play หน้าหลักจะแสดงการ์ดเมื่อมีเวอร์ชันใหม่ และดาวน์โหลดไปพร้อมกับที่คุณใช้แอปต่อได้",
+        },
+      },
+    ],
+  },
+  {
     version: "1.11.0",
     date: "2026-12-07",
     items: [
