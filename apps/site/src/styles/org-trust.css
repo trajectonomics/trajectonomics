@@ -1,0 +1,62 @@
+/* The trust facts: two by two on a phone, one row from 48 rem. */
+.org-trust-band {
+	max-width: 72rem;
+	margin: 0 auto;
+	padding-inline: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+	.org-trust-band {
+		padding-inline: 1.5rem;
+	}
+}
+
+.org-trust {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	margin: 0;
+	padding: 0;
+	border-block: 1px solid var(--ds-color-border);
+	list-style: none;
+	font-family: var(--font-meta);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+/* Thai has no capitals to space out, and reads small at the mono label's size. */
+.org-trust:lang(th) {
+	font-size: 13px;
+	letter-spacing: 0;
+}
+
+.org-trust-item {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 14px 8px;
+	text-wrap: balance;
+}
+
+.org-trust-item:nth-child(even) {
+	border-left: 1px solid var(--ds-color-border);
+}
+
+.org-trust-item:nth-child(n + 3) {
+	border-top: 1px solid var(--ds-color-border);
+}
+
+@media (min-width: 48rem) {
+	.org-trust {
+		grid-template-columns: repeat(4, auto);
+	}
+
+	.org-trust-item:nth-child(n + 2) {
+		border-left: 1px solid var(--ds-color-border);
+	}
+
+	.org-trust-item:nth-child(n + 3) {
+		border-top: 0;
+	}
+}

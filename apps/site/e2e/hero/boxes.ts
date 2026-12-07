@@ -79,7 +79,8 @@ export async function textBoxes(page: Page): Promise<readonly TextBox[]> {
 				box: { x: box.x, y: box.y, width: box.width, height: box.height },
 			}
 		}
-		const ground = document.querySelector(".hero-ground")
+		// A page with no ground (the organisation home) is measured against the hero's own surface.
+		const ground = document.querySelector(".hero-ground") ?? document.querySelector("[data-hero]")
 		if (ground === null) return []
 		const groundBox = ground.getBoundingClientRect()
 		const roots = [...document.querySelectorAll("header, [data-hero]")]

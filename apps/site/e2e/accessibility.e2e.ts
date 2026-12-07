@@ -73,7 +73,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
 test.describe("a light device", () => {
 	test.use({ colorScheme: "light", viewport: VIEWPORTS.phone, reducedMotion: "reduce" })
 
-	test("still gets the dark Theme", async ({ page }) => {
+	test("still gets the cream light Theme", async ({ page }) => {
 		await openPage(page, homeOf("en"))
 		await expectShippedTheme(page)
 	})

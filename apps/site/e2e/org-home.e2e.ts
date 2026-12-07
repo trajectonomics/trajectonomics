@@ -52,3 +52,15 @@ for (const viewport of VIEWPORTS) {
 		})
 	}
 }
+
+for (const language of ["en", "th"] as const) {
+	test(`the hero shows the Dashboard poster and the OpenJot phone, and the product cards carry no picture (${language})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await openPage(page, orgHomeOf(language))
+		await expect(page.locator("[data-hero] [data-live] .live-poster")).toBeVisible()
+		await expect(page.locator("[data-hero] [data-phone]")).toBeVisible()
+		await expect(page.locator("[data-org-products] img")).toHaveCount(0)
+	})
+}

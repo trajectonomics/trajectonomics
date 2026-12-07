@@ -28,6 +28,13 @@ describe("the lines a share image's statement is set on", () => {
 		expect(statementLines(text).join(" ")).toBe("traj คือซอฟต์แวร์จำลองการเงิน ไม่มีแดชบอร์ด")
 	})
 
+	it("starts a new line at each newline, even when the line has room", () => {
+		expect(statementLines("See where your money goes,\nand when you can stop.")).toEqual([
+			"See where your money goes,",
+			"and when you can stop.",
+		])
+	})
+
 	it("reads an empty statement as no lines", () => {
 		expect(statementLines("   ")).toEqual([])
 	})

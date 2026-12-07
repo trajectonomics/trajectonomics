@@ -10,8 +10,10 @@ import { glyphsHidden, HIDE_GLYPHS } from "./glyphs"
 const WIDE_PHONE = { width: 639, height: 900 } as const
 
 /**
- * How many pixels in one CSS box are as light as the header text's foreground, read from a screenshot
- * the way `measure` reads its ground: through the page's own canvas, at the device scale factor.
+ * How many pixels in one CSS box stand out from the box's own ground by as much as the header text's
+ * foreground does, read from a screenshot the way `measure` reads its ground: through the page's own
+ * canvas, at the device scale factor. The ground is the box's top-left pixel, so the count holds on a
+ * dark ground and on a light one.
  */
 async function foregroundPixels(
 	page: Page,
@@ -46,7 +48,8 @@ async function foregroundPixels(
 			for (let y = top; y < bottom; y += 1) {
 				for (let x = left; x < right; x += 1) pixels.push((y * canvas.width + x) * 4)
 			}
-			return pixels.filter((index) => luminance(index) >= 0.9).length
+			const ground = luminance(pixels[0] ?? 0)
+			return pixels.filter((index) => Math.abs(luminance(index) - ground) >= 0.9).length
 		},
 		{ base64: png.toString("base64"), box },
 	)

@@ -1,0 +1,110 @@
+/*
+ * The organisation home's hero: the copy beside both apps, each live, then a quiet strip of trust
+ * facts, all on the page's own surface. No ground, no glow. Every colour is a Semantic Token Role.
+ * From 56.25 rem the Dashboard fills the right column and the OpenJot phone overlaps its lower-right
+ * corner; below that only the phone shows, centred, at the size its own page uses.
+ */
+
+.org-hero-inner {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 2.5rem;
+	max-width: 72rem;
+	margin: 0 auto;
+	padding: 6.5rem 1.25rem 3rem;
+}
+
+@media (min-width: 40rem) {
+	.org-hero-inner {
+		padding: 8rem 1.5rem 4rem;
+	}
+}
+
+@media (min-width: 56.25rem) {
+	.org-hero-inner {
+		grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+		align-items: center;
+		column-gap: 3.5rem;
+		padding-block: 7rem 2.5rem;
+	}
+}
+
+.org-hero-copy {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.org-hero-heading {
+	margin: 1.5rem 0 0;
+	font-size: clamp(1.875rem, 9.2vw, 2.75rem);
+	line-height: 1.15;
+	text-wrap: balance;
+}
+
+.org-hero-heading:lang(th) {
+	line-height: 1.35;
+}
+
+@media (min-width: 40rem) {
+	.org-hero-heading {
+		font-size: 3.25rem;
+	}
+}
+
+@media (min-width: 56.25rem) {
+	.org-hero-heading {
+		font-size: clamp(2.25rem, 3.6vw, 2.875rem);
+	}
+}
+
+.org-hero-line {
+	display: block;
+}
+
+/* A Thai span would otherwise take the 1.8 the Theme gives every Thai element, whatever the headline says. */
+.org-hero-heading .org-hero-line {
+	line-height: inherit;
+}
+
+.org-hero-lede {
+	max-width: 30rem;
+	margin: 1.25rem 0 0;
+	text-wrap: pretty;
+}
+
+.org-hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 24px;
+	margin-top: 2rem;
+}
+
+.org-hero-demo {
+	display: inline-flex;
+	min-height: 2.5rem;
+	align-items: center;
+	gap: 6px;
+}
+
+.org-hero-demo-arrow {
+	flex: none;
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+.org-hero-demo-text {
+	text-decoration: underline;
+	text-decoration-color: var(--ds-color-border);
+	text-underline-offset: 5px;
+}
+
+.org-hero-demo:hover .org-hero-demo-text {
+	text-decoration-color: currentColor;
+}
+
+.org-hero-demo:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 4px;
+}

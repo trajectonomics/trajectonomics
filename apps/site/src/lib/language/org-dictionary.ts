@@ -20,8 +20,20 @@ export interface OrgDictionary {
 	readonly heroHeadingAccent: string
 	/** The lede under the headline: what the organisation builds and the promise it keeps. */
 	readonly heroSubline: string
-	/** The hero's one link down to the products. */
+	/** The hero's filled link down to the products. */
 	readonly heroCta: string
+	/** The hero's text link to the hosted Demo. */
+	readonly heroDemoLink: string
+	/** The four facts of the strip under the hero. */
+	readonly heroTrust: readonly string[]
+	/** The label that says the hero's plan is a sample, not the reader's. */
+	readonly planSample: string
+	/** The sample plan's stop month, written on its line. */
+	readonly planStopDate: string
+	/** What the stop point means, under its month. */
+	readonly planStopLabel: string
+	/** The sample plan's picture, for a screen reader. */
+	readonly planDescription: string
 	/** The small label above the products' heading. */
 	readonly productsEyebrow: string
 	/** The products section's `h2`. */
@@ -38,8 +50,6 @@ export interface OrgDictionary {
 	readonly openRetirePlatforms: string
 	/** The card's status line: what is available and what is still coming. */
 	readonly openRetireStatus: string
-	/** The alt text of OpenRetire's screenshot: the desktop app's FI date view. */
-	readonly openRetireImageAlt: string
 	/** The card's filled link to the OpenRetire page. */
 	readonly openRetireLink: string
 	/** The card's outlined link to the hosted Demo. */
@@ -54,8 +64,6 @@ export interface OrgDictionary {
 	readonly openJotPlatforms: string
 	/** The card's status line: its closed test, as its own page states it. */
 	readonly openJotStatus: string
-	/** The alt text of OpenJot's screenshot: the app's home screen. */
-	readonly openJotImageAlt: string
 	/** The card's link to the OpenJot page. */
 	readonly openJotLink: string
 	/** The small label above the build principles. */

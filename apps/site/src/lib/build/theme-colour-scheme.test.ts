@@ -6,10 +6,10 @@ import { checkThemeColourScheme } from "./theme-colour-scheme"
 const PAGE = `<!DOCTYPE html><html lang="en" data-theme="dark"><head><link rel="stylesheet" href="/_astro/site.css"></head><body><main></main></body></html>`
 
 /** The shipped Theme's own declaration, the way the Site's stylesheet writes it. */
-const DARK = '[data-theme="dark"]{color-scheme:dark}'
+const LIGHT = '[data-theme="light"]{color-scheme:light}'
 
 /** One built Site of a page and the stylesheet it loads. */
-function build(css = DARK): readonly BuiltFile[] {
+function build(css = LIGHT): readonly BuiltFile[] {
 	return [
 		{ path: "index.html", content: PAGE },
 		{ path: "_astro/site.css", content: css },
@@ -29,8 +29,8 @@ describe("the `color-scheme` the shipped Theme declares", () => {
 		expect(codes(build(""))).toEqual(["THEME_COLOUR_SCHEME_MISSING"])
 	})
 
-	it("fails a stylesheet that states only the light Theme's `color-scheme`", () => {
-		expect(codes(build('[data-theme="light"]{color-scheme:light}'))).toEqual([
+	it("fails a stylesheet that states only the dark Theme's `color-scheme`", () => {
+		expect(codes(build('[data-theme="dark"]{color-scheme:dark}'))).toEqual([
 			"THEME_COLOUR_SCHEME_MISSING",
 		])
 	})
@@ -39,7 +39,7 @@ describe("the `color-scheme` the shipped Theme declares", () => {
 		const files = [
 			{ path: "index.html", content: PAGE },
 			{ path: "_astro/site.css", content: '@import "./scheme.css";body{color:red}' },
-			{ path: "_astro/scheme.css", content: DARK },
+			{ path: "_astro/scheme.css", content: LIGHT },
 		]
 		expect(codes(files)).toEqual([])
 	})
@@ -47,6 +47,6 @@ describe("the `color-scheme` the shipped Theme declares", () => {
 	it("names the `color-scheme` owed, and the page that paints without it", () => {
 		const [failure] = checkThemeColourScheme(build(""))
 		expect(failure?.path).toBe("/")
-		expect(failure?.message).toContain("color-scheme: dark")
+		expect(failure?.message).toContain("color-scheme: light")
 	})
 })

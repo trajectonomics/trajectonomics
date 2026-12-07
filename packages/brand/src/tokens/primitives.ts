@@ -12,6 +12,11 @@ export interface PrimitiveTokenPalette {
 	readonly neutral800: PrimitiveToken
 	readonly neutral900: PrimitiveToken
 	readonly neutral950: PrimitiveToken
+	readonly stone600: PrimitiveToken
+	readonly stone900: PrimitiveToken
+	readonly cream50: PrimitiveToken
+	readonly cream100: PrimitiveToken
+	readonly cream200: PrimitiveToken
 	readonly red400: PrimitiveToken
 	readonly red600: PrimitiveToken
 	readonly orange50: PrimitiveToken
@@ -21,10 +26,12 @@ export interface PrimitiveTokenPalette {
 	readonly green50: PrimitiveToken
 	readonly green400: PrimitiveToken
 	readonly green700: PrimitiveToken
+	readonly green800: PrimitiveToken
 	readonly green950: PrimitiveToken
 	readonly amber50: PrimitiveToken
 	readonly amber400: PrimitiveToken
 	readonly amber700: PrimitiveToken
+	readonly amber800: PrimitiveToken
 	readonly amber950: PrimitiveToken
 	readonly sky50: PrimitiveToken
 	readonly sky400: PrimitiveToken
@@ -72,6 +79,11 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 	neutral800: createPrimitiveToken({ name: "color.neutral.800", type: "color", value: "#262626" }),
 	neutral900: createPrimitiveToken({ name: "color.neutral.900", type: "color", value: "#171717" }),
 	neutral950: createPrimitiveToken({ name: "color.neutral.950", type: "color", value: "#0a0a0a" }),
+	stone600: createPrimitiveToken({ name: "color.stone.600", type: "color", value: "#57534e" }),
+	stone900: createPrimitiveToken({ name: "color.stone.900", type: "color", value: "#1c1917" }),
+	cream50: createPrimitiveToken({ name: "color.cream.50", type: "color", value: "#faf7f0" }),
+	cream100: createPrimitiveToken({ name: "color.cream.100", type: "color", value: "#f3eee3" }),
+	cream200: createPrimitiveToken({ name: "color.cream.200", type: "color", value: "#e4dccb" }),
 	red400: createPrimitiveToken({ name: "color.red.400", type: "color", value: "#ff6467" }),
 	red600: createPrimitiveToken({ name: "color.red.600", type: "color", value: "#e7000b" }),
 	orange50: createPrimitiveToken({ name: "color.orange.50", type: "color", value: "#fff7ed" }),
@@ -81,10 +93,12 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 	green50: createPrimitiveToken({ name: "color.green.50", type: "color", value: "#f0fdf4" }),
 	green400: createPrimitiveToken({ name: "color.green.400", type: "color", value: "#4ade80" }),
 	green700: createPrimitiveToken({ name: "color.green.700", type: "color", value: "#15803d" }),
+	green800: createPrimitiveToken({ name: "color.green.800", type: "color", value: "#166534" }),
 	green950: createPrimitiveToken({ name: "color.green.950", type: "color", value: "#052e16" }),
 	amber50: createPrimitiveToken({ name: "color.amber.50", type: "color", value: "#fffbeb" }),
 	amber400: createPrimitiveToken({ name: "color.amber.400", type: "color", value: "#fbbf24" }),
 	amber700: createPrimitiveToken({ name: "color.amber.700", type: "color", value: "#b45309" }),
+	amber800: createPrimitiveToken({ name: "color.amber.800", type: "color", value: "#92400e" }),
 	amber950: createPrimitiveToken({ name: "color.amber.950", type: "color", value: "#451a03" }),
 	sky50: createPrimitiveToken({ name: "color.sky.50", type: "color", value: "#f0f9ff" }),
 	sky400: createPrimitiveToken({ name: "color.sky.400", type: "color", value: "#38bdf8" }),

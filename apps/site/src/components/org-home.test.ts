@@ -50,19 +50,26 @@ describe("the organisation home in every Language", () => {
 			expect(cards[1]).toContain(dictionary.openJotQuestion)
 		})
 
-		it(`shows each product's own screenshot with its alt text (${language})`, async () => {
+		it(`puts both live apps in the hero: the Dashboard window with its poster, and the OpenJot phone (${language})`, async () => {
 			const page = scanComponent(await renderComponent(OrgHome, { language }))
-			const images = elementsByTag(page, "img").filter((image) =>
-				["/features/fi.webp", "/openjot/home.webp"].includes(image.attributes["src"] ?? ""),
+			expect(withAttribute(page, "data-hero-ground")).toHaveLength(0)
+			expect(withAttribute(page, "data-live")).toHaveLength(1)
+			expect(withAttribute(page, "data-phone")).toHaveLength(1)
+			const [poster, ...others] = withClass(page, "live-poster")
+			expect(others).toHaveLength(0)
+			expect(poster?.tag).toBe("img")
+			expect(poster?.attributes["src"]).toBe("/features/fi.webp")
+			expect(poster?.attributes["alt"]).toBe("")
+		})
+
+		it(`keeps the product cards to a name, a question and a link, with no second picture (${language})`, async () => {
+			const page = scanComponent(await renderComponent(OrgHome, { language }))
+			const cardImages = elementsByTag(page, "img").filter((image) =>
+				image.ancestors.some((ancestor) =>
+					(ancestor.attributes["class"] ?? "").split(" ").includes("org-product"),
+				),
 			)
-			expect(images.map((image) => image.attributes["src"])).toEqual([
-				"/features/fi.webp",
-				"/openjot/home.webp",
-			])
-			expect(images.map((image) => image.attributes["alt"])).toEqual([
-				dictionary.openRetireImageAlt,
-				dictionary.openJotImageAlt,
-			])
+			expect(cardImages).toHaveLength(0)
 		})
 	}
 })

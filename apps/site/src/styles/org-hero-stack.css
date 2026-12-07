@@ -1,0 +1,80 @@
+/*
+ * The hero's right column (`org-hero.css`): the Dashboard window, with the OpenJot phone in front of
+ * its lower-right corner from 56.25 rem, where it covers the end of the plan rather than today's
+ * answer. Below that the window is hidden with CSS, so its iframe never loads on a phone, and the
+ * phone stands alone, centred, at the size its own page uses.
+ */
+
+.org-hero-stack {
+	min-width: 0;
+}
+
+.org-hero-window {
+	display: none;
+}
+
+@media (min-width: 56.25rem) {
+	.org-hero-stack {
+		position: relative;
+	}
+
+	.org-hero-window {
+		display: block;
+	}
+
+	.org-hero-window .live-viewport {
+		height: min(60svh, 34rem);
+	}
+
+	/*
+	 * The phone is 34% of the window's width and pokes out past its bottom edge (from 75 rem, its
+	 * right edge too) by 10% of its own width: a percentage margin is always of the containing block's
+	 * width, so -3.4% is 10% of the phone.
+	 */
+	.org-hero-phone {
+		position: absolute;
+		z-index: 1;
+		bottom: 0;
+		right: 0;
+		width: 34%;
+		margin-bottom: -3.4%;
+	}
+
+	.org-hero-phone .openjot-live,
+	.org-hero-phone .openjot-live-phone {
+		max-width: none;
+	}
+
+	.org-hero-phone .openjot-live-hint {
+		display: none;
+	}
+
+	/*
+	 * The phone is about 180 px wide here, narrower than any phone the app is drawn for, so the frame
+	 * lays out at 2.5 times the screen (about 450 px at 1280 px, 375 px at 900 px) and is scaled to
+	 * 40%, the way LiveWindow zooms the Dashboard.
+	 */
+	.org-hero-phone .openjot-live-screen iframe {
+		width: 250%;
+		height: 250%;
+		transform: scale(0.4);
+		transform-origin: 0 0;
+	}
+
+	/* One visible "Try the app" in the hero: the Dashboard's. The phone's label stays in its link's name. */
+	.org-hero-phone .openjot-live-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+/* From 75 rem the page's gutter has room, so the phone pokes out past the window's right edge too. */
+@media (min-width: 75rem) {
+	.org-hero-phone {
+		right: -3.4%;
+	}
+}

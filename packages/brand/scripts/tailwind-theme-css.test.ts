@@ -153,7 +153,7 @@ describe("Tailwind theme stylesheet", () => {
 		const light = resolveUtilityValue(css, "light", "bg-primary", "background-color")
 		const dark = resolveUtilityValue(css, "dark", "bg-primary", "background-color")
 
-		expect(light).toBe("#171717")
+		expect(light).toBe("#1c1917")
 		expect(dark).toBe("#e5e5e5")
 		expect(light).not.toBe(dark)
 	})

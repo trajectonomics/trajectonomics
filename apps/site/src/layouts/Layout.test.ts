@@ -70,17 +70,17 @@ async function miss(language: Language): Promise<Rendered> {
 
 describe("the Layout every page renders", () => {
 	for (const { language } of LANGUAGES) {
-		it(`asks for the dark Theme and paints the browser bar once, with no media (${language})`, async () => {
+		it(`asks for the light Theme and paints the browser bar once, with no media (${language})`, async () => {
 			const rendered = await home(language)
 			const [html] = elementsByTag(rendered.page, "html")
-			expect(html?.attributes["data-theme"]).toBe("dark")
+			expect(html?.attributes["data-theme"]).toBe("light")
 			const paints = metas(rendered.page).filter(
 				(meta) => meta.attributes["name"] === "theme-color",
 			)
 			expect(paints).toHaveLength(1)
 			expect(paints[0]?.attributes["media"]).toBeUndefined()
 			expect(paints[0]?.attributes["content"]).toBe(PAINT?.colour)
-			expect(paints[0]?.attributes["content"]).toBe("#0a0a0a")
+			expect(paints[0]?.attributes["content"]).toBe("#faf7f0")
 		})
 
 		it(`carries no script that reads the device scheme (${language})`, async () => {

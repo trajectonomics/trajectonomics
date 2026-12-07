@@ -1,11 +1,11 @@
 /*
- * The Web Consumer Contract, in its documented order: Tailwind, the dark Prebuilt Theme CSS, then the
+ * The Web Consumer Contract, in its documented order: Tailwind, the light Prebuilt Theme CSS, then the
  * Tailwind Theme Stylesheet that turns the Semantic Token Roles into utility colours (design-system
- * ADR 0005). The Site ships the dark Theme only ([ADR 0043]). There is no `dark:` variant: it would
- * follow the device scheme rather than `data-theme`, and the colour-literal check rejects one.
+ * ADR 0005). The Site ships the cream light Theme only (ADR 0048). There is no `dark:` variant: it
+ * would follow the device scheme rather than `data-theme`, and the colour-literal check rejects one.
  */
 @import "tailwindcss";
-@import "@trajectonomics/brand/current/dark.css";
+@import "@trajectonomics/brand/current/light.css";
 @import "@trajectonomics/brand/tailwind.css";
 /* The Theme's own type: the sans stack with its Thai fallback, line height 1.7 and Thai 1.8. */
 @import "@trajectonomics/brand/typography.css";
@@ -24,6 +24,9 @@
 @import "./sections.css";
 @import "./org.css";
 @import "./org-build.css";
+@import "./org-hero.css";
+@import "./org-hero-stack.css";
+@import "./org-trust.css";
 @import "./app.css";
 @import "./features.css";
 @import "./live-demo.css";
@@ -63,17 +66,17 @@
  * Tailwind's automatic source detection reads every file it is not told to skip, and the checks' own
  * fixtures spell classes the Site never ships (a `dark:` variant is what the colour-literal rule
  * forbids). A test file must not become a stylesheet source: it would ship the device-scheme media
- * query every build refuses to answer ([ADR 0043]).
+ * query every build refuses to answer (ADR 0048).
  */
 @source not "../**/*.test.ts";
 
 /*
  * The one Theme states its own `color-scheme`, so the browser's own scrollbars and controls follow
- * the page and not the device: the pinned Theme CSS states no `color-scheme`, and every build ships
- * the dark Theme only ([ADR 0043]).
+ * the page and not the device: the pinned Theme CSS states no `color-scheme`. The Site ships the
+ * cream light Theme only (ADR 0048).
  */
-[data-theme="dark"] {
-	color-scheme: dark;
+[data-theme="light"] {
+	color-scheme: light;
 }
 
 /*

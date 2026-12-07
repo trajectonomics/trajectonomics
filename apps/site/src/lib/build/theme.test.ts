@@ -33,18 +33,18 @@ describe("the Theme the markup asks for", () => {
 		expect(codes(page('data-theme="sepia"'))).toContain("THEME_ATTRIBUTE_NOT_PUBLISHED")
 	})
 
-	it("fails a page that asks for the light Theme, which no build ships", () => {
-		expect(codes(page('data-theme="light"'))).toContain("THEME_ATTRIBUTE_NOT_SHIPPED")
+	it("fails a page that asks for the dark Theme, which this demo does not ship", () => {
+		expect(codes(page('data-theme="dark"'))).toContain("THEME_ATTRIBUTE_NOT_SHIPPED")
 	})
 
 	it("lets a data block sit in the head, because the page runs none of it", () => {
 		const data = '<script type="application/ld+json">{"@context":"https://schema.org"}</script>'
-		expect(codes(page('data-theme="dark"', `${data}${LINK}`))).toEqual([])
+		expect(codes(page('data-theme="light"', `${data}${LINK}`))).toEqual([])
 	})
 
 	it("judges the Not-found page as well, not only the index page", () => {
 		const files = [
-			{ path: "index.html", content: page('data-theme="dark"') },
+			{ path: "index.html", content: page('data-theme="light"') },
 			{ path: "404.html", content: page("lang-en", LINK) },
 			{ path: "_astro/site.css", content: TEST_BUILT_CSS },
 		]
@@ -76,7 +76,7 @@ describe("the Theme in the stylesheet the page loads", () => {
 	})
 
 	it("passes a stylesheet that carries only the shipped Theme", () => {
-		const css = `[data-theme=dark]{color-scheme:dark;--ds-color-background:#0a0a0a;--ds-color-foreground:#fafafa;--ds-color-card:#171717;--ds-color-muted:#262626;--ds-color-muted-foreground:#a1a1a1;--ds-color-stage:#0a0a0a;--ds-color-stage-foreground:#fafafa}`
+		const css = `[data-theme=light]{color-scheme:light;--ds-color-background:#fff;--ds-color-foreground:#0a0a0a;--ds-color-card:#fff;--ds-color-muted:#f5f5f5;--ds-color-muted-foreground:#525252;--ds-color-stage:#171717;--ds-color-stage-foreground:#fafafa}`
 		expect(codes(undefined, css)).toEqual([])
 	})
 
