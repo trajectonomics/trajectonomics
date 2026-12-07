@@ -19,6 +19,9 @@ export interface WidgetSnapshot {
     keepItUp: string;
     comeBack: string;
     tapToStart: string;
+    /** The Add and Scan buttons' descriptions, and the launcher shortcuts' names (#1339). */
+    add: string;
+    scan: string;
   };
 }
 
@@ -30,6 +33,8 @@ const LABELS = {
     keepItUp: "Open today to keep it!",
     comeBack: "{n} days away. Come back!",
     tapToStart: "Tap to start!",
+    add: "Add",
+    scan: "Scan",
   },
   th: {
     streakUnit: "วันต่อเนื่อง",
@@ -37,6 +42,8 @@ const LABELS = {
     keepItUp: "เปิดวันนี้นะ อย่าให้หลุด!",
     comeBack: "หายไป {n} วันแล้ว กลับมานะ!",
     tapToStart: "แตะเพื่อเริ่ม!",
+    add: "เพิ่ม",
+    scan: "สแกน",
   },
 } as const;
 

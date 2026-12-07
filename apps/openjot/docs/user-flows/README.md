@@ -6,7 +6,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 
 | File | What it covers | Functions |
 |---|---|---|
-| [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 56 |
+| [home.md](home.md) | Home tab, month, search, rows, FAB and scan entry, guides, widget, reminder, lock | 58 |
 | [records.md](records.md) | Add and edit expense, income, transfer and investment buy; slip scanning and review | 47 (2 are gaps: no duplicate, no photo) |
 | [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, net worth, and the monthly update session | 35 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
@@ -40,7 +40,7 @@ xychart-beta
 |---|---|---|---|
 | J1 Lunch paid by PromptPay, typed by hand | 7 · 0 · 1 (9 when the last wallet was not the bank) | 7 | Most days the auto scan imports the e-slip with 0 taps after the launcher, unless the 10-minute cooldown blocks it (I9). |
 | J2 Five expenses from memory, end of day | 29 · 0 · 0 | 29 | I8 saves a category tap per item only when a payee is typed, which costs a tap and a field of its own. |
-| J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot |
+| J3 Monthly update: 3 banks, 1 card, 3 holdings | 43 · 3 · **14** (7 round trips) | ~19 with I11 alone; ~14 with I13 too; 12 moves | I11 balance session (with I2 and I3 inside it), I13 balance screenshot, I20 copied amount; I21 gives the card a slot |
 | J4 Install, tour, wallets, first expense | 46 · 2 · 1 | ~38 | I16 wallets from scanned slips, I17 guides as cards |
 | J5 Dinner split 4 ways, two PromptPay paybacks | 26 · 3 · 3 | ~20 | I14 match a payback slip to the debt |
 | J6 Credit card statement PDF | 4 · 1 · 1 | 4 | Already short through the share sheet |
@@ -55,7 +55,7 @@ Ranked by taps lost per month for a typical person, not per action.
 1. **Every new record starts with no category, and a wallet change costs 2 taps.** The wallet starts on the last one saved for a record (`defaultWallet.ts:17-25`, `+page.svelte:659-663`), so a person who keeps paying from one wallet no longer taps it each time. The category still resets on every new record (`RecordSheet.svelte:91`), so a categorised expense costs 2 taps on the category, 10 to 20 times a day. ([records.md](records.md) rows 1 to 3)
 2. **The monthly wealth update is 43 taps and 7 round trips to other apps (14 moves).** Each balance costs: the card, Update balance, the amount, AC, check, then close. The old balance is prefilled and new digits append to it, so typing 13800 over 12450 gives 1245013800 until AC is tapped (`ReconcileSheet.svelte:66`). There is no way to step from one wallet to the next. ([wallets.md](wallets.md) rows 19 to 27 and the session table; [journeys.md](journeys.md) J3)
 3. **Scanned slips cost 2 taps each to clear.** A slip counts as reviewed only after a full sheet Save (`db.rs:1602`). Accepting a category guess does not clear it (`db.rs:1157`). Twenty slips cost about 40 taps. ([records.md](records.md) rows 37 to 40)
-4. **No fast way in from outside the app.** The widget opens Home only (`MooWidget.kt:99`), although `WIDGET_ADD` and `WIDGET_SCAN` are still handled (`MainActivity.kt:150-151`, `+page.svelte:1844`). The reminder notification also lands on Home, not on a new record (`DailyReminder.kt`). ([home.md](home.md) H50 to H54)
+4. **The reminder notification lands on Home, not on a new record.** The widget and launcher part of this item is fixed (#1339): the widget's Add and Scan buttons and the launcher's Add and Scan shortcuts open the record sheet or the scan in one tap (`MooWidget.kt:87-88`, `LauncherShortcuts.kt:32-33`). The reminder notification still opens Home only (`DailyReminder.kt:135-147`). ([home.md](home.md) H50 to H59)
 5. **A payback is entered twice.** A friend's PromptPay e-slip imports as ordinary income, and the debt is then marked paid by hand. Marking it from Debts as well writes a second money-in. ([debts.md](debts.md) rows 13, 32 and 33; [journeys.md](journeys.md) J5)
 6. **An uneven split still means typing each share.** Split equally (`RecordSheet.svelte:1326`) makes an even split one tap, but a share that is not equal is typed on its row, with a focus tap and a field per friend. ([journeys.md](journeys.md) J5)
 7. **Changing a category from Summary takes 5 taps, against 2 on Home.** The category list has no quick picker, and Uncategorized has no bulk action. ([summary.md](summary.md) rows 15 and 34)
@@ -73,9 +73,9 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 |---|---|---|---|---|
 | I2 | Select the prefilled value so typing replaces it: balance check, holding value, budget limit. Drop the `5000` budget default for a placeholder | 1 tap per balance; prevents appended digits | J3 | `ReconcileSheet.svelte:66`, `HoldingSheet.svelte:309-330`, `SummaryView.svelte:100` |
 | I3 | After saving a balance, go back to the wallet list, or show a "Next wallet" button | 1 tap per wallet | J3 | `WalletView.svelte:636-657` |
-| I4 | Give the widget its add and scan buttons back, and add launcher shortcuts (long-press the icon → Add, Scan) using the same intents | 1 to 2 taps per entry from the home screen | J1, J2 | `MooWidget.kt:99`; the handlers already exist |
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
 | I10 | Summary list rows get Home's quick category picker; budgets get inline edit and an undo on delete | 3 taps per category change; about 6 per budget edit | — | `CategoryRecordsView.svelte:172-182`, `SummaryView.svelte:956-963` |
+| I20 | Offer a copied amount: while an amount or balance pad is open and the person comes back to the app with an amount copied, show "Use ฿13,800?"; one tap fills it, ignoring it changes nothing | All typing for that amount (about 5 keys per balance) | J3, J1, J7 | `Numpad.svelte:38-44` already parses a paste. **Owner decided (2026-12-07): yes, #1341.** Read the clipboard only while the pad is open, never on every resume: Android shows a "pasted from your clipboard" notice on each read. Whether Thai bank apps let a person copy the amount is `unverified` |
 
 ### Bigger changes (medium effort)
 
@@ -87,13 +87,14 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 | I14 | **Match a payback slip to the debt.** When an imported income matches one person's open debt, ask once on the scan banner: "Mark Ploy's ฿300 paid?" | 3 taps per payback; no double entry | J5 | Must be dismissible, so a salary is never marked as a payback |
 | I16 | Create wallets from the banks the first scan found, each marked as needing a balance | ~2 taps per bank | J4 | Today the wallet list starts empty even though 20 banks are enabled in the database |
 | I17 | Show first-visit guides as dismissible Home cards instead of full sheets | 1 tap per guide | J4 | `guides.ts:189-198` |
-| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decision:** this changes what "reviewed" means |
+| I18 | Bulk review: "Accept all N guesses" on a day, and one "Mark all reviewed" after a scan | ~2 taps per slip | J1 | **Owner decided (2026-12-07): accepting a category guess marks the slip reviewed** (#1344), so a single accepted guess also clears it (records.md idea 11) |
 | I19 | Keep a half-typed sheet as a draft, so Android closing the WebView during a long stay in the bank app does not lose it | Re-entry after a lost sheet | J3, J7 | `unverified` on a device; the code has nowhere to restore it from |
+| I21 | **Credit card accounts.** A card is a liability wallet: its outstanding balance has a slot in the balance update, statement lines file on the card instead of the bank, and paying the bill is a transfer from the bank to the card | Makes J3's card round trip record something; J6 lands on the card | J3, J6 | **Owner decided (2026-12-07): yes, #1345**, which takes over item 1 of #1133. Card accounts are left out on purpose today (`wallet.rs:2788-2793` tests it), so it starts with an ADR: the liability model, statement lines, paying the bill, and moving existing statement records |
 
 ### Needs a product decision first
 
-- **A credit card account.** J3 and J6 have nowhere to put a card's outstanding balance. Card accounts are left out on purpose today (`wallet.rs:2743` tests it), so this is a product change, not a fix.
-- **Offering the clipboard on return.** "Use ฿13,800?" when the person comes back with an amount copied would remove the typing. The pad's Paste button already reads the clipboard on tap (`Numpad.svelte:38-44`). Reading it unprompted on resume makes Android show a "pasted from your clipboard" notice and raises a trust question. Show the chip only while a balance or amount sheet is open.
+The owner decided the credit card account, the clipboard offer and what an accepted guess means on 2026-12-07 (#1350); they are now I21, I20 and I18.
+
 - **Reading bank notifications.** A notification listener could pick up amounts from bank push notifications. It needs a special permission, Google Play treats it as sensitive, and a bad parse files the wrong amount. Not recommended now.
 - **Opening the bank's app from its wallet.** Store each bank's and invest app's Android package id and add an Open button on the wallet sheet. It saves finding the icon but not the switch itself, and package ids can change.
 
@@ -109,7 +110,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 
 ## How this was made
 
-Six Claude Haiku 5.5 subagents (on OpenCode, through the Anthropic platform) each read one area of the code and counted taps under the rules above. One Grok 4.7 subagent (on Grok Build) walked the seven journeys across apps. The lead session then checked their boldest claims against the code and corrected the area files where they were wrong. For example, three reports said a first scan needs a second Scan tap after the permission prompt. It does not: granting the permission re-runs the scan (`+page.svelte:2281-2286`). The widget's add action, which one report counted as reachable, is not: the current widget layout only opens Home. Corrections in the area files are marked "corrected on review".
+Six Claude Haiku 5.5 subagents (on OpenCode, through the Anthropic platform) each read one area of the code and counted taps under the rules above. One Grok 4.7 subagent (on Grok Build) walked the seven journeys across apps. The lead session then checked their boldest claims against the code and corrected the area files where they were wrong. For example, three reports said a first scan needs a second Scan tap after the permission prompt. It does not: granting the permission re-runs the scan (`+page.svelte:2281-2286`). The widget's add action, which one report counted as reachable, was not: the widget layout then only opened Home, and its Add and Scan buttons came back in #1339. Corrections in the area files are marked "corrected on review".
 
 ## Keeping this current
 

@@ -7,4 +7,7 @@
     <string name="widget_tap_to_start">Tap to start!</string>
     <!-- Fallback when an older snapshot has no comeBack label; %d is the days away. -->
     <string name="widget_come_back">%d days away. Come back!</string>
+    <!-- Fallbacks for the Add and Scan buttons and their launcher shortcuts (#1339), used until the app has sent its labels. -->
+    <string name="widget_add">Add</string>
+    <string name="widget_scan">Scan</string>
 </resources>

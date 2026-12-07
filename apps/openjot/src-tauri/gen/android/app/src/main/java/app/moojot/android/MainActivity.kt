@@ -151,6 +151,9 @@ class MainActivity : TauriActivity() {
             MooWidget.ACTION_SCAN -> "scan"
             else -> return
         }
+        // Handled once: an activity recreated later (after the system reclaims it) gets the same
+        // intent back, and must not open the sheet or start the scan a second time.
+        intent?.action = null
         pendingWidgetAction = action
         emitEvent("moojot:widget-action", JSONObject().put("action", action).toString())
     }

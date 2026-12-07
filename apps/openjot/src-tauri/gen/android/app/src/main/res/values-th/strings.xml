@@ -3,4 +3,6 @@
     <string name="widget_description">สถิติการเปิด OpenJot ของคุณ</string>
     <string name="widget_tap_to_start">แตะเพื่อเริ่ม!</string>
     <string name="widget_come_back">หายไป %d วันแล้ว กลับมานะ!</string>
+    <string name="widget_add">เพิ่ม</string>
+    <string name="widget_scan">สแกน</string>
 </resources>
