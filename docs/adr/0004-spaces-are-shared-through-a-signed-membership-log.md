@@ -53,9 +53,11 @@ The relay can't be trusted to say who is a member: if it could add a member, it 
 
    **Who vouched for a member's keys** is part of the log's state: the author of the `add` or
    `key-change` that last set them. An admin can add a member, or change a writer's keys, with
-   keys the admin holds. So promoting a member to `admin` and transferring ownership both need
-   keys the owner vouched for: if an admin set them, the owner first writes a `key-change` with
-   the same keys after comparing the safety code. A member who leaves and is added again stops
+   keys the admin holds. So promoting a member to `admin`, moving a member to `emergency` and
+   transferring ownership all need keys the owner vouched for: if anyone other than the current
+   owner set them, the owner first writes a `key-change` with the same keys after comparing the
+   safety code. Only the owner can take either role away, so it is the owner who must check the
+   keys behind it. A member who leaves and is added again stops
    being one who left.
 
    The kinds of entry:
