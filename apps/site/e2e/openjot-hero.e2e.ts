@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import { openJotDictionaryFor } from "../src/lib/language/openjot-dictionary"
 import { heroBoxes } from "./openjot-hero-boxes"
 import { OPENJOT_PAGES, openPage, type PageUnderTest } from "./pages"
@@ -6,6 +6,16 @@ import { OPENJOT_PAGES, openPage, type PageUnderTest } from "./pages"
 const ENGLISH = OPENJOT_PAGES[0]
 const THAI = OPENJOT_PAGES[1]
 if (ENGLISH === undefined || THAI === undefined) throw new Error("the Site lacks an OpenJot page")
+
+/** The left edge the sections below the hero share, so the copy can line up with them. */
+async function sectionLeft(page: Page): Promise<number> {
+	return page.evaluate(() => {
+		const inner = document.querySelector(".section-inner")
+		if (inner === null) return 0
+		const style = getComputedStyle(inner)
+		return inner.getBoundingClientRect().left + parseFloat(style.paddingLeft)
+	})
+}
 
 /** The hero holds the one sign-up, and the closing action lands on it (ADR 0046, ADR 0040). */
 test("the sign-up is inside the hero, and the closing action lands on it", async ({ page }) => {
@@ -32,6 +42,10 @@ test("the copy sits beside a phone, and the sign-up's button is in the view at 1
 	expect(m.label, "the phone's label is present").not.toBeNull()
 	expect(m.headline?.right, "the headline ends before the phone").toBeLessThan(m.phone?.left ?? 0)
 	expect(m.submit?.right, "the sign-up ends before the phone").toBeLessThan(m.phone?.left ?? 0)
+	expect(m.headline?.left, "the headline lines up with the sections below").toBeCloseTo(
+		await sectionLeft(page),
+		0,
+	)
 	expect(m.submit?.bottom, "the submit button is inside the view").toBeLessThanOrEqual(
 		m.innerHeight,
 	)

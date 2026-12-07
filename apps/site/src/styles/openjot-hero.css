@@ -115,7 +115,7 @@
 		align-items: center;
 		column-gap: 4rem;
 		width: 100%;
-		max-width: 64rem;
+		max-width: 72rem;
 		margin-inline: auto;
 		/*
 		 * 5.5 rem clears the fixed header for the copy; the phone column adds 2.5 rem more, so the frame

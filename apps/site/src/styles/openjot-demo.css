@@ -10,8 +10,9 @@
 
 /*
  * The Demo phone (ADR 0039): a portrait phone frame around the real app. The screen keeps a 390 × 844
- * ratio, the frame is never wider than 24 rem, and the iframe fills the screen. No zoom: the app is
- * already drawn for a phone.
+ * ratio, the frame is never wider than 24 rem, and the iframe fills the screen. The script draws the app
+ * at a real phone's 390 px width and scales it down to the screen (2026-12-08), so a small frame never
+ * squeezes the app's own layout.
  */
 .openjot-live {
 	max-width: 34rem;
@@ -37,6 +38,7 @@
 
 .openjot-live-screen iframe {
 	display: block;
+	transform-origin: 0 0;
 	width: 100%;
 	height: 100%;
 	border: 0;
