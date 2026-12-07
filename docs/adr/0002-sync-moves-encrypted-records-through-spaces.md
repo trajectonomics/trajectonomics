@@ -193,6 +193,23 @@ unit of encryption and of sharing is decided now, before any code exists.
     owner's plan decides that space's size cap, and a member never pays for someone else's space.
     Founding Member keeps including Sync.
 
+    **A lapsed plan (owner, 2026-12-07).** A plan lapses when its subscription has ended and the
+    daily reconcile against Polar confirms it, never on a webhook alone (#1386). Then, for every
+    space owned by an account on that plan:
+
+    - The relay refuses pushes. It still accepts the log entries that take access away or replace
+      a key (`remove`, `leave`, `rotate`, `key-change`, and a `set-role` that takes a right away),
+      with their envelopes, so a lapse never stops someone cutting off access.
+    - Pulls and the export keep working for 30 days. Paying again within them restores pushes,
+      and nothing is lost.
+    - An email warns at the lapse and again 7 days before the end. Then the relay deletes the
+      space's records, log and envelopes.
+
+    Devices keep their full local copies throughout. A device that finds its space deleted keeps
+    its records and tells the person; it never reads the deletion as the records being deleted.
+    The rule applies from stage 3 of [ADR 0008](0008-sync-is-tested-before-it-takes-money.md);
+    stages 1 and 2 check no payment.
+
 ## Consequences
 
 - #953's ADR list is answered here, as root ADRs, because they bind the relay, the CLI, OpenJot
