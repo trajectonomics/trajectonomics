@@ -38,6 +38,8 @@ mod generation_tests;
 #[cfg(test)]
 mod hold_tests;
 #[cfg(test)]
+mod refusal_tests;
+#[cfg(test)]
 mod scenarios;
 #[cfg(test)]
 mod test_relay;

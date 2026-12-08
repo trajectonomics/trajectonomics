@@ -29,7 +29,7 @@ use crate::sync::core::suite::KEY_BYTES;
 const RESTORED: &str = "0000000000000000000000000000000b";
 
 /// The device learns the generation its relay answers under, from the first response it gets.
-fn learn(device: &mut Device, relay: &TestRelay) {
+pub(super) fn learn(device: &mut Device, relay: &TestRelay) {
     let outputs = device.run(Input::Generation {
         generation: Some(relay.generation()),
     });
@@ -70,7 +70,7 @@ fn asks_for_push(outputs: &[Output]) -> bool {
 /// The owner's device starts epoch 2. It writes a `rotate` entry at the log's head that seals the new epoch's keys
 /// to the account, appends the entry to the relay, adopts it, and keeps the keys and the envelope it wrote the entry
 /// with, as the device that writes an entry does.
-fn rotate(relay: &mut TestRelay, device: &mut Device) -> Envelope {
+pub(super) fn rotate(relay: &mut TestRelay, device: &mut Device) -> Envelope {
     let space = device.state.space_bytes();
     let (x25519, _) = device
         .keys
