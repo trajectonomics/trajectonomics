@@ -86,6 +86,11 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     the `marketingSend` row is the idempotency key. `GET /api/marketing/unsubscribe` never writes
     (scanners prefetch links); `POST` writes the same atomic withdrawal the account toggle writes,
     with `source = "email-link"`, and a repeated click writes no second row.
+13. The sync canary is a confidential client, `traj-sync-canary` (ADR 0010): its one grant is
+    `client_credentials`, it authenticates with a `private_key_jwt` assertion, and its only scope is
+    `sync:canary` on the relay audience. Its private key is the `relay-canary` Worker's secret
+    `CANARY_CLIENT_KEY`; this repository holds only the public key, in `src/core/clients.ts` and
+    `migrations/0011_sync_canary_client.sql`, never the private one.
 
 ## The pages
 

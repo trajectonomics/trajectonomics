@@ -1,3 +1,4 @@
+import { credentialProblemTexts } from "./client-credential-problems"
 import { OAUTH_CLIENTS, type OAuthClientDefinition } from "./clients"
 import { OAUTH_RESOURCES } from "./resources"
 
@@ -16,6 +17,7 @@ export function clientManifestProblems(
 		problems.push(...clientIdProblems(client, seen))
 		problems.push(...resourceProblems(client))
 		problems.push(...grantProblems(client))
+		problems.push(...credentialProblemTexts(client).map((text) => problem(client, text)))
 	}
 	return problems
 }
@@ -45,10 +47,15 @@ function resourceProblems(client: OAuthClientDefinition): ClientManifestProblem[
 
 function grantProblems(client: OAuthClientDefinition): ClientManifestProblem[] {
 	const problems: ClientManifestProblem[] = []
-	if (client.applicationType === "web" && !client.requirePkce) {
-		problems.push(problem(client, "a web client must require PKCE"))
+	const issuesCode = client.grantTypes.includes("authorization_code")
+	// PKCE protects the authorization code, so it binds only a web client that issues one. A
+	// server-side client that never redirects a person (the canary) has nothing for it to protect.
+	if (client.applicationType === "web" && issuesCode && !client.requirePkce) {
+		problems.push(
+			problem(client, "a web client that uses the authorization code must require PKCE"),
+		)
 	}
-	if (client.grantTypes.includes("authorization_code") && !client.responseTypes.includes("code")) {
+	if (issuesCode && !client.responseTypes.includes("code")) {
 		problems.push(problem(client, "an authorization-code client must allow the code response"))
 	}
 	return problems

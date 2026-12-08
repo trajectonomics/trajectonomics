@@ -4,7 +4,8 @@
  * A resource is an absolute URI (RFC 8707). A token is issued for exactly one resource, so its
  * `aud` names one server and that server can reject a token minted for another. `allowedScopes`
  * is the per-resource allowlist: `data:ingest` exists only on the data audience, so it can never
- * be issued for the relay.
+ * be issued for the relay. `sync:canary` exists only on the relay, and only the `client_credentials`
+ * grant may request it (ADR 0010).
  *
  * This module is pure: no I/O, no clock, no environment. `src/auth.ts` turns it into plugin
  * options, and `scripts/generate-clients.ts` turns it into the committed migration.
@@ -29,8 +30,27 @@ export const REFRESH_TOKEN_ABSOLUTE_TTL_SECONDS = 7_776_000
  */
 export const REFRESH_TOKEN_REUSE_INTERVAL_SECONDS = 60
 
-export const OAUTH_SCOPES = ["openid", "profile", "email", "offline_access", "data:ingest"] as const
+export const OAUTH_SCOPES = [
+	"openid",
+	"profile",
+	"email",
+	"offline_access",
+	"data:ingest",
+	"sync:canary",
+] as const
 export type OAuthScope = (typeof OAUTH_SCOPES)[number]
+
+/**
+ * The scopes a person can delegate to a client (Better Auth 1.7.28's `USER_DELEGATED_SCOPES`). A
+ * `client_credentials` grant refuses every one of them, so a machine never receives a scope a
+ * person could have granted.
+ */
+export const USER_DELEGATED_SCOPES: readonly OAuthScope[] = [
+	"openid",
+	"profile",
+	"email",
+	"offline_access",
+]
 
 export type OAuthResourceDefinition = {
 	/** The RFC 8707 identifier, which is also the row's `identifier`. */
@@ -51,7 +71,7 @@ export const OAUTH_RESOURCES: readonly OAuthResourceDefinition[] = [
 		identifier: RELAY_AUDIENCE,
 		name: "Trajectonomics relay",
 		accessTokenTtl: ACCESS_TOKEN_TTL_SECONDS,
-		allowedScopes: ["openid", "profile", "email", "offline_access"],
+		allowedScopes: ["openid", "profile", "email", "offline_access", "sync:canary"],
 	},
 	{
 		identifier: ACCOUNT_AUDIENCE,

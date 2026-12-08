@@ -4,21 +4,25 @@
  *
  *   bun run clients:sql      # migrations/0003_oauth_clients.sql (history, frozen)
  *   bun run clients:openjot  # migrations/0007_openjot_client.sql
+ *   bun run clients:canary   # migrations/0011_sync_canary_client.sql
  *
  * Production keeps `clientPrivileges` closed, so the first-party clients cannot be registered over
  * HTTP. A committed migration is history; a later manifest change ships as a new numbered file with
- * its own lists (ADR 0002, ADR 0007). `src/core/clients-migration.test.ts` fails when a committed
- * file and this generator's output for its lists drift.
+ * its own lists (ADR 0002, ADR 0007, ADR 0010). `src/core/clients-migration.test.ts` fails when a
+ * committed file and this generator's output for its lists drift.
  */
 import { writeFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { clientsSql } from "./client-migration-sql"
 import {
+	CANARY_SEEDED_AT,
 	CLIENTS_0003,
 	CLIENTS_0007,
-	clientsSql,
+	CLIENTS_0011,
 	OPENJOT_SEEDED_AT,
 	RESOURCES_0003,
 	RESOURCES_0007,
+	RESOURCES_0011,
 	SEEDED_AT,
 } from "./clients-sql"
 
@@ -38,6 +42,16 @@ const TARGETS: Readonly<Record<string, Target>> = {
 				resources: RESOURCES_0007,
 				createdAt: OPENJOT_SEEDED_AT,
 				command: "bun run clients:openjot",
+			}),
+	},
+	"0011": {
+		out: "migrations/0011_sync_canary_client.sql",
+		sql: () =>
+			clientsSql({
+				clients: CLIENTS_0011,
+				resources: RESOURCES_0011,
+				createdAt: CANARY_SEEDED_AT,
+				command: "bun run clients:canary",
 			}),
 	},
 }
