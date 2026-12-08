@@ -13,6 +13,7 @@ use ::hpke::kem::X25519HkdfSha256;
 use ::hpke::{Deserializable, OpModeR, OpModeS, Serializable, setup_receiver, setup_sender};
 use rand_core::{CryptoRng, RngCore};
 use x25519_dalek::{PublicKey, StaticSecret};
+use zeroize::Zeroizing;
 
 use super::bytes::{Random, concat, draw_bytes, expect_length};
 use super::errors::{SyncError, SyncErrorCode};
@@ -131,7 +132,7 @@ fn is_low_order(public_key: &[u8]) -> bool {
 /// recorded as an overrun and answered with zeros; the caller turns the overrun into
 /// `random-length`, so the zeros never become a key.
 struct OneShot {
-    block: Vec<u8>,
+    block: Zeroizing<Vec<u8>>,
     served: bool,
     overrun: bool,
 }
@@ -139,7 +140,7 @@ struct OneShot {
 impl OneShot {
     fn new(block: Vec<u8>) -> Self {
         Self {
-            block,
+            block: Zeroizing::new(block),
             served: false,
             overrun: false,
         }

@@ -40,13 +40,15 @@ pub fn key_commit(
     expect_length("space id", space_id, SPACE_ID_BYTES)?;
     expect_length("space key", space_key, KEY_BYTES)?;
     expect_length("index key", index_key, KEY_BYTES)?;
-    Ok(sha256(&concat(&[
+    // The concatenation holds both keys, so it is wiped when dropped.
+    let message = Zeroizing::new(concat(&[
         &utf8(KEY_COMMIT),
         space_id,
         &u32be(epoch)?,
         space_key,
         index_key,
-    ])))
+    ]));
+    Ok(sha256(&message))
 }
 
 /// Seals an epoch's space key and index key to a member's X25519 public key. The plaintext is the
@@ -63,12 +65,8 @@ pub fn seal_envelope(
     expect_length("space key", space_key, KEY_BYTES)?;
     expect_length("index key", index_key, KEY_BYTES)?;
     let info = envelope_info(space_id, epoch, recipient_id)?;
-    hpke_seal(
-        recipient_public_key,
-        &info,
-        &concat(&[space_key, index_key]),
-        random,
-    )
+    let keys = Zeroizing::new(concat(&[space_key, index_key]));
+    hpke_seal(recipient_public_key, &info, &keys, random)
 }
 
 /// The space key and index key of an epoch, once opened.

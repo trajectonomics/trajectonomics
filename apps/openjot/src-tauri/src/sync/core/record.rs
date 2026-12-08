@@ -49,7 +49,8 @@ pub fn record_aad(space_id: &[u8], epoch: i64, blind: &[u8]) -> Result<Vec<u8>, 
 }
 
 /// The fields of a record to encrypt, borrowed from the caller.
-#[derive(Clone, Copy, Debug)]
+/// No `Debug`: it borrows the space key and index key, and a log line must never print them.
+#[derive(Clone, Copy)]
 pub struct RecordInput<'a> {
     pub space_key: &'a [u8],
     pub index_key: &'a [u8],
@@ -92,7 +93,8 @@ pub fn encrypt_record(
 }
 
 /// The stored parts of a record that decryption reads.
-#[derive(Clone, Copy, Debug)]
+/// No `Debug`, for the same reason as [`RecordInput`].
+#[derive(Clone, Copy)]
 pub struct DecryptInput<'a> {
     pub space_key: &'a [u8],
     pub index_key: &'a [u8],

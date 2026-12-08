@@ -40,7 +40,9 @@ impl RecordPlaintext {
 ///
 /// Nesting: serde_json refuses a document nested deeper than 128 levels, where the TypeScript
 /// parser accepts about 15,000. A record that deep is refused here as `invalid-plaintext`; the
-/// difference is tracked as #1419.
+/// difference is tracked as #1419. The build enables serde_json's `raw_value` feature, so an object
+/// key `$serde_json::private::RawValue` is read specially and such a record is refused here too,
+/// where TypeScript accepts it. Both differences only ever refuse, and #1419 tracks this one too.
 pub fn parse_record(bytes: &[u8]) -> Result<RecordPlaintext, SyncError> {
     let text = std::str::from_utf8(bytes)
         .map_err(|_| invalid_plaintext("the record plaintext is not UTF-8"))?;

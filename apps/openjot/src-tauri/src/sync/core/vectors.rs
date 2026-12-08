@@ -1243,6 +1243,19 @@ fn wire_vectors() {
     run_file("wire.json", false);
 }
 
+/// Every top-level file with `cases` runs, not only the files named by a test above, so a new
+/// vector file cannot be skipped silently (OpenJot ADR 0024, decision 2).
+#[test]
+fn every_vector_file_with_cases_runs() {
+    let files = top_level_files();
+    assert!(!files.is_empty(), "no top-level vector file was read");
+    for (name, file) in &files {
+        if file.get("cases").is_some() {
+            check_file(name);
+        }
+    }
+}
+
 #[test]
 fn guard_every_op_in_the_vectors_is_handled_or_pending() {
     assert_eq!(HANDLED_OPS.len(), 25, "PR 1 handles 25 ops");

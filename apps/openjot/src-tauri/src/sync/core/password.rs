@@ -116,7 +116,10 @@ pub fn derive_argon2_key(
     if !enough_memory {
         return Err(argon2_error("Argon2id memory is below 8 KiB per lane"));
     }
-    let normalized: String = password.nfc().collect();
+    // NFC grows UTF-8 by at most three times, so the buffer never reallocates and leaves no
+    // partial copy of the password behind; it is wiped when dropped.
+    let mut normalized = Zeroizing::new(String::with_capacity(password.len().saturating_mul(3)));
+    normalized.extend(password.nfc());
     let cost = Params::new(
         cost_u32(params.m)?,
         cost_u32(params.t)?,

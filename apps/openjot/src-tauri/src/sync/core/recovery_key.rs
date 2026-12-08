@@ -25,7 +25,7 @@ pub fn recovery_check(key: &[u8]) -> Vec<u8> {
 /// Writes a 32-byte key as 56 Crockford base32 characters in 14 groups of four, separated by `-`.
 pub fn encode_recovery_key(key: &[u8]) -> Result<String, SyncError> {
     expect_length("recovery key", key, KEY_BYTES)?;
-    let bits = concat(&[key, &recovery_check(key)]);
+    let bits = Zeroizing::new(concat(&[key, &recovery_check(key)]));
     let mut text = String::with_capacity(CHARACTERS + CHARACTERS / GROUP);
     for index in 0..CHARACTERS {
         let value = read_five_bits(&bits, index * 5);
@@ -43,19 +43,23 @@ pub fn encode_recovery_key(key: &[u8]) -> Result<String, SyncError> {
 /// the Crockford aliases are mapped. Input that cannot be a key is `bad-length` (the wrong count of
 /// characters) or `bad-character`. A key whose 24-bit check fails is `bad-check`.
 pub fn decode_recovery_key(text: &str) -> Result<Zeroizing<Vec<u8>>, SyncError> {
-    let cleaned: String = text
-        .chars()
-        .filter(|character| !is_js_whitespace(*character) && *character != '-')
-        .collect::<String>()
-        .to_uppercase();
-    let units: Vec<u16> = cleaned.encode_utf16().collect();
+    // Each copy holds the whole key, so each is sized once and wiped when dropped.
+    let mut kept = Zeroizing::new(String::with_capacity(text.len()));
+    kept.extend(
+        text.chars()
+            .filter(|character| !is_js_whitespace(*character) && *character != '-'),
+    );
+    let mut cleaned = Zeroizing::new(String::with_capacity(kept.len().saturating_mul(3)));
+    cleaned.extend(kept.chars().flat_map(char::to_uppercase));
+    let mut units = Zeroizing::new(Vec::with_capacity(cleaned.len()));
+    units.extend(cleaned.encode_utf16());
     if units.len() != CHARACTERS {
         return Err(SyncError::new(
             SyncErrorCode::BadLength,
             format!("a recovery key has {CHARACTERS} characters"),
         ));
     }
-    let mut bits = vec![0u8; KEY_BYTES + CHECK_BYTES];
+    let mut bits = Zeroizing::new(vec![0u8; KEY_BYTES + CHECK_BYTES]);
     for (index, unit) in units.iter().enumerate() {
         let value = alphabet_value(*unit).ok_or_else(|| {
             SyncError::new(

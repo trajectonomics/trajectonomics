@@ -34,7 +34,7 @@ pub fn wrap_ark_with_password(
 
 /// Wraps the ARK with the parameters it is given, without suite 1's floor or the ceilings. Tests
 /// and the vectors use it for small parameters. The package's public entry point does not.
-pub fn wrap_ark_with_password_unchecked(
+pub(super) fn wrap_ark_with_password_unchecked(
     ark: &[u8],
     password: &str,
     account_id: &str,
@@ -67,7 +67,7 @@ pub fn unwrap_ark_with_password(
 
 /// Opens a password wrap with the parameters it is given, without clamping them. A device uses
 /// [`unwrap_ark_with_password`]; the vectors use this for a wrap made with small parameters.
-pub fn open_password_wrap(
+pub(super) fn open_password_wrap(
     wrap: &JsonValue,
     password: &str,
     account_id: &str,
