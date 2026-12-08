@@ -39,7 +39,9 @@ describe("two runs over one ledger", () => {
 	})
 
 	test("a write whose rev another run moved on is tried again, and ends as an uninterrupted run does", async () => {
+		// The first pull settles the device's own records, so the other run's pull changes only the sync state's rev.
 		const hooked = must(await setUpLocal(emptyRelay()))
+		must(await pullCycle(hooked))
 		const other = sessionOn(hooked.home, hooked.keys, emptyRelay(), hooked.now)
 		let interleaved = false
 		const once: Session = {
@@ -53,11 +55,13 @@ describe("two runs over one ledger", () => {
 			},
 		}
 		const retried = must(await pullCycle(once))
-		expect(retried.attempts).toBeGreaterThanOrEqual(2)
+		expect(retried.attempts).toBe(2)
 
 		const control = must(await setUpLocal(emptyRelay()))
+		must(await pullCycle(control))
 		must(await pullCycle(sessionOn(control.home, control.keys, emptyRelay(), control.now)))
 		const direct = must(await pullCycle(control))
+		expect(direct.attempts).toBe(1)
 		expect(outcomeOf(retried)).toEqual(outcomeOf(direct))
 		expect(readState(hooked.db)?.meta.rev).toBe(readState(control.db)?.meta.rev)
 		expect(recordFlagsOf(hooked)).toEqual(recordFlagsOf(control))
