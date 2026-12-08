@@ -4,13 +4,14 @@
 //!
 //! [`run_case`] mirrors `runCase(op, inputs)` in `packages/sync-core/scripts/vectors/ops.ts`: an op
 //! that fails with a `SyncError` returns `{error: code}`, as the TypeScript op does. The guard test
-//! fails on any op in a top-level vector file that [`HANDLED_OPS`] and [`PENDING_OPS`] do not list.
+//! fails on any op in a top-level vector file that [`HANDLED_OPS`] does not list.
 //!
 //! Two things differ from a plain `serde_json` read. A vector may hold a lone surrogate (`jcs.json`
 //! and `wire.json` do), which `serde_json` refuses, so this module has its own reader, and a value
 //! is held as [`JsonValue`]. And the signature op records noble's ZIP-215 verdict beside the strict
 //! one, which [`zip215_accepts`] reproduces with curve25519-dalek.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use curve25519_dalek::constants::ED25519_BASEPOINT_POINT;
@@ -23,14 +24,29 @@ use super::bundle::{
     BundleExpectation, KeyBundle, bundle_message, safety_code, sign_key_bundle, verify_key_bundle,
 };
 use super::bytes::{FixedRandom, from_hex, to_hex, utf8};
+use super::cause::{CauseClaim, CauseMark, check_cause};
 use super::change::{Cause, ChangeFields, change_message, sign_change, verify_change};
+use super::clock::{Receive, parse_clock, receive, tick};
+use super::deletion::{
+    DeletionCheck, DeletionNotice, check_deletion_notice, deletion_message, sign_deletion_notice,
+};
 use super::ed25519::{ed25519_public_key, verify, x25519_public_key};
 use super::envelope::{envelope_info, key_commit, open_envelope, seal_envelope};
 use super::errors::{SyncError, SyncErrorCode};
+use super::hold::{Incoming, PullState, should_hold};
 use super::hpke::hpke_open;
 use super::identity::{make_identity, open_identity, seal_identity};
-use super::jcs::{JsonObject, JsonValue, canonicalize, number, object};
+use super::jcs::{JsonObject, JsonValue, canonicalize, js_number, number, object, safe_natural};
 use super::labels::label;
+use super::ledger::{AccountIndex, AccountInfo};
+use super::ledger_account::validate_account;
+use super::ledger_problem::{Problem, Validation};
+use super::ledger_validate::validate_transaction;
+use super::log_entry::entry_hash;
+use super::log_replay::{Remembered, ReplayFailure, ReplayOptions, replay_log};
+use super::log_shape::entry_shape;
+use super::log_state::LogState;
+use super::merge::{RecordState, merge_records, record_json, set_field};
 use super::password::{Argon2Params, derive_argon2_key};
 use super::password_wrap::{
     open_password_wrap, unwrap_ark_with_password, wrap_ark_with_password,
@@ -41,7 +57,16 @@ use super::record::{
 };
 use super::record_plaintext::RecordPlaintext;
 use super::recovery_key::{decode_recovery_key, encode_recovery_key};
+use super::shape::shape_of;
+use super::state_hash::state_hash;
 use super::suite::open;
+use super::validity::{ChangeClaim, check_change};
+use super::wire_deletion::validate_deletion;
+use super::wire_fields::WireFailure;
+use super::wire_log::validate_log_append;
+use super::wire_pull::validate_pull;
+use super::wire_pull_response::validate_pull_response;
+use super::wire_push::validate_push;
 use super::wraps::{
     Wrap, unwrap_ark_with_emergency_kit, unwrap_ark_with_recovery_key, wrap_ark_with_emergency_kit,
     wrap_ark_with_recovery_key,
@@ -53,7 +78,7 @@ const VECTORS: &str = concat!(
     "/../../../packages/sync-core/vectors/"
 );
 
-/// The ops this PR runs (#1355 PR 1). Each one's cases are run and checked against the committed
+/// The ops the vectors name (#1355). Each one's cases are run and checked against the committed
 /// outputs.
 const HANDLED_OPS: &[&str] = &[
     "jcs",
@@ -81,35 +106,31 @@ const HANDLED_OPS: &[&str] = &[
     "envelope-open",
     "hpke-open",
     "bundle-verify",
+    "clock-tick",
+    "clock-receive",
+    "clock-parse",
+    "merge-records",
+    "set-field",
+    "state-hash",
+    "cause-check",
+    "deletion-sign",
+    "deletion-check",
+    "deletion-wire",
+    "should-hold",
+    "ledger-shape",
+    "ledger-transaction",
+    "ledger-account",
+    "log-trace",
+    "log-replay",
+    "validity-check",
+    "wire-push",
+    "wire-pull",
+    "wire-pull-response",
+    "wire-log-append",
 ];
 
-/// The ops PR 2 ports. A case with one of these ops is not run yet, and the guard test checks that
-/// each one is still named in a vector.
-const PENDING_OPS: &[&str] = &[
-    "clock-tick",         // #1355 PR 2
-    "clock-receive",      // #1355 PR 2
-    "clock-parse",        // #1355 PR 2
-    "merge-records",      // #1355 PR 2
-    "set-field",          // #1355 PR 2
-    "state-hash",         // #1355 PR 2
-    "cause-check",        // #1355 PR 2
-    "deletion-sign",      // #1355 PR 2
-    "deletion-check",     // #1355 PR 2
-    "deletion-wire",      // #1355 PR 2
-    "should-hold",        // #1355 PR 2
-    "ledger-shape",       // #1355 PR 2
-    "ledger-transaction", // #1355 PR 2
-    "ledger-account",     // #1355 PR 2
-    "log-trace",          // #1355 PR 2
-    "log-replay",         // #1355 PR 2
-    "validity-check",     // #1355 PR 2
-    "wire-push",          // #1355 PR 2
-    "wire-pull",          // #1355 PR 2
-    "wire-pull-response", // #1355 PR 2
-    "wire-log-append",    // #1355 PR 2
-];
-
-/// The top-level files that hold data for PR 2's ops rather than cases.
+/// The top-level files that hold data for the ops rather than cases: the currency table and the log
+/// fixtures that the reference expansion resolves.
 const FIXTURE_FILES: &[&str] = &["currencies.json", "log-fixtures.json"];
 
 // ---------------------------------------------------------------------------------------------
@@ -118,7 +139,7 @@ const FIXTURE_FILES: &[&str] = &["currencies.json", "log-fixtures.json"];
 
 /// Parses a JSON document. It reads numbers as JavaScript does (through an `f64`, so `1e2` is the
 /// integer 100), keeps the last value of a repeated key, and reads a string whose escapes form a
-/// lone surrogate as [`JsonValue::IllFormed`].
+/// lone surrogate as [`JsonValue::IllFormed`], with its UTF-16 code units.
 pub fn parse(text: &str) -> Result<JsonValue, String> {
     let mut reader = Reader { text, at: 0 };
     let value = reader.value()?;
@@ -167,10 +188,13 @@ impl Reader<'_> {
         match self.peek() {
             Some(b'{') => self.object(),
             Some(b'[') => self.array(),
-            Some(b'"') => Ok(match self.text_member()? {
-                Some(text) => JsonValue::Str(text),
-                None => JsonValue::IllFormed,
-            }),
+            Some(b'"') => {
+                let units = self.text_units()?;
+                Ok(match String::from_utf16(&units) {
+                    Ok(text) => JsonValue::Str(text),
+                    Err(_) => JsonValue::IllFormed(units),
+                })
+            }
             Some(b't') => self.word("true", JsonValue::Bool(true)),
             Some(b'f') => self.word("false", JsonValue::Bool(false)),
             Some(b'n') => self.word("null", JsonValue::Null),
@@ -201,8 +225,8 @@ impl Reader<'_> {
         Ok(number(parsed))
     }
 
-    /// A string's text, or `None` when its UTF-16 form holds a lone surrogate.
-    fn text_member(&mut self) -> Result<Option<String>, String> {
+    /// A string's UTF-16 code units, as JavaScript holds them, lone surrogates included.
+    fn text_units(&mut self) -> Result<Vec<u16>, String> {
         self.eat(b'"')?;
         let mut units: Vec<u16> = Vec::new();
         loop {
@@ -219,7 +243,7 @@ impl Reader<'_> {
                 }
             }
         }
-        Ok(String::from_utf16(&units).ok())
+        Ok(units)
     }
 
     /// One escape after a backslash, as the UTF-16 unit it stands for.
@@ -261,9 +285,8 @@ impl Reader<'_> {
         }
         loop {
             self.skip_space();
-            let key = self
-                .text_member()?
-                .ok_or_else(|| "a key with a lone surrogate is not supported".to_string())?;
+            let key = String::from_utf16(&self.text_units()?)
+                .map_err(|_| "a key with a lone surrogate is not supported".to_string())?;
             self.skip_space();
             self.eat(b':')?;
             let value = self.value()?;
@@ -315,7 +338,8 @@ impl Reader<'_> {
 /// Equal as JSON values: object members match by name, so their order does not matter.
 fn same_json(actual: &JsonValue, expected: &JsonValue) -> bool {
     match (actual, expected) {
-        (JsonValue::Null, JsonValue::Null) | (JsonValue::IllFormed, JsonValue::IllFormed) => true,
+        (JsonValue::Null, JsonValue::Null) => true,
+        (JsonValue::IllFormed(a), JsonValue::IllFormed(b)) => a == b,
         (JsonValue::Bool(a), JsonValue::Bool(b)) => a == b,
         (JsonValue::Int(a), JsonValue::Int(b)) => a == b,
         (JsonValue::Float(a), JsonValue::Float(b)) => a == b,
@@ -342,7 +366,7 @@ fn show(value: &JsonValue) -> String {
         JsonValue::Int(integer) => integer.to_string(),
         JsonValue::Float(float) => float.to_string(),
         JsonValue::Str(text) => format!("{text:?}"),
-        JsonValue::IllFormed => "<a lone surrogate>".to_string(),
+        JsonValue::IllFormed(_) => "<a lone surrogate>".to_string(),
         JsonValue::Array(items) => {
             format!("[{}]", items.iter().map(show).collect::<Vec<_>>().join(","))
         }
@@ -354,18 +378,6 @@ fn show(value: &JsonValue) -> String {
                 .collect::<Vec<_>>()
                 .join(",")
         ),
-    }
-}
-
-/// Whether a value holds a `{"log": …}` or `{"repeat": …}` reference anywhere. `build.ts` expands
-/// those before it runs an op (`expandInputs`); the PR 1 cases hold none, and this keeps that true.
-fn has_reference(value: &JsonValue) -> bool {
-    match value {
-        JsonValue::Object(members) => members
-            .iter()
-            .any(|(key, item)| key == "log" || key == "repeat" || has_reference(item)),
-        JsonValue::Array(items) => items.iter().any(has_reference),
-        _ => false,
     }
 }
 
@@ -403,6 +415,27 @@ pub fn run_case(op: &str, inputs: &JsonValue) -> JsonValue {
         "envelope-open" => envelope_open_op(inputs),
         "hpke-open" => hpke_open_op(inputs),
         "signature" => signature_op(inputs),
+        "clock-parse" => clock_parse_op(inputs),
+        "clock-tick" => clock_tick_op(inputs),
+        "clock-receive" => clock_receive_op(inputs),
+        "merge-records" => merge_records_op(inputs),
+        "set-field" => set_field_op(inputs),
+        "state-hash" => state_hash_op(inputs),
+        "should-hold" => should_hold_op(inputs),
+        "ledger-transaction" => ledger_transaction_op(inputs),
+        "ledger-account" => ledger_account_op(inputs),
+        "ledger-shape" => ledger_shape_op(inputs),
+        "log-replay" => log_replay_op(inputs),
+        "log-trace" => log_trace_op(inputs),
+        "validity-check" => validity_check_op(inputs),
+        "cause-check" => cause_check_op(inputs),
+        "wire-push" => wire_push_op(inputs),
+        "wire-pull" => wire_pull_op(inputs),
+        "wire-pull-response" => wire_pull_response_op(inputs),
+        "wire-log-append" => wire_log_append_op(inputs),
+        "deletion-sign" => deletion_sign_op(inputs),
+        "deletion-check" => deletion_check_op(inputs),
+        "deletion-wire" => deletion_wire_op(inputs),
         other => panic!("the harness does not handle the op `{other}`"),
     };
     match outcome {
@@ -1000,6 +1033,689 @@ fn zip215_accepts(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
 // The tests: one per vector file, and the guard.
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// The ops PR 2 ports: the clock, the field merge, the hold, the ledger, the membership log, the
+// cause and change checks, the wire validators and the deletion notice (`ops-merge.ts` through
+// `ops-deletion.ts`). A malformed record or clock is `invalid-input`, as the core refuses it.
+// ---------------------------------------------------------------------------------------------
+
+/// A named input that holds a JavaScript number. A missing or non-number input is a broken vector.
+fn float(inputs: &JsonValue, name: &str) -> f64 {
+    js_number(input(inputs, name)).unwrap_or_else(|| panic!("input `{name}` must be a number"))
+}
+
+/// A count or a clock part as a JSON integer. Every value here is far below 2^53, so it is exact.
+fn int_value(value: u64) -> JsonValue {
+    JsonValue::Int(i64::try_from(value).unwrap_or(i64::MAX))
+}
+
+/// A text member of an object, or `None` when it is absent or not text.
+fn text_member(value: &JsonValue, key: &str) -> Option<String> {
+    match value.get(key) {
+        Some(JsonValue::Str(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// A wire verdict as the wire vectors record it: `{valid: true}`, or the code and field of the first
+/// problem.
+fn wire_outcome<T>(result: Result<T, WireFailure>) -> JsonValue {
+    match result {
+        Ok(_) => object(vec![("valid", JsonValue::Bool(true))]),
+        Err(failure) => object(vec![
+            ("valid", JsonValue::Bool(false)),
+            ("code", JsonValue::Str(failure.code.as_str().to_string())),
+            ("field", JsonValue::Str(failure.field.to_string())),
+        ]),
+    }
+}
+
+fn clock_parse_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let JsonValue::Str(clock) = input(inputs, "clock") else {
+        return Err(SyncError::new(
+            SyncErrorCode::InvalidClock,
+            "a clock is text",
+        ));
+    };
+    let parts = parse_clock(clock)?;
+    Ok(object(vec![
+        ("ms", int_value(parts.ms)),
+        ("counter", int_value(parts.counter)),
+        ("device", JsonValue::Str(parts.device)),
+    ]))
+}
+
+fn clock_tick_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let clock = tick(text(inputs, "local"), float(inputs, "nowMs"))?;
+    Ok(object(vec![("clock", JsonValue::Str(clock))]))
+}
+
+fn clock_receive_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let received = receive(
+        text(inputs, "local"),
+        text(inputs, "remote"),
+        float(inputs, "nowMs"),
+    )?;
+    Ok(match received {
+        Receive::Accepted { local } => object(vec![
+            ("accepted", JsonValue::Bool(true)),
+            ("local", JsonValue::Str(local)),
+        ]),
+        Receive::Refused { reason } => object(vec![
+            ("accepted", JsonValue::Bool(false)),
+            ("reason", JsonValue::Str(reason.as_str().to_string())),
+        ]),
+    })
+}
+
+/// A record as a vector holds it: `{type, id, fields}`, each field a `[value, clock]` pair. Any other
+/// shape is `invalid-input`, which the merge and the state hash give for it too.
+fn record_of(value: &JsonValue) -> Result<RecordState, SyncError> {
+    let malformed = || {
+        SyncError::new(
+            SyncErrorCode::InvalidInput,
+            "a record is a text type, a text id and fields of [value, clock] pairs",
+        )
+    };
+    let Some(record_type) = text_member(value, "type") else {
+        return Err(malformed());
+    };
+    let Some(id) = text_member(value, "id") else {
+        return Err(malformed());
+    };
+    let Some(JsonValue::Object(members)) = value.get("fields") else {
+        return Err(malformed());
+    };
+    let mut fields = BTreeMap::new();
+    for (name, pair) in members {
+        let JsonValue::Array(pair) = pair else {
+            return Err(malformed());
+        };
+        match pair.as_slice() {
+            [field, JsonValue::Str(clock)] => {
+                fields.insert(name.clone(), (field.clone(), clock.clone()));
+            }
+            _ => return Err(malformed()),
+        }
+    }
+    Ok(RecordState {
+        record_type,
+        id,
+        fields,
+    })
+}
+
+fn merge_records_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let a = record_of(input(inputs, "a"))?;
+    let b = record_of(input(inputs, "b"))?;
+    let merged = merge_records(&a, &b)?;
+    Ok(object(vec![
+        ("state", record_json(&merged.state)),
+        (
+            "conflicts",
+            JsonValue::Array(merged.conflicts.into_iter().map(JsonValue::Str).collect()),
+        ),
+    ]))
+}
+
+fn set_field_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let state = record_of(input(inputs, "state"))?;
+    // `setField` reads its clock with `parseClock`, which refuses anything that is not text.
+    let JsonValue::Str(clock) = input(inputs, "clock") else {
+        return Err(SyncError::new(
+            SyncErrorCode::InvalidClock,
+            "a clock is text",
+        ));
+    };
+    let next = set_field(
+        &state,
+        text(inputs, "name"),
+        input(inputs, "value").clone(),
+        clock,
+    )?;
+    Ok(object(vec![("state", record_json(&next))]))
+}
+
+fn state_hash_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let JsonValue::Array(records) = input(inputs, "records") else {
+        panic!("input `records` must be a list");
+    };
+    let records = records
+        .iter()
+        .map(record_of)
+        .collect::<Result<Vec<_>, _>>()?;
+    let hash = state_hash(&records)?;
+    Ok(object(vec![("hashHex", JsonValue::Str(to_hex(&hash)))]))
+}
+
+fn should_hold_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let JsonValue::Array(runs) = input(inputs, "runs") else {
+        panic!("input `runs` must be a list");
+    };
+    // A run is `count` identical changes (`expand` in `ops-hold.ts`); a `cause` is set only when the
+    // run gives one, so an absent cause stays absent.
+    let mut incoming = Vec::new();
+    for run in runs {
+        let copies = run
+            .get("count")
+            .and_then(safe_natural)
+            .and_then(|copies| usize::try_from(copies).ok())
+            .unwrap_or_else(|| panic!("a run has a count"));
+        let author = run.get("author").cloned().unwrap_or(JsonValue::Null);
+        let kind = run.get("kind").cloned().unwrap_or(JsonValue::Null);
+        let cause = run.get("cause").cloned();
+        incoming.extend((0..copies).map(|_| Incoming {
+            author: author.clone(),
+            kind: kind.clone(),
+            cause: cause.clone(),
+        }));
+    }
+    let pull = PullState {
+        held_record_count: float(inputs, "heldRecordCount"),
+        incoming,
+        first_pull: matches!(inputs.get("firstPull"), Some(JsonValue::Bool(true))),
+    };
+    Ok(object(vec![(
+        "authors",
+        JsonValue::Array(should_hold(&pull)?),
+    )]))
+}
+
+/// The account index a ledger case gives, or `None` when it gives none.
+fn accounts_of(inputs: &JsonValue) -> Option<AccountIndex> {
+    inputs.get("accounts").map(account_index_of)
+}
+
+/// An account index as the ledger reads it. A `null` account is not listed. An object account carries
+/// its `type`, `currency` and `kind` when they are text, and any other account is listed with nothing.
+fn account_index_of(accounts: &JsonValue) -> AccountIndex {
+    let mut index = AccountIndex::new();
+    let JsonValue::Object(members) = accounts else {
+        return index;
+    };
+    for (name, account) in members {
+        match account {
+            JsonValue::Null => {}
+            JsonValue::Object(_) => {
+                index.insert(
+                    name.clone(),
+                    AccountInfo {
+                        account_type: text_member(account, "type"),
+                        currency: text_member(account, "currency"),
+                        kind: text_member(account, "kind"),
+                    },
+                );
+            }
+            _ => {
+                index.insert(name.clone(), AccountInfo::default());
+            }
+        }
+    }
+    index
+}
+
+/// A ledger verdict as the ledger vectors record it: `{ok: true}`, or the problems in order.
+fn validation_json(validation: Validation) -> JsonValue {
+    match validation {
+        Ok(()) => object(vec![("ok", JsonValue::Bool(true))]),
+        Err(problems) => object(vec![
+            ("ok", JsonValue::Bool(false)),
+            (
+                "problems",
+                JsonValue::Array(problems.iter().map(problem_json).collect()),
+            ),
+        ]),
+    }
+}
+
+fn problem_json(problem: &Problem) -> JsonValue {
+    let mut members = vec![("code", JsonValue::Str(problem.code.as_str().to_string()))];
+    if let Some(field) = problem.field {
+        members.push(("field", JsonValue::Str(field.to_string())));
+    }
+    if let Some(leg) = problem.leg {
+        members.push(("leg", int_value(leg as u64)));
+    }
+    object(members)
+}
+
+fn ledger_transaction_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let accounts = accounts_of(inputs);
+    let verdict = validate_transaction(input(inputs, "values"), accounts.as_ref())?;
+    Ok(validation_json(verdict))
+}
+
+fn ledger_account_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(validation_json(validate_account(input(inputs, "values"))))
+}
+
+fn ledger_shape_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let JsonValue::Array(legs) = input(inputs, "legs") else {
+        panic!("input `legs` must be a list");
+    };
+    let accounts = accounts_of(inputs).unwrap_or_default();
+    let shape = shape_of(legs, &accounts);
+    Ok(object(vec![(
+        "shape",
+        JsonValue::Str(shape.as_str().to_string()),
+    )]))
+}
+
+/// The entries a log case gives, which must be a list.
+fn entries_of(inputs: &JsonValue) -> &[JsonValue] {
+    match input(inputs, "entries") {
+        JsonValue::Array(entries) => entries.as_slice(),
+        _ => panic!("input `entries` must be a list"),
+    }
+}
+
+/// The space of the first entry, or the empty text when there is none (`entries[0]?.space_id ?? ""`).
+fn first_space(entries: &[JsonValue]) -> String {
+    match entries.first().and_then(|entry| entry.get("space_id")) {
+        Some(JsonValue::Str(space_id)) => space_id.clone(),
+        _ => String::new(),
+    }
+}
+
+/// The remembered head a replay checks, or `None` when the case gives none.
+fn remembered_of(inputs: &JsonValue) -> Option<Remembered> {
+    let remembered = inputs.get("remembered")?;
+    Some(Remembered {
+        n: js_number(remembered.get("n")?)?,
+        head: text_member(remembered, "head")?,
+    })
+}
+
+/// A replayed state as the log vectors show it: its count, epoch, owner and head, each member's role by
+/// account, and the leavers awaiting a rotation.
+fn summary_json(state: &LogState) -> JsonValue {
+    object(vec![
+        ("n", JsonValue::Int(state.n)),
+        ("epoch", JsonValue::Int(state.epoch)),
+        ("owner", JsonValue::Str(state.owner.clone())),
+        ("head", JsonValue::Str(state.head.clone())),
+        (
+            "members",
+            JsonValue::Object(
+                state
+                    .members
+                    .iter()
+                    .map(|member| {
+                        (
+                            member.account_id.clone(),
+                            JsonValue::Str(member.role.as_str().to_string()),
+                        )
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "rotationPending",
+            JsonValue::Array(
+                state
+                    .rotation_pending
+                    .iter()
+                    .map(|account| JsonValue::Str(account.clone()))
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+/// A replay as the log-replay vector records it: `{ok: true, state}`, or `{ok: false, at, problem}`.
+fn replay_json(result: Result<LogState, ReplayFailure>) -> JsonValue {
+    match result {
+        Ok(state) => object(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("state", summary_json(&state)),
+        ]),
+        Err(failure) => object(vec![
+            ("ok", JsonValue::Bool(false)),
+            ("at", number(failure.at)),
+            (
+                "problem",
+                JsonValue::Str(failure.problem.as_str().to_string()),
+            ),
+        ]),
+    }
+}
+
+fn log_replay_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let entries = entries_of(inputs);
+    let space_id = match inputs.get("spaceId") {
+        Some(JsonValue::Str(space_id)) => space_id.clone(),
+        _ => first_space(entries),
+    };
+    let options = ReplayOptions {
+        space_id,
+        remembered: remembered_of(inputs),
+    };
+    Ok(replay_json(replay_log(entries, &options)))
+}
+
+/// The state after each prefix of the log, or the problem that prefix meets.
+fn log_trace_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let entries = entries_of(inputs);
+    let space_id = first_space(entries);
+    let states: Vec<JsonValue> = (1..=entries.len())
+        .map(|length| {
+            let options = ReplayOptions {
+                space_id: space_id.clone(),
+                remembered: None,
+            };
+            match replay_log(&entries[..length], &options) {
+                Ok(state) => summary_json(&state),
+                Err(failure) => object(vec![(
+                    "problem",
+                    JsonValue::Str(failure.problem.as_str().to_string()),
+                )]),
+            }
+        })
+        .collect();
+    Ok(object(vec![("states", JsonValue::Array(states))]))
+}
+
+/// The change check. The device has seen every head of its own log, so the known heads are the entries'
+/// hashes. A log that does not replay is `{error: problem}`.
+fn validity_check_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let entries = entries_of(inputs);
+    let options = ReplayOptions {
+        space_id: first_space(entries),
+        remembered: None,
+    };
+    let state = match replay_log(entries, &options) {
+        Ok(state) => state,
+        Err(failure) => {
+            return Ok(object(vec![(
+                "error",
+                JsonValue::Str(failure.problem.as_str().to_string()),
+            )]));
+        }
+    };
+    let claim = ChangeClaim {
+        author: text(inputs, "author").to_string(),
+        log_head: text(inputs, "logHead").to_string(),
+        verified: matches!(inputs.get("verified"), Some(JsonValue::Bool(true))),
+    };
+    let mut known_heads = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let parsed = entry_shape(entry).ok_or(SyncError::new(
+            SyncErrorCode::InvalidInput,
+            "a replayed entry has the entry shape",
+        ))?;
+        known_heads.push(to_hex(&entry_hash(&parsed)?));
+    }
+    let validity = check_change(&claim, &state, &known_heads)?;
+    Ok(object(vec![
+        ("valid", JsonValue::Bool(validity.valid)),
+        (
+            "warnings",
+            JsonValue::Array(
+                validity
+                    .warnings
+                    .iter()
+                    .map(|warning| JsonValue::Str(warning.to_string()))
+                    .collect(),
+            ),
+        ),
+    ]))
+}
+
+fn cause_check_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let cause = match inputs.get("cause") {
+        Some(JsonValue::Str(word)) if word == "restore" => CauseMark::Restore,
+        Some(value) => js_number(value).map_or(CauseMark::Other, CauseMark::Entry),
+        None => CauseMark::Other,
+    };
+    let claim = CauseClaim {
+        cause,
+        pusher: text(inputs, "pusher").to_string(),
+        previous_author: text(inputs, "previousAuthor").to_string(),
+        previous_head_n: inputs.get("previousHeadN").and_then(js_number),
+        new_head_n: inputs.get("newHeadN").and_then(js_number),
+    };
+    Ok(object(vec![(
+        "valid",
+        JsonValue::Bool(check_cause(&claim, entries_of(inputs))),
+    )]))
+}
+
+fn wire_push_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_outcome(validate_push(inputs)))
+}
+
+fn wire_pull_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_outcome(validate_pull(inputs)))
+}
+
+fn wire_pull_response_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_outcome(validate_pull_response(inputs)))
+}
+
+fn wire_log_append_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_outcome(validate_log_append(inputs)))
+}
+
+fn notice_json(notice: &DeletionNotice) -> JsonValue {
+    object(vec![
+        ("space_id", JsonValue::Str(notice.space_id.clone())),
+        ("log_head", JsonValue::Str(notice.log_head.clone())),
+        ("signature", JsonValue::Str(notice.signature.clone())),
+    ])
+}
+
+fn deletion_sign_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let space_id = hex(inputs, "spaceId")?;
+    let log_head = hex(inputs, "logHead")?;
+    let seed = hex(inputs, "seed")?;
+    let message = deletion_message(&space_id, &log_head)?;
+    let notice = sign_deletion_notice(&space_id, &log_head, &seed)?;
+    Ok(object(vec![
+        ("messageHex", JsonValue::Str(to_hex(&message))),
+        ("notice", notice_json(&notice)),
+    ]))
+}
+
+/// The deletion check. Its outcome is `{ok: true}`, or `{ok: false, problem, replay?}`.
+fn deletion_check_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let entries = match inputs.get("entries") {
+        Some(JsonValue::Array(entries)) => Some(entries.as_slice()),
+        _ => None,
+    };
+    let options = ReplayOptions {
+        space_id: text(inputs, "spaceId").to_string(),
+        remembered: remembered_of(inputs),
+    };
+    let notice = inputs.get("notice").unwrap_or(&JsonValue::Null);
+    Ok(match check_deletion_notice(notice, entries, &options) {
+        DeletionCheck::Accepted(_) => object(vec![("ok", JsonValue::Bool(true))]),
+        DeletionCheck::Refused { problem, replay } => {
+            let mut members = vec![
+                ("ok", JsonValue::Bool(false)),
+                ("problem", JsonValue::Str(problem.as_str().to_string())),
+            ];
+            if let Some(replay) = replay {
+                members.push(("replay", JsonValue::Str(replay.as_str().to_string())));
+            }
+            object(members)
+        }
+    })
+}
+
+/// The deletion body check. Its outcome is `{ok: true}`, or `{ok: false, code, field}`.
+fn deletion_wire_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(match validate_deletion(input(inputs, "body")) {
+        Ok(_) => object(vec![("ok", JsonValue::Bool(true))]),
+        Err(failure) => object(vec![
+            ("ok", JsonValue::Bool(false)),
+            ("code", JsonValue::Str(failure.code.as_str().to_string())),
+            ("field", JsonValue::Str(failure.field.to_string())),
+        ]),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The reference expansion (`expand.ts`). A case's inputs may name a log, `{"log": name}`, one of
+// its entries, `{"log": name, "at": i, "patch": {…}}`, or a run, `{"repeat": x, "count": n}`. The
+// outputs were computed on the expanded inputs, so every case expands before it runs.
+// ---------------------------------------------------------------------------------------------
+
+/// The named logs of `log-fixtures.json`, which the expansion resolves.
+fn log_defs() -> JsonValue {
+    load("log-fixtures.json")
+        .get("logs")
+        .cloned()
+        .unwrap_or_else(|| panic!("log-fixtures.json has no `logs`"))
+}
+
+/// The entries of a named log (`resolveLog`): the first `take` entries of `from`, then its own, where
+/// an entry that is a reference is one entry of another log, with its `patch` merged in.
+fn resolve_log(defs: &JsonValue, name: &str) -> Vec<JsonValue> {
+    let def = defs
+        .get(name)
+        .unwrap_or_else(|| panic!("no log named {name}"));
+    let mut entries = match def.get("from") {
+        Some(JsonValue::Str(from)) => {
+            let inherited = resolve_log(defs, from);
+            match def.get("take").and_then(safe_natural) {
+                Some(take) => inherited
+                    .into_iter()
+                    .take(usize::try_from(take).unwrap_or(0))
+                    .collect(),
+                None => inherited,
+            }
+        }
+        _ => Vec::new(),
+    };
+    if let Some(JsonValue::Array(items)) = def.get("entries") {
+        for item in items {
+            entries.push(match ref_log(item) {
+                Some(log) => entry_at(defs, log, item.get("at"), item.get("patch")),
+                None => item.clone(),
+            });
+        }
+    }
+    entries
+}
+
+/// One entry of a named log, as a reference names it (`entryAt`): the entry at `at` (0 when absent),
+/// with `patch` deep-merged into it when there is one.
+fn entry_at(
+    defs: &JsonValue,
+    log: &str,
+    at: Option<&JsonValue>,
+    patch: Option<&JsonValue>,
+) -> JsonValue {
+    let index = match at {
+        None | Some(JsonValue::Null) => 0,
+        Some(at) => safe_natural(at)
+            .and_then(|at| usize::try_from(at).ok())
+            .unwrap_or(usize::MAX),
+    };
+    let entry = resolve_log(defs, log)
+        .get(index)
+        .cloned()
+        .unwrap_or(JsonValue::Null);
+    match patch {
+        None => entry,
+        Some(patch) => deep_merge(&entry, patch),
+    }
+}
+
+/// `base` with each key of `patch` set, recursing into objects. Any other value replaces the base's.
+fn deep_merge(base: &JsonValue, patch: &JsonValue) -> JsonValue {
+    let (JsonValue::Object(base_members), JsonValue::Object(patch_members)) = (base, patch) else {
+        return patch.clone();
+    };
+    let mut merged = base_members.clone();
+    for (key, value) in patch_members {
+        let base_value = base.get(key).unwrap_or(&JsonValue::Null);
+        let next = deep_merge(base_value, value);
+        match merged.iter_mut().find(|(name, _)| name == key) {
+            Some((_, slot)) => *slot = next,
+            None => merged.push((key.clone(), next)),
+        }
+    }
+    JsonValue::Object(merged)
+}
+
+/// The log a `{"log": name}` reference names.
+fn ref_log(value: &JsonValue) -> Option<&str> {
+    match value.get("log") {
+        Some(JsonValue::Str(name)) => Some(name.as_str()),
+        _ => None,
+    }
+}
+
+/// The value and count of a `{"repeat": x, "count": n}` object, with `n` a natural number.
+fn repeat_of(value: &JsonValue) -> Option<(&JsonValue, usize)> {
+    let JsonValue::Object(members) = value else {
+        return None;
+    };
+    let mut keys: Vec<&str> = members.iter().map(|(key, _)| key.as_str()).collect();
+    keys.sort_unstable();
+    if keys != ["count", "repeat"] {
+        return None;
+    }
+    let count = usize::try_from(value.get("count").and_then(safe_natural)?).ok()?;
+    Some((value.get("repeat")?, count))
+}
+
+/// Whether a value is text, which `typeof` reads as a string, lone surrogates included.
+fn is_text(value: &JsonValue) -> bool {
+    matches!(value, JsonValue::Str(_) | JsonValue::IllFormed(_))
+}
+
+/// A `{repeat, count}` as a value: text repeated `count` times, or a list of `count` expanded copies.
+fn repeat_value(repeated: &JsonValue, count: usize, defs: &JsonValue) -> JsonValue {
+    match repeated {
+        JsonValue::Str(text) => JsonValue::Str(text.repeat(count)),
+        JsonValue::IllFormed(units) => JsonValue::IllFormed(units.repeat(count)),
+        other => JsonValue::Array((0..count).map(|_| expand_inputs(other, defs)).collect()),
+    }
+}
+
+/// One item of a list. A repeat of a value that is not text is spliced in `count` times; anything else
+/// is one item.
+fn expand_item(item: &JsonValue, defs: &JsonValue) -> Vec<JsonValue> {
+    match repeat_of(item) {
+        Some((repeated, count)) if !is_text(repeated) => {
+            (0..count).map(|_| expand_inputs(repeated, defs)).collect()
+        }
+        _ => vec![expand_inputs(item, defs)],
+    }
+}
+
+/// Expands a case's inputs (`expandInputs`).
+fn expand_inputs(value: &JsonValue, defs: &JsonValue) -> JsonValue {
+    if let JsonValue::Array(items) = value {
+        return JsonValue::Array(
+            items
+                .iter()
+                .flat_map(|item| expand_item(item, defs))
+                .collect(),
+        );
+    }
+    if let Some((repeated, count)) = repeat_of(value) {
+        return repeat_value(repeated, count, defs);
+    }
+    if let Some(log) = ref_log(value) {
+        return match value.get("at") {
+            None => JsonValue::Array(resolve_log(defs, log)),
+            at => entry_at(defs, log, at, value.get("patch")),
+        };
+    }
+    match value {
+        JsonValue::Object(members) => JsonValue::Object(
+            members
+                .iter()
+                .map(|(key, item)| (key.clone(), expand_inputs(item, defs)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// Reads a top-level vector file, in place.
 fn load(name: &str) -> JsonValue {
     let path = Path::new(VECTORS).join(name);
@@ -1024,64 +1740,46 @@ fn case_text<'a>(case: &'a JsonValue, name: &str) -> &'a str {
     }
 }
 
-/// Runs every case of one file that this PR handles and checks each against its committed outputs.
-/// A pending case is counted and not run. It returns how many ran and how many are pending.
-fn check_file(name: &str) -> (usize, usize) {
+/// Runs every case of one file and checks each against its committed outputs. The inputs are expanded
+/// first, because the outputs were computed on the expanded inputs. It returns how many cases ran.
+fn check_file(name: &str) -> usize {
     let file = load(name);
     assert!(
         file.get("cases").is_some(),
         "{name} has no `cases` array to check"
     );
+    let defs = log_defs();
     let cases = cases_of(&file);
-    let total = cases.len();
-    let mut ran = 0;
-    let mut pending = 0;
-    for case in cases {
+    for case in &cases {
         let op = case_text(case, "op");
-        if PENDING_OPS.contains(&op) {
-            pending += 1;
-            continue;
-        }
         let case_name = case_text(case, "name");
-        let inputs = input(case, "inputs");
-        assert!(
-            !has_reference(inputs),
-            "{name}: case `{case_name}` uses a log or repeat reference, and PR 1 does not expand those"
-        );
+        let inputs = expand_inputs(input(case, "inputs"), &defs);
         let expected = input(case, "outputs");
-        let actual = run_case(op, inputs);
+        let actual = run_case(op, &inputs);
         assert!(
             same_json(&actual, expected),
             "{name}: case `{case_name}` (op `{op}`) differs from its committed outputs\n  expected {}\n  actual   {}",
             show(expected),
             show(&actual)
         );
-        ran += 1;
     }
-    eprintln!("{name}: {total} cases, {ran} ran and matched, {pending} pending for #1355 PR 2");
-    (ran, pending)
+    eprintln!("{name}: {} cases ran and matched", cases.len());
+    cases.len()
 }
 
-/// One vector file's test. `handled` says the file holds PR 1 cases, which must run; a file of
-/// only PR 2 ops must run none. A fixture file has no cases and is only read.
-fn run_file(name: &str, handled: bool) {
+/// One vector file's test. A fixture file has no cases and is only read. Every other file holds cases,
+/// and each one must run.
+fn run_file(name: &str) {
     if FIXTURE_FILES.contains(&name) {
         assert!(
             load(name).get("cases").is_none(),
             "{name} is a fixture, and it holds no cases"
         );
-        eprintln!("{name}: a fixture for PR 2's ops, with no cases");
+        eprintln!("{name}: a fixture, with no cases");
         return;
     }
-    let (ran, _) = check_file(name);
-    if handled {
-        assert!(ran > 0, "{name} holds PR 1 cases, and none of them ran");
-    } else {
-        assert_eq!(
-            ran, 0,
-            "{name} holds only PR 2 ops, but {ran} of its cases ran"
-        );
-    }
+    let ran = check_file(name);
+    assert!(ran > 0, "{name} holds cases, and none of them ran");
 }
 
 /// Every top-level vector file, in name order, read in place. `scenarios/` is a directory, so it
@@ -1119,7 +1817,7 @@ fn unlisted_ops(files: &[(String, JsonValue)]) -> Vec<String> {
         }
         for case in cases_of(file) {
             let op = case_text(case, "op");
-            if !HANDLED_OPS.contains(&op) && !PENDING_OPS.contains(&op) {
+            if !HANDLED_OPS.contains(&op) {
                 unlisted.push(format!("{name}: `{op}` in `{}`", case_text(case, "name")));
             }
         }
@@ -1136,111 +1834,110 @@ fn ops_seen(files: &[(String, JsonValue)]) -> Vec<String> {
         .collect()
 }
 
-// One test per top-level vector file. The PR 1 files must run their handled cases; the files of
-// only PR 2 ops must run none, and their cases wait for PR 2.
+// One test per top-level vector file: each one's cases must run and match their committed outputs.
 #[test]
 fn bundle_vectors() {
-    run_file("bundle.json", true);
+    run_file("bundle.json");
 }
 
 #[test]
 fn cause_vectors() {
-    run_file("cause.json", false);
+    run_file("cause.json");
 }
 
 #[test]
 fn change_vectors() {
-    run_file("change.json", true);
+    run_file("change.json");
 }
 
 #[test]
 fn currencies_vectors() {
-    run_file("currencies.json", false);
+    run_file("currencies.json");
 }
 
 #[test]
 fn deletion_vectors() {
-    run_file("deletion.json", false);
+    run_file("deletion.json");
 }
 
 #[test]
 fn envelope_vectors() {
-    run_file("envelope.json", true);
+    run_file("envelope.json");
 }
 
 #[test]
 fn hold_vectors() {
-    run_file("hold.json", false);
+    run_file("hold.json");
 }
 
 #[test]
 fn jcs_vectors() {
-    run_file("jcs.json", true);
+    run_file("jcs.json");
 }
 
 #[test]
 fn labels_vectors() {
-    run_file("labels.json", true);
+    run_file("labels.json");
 }
 
 #[test]
 fn ledger_vectors() {
-    run_file("ledger.json", false);
+    run_file("ledger.json");
 }
 
 #[test]
 fn log_fixture_vectors() {
-    run_file("log-fixtures.json", false);
+    run_file("log-fixtures.json");
 }
 
 #[test]
 fn log_vectors() {
-    run_file("log.json", false);
+    run_file("log.json");
 }
 
 #[test]
 fn merge_vectors() {
-    run_file("merge.json", false);
+    run_file("merge.json");
 }
 
 #[test]
 fn negative_vectors() {
-    run_file("negative.json", true);
+    run_file("negative.json");
 }
 
 #[test]
 fn password_vectors() {
-    run_file("password.json", true);
+    run_file("password.json");
 }
 
 #[test]
 fn record_vectors() {
-    run_file("record.json", true);
+    run_file("record.json");
 }
 
 #[test]
 fn recovery_key_vectors() {
-    run_file("recovery-key.json", true);
+    run_file("recovery-key.json");
 }
 
 #[test]
 fn recovery_wrap_vectors() {
-    run_file("recovery-wrap.json", true);
+    run_file("recovery-wrap.json");
 }
 
 #[test]
 fn signature_vectors() {
-    run_file("signatures.json", true);
+    run_file("signatures.json");
 }
 
 #[test]
 fn validity_vectors() {
-    run_file("validity.json", false);
+    run_file("validity.json");
 }
 
 #[test]
 fn wire_vectors() {
-    run_file("wire.json", false);
+    run_file("wire.json");
 }
 
 /// Every top-level file with `cases` runs, not only the files named by a test above, so a new
@@ -1257,29 +1954,61 @@ fn every_vector_file_with_cases_runs() {
 }
 
 #[test]
-fn guard_every_op_in_the_vectors_is_handled_or_pending() {
-    assert_eq!(HANDLED_OPS.len(), 25, "PR 1 handles 25 ops");
-    assert_eq!(PENDING_OPS.len(), 21, "PR 2 ports 21 ops");
+fn guard_every_op_in_the_vectors_is_handled() {
+    assert_eq!(
+        HANDLED_OPS.len(),
+        46,
+        "the crate handles all 46 ops the vectors name"
+    );
     let files = top_level_files();
     assert!(!files.is_empty(), "no top-level vector file was read");
     let unlisted = unlisted_ops(&files);
     assert!(
         unlisted.is_empty(),
-        "these name an op this PR neither handles nor leaves pending: {unlisted:#?}"
+        "these name an op this crate does not handle: {unlisted:#?}"
     );
-    for op in HANDLED_OPS {
-        assert!(
-            !PENDING_OPS.contains(op),
-            "`{op}` is listed as both handled and pending"
-        );
-    }
     let seen = ops_seen(&files);
-    for op in HANDLED_OPS.iter().chain(PENDING_OPS.iter()) {
+    for op in HANDLED_OPS {
         assert!(
             seen.iter().any(|seen_op| seen_op == *op),
             "`{op}` appears in no top-level vector: a stale entry"
         );
     }
+}
+
+#[test]
+fn a_log_entry_number_is_read_as_a_javascript_number() {
+    let fixtures = load("log-fixtures.json");
+    let defs = fixtures.get("logs").expect("log-fixtures.json has logs");
+    let genesis = resolve_log(defs, "valid").remove(0);
+    let with = |name: &str, value: JsonValue| -> JsonValue {
+        match &genesis {
+            JsonValue::Object(members) => JsonValue::Object(
+                members
+                    .iter()
+                    .map(|(key, item)| {
+                        let kept = if key == name {
+                            value.clone()
+                        } else {
+                            item.clone()
+                        };
+                        (key.clone(), kept)
+                    })
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    };
+    assert!(
+        entry_shape(&genesis).is_some(),
+        "the valid log's genesis entry has the entry shape"
+    );
+    // The reader gives JSON `-0` and `1.0` the integers 0 and 1, which are the genesis's own values.
+    assert!(entry_shape(&with("n", JsonValue::Int(0))).is_some());
+    assert!(entry_shape(&with("epoch", JsonValue::Int(1))).is_some());
+    // Above 2^53 - 1 an `n` is not a safe integer, and an `epoch` above a u32 is not an epoch.
+    assert!(entry_shape(&with("n", JsonValue::Int(9_007_199_254_740_992))).is_none());
+    assert!(entry_shape(&with("epoch", JsonValue::Int(4_294_967_296))).is_none());
 }
 
 #[test]
@@ -1315,6 +2044,11 @@ fn the_reader_reads_numbers_escapes_and_repeated_keys_as_javascript_does() {
         "the last of a repeated key wins"
     );
     assert_eq!(show(value.get("b").unwrap()), "[1,0,100]");
+    // Above 2^53 a JSON number rounds to the nearest double, as JavaScript's does.
+    assert_eq!(
+        show(&parse("9007199254740993").unwrap()),
+        "9007199254740992"
+    );
     assert_eq!(show(&parse(r#""\ud800""#).unwrap()), "<a lone surrogate>");
     assert_eq!(show(&parse(r#""😀""#).unwrap()), format!("{:?}", "😀"));
     assert_eq!(show(&parse(r#""é\n""#).unwrap()), format!("{:?}", "é\n"));
@@ -1329,11 +2063,14 @@ fn the_reader_reads_numbers_escapes_and_repeated_keys_as_javascript_does() {
 }
 
 #[test]
-fn a_reference_is_found_anywhere_in_a_case_input() {
-    let plain = parse(r#"{"fields":{"name":["Cash",1]}}"#).unwrap();
-    assert!(!has_reference(&plain));
-    let nested = parse(r#"{"entries":[{"log":"valid"}]}"#).unwrap();
-    assert!(has_reference(&nested));
-    let repeated = parse(r#"{"repeat":"x","count":3}"#).unwrap();
-    assert!(has_reference(&repeated));
+fn expansion_resolves_logs_entries_patches_and_runs_as_the_reference_does() {
+    let defs = parse(r#"{"a":{"entries":[{"k":1,"v":0},{"k":2,"v":0}]},"b":{"from":"a","take":1,"entries":[{"log":"a","at":1,"patch":{"v":7}},null]}}"#).unwrap();
+    let inputs = parse(r#"{"entries":{"log":"b"},"text":{"repeat":"ab","count":2},"runs":[{"repeat":{"z":1},"count":2},{"repeat":"ab","count":2},"x"],"one":{"log":"a","at":0,"patch":{"k":5}}}"#).unwrap();
+    let expected = parse(r#"{"entries":[{"k":1,"v":0},{"k":2,"v":7},null],"text":"abab","runs":[{"z":1},{"z":1},"abab","x"],"one":{"k":5,"v":0}}"#).unwrap();
+    let expanded = expand_inputs(&inputs, &defs);
+    assert!(
+        same_json(&expanded, &expected),
+        "expanded to {}",
+        show(&expanded)
+    );
 }
