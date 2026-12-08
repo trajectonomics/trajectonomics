@@ -61,10 +61,17 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
   `GET /v1/me` already lists a space this account owns that is not the one in `sync/keys.json`, and
   says to run `sync join` instead.
 - **`init` can be run again until it finishes.** It writes `sync/keys.json` (with the space id it
-  drew) before it sends anything, and every later step is safe to repeat: putting the same bundle
-  again, creating a space that already exists with the same genesis, writing `sync_state` when it is
-  missing, and pushing what is unpushed. So an `init` cut off by a lost connection is finished by
-  running `init` again, and never leaves the account owning a space no command can reach.
+  drew, its genesis and its signed bundle) before it sends anything. A rerun reuses that file: it
+  builds no new keys, and a password that doesn't open the stored password wrap is
+  `sync_password_wrong`. Every later step is safe to repeat:
+  - a bundle put answered `409 stale-version` succeeds when `GET /v1/me` returns the stored bundle;
+  - a space create answered `409 space-exists` succeeds when the space's log starts with the stored
+    genesis, and is `sync_already_set_up_elsewhere` otherwise;
+  - `sync_state` is written when it is missing, and what is unpushed is pushed.
+
+  So an `init` cut off by a lost connection is finished by running `init` again, and never leaves
+  the account owning a space no command can reach. `join` refuses with `sync_already_set_up` when
+  `sync/keys.json` already exists.
 - **The password rule** is root ADR 0003's: at least 12 characters and a zxcvbn score of 4, after
   NFC normalisation. This ADR approves two dependencies for it, each pinned to one exact version:
   `@zxcvbn-ts/core` and `@zxcvbn-ts/language-common`. A generated six-word passphrase is a
@@ -74,7 +81,8 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
   the bundle; a failure stops with `sync_self_check_failed` and nothing is sent.
 - **The recovery key is shown once**, as root ADR 0003's 56 Crockford characters in 14 groups, in
   the output of the `init` that finishes. Until then it waits in `sync/keys.json`, so an `init` that
-  is run again can still show it; the finishing `init` removes it from the file.
+  is run again can still show it. The finishing `init` writes its output first and removes the key
+  from the file after, so a crash between the two shows it twice rather than never.
 - **Trust on join.** The joining device unwraps the root key, decrypts the identity, derives the
   Ed25519 public key from the seed, and verifies the bundle under that key. From then on it refuses
   a bundle older than the newest version it has seen.
@@ -109,7 +117,7 @@ one SQLite transaction, and a crash can't do one without the other:
 - **A daily copy** (root ADR 0002, decision 4). Before a leaf writes pulled or approved records into
   the ledger for the first time on a calendar day, it copies the database to
   `sync/copies/<YYYY-MM-DD>.db` (SQLite `VACUUM INTO`, mode `0600`) and removes copies older than
-  7 days.
+  7 days. A copy that fails stops the leaf before it writes anything.
 
 ### 4. Which row becomes which record
 
@@ -166,7 +174,8 @@ and the record last agreed. Each field that differs is a local edit, set on the 
 record is a new record. After §6 writes a record into its row, `applied` becomes that row's values.
 
 **Every write runs the comparison first.** `pull` and `push` run it at the start, and again inside
-the SQLite transaction that writes pulled records into rows; `approve` runs it inside its write. If
+the SQLite transaction (`BEGIN IMMEDIATE`, so no other writer gets in) that writes pulled records
+into rows; `approve` runs it inside its write. If
 that second comparison finds an edit (another `traj` wrote while the pull was on the network),
 nothing is written, and the leaf starts again from recording edits, at most three times before it
 stops with `sync_busy`. So no row is overwritten before its edit is recorded.
@@ -216,7 +225,7 @@ instead of minting new ones.
   it. The export and the restore carry it, as they do every other tombstone (ADR-0016). A deleted
   transaction keeps its postings, so it can be restored.
 - **In a ledger with sync turned on** (its `sync_state` row exists, even after its space was
-  deleted), `tx amend` rewrites the transaction in place, as a new `version` with the same id, and
+  deleted, until the `sync off` follow-up exists; reversible), `tx amend` rewrites the transaction in place, as a new `version` with the same id, and
   `tx void` sets its tombstone. Neither adds a reversal or a replacement, so OpenJot sees one record
   that changed or was deleted. The commands' output says which kind of correction they made. An
   in-place amend runs every check `tx add` runs, ADR-0078's included; a tombstone runs the checks a
@@ -255,8 +264,8 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
   - **held**: the record is not pushed until `sync approve`.
 - **No deny yet (reversible).** Root ADR 0002, decision 4, lets the person deny a held change, which
   pushes the held versions back. Until that follow-up, a held record waits for `sync approve`, and a
-  waiting record waits for the envelope or log entry it needs. `sync status` names each such record
-  and why it waits.
+  waiting record waits, with no time limit, for the envelope or log entry it needs. `sync status`
+  names each such record and why it waits.
 - **Waiting and quarantined changes are checked again only by the recheck input**, which the CLI
   sends at the start of each pull, so a page never releases one by itself.
 
