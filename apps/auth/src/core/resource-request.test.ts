@@ -10,14 +10,14 @@ import {
 describe("resourceParameterRejection", () => {
 	it("allows zero or one resource value", () => {
 		expect(resourceParameterRejection([])).toBeNull()
-		expect(resourceParameterRejection(["https://relay.trajectonomics.com"])).toBeNull()
+		expect(resourceParameterRejection(["https://sync.trajectonomics.com"])).toBeNull()
 	})
 
 	it("rejects a repeated resource parameter and a JSON array", () => {
 		expect(
 			resourceParameterRejection([
 				"https://trajectonomics.com/data",
-				"https://relay.trajectonomics.com",
+				"https://sync.trajectonomics.com",
 			]),
 		).toBe("multiple-resources")
 		expect(
@@ -31,7 +31,7 @@ describe("resourceParameterRejection", () => {
 
 describe("refreshResourceRejection", () => {
 	const data = "https://trajectonomics.com/data"
-	const relay = "https://relay.trajectonomics.com"
+	const relay = "https://sync.trajectonomics.com"
 
 	it("allows a refresh that keeps the grant's resource or asks for none", () => {
 		expect(refreshResourceRejection({ requested: [], granted: [data] })).toBeNull()
@@ -101,24 +101,24 @@ describe("resourceValues", () => {
 	it("normalizes the three shapes the endpoints accept", () => {
 		expect(resourceValues(undefined)).toEqual([])
 		expect(resourceValues("")).toEqual([])
-		expect(resourceValues("https://relay.trajectonomics.com")).toEqual([
-			"https://relay.trajectonomics.com",
+		expect(resourceValues("https://sync.trajectonomics.com")).toEqual([
+			"https://sync.trajectonomics.com",
 		])
 		expect(
-			resourceValues(["https://trajectonomics.com/data", "https://relay.trajectonomics.com"]),
-		).toEqual(["https://trajectonomics.com/data", "https://relay.trajectonomics.com"])
+			resourceValues(["https://trajectonomics.com/data", "https://sync.trajectonomics.com"]),
+		).toEqual(["https://trajectonomics.com/data", "https://sync.trajectonomics.com"])
 	})
 
 	it("drops non-strings and empty entries", () => {
-		expect(resourceValues([1, "", null, "https://relay.trajectonomics.com"])).toEqual([
-			"https://relay.trajectonomics.com",
+		expect(resourceValues([1, "", null, "https://sync.trajectonomics.com"])).toEqual([
+			"https://sync.trajectonomics.com",
 		])
 	})
 })
 
 describe("mergeResourceSources", () => {
 	const data = "https://trajectonomics.com/data"
-	const relay = "https://relay.trajectonomics.com"
+	const relay = "https://sync.trajectonomics.com"
 
 	it("counts one value seen through the raw and parsed view of the same source once", () => {
 		expect(mergeResourceSources([[data], [data]])).toEqual([data])

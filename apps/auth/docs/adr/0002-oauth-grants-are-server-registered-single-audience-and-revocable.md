@@ -250,11 +250,11 @@ Each `oauthResource` row carries `allowedScopes`:
 | Resource | Allowed scopes |
 |---|---|
 | `https://trajectonomics.com/data` | `openid`, `profile`, `email`, `offline_access`, `data:ingest` |
-| `https://relay.trajectonomics.com` | `openid`, `profile`, `email`, `offline_access` |
+| `https://sync.trajectonomics.com` | `openid`, `profile`, `email`, `offline_access` |
 
 `data:ingest` therefore cannot be issued for the relay. The data audience is the data site's real
 home (`https://trajectonomics.com/data`, data ADR 0006); the relay stays
-`https://relay.trajectonomics.com`.
+`https://sync.trajectonomics.com`.
 
 ### 5. Server-side client registration
 
