@@ -14,6 +14,8 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	/** The words of the headline the accent colour highlights. */
 	readonly heroHeadingAccent: string
 	/** The one sentence under the headline: what the app does. */
+	/** The small label above the headline: the kind of product the page is about. */
+	readonly heroEyebrow: string
 	readonly heroLede: string
 	/** The tester goal's label, the progress bar's accessible name. */
 	readonly testerProgressEyebrow: string

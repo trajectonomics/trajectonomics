@@ -9,8 +9,7 @@
  * no border, so there is no seam (ADR 0010); the sections after it alternate with the muted ones.
  */
 /*
- * Every section is positioned, so it paints after the hero in the page's stacking order. The hero's
- * ground is clipped by the hero, so nothing below it is covered. Nothing in a section is laid out
+ * Every section is positioned, so it paints after the hero in the page's stacking order. Nothing in a section is laid out
  * against an outer containing block, so this moves no pixel.
  */
 .section-surface,

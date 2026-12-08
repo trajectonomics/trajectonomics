@@ -21,6 +21,12 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly heroSubline: string
 	/** Hero primary bevelled status label stating the desktop app download link is coming soon. */
 	readonly heroDownloadSoon: string
+	/** The small label above the hero's headline: the kind of product the page is about. */
+	readonly heroEyebrow: string
+	/** The hero's text link to the hosted Demo, after the primary status. */
+	readonly heroDemoLink: string
+	/** The three short trust facts under the hero, in order: what the desktop app is, in a few words. */
+	readonly heroTrust: readonly string[]
 	/**
 	 * The two plain facts in the footer, one label per fact: the desktop app and the currency. They sit
 	 * with the footer's fine print.
@@ -62,14 +68,6 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly faqQuestions: readonly string[]
 	/** One answer per question, in the same order. */
 	readonly faqAnswers: readonly string[]
-	/** The small label above the closing section's heading. */
-	readonly ctaEyebrow: string
-	/** The closing section's `h2`. */
-	readonly ctaHeading: string
-	/** The line under the closing heading. */
-	readonly ctaLede: string
-	/** The closing section's filled link back to `#demo`. */
-	readonly ctaDemoLink: string
 	readonly licence: string
 	readonly org: string
 	readonly footerDisclaimer: string

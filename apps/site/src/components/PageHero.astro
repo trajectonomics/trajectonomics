@@ -1,0 +1,98 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the components it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import Arrow from "./icons/Arrow.astro"
+import TrustStrip from "./TrustStrip.astro"
+
+/**
+ * The hero every page takes (ADR 0051), the organisation home's format: the eyebrow, the headline with
+ * its accent, the lede and the actions on the left; the page's picture (the `visual` slot) on the right;
+ * the trust facts under both. A primary with no `href` is a status, not a link: the bevel span that says
+ * the desktop app is coming soon.
+ */
+interface Props {
+	readonly eyebrow: string
+	readonly headingPrefix: string
+	readonly headingAccent: string
+	readonly lede: string
+	readonly primary:
+		| {
+				readonly label: string
+				readonly href: string
+				/** Attributes the link carries beyond its href, such as a script's hook or a referrer policy. */
+				readonly attrs?: Readonly<Record<string, string>>
+		  }
+		| { readonly label: string; readonly href?: undefined }
+	readonly secondary?: { readonly label: string; readonly href: string }
+	/** One small muted line under the actions, for a fact the trust strip does not carry. */
+	readonly note?: string
+	readonly trust?: readonly string[]
+	/** The copy column's id, so an inbound anchor such as `#install` lands on the copy. */
+	readonly copyId?: string
+	/** Classes the page adds to the stage, for its own picture's sizing. */
+	readonly class?: string
+}
+
+const {
+	eyebrow,
+	headingPrefix,
+	headingAccent,
+	lede,
+	primary,
+	secondary,
+	note,
+	trust,
+	copyId,
+	class: className,
+} = Astro.props
+---
+
+<section data-hero class:list={["page-hero bg-background", className]}>
+	<div class="page-hero-inner">
+		<div class="page-hero-copy" id={copyId}>
+			<p class="eyebrow">{eyebrow}</p>
+			<h1 data-hero-headline class="page-hero-heading font-normal text-foreground">
+				<span class="page-hero-line">{headingPrefix}</span>{" "}
+				<span data-hero-accent class="page-hero-line text-accent">{headingAccent}</span>
+			</h1>
+			<p data-hero-lede class="page-hero-lede text-muted-foreground">{lede}</p>
+			<div class="page-hero-actions">
+				{
+					primary.href === undefined ? (
+						<span
+							class="desktop-soon bg-primary text-primary-foreground"
+							data-bevel
+							data-hero-primary
+							data-desktop-coming-soon
+						>
+							{primary.label}
+						</span>
+					) : (
+						<a
+							class="closing-primary bg-primary text-primary-foreground"
+							data-bevel
+							data-hero-primary
+							href={primary.href}
+							{...primary.attrs ?? {}}
+						>
+							{primary.label}
+						</a>
+					)
+				}
+				{
+					secondary && (
+						<a class="page-hero-secondary text-foreground" href={secondary.href}>
+							<span class="page-hero-secondary-text">{secondary.label}</span>
+							<Arrow class="page-hero-secondary-arrow" />
+						</a>
+					)
+				}
+			</div>
+			{note && <p class="page-hero-note text-muted-foreground">{note}</p>}
+		</div>
+		<div class="page-hero-visual">
+			<slot name="visual" />
+		</div>
+	</div>
+	{trust && trust.length > 0 && <TrustStrip items={trust} />}
+</section>

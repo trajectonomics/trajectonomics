@@ -39,6 +39,13 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		heroSubline:
 			"Enter your savings and spending, and see when you can stop working. Your data stays on your computer, with no sign-up.",
 		heroDownloadSoon: "Download coming soon",
+		heroEyebrow: "Desktop app",
+		heroDemoLink: "Try the demo",
+		heroTrust: Object.freeze([
+			"Free and open source",
+			"Your data stays on your computer",
+			"Thai tax built in",
+		] as const),
 		factLabels: Object.freeze(["Desktop app", "Currency"] as const),
 		factTexts: Object.freeze([
 			"Download coming soon. Runs on your computer.",

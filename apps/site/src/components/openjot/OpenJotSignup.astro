@@ -20,19 +20,15 @@ const { dictionary, language } = Astro.props
 ---
 
 {/*
-	The closed-test sign-up (ADR 0040, ADR 0046's 2026-12-07 amendment), rendered in the hero's copy
-	column. The form is plain HTML: it posts to the OpenJot Worker, which stores the email in D1 and
-	redirects to #tester-thanks or #tester-error. The messages come before the form so a sibling
-	selector can hide it when the thanks message is the target; CSS alone shows the right one. The
-	thanks state finishes the sign-up itself, with two links: the tester Google Group and the Play
-	opt-in, both in the same order a tester takes them, and no script.
+	The closed-test sign-up (ADR 0040), rendered in the sign-up section under the hero (ADR 0051), whose
+	heading it sits under. The form is plain HTML: it posts to the OpenJot Worker, which stores the email
+	in D1 and redirects to #tester-thanks or #tester-error. The messages come before the form so a sibling
+	selector can hide it when the thanks message is the target; CSS alone shows the right one. The thanks
+	state finishes the sign-up itself, with two links: the tester Google Group and the Play opt-in, both in
+	the same order a tester takes them, and no script.
 */}
 <div id="testers" class="openjot-signup">
-	<h2 class="mt-1 text-xl font-normal text-balance text-foreground sm:text-2xl">
-		{dictionary.testersHeading}
-	</h2>
-
-	{/* How close the goal is, beside the heading that asks for it (ADR 0046). */}
+	{/* How close the goal is, under the heading that asks for it (ADR 0046). */}
 	<OpenJotTesterProgress dictionary={dictionary} />
 
 	<div id="tester-thanks" class="openjot-tester-message" role="status">

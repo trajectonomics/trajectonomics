@@ -1,17 +1,21 @@
-/* The trust facts: two by two on a phone, one row from 48 rem. */
-.org-trust-band {
+/*
+ * The trust facts under every page's hero (ADR 0051): two by two on a phone, one row from 48 rem, with
+ * the columns set by the count (`--trust-count`, written by TrustStrip.astro). A lone last fact on a
+ * phone takes the full row, so it stays centred under the others.
+ */
+.trust-band {
 	max-width: 72rem;
 	margin: 0 auto;
 	padding-inline: 1.25rem;
 }
 
 @media (min-width: 40rem) {
-	.org-trust-band {
+	.trust-band {
 		padding-inline: 1.5rem;
 	}
 }
 
-.org-trust {
+.trust {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	margin: 0;
@@ -26,12 +30,12 @@
 }
 
 /* Thai has no capitals to space out, and reads small at the mono label's size. */
-.org-trust:lang(th) {
+.trust:lang(th) {
 	font-size: 13px;
 	letter-spacing: 0;
 }
 
-.org-trust-item {
+.trust-item {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -39,24 +43,32 @@
 	text-wrap: balance;
 }
 
-.org-trust-item:nth-child(even) {
+.trust-item:nth-child(even) {
 	border-left: 1px solid var(--ds-color-border);
 }
 
-.org-trust-item:nth-child(n + 3) {
+.trust-item:nth-child(n + 3) {
 	border-top: 1px solid var(--ds-color-border);
 }
 
+.trust-item:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
+}
+
 @media (min-width: 48rem) {
-	.org-trust {
-		grid-template-columns: repeat(4, auto);
+	.trust {
+		grid-template-columns: repeat(var(--trust-count, 4), auto);
 	}
 
-	.org-trust-item:nth-child(n + 2) {
+	.trust-item:nth-child(n + 2) {
 		border-left: 1px solid var(--ds-color-border);
 	}
 
-	.org-trust-item:nth-child(n + 3) {
+	.trust-item:nth-child(n + 3) {
 		border-top: 0;
+	}
+
+	.trust-item:last-child:nth-child(odd) {
+		grid-column: auto;
 	}
 }

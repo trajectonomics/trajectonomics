@@ -1,6 +1,6 @@
 /*
  * The product pages' outlined action and the hero's filled download status (ADR 0007). Both share the
- * meta type and the 2.5 rem height, so the closing section's link reads as the hero's control.
+ * meta type and the 2.5 rem height, so the hero's filled link reads as the same control.
  */
 
 /*
@@ -41,8 +41,7 @@
 }
 
 /*
- * The hero's filled status: the same size and type as the closing section's filled link, and not a
- * control. A click on it makes no swirl (the hero ground excludes `[data-desktop-coming-soon]`).
+ * The hero's filled status: the same size and type as the hero's filled link, and not a control.
  */
 .desktop-soon {
 	display: inline-flex;
@@ -57,17 +56,4 @@
 	white-space: nowrap;
 	cursor: default;
 	user-select: none;
-}
-
-/*
- * The rows of controls on a product page: OpenJot's hero actions, Sync's waitlist pair, the Platform
- * page's links and the closing section's one link. They wrap on a narrow phone rather than overflow.
- */
-.install-row {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: center;
-	gap: 12px;
 }

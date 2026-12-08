@@ -3,6 +3,7 @@ import type { OpenJotTesterProgressWords } from "./openjot-words"
 
 /** The Thai words of the OpenJot page's closed-test sign-up form (ADR 0040). */
 export const THAI_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
+	testersEyebrow: "ทดสอบแบบปิด",
 	testersHeading: "ช่วยพา OpenJot ขึ้น Google Play",
 	testerEmailLabel: "อีเมลบัญชี Google",
 	testerEmailPlaceholder: "you@gmail.com",

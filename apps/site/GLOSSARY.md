@@ -74,16 +74,16 @@ _Avoid_: Root page, company page, landing page
 
 **OpenRetire page**:
 OpenRetire's product home on the Site, at `/openretire/` and `/th/openretire/` ([ADR 0045](docs/adr/0045-the-home-states-the-goal-and-openretire-gets-its-own-page.md), [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
-It is the page the root used to be: the hero with the download status and the Live window (the copy
-on the left and the window on the right from 1024 px, so both fit the first screen), the Features, the
-FAQ and the closing call to action, with OpenRetire named in the product's Dictionary. It carries no
+It is the page the root used to be: the hero in the home's format ([ADR 0051](docs/adr/0051-every-page-takes-the-home-s-format.md)) with the download
+status and the Live window (the copy on the left and the window on the right from 56.25 rem), the Features and
+the FAQ, with OpenRetire named in the product's Dictionary. It carries no
 version pill, no CLI button, no agents section and no install prompt ([ADR 0046](docs/adr/0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md)). It is built at `openretire/` and `th/openretire/`.
 _Avoid_: Product page, main page, traj page
 
 **OpenJot page**:
 OpenJot's landing page on the Site, at `/openjot/` and `/th/openjot/` ([ADR 0032](docs/adr/0032-the-site-serves-openjot-at-openjot.md), [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
 It is built at `openjot/` and `th/openjot/`, its hero holds the
-tester sign-up (`#testers`), and one strip under it names what the app does ([ADR 0049](docs/adr/0049-the-openjot-page-is-one-hero-and-one-strip.md)).
+phone and the tester button, and its sign-up section (`#testers`) sits under it, with the app's four feature titles as its trust strip ([ADR 0049](docs/adr/0049-the-openjot-page-is-one-hero-and-one-strip.md)).
 _Avoid_: App page, OpenJot site, second landing page
 
 **Platform page**:
