@@ -83,17 +83,18 @@ test.describe("with JavaScript off", () => {
 	})
 })
 
-test("the page is the hero and one strip: four items, the chips, and no FAQ or closing", async ({
+test("the page is the hero, its trust strip and the sign-up: four facts, the chips, and no FAQ", async ({
 	page,
 }) => {
 	await openPage(page, ENGLISH_OPENJOT)
-	await expect(page.locator(".openjot-strip-item")).toHaveText([
+	await expect(page.locator("[data-hero] .trust-item")).toHaveText([
 		"Reads slips from 20 apps",
 		"Sorts itself",
 		"Stays on your phone",
 		"Free, no ads",
 	])
-	await expect(page.locator(".openjot-app").first()).toBeVisible()
+	await expect(page.locator("#install #testers form")).toHaveCount(1)
+	await expect(page.locator("#install .openjot-app").first()).toBeVisible()
 	await expect(page.locator("#openjot-faq, #openjot-closing, #openjot-features")).toHaveCount(0)
 	await expect(page.locator('script[type="application/ld+json"]')).not.toContainText("FAQPage")
 })
