@@ -7,9 +7,11 @@ import { dashboardDeps } from "./dashboard/deps"
 import { dashboardLeaf } from "./dashboard/leaf"
 import { startStubIntake } from "./feedback/stub"
 import { DEFAULT_SETUP, EXPECTED_EXIT, SETUP, type Setup, STDIN } from "./help-examples-setup"
+import { SCRATCH_HOME } from "./help-examples-sync"
 import { fixtureHome } from "./ledger-fixture"
 import { projectionHome } from "./projection/testing"
 import { ledgerHome } from "./store/testing"
+import { startTestRelay, type TestRelay } from "./sync/relay/test-relay"
 import { makeTempDir } from "./temp-dir"
 import { capture } from "./test-support"
 import { leavesOf } from "./tree"
@@ -103,13 +105,35 @@ async function runExample(
 	}
 }
 
-/** Seeds the data directory, writes the setup's files, then runs its steps; each step must exit 0. */
-async function prepare(setup: Setup, env: Record<string, string>, user: string): Promise<void> {
+/** A step's variables over the leaf's, with the scratch placeholder replaced by the leaf's scratch data directory. */
+function stepEnv(
+	own: Readonly<Record<string, string>> | undefined,
+	env: Record<string, string>,
+	scratch: string,
+): Record<string, string> {
+	const placed = Object.entries(own ?? {}).map(([name, value]) => [
+		name,
+		value.replaceAll(SCRATCH_HOME, scratch),
+	])
+	return { ...env, ...Object.fromEntries(placed) }
+}
+
+/**
+ * Seeds the data directory, writes the setup's files, then runs its steps; each step must exit 0. A step
+ * is an argv, or an argv with the stdin and variables it runs with.
+ */
+async function prepare(
+	setup: Setup,
+	env: Record<string, string>,
+	user: string,
+	scratch: string,
+): Promise<void> {
 	await seed(setup.ledger, env["TRAJ_HOME"]!)
 	for (const [name, text] of Object.entries(setup.files ?? {})) writeFileSync(name, text)
-	for (const step of setup.steps ?? []) {
-		const argv = step.map((word) => expandHome(word, user))
-		const res = await capture(argv, env, CLI)
+	for (const node of setup.steps ?? []) {
+		const step = "argv" in node ? node : { argv: node }
+		const argv = step.argv.map((word) => expandHome(word, user))
+		const res = await capture(argv, stepEnv(step.env, env, scratch), CLI, step.stdin)
 		if (res.code !== 0) throw new Error(`setup "openretire ${argv.join(" ")}" failed:\n${res.err}`)
 	}
 }
@@ -119,23 +143,31 @@ async function runExamples(path: string, leaf: Leaf): Promise<void> {
 	const work = makeTempDir("traj-help-examples-")
 	const user = join(work, "user")
 	const cwd = join(work, "cwd")
+	const scratch = join(work, "scratch")
 	const original = process.cwd()
 	mkdirSync(user)
 	mkdirSync(cwd)
-	// The config directory moves into the temporary user too, so `traj telemetry` never writes a real one.
-	const env = {
-		HOME: user,
-		TRAJ_HOME: join(user, ".traj"),
-		TRAJ_INTAKE_URL: intake.url,
-		XDG_CONFIG_HOME: join(user, ".config"),
-		APPDATA: join(user, "AppData", "Roaming"),
-	}
+	mkdirSync(scratch)
+	const setup = SETUP[path] ?? DEFAULT_SETUP
+	let relay: TestRelay | undefined
 	try {
+		// A relay is per leaf: `sync init` on a relay with an account already is refused (ADR-0095 §2).
+		relay = setup.relay === "fresh" ? await startTestRelay() : undefined
+		// The config directory moves into the temporary user too, so `traj telemetry` never writes a real one.
+		const env: Record<string, string> = {
+			HOME: user,
+			TRAJ_HOME: join(user, ".traj"),
+			TRAJ_INTAKE_URL: intake.url,
+			XDG_CONFIG_HOME: join(user, ".config"),
+			APPDATA: join(user, "AppData", "Roaming"),
+			...(relay === undefined ? {} : { TRAJ_SYNC_URL: relay.origin }),
+		}
 		process.chdir(cwd)
-		await prepare(SETUP[path] ?? DEFAULT_SETUP, env, user)
+		await prepare(setup, env, user, scratch)
 		for (const example of leaf.examples) await runExample(example, env, user)
 	} finally {
 		process.chdir(original)
+		await relay?.stop()
 		rmSync(work, { recursive: true, force: true })
 	}
 }

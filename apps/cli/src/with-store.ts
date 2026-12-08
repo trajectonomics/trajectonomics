@@ -48,3 +48,21 @@ export function withStore<T>(
 		store.close()
 	}
 }
+
+/**
+ * `withStore` for work that awaits, such as the sync driver's leaves. The same open, upgrade notice
+ * and close; the store stays open until the awaited work has settled.
+ */
+export async function withStoreAsync<T>(
+	ctx: Context,
+	work: (store: Store) => Promise<Result<T> | AppError>,
+): Promise<Result<T> | AppError> {
+	const store = openStore({ env: ctx.env, ...storeSourceOf(ctx) })
+	if (isAppError(store)) return store
+	try {
+		if (store.upgradedFrom !== undefined) ctx.afterSuccess?.push(upgradeNotice(store.upgradedFrom))
+		return await work(store)
+	} finally {
+		store.close()
+	}
+}

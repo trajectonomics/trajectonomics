@@ -30,6 +30,7 @@ const SUCCEEDING = new Set([
 	"inspect",
 	"scenario list",
 	"schema",
+	"sync status",
 	"telemetry off",
 	"telemetry on",
 	"telemetry status",
@@ -38,12 +39,18 @@ const SUCCEEDING = new Set([
 ])
 
 /**
- * Leaves whose first no-argument answer is about what is on disk rather than the command line:
- * `data remove` names what a removal would lose before it asks for `--confirm`, so its message
- * is that report and not one of the registry's sentences (ADR-0038).
+ * Leaves whose first no-argument answer is about what is on disk, or about a secret the command reads
+ * from standard input, rather than about the command line. `data remove` names what a removal would
+ * lose before it asks for `--confirm`, so its message is that report and not one of the registry's
+ * sentences (ADR-0038). The sync leaves refuse on the keys file or on the empty password (cli ADR-0095 §1).
  */
 const STATE_FIRST: Record<string, { code: string; exit: number }> = {
 	"data remove": { code: "invalid_input", exit: 2 },
+	"sync approve": { code: "sync_not_set_up", exit: 2 },
+	"sync init": { code: "sync_password_weak", exit: 2 },
+	"sync join": { code: "sync_password_wrong", exit: 3 },
+	"sync pull": { code: "sync_not_set_up", exit: 2 },
+	"sync push": { code: "sync_not_set_up", exit: 2 },
 }
 
 /** A command may raise its own CLI sentence for a missing input, outside the table. */

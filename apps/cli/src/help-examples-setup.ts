@@ -5,6 +5,7 @@ import { DASHBOARD_SETUP } from "./help-examples-dashboard"
 import { FEEDBACK_SETUPS } from "./help-examples-feedback"
 import { BASE_HOUSEHOLD } from "./help-examples-household"
 import { RUN_SETUP } from "./help-examples-run"
+import { SYNC_SETUPS } from "./help-examples-sync"
 import { ACCOUNT_SETUPS } from "./help-examples-value"
 import { VOLATILE_PLAN } from "./projection/plan-model-testing"
 import { PROJECTION_SCENARIO } from "./projection/testing"
@@ -15,13 +16,22 @@ import { toDecimalForm } from "./scenario/decimal"
  * example of a leaf runs in order, in one data directory, so a later example sees what an earlier
  * one wrote; a leaf's `steps` run first. `~` in a step means the test's home, as in a shell.
  */
+/** A setup step beside the plain argv form: its standard input, and the variables it runs with over the leaf's own. */
+export type SetupStep = {
+	readonly argv: readonly string[]
+	readonly stdin?: string
+	readonly env?: Readonly<Record<string, string>>
+}
+
 export type Setup = {
 	/** The data directory's starting state: none, an empty ledger, the fixture, or the projection fixture. */
 	ledger?: "none" | "empty" | "fixture" | "projection"
 	/** Files the examples name, written into the working directory before they run. */
 	files?: Record<string, string>
-	/** Commands run first, as `traj` arguments; each must exit 0. */
-	steps?: readonly (readonly string[])[]
+	/** `fresh` starts a relay for the leaf and sets TRAJ_SYNC_URL to its origin; the relay stops after the leaf. */
+	relay?: "fresh"
+	/** Commands run first, as `traj` arguments, or as a step with its stdin; each must exit 0. */
+	steps?: readonly (readonly string[] | SetupStep)[]
 }
 
 /** The fixture in decimal form. A fixture that cannot convert fails here, not in a person's first run. */
@@ -38,6 +48,7 @@ export const DEFAULT_SETUP: Setup = { ledger: "projection" }
 export const SETUP: Record<string, Setup> = {
 	...ACCOUNT_SETUPS,
 	...FEEDBACK_SETUPS,
+	...SYNC_SETUPS,
 	init: { ledger: "none" },
 	// The Thai Levy on the base plan's salary, so there is a tax year to fill (cli ADR-0061).
 	"projection allowances": {

@@ -22,7 +22,7 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
 
 | Leaf | Does | Network |
 |---|---|---|
-| `sync init [--relay <origin>]` | Turns sync on for this ledger: makes the account root key, the identity keys and the key bundle with a password wrap and a recovery wrap, creates the personal space, pushes every ledger row, and then writes the `sync.seed` record. The seed waits for the ledger's rows only: this device's own `sync.device` record, which its comparison (§9) rewrites after each clean pull, goes out with the seed push. Prints the recovery key once. | Yes |
+| `sync init [--relay <origin>]` | Turns sync on for this ledger: makes the account root key, the identity keys and the key bundle with a password wrap and a recovery wrap, creates the personal space, pushes every ledger row, and then writes the `sync.seed` record. The seed waits for the ledger's rows only: this device's own `sync.device` record, which its comparison (§9) rewrites after each clean pull, goes out with the seed push. Prints the recovery key, which the first pull, push or approve removes from `sync/keys.json`. | Yes |
 | `sync join [--relay <origin>] [--recovery]` | Adds this device: fetches the key bundle, unlocks it with the sync password (or the recovery key with `--recovery`), and pulls the personal space into an empty ledger. | Yes |
 | `sync pull` | Records local edits, pulls until the relay says `more: false`, and writes what changed into the ledger. | Yes |
 | `sync push` | Records local edits, pulls, pushes every record with an unpushed edit, and pulls again. A `409` pulls, merges and pushes again, at most three rounds. | Yes |
@@ -84,10 +84,11 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
 - **A new wrap is opened before it is trusted** (root ADR 0008, decision 6). `init` opens the
   password wrap and the recovery wrap it just made, and decrypts the sealed identity, before it puts
   the bundle; a failure stops with `sync_self_check_failed` and nothing is sent.
-- **The recovery key is shown once**, as root ADR 0003's 56 Crockford characters in 14 groups, in
-  the output of the `init` that finishes. Until then it waits in `sync/keys.json`, so an `init` that
-  is run again can still show it. The finishing `init` writes its output first and removes the key
-  from the file after, so a crash between the two shows it twice rather than never.
+- **The recovery key is shown by `init`**, as root ADR 0003's 56 Crockford characters in 14 groups,
+  and it waits in `sync/keys.json` until the first `sync pull`, `push` or `approve` after it, which
+  removes it. So an `init` whose output was lost (a crash, a closed or broken stdout, where a write
+  fails silently) shows it again when run again, and it is shown twice rather than never. Keeping it
+  that long exposes nothing new: the same file, at the same mode, holds the account root key.
 - **Trust on join.** The joining device unwraps the root key, decrypts the identity, derives the
   Ed25519 public key from the seed, and verifies the bundle under that key. From then on it refuses
   a bundle older than the newest version it has seen. Before it writes anything, it also checks the

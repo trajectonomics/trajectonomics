@@ -1,7 +1,7 @@
 import type { Random } from "@trajectonomics/sync-core"
 import { type AppError, fail, isAppError } from "../../errors"
 import type { KeysFile } from "../keys/keys-file"
-import { readKeys, writeKeys } from "../keys/keys-io"
+import { readKeys } from "../keys/keys-io"
 import { unlockWithPassword } from "../keys/unlock"
 import { parseRelayOrigin } from "../relay/origin"
 import { syncEnabled } from "../store/tables"
@@ -19,7 +19,10 @@ export type InitInput = Ambient & {
 	readonly random: Random
 }
 
-/** What `init` did. `recoveryKey` is shown once; `forgetRecoveryKey` removes it from the keys file after it is shown. */
+/**
+ * What `init` did. `recoveryKey` stays in the keys file until the first pull, push or approve, so an `init`
+ * whose output was lost shows it again when run again (ADR-0095 §2).
+ */
 export type InitResult = {
 	readonly accountId: string
 	readonly spaceId: string
@@ -27,7 +30,6 @@ export type InitResult = {
 	readonly pushed: PushSummary
 	readonly seeded: boolean
 	readonly recoveryKey: string | null
-	readonly forgetRecoveryKey: () => AppError | undefined
 }
 
 /**
@@ -51,7 +53,7 @@ export async function initSync(input: InitInput): Promise<InitResult | AppError>
 	if (isAppError(pushed)) return pushed
 	const seeded = await seedOnce(session)
 	if (isAppError(seeded)) return seeded
-	return resultOf(input, keys, pushed, seeded)
+	return resultOf(keys, pushed, seeded)
 }
 
 /**
@@ -81,13 +83,8 @@ async function putAndCreate(session: Session): Promise<string | null | AppError>
 	return createSpace(session)
 }
 
-/** What `init` returns: the ids, the push and the seed, and the recovery key until it is forgotten. */
-function resultOf(
-	input: InitInput,
-	keys: KeysFile,
-	pushed: PushSummary,
-	seeded: boolean,
-): InitResult {
+/** What `init` returns: the ids, the push and the seed, and the recovery key while the keys file still holds it. */
+function resultOf(keys: KeysFile, pushed: PushSummary, seeded: boolean): InitResult {
 	return {
 		accountId: keys.accountId,
 		spaceId: keys.spaceId,
@@ -95,6 +92,5 @@ function resultOf(
 		pushed,
 		seeded,
 		recoveryKey: keys.pendingRecoveryKey,
-		forgetRecoveryKey: () => writeKeys(input.home, { ...keys, pendingRecoveryKey: null }),
 	}
 }

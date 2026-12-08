@@ -86,8 +86,8 @@ describe("init resumes", () => {
 			expect(done.recoveryKey).toBe(pending.pendingRecoveryKey)
 			expect(done.seeded).toBe(true)
 			expect(exportOf(built.home)).toBe(before)
-			expect(done.forgetRecoveryKey()).toBeUndefined()
-			expect(keysOf(built.home).pendingRecoveryKey).toBeNull()
+			// init never removes the key itself: the first pull, push or approve does (ADR-0095 §2).
+			expect(keysOf(built.home).pendingRecoveryKey).toBe(done.recoveryKey)
 		},
 		TIMEOUT_MS,
 	)

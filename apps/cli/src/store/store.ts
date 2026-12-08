@@ -29,6 +29,7 @@ import type { Store } from "./types"
 export function storeOver(path: string, ctx: Ctx, upgradedFrom?: PreMigrationCopy): Store {
 	return {
 		path,
+		database: ctx.db,
 		upgradedFrom,
 		entityId: ctx.entityId,
 		schemaVersion: () => read(ctx.db, () => userVersion(ctx.db)),
