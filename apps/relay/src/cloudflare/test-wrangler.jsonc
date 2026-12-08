@@ -1,0 +1,9 @@
+{
+	"name": "relay-script-test",
+	"main": "test-worker.ts",
+	"compatibility_date": "2026-11-01",
+	"durable_objects": {
+		"bindings": [{ "name": "SCRIPT", "class_name": "ScriptObject" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ScriptObject"] }]
+}

@@ -1,4 +1,3 @@
-import type { Database, SQLQueryBindings } from "bun:sqlite"
 import {
 	type Envelope,
 	entryHash,
@@ -7,6 +6,7 @@ import {
 	toHex,
 } from "@trajectonomics/sync-core"
 import type { Hex, SpaceStore, StoredEnvelope } from "../core/index"
+import type { SqlDb } from "./db"
 
 type EnvelopeRow = {
 	readonly n: number
@@ -17,7 +17,7 @@ type EnvelopeRow = {
 
 /** One space's log: its entries and their heads, its envelopes, and the state the log leaves. */
 export function logStore(
-	db: Database,
+	db: SqlDb,
 	spaceId: Hex,
 ): Pick<
 	SpaceStore,
@@ -26,24 +26,21 @@ export function logStore(
 	return {
 		logEntries: (afterN, limit) =>
 			db
-				.query<{ entry: string }, SQLQueryBindings[]>(
+				.all<{ entry: string }>(
 					"SELECT entry FROM log WHERE space_id = ? AND n > ? ORDER BY n LIMIT ?",
+					[spaceId, afterN, limit],
 				)
-				.all(spaceId, afterN, limit)
 				.map((row) => JSON.parse(row.entry) as LogEntry),
 		headN: (head) =>
-			db
-				.query<{ n: number }, SQLQueryBindings[]>(
-					"SELECT n FROM log WHERE space_id = ? AND hash = ?",
-				)
-				.get(spaceId, head)?.n,
+			db.get<{ n: number }>("SELECT n FROM log WHERE space_id = ? AND hash = ?", [spaceId, head])
+				?.n,
 		envelopesOf: (recipient, fromN, toN): StoredEnvelope[] =>
 			db
-				.query<EnvelopeRow, SQLQueryBindings[]>(
+				.all<EnvelopeRow>(
 					`SELECT n, recipient, epoch, sealed FROM envelopes
 					WHERE space_id = ? AND recipient = ? AND n BETWEEN ? AND ? ORDER BY n, epoch`,
+					[spaceId, recipient, fromN, toN],
 				)
-				.all(spaceId, recipient, fromN, toN)
 				.map((row) => ({ ...row, sealed: new Uint8Array(row.sealed) })),
 		appendLog(entry: LogEntry, envelopes: readonly Envelope[], state: LogState) {
 			appendRows(db, spaceId, entry, envelopes)
@@ -64,7 +61,7 @@ export function logStore(
 
 /** Adds an entry with its head (the hash, unique per space) and its envelopes. */
 export function appendRows(
-	db: Database,
+	db: SqlDb,
 	spaceId: Hex,
 	entry: LogEntry,
 	envelopes: readonly Envelope[],

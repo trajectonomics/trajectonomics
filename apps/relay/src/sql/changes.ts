@@ -1,21 +1,21 @@
-import type { Database, SQLQueryBindings } from "bun:sqlite"
 import type { Hex, SpaceStore, StoredChange } from "../core/index"
-import { moveToHistory } from "./sqlite-history"
-import { CHANGE_COLUMNS, type ChangeRow, causeText, changeOf } from "./sqlite-rows"
+import type { SqlDb } from "./db"
+import { moveToHistory } from "./history"
+import { CHANGE_COLUMNS, type ChangeRow, causeText, changeOf } from "./rows"
 
 /** One space's current changes, and its per-author rate buckets. */
 export function changeStore(
-	db: Database,
+	db: SqlDb,
 	spaceId: Hex,
 ): Pick<SpaceStore, "current" | "changesAfter" | "writeChanges" | "rateBuckets" | "addRate"> {
 	return {
 		current: (blindId) => currentOf(db, spaceId, blindId),
 		changesAfter: (cursor, limit) =>
 			db
-				.query<ChangeRow, SQLQueryBindings[]>(
+				.all<ChangeRow>(
 					`SELECT ${CHANGE_COLUMNS} FROM changes WHERE space_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
+					[spaceId, cursor, limit],
 				)
-				.all(spaceId, cursor, limit)
 				.map(changeOf),
 		writeChanges(changes, now) {
 			for (const change of changes) {
@@ -33,11 +33,10 @@ export function changeStore(
 			])
 		},
 		rateBuckets: (author, fromMinute) =>
-			db
-				.query<{ minute: number; count: number }, SQLQueryBindings[]>(
-					"SELECT minute, count FROM rate WHERE space_id = ? AND author = ? AND minute >= ? ORDER BY minute",
-				)
-				.all(spaceId, author, fromMinute),
+			db.all<{ minute: number; count: number }>(
+				"SELECT minute, count FROM rate WHERE space_id = ? AND author = ? AND minute >= ? ORDER BY minute",
+				[spaceId, author, fromMinute],
+			),
 		addRate(author, minute, count) {
 			db.run(
 				`INSERT INTO rate (space_id, author, minute, count) VALUES (?, ?, ?, ?)
@@ -48,16 +47,15 @@ export function changeStore(
 	}
 }
 
-export function currentOf(db: Database, spaceId: Hex, blindId: string): StoredChange | undefined {
-	const row = db
-		.query<ChangeRow, SQLQueryBindings[]>(
-			`SELECT ${CHANGE_COLUMNS} FROM changes WHERE space_id = ? AND blind_id = ?`,
-		)
-		.get(spaceId, blindId)
-	return row === null ? undefined : changeOf(row)
+export function currentOf(db: SqlDb, spaceId: Hex, blindId: string): StoredChange | undefined {
+	const row = db.get<ChangeRow>(
+		`SELECT ${CHANGE_COLUMNS} FROM changes WHERE space_id = ? AND blind_id = ?`,
+		[spaceId, blindId],
+	)
+	return row === undefined ? undefined : changeOf(row)
 }
 
-function putCurrent(db: Database, spaceId: Hex, change: StoredChange): void {
+function putCurrent(db: SqlDb, spaceId: Hex, change: StoredChange): void {
 	db.run(
 		`INSERT INTO changes (space_id, blind_id, seq, epoch, author, log_head, ciphertext, signature, cause, received_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -1,8 +1,8 @@
-import { Database } from "bun:sqlite"
+import { Database, type SQLQueryBindings } from "bun:sqlite"
 import type { Storage } from "../core/index"
-import { accountStore } from "./sqlite-account"
-import { MIGRATIONS } from "./sqlite-schema"
-import { spaceStore } from "./sqlite-space"
+import type { SqlDb, SqlValue } from "../sql/db"
+import { MIGRATIONS } from "../sql/schema"
+import { createSqlStorage } from "../sql/storage"
 
 /** Opens (and creates, or migrates) a relay database: WAL, foreign keys, and a busy timeout. */
 export function openDatabase(path: string): Database {
@@ -50,22 +50,20 @@ export function raiseWrites(db: Database, writes: number): void {
 	db.run("UPDATE meta SET value = ? WHERE key = 'writes' AND value < ?", [writes, writes])
 }
 
+/** `bun:sqlite` as the SQL the stores run on. A missing row is `undefined`, as on a Durable Object. */
+export function bunSqlDb(db: Database): SqlDb {
+	return {
+		get: <T>(sql: string, params: readonly SqlValue[] = []) =>
+			(db.query<T, SQLQueryBindings[]>(sql).get(...params) ?? undefined) as T | undefined,
+		all: <T>(sql: string, params: readonly SqlValue[] = []) =>
+			db.query<T, SQLQueryBindings[]>(sql).all(...params) as T[],
+		run: (sql: string, params: readonly SqlValue[] = []) => {
+			db.run(sql, [...params])
+		},
+	}
+}
+
 /** The storage port over an open database (relay ADR 0001, decision 3). */
 export function createSqliteStorage(db: Database): Storage {
-	return {
-		space: (spaceId) => spaceStore(db, spaceId),
-		account: (accountId) => accountStore(db, accountId),
-		spaceIds: () =>
-			db
-				.query<{ space_id: string }, []>("SELECT space_id FROM spaces ORDER BY space_id")
-				.all()
-				.map((row) => row.space_id),
-		accountIds: () =>
-			db
-				.query<{ account_id: string }, []>(
-					"SELECT account_id FROM accounts WHERE generation IS NOT NULL UNION SELECT account_id FROM memberships ORDER BY account_id",
-				)
-				.all()
-				.map((row) => row.account_id),
-	}
+	return createSqlStorage(bunSqlDb(db))
 }
