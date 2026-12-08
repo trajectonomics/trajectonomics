@@ -23,18 +23,22 @@ pub enum JsonValue {
     /// A number that is not an integer, or not finite. [`canonicalize`] refuses it.
     Float(f64),
     Str(String),
-    /// A string whose UTF-16 form holds a lone surrogate. It has no UTF-8 form, so JCS refuses it.
-    IllFormed,
+    /// A string whose UTF-16 form holds a lone surrogate, as the code units JavaScript keeps. It
+    /// has no UTF-8 form, so JCS refuses it, and a length check counts its code units, as
+    /// TypeScript does (see [`text_of`]).
+    IllFormed(Vec<u16>),
     Array(Vec<JsonValue>),
     Object(JsonObject),
 }
 
 impl JsonValue {
-    /// The member named `key` of an object, or `None` for a missing member or a non-object.
+    /// The member named `key` of an object, or `None` for a missing member or a non-object. A key
+    /// repeated in the object reads as its last value, as `JSON.parse` reads it.
     pub fn get(&self, key: &str) -> Option<&JsonValue> {
         match self {
             Self::Object(members) => members
                 .iter()
+                .rev()
                 .find(|(name, _)| name == key)
                 .map(|(_, value)| value),
             _ => None,
@@ -49,6 +53,92 @@ pub fn number(value: f64) -> JsonValue {
         JsonValue::Int(value as i64)
     } else {
         JsonValue::Float(value)
+    }
+}
+
+/// A JavaScript string read from JSON: well-formed text, or the code units of a string with a lone
+/// surrogate. `typeof` calls both a string, so a type check accepts either, and only a content check
+/// tells them apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum JsText<'a> {
+    Text(&'a str),
+    IllFormed(&'a [u16]),
+}
+
+impl<'a> JsText<'a> {
+    /// The text when it is well formed. An ill-formed string equals no well-formed one.
+    pub fn as_str(self) -> Option<&'a str> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::IllFormed(_) => None,
+        }
+    }
+
+    /// The string's length in UTF-16 code units, which is what JavaScript's `length` counts.
+    pub fn utf16_len(self) -> usize {
+        match self {
+            Self::Text(text) => text.encode_utf16().count(),
+            Self::IllFormed(units) => units.len(),
+        }
+    }
+}
+
+/// The text of a JSON value that is a string, or `None` for any other value (`typeof v === "string"`).
+pub fn text_of(value: &JsonValue) -> Option<JsText<'_>> {
+    match value {
+        JsonValue::Str(text) => Some(JsText::Text(text)),
+        JsonValue::IllFormed(units) => Some(JsText::IllFormed(units)),
+        _ => None,
+    }
+}
+
+/// The f64 JavaScript sees for a JSON number (what `JSON.parse` produces, and so what a check such
+/// as `Number.isInteger` tests), or `None` for a value that is not a number. `1.0` and `1e2` are
+/// the integers 1 and 100, `-0` is the integer 0, and a magnitude above 2^53 rounds to the nearest
+/// `f64`, so a check on this value is the TypeScript check on the same input.
+pub fn js_number(value: &JsonValue) -> Option<f64> {
+    match value {
+        JsonValue::Int(integer) => Some(*integer as f64),
+        JsonValue::Float(float) => Some(*float),
+        _ => None,
+    }
+}
+
+/// `Number.isInteger`: a finite number with no fractional part.
+pub fn is_integer(number: f64) -> bool {
+    number.is_finite() && number.fract() == 0.0
+}
+
+/// `Number.isSafeInteger`: an integer of magnitude at most 2^53 − 1.
+pub fn is_safe_integer(number: f64) -> bool {
+    is_integer(number) && number.abs() <= MAX_SAFE_INTEGER as f64
+}
+
+/// A JSON number that `typeof v === "number" && Number.isSafeInteger(v) && v >= 0` accepts, as an
+/// `i64` (so `-0` is `0`). Anything else is `None`.
+pub fn safe_natural(value: &JsonValue) -> Option<i64> {
+    js_number(value)
+        .filter(|number| is_safe_integer(*number) && *number >= 0.0)
+        .map(|number| number as i64)
+}
+
+/// A JSON number that `Number.isSafeInteger` accepts, as an `i64`. Anything else is `None`.
+pub fn safe_integer(value: &JsonValue) -> Option<i64> {
+    js_number(value)
+        .filter(|number| is_safe_integer(*number))
+        .map(|number| number as i64)
+}
+
+/// JavaScript truthiness of a JSON value. A missing value (`undefined`) is falsy, as are `null`,
+/// `false`, zero, `NaN` and the empty string.
+pub fn truthy(value: Option<&JsonValue>) -> bool {
+    match value {
+        None | Some(JsonValue::Null) => false,
+        Some(JsonValue::Bool(flag)) => *flag,
+        Some(JsonValue::Int(integer)) => *integer != 0,
+        Some(JsonValue::Float(float)) => *float != 0.0 && !float.is_nan(),
+        Some(JsonValue::Str(text)) => !text.is_empty(),
+        Some(JsonValue::IllFormed(_) | JsonValue::Array(_) | JsonValue::Object(_)) => true,
     }
 }
 
@@ -88,7 +178,7 @@ fn write_value(value: &JsonValue, out: &mut String) -> Result<(), SyncError> {
             out.push_str(&number.to_string());
         }
         JsonValue::Float(_) => return Err(refuse("JCS allows integers only")),
-        JsonValue::IllFormed => {
+        JsonValue::IllFormed(_) => {
             return Err(refuse("a string has a lone surrogate, which JCS refuses"));
         }
         JsonValue::Str(text) => write_string(text, out),
@@ -236,7 +326,9 @@ mod tests {
     #[test]
     fn refuses_a_lone_surrogate_string_and_a_repeated_key() {
         assert_eq!(
-            canonicalize(&JsonValue::IllFormed).unwrap_err().code,
+            canonicalize(&JsonValue::IllFormed(vec![0xd800]))
+                .unwrap_err()
+                .code,
             SyncErrorCode::InvalidJsonValue
         );
         let repeated = JsonValue::Object(vec![
@@ -252,6 +344,16 @@ mod tests {
             canonicalize(&nested_float).unwrap_err().code,
             SyncErrorCode::InvalidJsonValue
         );
+    }
+
+    #[test]
+    fn a_repeated_key_reads_as_its_last_value_as_json_parse_reads_it() {
+        let repeated = JsonValue::Object(vec![
+            ("k".to_string(), JsonValue::Int(1)),
+            ("k".to_string(), JsonValue::Int(2)),
+        ]);
+        assert_eq!(repeated.get("k"), Some(&JsonValue::Int(2)));
+        assert_eq!(repeated.get("missing"), None);
     }
 
     #[test]
