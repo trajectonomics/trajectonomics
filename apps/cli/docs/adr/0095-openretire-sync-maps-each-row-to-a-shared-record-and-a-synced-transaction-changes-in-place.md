@@ -22,7 +22,7 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
 
 | Leaf | Does | Network |
 |---|---|---|
-| `sync init [--relay <origin>]` | Turns sync on for this ledger: makes the account root key, the identity keys and the key bundle with a password wrap and a recovery wrap, creates the personal space, pushes every row, and writes the `sync.seed` record. Prints the recovery key once. | Yes |
+| `sync init [--relay <origin>]` | Turns sync on for this ledger: makes the account root key, the identity keys and the key bundle with a password wrap and a recovery wrap, creates the personal space, pushes every ledger row, and then writes the `sync.seed` record. The seed waits for the ledger's rows only: this device's own `sync.device` record, which its comparison (§9) rewrites after each clean pull, goes out with the seed push. Prints the recovery key once. | Yes |
 | `sync join [--relay <origin>] [--recovery]` | Adds this device: fetches the key bundle, unlocks it with the sync password (or the recovery key with `--recovery`), and pulls the personal space into an empty ledger. | Yes |
 | `sync pull` | Records local edits, pulls until the relay says `more: false`, and writes what changed into the ledger. | Yes |
 | `sync push` | Records local edits, pulls, pushes every record with an unpushed edit, and pulls again. A `409` pulls, merges and pushes again, at most three rounds. | Yes |
@@ -70,8 +70,13 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
   - `sync_state` is written when it is missing, and what is unpushed is pushed.
 
   So an `init` cut off by a lost connection is finished by running `init` again, and never leaves
-  the account owning a space no command can reach. `join` refuses with `sync_already_set_up` when
-  `sync/keys.json` already exists.
+  the account owning a space no command can reach.
+- **`join` can be run again until it finishes, the same way.** It writes `sync/keys.json` (its keys,
+  the space's genesis and the log envelopes it was given) before its first pull. The pull's commit
+  writes the sync state, the genesis and the pulled records together, so a `join` cut off before that
+  commit leaves a keys file with no sync state, and running `join` again finishes it with the same
+  device id. `join` refuses with `sync_already_set_up` when the keys file and the sync state both
+  exist, and with `sync_already_set_up_elsewhere` when the keys file names another account or space.
 - **The password rule** is root ADR 0003's: at least 12 characters and a zxcvbn score of 4, after
   NFC normalisation. This ADR approves two dependencies for it, each pinned to one exact version:
   `@zxcvbn-ts/core` and `@zxcvbn-ts/language-common`. A generated six-word passphrase is a
@@ -94,10 +99,10 @@ one SQLite transaction, and a crash can't do one without the other:
 
 | Table | Holds |
 |---|---|
-| `sync_state` | One row: the space id, the storage generation, the highest `seq` pulled, the remembered log head (`n` and hash), whether the next pull is a first pull, the clock, the newest bundle version seen, and the last device comparison |
+| `sync_state` | One row (`SyncMeta`): the space id, the storage generation, the highest `seq` pulled, the remembered log head (`n` and hash), the log heads the device has accepted (`knownHeads`), the membership log's state (`logState`), whether the next pull is a first pull, the clock, the newest bundle version seen, the last applied `seq`, whether the device is clean since its last push, the last device comparison, a deletion notice if the space is gone (`gone`), the account (`me`) and device ids, the candidates for sync-only records (`sync`), and a restore in progress (`restore`, which ends by pushing again every record the relay did not return) |
 | `sync_record` | One row per record: type, id, its merged fields with their clocks (JCS), `applied` (the mapped values its ledger row held when the row and the record last agreed, §5), whether it has an unpushed edit, and the review codes when it can't be written to the ledger tables |
 | `sync_seq` | The relay's current `seq` for each blind id this device has seen, the `base_seq` of its next push |
-| `sync_pending` | Held, quarantined and waiting changes (§8), by `seq`, with what a later approve or recheck needs |
+| `sync_pending` | Held, quarantined and waiting changes (§8), by `seq`, with what a later approve or recheck needs. A held change's blind id is its record key, since its record is readable here; a quarantined or waiting change keeps its blind id |
 | `sync_log` | The membership log entries this device holds, and the envelopes of the entries it wrote, so it can append them again after a relay restore (root ADR 0002, decision 11) |
 | `sync_envelope` | This account's own sealed envelope for each epoch, opened with the identity key on each run; no space key is stored unsealed |
 

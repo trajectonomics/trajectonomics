@@ -37,6 +37,47 @@ export const syncErrorCodes = {
 		exit: 3,
 		message: "The sync relay refused the request.",
 	},
+	sync_not_set_up: {
+		exit: 2,
+		message: "Sync is not set up for this ledger.",
+	},
+	sync_already_set_up: {
+		exit: 2,
+		message: "Sync is already set up on this device.",
+	},
+	sync_already_set_up_elsewhere: {
+		exit: 3,
+		message: "This account already has a personal space that this device does not hold.",
+	},
+	sync_join_needs_empty_ledger: {
+		exit: 2,
+		message:
+			"Joining needs an empty ledger: this one already holds rows beyond the personal entity.",
+	},
+	sync_no_account: {
+		exit: 3,
+		message: "The sync relay has no account for this sign-in.",
+	},
+	sync_relay_restoring: {
+		exit: 3,
+		message: "The sync relay is restoring its keys, so it cannot join this device yet.",
+	},
+	sync_busy: {
+		exit: 5,
+		message: "The ledger changed while sync was reading the relay, so nothing was written.",
+	},
+	sync_push_conflict: {
+		exit: 3,
+		message: "Records still changed after three push rounds: the relay keeps refusing them.",
+	},
+	sync_copy_failed: {
+		exit: 1,
+		message: "The daily copy of the ledger could not be written, so nothing was written.",
+	},
+	sync_keys_missing: {
+		exit: 1,
+		message: "Sync is set up for this ledger, but its sync keys file is missing.",
+	},
 } as const
 
 /** Every code the sync modules raise. The store never raises them, so its contract test excludes them. */
