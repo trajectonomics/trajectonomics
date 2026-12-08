@@ -9,6 +9,16 @@ edition = "2024"
 name = "moojot_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# The stdio harness for the sync engine (ADR 0024, decision 5), which the simulator drives. Off by
+# default, so the app's builds never compile it or the secrets' JSON form.
+sync-harness = []
+
+[[bin]]
+name = "sync-step"
+path = "src/harness/sync_step.rs"
+required-features = ["sync-harness"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

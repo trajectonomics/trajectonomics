@@ -89,7 +89,7 @@ fn record_shape(value: &Value) -> Result<RecordPlaintext, SyncError> {
 
 /// A parsed JSON value as the canonical form reads it. A number becomes an integer when it is one
 /// within the safe range, and a `Float` otherwise, which canonicalisation refuses.
-fn from_serde(value: &Value) -> JsonValue {
+pub(crate) fn from_serde(value: &Value) -> JsonValue {
     match value {
         Value::Null => JsonValue::Null,
         Value::Bool(flag) => JsonValue::Bool(*flag),

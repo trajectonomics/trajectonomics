@@ -73,7 +73,7 @@ use super::wraps::{
 };
 
 /// The committed vectors, read in place. This file is `apps/openjot/src-tauri/src/sync/core/`.
-const VECTORS: &str = concat!(
+pub(crate) const VECTORS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../packages/sync-core/vectors/"
 );
@@ -1686,8 +1686,8 @@ fn expand_item(item: &JsonValue, defs: &JsonValue) -> Vec<JsonValue> {
     }
 }
 
-/// Expands a case's inputs (`expandInputs`).
-fn expand_inputs(value: &JsonValue, defs: &JsonValue) -> JsonValue {
+/// Expands a case's inputs (`expandInputs`). The engine's scenario runner uses it too.
+pub(crate) fn expand_inputs(value: &JsonValue, defs: &JsonValue) -> JsonValue {
     if let JsonValue::Array(items) = value {
         return JsonValue::Array(
             items

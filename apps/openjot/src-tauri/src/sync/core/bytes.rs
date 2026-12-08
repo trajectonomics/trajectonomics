@@ -2,7 +2,7 @@
 //! `packages/sync-core/src/bytes.ts`). Randomness comes in through [`Random`], so the core never
 //! reads an entropy source (ADR 0003, decision 10).
 
-#[cfg(test)]
+#[cfg(any(test, feature = "sync-harness"))]
 use std::collections::VecDeque;
 
 use super::errors::{SyncError, SyncErrorCode};
@@ -17,13 +17,13 @@ pub trait Random {
 /// A random source over a fixed stream of bytes, for tests and vectors. Each request takes the
 /// next `n` bytes, as the vectors' `random` streams are read; a stream that runs out returns the
 /// bytes it has left, so the length check reports `random-length`.
-#[cfg(test)]
+#[cfg(any(test, feature = "sync-harness"))]
 #[derive(Clone, Debug, Default)]
 pub struct FixedRandom {
     stream: VecDeque<u8>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "sync-harness"))]
 impl FixedRandom {
     /// A source that yields `bytes` in order.
     pub fn new(bytes: &[u8]) -> Self {
@@ -43,7 +43,7 @@ impl FixedRandom {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "sync-harness"))]
 impl Random for FixedRandom {
     fn bytes(&mut self, n: usize) -> Vec<u8> {
         let take = n.min(self.stream.len());
