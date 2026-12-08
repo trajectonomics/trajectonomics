@@ -15,7 +15,7 @@ use super::steps::drop_quarantined_below;
 use super::{Env, Output, Request};
 use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bytes::{Random, from_hex, to_hex};
-use crate::sync::core::change::{ChangeFields, sign_change};
+use crate::sync::core::change::{Cause, ChangeFields, sign_change};
 use crate::sync::core::errors::SyncError;
 use crate::sync::core::jcs::{JsonObject, JsonValue, MAX_SAFE_INTEGER, canonicalize, object};
 use crate::sync::core::merge::RecordState;
@@ -169,7 +169,12 @@ pub(super) fn prepare(
     }
     let mut changes = Vec::with_capacity(batch.len());
     let mut in_flight = Vec::with_capacity(batch.len());
+    let administers = state.is_administrator();
     for sealed in &batch {
+        // A push marked as a restore (by a deny) carries `cause: "restore"` only while this account is an owner or
+        // admin at the log's head, and it is based on the mark's seq when the mark gives one (ADR 0002, decision 4).
+        let mark = state.push_marks.get(&sealed.key);
+        let restore = administers && mark.is_some_and(|mark| mark.restore);
         let signature = match sign_change(
             seed,
             &ChangeFields {
@@ -179,21 +184,27 @@ pub(super) fn prepare(
                 log_head: &head,
                 blind_id: &sealed.blind,
                 ciphertext: &sealed.ciphertext,
-                cause: None,
+                cause: restore.then_some(Cause::Restore),
             },
         ) {
             Ok(signature) => signature,
             Err(error) => return vec![Output::problem(error.code.as_str())],
         };
-        let base_seq = state.seqs.get(&to_hex(&sealed.blind)).copied().unwrap_or(0);
-        changes.push(json!({
+        let base_seq = mark
+            .and_then(|mark| mark.base_seq)
+            .unwrap_or_else(|| state.seqs.get(&to_hex(&sealed.blind)).copied().unwrap_or(0));
+        let mut change = json!({
             "blind_id": to_base64url(&sealed.blind),
             "base_seq": base_seq,
             "epoch": epoch,
             "log_head": to_base64url(&head),
             "ciphertext": to_base64url(&sealed.ciphertext),
             "signature": to_base64url(&signature),
-        }));
+        });
+        if restore {
+            change["cause"] = json!("restore");
+        }
+        changes.push(change);
         in_flight.push(InFlight {
             blind_id: to_hex(&sealed.blind),
             key: sealed.key.clone(),
@@ -220,11 +231,13 @@ pub(super) fn accepted(state: &mut EngineState, keys: &Keyring, seqs: &[i64]) ->
     if batch.len() != seqs.len() || !valid {
         return vec![Output::problem("push-reply-mismatch")];
     }
+    state.clean_since_push = false;
     for (item, seq) in batch.iter().zip(seqs) {
         let known = state.seqs.entry(item.blind_id.clone()).or_insert(0);
         *known = (*known).max(*seq);
         if state.dirty.get(&item.key) == Some(&item.version) {
             state.dirty.remove(&item.key);
+            state.push_marks.remove(&item.key);
         }
         drop_quarantined_below(state, &item.key, *seq);
         state
@@ -295,6 +308,13 @@ pub(super) fn stale(state: &mut EngineState, stale: &[String]) -> Vec<Output> {
             batch.iter().any(|item| item.blind_id == blind)
         })
     });
+    // A push mark's base seq was the seq the batch was sent with, which the relay has now refused: the next push
+    // takes the seq the pull brings. The restore flag stays.
+    for item in &batch {
+        if let Some(mark) = state.push_marks.get_mut(&item.key) {
+            mark.base_seq = None;
+        }
+    }
     let mut outputs = Vec::with_capacity(2);
     if !consistent {
         outputs.push(Output::problem("push-reply-mismatch"));

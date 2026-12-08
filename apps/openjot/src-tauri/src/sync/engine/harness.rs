@@ -339,6 +339,8 @@ mod tests {
             author: "acc-bo".to_string(),
             kind: ChangeKind::Change,
             record,
+            blind: String::new(),
+            restore: false,
         });
         let mut random = FixedRandom::new(&[]);
         let outputs = step(

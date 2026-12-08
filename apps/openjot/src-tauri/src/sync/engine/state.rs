@@ -22,8 +22,9 @@ use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_entry::entry_hash;
 use crate::sync::core::log_envelopes::{Envelope, SEALED_BYTES};
 use crate::sync::core::log_replay::{Remembered, ReplayOptions, replay_log};
+use crate::sync::core::log_rules::is_administrator;
 use crate::sync::core::log_shape::entry_shape;
-use crate::sync::core::log_state::LogState;
+use crate::sync::core::log_state::{LogState, member_of};
 use crate::sync::core::merge::{RecordState, checked_fields};
 use crate::sync::core::order::compare_utf8;
 use crate::sync::core::record::SPACE_ID_BYTES;
@@ -57,15 +58,20 @@ impl ChangeKind {
 }
 
 /// A change the open sync holds until its page with `more: false` settles it (`Candidate` in
-/// `scenario-check.ts`). Its record is decrypted and checked. A held or quarantined change keeps
-/// only its seq for now, as the reference device does; PR 4b keeps their records, so approve,
-/// deny and the quarantine release have something to apply (OpenJot ADR 0024, decision 6).
+/// `scenario-check.ts`). Its record is decrypted and checked. A held or quarantined change keeps its
+/// record, author, blind id and seq too, so approve, deny and the quarantine release can act on it
+/// (OpenJot ADR 0024, decision 6).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Candidate {
     pub seq: i64,
     pub author: String,
     pub kind: ChangeKind,
     pub record: RecordState,
+    /// The record's blind id in hex. A state saved before it was kept has `""`, which no change matches.
+    pub blind: String,
+    /// True when the change's cause is `restore`, as the author sent it (root ADR 0002, decision 4). Whether the hold
+    /// exempts it is decided when the candidate is settled, from the author's role at the log's head then (F4).
+    pub restore: bool,
 }
 
 /// A record's identity: its type and its id. Dirty records and the in-flight batch are keyed by it, and
@@ -105,12 +111,25 @@ pub struct InFlight {
 /// A pulled change that may be behind this device: its epoch's envelope has not arrived, or its author is a member
 /// whose log head this device does not hold yet (the CLI's `waits`). The change is refused, as it is for good, but its
 /// record is not pushed until a newer change for the blind id supersedes this one or an accepted push does. `blind`
-/// is the blind id in hex.
+/// is the blind id in hex. `change` is the change as the relay sent it, so `recheck` can run the full check again; a
+/// state saved before it was kept has none, and such an entry waits until a newer change supersedes it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Waiting {
     pub seq: i64,
     pub blind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<Value>,
+}
+
+/// How a dirty record's next push differs from a plain one (root ADR 0002, decision 4). A deny sets it: the push is
+/// based on the held change's seq, and it is a restore when the account is an owner or admin at the log's head.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PushMark {
+    /// The seq the push is based on, or `None` to use the seq the device holds for the blind id.
+    pub base_seq: Option<i64>,
+    /// Whether the push asks to be a restore (`cause: "restore"`), which the relay sends on as it is.
+    pub restore: bool,
 }
 
 /// Everything a state is made of, before it is checked by [`EngineState::from_parts`]. `Default` gives an
@@ -153,6 +172,23 @@ pub struct StateParts {
     pub written_envelopes: BTreeMap<i64, Vec<Envelope>>,
     /// The device's id, which is the device part of its clock and goes into each record's plaintext.
     pub device_id: Option<String>,
+    /// The relay's storage generation (root ADR 0002, decision 11), as lowercase hex, once a response has named it.
+    pub generation: Option<String>,
+    /// The seq of the last applied change that isn't a `sync.*` record: the device's point.
+    pub point: i64,
+    /// True once a settled pull follows the device's last accepted push, so a device comparison may run.
+    pub clean_since_push: bool,
+    /// True from a new generation until the relay's log is checked: its log may need its entries appended again.
+    pub log_due: bool,
+    /// The cursor the open sync began at, while a sync is open (its pages may not be settled yet).
+    pub sync_from: Option<i64>,
+    /// The push marks: the base seq and the restore cause a dirty record's next push carries.
+    pub push_marks: BTreeMap<RecordKey, PushMark>,
+    /// The seqs an open sync's pages changed, each with the value it had when the sync began, so an aborted sync puts
+    /// them back (F1). Empty when no sync is open.
+    pub sync_seqs: BTreeMap<String, Option<i64>>,
+    /// The device's point when the open sync began, so an aborted sync puts it back. `None` when no sync is open.
+    pub sync_point: Option<i64>,
 }
 
 /// The device's state. Its records are kept sorted by type, then id, in UTF-8 order, so a record's
@@ -185,6 +221,14 @@ pub struct EngineState {
     pub envelopes: BTreeMap<i64, String>,
     pub written_envelopes: BTreeMap<i64, Vec<Envelope>>,
     pub device_id: Option<String>,
+    pub generation: Option<String>,
+    pub point: i64,
+    pub clean_since_push: bool,
+    pub log_due: bool,
+    pub sync_from: Option<i64>,
+    pub push_marks: BTreeMap<RecordKey, PushMark>,
+    pub sync_seqs: BTreeMap<String, Option<i64>>,
+    pub sync_point: Option<i64>,
 }
 
 impl EngineState {
@@ -235,6 +279,9 @@ impl EngineState {
         {
             checked_fields(&candidate.record).map_err(|error| error.message)?;
         }
+        if parts.sync_seqs.keys().any(|blind| !is_blind_hex(blind)) {
+            return Err("a booked blind id is 16 bytes of hex".to_string());
+        }
         if parts.seqs.keys().any(|blind| !is_blind_hex(blind)) {
             return Err("a blind id is 16 bytes of hex".to_string());
         }
@@ -247,6 +294,22 @@ impl EngineState {
         }
         if parts.waiting.iter().any(|item| !is_blind_hex(&item.blind)) {
             return Err("a waiting blind id is 16 bytes of hex".to_string());
+        }
+        if parts
+            .pending
+            .iter()
+            .chain(&parts.held_changes)
+            .chain(&parts.quarantined_changes)
+            .any(|candidate| !candidate.blind.is_empty() && !is_blind_hex(&candidate.blind))
+        {
+            return Err("a candidate's blind id is 16 bytes of hex".to_string());
+        }
+        if parts
+            .generation
+            .as_deref()
+            .is_some_and(|generation| !is_generation_hex(generation))
+        {
+            return Err("the generation is 16 bytes of lowercase hex".to_string());
         }
         if parts
             .dirty
@@ -295,7 +358,26 @@ impl EngineState {
             envelopes: parts.envelopes,
             written_envelopes: parts.written_envelopes,
             device_id: parts.device_id,
+            generation: parts.generation,
+            point: parts.point,
+            clean_since_push: parts.clean_since_push,
+            log_due: parts.log_due,
+            sync_from: parts.sync_from,
+            push_marks: parts.push_marks,
+            sync_seqs: parts.sync_seqs,
+            sync_point: parts.sync_point,
         })
+    }
+
+    /// True when `account` is an owner or admin at the log's current head (root ADR 0002, decision 4): the accounts
+    /// whose restore may skip the hold.
+    pub fn administers(&self, account: &str) -> bool {
+        member_of(&self.log_state, account).is_some_and(|member| is_administrator(member.role))
+    }
+
+    /// True when this account is an owner or admin at the log's current head.
+    pub fn is_administrator(&self) -> bool {
+        self.administers(&self.me)
     }
 
     /// The space id as bytes. A state checked by [`EngineState::from_parts`] always has 16.
@@ -362,6 +444,11 @@ fn is_blind_hex(text: &str) -> bool {
     text.len() == 32 && is_lower_hex(text)
 }
 
+/// A storage generation as hex: 16 random bytes, in lowercase (root ADR 0002, decision 11).
+pub(super) fn is_generation_hex(text: &str) -> bool {
+    text.len() == 32 && is_lower_hex(text)
+}
+
 /// A device id as hex: 8 bytes, in lowercase.
 fn is_device_hex(text: &str) -> bool {
     text.len() == 16 && is_lower_hex(text)
@@ -425,6 +512,25 @@ pub struct CandidateWire {
     pub author: String,
     pub kind: ChangeKind,
     pub record: RecordWire,
+    /// The blind id in hex, or `""` for a candidate saved before it was kept.
+    #[serde(default)]
+    pub blind: String,
+    /// Whether the change is a verified restore. A state saved before it was kept has `false`.
+    #[serde(default)]
+    pub restore: bool,
+}
+
+/// A push mark: the record's key, its base seq (when set) and whether the push is a restore.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PushMarkWire {
+    #[serde(rename = "type")]
+    pub record_type: String,
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_seq: Option<i64>,
+    #[serde(default)]
+    pub restore: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -530,6 +636,24 @@ pub struct EngineStateWire {
     pub written_envelopes: Vec<WrittenWire>,
     #[serde(default)]
     pub device_id: Option<String>,
+    /// The storage generation the relay last named. A state saved before it was kept has none.
+    #[serde(default)]
+    pub generation: Option<String>,
+    #[serde(default)]
+    pub point: i64,
+    #[serde(default)]
+    pub clean_since_push: bool,
+    #[serde(default)]
+    pub log_due: bool,
+    #[serde(default)]
+    pub sync_from: Option<i64>,
+    #[serde(default)]
+    pub push_marks: Vec<PushMarkWire>,
+    /// The seqs an open sync's pages changed, with the value each had when the sync began (F1). Empty when no sync is open.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sync_seqs: BTreeMap<String, Option<i64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_point: Option<i64>,
 }
 
 impl From<EngineState> for EngineStateWire {
@@ -600,8 +724,65 @@ impl From<EngineState> for EngineStateWire {
                 })
                 .collect(),
             device_id: state.device_id,
+            generation: state.generation,
+            point: state.point,
+            clean_since_push: state.clean_since_push,
+            log_due: state.log_due,
+            sync_from: state.sync_from,
+            push_marks: state
+                .push_marks
+                .iter()
+                .map(|(key, mark)| PushMarkWire {
+                    record_type: key.record_type.clone(),
+                    id: key.id.clone(),
+                    base_seq: mark.base_seq,
+                    restore: mark.restore,
+                })
+                .collect(),
+            sync_seqs: state.sync_seqs,
+            sync_point: state.sync_point,
         }
     }
+}
+
+/// The dirty marks of a state's JSON form, one per record: a record that is dirty twice is refused.
+fn dirty_of(items: Vec<DirtyWire>) -> Result<BTreeMap<RecordKey, u64>, String> {
+    let count = items.len();
+    let dirty: BTreeMap<RecordKey, u64> = items
+        .into_iter()
+        .map(|item| {
+            (
+                RecordKey {
+                    record_type: item.record_type,
+                    id: item.id,
+                },
+                item.version,
+            )
+        })
+        .collect();
+    if dirty.len() != count {
+        return Err("a record is dirty twice".to_string());
+    }
+    Ok(dirty)
+}
+
+/// The push marks of a state's JSON form, one per record: a record with two marks is refused.
+fn push_marks_of(items: Vec<PushMarkWire>) -> Result<BTreeMap<RecordKey, PushMark>, String> {
+    let mut push_marks = BTreeMap::new();
+    for item in items {
+        let key = RecordKey {
+            record_type: item.record_type,
+            id: item.id,
+        };
+        let mark = PushMark {
+            base_seq: item.base_seq,
+            restore: item.restore,
+        };
+        if push_marks.insert(key, mark).is_some() {
+            return Err("a record has two push marks".to_string());
+        }
+    }
+    Ok(push_marks)
 }
 
 impl TryFrom<EngineStateWire> for EngineState {
@@ -617,23 +798,7 @@ impl TryFrom<EngineStateWire> for EngineState {
                 last_seen_version: bundle.last_seen_version,
             }),
         };
-        let dirty_count = wire.dirty.len();
-        let dirty: BTreeMap<RecordKey, u64> = wire
-            .dirty
-            .into_iter()
-            .map(|item| {
-                (
-                    RecordKey {
-                        record_type: item.record_type,
-                        id: item.id,
-                    },
-                    item.version,
-                )
-            })
-            .collect();
-        if dirty.len() != dirty_count {
-            return Err("a record is dirty twice".to_string());
-        }
+        let dirty = dirty_of(wire.dirty)?;
         let mut envelopes = BTreeMap::new();
         for item in wire.envelopes {
             if envelopes.insert(item.epoch, item.sealed).is_some() {
@@ -651,6 +816,7 @@ impl TryFrom<EngineStateWire> for EngineState {
                 return Err("an entry is written twice".to_string());
             }
         }
+        let push_marks = push_marks_of(wire.push_marks)?;
         let stored_heads = wire.known_heads;
         let state = EngineState::from_parts(StateParts {
             me: wire.me,
@@ -697,6 +863,14 @@ impl TryFrom<EngineStateWire> for EngineState {
             envelopes,
             written_envelopes,
             device_id: wire.device_id,
+            generation: wire.generation,
+            point: wire.point,
+            clean_since_push: wire.clean_since_push,
+            log_due: wire.log_due,
+            sync_from: wire.sync_from,
+            push_marks,
+            sync_seqs: wire.sync_seqs,
+            sync_point: wire.sync_point,
         })?;
         if stored_heads.is_some_and(|stored| stored != state.known_heads) {
             return Err("knownHeads are not the hashes of the log's entries".to_string());
@@ -727,6 +901,8 @@ impl CandidateWire {
             author: candidate.author.clone(),
             kind: candidate.kind,
             record: RecordWire::of(&candidate.record),
+            blind: candidate.blind.clone(),
+            restore: candidate.restore,
         }
     }
 }
@@ -737,10 +913,12 @@ fn candidate_of(candidate: CandidateWire) -> Candidate {
         author: candidate.author,
         kind: candidate.kind,
         record: candidate.record.into_record(),
+        blind: candidate.blind,
+        restore: candidate.restore,
     }
 }
 
-fn envelope_wire(envelope: &Envelope) -> EnvelopeWire {
+pub(super) fn envelope_wire(envelope: &Envelope) -> EnvelopeWire {
     EnvelopeWire {
         recipient: envelope.recipient.clone(),
         epoch: envelope.epoch,
