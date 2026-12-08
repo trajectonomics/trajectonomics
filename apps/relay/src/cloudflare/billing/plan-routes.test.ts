@@ -1,5 +1,13 @@
 import { afterEach, expect, test } from "bun:test"
-import { freshDb, insertKnown, insertSeat, insertSub, rows, stubFetch } from "./test-billing"
+import {
+	freshDb,
+	insertKnown,
+	insertLapse,
+	insertSeat,
+	insertSub,
+	rows,
+	stubFetch,
+} from "./test-billing"
 import { plan } from "./test-calls"
 
 /** The plan routes: seats, the plan a seated account sees, and checkout. */
@@ -101,4 +109,38 @@ test("a seat of a holder whose subscription ended is not covered", async () => {
 	insertSeat(sql, "ana", "bo", 1)
 	const seated = await plan(db, "bo", "GET", "/v1/plan")
 	expect(seated.body).toMatchObject({ covered: false, entitled: false, plan: null })
+})
+
+test("a seat past the size is 409 and writes nothing, also a re-PUT of a seat a downgrade put outside it", async () => {
+	const { db, sql } = freshDb()
+	insertSub(sql, "sub_ana", "ana", "sync", "active")
+	insertSeat(sql, "ana", "bo", 1)
+	insertSeat(sql, "ana", "cy", 2)
+	insertLapse(sql, "cy", 5)
+	expect((await plan(db, "ana", "PUT", "/v1/plan/seats/cy")).body).toEqual({
+		error: "plan-full",
+		size: 2,
+	})
+	expect((await plan(db, "ana", "PUT", "/v1/plan/seats/dy")).body).toEqual({
+		error: "plan-full",
+		size: 2,
+	})
+	expect(rows(sql, "SELECT account_id FROM seats ORDER BY account_id")).toEqual([
+		{ account_id: "bo" },
+		{ account_id: "cy" },
+	])
+	expect(rows(sql, "SELECT account_id FROM known")).toEqual([])
+	expect(rows(sql, "SELECT account_id, lapsed_at FROM lapses")).toEqual([
+		{ account_id: "cy", lapsed_at: 5 },
+	])
+})
+
+test("a seat inside the size is idempotent: a re-PUT adds no row and grants the seat", async () => {
+	const { db, sql } = freshDb()
+	insertSub(sql, "sub_ana", "ana", "sync", "active")
+	insertSeat(sql, "ana", "bo", 1)
+	const again = await plan(db, "ana", "PUT", "/v1/plan/seats/bo")
+	expect(again.status).toBe(200)
+	expect(rows(sql, "SELECT account_id FROM seats")).toEqual([{ account_id: "bo" }])
+	expect(rows(sql, "SELECT account_id FROM known")).toEqual([{ account_id: "bo" }])
 })

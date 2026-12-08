@@ -101,7 +101,7 @@ test("a good listing ends what it no longer has, covers the entitled, lapses the
 	restore = stubFetch(() =>
 		Response.json({
 			items: [subscriptionData("ana", "p-sync", "active", 2000)],
-			pagination: { max_page: 1 },
+			pagination: { max_page: 1, total_count: 1 },
 		}),
 	)
 	expect(await runReconcile({ db, token: "t", ...RECONCILE })).toBe("done")
@@ -126,7 +126,7 @@ test("a holder whose subscription ended lapses its known accounts, and one that 
 		known: new Set(["b", "c", "ana"]),
 		lapsed: new Set(["c"]),
 	})
-	expect(decisions.ended).toEqual(["a"])
+	expect(decisions.ended.map((sub) => sub.id)).toEqual(["a"])
 	expect(decisions.grant).toEqual([])
 	expect([...decisions.lapse].sort()).toEqual(["ana", "b"])
 })
@@ -141,6 +141,6 @@ test("a subscription a reconcile marked ended comes back when Polar lists it aga
 		lapsed: new Set(),
 	})
 	expect(decisions.upserts).toEqual([{ ...sub, status: "active" }])
-	expect(decisions.grant).toEqual(["ana"])
+	expect(decisions.grant).toEqual([])
 	expect(decisions.lapse).toEqual([])
 })

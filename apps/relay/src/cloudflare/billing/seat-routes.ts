@@ -1,29 +1,31 @@
 import type { CoreResponse } from "../../core/index"
 import { holderRows } from "./facts"
 import type { PlanRouteInput } from "./routes"
-import { holderPlan, sizeOf } from "./rules"
+import { entitledFor, holderPlan, type Seat, sizeOf } from "./rules"
 import { addSeat, grantAccounts, removeSeat } from "./writes"
 
 /**
- * `PUT /v1/plan/seats/{account}`: a holder with an entitled subscription adds a seat. Past the plan's size the call is
- * `409`; the added account is covered at once, and loses any lapse it had.
+ * `PUT /v1/plan/seats/{account}`: a holder with an entitled subscription adds a seat. The account must be in the
+ * holder's entitled accounts with the seat counted, so a seat past the plan's size (also one a downgrade put outside
+ * it) is `409` and writes nothing. An entitled seat is covered at once, and loses any lapse it had.
  */
 export async function putSeat(input: PlanRouteInput, account: string): Promise<CoreResponse> {
 	if (account === input.caller) return refused(400, "bad-seat")
 	const { subs, seats } = await holderRows(input.db, input.caller)
 	const sub = holderPlan(subs, input.caller)
 	if (sub === undefined) return refused(403, "not-holder")
-	const mine = seats.map((seat) => seat.accountId).filter((id) => id !== input.caller)
-	const size = sizeOf(sub.plan)
-	if (!mine.includes(account) && mine.length >= size - 1) {
-		return { status: 409, body: { error: "plan-full", size } }
+	const asked: Seat[] = seats.some((seat) => seat.accountId === account)
+		? seats
+		: [...seats, { holder: input.caller, accountId: account, addedAt: input.now }]
+	const entitled = entitledFor(input.caller, subs, asked)
+	if (!entitled.includes(account)) {
+		return { status: 409, body: { error: "plan-full", size: sizeOf(sub.plan) } }
 	}
 	await input.db.batch([
 		addSeat(input.db, input.caller, account, input.now),
 		...grantAccounts(input.db, [account], input.now),
 	])
-	const after = mine.includes(account) ? mine : [...mine, account]
-	return { status: 200, body: { holder: input.caller, seats: after } }
+	return { status: 200, body: { holder: input.caller, seats: entitled.slice(1) } }
 }
 
 /**

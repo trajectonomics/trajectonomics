@@ -9,13 +9,10 @@ import {
 	grantAccounts,
 	lapseAccount,
 	markReconciled,
-	upsertSubscription,
+	reconcileSubscription,
 } from "./writes"
 
-/**
- * The daily reconcile (relay ADR 0002, decision 9). The decisions are in `reconcilePlan`, a pure function over the
- * listing and the stored rows; `runReconcile` only reads, batches the writes, and reports what it did.
- */
+/** The daily reconcile (relay ADR 0002, decision 9): `reconcilePlan` decides, pure; `runReconcile` reads and batches. */
 
 export type ReconcileInput = {
 	readonly listed: readonly Subscription[]
@@ -27,7 +24,7 @@ export type ReconcileInput = {
 
 export type ReconcileDecisions = {
 	readonly upserts: readonly Subscription[]
-	readonly ended: readonly string[]
+	readonly ended: readonly Subscription[]
 	readonly grant: readonly string[]
 	readonly lapse: readonly string[]
 }
@@ -35,7 +32,7 @@ export type ReconcileDecisions = {
 /**
  * Whether Polar's copy replaces the stored row: it is newer, or the stored row is `ended`, the status a reconcile
  * gives a subscription its listing lacked. That mark keeps Polar's `modified_at`, so a subscription that comes back
- * with the same time must still win, or a paying account would lapse.
+ * with the same time must still win, or a paying account would lapse. Only the reconcile does this, never a webhook.
  */
 const replaces = (polar: Subscription, stored: Subscription): boolean =>
 	polar.modifiedAt > stored.modifiedAt || stored.status === "ended"
@@ -68,20 +65,19 @@ export function reconcilePlan(input: ReconcileInput): ReconcileDecisions {
 		const before = storedById.get(sub.id)
 		return before === undefined || replaces(sub, before)
 	})
-	const ended = input.stored
-		.filter((sub) => !listedIds.has(sub.id) && sub.status !== "ended")
-		.map((sub) => sub.id)
+	const ended = input.stored.filter((sub) => !listedIds.has(sub.id) && sub.status !== "ended")
 	const entitled = entitledAccounts(afterState(input.stored, input.listed), input.seats)
 	const lapse = [...input.known].filter((id) => !entitled.has(id) && !input.lapsed.has(id))
-	return { upserts, ended, grant: [...entitled], lapse }
+	const grant = [...entitled].filter((id) => !input.known.has(id) || input.lapsed.has(id))
+	return { upserts, ended, grant, lapse }
 }
 
 export type ReconcileResult = "skipped" | "failed" | "done"
 
 /**
- * Lists every page, then in one batch upserts the listing, ends what it no longer has, covers every entitled
- * account, starts the lapse of each known account that is no longer entitled, and marks today as reconciled.
- * A listing that fails records nothing.
+ * Reads the stored rows, then lists every page, then in one batch upserts the listing, ends and lapses what is no
+ * longer entitled, covers the uncovered entitled accounts and marks today. The writes are guarded against a webhook
+ * that stores in between (see `writes.ts`). A failed listing records nothing.
  */
 export async function runReconcile(input: {
 	readonly db: BillingDb
@@ -91,16 +87,17 @@ export async function runReconcile(input: {
 	readonly now: number
 }): Promise<ReconcileResult> {
 	if (input.token === undefined) return "skipped"
+	const snapshot = await allRows(input.db)
 	const listing = await listSubscriptions(input.api, input.token)
 	if (listing === undefined) return "failed"
 	const listed = listing.flatMap((polar) => {
 		const sub = subscriptionFor(polar, input.products)
 		return sub === undefined ? [] : [sub]
 	})
-	const decisions = reconcilePlan({ listed, ...(await allRows(input.db)) })
+	const decisions = reconcilePlan({ listed, ...snapshot })
 	await input.db.batch([
-		...decisions.upserts.map((sub) => upsertSubscription(input.db, sub)),
-		...decisions.ended.map((id) => endSubscription(input.db, id)),
+		...decisions.upserts.map((sub) => reconcileSubscription(input.db, sub)),
+		...decisions.ended.map((sub) => endSubscription(input.db, sub)),
 		...grantAccounts(input.db, decisions.grant, input.now),
 		...decisions.lapse.map((id) => lapseAccount(input.db, id, input.now)),
 		markReconciled(input.db, dayOf(input.now), input.now),

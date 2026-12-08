@@ -19,6 +19,27 @@ const SUBSCRIPTION_EVENTS: ReadonlySet<string> = new Set([
 
 const accepted = () => responseOf({ status: 202, body: { ok: true } })
 
+/** The most body a webhook reads: a Polar subscription event is a few kilobytes. */
+const BODY_LIMIT = 256 * 1024
+
+/** The body as text, or `undefined` when it is over `BODY_LIMIT`; it reads no more than one chunk past the limit. */
+async function boundedText(request: Request): Promise<string | undefined> {
+	if (Number(request.headers.get("content-length") ?? 0) > BODY_LIMIT) return undefined
+	const reader = request.body?.getReader()
+	if (reader === undefined) return ""
+	const chunks: Uint8Array[] = []
+	let size = 0
+	for (let read = await reader.read(); !read.done; read = await reader.read()) {
+		size += read.value.byteLength
+		if (size > BODY_LIMIT) {
+			await reader.cancel()
+			return undefined
+		}
+		chunks.push(read.value)
+	}
+	return new Response(new Blob(chunks)).text()
+}
+
 /**
  * `POST /v1/billing/polar`. Verifies the signature, stores a subscription when it is newer than the one held, then covers
  * every account its holder now entitles. A webhook never starts a lapse: that is the reconcile's job.
@@ -31,7 +52,8 @@ export async function polarWebhook(input: {
 	readonly now: number
 }): Promise<Response> {
 	if (input.secret === undefined) return responseOf({ status: 404, body: { error: "not-found" } })
-	const body = await input.request.text()
+	const body = await boundedText(input.request)
+	if (body === undefined) return responseOf({ status: 413, body: { error: "too-large" } })
 	const headers = input.request.headers
 	const verified = await verifyStandardWebhook({
 		secret: input.secret,
