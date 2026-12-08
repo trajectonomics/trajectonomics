@@ -3,7 +3,7 @@ import type { Leaf } from "../../command"
 import { defineCommand, ok } from "../../command"
 import { isAppError } from "../../errors"
 import { PROGRAM_NAME } from "../../program-name"
-import { viewAmendment, writtenAmendment } from "../../tx/amend-view"
+import { amendBlocks, viewAmendment, writtenAmendment } from "../../tx/amend-view"
 import { buildTransaction } from "../../tx/build"
 import { transactionDocument } from "../../tx/document"
 import { transactionNotFound } from "../../tx/errors"
@@ -12,6 +12,8 @@ import { withStore } from "../../with-store"
 export const amend: Leaf = defineCommand({
 	name: "amend",
 	summary: "Reverse a transaction and record its replacement",
+	description:
+		"In a ledger with sync turned on, the transaction is rewritten in place (same id, new version) and no reversal or replacement is written; --void-date is then accepted but not used.",
 	positionals: ["id"],
 	input: z.strictObject({
 		id: z.string().min(1).describe("The transaction to correct, by id."),
@@ -20,7 +22,7 @@ export const amend: Leaf = defineCommand({
 			.string()
 			.optional()
 			.describe(
-				"The reversal's YYYY-MM-DD date; it defaults to --date and may not precede the original's date.",
+				"The reversal's YYYY-MM-DD date; it defaults to --date and may not precede the original's date. A synced ledger does not use it.",
 			),
 		from: z.string().min(1).describe("The replacement's source account's exact name or id."),
 		to: z.string().min(1).describe("The replacement's destination account's exact name or id."),
@@ -50,6 +52,7 @@ export const amend: Leaf = defineCommand({
 		allowed: ["id", "voidDate", "dryRun"],
 	},
 	output: writtenAmendment,
+	render: { blocks: amendBlocks },
 	examples: [
 		{
 			command: `${PROGRAM_NAME} tx amend 0194b000-0003-7000-8000-000000000003 --from Cash --to Food --amount 100 --date 2026-03-02`,
@@ -88,11 +91,8 @@ export const amend: Leaf = defineCommand({
 			const replacement = buildTransaction(input, document, store)
 			if (isAppError(replacement)) return replacement
 			const dryRun = input.dryRun === true
-			const outcome = store.amendTransaction(
-				input.id,
-				{ replacement, ...(input.voidDate === undefined ? {} : { voidDate: input.voidDate }) },
-				{ dryRun },
-			)
+			const voidDate = input.voidDate === undefined ? {} : { voidDate: input.voidDate }
+			const outcome = store.amendTransaction(input.id, { replacement, ...voidDate }, { dryRun })
 			if (isAppError(outcome)) return outcome
 			if (outcome.status === "not_found") return transactionNotFound(input.id)
 			return ok(viewAmendment(outcome, dryRun))

@@ -32,17 +32,32 @@ export type NewAmendment = {
 /** One row a batch rejected: its zero-based index in the batch, and the reason it failed. */
 export type ImportRejection = { index: number; reason: ErrorBody }
 
-export type TxStatus = "added" | "duplicate" | "voided" | "already_corrected"
+export type TxStatus =
+	| "added"
+	| "duplicate"
+	| "voided"
+	| "already_corrected"
+	| "deleted"
+	| "amended_in_place"
 export type TxWritten<S extends TxStatus> = {
 	status: S
 	tx: TxRow
 	postings: PostingRow[]
 }
 export type TxAdded = TxWritten<"added" | "duplicate">
-export type TxVoided = TxWritten<"voided" | "already_corrected"> | { status: "not_found" }
 
-/** An amend wrote both rows, or found a correction already standing and wrote nothing. */
+/** A void wrote its reversal, found a correction standing, or deleted the row in place (cli ADR-0095 §7). */
+export type TxVoided =
+	| TxWritten<"voided" | "already_corrected">
+	| TxWritten<"deleted">
+	| { status: "not_found" }
+
+/**
+ * An amend wrote both rows, rewrote the transaction in place, or found a correction already standing
+ * and wrote nothing.
+ */
 export type TxAmended =
 	| { status: "amended"; reversal: TxWritten<"added">; replacement: TxWritten<"added"> }
+	| TxWritten<"amended_in_place">
 	| { status: "already_corrected"; tx: TxRow; postings: PostingRow[] }
 	| { status: "not_found" }

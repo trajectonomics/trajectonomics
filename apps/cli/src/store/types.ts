@@ -109,8 +109,9 @@ export interface Store extends ScenarioStore, Planning, AccountBatch {
 		inputs: readonly NewTransaction[],
 		options?: WriteOptions,
 	): readonly TxAdded[] | AppError
-	voidTransaction(id: string, input: { date: string }, options?: WriteOptions): TxVoided | AppError
-	/** Writes the reversal and the replacement in one transaction, both linked to the original. */
+	/** Appends the reversal dated `date`, or in a synced ledger deletes the row in place (cli ADR-0095 §7). */
+	voidTransaction(id: string, input: { date?: string }, options?: WriteOptions): TxVoided | AppError
+	/** Writes the reversal and the replacement, or in a synced ledger rewrites the row in place. */
 	amendTransaction(id: string, input: NewAmendment, options?: WriteOptions): TxAmended | AppError
 	/** Live transactions unless `includeDeleted` asks for tombstones too (cli ADR-0095 §7). */
 	listTransactions(

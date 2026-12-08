@@ -41,7 +41,7 @@ const posting: z.ZodType<WrittenPosting> = z.strictObject({
 })
 
 export const writtenTransactionBody: z.ZodType<WrittenTransactionBody> = z.strictObject({
-	id: z.string().nullable().describe("The transaction's id; null under --dry-run."),
+	id: z.string().nullable().describe("The transaction's id; null under --dry-run when minted."),
 	date: z.string().describe("The transaction's YYYY-MM-DD date."),
 	memo: z.string().nullable().describe("The free-text memo, or null."),
 	linkedTo: z.string().nullable().describe("The transaction this one corrects, or null."),

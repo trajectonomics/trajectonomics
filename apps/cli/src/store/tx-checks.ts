@@ -56,11 +56,18 @@ export function storeChecks(
 	})
 }
 
-/** A reference another row already holds; an amend's replacement may not reuse one. */
-export function externalRefTaken(ctx: Ctx, externalRef: string | undefined): AppError | undefined {
+/**
+ * A reference another row already holds; an amend's replacement may not reuse one. A row that is
+ * rewritten in place (`ownId`) keeps its own reference, so that is no conflict (cli ADR-0095 §7).
+ */
+export function externalRefTaken(
+	ctx: Ctx,
+	externalRef: string | undefined,
+	ownId?: string,
+): AppError | undefined {
 	if (externalRef === undefined) return undefined
 	const stored = txByExternalRef(ctx, externalRef)
-	if (stored === null) return undefined
+	if (stored === null || stored.id === ownId) return undefined
 	return fail("external_ref_conflict", {
 		path: "externalRef",
 		details: { externalRef, txId: stored.id },

@@ -251,6 +251,14 @@ instead of minting new ones.
   reversal and a replacement.
 - **Rows written before sync was turned on** sync as they are: an old reversal or replacement is an
   ordinary transaction with `openretire.linked_to` and `openretire.correction_kind`.
+- **`tx void --date` is optional (reversible).** A synced ledger deletes in place and does not use
+  the date; an unsynced one needs it for its reversal, and a void without it is `invalid_input` at
+  `date`.
+- **An in-place amend keeps what it does not restate.** It takes the replacement's date and
+  postings, and its memo and reference only when the amend names them; otherwise the transaction keeps
+  its own, so the bank reference an import's idempotency rests on survives. A pre-sync reversal is not
+  amended in place (`invalid_input`): new postings under it would leave the transaction it cancels
+  marked cancelled by postings that no longer cancel it, so it is voided instead.
 
 ### 8. The engine is a state machine
 
