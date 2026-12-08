@@ -4,6 +4,10 @@
 import MenuChevron from "./MenuChevron.astro"
 import "./menu.css"
 
+// The inline script below counts toward every page's JavaScript budget (the Site's ADR 0005), so its
+// notes live here. Escape closes one disclosure only, with `preventDefault`, so in the phone sheet it
+// does not also dismiss the popover around it.
+
 /** One Language the menu offers: the same page in another Interface Language. */
 interface Choice {
 	readonly href: string
@@ -122,7 +126,6 @@ const { summaryLabel, currentLabel, choices } = Astro.props
 
 			menu.addEventListener("keydown", (event) => {
 				if (event.key !== "Escape" || !menu.open) return
-				// Escape closes this disclosure only: in the phone sheet it must not also dismiss the popover.
 				event.preventDefault()
 				menu.open = false
 				hoverOpened = false
