@@ -1,5 +1,5 @@
 import { type Env, textOf } from "./config-env"
-import { DEFAULT_AUDIENCE, DEFAULT_ISSUER, numbersOf, tokenErrors, urlErrors } from "./config-rules"
+import { DEFAULT_AUDIENCE, issuerOf, numbersOf, tokenErrors, urlErrors } from "./config-rules"
 
 /** The settings the self-hosted relay reads from its environment (relay ADR 0001, decision 15). */
 export type AuthMode = "none" | "platform"
@@ -47,7 +47,7 @@ export function configFrom(env: Env): ConfigResult {
 			port: numbers.port,
 			token,
 			account: textOf(env, "RELAY_ACCOUNT") ?? "local",
-			issuer: textOf(env, "RELAY_ISSUER") ?? DEFAULT_ISSUER,
+			issuer: issuerOf(env),
 			audience: textOf(env, "RELAY_AUDIENCE") ?? DEFAULT_AUDIENCE,
 			dataDir: dataDirOf(env),
 			historyDays: numbers.historyDays,

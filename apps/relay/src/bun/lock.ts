@@ -1,36 +1,29 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs"
+import { Database } from "bun:sqlite"
 import type { DataPaths } from "./paths"
 import { RefusedError } from "./refused"
 
-/** Records this process as the holder of a data directory. A lock whose pid is gone is stale and is taken over. */
-export function takeLock(paths: DataPaths): void {
-	const holder = holderOf(paths)
-	if (holder !== undefined && isAlive(holder)) {
-		throw new RefusedError(`another relay holds ${paths.dir} (pid ${holder}); stop it first`)
-	}
-	writeFileSync(paths.lock, `${process.pid}\n`)
-}
+/** A data directory this process holds. `release` gives it up; the kernel gives it up when the process dies. */
+export type DirectoryLock = { readonly release: () => void }
 
-/** Removes the lock when this process holds it. */
-export function releaseLock(paths: DataPaths): void {
-	if (holderOf(paths) === process.pid) rmSync(paths.lock, { force: true })
-}
-
-function holderOf(paths: DataPaths): number | undefined {
+/**
+ * Holds a data directory for this process's life: an exclusive SQLite lock on `relay.lock`, taken
+ * without waiting. It is a kernel lock, not a pid, so a container restarted after a hard kill (a new
+ * pid namespace) starts again. Another live holder refuses with no pid.
+ */
+export function takeLock(paths: DataPaths): DirectoryLock {
+	const db = new Database(paths.lock, { create: true })
 	try {
-		const pid = Number(readFileSync(paths.lock, "utf8").trim())
-		return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined
-	} catch {
-		return undefined
-	}
-}
-
-/** A signal of 0 asks the kernel whether the pid exists; `EPERM` means it does, under another user. */
-function isAlive(pid: number): boolean {
-	try {
-		process.kill(pid, 0)
-		return true
+		db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
 	} catch (error) {
-		return (error as { code?: unknown }).code === "EPERM"
+		db.close()
+		if (isBusy(error)) throw new RefusedError(`another relay holds ${paths.dir}; stop it first`)
+		throw error
 	}
+	return { release: () => db.close() }
+}
+
+function isBusy(error: unknown): boolean {
+	const code = (error as { code?: unknown }).code
+	const message = error instanceof Error ? error.message : String(error)
+	return code === "SQLITE_BUSY" || /database is locked/.test(message)
 }

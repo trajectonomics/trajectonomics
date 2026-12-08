@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, rmSync } from "node:fs"
+import { writeDurably } from "./durable"
 import type { DataPaths } from "./paths"
 import { RefusedError } from "./refused"
 
@@ -13,11 +14,9 @@ export function readState(paths: DataPaths): number | undefined {
 	return writes
 }
 
-/** Records the write count on a clean stop, through a temporary file so a crash never leaves half a record. */
+/** Records the write count on a clean stop, whole or not at all. */
 export function writeState(paths: DataPaths, writes: number): void {
-	const temporary = `${paths.state}.tmp`
-	writeFileSync(temporary, `${JSON.stringify({ writes })}\n`)
-	renameSync(temporary, paths.state)
+	writeDurably(paths.state, `${JSON.stringify({ writes })}\n`)
 }
 
 /** Refuses a start while a restore is running or was interrupted. */
@@ -30,7 +29,7 @@ export function refuseIfRestoring(paths: DataPaths): void {
 }
 
 export function markRestoring(paths: DataPaths): void {
-	writeFileSync(paths.restoring, "restore in progress\n")
+	writeDurably(paths.restoring, "restore in progress\n")
 }
 
 export function clearRestoring(paths: DataPaths): void {

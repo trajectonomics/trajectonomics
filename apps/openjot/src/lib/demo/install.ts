@@ -104,6 +104,7 @@ function demoPhoto(path: string): string {
 
 export function installDemo(): void {
   if (typeof window === "undefined") return;
+  document.documentElement.setAttribute("data-demo", "");
 
   const now = new Date();
   const state = buildInitialState(now, demoLanguage(), packageJson.version);

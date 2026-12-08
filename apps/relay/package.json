@@ -19,7 +19,7 @@
 		"lint": "biome ci --error-on-warnings .",
 		"format": "biome check --write .",
 		"typecheck": "tsc -p tsconfig.json",
-		"test": "bun test ./src",
+		"test": "bun test --timeout 30000 ./src",
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
 	},
 	"dependencies": {

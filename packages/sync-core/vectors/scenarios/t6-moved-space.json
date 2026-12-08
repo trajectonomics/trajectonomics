@@ -1,0 +1,158 @@
+{
+  "id": "t6-moved-space",
+  "threat": "T6",
+  "description": "The relay takes a change written for another space and serves it in this one. The signature covers the space id, so the device refuses it.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AdEugMX78zf-LIIA-umlzVXwfTfySHgmXU8R112HRkfD69p2mwagK2goMGTh4UnrKBh7RjXHOM6MQKPhrt1VMeE1Js4d3bcwASNy4kYJqbQtc_RNFcVvBenHNm7nvKhfDGIMruNmS1AMW_eDkas1mr7evjZ66k-5FEk_S9fPlbV8-iB1_y0EkWoOEeVTrUJR20PFSsML1U7UyYA1nzSHg6CJ-XW12eNtI-o3h1TtL5FzmYl8kWsGJa2ZtXvlzCVJrjYau3Ms__38TeQF2qQuDcPOrxAcWbeR1Hm9mc8",
+            "signature": "o5p342CB9XuxYKwyxoN2AEHhzBZhU4YVYSd67vCi2MxxcDP9kOGbuYM0qQ6s706yb8uakLurxAaUK7Wk1B1cCg"
+          },
+          {
+            "seq": 6,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Aeaxje80PStaUFFCdu0Y3zIWY46wfKGZ0PWa1RgZeM1b_DR_9UchgF5tsZb3a6ctRh0sx1YDbjMVT_Div-Gh8kIq2GDYKu8pc1qi-VflR9CEpZRSYnLaAjLdixBTM1kHx0Fnmh9ZhIOIl9Qu_nADZ3SDQtpFrhrhouN2royBF6oqu70pb8l91CGR-sziMnWg_qTel0NU7Ws_dhFg5eV8Fi5lqyB0IWJBS62omKgvgCfnzz_XFxjtyXp6PosbvAvf8fQv-Aok-eWJCZRIn6h1PpN8cy3daN4rT3DMeS8",
+            "signature": "ajKthL_O-xg-OuHinMTb0PeSWCt_ctMMSULhxOMcXEXUnMljjC2bxx40V_aLlZLNbOtqpD3fabJ7FR4j5SukCQ"
+          }
+        ],
+        "cursor": 6,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "refused",
+          "seq": 5,
+          "problem": "bad-signature"
+        },
+        {
+          "verdict": "applied",
+          "seq": 6
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000a1"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000a1"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "pending": [],
+      "highestSeq": 6,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1"
+    }
+  }
+}

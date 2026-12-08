@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { seeded } from "../scripts/seeded"
 import {
 	canonicalize,
 	compareClocks,
@@ -7,18 +8,6 @@ import {
 	mergeRecords,
 	type RecordState,
 } from "./index"
-
-/** A seeded PRNG (mulberry32), so every run draws the same states. */
-function seeded(seed: number): () => number {
-	let state = seed >>> 0
-	return () => {
-		state = (state + 0x6d2b79f5) >>> 0
-		let t = state
-		t = Math.imul(t ^ (t >>> 15), t | 1)
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-	}
-}
 
 const FIELDS = ["amount", "memo", "deleted", "legs", "openjot.source", "future.field"]
 const DEVICES = ["0123456789abcdef", "fedcba9876543210", "aaaaaaaaaaaaaaaa"]

@@ -85,4 +85,19 @@ describe("configFrom", () => {
 		expect(config.maxSpaceBytes).toBe(1048576)
 		expect(config.historyDays).toBe(7)
 	})
+
+	test("a token with whitespace is refused", () => {
+		expect(errorsOf({ RELAY_TOKEN: `${"t".repeat(20)} ${"t".repeat(20)}` })).toEqual([
+			"RELAY_TOKEN must not contain whitespace",
+		])
+	})
+
+	test("one trailing slash is dropped from the issuer, and a non-https issuer is refused unless it is loopback", () => {
+		expect(okConfig({ RELAY_ISSUER: "https://id.example/" }).issuer).toBe("https://id.example")
+		expect(okConfig({ RELAY_ISSUER: "http://127.0.0.1:9" }).issuer).toBe("http://127.0.0.1:9")
+		expect(okConfig({ RELAY_ISSUER: "http://[::1]:9" }).issuer).toBe("http://[::1]:9")
+		expect(errorsOf({ RELAY_ISSUER: "http://id.example" })).toEqual([
+			'RELAY_ISSUER must be https, or http on a loopback address, got "http://id.example"',
+		])
+	})
 })

@@ -55,6 +55,7 @@ Conventions used in this file:
 | 39 | Open-source licences | Info → About → Open-source licenses | Info → About → Open-source licenses (the file loads on open, in chunks) | 3 / 3 | 0 | 0 | 0 | `SettingsView.svelte:1727-1746`, `390-413`, `1798-1826` |
 | 40 | Open the GitHub page | Info → About → GitHub | Info → About → GitHub (opens the browser) | 3 / 3 | 0 | 0 | 1 (out and back) | `SettingsView.svelte:1747-1762`, `481-487` (`openUrl`) |
 | 41 | Read a how-to guide | Info → How to use → a guide | Info → How to use → guide (sheet opens; close it to leave) | 3 / 3 | 0 | 0 | 0 | `SettingsView.svelte:656-676`, `1032-1063` (`onOpenGuide`); `+page.svelte:4180`, `1659` (`openGuide`) |
+| 42 | Turn on Edit split transactions | Info → Advanced → switch | Info (tab) → scroll to Advanced, if it is below the fold → tap the switch. It saves at once, so Home's split rows open in the record sheet from then on | 2 / 2 (+1 scroll) | 0 | 0-1 (scroll) | 0 | `SettingsView.svelte:983-1015` (group, `h2` from `advanced`), `SettingsView.svelte:997` (`data-setting="edit-split"`, `onchange` saves), `P:3900-3901` and `P:691-693` (the row opens the sheet when the setting is on) |
 
 ### Friction
 

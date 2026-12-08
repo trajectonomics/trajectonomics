@@ -1,4 +1,4 @@
-import { drawBytes, replayLog, toHex, validateLogAppend } from "@trajectonomics/sync-core"
+import { drawBytes, memberOf, replayLog, toHex, validateLogAppend } from "@trajectonomics/sync-core"
 import { roleEffects } from "./membership"
 import { badRequest, type Deps, type Outcome, outcomeOf, refuse, rejected } from "./request"
 
@@ -26,7 +26,7 @@ export function createSpace(body: unknown, deps: Deps): Outcome {
 			created_at: deps.now,
 		},
 		entry,
-		envelopes,
+		envelopes.filter((envelope) => memberOf(replay.state, envelope.recipient) !== undefined),
 	)
 	return outcomeOf(
 		{ status: 201, body: { generation }, headers: { "Sync-Generation": generation } },

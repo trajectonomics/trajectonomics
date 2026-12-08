@@ -736,7 +736,7 @@ pub(crate) fn apply_debts(conn: &Connection, record_id: &str, input: &RecordInpu
                         keep.push(row.id.clone());
                     }
                     None => {
-                        let id = Uuid::new_v4().to_string();
+                        let id = Uuid::now_v7().to_string();
                         conn.execute(
                             "INSERT INTO debts (id, record_id, person_id, kind, amount_satang, forgiven_at, photo_path, created_at)
                              VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7)",
@@ -801,7 +801,7 @@ fn write_payments(
         conn.execute(
             "INSERT INTO debt_payments (id, debt_id, record_id, amount_satang, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![Uuid::new_v4().to_string(), debt_id, record_id, amount, now],
+            params![Uuid::now_v7().to_string(), debt_id, record_id, amount, now],
         )
         .map_err(|e| format!("insert debt payment: {e}"))?;
     }
@@ -1011,6 +1011,7 @@ fn write_debt_payment_record(
             counts_as_income: false,
             debts: None,
             payback: None,
+            legs: None,
         },
     )?;
     write_payments(conn, &record.id, payments)?;
@@ -1493,7 +1494,7 @@ pub fn save_person(conn: &Connection, input: &PersonInput) -> Result<PersonItem,
         return person_item(conn, &id);
     }
 
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     conn.execute(
         "INSERT INTO people (id, name, contact_key, phone, note, photo_path, archived, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7)",
@@ -1795,6 +1796,7 @@ mod tests {
                     .collect()
             }),
             payback: None,
+            legs: None,
         }
     }
 

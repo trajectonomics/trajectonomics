@@ -5,7 +5,9 @@ import {
 	type RecordState,
 	receive,
 	setField,
+	stateHash,
 	tick,
+	toHex,
 } from "../../src/index"
 import { type Handler, num, str } from "./helpers"
 
@@ -26,6 +28,9 @@ export const MERGE_OPS: Record<string, Handler> = {
 		const result = mergeRecords(inputs["a"] as RecordState, inputs["b"] as RecordState)
 		return result as unknown as JsonObject
 	},
+	"state-hash": (inputs) => ({
+		hashHex: toHex(stateHash(inputs["records"] as RecordState[])),
+	}),
 	"set-field": (inputs) => ({
 		state: setField(
 			inputs["state"] as RecordState,

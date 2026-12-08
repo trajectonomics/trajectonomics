@@ -1180,7 +1180,7 @@ fn insert_pocket(
     conn.execute(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
          VALUES (?1, ?2, ?3, 0, ?4, ?5)",
-        params![Uuid::new_v4().to_string(), account_id, id, local_date, set_at],
+        params![Uuid::now_v7().to_string(), account_id, id, local_date, set_at],
     )
     .map_err(|e| format!("insert pocket anchor: {e}"))?;
     conn.execute(
@@ -1222,7 +1222,7 @@ fn insert_pocket_row(
     let color = clean_pocket_color(color)?;
     ensure_pocket_name_free(conn, &account.id, &name, None)?;
 
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::now_v7().to_string();
     let set_at = Local::now().to_rfc3339();
     let sort_order: i32 = conn
         .query_row(
@@ -1469,6 +1469,7 @@ pub fn remove_pocket(conn: &Connection, id: &str, move_to_main: bool) -> Result<
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )?;
     }
@@ -1957,6 +1958,7 @@ pub fn reconcile_balance(
                     counts_as_income: counts,
                     debts: None,
                     payback: None,
+                    legs: None,
                 };
                 // A bank check explained as a transfer into a card replaces the card's unreviewed
                 // placeholder for it (ADR 0020 section 6). A card's own check never does.
@@ -1989,7 +1991,7 @@ pub fn reconcile_balance(
                         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at, kept)
                          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)",
                         params![
-                            Uuid::new_v4().to_string(),
+                            Uuid::now_v7().to_string(),
                             anchor.account_id,
                             anchor.pocket_id,
                             held,
@@ -2030,7 +2032,7 @@ pub fn reconcile_balance(
         "INSERT INTO balance_anchors (id, account_id, pocket_id, balance_satang, local_date, set_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
-            Uuid::new_v4().to_string(),
+            Uuid::now_v7().to_string(),
             account.id,
             pocket_id,
             input.actual_satang,
@@ -2213,6 +2215,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("insert record");
@@ -2244,6 +2247,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2376,6 +2380,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2483,6 +2488,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2550,6 +2556,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -2724,6 +2731,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         };
         let tomorrow = (Local::now() + Duration::days(1))
             .format("%Y-%m-%d")
@@ -2810,6 +2818,7 @@ mod tests {
             counts_as_income: true,
             debts: None,
             payback: None,
+            legs: None,
         };
         assert_eq!(
             upsert_record(&conn, &input).unwrap_err(),
@@ -2949,6 +2958,7 @@ mod tests {
         )
         .unwrap();
         // Make the table look like one saved before pockets had a style.
+        crate::sync::store::drop_triggers(&conn).unwrap();
         conn.execute_batch(
             "ALTER TABLE pockets DROP COLUMN icon;
              ALTER TABLE pockets DROP COLUMN color;",
@@ -3028,6 +3038,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -3464,6 +3475,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .unwrap();
@@ -3636,6 +3648,7 @@ mod tests {
         )
         .unwrap();
         // Make the database look like one saved before wallets existed.
+        crate::sync::store::drop_triggers(&conn).unwrap();
         conn.execute_batch(
             "ALTER TABLE records DROP COLUMN pocket_id;
              ALTER TABLE records DROP COLUMN to_account_id;
@@ -3927,6 +3940,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save buy");
@@ -3968,6 +3982,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save transfer");
@@ -4367,6 +4382,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("buy paid by card");
@@ -4632,6 +4648,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("point the transfer at the card");

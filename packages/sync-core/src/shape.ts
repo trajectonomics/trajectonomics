@@ -6,6 +6,7 @@ import {
 	type Leg,
 	parseAmount,
 } from "./ledger"
+import { accountOf } from "./ledger-legs"
 
 /** How an app may show a transaction (ADR 0006, decision 4). */
 export type Shape = "simple" | "transfer" | "salary" | "split"
@@ -20,15 +21,23 @@ type Placed = { readonly leg: Leg; readonly info: AccountInfo }
  * `shape` is only a hint, so a device uses this result, not the stored one.
  */
 export function shapeOf(legs: readonly Leg[], accounts: AccountIndex): Shape {
+	if (!legs.every(wellFormedLeg)) return "split"
 	if (new Set(legs.map((leg) => leg.account)).size !== legs.length) return "split"
 	const placed: Placed[] = []
 	for (const leg of legs) {
-		const info = Object.hasOwn(accounts, leg.account) ? accounts[leg.account] : undefined
+		const info = accountOf(accounts, leg.account)
 		if (info === undefined) return "split"
 		placed.push({ leg, info })
 	}
 	if (placed.length === 2) return twoLegShape(placed) ?? "split"
 	return isSalary(placed) ? "salary" : "split"
+}
+
+/** A leg with text account, amount and currency. One that is not is on no listed account, so the shape is split. */
+function wellFormedLeg(leg: unknown): leg is Leg {
+	if (typeof leg !== "object" || leg === null) return false
+	const { account, amount, currency } = leg as Record<string, unknown>
+	return typeof account === "string" && typeof amount === "string" && typeof currency === "string"
 }
 
 function twoLegShape(placed: readonly Placed[]): Shape | undefined {

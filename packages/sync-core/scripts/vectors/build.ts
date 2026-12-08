@@ -13,6 +13,7 @@ import { holdFile } from "./hold-file"
 import { ledgerFile } from "./ledger-file"
 import { LOG_DEFS } from "./log-defs"
 import { logFile } from "./log-file"
+import { scenarioFiles } from "./scenario-file"
 import { validityFile } from "./validity-file"
 import { wireFile } from "./wire-file"
 
@@ -55,6 +56,7 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"wire.json": await wireFile(),
 		"change.json": await changeFile(),
 		"deletion.json": await deletionFile(),
+		...(await scenarioFiles()),
 	}
 }
 

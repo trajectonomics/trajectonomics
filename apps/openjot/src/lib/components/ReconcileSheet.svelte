@@ -28,6 +28,7 @@
     toggleReconcileDebt,
   } from "$lib/reconcilePaybacks";
   import { t } from "$lib/i18n";
+  import { uuidV7 } from "$lib/uuid";
   import type {
     Account,
     BalanceResolution,
@@ -489,7 +490,7 @@
     // A spending or income step names its record, so a later transfer can shrink it (ADR 0021).
     const adjustmentId =
       session !== undefined && (explained?.kind === "spending" || explained?.kind === "income")
-        ? crypto.randomUUID()
+        ? uuidV7()
         : null;
     const counterpartAccount = explained?.kind === "transfer" ? shownCounterpartAccountId : null;
     const counterpartSlotPocket = shownCounterpartPocketId;

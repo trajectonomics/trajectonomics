@@ -30,6 +30,16 @@ export interface RecordSheetPreset {
   payBill?: { cardId: string; amountSatang: number | null };
 }
 
+/** What the Salary form opens with, from the Income tab's Payslip button (ADR 0022). */
+export interface SalaryPreset {
+  /** The amount typed on the Income tab, as the gross pay. */
+  grossSatang?: number;
+  localDate?: string;
+  /** Omitted: the default wallet (Cash). `null` is Other or Outside. */
+  accountId?: string | null;
+  pocketId?: string | null;
+}
+
 export type RecordSource =
   | "manual"
   | "slip_auto"
@@ -406,6 +416,19 @@ export interface RecordItem {
   nonBudgetSatang?: number;
   /** Set on an income record that pays debts back. */
   payback?: RecordPayback | null;
+  /** The deductions of a salary (ADR 0022), in order; absent or empty on every other record. */
+  legs?: RecordLeg[];
+}
+
+/** A deduction from pay, as a payslip names it (ADR 0022). */
+export type DeductionKind = "tax-withheld" | "social-security" | "provident-fund" | "other-deduction";
+
+export interface RecordLeg {
+  /** A deduction, or "category" for one part of a split (ADR 0022). */
+  kind: DeductionKind | "category";
+  categoryId?: string | null;
+  label?: string | null;
+  amountSatang: number;
 }
 
 export interface PayeeRule {
@@ -562,6 +585,8 @@ export interface AppSettings {
   reminderTime: string;
   /** Downloads the platform's public price files (ADR 0014). On unless turned off. */
   priceFeedEnabled: boolean;
+  /** Lets a person change a split record's parts (ADR 0022). Off by default. */
+  editSplitTransactions: boolean;
 }
 
 export interface RecordInput {
@@ -590,6 +615,8 @@ export interface RecordInput {
   debts?: DebtInput[];
   /** Link this income record to a Person's debts, or clear the link with `personId: null`. */
   payback?: { personId: string | null };
+  /** Replace this record's deductions; absent keeps them, an empty list removes them (ADR 0022). */
+  legs?: RecordLeg[];
 }
 
 export interface SlipScanCandidate {

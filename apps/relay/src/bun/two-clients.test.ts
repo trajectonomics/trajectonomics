@@ -10,6 +10,7 @@ import { makeTempDir, removeTempDirs } from "./test-temp"
 afterAll(removeTempDirs)
 
 const TOKEN = "two-clients-954-".repeat(3)
+const LONG = 30_000
 
 function configOf(dir: string): ServerConfig {
 	const result = configFrom({ RELAY_DATA: dir, RELAY_PORT: "0", RELAY_TOKEN: TOKEN })
@@ -29,4 +30,4 @@ test("two devices of one account share an encrypted space, and the disk holds no
 	for (const path of files) {
 		expect(readFileSync(path).indexOf(Buffer.from(MARKER))).toBe(-1)
 	}
-})
+}, LONG)

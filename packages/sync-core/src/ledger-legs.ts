@@ -1,5 +1,5 @@
 import type { JsonValue } from "./jcs"
-import { type AccountIndex, isKnownCurrency, parseAmount } from "./ledger"
+import { type AccountIndex, type AccountInfo, isKnownCurrency, parseAmount } from "./ledger"
 import type { Problem } from "./ledger-problem"
 
 /** Checks the legs of a transaction: shape, amounts, zero legs and the per-currency balance. */
@@ -35,10 +35,7 @@ function checkLeg(
 		problems.push({ code: "bad-leg", leg: index })
 		return undefined
 	}
-	const account =
-		accounts !== undefined && Object.hasOwn(accounts, parts.account)
-			? accounts[parts.account]
-			: undefined
+	const account = accounts === undefined ? undefined : accountOf(accounts, parts.account)
 	if (accounts !== undefined && account === undefined) {
 		problems.push({ code: "unknown-account", leg: index })
 	}
@@ -56,6 +53,11 @@ function checkLeg(
 	}
 	if (minor === 0n) problems.push({ code: "zero-leg", leg: index })
 	return { currency: parts.currency, minor }
+}
+
+/** The account a name lists, or `undefined` when it is not listed or its entry is null. */
+export function accountOf(accounts: AccountIndex, name: string): AccountInfo | undefined {
+	return Object.hasOwn(accounts, name) ? (accounts[name] ?? undefined) : undefined
 }
 
 function legParts(

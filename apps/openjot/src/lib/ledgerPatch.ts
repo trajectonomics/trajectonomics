@@ -2,6 +2,7 @@
 // Amounts stay in integer satang.
 
 import { budgetAmountSatang } from "./debts.ts";
+import { isSplit, splitParts } from "./split.ts";
 import type { ComparePayload, HomePayload, RecordItem, SummaryPayload } from "./types";
 
 export function omitRecord(home: HomePayload, recordId: string): HomePayload {
@@ -88,19 +89,29 @@ export function omitFromSummary(
     entry.nonBudgetSatang += nonBudgetSatang;
     categoryDeltas.set(id, entry);
   };
+  // A split leaves each part with its own category (ADR 0022 decision 6); its record total
+  // still goes to the tags and the outside-budget switch as a whole. A split carries no debts,
+  // so it is either all inside the budget or all outside it, and each part follows.
+  const addParts = () => {
+    const outside = record.amountSatang - budgetAmount > 0;
+    for (const part of splitParts(record)) addCategory(part.categoryId, part.satang, outside ? part.satang : 0);
+  };
   if (sameKind) {
     if (record.kind === "spending") {
       if (includeNonBudget) {
         // The whole amount stays on its own category, with the outside-budget part (ADR 0019).
-        addCategory(
-          record.categoryId,
-          record.amountSatang,
-          record.amountSatang - budgetAmount
-        );
+        if (isSplit(record)) addParts();
+        else
+          addCategory(
+            record.categoryId,
+            record.amountSatang,
+            record.amountSatang - budgetAmount
+          );
         tagDelta.amountSatang = record.amountSatang;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
       } else if (budgetAmount > 0) {
-        addCategory(record.categoryId, budgetAmount);
+        if (isSplit(record)) addParts();
+        else addCategory(record.categoryId, budgetAmount);
         tagDelta.amountSatang = budgetAmount;
         tagDelta.count = tagIds.size > 0 ? 1 : 0;
       }
@@ -113,10 +124,12 @@ export function omitFromSummary(
       }
     } else if (record.kind === "income") {
       if (includeNonBudget) {
-        addCategory(record.categoryId, record.amountSatang, record.amountSatang - budgetAmount);
+        if (isSplit(record)) addParts();
+        else addCategory(record.categoryId, record.amountSatang, record.amountSatang - budgetAmount);
         tagDelta.amountSatang = record.amountSatang;
       } else if (budgetAmount > 0) {
-        addCategory(record.categoryId, budgetAmount);
+        if (isSplit(record)) addParts();
+        else addCategory(record.categoryId, budgetAmount);
         tagDelta.amountSatang = budgetAmount;
       }
       tagDelta.count = tagIds.size > 0 ? 1 : 0;

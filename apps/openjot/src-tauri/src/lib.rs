@@ -9,12 +9,14 @@ pub mod donation_send;
 pub mod holdings;
 pub mod intake;
 pub mod invest_apps;
+pub mod legs;
 pub mod debts;
 pub mod prices;
 pub mod slip_parser;
 pub mod slip_reread;
 pub mod statement;
 pub mod suggest;
+pub mod sync;
 pub mod wallet;
 
 use std::sync::{Mutex, OnceLock};
@@ -69,6 +71,7 @@ pub fn run() {
             commands::post_due_recurring_records,
             commands::search_records,
             commands::get_record,
+            commands::get_last_salary,
             commands::get_accounts,
             commands::toggle_account_enabled,
             commands::get_wallets,

@@ -1,12 +1,16 @@
 import type { Database } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
-import { releaseLock, takeLock } from "./lock"
+import { type DirectoryLock, takeLock } from "./lock"
 import { type DataPaths, dataPathsOf } from "./paths"
 import { openDatabase, writesOf } from "./sqlite"
 import { refuseIfOlder, refuseIfRestoring } from "./state"
 
-/** A data directory this process holds: its open database, and its paths for the stop. */
-export type DataStore = { readonly db: Database; readonly paths: DataPaths }
+/** A data directory this process holds: its open database, its paths for the stop, and its lock. */
+export type DataStore = {
+	readonly db: Database
+	readonly paths: DataPaths
+	readonly lock: DirectoryLock
+}
 
 /**
  * Opens a data directory for serving: takes the lock, refuses a directory mid-restore or holding a
@@ -15,7 +19,7 @@ export type DataStore = { readonly db: Database; readonly paths: DataPaths }
 export function openDataStore(dir: string): DataStore {
 	mkdirSync(dir, { recursive: true })
 	const paths = dataPathsOf(dir)
-	takeLock(paths)
+	const lock = takeLock(paths)
 	try {
 		refuseIfRestoring(paths)
 		const db = openDatabase(paths.database)
@@ -25,9 +29,9 @@ export function openDataStore(dir: string): DataStore {
 			db.close()
 			throw error
 		}
-		return { db, paths }
+		return { db, paths, lock }
 	} catch (error) {
-		releaseLock(paths)
+		lock.release()
 		throw error
 	}
 }

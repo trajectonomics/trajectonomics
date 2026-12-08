@@ -64,6 +64,7 @@ CREATE TABLE history (
 	replaced_at INTEGER NOT NULL
 );
 CREATE INDEX history_by_replaced ON history (space_id, replaced_at);
+CREATE INDEX history_by_id ON history (space_id, history_id);
 CREATE TABLE rate (
 	space_id TEXT NOT NULL REFERENCES spaces (space_id),
 	author TEXT NOT NULL,

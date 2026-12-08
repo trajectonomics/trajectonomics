@@ -1,5 +1,5 @@
 /*
- * The Sync page's two pricing cards: one figure each, on the page surface inside the muted band.
+ * The Sync page's three pricing cards: one figure each, on the page surface inside the muted band.
  * Every colour is a Semantic Token Role.
  */
 
@@ -58,7 +58,7 @@
 	margin-top: 2px;
 }
 
-/* The button sits at the card's foot, so two cards side by side keep their buttons in line. */
+/* The button sits at the card's foot, so cards side by side keep their buttons in line. */
 .sync-pricing-cta {
 	width: 100%;
 	margin-top: auto;
@@ -94,10 +94,11 @@
 	}
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 64rem) {
 	.sync-plans {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		max-width: 72rem;
 	}
 
 	.sync-plans .sync-pricing-card {
