@@ -29,13 +29,28 @@ which would stop the canary.
 2. **One scope, `sync:canary`, only for client credentials.** It is not a user-delegated scope, so
    no consent page offers it and no person's grant can carry it. The relay resource allows it, and
    the canary client is linked to the relay resource alone, so its tokens carry
-   `aud: "https://sync.trajectonomics.com"` and nothing else. The token hook refuses a
-   `client_credentials` request that names no resource (`invalid_target`): Better Auth 1.7.28 would
-   otherwise issue an opaque one-hour token with no audience.
+   `aud: "https://sync.trajectonomics.com"` and nothing else. The token hook answers
+   `invalid_target` unless a `client_credentials` request names exactly one configured resource in
+   its form body. Better Auth 1.7.28 reads the resource from the body only and treats its own
+   userinfo URL as no resource, so without the rule a request with no resource, with the resource
+   only in the query string, or with the userinfo URL got a one-hour token outside the client's
+   resource link and scope allowlist.
 3. **The token's `sub` is the client id.** Better Auth puts the client id in `sub` when no user is
    involved, so the canary's account on the relay is `traj-sync-canary`. A Better Auth user id is
    32 letters and digits, so no person's id can equal it. The relay needs no change.
 4. **The rest of ADR 0002 holds.** Production keeps `clientPrivileges` closed; the client is seeded
    by a committed migration generated from the manifest; it has no redirect URI, no refresh token and
-   no consent. A token lives 15 minutes, and the canary asks for one each run. Rotating the key is
-   a new migration that adds a second key to `jwks`, then one that removes the old key.
+   no consent. A token lives 15 minutes, and the canary asks for one each run.
+5. **Rotating the key** is a hand-written `update` of the client's `jwks` in a new migration that
+   adds the new key beside the old one, then one that removes the old key. Freeze the list behind
+   `0011` first (`CLIENTS_0011` in `scripts/clients-sql.ts` reads the live manifest today), or the
+   byte-for-byte test of `0011` fails.
+
+## Consequences
+
+- A confidential client linked to a resource can also introspect access tokens issued for that
+  audience. No person's client is linked to the relay today; when #1355 or #955 links one, the
+  canary's key can introspect those tokens too, so that pull request revisits this.
+- Each token request leaves one `oauthClientAssertion` row, and neither Better Auth 1.7.28 nor
+  this app removes expired rows: about 105,000 rows a year at one request every five minutes. A
+  sweep of rows past `expiresAt` can join the hourly cron when the table matters.

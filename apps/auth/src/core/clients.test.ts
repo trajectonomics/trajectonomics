@@ -123,6 +123,13 @@ describe("clientManifestProblems", () => {
 		})
 	})
 
+	it("rejects a client that names no grant, which Better Auth would read as the authorization code", () => {
+		const openjot = clientNamed("openjot")
+		expect(
+			clientManifestProblems([{ ...openjot, clientId: "no-grant", grantTypes: [] }]),
+		).toContainEqual({ clientId: "no-grant", problem: "a client names a grant" })
+	})
+
 	it("rejects a public client that holds the client_credentials grant or scopes", () => {
 		const collector = clientNamed("traj-data-collector")
 		const problems = clientManifestProblems([

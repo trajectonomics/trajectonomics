@@ -86,9 +86,13 @@ export function grantFields(
 }
 
 /** A form POST to the token endpoint, the way a client sends it. */
-export function tokenRequest(test: TestAuth, fields: Record<string, string>): Promise<Response> {
+export function tokenRequest(
+	test: TestAuth,
+	fields: Record<string, string>,
+	query = "",
+): Promise<Response> {
 	return test.auth.handler(
-		new Request(TOKEN_ENDPOINT, {
+		new Request(`${TOKEN_ENDPOINT}${query}`, {
 			method: "POST",
 			headers: {
 				"content-type": "application/x-www-form-urlencoded",

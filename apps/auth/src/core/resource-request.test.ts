@@ -144,25 +144,29 @@ describe("mergeResourceSources", () => {
 })
 
 describe("clientCredentialsResourceRejection", () => {
-	it("refuses a client_credentials request with no resource", () => {
-		expect(
-			clientCredentialsResourceRejection({ grantType: "client_credentials", values: [] }),
-		).toBe("resource-missing")
+	const known = ["https://sync.trajectonomics.com", "https://trajectonomics.com/data"]
+	const canary = (bodyValues: string[]) =>
+		clientCredentialsResourceRejection({ grantType: "client_credentials", bodyValues, known })
+
+	it("passes one configured resource named in the body", () => {
+		expect(canary(["https://sync.trajectonomics.com"])).toBeNull()
 	})
-	it("allows a client_credentials request that names one resource", () => {
-		expect(
-			clientCredentialsResourceRejection({
-				grantType: "client_credentials",
-				values: ["https://sync.trajectonomics.com"],
-			}),
-		).toBeNull()
+	it("refuses a body that names no resource, as a query-only resource reaches it", () => {
+		expect(canary([])).toBe("resource-missing")
+	})
+	it("refuses two resources", () => {
+		expect(canary(["https://sync.trajectonomics.com", "https://trajectonomics.com/data"])).toBe(
+			"resource-missing",
+		)
+	})
+	it("refuses a resource the platform does not configure, such as its userinfo URL", () => {
+		expect(canary(["https://platform.trajectonomics.com/api/auth/oauth2/userinfo"])).toBe(
+			"resource-unknown",
+		)
 	})
 	it("leaves every other grant to its own rules", () => {
-		expect(
-			clientCredentialsResourceRejection({ grantType: "refresh_token", values: [] }),
-		).toBeNull()
-		expect(
-			clientCredentialsResourceRejection({ grantType: "authorization_code", values: [] }),
-		).toBeNull()
+		for (const grantType of ["refresh_token", "authorization_code"]) {
+			expect(clientCredentialsResourceRejection({ grantType, bodyValues: [], known })).toBeNull()
+		}
 	})
 })

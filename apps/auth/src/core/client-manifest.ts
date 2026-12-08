@@ -47,6 +47,8 @@ function resourceProblems(client: OAuthClientDefinition): ClientManifestProblem[
 
 function grantProblems(client: OAuthClientDefinition): ClientManifestProblem[] {
 	const problems: ClientManifestProblem[] = []
+	// Better Auth reads an empty grant list as `authorization_code`, which the PKCE rule below keys on.
+	if (client.grantTypes.length === 0) problems.push(problem(client, "a client names a grant"))
 	const issuesCode = client.grantTypes.includes("authorization_code")
 	// PKCE protects the authorization code, so it binds only a web client that issues one. A
 	// server-side client that never redirects a person (the canary) has nothing for it to protect.
