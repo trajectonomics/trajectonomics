@@ -1,0 +1,12 @@
+{
+	// The test-only caller of the relay's `CanaryScan` entrypoint (ADR 0003, decision 4). The integration test starts it with
+	// the relay's own config, and it is never deployed. It serves HTTP for `wrangler dev`: `POST /scan` calls the entrypoint
+	// through `RELAY`, and every other request goes to the relay's own `fetch` through `RELAY_HTTP`, so one port drives both.
+	"name": "relay-scan-caller",
+	"main": "test-scan-caller.ts",
+	"compatibility_date": "2026-11-01",
+	"services": [
+		{ "binding": "RELAY", "service": "relay", "entrypoint": "CanaryScan" },
+		{ "binding": "RELAY_HTTP", "service": "relay" }
+	]
+}

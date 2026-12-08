@@ -10,7 +10,9 @@ import { ACCOUNT_OBJECT_TABLES } from "../object-state"
 import { accountObjectStorage } from "../object-storage"
 import { resolvedPlan } from "../plan"
 import { durableSqlDb } from "../sql"
+import type { StorageScan } from "../storage-scan"
 import { configFromEnv, type Env, workerRandom } from "./env"
+import { scanObjectStorage } from "./object-scan"
 import {
 	assertOpen,
 	beginRestoreOf,
@@ -88,6 +90,11 @@ export class AccountObject extends DurableObject<Env> {
 	ownedCount(): number {
 		assertOpen(this.gate)
 		return countOwned(createSqlStorage(this.db).account(this.accountId(undefined)))
+	}
+
+	/** Counts the needles' hits in this account's storage, read-only: the canary's scan (ADR 0003, decision 4). */
+	scanFor(needles: string[]): StorageScan {
+		return scanObjectStorage(this.gate, this.ctx.storage.sql, needles)
 	}
 
 	/** The account this object is for: its name, which the Worker set to the caller's sub. */

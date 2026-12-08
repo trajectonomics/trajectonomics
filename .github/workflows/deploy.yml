@@ -3,7 +3,7 @@ name: Deploy
 # Deploys the Site (worker "site", apps/site), the Docs Portal (worker "docs", apps/docs), the
 # blog (worker "blog", apps/blog), the data Worker (worker "data", apps/data), the auth Worker
 # (worker "auth", apps/auth), the intake Worker (worker "intake", apps/intake), the hosted sync relay
-# (worker "relay", apps/relay) and OpenJot's download and comparison Worker (worker "moojot-site",
+# (worker "relay", apps/relay, and its staging worker "relay-staging") and OpenJot's download and comparison Worker (worker "moojot-site",
 # apps/openjot/site) to Cloudflare Workers from main. Every static site is served under one host:
 # the Site at trajectonomics.com (with OpenJot's page at /openjot), the docs at /docs, the blog at /blog and the data site at /data. The
 # Site owns the apex as a Custom Domain; the docs, blog and data Workers declare zone routes for
@@ -12,7 +12,10 @@ name: Deploy
 # cannot make credentialed requests to its endpoints. Its old host auth.trajectonomics.com stays
 # attached for older clients (auth ADR 0006). The intake Worker is on its own origin too, a Custom
 # Domain at intake.trajectonomics.com. The relay Worker (apps/relay, relay ADR 0002) is a Custom
-# Domain at sync.trajectonomics.com with Durable Objects and the D1 database traj-relay.
+# Domain at sync.trajectonomics.com with Durable Objects and the D1 database traj-relay. The staging
+# relay (worker "relay-staging", the same app built with `--env staging`; relay ADR 0002 and ADR 0003)
+# is a Custom Domain at sync-staging.trajectonomics.com with its own D1 database traj-relay-staging.
+# The relay job deploys it before production.
 # The OpenJot Worker declares zone routes for its short links, API (including the tester sign-up),
 # analytics proxy and comparison page under /openjot, and keeps openjot.trajectonomics.com and
 # moojot.trajectonomics.com only to redirect (and to relay /ingest). It reads D1 openjot-testers.
@@ -190,14 +193,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler d1 migrations apply traj-intake --remote
 
-      - name: Apply the relay D1 migrations
-        if: matrix.app == 'relay'
-        working-directory: apps/relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bunx wrangler d1 migrations apply traj-relay --remote
-
       - name: Apply the OpenJot D1 migrations
         if: matrix.app == 'openjot'
         working-directory: apps/openjot/site
@@ -205,6 +200,42 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler d1 migrations apply openjot-testers --remote
+
+      # The relay goes out to staging first: its migrations, its deploy and its health check, and only
+      # then production's migrations and deploy, so a bad migration or build stops before production
+      # (relay ADR 0003, decision 1).
+      - name: Apply the staging relay D1 migrations
+        if: matrix.app == 'relay'
+        working-directory: apps/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler d1 migrations apply traj-relay-staging --remote --env staging
+
+      - name: Deploy the staging relay
+        if: matrix.app == 'relay'
+        working-directory: apps/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler deploy --env staging
+
+      - name: Check the staging relay answers
+        if: matrix.app == 'relay'
+        # healthz answers before the config is read; an anonymous /v1/me answers 401 only once the
+        # Worker's settings parse, so a bad staging var stops here too.
+        run: |
+          curl -fsS --max-time 10 --retry 24 --retry-delay 10 --retry-all-errors https://sync-staging.trajectonomics.com/healthz
+          status=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' https://sync-staging.trajectonomics.com/v1/me)
+          test "$status" = 401 || { echo "::error::staging /v1/me answered $status, not 401"; exit 1; }
+
+      - name: Apply the relay D1 migrations
+        if: matrix.app == 'relay'
+        working-directory: apps/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler d1 migrations apply traj-relay --remote
 
       - name: Deploy to Cloudflare Workers
         # The landing site is a subfolder of the app folder, and has no package.json of its own.

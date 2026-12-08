@@ -21,7 +21,10 @@ export type WranglerDev = {
 }
 
 export type WranglerOptions = {
+	/** The config that serves HTTP: the first one wrangler is given. */
 	readonly config: string
+	/** More configs run in the same `wrangler dev`, so their workers bind to each other (no HTTP of their own). */
+	readonly extraConfigs?: readonly string[]
 	/** `--var` overrides, as `NAME: value` pairs. */
 	readonly vars?: Readonly<Record<string, string>>
 	/** Polled after wrangler is ready; the worker is up when it resolves `true`. */
@@ -34,11 +37,14 @@ export type WranglerOptions = {
 
 export async function startWranglerDev(options: WranglerOptions): Promise<WranglerDev> {
 	const port = await freePort()
+	const configs = [options.config, ...(options.extraConfigs ?? [])].flatMap((config) => [
+		"--config",
+		config,
+	])
 	const args = [
 		wranglerBin(),
 		"dev",
-		"--config",
-		options.config,
+		...configs,
 		"--ip",
 		"127.0.0.1",
 		"--port",

@@ -9,12 +9,14 @@ import type { WorkerConfig } from "../config"
 import { tableExists } from "../object-state"
 import type { PlanSource } from "../plan"
 import { durableSqlDb } from "../sql"
+import type { StorageScan } from "../storage-scan"
 import { runObjectAlarm } from "./alarm"
 import { configFromEnv, type Env, relayVarsOf } from "./env"
+import { scanObjectStorage } from "./object-scan"
 import { beginRestoreOf, markRestoredOf, type RestoreGate, restoringAnswer } from "./restore-gate"
 import { finishSpaceRestoreOf, nameOf } from "./restore-object"
 import { migrateSpace, runCall, type SpaceHost, storageOf } from "./run"
-import { closeEverySocket } from "./sockets"
+import { acceptLive, closeEverySocket } from "./sockets"
 
 const LIVE = /^\/v1\/spaces\/([0-9a-f]{32})\/live$/
 
@@ -65,6 +67,11 @@ export class SpaceObject extends DurableObject<Env> {
 		return (await this.run(caller, spaceId, request)).response
 	}
 
+	/** Counts the needles' hits in this space's storage, read-only: the canary's scan (ADR 0003, decision 4). */
+	scanFor(needles: string[]): StorageScan {
+		return scanObjectStorage(this.gate, this.ctx.storage.sql, needles)
+	}
+
 	/** Only the live socket reaches here: the Worker has set `x-relay-caller` on it. */
 	override async fetch(request: Request): Promise<Response> {
 		if (this.gate.restoring) return responseOf(restoringAnswer())
@@ -74,17 +81,7 @@ export class SpaceObject extends DurableObject<Env> {
 		if (core instanceof Response) return core
 		const spaceId = LIVE.exec(core.path)?.[1]
 		if (spaceId === undefined) throw new Error(`not a live path: ${core.path}`)
-		const outcome = await this.run(caller, spaceId, core)
-		if (!outcome.effects.some((effect) => effect.kind === "subscribe")) {
-			return responseOf(outcome.response)
-		}
-		const pair = new WebSocketPair()
-		this.ctx.acceptWebSocket(pair[1], [caller])
-		return new Response(null, {
-			status: 101,
-			webSocket: pair[0],
-			headers: { ...outcome.response.headers },
-		})
+		return acceptLive(this.ctx, caller, await this.run(caller, spaceId, core))
 	}
 
 	/** Client messages are ignored: the socket only receives. */

@@ -1,4 +1,5 @@
 import type { Effect, Outcome } from "../../core/index"
+import { responseOf } from "../../web/http"
 
 /** The WebSocket close code for a space that is gone, or a member taken off it (relay ADR 0002, decision 7). */
 export const CLOSED = 4410
@@ -40,6 +41,23 @@ function broadcast(ctx: DurableObjectState, message: unknown): void {
 /** A lapsed space's deletion closes every live socket of it (relay ADR 0002, decision 8). */
 export function closeEverySocket(ctx: DurableObjectState): void {
 	closeAll(ctx.getWebSockets())
+}
+
+/**
+ * Answers a live request: a plain answer when the call does not subscribe; otherwise the socket is accepted under the
+ * caller's tag, so `announce` and the close paths reach it (relay ADR 0002, decision 7).
+ */
+export function acceptLive(ctx: DurableObjectState, caller: string, outcome: Outcome): Response {
+	if (!outcome.effects.some((effect) => effect.kind === "subscribe")) {
+		return responseOf(outcome.response)
+	}
+	const pair = new WebSocketPair()
+	ctx.acceptWebSocket(pair[1], [caller])
+	return new Response(null, {
+		status: 101,
+		webSocket: pair[0],
+		headers: { ...outcome.response.headers },
+	})
 }
 
 function closeAll(sockets: WebSocket[]): void {
