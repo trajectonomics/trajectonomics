@@ -2,10 +2,11 @@ import { TX_COLUMNS } from "./columns"
 import type { Ctx } from "./context"
 import type { TxRow } from "./types"
 
+// A tombstoned correction cancels nothing, so the lookup skips it (cli ADR-0095 §7).
 function correctionsOf(ctx: Ctx, id: string): TxRow[] {
 	return ctx.db
 		.query<TxRow, [string, string]>(
-			`SELECT ${TX_COLUMNS} FROM tx WHERE entity_id = ?1 AND linked_to = ?2
+			`SELECT ${TX_COLUMNS} FROM tx WHERE entity_id = ?1 AND linked_to = ?2 AND deleted_at IS NULL
 			ORDER BY created_at, id`,
 		)
 		.all(ctx.entityId, id)

@@ -7,6 +7,7 @@ import { schemaV2 } from "./schema-v2"
 import { schemaV3 } from "./schema-v3"
 import { schemaV4 } from "./schema-v4"
 import { schemaV5 } from "./schema-v5"
+import { schemaV6 } from "./schema-v6"
 
 /**
  * One builder per schema version below head, each producing what that version left on disk.
@@ -63,6 +64,19 @@ export const fixtures: Record<number, (home: string) => Promise<void>> = {
 		schemaV4(db)
 		schemaV5(db)
 		db.run("PRAGMA user_version = 5")
+		db.close()
+	},
+	// Version 6 adds the unstated column (cli ADR-0084); it has no transaction tombstone yet.
+	6: async (home) => {
+		expect((await capture(["init"], { TRAJ_HOME: home })).code).toBe(0)
+		const db = new Database(join(home, "traj.db"))
+		schemaV1(db)
+		schemaV2(db)
+		schemaV3(db)
+		schemaV4(db)
+		schemaV5(db)
+		schemaV6(db)
+		db.run("PRAGMA user_version = 6")
 		db.close()
 	},
 }

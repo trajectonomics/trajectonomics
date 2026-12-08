@@ -112,10 +112,17 @@ export interface Store extends ScenarioStore, Planning, AccountBatch {
 	voidTransaction(id: string, input: { date: string }, options?: WriteOptions): TxVoided | AppError
 	/** Writes the reversal and the replacement in one transaction, both linked to the original. */
 	amendTransaction(id: string, input: NewAmendment, options?: WriteOptions): TxAmended | AppError
-	listTransactions(options: { sort: TxSort } & TxFilter): TxRow[] | AppError
-	/** The transaction with this id in the personal entity, or null. */
+	/** Live transactions unless `includeDeleted` asks for tombstones too (cli ADR-0095 §7). */
+	listTransactions(
+		options: { sort: TxSort; includeDeleted?: boolean } & TxFilter,
+	): TxRow[] | AppError
+	/** The transaction with this id in the personal entity, tombstoned or not, or null. */
 	getTransaction(id: string): TxRow | null | AppError
-	listPostings(options: { sort: PostingSort; filter?: TxFilter }): PostingRow[] | AppError
+	listPostings(options: {
+		sort: PostingSort
+		filter?: TxFilter
+		includeDeleted?: boolean
+	}): PostingRow[] | AppError
 	/**
 	 * Every row of every table, tombstones included, in the export's canonical order, read inside
 	 * one deferred read transaction so one dump never mixes two snapshots.

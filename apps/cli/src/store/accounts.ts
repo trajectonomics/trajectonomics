@@ -1,11 +1,10 @@
-import type { AccountType } from "@trajectonomics/core/ledger"
-import { type AppError, fail } from "../errors"
+import type { AppError } from "../errors"
+import { accountFieldRefusal } from "./account-fields"
 import { chartOf } from "./chart"
 import { ACCOUNT_COLUMNS, ACCOUNT_ORDER, liveOnly } from "./columns"
 import type { Ctx } from "./context"
 import { read, write } from "./guard"
 import { iso } from "./ids"
-import { supportedCurrency } from "./money"
 import { refusePostedParent } from "./posted-parent"
 import type {
 	AccountCreated,
@@ -57,34 +56,10 @@ function insert(ctx: Ctx, input: NewAccount): AccountRow {
 	return liveAccount(ctx, id)!
 }
 
-// Keyed by the core's type, so a type the core adds fails typecheck until it is listed here.
-const TYPES: Record<AccountType, null> = {
-	asset: null,
-	liability: null,
-	equity: null,
-	income: null,
-	expense: null,
-}
-
-/**
- * Every account type, in a fixed order. The core types `type` but does not check it at runtime,
- * so the store and the importer do. The schema's CHECK constraint is the database's own copy.
- */
-export const ACCOUNT_TYPES = Object.keys(TYPES) as readonly AccountType[]
-
-export function isAccountType(value: unknown): value is AccountType {
-	return typeof value === "string" && Object.hasOwn(TYPES, value)
-}
-
 /** One insert and its checks, without a transaction of its own; `write` or the batch owns that. */
 export function createAccountIn(ctx: Ctx, input: NewAccount): AccountCreated | AppError {
-	if (input.name === "") return fail("invalid_input", { path: "name", message: "name is empty" })
-	if (!isAccountType(input.type)) {
-		const message = `type: must be one of ${ACCOUNT_TYPES.join(", ")}`
-		return fail("invalid_input", { path: "type", message })
-	}
-	const currency = supportedCurrency(input.currency)
-	if (currency) return currency
+	const refused = accountFieldRefusal(input)
+	if (refused) return refused
 	const taken = liveByName(ctx, input.name)
 	if (taken) return { status: "name_taken", account: taken }
 	const posted = refusePostedParent(ctx, input.parentId)

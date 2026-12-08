@@ -13,9 +13,9 @@ function readAll(ctx: Ctx): RestoreRows | AppError {
 	if (isAppError(entity)) return entity
 	const account = listAccounts(ctx, { sort: "id", includeDeleted: true })
 	if (isAppError(account)) return account
-	const tx = listTransactions(ctx, { sort: "date" })
+	const tx = listTransactions(ctx, { sort: "date", includeDeleted: true })
 	if (isAppError(tx)) return tx
-	const posting = listPostings(ctx, { sort: "tx_id" })
+	const posting = listPostings(ctx, { sort: "tx_id", includeDeleted: true })
 	if (isAppError(posting)) return posting
 	const scenario = listScenarios(ctx, { sort: "id", includeDeleted: true })
 	if (isAppError(scenario)) return scenario

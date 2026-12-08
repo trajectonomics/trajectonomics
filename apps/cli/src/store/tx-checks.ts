@@ -4,7 +4,15 @@ import type { Ctx } from "./context"
 import { txByExternalRef, txById } from "./tx-content"
 import type { NewTransaction } from "./types"
 
-function postingAccount(ctx: Ctx, accountId: string, index: number): AppError | undefined {
+/** Whether a posting on an archived account is refused (a local write) or allowed (cli ADR-0095 §6: a record from another device). */
+export type ArchivedRule = "refuse" | "allow"
+
+function postingAccount(
+	ctx: Ctx,
+	accountId: string,
+	index: number,
+	archived: ArchivedRule,
+): AppError | undefined {
 	const path = `postings.${index}.accountId`
 	const account = liveAccount(ctx, accountId)
 	if (!account) {
@@ -12,7 +20,7 @@ function postingAccount(ctx: Ctx, accountId: string, index: number): AppError | 
 		const details = { field: path, value: accountId, reason }
 		return fail("UNKNOWN_ACCOUNT", { path, message: `${path}: ${reason}`, details })
 	}
-	if (account.archivedAt === null) return undefined
+	if (account.archivedAt === null || archived === "allow") return undefined
 	return fail("account_archived", {
 		path,
 		message: `Account ${account.name} is archived and accepts no postings.`,
@@ -23,9 +31,14 @@ function postingAccount(ctx: Ctx, accountId: string, index: number): AppError | 
 /**
  * The store's own rules, checked before the core sees the transaction: a linked row names what it
  * is, every posting names a live, unarchived account of this entity, and a link points at an
- * existing transaction.
+ * existing transaction. A record from another device passes `archived: "allow"`: archiving stops new
+ * local postings, and a transaction written before or beside the archive is history (cli ADR-0095 §6).
  */
-export function storeChecks(ctx: Ctx, input: NewTransaction): AppError | undefined {
+export function storeChecks(
+	ctx: Ctx,
+	input: NewTransaction,
+	archived: ArchivedRule = "refuse",
+): AppError | undefined {
 	if ((input.linkedTo === undefined) !== (input.correctionKind === undefined)) {
 		return fail("invalid_input", {
 			path: "correctionKind",
@@ -33,7 +46,7 @@ export function storeChecks(ctx: Ctx, input: NewTransaction): AppError | undefin
 		})
 	}
 	for (const [index, posting] of input.postings.entries()) {
-		const failure = postingAccount(ctx, posting.accountId, index)
+		const failure = postingAccount(ctx, posting.accountId, index, archived)
 		if (failure) return failure
 	}
 	if (input.linkedTo === undefined || txById(ctx, input.linkedTo)) return undefined

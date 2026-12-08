@@ -12,7 +12,7 @@ import { ledgerPaths, privateLedger } from "./ledger-file"
 import { storeOver } from "./store"
 import type { Clock, IdSource, Store } from "./types"
 
-export { ACCOUNT_TYPES, isAccountType } from "./accounts"
+export { ACCOUNT_TYPES, isAccountType } from "./account-fields"
 export { contentHash } from "./canonical"
 export { PERSONAL_ENTITY_ID } from "./ids"
 export { laterOverflows, type Step } from "./later-overflow"

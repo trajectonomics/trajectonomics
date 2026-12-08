@@ -7,7 +7,7 @@ import { scenario } from "../scenario-test-support"
 import { ledgerHome, must, mustOpen } from "../store/testing"
 import { capture } from "../test-support"
 import { exportJsonl, importJsonl } from "./index"
-import { goldenJsonl, refused } from "./testing"
+import { goldenJsonl, refused, withoutTxTombstones } from "./testing"
 
 const AS_OF = "2026-03-31"
 
@@ -45,8 +45,8 @@ describe("unstated through interchange and restore", () => {
 
 	it("restores a schema 5 backup with unstated NULL", async () => {
 		const golden = await goldenJsonl()
-		const version5 = golden
-			.replace('"schemaVersion":6', '"schemaVersion":5')
+		const version5 = withoutTxTombstones(golden)
+			.replace('"schemaVersion":7', '"schemaVersion":5')
 			.replaceAll(',"unstated":null}', "}")
 		const store = mustOpen(ledgerHome())
 		expect(importJsonl(version5, store)).toMatchObject({ scenario: 3 })

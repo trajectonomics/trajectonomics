@@ -28,8 +28,14 @@ export function closeAccount(
 	)
 }
 
+// Postings of a tombstoned transaction do not count (cli ADR-0095 §6): the account may go with them.
 function blocker(ctx: Ctx, id: string): "has_postings" | "has_children" | null {
-	const used = ctx.db.query("SELECT 1 FROM posting WHERE account_id = ?1 LIMIT 1").get(id)
+	const used = ctx.db
+		.query(
+			`SELECT 1 FROM posting p JOIN tx t ON t.id = p.tx_id
+			WHERE p.account_id = ?1 AND t.deleted_at IS NULL LIMIT 1`,
+		)
+		.get(id)
 	if (used) return "has_postings"
 	const parent = ctx.db
 		.query("SELECT 1 FROM account WHERE parent_id = ?1 AND deleted_at IS NULL LIMIT 1")

@@ -6,7 +6,7 @@ import { PROGRAM_NAME } from "../../program-name"
 import type { Store, TxRow } from "../../store"
 import { transactionNotFound } from "../../tx/errors"
 import { correctionRefOf, refOf, type TransactionLinks, transactionLinks } from "../../tx/links"
-import { accountNames, readTransaction, transactionView } from "../../tx/read"
+import { accountNames, readShownTransaction, transactionView } from "../../tx/read"
 import { withStore } from "../../with-store"
 
 function linksOf(store: Store, tx: TxRow): TransactionLinks | AppError {
@@ -27,7 +27,7 @@ export const show: Leaf = defineCommand({
 	positionals: ["id"],
 	input: z.strictObject({ id: z.string().describe("The transaction's id.") }),
 	output: z.strictObject({
-		transaction: readTransaction,
+		transaction: readShownTransaction,
 		links: transactionLinks.describe("What this transaction corrects, and what corrects it."),
 	}),
 	examples: [
@@ -42,12 +42,18 @@ export const show: Leaf = defineCommand({
 			const tx = store.getTransaction(input.id)
 			if (isAppError(tx)) return tx
 			if (tx === null) return transactionNotFound(input.id)
-			const postings = store.listPostings({ sort: "tx_id", filter: { id: tx.id } })
+			// A tombstoned transaction is still shown, with its postings (cli ADR-0095 §7).
+			const postings = store.listPostings({
+				sort: "tx_id",
+				filter: { id: tx.id },
+				includeDeleted: true,
+			})
 			if (isAppError(postings)) return postings
 			const names = accountNames(store)
 			if (isAppError(names)) return names
 			const links = linksOf(store, tx)
 			if (isAppError(links)) return links
-			return ok({ transaction: transactionView(tx, postings, names), links })
+			const view = { ...transactionView(tx, postings, names), deletedAt: tx.deletedAt }
+			return ok({ transaction: view, links })
 		}),
 })

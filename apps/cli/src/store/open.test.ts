@@ -27,7 +27,7 @@ function inspect(home: string) {
 }
 
 describe("openStore", () => {
-	it("migrates the empty ledger init leaves to head with all five tables and their indexes", () => {
+	it("migrates the empty ledger init leaves to head with its tables and their indexes", () => {
 		const home = ledgerHome()
 		mustOpen(home).close()
 		const { version, objects } = inspect(home)
@@ -37,6 +37,12 @@ describe("openStore", () => {
 			"entity",
 			"posting",
 			"scenario",
+			"sync_envelope",
+			"sync_log",
+			"sync_pending",
+			"sync_record",
+			"sync_seq",
+			"sync_state",
 			"tx",
 		])
 		expect(objects.filter((o) => o.type === "index").map((o) => o.name)).toEqual([

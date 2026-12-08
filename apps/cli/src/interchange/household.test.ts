@@ -5,7 +5,7 @@ import { applyScenario, resultOf, rowOf, scenario } from "../scenario-test-suppo
 import { ledgerHome, must, mustOpen, SCENARIO_DOCUMENT, tempHome } from "../store/testing"
 import { capture } from "../test-support"
 import { exportJsonl, importJsonl } from "./index"
-import { goldenStore, goldenWithoutNotes } from "./testing"
+import { goldenStore, goldenWithoutNotes, withoutTxTombstones } from "./testing"
 
 const HOUSEHOLD = {
 	schemaVersion: 1,
@@ -115,8 +115,8 @@ describe("a household through backup and restore", () => {
 			alone,
 			',"household":null,"tax":null,"notes":null,"main":false,"unstated":null}',
 		)
-		const version2 = noHousehold
-			.replace('"schemaVersion":6', '"schemaVersion":2')
+		const version2 = withoutTxTombstones(noHousehold)
+			.replace('"schemaVersion":7', '"schemaVersion":2')
 			.replaceAll(alone, "}")
 		const store = mustOpen(ledgerHome())
 		expect(must(importJsonl(version2, store))).toEqual({

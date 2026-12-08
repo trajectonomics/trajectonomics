@@ -2,6 +2,7 @@ import { z } from "zod"
 import { ACCOUNT_TYPE_VALUES } from "../account/view"
 import { PROGRAM_NAME } from "../program-name"
 import { TX_CORRECTIONS } from "../store"
+import { deletedAt, sync } from "./schema-common"
 import type {
 	DumpAccountRow,
 	DumpEntityRow,
@@ -9,14 +10,6 @@ import type {
 	DumpScenarioRow,
 	DumpTxRow,
 } from "./view"
-
-const sync = {
-	version: z.number().int().describe("The row's version."),
-	createdAt: z.string().describe("When the row was created, verbatim."),
-	updatedAt: z.string().describe("When the row was last changed, verbatim."),
-}
-
-const deletedAt = z.string().nullable().describe("When the row was tombstoned, or null.")
 
 export const dumpEntity: z.ZodType<DumpEntityRow> = z.strictObject({
 	id: z.string().describe("The entity's id."),
@@ -49,6 +42,7 @@ export const dumpTx: z.ZodType<DumpTxRow> = z.strictObject({
 		.enum(TX_CORRECTIONS)
 		.nullable()
 		.describe("reversal or replacement when linkedTo is set, otherwise null."),
+	deletedAt,
 })
 
 export const dumpPosting: z.ZodType<DumpPostingRow> = z.strictObject({

@@ -87,6 +87,7 @@ describe("the dump row view", () => {
 					createdAt: "2026-01-01T00:00:00.000Z",
 					updatedAt: "2026-01-01T00:00:00.000Z",
 					correctionKind: null,
+					deletedAt: null,
 				},
 				{
 					id: "tx-2",
@@ -99,6 +100,7 @@ describe("the dump row view", () => {
 					createdAt: "2026-01-01T00:00:00.000Z",
 					updatedAt: "2026-01-01T00:00:00.000Z",
 					correctionKind: null,
+					deletedAt: null,
 				},
 			],
 			posting: [],
