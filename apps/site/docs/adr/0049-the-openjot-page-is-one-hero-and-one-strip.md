@@ -8,8 +8,8 @@ On 2026-12-08 the owner asked for the OpenJot page to be very simple, with the m
 [ADR 0046](./0046-the-product-pages-speak-to-users-and-the-hero-fits-one-screen.md) and its 2026-12-07
 amendment, the page still carried a features section with six titles, a privacy section with four
 claims and a paragraph behind each claim's Details, a five-question FAQ, and a closing block that
-repeated the sign-up's link. A visitor read a page of sentences before reaching the sign-up's form, the
-goal and the app.
+repeated the sign-up's link. The hero already held the sign-up, the goal and the app; everything under it
+was more words than the page needed.
 
 ## Decision
 
@@ -33,9 +33,13 @@ goal and the app.
 - The Structured data states no `FAQPage` for OpenJot. Its block names the WebSite, the Organization and
   the app. [ADR 0030](./0030-the-structured-data-states-the-faq-the-page-shows.md) still holds: the block
   states the FAQ the page shows, and the page now shows none.
-- The FAQ's answers leave the page: the MooJot rename, installing outside Google Play, the iPhone
-  question, offline use, the price, updates and the MeowJot comparison link. This change moves none of
-  them elsewhere on the Site.
+- The FAQ's answers leave the page: the MooJot rename, how to install through Google Play, the iPhone
+  question, offline use, the price, and the MeowJot comparison link. This change moves none of them
+  elsewhere on the Site.
+- The privacy contact link leaves the page, and the tester note no longer says the email can be deleted
+  sooner on request. The linked privacy policy still says both.
+- The `MobileApplication` node's `featureList` follows the strip's four titles, so budgets, credit card
+  statements and the CSV/JSON export drop out of it.
 - The privacy detail paragraphs leave the page. The app's privacy policy (`apps/openjot/docs/privacy-policy.md`)
   carries the detail they gave: the photo access the app asks for, the Google ML Kit statistics, the
   investment price list and the optional usage statistics.

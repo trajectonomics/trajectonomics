@@ -73,3 +73,5 @@ the hero renders the steps. The form's markup, the Worker, the ids (`#testers`, 
 `#tester-error`) and the `:target` rules are unchanged, so the form still posts to the Worker and hides
 itself on the thank-you state with no script. The thank-you links now stack at every width, because in
 the copy column two labels side by side would wrap.
+
+> Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): the closing block is gone; the hero holds the sign-up, and `#install` sits on its copy column.
