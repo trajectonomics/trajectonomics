@@ -1,7 +1,7 @@
 import { type Clock, formatClock } from "../../src/clock"
 import { entryHash, type JsonObject, type LogEntry, type Random, toHex } from "../../src/index"
 import type { RecordState } from "../../src/merge"
-import { resolveLog } from "./expand"
+import { resolveLog } from "../../src/vector-inputs"
 import { FIX } from "./fixtures"
 import { fixed, fixedHex } from "./helpers"
 import { LOG_DEFS } from "./log-defs"

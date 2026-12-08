@@ -1,6 +1,7 @@
 import { receive } from "../../src/clock"
 import { shouldHold } from "../../src/hold"
 import { validatePullResponse } from "../../src/index"
+import { canonicalize, type JsonValue } from "../../src/jcs"
 import { mergeRecords, type RecordState } from "../../src/merge"
 import { checkOne } from "./scenario-check"
 import { type Candidate, type Checked, type Device, keyOf } from "./scenario-state"
@@ -33,9 +34,15 @@ function refusalOf(device: Device, item: Checked): Verdict[] {
 	return [{ verdict: "refused", seq: item.seq, problem: item.refused }]
 }
 
-/** Holds the authors whose changes in the whole sync are too many, then settles every candidate of it. */
+/**
+ * Holds the authors whose changes in the whole sync are too many, then settles every candidate of it. A
+ * candidate that would leave its record as it is is left out of the count (ADR-0095 §8), so an echo of
+ * the device's own writes never holds its author.
+ */
 function settleSync(device: Device): Verdict[] {
-	const incoming = device.sync.map(({ author, kind }) => ({ author, kind }))
+	const incoming = device.sync
+		.filter((candidate) => !isUnchanged(device, candidate))
+		.map(({ author, kind }) => ({ author, kind }))
 	const held = new Set(
 		shouldHold({ heldRecordCount: device.records.size, incoming, firstPull: device.firstPull }),
 	)
@@ -52,6 +59,16 @@ function settle(device: Device, candidate: Candidate, held: ReadonlySet<string>)
 	}
 	applyRecord(device, candidate)
 	return { verdict: "applied", seq: candidate.seq }
+}
+
+/** True when merging the candidate leaves its local record with the same fields at the same clocks, as canonical JSON. */
+function isUnchanged(device: Device, { record }: Candidate): boolean {
+	const local = device.records.get(keyOf(record.type, record.id))
+	if (local === undefined) return false
+	const merged = mergeRecords(local, record).state
+	const text = (fields: RecordState["fields"]): string =>
+		canonicalize(fields as unknown as JsonValue)
+	return text(merged.fields) === text(local.fields)
 }
 
 /** Merges a candidate into the record it names, or inserts it, then moves the device clock past its fields. */

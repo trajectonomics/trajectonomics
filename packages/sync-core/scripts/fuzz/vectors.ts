@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import { expandInputs, type LogDefs } from "../vectors/expand"
+import { expandInputs, type LogDefs } from "../../src/vector-inputs"
 import type { Inputs } from "./target"
 
 /** A vector case with its log and repeat references expanded, as the vector runner sees it. */

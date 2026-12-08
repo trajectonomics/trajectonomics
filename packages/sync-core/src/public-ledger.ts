@@ -2,6 +2,7 @@ export {
 	type Clock,
 	compareClocks,
 	formatClock,
+	isClock,
 	type ParsedClock,
 	parseClock,
 	type Receive,

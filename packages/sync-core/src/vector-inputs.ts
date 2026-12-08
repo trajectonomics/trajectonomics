@@ -1,4 +1,4 @@
-import type { LogEntry } from "../../src/index"
+import type { LogEntry } from "./log-entry"
 
 /**
  * An entry a named log holds: a signed entry, `null` for a malformed one, or a reference to one entry

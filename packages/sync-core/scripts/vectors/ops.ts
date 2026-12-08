@@ -1,6 +1,6 @@
 import type { JsonObject } from "../../src/index"
 import { SyncError } from "../../src/index"
-import { expandInputs } from "./expand"
+import { expandInputs } from "../../src/vector-inputs"
 import type { Handler, Inputs, VectorCase } from "./helpers"
 import { LOG_DEFS } from "./log-defs"
 import { BUNDLE_OPS } from "./ops-bundle"

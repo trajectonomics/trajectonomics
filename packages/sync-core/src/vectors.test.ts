@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { buildVectorFiles, runCase, type VectorFile } from "../scripts/vectors/build"
-import { expandInputs, type LogDefs } from "../scripts/vectors/expand"
+import { expandInputs, type LogDefs } from "./vector-inputs"
 
 const directory = fileURLToPath(new URL("../vectors/", import.meta.url))
 const TIMEOUT_MS = 120_000
