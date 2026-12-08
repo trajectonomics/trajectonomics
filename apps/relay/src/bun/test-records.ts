@@ -10,6 +10,9 @@ import {
 } from "@trajectonomics/sync-core"
 import type { Space } from "./test-sync"
 
+/** The text every test record carries: it must never reach the disk in plain text. */
+export const MARKER = "PLAINTEXT-MARKER-954"
+
 /** A pulled change as the wire sends it: binary fields in base64url. */
 export type WireChange = {
 	readonly seq: number

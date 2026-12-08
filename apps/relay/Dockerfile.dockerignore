@@ -1,0 +1,19 @@
+# BuildKit reads this file beside apps/relay/Dockerfile. The image needs the lockfile, every
+# workspace's package.json (bun install --frozen-lockfile reads them all), the shared config, the
+# sync core and the relay. Everything else stays out of the build context.
+**
+!package.json
+!bun.lock
+!**/package.json
+!tooling/config
+!packages/sync-core
+!apps/relay
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+.git
+# A local data directory, databases and env files never enter the context.
+apps/relay/data
+**/*.sqlite*
+**/.env*

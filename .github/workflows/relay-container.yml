@@ -1,0 +1,38 @@
+name: Relay container
+
+# Builds the sync relay's Docker image and runs the container test against it: the container refuses
+# to start without a token, serves two devices through a published port, and leaves no plaintext on
+# its data directory. Not a required check: the merge queue entry skips it.
+on:
+  pull_request:
+    paths:
+      - "apps/relay/**"
+      - "packages/sync-core/**"
+      - ".github/workflows/relay-container.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/relay/**"
+      - "packages/sync-core/**"
+      - ".github/workflows/relay-container.yml"
+  workflow_dispatch:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    name: Relay container test
+    if: github.event_name != 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the image and run the container test
+        run: bun run --cwd apps/relay container-test
