@@ -510,6 +510,9 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     // The mapper's device-only state (OpenJot ADR 0024): unknown fields, held records and the
     // Needs review flags. Created here, so the registry guard sees them.
     crate::sync::mapper::side::create_tables(&conn)?;
+    // The sync engine's one device-only row (`docs/sync-adapter.md`, "What is stored"). It holds no secret, and no trigger
+    // is generated for it, so it is created before the install below like the rest of the sync state.
+    crate::sync::adapter::store::create_table(&conn)?;
     // Sync state (ADR 0023). Every table created later in init_db must be created before this call,
     // so its triggers are generated.
     crate::sync::store::install(&conn)?;

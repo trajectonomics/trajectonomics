@@ -903,6 +903,60 @@ fn a_no_op_applied_by_a_sync_that_aborts_leaves_the_point_where_the_sync_found_i
 }
 
 #[test]
+fn an_approve_inside_an_open_sync_keeps_its_point_when_the_sync_aborts() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    for n in 0..5 {
+        edit(&mut first, &format!("n{n:04}"), "a", json!("first"));
+    }
+    first.push_all(&mut relay);
+    // The five changes are held by the settled page, and the device's cursor moves to the last of them.
+    assert_eq!(count(&second.sync(&relay), VerdictKind::Held), 5);
+    let held_top = second.state.highest_seq;
+
+    // Three more changes follow, and the device's next page holds one of them: the sync is open (`more: true`), and
+    // its cursor began at the held changes' top seq.
+    for n in 5..8 {
+        edit(&mut first, &format!("n{n:04}"), "a", json!("later"));
+    }
+    first.push_all(&mut relay);
+    let began = second.state.highest_seq;
+    second.run(Input::Pull {
+        response: relay.pull(began, 1),
+    });
+    assert_eq!(second.state.sync_from, Some(began), "the sync is open");
+
+    // The person approves the held changes inside the open sync. Their seqs are at or below where the sync began, so the
+    // point moves to the approve's seq and the journalled point moves with it.
+    let approved = second.run(Input::Approve);
+    assert_eq!(count(&approved, VerdictKind::Applied), 5);
+    assert_eq!(second.state.point, held_top, "the approve moves the point");
+    assert_eq!(
+        second.state.sync_point,
+        Some(held_top),
+        "the journalled point moves with it"
+    );
+
+    // The next page crosses the cap, so the sync aborts and puts its point back. The approve's point is kept.
+    fill_open_sync_past_the_cap(&mut second);
+    let outputs = second.run(Input::Pull {
+        response: relay.pull(second.state.highest_seq, 1),
+    });
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+    assert_eq!(
+        second.state.point, held_top,
+        "the abort keeps the point the approve moved to"
+    );
+    assert_eq!(second.state.highest_seq, began, "the cursor goes back");
+}
+
+#[test]
 fn a_quarantined_restore_counts_toward_the_hold_when_its_author_no_longer_administers_at_release() {
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);

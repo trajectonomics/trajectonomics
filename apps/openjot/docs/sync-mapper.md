@@ -144,7 +144,9 @@ row.
 - **Records:** each live row and tombstone, the seven virtual accounts, and each held record. A held
   record whose id has a local row (a live row or a tombstone) is sent merged with it, field by field,
   as core `merge_records` merges, so the hold's newer fields and the row's newer edits both reach the
-  list. `read_record` gives the same state for one record.
+  list. `read_record` gives the same state for one record. A tombstone is never skipped: a tombstone whose
+  legs cannot be read lists only the fields it can hold, its `openjot.*` fields and `deleted`
+  (`tombstone_fields`).
 - **Skipped:** a row whose legs cannot be written. Its `reason` is a fixed code: `unpushable-amount`
   (a magnitude over 2^53 − 1), `unpushable-currency` (no digit count), `unpushable-kind` (a kind that
   is not spending, income or transfer), `unpushable-part` (a part with no category, or of an unknown
@@ -201,6 +203,10 @@ written at once. Hint-less ones are held with `waiting_on`.
 - **A pulled `deleted: false`:** don't call `restore_row`, which makes its own tick and restores old
   values. Insert from the merged record and overwrite the clocks. `restore_row` is only for a
   person's restore.
+- **An unreadable delete:** a pulled delete for a record this phone never had, whose legs cannot be
+  read, is written as a tombstone with only the fields above. `apply` treats that tombstone as present,
+  so an older live copy of the record, applied later, stays deleted. The tombstone is listed without
+  the fields it cannot encode, so it is never skipped as `unpushable-kind`.
 - **Cascades:** cascaded row deletes (slips, debts, payments) keep their trigger ticks and are
   pushed. A tag's delete, or a tag clash that moves a tag out, cascades into `record_tags`, and the
   trigger ticks the `_tags` clock of each record that names the tag. That tick is not a change the
@@ -209,7 +215,9 @@ written at once. Hint-less ones are held with `waiting_on`.
   shadow's list without the removed tag, or with the keeper's id (`restore_tags_clocks`). The only
   change is the value. A clash re-points the records to the keeper only after the keeper row is
   written (`reroute_tags`), because `record_tags` references `tags`. A child that arrives live under a
-  deleted parent is held as `parent-deleted`.
+  deleted parent is held as `parent-deleted`. The move of a clashing tag out and the keeper's write run in
+  one savepoint (`mapper_clash`): if the keeper's write fails, the move rolls back with it, the loser keeps
+  its name, its tag and its `_tags` clocks, and the record is held with `constraint: …`.
   A person deleted while debts still use them is not deleted: they get `deleted: false` at a fresh
   tick.
 
@@ -230,6 +238,9 @@ whole and the local values are lost. Such a row was never pushed, so no other ph
   the rows can hold it, such as an unknown account or a zero leg, write it and add a `sync_review`
   row. If they can't, such as unbalanced legs, a bad type, or a CHECK or NOT NULL failure, hold it
   and flag it. Never drop it. An equal-clock conflict is flagged too.
+- **A canonical version clears `invalid`:** a successful write of a record clears its `invalid` flag, and so
+  does a canonical version that is already the local row (the unchanged skip). Other Needs review reasons
+  stay.
 
 **UNIQUE collisions** (`tags.name`, `payee_rules.pattern`, `slips.content_sha256`,
 `slips(sending_bank, trans_ref)`):

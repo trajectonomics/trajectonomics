@@ -158,6 +158,13 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "intake_receipts",
   "intake_receipts_status",
   "delete_intake_receipt",
+  "sync_status",
+  "sync_turn_on",
+  "sync_add_phone",
+  "sync_unlock",
+  "sync_now",
+  "sync_decide_hold",
+  "sync_turn_off",
 ]);
 
 /** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
@@ -1594,6 +1601,28 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       );
       return { issuer: "KTC", imported, duplicates: 0, matched: 0, skipped: 0, needsPassword: false, wrongPassword: false, message: null };
     }
+    case "sync_status":
+      // Sync is off in the Demo: there are no keys and no relay (`docs/sync-adapter.md`).
+      return {
+        state: "off",
+        problem: null,
+        reason: null,
+        held: [],
+        waiting: 0,
+        quarantined: 0,
+        reviewFlags: 0,
+        lastRunAt: null,
+        relayHost: null,
+        notice: null,
+      };
+    case "sync_turn_on":
+    case "sync_add_phone":
+    case "sync_unlock":
+    case "sync_now":
+    case "sync_decide_hold":
+    case "sync_turn_off":
+      // The Demo never reaches a relay or a keystore: each Sync command fails with the one fixed code.
+      throw new Error("demo");
     case "send_feedback": {
       // The Demo never talks to the intake Worker; a receipt good for 180 days stands in.
       const expires = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180, 12);

@@ -67,6 +67,7 @@ sync's own state.
 | `sync_extra_fields` | Sync's own state: the fields the mapper received but OpenJot has no column for (unknown fields, and the shadow of each ledger field), kept with their clocks so they go back out unchanged ([sync-mapper.md](sync-mapper.md)). |
 | `sync_held_records` | Sync's own state: whole records the mapper holds instead of writing: an unmapped type, a parent that has not arrived, a duplicate, or a currency other than THB. |
 | `sync_review` | Sync's own state: the Needs review flags on the records the mapper wrote or held. |
+| `sync_engine` | Sync's own state: the one row of this phone's engine state, the signed key bundle, the relay's origin, the account id and the last run's time. It never holds a secret: the account root key and the relay's token live only in the keystore blob ([sync-adapter.md](sync-adapter.md), "What is stored"). |
 | `sync_field_clocks` | Sync's own state: the clock of each field edited after its row's base. |
 
 ## Adding a table

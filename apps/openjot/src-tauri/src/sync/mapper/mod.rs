@@ -371,9 +371,28 @@ fn derive_fields(
         .collect()))
 }
 
+/// The `openjot.*` fields of a tombstone whose ledger fields cannot be derived, sorted as `derive_fields` sorts them.
+fn tombstone_fields(
+    synced: &Synced,
+    columns: &[ColumnMeta],
+    snapshot: &Snapshot,
+    clocks: &Clocks,
+) -> Vec<Field> {
+    columns::app_fields(
+        synced,
+        columns,
+        snapshot,
+        clocks,
+        owned_columns(synced.table),
+    )
+    .into_iter()
+    .map(|(name, value, clock)| (name, sorted(value), clock))
+    .collect()
+}
+
 /// The state of a row: a live row, or a tombstone, with its clocks and its stored shadows. A field whose clock
 /// is the zero clock is left out, except `deleted`, which is always sent. `Absent` when the row is not there, and
-/// `Unpushable` when its legs cannot be written.
+/// `Unpushable` when a live row's legs cannot be written. A tombstone is never `Unpushable`.
 fn read_row(
     conn: &Connection,
     synced: &Synced,
@@ -390,6 +409,9 @@ fn read_row(
     let clocks = Clocks::read(conn, synced.table, key)?;
     let derived = match derive_fields(conn, synced, columns, &snapshot, &clocks)? {
         Ok(derived) => derived,
+        // A tombstone is never skipped. Its ledger fields cannot be derived (a delete whose legs cannot be read), so it is
+        // listed with the fields it can encode. A peer's older live copy then finds it and stays deleted.
+        Err(_) if deleted => tombstone_fields(synced, columns, &snapshot, &clocks),
         Err(reason) => {
             return Ok(Read::Unpushable {
                 table: synced.table,
@@ -926,10 +948,37 @@ fn write_live(
         Err(hold) => return hold_record(tx, merged, hold, reasons, report),
     };
     let mut moved = None;
-    if let Some(keeper) = clash_of(tx, synced, &writes, key)? {
-        if key < keeper.as_str() {
-            moved = move_out(tx, synced, columns, &keeper, key, report)?;
-        } else {
+    let refused = match clash_of(tx, synced, &writes, key)? {
+        Some(keeper) if key < keeper.as_str() => {
+            // The loser's move and the keeper's write are one savepoint (`sync-mapper.md`, "UNIQUE collisions"). When the
+            // keeper is refused, the loser keeps its name, its records keep their tags and clocks, and the record is held
+            // as it would be without the clash.
+            let held_before = report.held;
+            tx.execute_batch("SAVEPOINT mapper_clash")
+                .map_err(|e| format!("begin a tag clash: {e}"))?;
+            let outcome = move_out(tx, synced, columns, &keeper, key, report)
+                .and_then(|out| Ok((out, write_row(tx, synced, &key_cols, key, &writes)?)));
+            match outcome {
+                Ok((out, None)) => {
+                    tx.execute_batch("RELEASE mapper_clash")
+                        .map_err(|e| format!("end a tag clash: {e}"))?;
+                    moved = out;
+                    None
+                }
+                Ok((_, Some(message))) => {
+                    tx.execute_batch("ROLLBACK TO mapper_clash; RELEASE mapper_clash")
+                        .map_err(|e| format!("undo a tag clash: {e}"))?;
+                    report.held = held_before;
+                    Some(message)
+                }
+                Err(error) => {
+                    tx.execute_batch("ROLLBACK TO mapper_clash; RELEASE mapper_clash")
+                        .map_err(|e| format!("undo a tag clash: {e}"))?;
+                    return Err(error);
+                }
+            }
+        }
+        Some(keeper) => {
             return hold_record(
                 tx,
                 merged,
@@ -938,8 +987,9 @@ fn write_live(
                 report,
             );
         }
-    }
-    if let Some(message) = write_row(tx, synced, &key_cols, key, &writes)? {
+        None => write_row(tx, synced, &key_cols, key, &writes)?,
+    };
+    if let Some(message) = refused {
         return hold_record(
             tx,
             merged,
@@ -1093,6 +1143,9 @@ fn apply_one(
         None => (incoming, Vec::new()),
     };
     if local.as_ref() == Some(&merged) && conflicts.is_empty() {
+        // The canonical version is applied and changes nothing. Every write and hold sets the record's Needs review flags
+        // again, which drops an `invalid` flag an earlier invalid version left. This path writes none, so it clears it here.
+        side::clear_review(tx, &merged.record_type, &merged.id, "invalid")?;
         report.skipped += 1;
         return Ok(());
     }

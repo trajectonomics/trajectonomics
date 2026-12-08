@@ -1665,6 +1665,45 @@ fn a_value_with_no_canonical_form_is_skipped_and_flagged_and_the_rest_apply() {
 }
 
 #[test]
+fn a_canonical_version_applied_after_an_invalid_one_clears_the_invalid_flag() {
+    let a = sample();
+    let records = listed_records(&a).unwrap();
+    let spend = one(&records, "ledger.transaction", "rec_spend");
+    let mut b = empty();
+    apply_to(&mut b, &records);
+    let invalid_flags = |conn: &Connection| -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM sync_review WHERE record_id = 'rec_spend' AND reason = 'invalid'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+
+    // A version with a float memo arrives: it is flagged invalid, and the row stays as it was.
+    let float_memo = with_field(
+        &spend,
+        "memo",
+        JsonValue::Float(1.5),
+        &clock(9_000_000_000_000, 50),
+    );
+    apply_to(&mut b, &[float_memo]);
+    assert_eq!(invalid_flags(&b), 1, "the invalid version is flagged");
+
+    // The canonical version arrives after it. It equals the row, so nothing is written, but it is applied: the flag goes.
+    let report = apply_to(&mut b, std::slice::from_ref(&spend));
+    assert_eq!(
+        report.skipped, 1,
+        "the unchanged row is skipped: {report:?}"
+    );
+    assert_eq!(
+        invalid_flags(&b),
+        0,
+        "a canonical version applied later clears the invalid flag"
+    );
+}
+
+#[test]
 fn a_tag_clash_moves_the_records_tag_without_a_tick() {
     let mut b = sample();
     // The record names tag_z, which clashes by name with the incoming tag_a. The lower id, tag_a, keeps the name.
@@ -1697,5 +1736,64 @@ fn a_tag_clash_moves_the_records_tag_without_a_tick() {
             field(&before, "tags").1.clone()
         ),
         "the record names the keeper, and its tags clock is the one it had"
+    );
+}
+
+#[test]
+fn a_tag_clash_whose_keeper_is_refused_leaves_the_loser_and_its_records_as_they_were() {
+    let mut b = sample();
+    // The keeper's row is refused by a trigger, so the clash cannot be settled: the loser must keep its name and its
+    // record's tag, and only the keeper is held.
+    b.execute_batch(
+        "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_z', 'Holiday', '#000000', 0, 0);
+         INSERT INTO record_tags (record_id, tag_id) VALUES ('rec_spend', 'tag_z');
+         CREATE TRIGGER refuse_keeper BEFORE INSERT ON tags WHEN NEW.id = 'tag_a'
+         BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
+    )
+    .unwrap();
+    let before = state(&b, "ledger.transaction", "rec_spend");
+    let mut incoming = one(&listed_records(&b).unwrap(), "ledger.tag", "tag_test");
+    incoming.id = "tag_a".to_string();
+    let incoming = with_field(
+        &incoming,
+        "name",
+        text("Holiday"),
+        &clock(9_000_000_000_000, 60),
+    );
+    let report = apply_to(&mut b, &[incoming]);
+    assert_eq!(
+        report.held,
+        1,
+        "only the keeper is held: {:?}",
+        held_reasons(&b)
+    );
+    let named: i64 = b
+        .query_row(
+            "SELECT COUNT(*) FROM tags WHERE id = 'tag_z' AND name = 'Holiday'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(named, 1, "the loser keeps its name");
+    let tagged: i64 = b
+        .query_row(
+            "SELECT COUNT(*) FROM record_tags WHERE record_id = 'rec_spend' AND tag_id = 'tag_z'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(tagged, 1, "the record keeps its tag");
+    let after = state(&b, "ledger.transaction", "rec_spend");
+    assert_eq!(
+        field(&after, "tags"),
+        field(&before, "tags"),
+        "its tags and their clock do not move"
+    );
+    assert!(
+        held_reasons(&b)
+            .iter()
+            .any(|reason| reason.contains("constraint")),
+        "the keeper is held for its constraint: {:?}",
+        held_reasons(&b)
     );
 }

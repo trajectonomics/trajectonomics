@@ -127,6 +127,26 @@ export interface ImportStatementReport {
   message: string | null;
 }
 
+/** Sync's state on this phone, as `sync_status` gives it: fixed codes and counts, never a record or a secret. */
+export type SyncStatus = {
+  state: "off" | "locked" | "idle" | "syncing" | "held" | "problem" | "needs-setup";
+  problem: string | null;
+  reason: string | null;
+  held: { author: string; count: number }[];
+  waiting: number;
+  quarantined: number;
+  reviewFlags: number;
+  lastRunAt: number | null;
+  relayHost: string | null;
+  notice: string | null;
+};
+
+/** What turning Sync on gives: the recovery key, shown once, and the keystore blob the app seals. */
+export type SyncTurnOnReply = { recoveryKey: string; keystoreBlob: string };
+
+/** What adding a phone gives: the keystore blob the app seals. */
+export type SyncKeystoreReply = { keystoreBlob: string };
+
 export const api = {
   getHomeData: (periodOffset: number, accountIds?: string[]) =>
     invoke<HomePayload>("get_home_data", {
@@ -395,6 +415,33 @@ export const api = {
     lang: "en" | "th";
     platform: string | null;
   }) => invoke<{ id: string; expiresOn: string }>("send_feedback", { input }),
+
+  /** The Sync state the screens read. It never waits for a run (`docs/sync-adapter.md`, "Commands"). */
+  syncStatus: () => invoke<SyncStatus>("sync_status"),
+
+  /** Turns Sync on for an account that has no keys, with the relay's origin and a password of at least 12 characters. */
+  syncTurnOn: (input: { relayUrl: string; token: string | null; password: string }) =>
+    invoke<SyncTurnOnReply>("sync_turn_on", input),
+
+  /** Adds this phone to an account that has Sync, with its password or its recovery key. */
+  syncAddPhone: (input: {
+    relayUrl: string;
+    token: string | null;
+    password: string | null;
+    recoveryKey: string | null;
+  }) => invoke<SyncKeystoreReply>("sync_add_phone", input),
+
+  /** Opens the keys at start from the keystore blob the app kept; `null` when it kept none. */
+  syncUnlock: (keystoreBlob: string | null) => invoke<SyncStatus>("sync_unlock", { keystoreBlob }),
+
+  /** One sync run. With no keys open, it runs nothing and gives the status it has. */
+  syncNow: () => invoke<SyncStatus>("sync_now"),
+
+  /** The person approves or denies the held changes, then a run. */
+  syncDecideHold: (approve: boolean) => invoke<SyncStatus>("sync_decide_hold", { approve }),
+
+  /** Turns Sync off on this phone: the keys and the saved state go, and the records stay. */
+  syncTurnOff: () => invoke<SyncStatus>("sync_turn_off"),
 };
 
 export function hasAndroidBridge(): boolean {

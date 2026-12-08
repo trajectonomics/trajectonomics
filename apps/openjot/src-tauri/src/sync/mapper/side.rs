@@ -296,6 +296,21 @@ pub fn set_review(
     Ok(())
 }
 
+/// Removes one reason from a record's Needs review flags, and keeps the others.
+pub fn clear_review(
+    conn: &Connection,
+    record_type: &str,
+    id: &str,
+    reason: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM sync_review WHERE record_type = ?1 AND record_id = ?2 AND reason = ?3",
+        params![record_type, id, reason],
+    )
+    .map_err(|e| format!("clear review flag {reason} of {record_type} {id}: {e}"))?;
+    Ok(())
+}
+
 /// Adds one reason to a record's Needs review flags, and keeps the reasons it has.
 pub fn flag_review(
     conn: &Connection,

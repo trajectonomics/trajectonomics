@@ -1091,10 +1091,10 @@ fn a_delete_whose_legs_cannot_be_read_is_still_written_as_a_tombstone() {
 }
 
 /// The mapper writes this tombstone from the delete's merged values, but the legs it could not read leave the tombstone's
-/// kind and amount null, so `list_records` cannot encode it and skips it (`unpushable-kind`). A tombstone the mapper has
-/// written should be listed, as `sync-mapper.md` says each tombstone is.
+/// kind and amount null, so the ledger fields cannot be encoded. `list_records` still lists the tombstone, with the fields it
+/// can encode, and never skips it. `apply` treats the tombstone as present, so an older live copy pulled afterwards merges
+/// into it and the record stays deleted (`sync-mapper.md`, "Listing" and "Apply rules").
 #[test]
-#[ignore = "bug: a tombstone written for a delete with unreadable legs is skipped by list_records as unpushable-kind"]
 fn a_tombstone_written_for_an_unreadable_delete_is_listed_as_a_tombstone() {
     let hintless = JsonValue::Array(vec![
         leg("bank_test", "-120.00", &[]),
@@ -1117,6 +1117,38 @@ fn a_tombstone_written_for_an_unreadable_delete_is_listed_as_a_tombstone() {
     );
     let gone = one(&listed.records, "ledger.transaction", "rec_gone");
     assert_eq!(field(&gone, "deleted").0, JsonValue::Bool(true));
+
+    // A copy the phone had before the delete, with readable legs and an older clock, is pulled afterwards. The tombstone
+    // is present to `apply`, so the merge keeps the delete and no live row comes back.
+    let readable = JsonValue::Array(vec![
+        leg("bank_test", "-120.00", &[]),
+        leg("cat_test", "120.00", &[]),
+    ]);
+    let older_live = with_field(
+        &transaction("rec_gone", readable),
+        "deleted",
+        JsonValue::Bool(false),
+        &later(1),
+    );
+    apply_to(&mut conn, &[older_live]);
+    let live_rows: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM records WHERE id = 'rec_gone'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        live_rows, 0,
+        "the older live copy does not bring the row back"
+    );
+    let relisted = listed_records(&conn).unwrap();
+    let still_gone = one(&relisted, "ledger.transaction", "rec_gone");
+    assert_eq!(
+        field(&still_gone, "deleted").0,
+        JsonValue::Bool(true),
+        "the record stays deleted"
+    );
 }
 
 #[test]

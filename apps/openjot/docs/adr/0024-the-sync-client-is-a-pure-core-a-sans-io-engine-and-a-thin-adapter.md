@@ -98,8 +98,9 @@ recovery key and an account root key (ARK), and talks to a relay it must not tru
      lacks, and never reads a missing record as deleted. A device appends an entry only with the
      envelopes it kept for it (the ones it wrote, or the account's envelope when it hashes to the
      entry's `envelopes_hash`, at join or on receipt); it stops at the first entry it cannot send, and
-     stays due until a log shows the relay at its head. Once every entry is sent, it asks the adapter to fetch the log
-     from the length the relay had, so that log can show the head.
+     stays due until a log shows the relay at its head. Once every entry is sent, it asks the adapter to fetch the whole
+     log, so that log can show the head. The fetch always starts at the first entry: the relay reads `after` as
+     "entries with `n > after`", so a fetch from a length would skip entries.
    - **Device comparison.** The `sync.device` record carries the device's point, state hash and
      generation, and is written and compared only under root ADR 0008 decision 6's conditions.
 7. **Turning on Sync and adding a phone are pure operations in `core`**, with their randomness as an

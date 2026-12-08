@@ -620,6 +620,14 @@ pub(super) fn apply(
             }
             if !is_sync(&key.record_type) {
                 state.point = state.point.max(candidate.seq);
+                // An open sync that aborts puts the point back to the value it had when the sync began (`abort_too_large`).
+                // A change at or below the sync's cursor is not pulled again after that rewind, so its point must
+                // survive it: the journalled value moves with it (an approve or recheck inside an open sync).
+                if let (Some(from), Some(journal)) = (state.sync_from, state.sync_point.as_mut())
+                    && candidate.seq <= from
+                {
+                    *journal = (*journal).max(candidate.seq);
+                }
             }
             let changed = (before.as_ref() != Some(&record)).then_some(key);
             (Output::applied(Some(candidate.seq)), changed)

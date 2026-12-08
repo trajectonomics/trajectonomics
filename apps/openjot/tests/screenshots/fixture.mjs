@@ -1033,6 +1033,38 @@ function pageFixture(config) {
     "plugin:app|version": () => config.appVersion,
     // Feedback to the intake Worker (#1195): a synthetic receipt; the scene never posts.
     send_feedback: () => ({ id: "feedback-fixture-receipt", expiresOn: "2026-09-14" }),
+    // Sync (docs/sync-adapter.md): the fixture phone has Sync off. No scene calls the other Sync commands yet, and they fail
+    // as they do in the Demo.
+    sync_status: () => ({
+      state: "off",
+      problem: null,
+      reason: null,
+      held: [],
+      waiting: 0,
+      quarantined: 0,
+      reviewFlags: 0,
+      lastRunAt: null,
+      relayHost: null,
+      notice: null,
+    }),
+    sync_turn_on: () => {
+      throw new Error("demo");
+    },
+    sync_add_phone: () => {
+      throw new Error("demo");
+    },
+    sync_unlock: () => {
+      throw new Error("demo");
+    },
+    sync_now: () => {
+      throw new Error("demo");
+    },
+    sync_decide_hold: () => {
+      throw new Error("demo");
+    },
+    sync_turn_off: () => {
+      throw new Error("demo");
+    },
     // Sharing misfiled slips (#1195): the fixture has nothing to share and no picture.
     donation_candidates: () => ({ items: [], skipped: 0 }),
     donation_image: () => {
