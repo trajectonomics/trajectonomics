@@ -51,6 +51,12 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
    exists is skipped without an error, and its tags are not added again. The app shell makes
    the id of a reconciliation adjustment the same way, with `uuidV7` (`src/lib/uuid.ts`), so
    such ids sort by when they were made.
+   - **A debt payment of a payback** (amended 2026-12-08, #1415) takes its id from its record and
+     its debt the same way, with the label `openjot.debt-payment` (`db::stable_uuid_v8`). A
+     re-save writes only the payments that changed: an unchanged one keeps its row and its
+     clocks, a changed amount is updated in place, and a payment written before this rule keeps
+     its id. Two phones that allocate one record to one debt therefore write one payment, and a
+     debt is never counted as paid twice.
 
 4. **Legs are one field of the record (`_legs`).** A leg has no clock of its own. Editing a
    record's legs stamps the `_legs` field, and a merge takes the whole list from the newer
