@@ -98,13 +98,18 @@ generation and send back whatever the backup lacks. A new device that joins afte
 until one of your existing devices has been online since the restore, because only those devices
 can hand it its keys.
 
+A restore never deletes data. The database it replaced stays in the volume as
+`relay.sqlite.before-restore`, and an older one moves to `relay.sqlite.before-restore.1`, `.2` and
+so on. To undo a restore, stop the relay and restore from that file the same way. Remove these
+files, and old backups in the volume, yourself once you no longer need them.
+
 ## Upgrade
 
 Rebuild the image from a fresh clone, then replace the container. The data stays in the volume:
 
 ```bash
 docker build -f apps/relay/Dockerfile -t trajectonomics-relay .
-docker rm -f relay
+docker stop relay && docker rm relay
 docker run -d --name relay -p 127.0.0.1:8787:8787 -v relay-data:/data \
   -e RELAY_TOKEN="$RELAY_TOKEN" trajectonomics-relay
 ```

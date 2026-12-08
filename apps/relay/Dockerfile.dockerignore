@@ -13,3 +13,7 @@
 **/.turbo
 **/coverage
 .git
+# A local data directory, databases and env files never enter the context.
+apps/relay/data
+**/*.sqlite*
+**/.env*

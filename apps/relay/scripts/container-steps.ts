@@ -3,7 +3,8 @@ import { join } from "node:path"
 import { MARKER } from "../src/bun/test-records"
 import { docker } from "./container-docker"
 
-export const IMAGE = "trajectonomics-relay:test"
+/** `RELAY_TEST_IMAGE` gives a run its own tag, so two runs on one machine never replace each other's image. */
+export const IMAGE = process.env["RELAY_TEST_IMAGE"] ?? "trajectonomics-relay:test"
 const DOCKERFILE = "apps/relay/Dockerfile"
 const ROOT = join(import.meta.dir, "..", "..", "..")
 
@@ -44,15 +45,23 @@ export function checkStopped(dir: string): void {
 	ok("docker stop (SIGTERM) exits 0 and writes relay.state")
 }
 
-/** No file holds the plaintext marker; the first record's ciphertext is in relay.sqlite, so the scan can see records. */
+const holdsMarker = (bytes: Buffer): boolean => bytes.indexOf(Buffer.from(MARKER)) !== -1
+
+/**
+ * No file holds the plaintext marker. Two controls keep the scan honest: the same search finds the
+ * marker once it is planted in a copy of relay.sqlite, and the first record's ciphertext is there.
+ */
 export function scanDataDir(dir: string, firstCiphertext: Uint8Array): void {
 	const names = readdirSync(dir)
 	for (const name of names) {
-		if (readFileSync(join(dir, name)).indexOf(Buffer.from(MARKER)) !== -1) {
+		if (holdsMarker(readFileSync(join(dir, name)))) {
 			throw new Error(`${name} holds the plaintext ${MARKER}`)
 		}
 	}
 	const database = readFileSync(join(dir, "relay.sqlite"))
+	if (!holdsMarker(Buffer.concat([database, Buffer.from(MARKER)]))) {
+		throw new Error("the scan misses a planted marker: it proves nothing")
+	}
 	if (database.indexOf(firstCiphertext) === -1) {
 		throw new Error("relay.sqlite lacks the first record's ciphertext: the scan proves nothing")
 	}

@@ -15,7 +15,7 @@
 	},
 	"scripts": {
 		"start": "bun src/bun/cli.ts serve",
-		"container-test": "bun scripts/container-test.ts",
+		"container-test": "bun run --cwd ../../packages/sync-core build && bun scripts/container-test.ts",
 		"lint": "biome ci --error-on-warnings .",
 		"format": "biome check --write .",
 		"typecheck": "tsc -p tsconfig.json",
