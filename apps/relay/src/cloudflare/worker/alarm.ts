@@ -1,7 +1,7 @@
 import type { Storage } from "../../core/index"
 import type { SqlDb } from "../../sql/db"
 import { relayConfigOf, type WorkerConfig } from "../config"
-import { tableExists } from "../object-state"
+import { storedEpoch, tableExists } from "../object-state"
 import type { OutboxRow } from "../outbox"
 import type { PlanSource } from "../plan"
 import { nextWakeAt, runAlarm } from "../space-alarm"
@@ -31,7 +31,7 @@ export async function runObjectAlarm(host: AlarmHost): Promise<void> {
 		config: relayConfigOf(host.config),
 		plans: host.plans,
 		transaction: (fn) => host.ctx.storage.transactionSync(fn),
-		deliver: (row: OutboxRow) => deliverMembership(host.env, spaceId, row),
+		deliver: (row: OutboxRow) => deliverMembership(host.env, spaceId, row, storedEpoch(host.db)),
 	})
 	await rearm(host.ctx, host.db)
 }

@@ -5,13 +5,18 @@
 	"compatibility_date": "2026-11-01",
 	"workers_dev": false,
 	"routes": [{ "pattern": "sync.trajectonomics.com", "custom_domain": true }],
+	// `ADMIN_TOKEN` is a secret, set only for a restore drill (`wrangler secret put`, then `wrangler secret delete`).
+	// `RELAY_TEST_HOOKS` is never set here: it enables the local test hook and must not reach production.
 	"durable_objects": {
 		"bindings": [
 			{ "name": "SPACES", "class_name": "SpaceObject" },
-			{ "name": "ACCOUNTS", "class_name": "AccountObject" }
+			{ "name": "ACCOUNTS", "class_name": "AccountObject" },
+			{ "name": "GUARDS", "class_name": "GuardObject" }
 		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject"] }],
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject", "GuardObject"] }
+	],
 	"ratelimits": [
 		{ "name": "REQUESTS", "namespace_id": "11961", "simple": { "limit": 600, "period": 60 } },
 		{ "name": "CREATES", "namespace_id": "11962", "simple": { "limit": 10, "period": 60 } }

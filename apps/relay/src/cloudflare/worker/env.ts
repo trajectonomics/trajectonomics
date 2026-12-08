@@ -1,14 +1,18 @@
 import type { Random } from "@trajectonomics/sync-core"
 import { type ConfigResult, configFrom } from "../config"
 import type { AccountObject } from "./account-object"
+import type { GuardObject } from "./guard-object"
 import type { SpaceObject } from "./space-object"
 
 /** The Worker's bindings and its variables. Only the Worker holds the namespaces, so no client can reach an object. */
 export type Env = {
 	readonly SPACES: DurableObjectNamespace<SpaceObject>
 	readonly ACCOUNTS: DurableObjectNamespace<AccountObject>
+	readonly GUARDS: DurableObjectNamespace<GuardObject>
 	readonly REQUESTS: RateLimit
 	readonly CREATES: RateLimit
+	/** A secret, set only for a restore drill; without it the admin routes answer 404. */
+	readonly ADMIN_TOKEN?: string
 	readonly [variable: string]: unknown
 }
 
