@@ -15,6 +15,7 @@ pub mod cause_concern;
 pub mod cause_state;
 pub mod change;
 pub mod clock;
+pub mod convert;
 pub mod currencies;
 pub mod deletion;
 pub mod ed25519;
