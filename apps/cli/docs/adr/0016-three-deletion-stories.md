@@ -13,3 +13,7 @@ Hard-deleting scenarios was considered and rejected: a scenario is a document a 
 ## Consequences
 
 Every table states its deletion story explicitly, so a table without `deleted_at` is a claim rather than an oversight. The JSONL export carries tombstoned rows, so a restore reproduces the deletions; `archived_at` and `linked_to` are ordinary data and need no special handling on import.
+
+## Amendment (ADR-0095, 2026-12-08)
+
+In a ledger with sync turned on, a transaction can be tombstoned: `tx` gains `deleted_at`, `tx void` sets it and `tx amend` rewrites the transaction in place, so another app sees one record that changed or was deleted. A ledger without sync keeps the reversals above.

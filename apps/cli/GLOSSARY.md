@@ -434,6 +434,18 @@ _Avoid_: Backup (a Backup is the JSONL Dump a restore reads), snapshot, rollback
 The database file in the Data directory, and nothing else there. `traj data remove` deletes it; the launcher's `bin/` cache and anything else in the directory stay.
 _Avoid_: Home, state, everything under `~/.traj`
 
+**Synced ledger**:
+A ledger with sync turned on by `openretire sync init` or `sync join`: its `sync_state` row exists. In it, `tx amend` changes a transaction in place and `tx void` tombstones it, so another app sees one record (ADR-0095).
+_Avoid_: Shared ledger (the shared ledger is root ADR 0006's set of record types), cloud ledger
+
+**Record** (sync):
+One synced object, as root ADR 0002 names it: a type, an id and fields, each with its clock. Each syncable row is one record, and `sync_record` keeps every record's fields, including those `traj` has no column for (ADR-0095).
+_Avoid_: Row (a row is the ledger table's projection of a record), change (a change is one encrypted version as the relay stores it)
+
+**Needs review** (sync):
+A record from another device that fails the checks a local write runs. It stays in `sync_record` with the Store's error codes and is retried after every pull, and `sync status` lists it; it is never dropped (ADR-0095).
+_Avoid_: Rejected, invalid (it is kept), conflict
+
 **Doctor**:
 The health check over the Data directory, the database and the Ledger. It reports and writes no row, and its `ok` is false when a check found a problem.
 _Avoid_: Verify, repair, fix (a Doctor never changes what it reports on)
