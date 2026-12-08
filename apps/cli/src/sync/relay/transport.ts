@@ -1,3 +1,4 @@
+import { boundedText } from "./bounded-text"
 /** A request the relay never answered: a network error, a refused connection or a timeout. */
 export type RelayUnreachable = { readonly ok: false; readonly code: "sync_relay_unreachable" }
 
@@ -64,7 +65,7 @@ export async function send(
 			ok: true,
 			status: response.status,
 			generation: generationOf(response.headers.get("Sync-Generation")),
-			text: await response.text(),
+			text: await boundedText(response),
 		}
 	} catch {
 		return UNREACHABLE

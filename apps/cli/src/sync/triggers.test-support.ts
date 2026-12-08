@@ -81,11 +81,12 @@ export const syncTriggers: Record<SyncRaised, () => Promise<Captured>> = {
 		createAccountKeys({ password: "password1234", accountId: ACCOUNT, random: cryptoRandom }),
 	),
 	sync_password_wrong: probed(async () =>
-		unlockWithPassword((await accountKeys()).bundle, OTHER_PASSWORD, ACCOUNT),
+		unlockWithPassword((await accountKeys()).bundle, OTHER_PASSWORD, ACCOUNT, 1),
 	),
-	sync_recovery_wrong: probed(async () =>
-		unlockWithRecovery((await accountKeys()).bundle, encodeRecoveryKey(cryptoRandom(32)), ACCOUNT),
-	),
+	sync_recovery_wrong: probed(async () => {
+		const typed = encodeRecoveryKey(cryptoRandom(32))
+		return unlockWithRecovery((await accountKeys()).bundle, typed, ACCOUNT, 1)
+	}),
 	sync_self_check_failed: probed(async () => {
 		const keys = await accountKeys()
 		const other = cryptoRandom(32)

@@ -56,24 +56,28 @@ export type KeysFile = {
  * The strict schema a keys file must match. A field it does not name is a foreign or newer file, so it is
  * corrupt rather than silently kept. The relay must be stored as the canonical origin it was parsed to.
  */
-export const keysFileSchema: z.ZodType<KeysFile> = z.strictObject({
-	format: z.literal(1),
-	relay: z
-		.string()
-		.refine((value) => parseRelayOrigin(value) === value, "the relay is not a canonical origin"),
-	token: z.string().min(1).nullable(),
-	accountId: z.string().min(1),
-	spaceId: hexOfBytes(16),
-	deviceId: hexOfBytes(8),
-	ark: hexOfBytes(32),
-	x25519Private: hexOfBytes(32),
-	ed25519Seed: hexOfBytes(32),
-	bundle: signedBundleSchema,
-	genesis: logEntrySchema,
-	genesisEnvelopes: z.array(wireEnvelopeSchema),
-	pendingRecoveryKey: z.string().regex(RECOVERY_TEXT).nullable(),
-	keyStore: z.literal("file"),
-})
+export const keysFileSchema: z.ZodType<KeysFile> = z
+	.strictObject({
+		format: z.literal(1),
+		relay: z
+			.string()
+			.refine((value) => parseRelayOrigin(value) === value, "the relay is not a canonical origin"),
+		token: z.string().min(1).nullable(),
+		accountId: z.string().min(1),
+		spaceId: hexOfBytes(16),
+		deviceId: hexOfBytes(8),
+		ark: hexOfBytes(32),
+		x25519Private: hexOfBytes(32),
+		ed25519Seed: hexOfBytes(32),
+		bundle: signedBundleSchema,
+		genesis: logEntrySchema,
+		genesisEnvelopes: z.array(wireEnvelopeSchema),
+		pendingRecoveryKey: z.string().regex(RECOVERY_TEXT).nullable(),
+		keyStore: z.literal("file"),
+	})
+	.refine((keys) => keys.bundle.accountId === keys.accountId, {
+		message: "the bundle is for another account",
+	})
 
 /** The directory that holds the keys file, under a data directory `home`. */
 export function keysDirectory(home: string): string {

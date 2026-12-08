@@ -30,6 +30,13 @@ describe("checkPassword", () => {
 		expect(checkPassword(composed)).toEqual({ ok: true })
 	})
 
+	it("refuses a password longer than it scores, before zxcvbn runs on it", () => {
+		const outcome = checkPassword("Ocelot-Harbor-Quill-9162 ".repeat(50))
+		expect(outcome.ok).toBe(false)
+		if (outcome.ok) throw new Error("the password was accepted")
+		expect(outcome.reason).toContain("the most this CLI takes is 1024")
+	})
+
 	it("refuses a string with a lone surrogate, which has no UTF-8 form", () => {
 		const outcome = checkPassword("Ocelot-Harbor-Quill-9162\uD800")
 		expect(outcome.ok).toBe(false)

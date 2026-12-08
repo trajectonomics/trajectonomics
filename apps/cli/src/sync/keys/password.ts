@@ -7,6 +7,9 @@ export const MIN_PASSWORD_CHARACTERS = 12
 /** The zxcvbn score a sync password must reach, out of 4 (root ADR 0003, decision 7). */
 export const MIN_PASSWORD_SCORE = 4
 
+/** The longest password scored: zxcvbn's time grows with length, so a pasted megabyte would hang a run. */
+export const MAX_PASSWORD_CHARACTERS = 1024
+
 // The dictionaries and keyboard graphs load once, when this module is first imported.
 zxcvbnOptions.setOptions({ dictionary, graphs: adjacencyGraphs })
 
@@ -25,6 +28,11 @@ export function checkPassword(text: string): PasswordCheck {
 	const characters = Array.from(password).length
 	if (characters < MIN_PASSWORD_CHARACTERS) {
 		return refused(`it has ${characters} characters, and it needs ${MIN_PASSWORD_CHARACTERS}`)
+	}
+	if (characters > MAX_PASSWORD_CHARACTERS) {
+		return refused(
+			`it has ${characters} characters, and the most this CLI takes is ${MAX_PASSWORD_CHARACTERS}`,
+		)
 	}
 	const { score } = zxcvbn(password)
 	if (score < MIN_PASSWORD_SCORE) {

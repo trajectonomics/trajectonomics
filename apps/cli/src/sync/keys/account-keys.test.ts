@@ -59,8 +59,8 @@ describe("account keys", () => {
 	it(
 		"unlocks with the sync password and with the recovery key to the same root key",
 		async () => {
-			const byPassword = await unlockWithPassword(keys.bundle, PASSWORD, ACCOUNT)
-			const byRecovery = unlockWithRecovery(keys.bundle, keys.recoveryKey, ACCOUNT)
+			const byPassword = await unlockWithPassword(keys.bundle, PASSWORD, ACCOUNT, 1)
+			const byRecovery = unlockWithRecovery(keys.bundle, keys.recoveryKey, ACCOUNT, 1)
 			if (isAppError(byPassword) || isAppError(byRecovery)) throw new Error("an unlock was refused")
 			expect(toHex(byPassword.ark)).toBe(toHex(keys.ark))
 			expect(toHex(byRecovery.ark)).toBe(toHex(keys.ark))
@@ -73,7 +73,7 @@ describe("account keys", () => {
 	it(
 		"refuses a wrong sync password with sync_password_wrong",
 		async () => {
-			expect(codeOf(await unlockWithPassword(keys.bundle, OTHER_PASSWORD, ACCOUNT))).toBe(
+			expect(codeOf(await unlockWithPassword(keys.bundle, OTHER_PASSWORD, ACCOUNT, 1))).toBe(
 				"sync_password_wrong",
 			)
 		},
@@ -82,21 +82,23 @@ describe("account keys", () => {
 
 	it("refuses another valid recovery key, one whose check passes, as sync_recovery_wrong", () => {
 		const another = encodeRecoveryKey(cryptoRandom(32))
-		expect(codeOf(unlockWithRecovery(keys.bundle, another, ACCOUNT))).toBe("sync_recovery_wrong")
+		expect(codeOf(unlockWithRecovery(keys.bundle, another, ACCOUNT, 1))).toBe("sync_recovery_wrong")
 	})
 
 	it("refuses a mistyped recovery key at its check, and text that is not a key, as sync_recovery_wrong", () => {
 		const mistyped = keys.recoveryKey.replace(/^./, (first) => (first === "2" ? "3" : "2"))
-		expect(codeOf(unlockWithRecovery(keys.bundle, mistyped, ACCOUNT))).toBe("sync_recovery_wrong")
-		expect(codeOf(unlockWithRecovery(keys.bundle, "ABCD-EFGH", ACCOUNT))).toBe(
+		expect(codeOf(unlockWithRecovery(keys.bundle, mistyped, ACCOUNT, 1))).toBe(
 			"sync_recovery_wrong",
 		)
-		expect(codeOf(unlockWithRecovery(keys.bundle, "", ACCOUNT))).toBe("sync_recovery_wrong")
+		expect(codeOf(unlockWithRecovery(keys.bundle, "ABCD-EFGH", ACCOUNT, 1))).toBe(
+			"sync_recovery_wrong",
+		)
+		expect(codeOf(unlockWithRecovery(keys.bundle, "", ACCOUNT, 1))).toBe("sync_recovery_wrong")
 	})
 
 	it("accepts a recovery key typed in lowercase without its dashes", () => {
 		const typed = keys.recoveryKey.replace(/-/g, " ").toLowerCase()
-		expect(isAppError(unlockWithRecovery(keys.bundle, typed, ACCOUNT))).toBe(false)
+		expect(isAppError(unlockWithRecovery(keys.bundle, typed, ACCOUNT, 1))).toBe(false)
 	})
 
 	it("refuses a bundle that is older than the newest version this device has seen", () => {
@@ -109,13 +111,13 @@ describe("account keys", () => {
 		const newer = resigned(keys, { version: 2 })
 		expect(isAppError(unlockWithRecovery(newer, keys.recoveryKey, ACCOUNT, 1))).toBe(false)
 		const tampered: SignedKeyBundle = { ...keys.bundle, version: 2 }
-		expect(codeOf(unlockWithRecovery(tampered, keys.recoveryKey, ACCOUNT))).toBe(
+		expect(codeOf(unlockWithRecovery(tampered, keys.recoveryKey, ACCOUNT, 1))).toBe(
 			"sync_keys_corrupt",
 		)
 	})
 
 	it("refuses a bundle that is for another account", () => {
-		expect(codeOf(unlockWithRecovery(keys.bundle, keys.recoveryKey, "someone-else"))).toBe(
+		expect(codeOf(unlockWithRecovery(keys.bundle, keys.recoveryKey, "someone-else", 1))).toBe(
 			"sync_keys_corrupt",
 		)
 	})
@@ -137,10 +139,28 @@ describe("account keys: the password rule and the Thai normal form", () => {
 			const composed = "กู่-Ocelot-Harbor-Quill-9162"
 			const decomposed = "กู่-Ocelot-Harbor-Quill-9162"
 			const made = await makeKeys(composed)
-			const unlocked = await unlockWithPassword(made.bundle, decomposed, ACCOUNT)
+			const unlocked = await unlockWithPassword(made.bundle, decomposed, ACCOUNT, 1)
 			if (isAppError(unlocked))
 				throw new Error(`the decomposed form was refused: ${unlocked.body.code}`)
 			expect(toHex(unlocked.ark)).toBe(toHex(made.ark))
+		},
+		KEY_TIMEOUT_MS,
+	)
+
+	it(
+		"refuses a bundle that names an X25519 key other than the decrypted identity's, even when it is validly signed",
+		async () => {
+			const keys = await makeKeys(PASSWORD)
+			const swapped = signKeyBundle({
+				bundle: {
+					...keys.bundle,
+					publicKeys: { ...keys.bundle.publicKeys, x25519: toHex(new Uint8Array(32).fill(9)) },
+				},
+				ed25519Seed: keys.identity.ed25519Seed,
+			})
+			expect(codeOf(unlockWithRecovery(swapped, keys.recoveryKey, ACCOUNT, 1))).toBe(
+				"sync_keys_corrupt",
+			)
 		},
 		KEY_TIMEOUT_MS,
 	)

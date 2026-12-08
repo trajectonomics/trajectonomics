@@ -34,7 +34,7 @@ describe("parseRelayOrigin", () => {
 		expect(isAppError(outcome)).toBe(true)
 		if (!isAppError(outcome)) throw new Error("the origin was accepted")
 		expect(outcome.body.code).toBe("sync_bad_relay_url")
-		expect(outcome.body.exitCode).toBe(3)
+		expect(outcome.body.exitCode).toBe(2)
 	})
 
 	it("never echoes a refused text, so a credential typed into it stays out of the output", () => {

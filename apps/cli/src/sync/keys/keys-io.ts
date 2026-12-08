@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
 import { errorCodeOf } from "../../error-code"
 import { type AppError, fail, isAppError } from "../../errors"
@@ -55,6 +63,7 @@ export function writeKeys(home: string, keys: KeysFile): AppError | undefined {
 	const text = `${JSON.stringify(keys, null, "\t")}\n`
 	const written = directoryStep(directory, () => {
 		mkdirSync(directory, { recursive: true, mode: 0o700 })
+		chmodSync(directory, 0o700)
 		writeFileSync(temporary, text, { mode: 0o600 })
 		renameSync(temporary, path)
 	})

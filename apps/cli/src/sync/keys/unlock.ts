@@ -5,14 +5,7 @@ import {
 } from "@trajectonomics/sync-core"
 import type { AppError } from "../../errors"
 import { keysCorrupt, wrongPassword, wrongRecovery } from "./key-errors"
-import {
-	FIRST_VERSION,
-	openAndTrust,
-	openFailure,
-	typedRecoveryKey,
-	type UnlockedKeys,
-	wrapOf,
-} from "./wraps"
+import { openAndTrust, openFailure, typedRecoveryKey, type UnlockedKeys, wrapOf } from "./wraps"
 
 export type { UnlockedKeys } from "./wraps"
 
@@ -24,7 +17,7 @@ export async function unlockWithPassword(
 	bundle: SignedKeyBundle,
 	password: string,
 	accountId: string,
-	lastSeenVersion: number = FIRST_VERSION,
+	lastSeenVersion: number,
 ): Promise<UnlockedKeys | AppError> {
 	const wrap = wrapOf(bundle, "password")
 	if (wrap === undefined) return keysCorrupt("it holds no password wrap")
@@ -40,13 +33,14 @@ export async function unlockWithPassword(
 /**
  * Unlocks a bundle with the recovery key the person wrote down, then verifies it. A text that is not a
  * recovery key (wrong length, a character outside the alphabet, a failed check) is the same refusal as a
- * key that does not open: `sync_recovery_wrong`. `accountId` defaults to the bundle's own account.
+ * key that does not open: `sync_recovery_wrong`. `accountId` is the account the caller knows, never the
+ * bundle's own claim, and `lastSeenVersion` the newest version this device has seen; neither has a default.
  */
 export function unlockWithRecovery(
 	bundle: SignedKeyBundle,
 	recoveryText: string,
-	accountId: string = bundle.accountId,
-	lastSeenVersion: number = FIRST_VERSION,
+	accountId: string,
+	lastSeenVersion: number,
 ): UnlockedKeys | AppError {
 	const wrap = wrapOf(bundle, "recovery")
 	if (wrap === undefined) return keysCorrupt("it holds no recovery wrap")

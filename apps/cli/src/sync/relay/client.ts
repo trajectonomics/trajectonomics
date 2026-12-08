@@ -6,6 +6,7 @@ import type {
 	PushChange,
 	SignedKeyBundle,
 } from "@trajectonomics/sync-core"
+import { signedBundleSchema } from "../wire-schemas"
 import { call, decoderOf } from "./call"
 import { appendLog, createSpace, type LogPage, readLog } from "./log-calls"
 import {
@@ -16,6 +17,7 @@ import {
 	type VersionReply,
 	versionReplySchema,
 } from "./replies"
+import { refusedBeforeSend } from "./reply"
 import { pull, push } from "./space-calls"
 import type { RelayReply, Transport } from "./transport"
 
@@ -69,7 +71,9 @@ export function relayClient(options: RelayClientOptions): RelayClient {
 	return {
 		me: () => call(transport, "GET", "/v1/me", undefined, decoderOf(meSchema)),
 		putKeys: (bundle) =>
-			call(transport, "PUT", "/v1/me/keys", bundle, decoderOf(versionReplySchema)),
+			signedBundleSchema.safeParse(bundle).success
+				? call(transport, "PUT", "/v1/me/keys", bundle, decoderOf(versionReplySchema))
+				: Promise.resolve(refusedBeforeSend({ ok: false, code: "bad-field", field: "bundle" })),
 		createSpace: (entry, envelopes) => createSpace(transport, entry, envelopes),
 		readLog: (spaceId, after) => readLog(transport, spaceId, after),
 		appendLog: (spaceId, entry, envelopes) => appendLog(transport, spaceId, entry, envelopes),

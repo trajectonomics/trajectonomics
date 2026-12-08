@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
-import type { SignedKeyBundle } from "@trajectonomics/sync-core"
 import { relayClient } from "./client"
+import { signedTestBundle } from "./test-bundle"
 
 const ORIGIN = "https://sync.example.com"
 const TOKEN = "t".repeat(32)
@@ -18,7 +18,7 @@ function recordingFetch(reply: () => Response) {
 describe("relay transport", () => {
 	it("sends the bearer token, JSON and no Origin header, and never follows a redirect", async () => {
 		const { calls, fetcher } = recordingFetch(() => Response.json({ version: 1 }))
-		await relayClient({ origin: ORIGIN, token: TOKEN, fetcher }).putKeys({} as SignedKeyBundle)
+		await relayClient({ origin: ORIGIN, token: TOKEN, fetcher }).putKeys(signedTestBundle())
 		const [call] = calls
 		if (call === undefined) throw new Error("no request was sent")
 		const headers = new Headers(call.init.headers)
@@ -60,10 +60,10 @@ describe("relay transport", () => {
 					}),
 			).fetcher
 		const withHex = await relayClient({ origin: ORIGIN, fetcher: answer("ABCDEF0123") }).putKeys(
-			{} as SignedKeyBundle,
+			signedTestBundle(),
 		)
 		const notHex = await relayClient({ origin: ORIGIN, fetcher: answer("not-hex") }).putKeys(
-			{} as SignedKeyBundle,
+			signedTestBundle(),
 		)
 		expect(withHex.ok && withHex.generation).toBe("abcdef0123")
 		expect(notHex.ok && notHex.generation).toBe(null)

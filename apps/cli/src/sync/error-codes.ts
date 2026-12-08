@@ -26,7 +26,7 @@ export const syncErrorCodes = {
 		message: "A key or key bundle did not pass this CLI's own check, so it was not used.",
 	},
 	sync_bad_relay_url: {
-		exit: 3,
+		exit: 2,
 		message: "The sync relay is not an origin this CLI accepts.",
 	},
 	sync_relay_unreachable: {
