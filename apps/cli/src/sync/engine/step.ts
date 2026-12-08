@@ -16,7 +16,9 @@ import type { Deps } from "./types"
 
 /**
  * One step: a state and one thing that happened, giving the state after it and what the caller must
- * do. The input state is never changed. A hostile input gets a verdict, never a throw.
+ * do. The input state is never changed: each step works on a fresh copy, and the state it returns
+ * belongs to the caller, who passes it to the next step rather than changing it. A hostile input gets
+ * a verdict, never a throw.
  */
 export async function step(
 	state: EngineState,

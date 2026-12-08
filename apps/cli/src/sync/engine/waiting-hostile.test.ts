@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import type { RecordState } from "@trajectonomics/sync-core"
+import { MAX_WAITING } from "./check"
+import { startFromSnapshot } from "./restore"
 import { signedChange } from "./signed"
+import { snapshotOf } from "./snapshot"
 import { startEngine } from "./start"
-import { LATER, pageOf, run, UNSEEN_HEAD } from "./support"
+import { FUTURE_CLOCK, LATER, pageOf, run, UNSEEN_HEAD } from "./support"
 import { baseStart } from "./vector-start.test-helper"
 
 const ZED = "acc-zed"
@@ -39,5 +42,42 @@ describe("waiting changes against a hostile relay", () => {
 		expect(parked.waiting.map((item) => item.seq)).toEqual([5])
 		const [after] = await run(parked, { relay: "pull", response: pageOf([newer]) })
 		expect(after.waiting).toEqual([])
+	})
+
+	test("the waiting list stops at its cap, and a change past it is refused for good", async () => {
+		const base = baseStart()
+		const state = startEngine(base)
+		const logHead = state.logState.head
+		const one = signedChange({ seq: 5, record: memo("t1", "x"), start: base, logHead, epoch: 2 })
+		const [parked] = await run(state, { relay: "pull", response: pageOf([one]) })
+		const snapshot = snapshotOf(parked)
+		const [item] = snapshot.waiting
+		if (item === undefined) throw new Error("nothing waited")
+		const full = startFromSnapshot(
+			{ ...snapshot, waiting: Array.from({ length: MAX_WAITING }, () => item) },
+			{ x25519: base.x25519, keys: base.keys },
+		)
+		const extra = signedChange({ seq: 6, record: memo("t2", "y"), start: base, logHead, epoch: 2 })
+		const [after, page] = await run(full, { relay: "pull", response: pageOf([extra]) })
+		expect(page.verdicts).toEqual([{ verdict: "refused", seq: 6, problem: "unknown-epoch" }])
+		expect(after.waiting.length).toBe(MAX_WAITING)
+		expect(after.waiting.some((waiting) => waiting.seq === 6)).toBe(false)
+	})
+
+	test("a newer change for the same blind id drops an older quarantined copy", async () => {
+		const base = baseStart()
+		const state = startEngine(base)
+		const logHead = state.logState.head
+		const future: RecordState = {
+			type: "transaction",
+			id: "t1",
+			fields: { memo: ["z", FUTURE_CLOCK] },
+		}
+		const ahead = signedChange({ seq: 5, record: future, start: base, logHead })
+		const newer = signedChange({ seq: 6, record: memo("t1", "y"), start: base, logHead })
+		const [held] = await run(state, { relay: "pull", response: pageOf([ahead]) })
+		expect(held.quarantined.map((item) => item.seq)).toEqual([5])
+		const [after] = await run(held, { relay: "pull", response: pageOf([newer]) })
+		expect(after.quarantined).toEqual([])
 	})
 })

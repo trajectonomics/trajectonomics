@@ -46,6 +46,31 @@ describe("device comparison", () => {
 	})
 })
 
+describe("device comparison after a restore", () => {
+	test("compare rewrites sync.device when only the generation moved", async () => {
+		const base = baseStart()
+		const own: RecordState = {
+			type: "sync.device",
+			id: base.deviceId ?? "",
+			fields: {
+				point: [0, BASE_CLOCK],
+				state_hash: ["00", BASE_CLOCK],
+				generation: ["aa", BASE_CLOCK],
+			},
+		}
+		const state = startEngine({
+			...base,
+			records: [...base.records, own],
+			generation: "bb",
+			cleanSincePush: true,
+		})
+		const [written, out] = await run(state, { client: "compare" })
+		const rewritten = out.changed.find((record) => record.type === "sync.device")
+		expect(rewritten?.fields["generation"]?.[0]).toBe("bb")
+		expect(written.dirty.size).toBe(1)
+	})
+})
+
 describe("immutability and secrecy", () => {
 	test("step never changes the state it is given, and a snapshot holds no key or seed", async () => {
 		const base = baseStart()
