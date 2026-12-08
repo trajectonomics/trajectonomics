@@ -12,7 +12,8 @@ import type { NewTransaction, TxAdded, TxWritten, WriteOptions } from "./types"
 /** An id and timestamp the write already chose, so one write can append more than one row. */
 export type Minted = { id: string; at: string }
 
-function insertPostings(ctx: Ctx, id: string, postings: NewTransaction["postings"]): void {
+/** Writes the postings of one row, in order, as `ordinal` 0 onward. */
+export function insertPostings(ctx: Ctx, id: string, postings: NewTransaction["postings"]): void {
 	for (const [ordinal, p] of postings.entries()) {
 		ctx.db.run(
 			`INSERT INTO posting (tx_id, ordinal, account_id, amount, currency, dimensions)
@@ -20,6 +21,18 @@ function insertPostings(ctx: Ctx, id: string, postings: NewTransaction["postings
 			[id, ordinal, p.accountId, p.amount, p.currency, canonicalDimensions(p.dimensions)],
 		)
 	}
+}
+
+/**
+ * The core's check of one row under `id`, against the chart, exactly as an append runs it. An
+ * in-place amend runs the same check before it rewrites its row (cli ADR-0095 §7).
+ */
+export function validateRow(ctx: Ctx, id: string, input: NewTransaction): void {
+	const { date, postings, linkedTo } = input
+	validateTransaction(
+		{ id, date, postings, ...(linkedTo === undefined ? {} : { linkedTo }) },
+		chartOf(ctx),
+	)
 }
 
 /**
@@ -32,10 +45,7 @@ export function appendTransaction(
 	minted: Minted,
 ): TxWritten<"added"> {
 	const { date, postings, linkedTo, correctionKind } = input
-	validateTransaction(
-		{ id: minted.id, date, postings, ...(linkedTo === undefined ? {} : { linkedTo }) },
-		chartOf(ctx),
-	)
+	validateRow(ctx, minted.id, input)
 	ctx.db.run(
 		`INSERT INTO tx (id, entity_id, date, memo, linked_to, external_ref, correction_kind, version,
 		created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8)`,
