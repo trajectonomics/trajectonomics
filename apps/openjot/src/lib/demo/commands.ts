@@ -165,6 +165,8 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "sync_now",
   "sync_decide_hold",
   "sync_turn_off",
+  "sync_check_password",
+  "sync_generate_passphrase",
 ]);
 
 /** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
@@ -1614,6 +1616,8 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
         lastRunAt: null,
         relayHost: null,
         notice: null,
+        warnings: [],
+        applied: 0,
       };
     case "sync_turn_on":
     case "sync_add_phone":
@@ -1621,8 +1625,16 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "sync_now":
     case "sync_decide_hold":
     case "sync_turn_off":
-      // The Demo never reaches a relay or a keystore: each Sync command fails with the one fixed code.
-      throw new Error("demo");
+      // The Demo never reaches a relay or a keystore. Tauri rejects with the fixed code itself, a string
+      // and not an Error, so the screens read `demo` (sync.ts) as they read every other code.
+      throw "demo";
+    case "sync_check_password": {
+      // The Demo scores by length alone: 12 characters or more counts as strong, so the screen can be walked.
+      const length = [...text(args, "password")].length;
+      return { length, score: length >= 12 ? 4 : 1, ok: length >= 12 };
+    }
+    case "sync_generate_passphrase":
+      return "lantern copper unveil drizzle mosaic tadpole";
     case "send_feedback": {
       // The Demo never talks to the intake Worker; a receipt good for 180 days stands in.
       const expires = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180, 12);
