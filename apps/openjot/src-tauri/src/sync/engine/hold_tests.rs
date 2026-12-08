@@ -12,7 +12,7 @@ use super::exchange_tests::{
 };
 use super::pull::MAX_PENDING;
 use super::state::{Candidate, ChangeKind, EngineState, Waiting};
-use super::test_relay::TestRelay;
+use super::test_relay::{Refusal, TestRelay};
 use super::{Env, Input, Output, VerdictKind, setup, step};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::{from_hex, to_hex};
@@ -20,6 +20,7 @@ use crate::sync::core::change::{ChangeFields, sign_change};
 use crate::sync::core::jcs::{JsonObject, JsonValue};
 use crate::sync::core::record::{RecordInput, encrypt_record};
 use crate::sync::core::record_plaintext::from_serde;
+use crate::sync::core::wire_limits::WIRE_LIMITS;
 
 /// Runs one input at `now_ms`, for the tests that move the device's clock.
 pub(super) fn run_at(device: &mut Device, input: Input, now_ms: u64) -> Vec<Output> {
@@ -399,7 +400,7 @@ fn a_pull_past_the_pending_cap_ends_with_pull_too_large_and_the_cursor_stays_whe
     });
     first.push_all(&mut relay);
     let mut second = join_device(&relay, SEED + 10);
-    // Building 10,001 signed and encrypted changes takes minutes in a debug build, so the open sync is filled
+    // Building more than 50,000 signed and encrypted changes takes minutes in a debug build, so the open sync is filled
     // directly: the candidates an earlier page of the same sync would have booked. The page that comes next is a
     // real one from the relay, and it is the one that crosses the cap.
     let record = first
@@ -524,4 +525,299 @@ fn an_engine_state_saved_before_the_new_fields_still_loads() {
     assert_eq!(loaded.point, 0);
     assert!(loaded.push_marks.is_empty());
     assert_eq!(snapshot(&loaded), snapshot(&first.state));
+}
+
+#[test]
+fn an_aborted_sync_puts_back_the_seq_it_booked_so_a_push_is_not_based_on_it() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    let blind = to_hex(&blind_of(&second, "n0000"));
+    let known = second.state.seqs[&blind];
+    let cursor = second.state.highest_seq;
+
+    // The device edits the record, so the record is dirty, and its push is based on the seq it holds now.
+    edit(&mut second, "n0000", "b", json!("second"));
+    // The first device changes the record a moment later and pushes it, so the relay's seq for the record moves on.
+    run_at(
+        &mut first,
+        Input::Edit {
+            record_type: "note".to_string(),
+            id: "n0000".to_string(),
+            field: "a".to_string(),
+            value: json!("first"),
+        },
+        NOW_MS + 1_000,
+    );
+    first.push_all(&mut relay);
+
+    // The page that carries that change arrives while the open sync holds the cap, so the sync ends `pull-too-large`.
+    let record = first
+        .state
+        .record("note", "n0000")
+        .cloned()
+        .expect("the first device holds the record");
+    second.state.pending = (1..=MAX_PENDING as i64)
+        .map(|seq| Candidate {
+            seq,
+            author: ACCOUNT.to_string(),
+            kind: ChangeKind::Change,
+            record: record.clone(),
+            blind: String::new(),
+            restore: false,
+        })
+        .collect();
+    let outputs = second.run(Input::Pull {
+        response: relay.pull(cursor, WIRE_LIMITS.pull_page),
+    });
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+    assert_eq!(second.state.highest_seq, cursor, "the cursor goes back");
+    assert_eq!(
+        second.state.seqs[&blind], known,
+        "the seq the sync booked is put back"
+    );
+    assert_eq!(
+        note_field(&second.state, "n0000", "a"),
+        Some(json!("start"))
+    );
+
+    // The device's push is based on the seq it held before the sync, which the relay has moved past: a 409.
+    let prepared = second.run(Input::PreparePush);
+    let body = super::exchange_tests::push_body(&prepared).expect("the edit is sent");
+    assert_eq!(body["changes"][0]["base_seq"], json!(known));
+    assert!(matches!(relay.push(ACCOUNT, &body), Err(Refusal::Stale(_))));
+}
+
+#[test]
+fn a_local_edit_made_while_a_sync_is_open_stays_dirty_when_the_sync_aborts() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(2, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    // The first device changes both records, so the relay holds a change for each past the second device's cursor.
+    edit(&mut first, "n0000", "a", json!("first"));
+    edit(&mut first, "n0001", "a", json!("first"));
+    first.push_all(&mut relay);
+
+    // The first page books the change for n0000 and leaves the sync open.
+    let cursor = second.state.highest_seq;
+    let first_page = relay.pull(cursor, 1);
+    assert_eq!(first_page["more"], json!(true));
+    let reached = first_page["cursor"]
+        .as_i64()
+        .expect("the page has a cursor");
+    second.run(Input::Pull {
+        response: first_page,
+    });
+    assert!(second.state.sync_from.is_some(), "the sync is open");
+
+    // While the sync is open, the person edits the other record, which is then dirty.
+    edit(&mut second, "n0001", "b", json!("second"));
+    // The page that carries the change for n0001 arrives with the open sync at the cap, so the sync ends.
+    let record = first
+        .state
+        .record("note", "n0000")
+        .cloned()
+        .expect("the first device holds the record");
+    second
+        .state
+        .pending
+        .extend((1..=MAX_PENDING as i64).map(|seq| Candidate {
+            seq,
+            author: ACCOUNT.to_string(),
+            kind: ChangeKind::Change,
+            record: record.clone(),
+            blind: String::new(),
+            restore: false,
+        }));
+    let outputs = second.run(Input::Pull {
+        response: relay.pull(reached, 1),
+    });
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+
+    // The abort puts back the seqs the sync booked. It does not put back the person's edit: the record stays dirty,
+    // and the next push sends it.
+    assert!(second.state.dirty.keys().any(|key| key.id == "n0001"));
+    let prepared = second.run(Input::PreparePush);
+    let body = super::exchange_tests::push_body(&prepared).expect("the edit is sent");
+    assert_eq!(body["changes"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn a_change_that_leaves_its_record_as_it_is_is_applied_as_it_arrives_and_never_waits_in_the_sync() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    // The second device's own change comes back to it as the relay's latest version of the record. Merging it leaves
+    // the record as it is, so it is a no-op.
+    edit(&mut second, "n0000", "a", json!("second"));
+    second.push_all(&mut relay);
+    // Two more changes follow it on the relay, so the echo is not on the last page.
+    edit(&mut first, "n0001", "a", json!("first"));
+    edit(&mut first, "n0002", "a", json!("first"));
+    first.push_all(&mut relay);
+
+    let cursor = second.state.highest_seq;
+    let page = relay.pull(cursor, 1);
+    assert_eq!(page["more"], json!(true));
+    let first_page = second.run(Input::Pull { response: page });
+    assert_eq!(count(&first_page, VerdictKind::Applied), 1);
+    assert!(
+        second.state.pending.is_empty(),
+        "the echo is not kept in the open sync"
+    );
+    assert!(second.state.sync_from.is_some(), "the sync is still open");
+
+    second.pull_pages(&relay, first_page);
+    first.sync(&relay);
+    assert_eq!(snapshot(&first.state), snapshot(&second.state));
+}
+
+#[test]
+fn a_later_change_for_a_blind_id_in_an_open_sync_replaces_the_earlier_one() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    // The third device joins before any record exists, so the changes it pulls are creates, which are never no-ops.
+    let mut third = join_device(&relay, SEED + 20);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+
+    // The relay keeps one change per blind id, so the same change arrives twice, the second time under a later seq.
+    let page = relay.pull(0, WIRE_LIMITS.pull_page);
+    let earlier = page["changes"][0].clone();
+    let earlier_seq = earlier["seq"].as_i64().expect("the change has a seq");
+    let mut later = earlier.clone();
+    later["seq"] = json!(earlier_seq + 1);
+    let both = json!({"changes": [earlier, later], "cursor": earlier_seq + 1, "more": true});
+    let first_page = third.run(Input::Pull { response: both });
+    assert_eq!(
+        refusals(&first_page),
+        vec![(Some(earlier_seq), "superseded".to_string())]
+    );
+    assert_eq!(
+        third.state.pending.len(),
+        1,
+        "one candidate for the blind id"
+    );
+    assert_eq!(third.state.pending[0].seq, earlier_seq + 1);
+
+    let last = third.run(Input::Pull {
+        response: json!({"changes": [], "cursor": earlier_seq + 1, "more": false}),
+    });
+    assert_eq!(count(&last, VerdictKind::Applied), 1);
+    assert!(third.state.pending.is_empty());
+    assert_eq!(note_field(&third.state, "n0000", "a"), Some(json!("start")));
+}
+
+#[test]
+fn a_held_create_denied_on_a_device_without_the_record_becomes_a_tombstone_on_both_devices() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(600, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    // The owner edits 600 records the second device holds, which holds the owner's changes, and creates three records
+    // the second device does not hold. A create never counts toward the hold, but the owner's changes hold its creates.
+    for n in 0..600 {
+        edit(&mut first, &format!("n{n:04}"), "a", json!("first"));
+    }
+    first.run(Input::LocalRecords {
+        records: (600..603)
+            .map(|n| wire_record("note", &format!("n{n:04}"), "a", json!("new")))
+            .collect(),
+    });
+    first.push_all(&mut relay);
+
+    let pulled = second.sync(&relay);
+    assert_eq!(count(&pulled, VerdictKind::Held), 603);
+    assert!(second.state.record("note", "n0600").is_none());
+
+    // Denying pushes the device's own values back. The creates have none, so their records go out as tombstones.
+    second.run(Input::Deny);
+    second.push_all(&mut relay);
+    assert!(is_deleted(&second.state, "note", "n0600"));
+    assert!(is_deleted(&second.state, "note", "n0602"));
+
+    // The first device takes the tombstones, and its own copy of each record is deleted too. The tombstone carries no
+    // fields of its own, so the first device's copy keeps its field and pushes the merged record once; the second
+    // device then takes that version, and the two devices hold the same records.
+    first.sync(&relay);
+    assert!(is_deleted(&first.state, "note", "n0600"));
+    assert!(!is_deleted(&first.state, "note", "n0001"));
+    first.push_all(&mut relay);
+    second.sync(&relay);
+    assert!(is_deleted(&second.state, "note", "n0600"));
+    assert_eq!(snapshot(&first.state), snapshot(&second.state));
+}
+
+#[test]
+fn a_quarantined_restore_counts_toward_the_hold_when_its_author_no_longer_administers_at_release() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut device = join_device(&relay, SEED + 10);
+    device.sync(&relay);
+
+    // A restore that was quarantined for its clock, still two days ahead when the recheck runs. Its cause was pulled
+    // as a restore, but its author is not an owner or admin at the log's head when it is released. As a change of one
+    // record it is more than a fifth of the device's one record, so the hold applies to it.
+    let ahead = NOW_MS + 2 * DAY_MS;
+    let mut restored = device
+        .state
+        .record("note", "n0000")
+        .cloned()
+        .expect("the device holds the record");
+    restored.fields.insert(
+        "a".to_string(),
+        (from_serde(&json!("restored")), clock_at(NOW_MS)),
+    );
+    let blind = to_hex(&blind_of(&device, "n0000"));
+    let quarantined = |seq: i64, author: &str| Candidate {
+        seq,
+        author: author.to_string(),
+        kind: ChangeKind::Change,
+        record: restored.clone(),
+        blind: blind.clone(),
+        restore: true,
+    };
+    device.state.quarantined.push(9);
+    device
+        .state
+        .quarantined_changes
+        .push(quarantined(9, "acct-no-longer-admin"));
+    let released = run_at(&mut device, Input::Recheck, ahead);
+    assert_eq!(count(&released, VerdictKind::Held), 1);
+    assert_eq!(device.state.held, vec![9]);
+
+    // The owner administers the log, so its restore stays exempt from the hold, as it always was.
+    device.state.quarantined.push(10);
+    device
+        .state
+        .quarantined_changes
+        .push(quarantined(10, ACCOUNT));
+    let released = run_at(&mut device, Input::Recheck, ahead);
+    assert_eq!(count(&released, VerdictKind::Applied), 1);
+    assert_eq!(device.state.held, vec![9]);
 }

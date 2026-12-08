@@ -9,7 +9,8 @@
 //! id, which the next push is based on. A settled sync reports the records it changed (`apply`) and asks for
 //! a push when some records still need one (`push-ready`). A page that says `more` asks for the next one.
 //! An open sync holds at most [`MAX_PENDING`] candidates; past that it ends with `pull-too-large`, applies
-//! nothing, and its cursor goes back to where it began.
+//! nothing, puts back the seqs its pages booked ([`abort_too_large`]), and its cursor goes back to where it began. A change
+//! that would leave its record as it is is applied as it arrives and never held (see `book_candidate`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -43,7 +44,15 @@ const NOT_A_WRITER: &str = "not-a-writer";
 pub(super) const MAX_WAITING: usize = 1000;
 
 /// The most candidates an open sync may hold across its `more: true` pages. A sync past it ends with `pull-too-large`.
-pub(super) const MAX_PENDING: usize = 10_000;
+/// It is 50,000 because a generation restart pulls every record from seq 0: most of those changes are no-ops, which
+/// are applied as they arrive and never held here (F2a), but a first pull of a large space, or a restart where the
+/// device's records really differ, can still need this many records in one open sync. The owner can reverse the choice
+/// (OpenJot ADR 0024, decision 6).
+pub(super) const MAX_PENDING: usize = 50_000;
+
+/// The refusal of a candidate that a later change for its blind id replaced: the relay keeps only the latest change
+/// per blind id, so the earlier one can never be applied (F2b).
+pub(super) const SUPERSEDED: &str = "superseded";
 
 /// What checking one change of a page gives: a refusal now, a change quarantined for its clock, or a
 /// candidate for the open sync.
@@ -72,6 +81,7 @@ pub(super) fn pull(
     let before = state.highest_seq;
     if state.sync_from.is_none() {
         state.sync_from = Some(before);
+        state.sync_seqs.clear();
     }
     let checked: Vec<Checked> = {
         let view: &EngineState = state;
@@ -81,6 +91,16 @@ pub(super) fn pull(
             .collect()
     };
     let mut verdicts = Vec::with_capacity(checked.len());
+    // The open sync's candidates by blind id, so that a later one for the same blind replaces the earlier (F2b).
+    let mut slots: BTreeMap<String, usize> = state
+        .pending
+        .iter()
+        .enumerate()
+        .filter(|(_, candidate)| !candidate.blind.is_empty())
+        .map(|(position, candidate)| (candidate.blind.clone(), position))
+        .collect();
+    // The positions of candidates that a change needing no hold has superseded. They leave `pending` after the page.
+    let mut dead: BTreeSet<usize> = BTreeSet::new();
     // Each change is booked in page order. Every change the page validates is the relay's current version of its
     // record, refused or not, so the next push is based on the seq the relay holds (ADR 0002, decision 3), and a
     // seq only moves forward. A newer change supersedes an older waiting or quarantined one for its blind id
@@ -88,6 +108,9 @@ pub(super) fn pull(
     // they ran first.
     for (index, (change, item)) in page.changes.iter().zip(checked).enumerate() {
         let blind = to_hex(&change.blind_id);
+        // The first booking of a blind id in this sync keeps the seq the id had before the sync, for an abort to put back (F1).
+        let before_sync = state.seqs.get(&blind).copied();
+        state.sync_seqs.entry(blind.clone()).or_insert(before_sync);
         let known = state.seqs.entry(blind.clone()).or_insert(0);
         *known = (*known).max(change.seq);
         supersede(state, &blind, change.seq);
@@ -102,11 +125,28 @@ pub(super) fn pull(
                 verdicts.push(Output::refused(Some(candidate.seq), CLOCK_AHEAD));
                 quarantine(state, candidate);
             }
-            Checked::Candidate(candidate) => state.pending.push(candidate),
+            Checked::Candidate(candidate) => {
+                book_candidate(
+                    state,
+                    &mut slots,
+                    &mut dead,
+                    candidate,
+                    now_ms,
+                    &mut verdicts,
+                );
+            }
         }
-        if state.pending.len() > MAX_PENDING {
+        if state.pending.len() - dead.len() > MAX_PENDING {
             return vec![abort_too_large(state)];
         }
+    }
+    if !dead.is_empty() {
+        let mut position = 0usize;
+        state.pending.retain(|_| {
+            let keep = !dead.contains(&position);
+            position += 1;
+            keep
+        });
     }
     state.highest_seq = page.cursor;
     if page.more {
@@ -123,6 +163,7 @@ pub(super) fn pull(
     let (settled, changed) = settle(state, list, now_ms);
     state.first_pull = false;
     state.sync_from = None;
+    state.sync_seqs.clear();
     state.clean_since_push = true;
     verdicts.extend(settled);
     verdicts.sort_by_key(|output| output.seq().unwrap_or(0));
@@ -135,15 +176,71 @@ pub(super) fn pull(
     verdicts
 }
 
-/// Ends an open sync that holds more than [`MAX_PENDING`] candidates. Nothing it holds is applied, and the cursor
-/// goes back to where the sync began, so the next pull asks for the same changes again. The changes it booked
-/// as waiting or quarantined are booked again then, with no duplicate (see [`wait`] and [`quarantine`]).
+/// Ends an open sync that holds more than [`MAX_PENDING`] candidates. Nothing it holds is applied, and the cursor goes
+/// back to where the sync began, so the next pull asks for the same changes again (`pull-too-large`).
+///
+/// What its pages booked is undone (F1). Each seq it changed goes back to the value it had when the sync began, so a
+/// push is never based on a seq whose change this device never merged. The waiting and quarantined changes it booked
+/// came from changes after the cursor the sync began at, and the rewound cursor pulls those again, so they are removed.
+/// Everything else stays as the settled actions since then left it: a local edit's dirty mark, a deny's push mark, and a
+/// quarantined copy a local edit or an accepted push dropped must not come back, and a no-op's point and dirty mark are
+/// facts about the relay that the pull from the same cursor brings back anyway. The clock never moves back, and neither
+/// does the dirty-mark counter.
 fn abort_too_large(state: &mut EngineState) -> Output {
     state.pending.clear();
     if let Some(from) = state.sync_from.take() {
         state.highest_seq = from;
+        state.waiting.retain(|item| item.seq <= from);
+        state.quarantined_changes.retain(|item| item.seq <= from);
+        state.quarantined.retain(|seq| *seq <= from);
+    }
+    for (blind, before) in std::mem::take(&mut state.sync_seqs) {
+        match before {
+            Some(seq) => {
+                state.seqs.insert(blind, seq);
+            }
+            None => {
+                state.seqs.remove(&blind);
+            }
+        }
     }
     Output::problem("pull-too-large")
+}
+
+/// Books a candidate of a page. A change that would leave its record as it is changes nothing, so it needs no hold and
+/// no place in `pending`: it is applied now, and its verdict is `applied` (F2a). Any other change waits in `pending`,
+/// and a later one for the same blind id replaces the earlier, which the relay has superseded: the replaced one is
+/// refused with [`SUPERSEDED`] (F2b). A no-op for a blind id that has a candidate in `pending` supersedes that candidate the same way.
+fn book_candidate(
+    state: &mut EngineState,
+    slots: &mut BTreeMap<String, usize>,
+    dead: &mut BTreeSet<usize>,
+    candidate: Candidate,
+    now_ms: u64,
+    verdicts: &mut Vec<Output>,
+) {
+    let blind = candidate.blind.clone();
+    if is_unchanged(state, &candidate) {
+        if let Some(position) = slots.remove(&blind) {
+            dead.insert(position);
+            verdicts.push(Output::refused(
+                Some(state.pending[position].seq),
+                SUPERSEDED,
+            ));
+        }
+        verdicts.push(apply(state, &candidate, now_ms).0);
+        return;
+    }
+    match slots.get(&blind).copied() {
+        Some(position) => {
+            let earlier = std::mem::replace(&mut state.pending[position], candidate);
+            verdicts.push(Output::refused(Some(earlier.seq), SUPERSEDED));
+        }
+        None => {
+            slots.insert(blind, state.pending.len());
+            state.pending.push(candidate);
+        }
+    }
 }
 
 /// A page rolls the device back when its cursor is behind the highest seq the device has seen, or when its
@@ -309,7 +406,7 @@ fn inspect(
             fields,
         },
         blind: to_hex(&change.blind_id),
-        restore: change.cause == Some(Cause::Restore) && state.administers(&change.author),
+        restore: change.cause == Some(Cause::Restore),
     };
     let clocks: Vec<String> = candidate
         .record
@@ -421,8 +518,11 @@ fn held_authors(state: &EngineState, list: &[Candidate]) -> BTreeSet<String> {
         .map(|candidate| Incoming {
             author: JsonValue::Str(candidate.author.clone()),
             kind: JsonValue::Str(candidate.kind.as_str().to_string()),
-            cause: candidate
-                .restore
+            // The restore cause exempts a change only while its author is an owner or admin at the log's head, so the role
+            // is read when the sync settles, not when the change was pulled (F4). A deny by a member who is not an owner or
+            // admin sends no restore cause (push.rs), so another device holds it in turn (F6). Release 1's personal space has
+            // only the owner, so that cannot happen there.
+            cause: (candidate.restore && state.administers(&candidate.author))
                 .then(|| JsonValue::Str("restore".to_string())),
         })
         .collect();

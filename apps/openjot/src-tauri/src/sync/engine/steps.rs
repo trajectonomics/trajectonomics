@@ -13,15 +13,19 @@ use super::Request;
 use super::convert::to_serde;
 use super::keyring::{EpochKeys, Keyring};
 use super::push::encodable;
-use super::state::{Candidate, EngineState, RecordKey, RecordWire, envelope_wire, heads_of};
-use crate::sync::core::base64url::from_base64url;
+use super::state::{
+    Candidate, EngineState, EnvelopeWire, RecordKey, RecordWire, envelope_wire, heads_of,
+};
+use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bundle::{BundleExpectation, verify_key_bundle};
-use crate::sync::core::bytes::from_hex;
+use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::clock::{Receive, receive, tick};
 use crate::sync::core::deletion::{DeletionCheck, check_deletion_notice};
 use crate::sync::core::envelope::open_envelope;
 use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::log_envelopes::{Envelope, envelopes_hash};
 use crate::sync::core::log_replay::{Remembered, ReplayOptions, replay_log};
+use crate::sync::core::log_shape::entry_shape;
 use crate::sync::core::log_state::ReplayProblem;
 use crate::sync::core::merge::{RecordState, checked_fields, merge_records, set_field};
 use crate::sync::core::record_plaintext::from_serde;
@@ -29,7 +33,8 @@ use crate::sync::core::record_plaintext::from_serde;
 /// Adopts a membership log when it replays and holds the head the device remembers. A log that forks
 /// from that head is a warning, and the device keeps its own; any other failure is a refusal. After a new
 /// storage generation (`log_due`), a relay log that is a strict prefix of the device's gets the entries it lacks
-/// appended again, in order (root ADR 0002, decision 11).
+/// appended again, in order (root ADR 0002, decision 11). `log_due` stays set until a log shows the relay at this
+/// device's head: an append the relay refused leaves the device to ask again (F3c).
 pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output> {
     let Value::Array(items) = entries else {
         return vec![Output::refused(None, "bad-shape")];
@@ -37,10 +42,7 @@ pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output>
     let log: Vec<JsonValue> = items.iter().map(from_serde).collect();
     if state.log_due {
         match reappend(state, &log) {
-            Ok(Some(outputs)) => {
-                state.log_due = false;
-                return outputs;
-            }
+            Ok(Some(outputs)) => return outputs,
             Ok(None) => {}
             Err(problem) => return vec![Output::refused(None, problem)],
         }
@@ -59,7 +61,9 @@ pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output>
                 state.log_state = log_state;
                 state.known_heads = known_heads;
                 state.log = log;
+                // The relay's log is this device's log now, so nothing is left to append (F3c).
                 state.log_due = false;
+                keep_verified_envelopes(state);
                 vec![Output::applied(None)]
             }
             // A replayed log's entries are all of the right shape, so this is unreachable. It refuses
@@ -72,29 +76,75 @@ pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output>
 }
 
 /// The log entries a relay that lacks them needs again, after a new storage generation: when the relay's log is a
-/// strict prefix of the device's, each entry past it is appended in order, with the envelopes this device wrote it
-/// with (`Ok(Some)`). A log that is not such a prefix is `Ok(None)`, and the ordinary adoption decides it.
+/// strict prefix of the device's, each entry past it is appended in order, with the envelopes the entry carries
+/// (`Ok(Some)`). The appends stop at the first entry this device holds no envelopes for: the relay would refuse it, and
+/// every later entry depends on it (F3b). A log that is not such a prefix is `Ok(None)`, and the ordinary adoption decides it.
 fn reappend(state: &EngineState, log: &[JsonValue]) -> Result<Option<Vec<Output>>, &'static str> {
     let relay = heads_of(log).map_err(|_| "bad-shape")?;
     let ours = &state.known_heads;
     if relay.len() >= ours.len() || !ours.starts_with(&relay) {
         return Ok(None);
     }
-    let mut outputs: Vec<Output> = (relay.len()..ours.len())
-        .map(|index| {
-            let envelopes = state
-                .written_envelopes
-                .get(&(index as i64))
-                .map(|written| written.iter().map(envelope_wire).collect())
-                .unwrap_or_default();
-            Output::request(Request::AppendLog {
-                entry: to_serde(&state.log[index]),
-                envelopes,
-            })
-        })
-        .collect();
+    let mut outputs = Vec::with_capacity(ours.len() - relay.len() + 1);
+    for index in relay.len()..ours.len() {
+        let Some(envelopes) = appendable_envelopes(state, index) else {
+            outputs.push(Output::problem("log-not-appended"));
+            return Ok(Some(outputs));
+        };
+        outputs.push(Output::request(Request::AppendLog {
+            entry: to_serde(&state.log[index]),
+            envelopes,
+        }));
+    }
     outputs.push(Output::applied(None));
     Ok(Some(outputs))
+}
+
+/// The envelopes log entry `index` is appended with: the ones it was written with, or none when it has no
+/// `envelopes_hash`. `None` when the device holds neither, so the entry cannot be sent.
+fn appendable_envelopes(state: &EngineState, index: usize) -> Option<Vec<EnvelopeWire>> {
+    if let Some(written) = state.written_envelopes.get(&(index as i64)) {
+        return Some(written.iter().map(envelope_wire).collect());
+    }
+    let entry = entry_shape(&state.log[index])?;
+    entry.unsigned.envelopes_hash.is_none().then(Vec::new)
+}
+
+/// Keeps the envelopes of each log entry this device can verify (OpenJot ADR 0024, decision 6; root ADR 0002,
+/// decision 11). An entry with an `envelopes_hash` whose envelope is this account's own envelope for the entry's
+/// epoch keeps that envelope in `written_envelopes`, once it hashes to the entry's `envelopes_hash`. So a device that
+/// joined after the entry was written can append it again after a relay restore, as the device that wrote it can (F3a).
+pub(super) fn keep_verified_envelopes(state: &mut EngineState) {
+    for index in 0..state.log.len() {
+        let key = index as i64;
+        if state.written_envelopes.contains_key(&key) {
+            continue;
+        }
+        let Some(entry) = entry_shape(&state.log[index]) else {
+            continue;
+        };
+        let Some(expected) = entry.unsigned.envelopes_hash.as_deref() else {
+            continue;
+        };
+        let epoch = entry.unsigned.epoch;
+        let Some(sealed) = state
+            .envelopes
+            .get(&epoch)
+            .and_then(|text| from_base64url(text))
+        else {
+            continue;
+        };
+        let envelope = Envelope {
+            recipient: state.me.clone(),
+            epoch,
+            sealed,
+        };
+        if envelopes_hash(std::slice::from_ref(&envelope))
+            .is_ok_and(|hash| to_hex(&hash) == expected)
+        {
+            state.written_envelopes.insert(key, vec![envelope]);
+        }
+    }
 }
 
 /// A deletion notice. The owner's, over the log's current head, clears the space's records, its held
@@ -116,6 +166,7 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
             state.quarantined_changes.clear();
             state.waiting.clear();
             state.sync_from = None;
+            state.sync_seqs.clear();
             state.dirty.clear();
             state.push_marks.clear();
             Output::applied(None)
@@ -127,7 +178,7 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
 /// An envelope. Its epoch must have a commitment the log signed, and its keys must open against that
 /// commitment. On success the device holds the epoch's keys; a failure keeps what it had.
 pub(super) fn envelope(
-    state: &EngineState,
+    state: &mut EngineState,
     keys: &mut Keyring,
     epoch: &Value,
     text: &Value,
@@ -165,6 +216,10 @@ pub(super) fn envelope(
                     index_key: opened.index_key,
                 },
             );
+            // The account's own envelope for the epoch is kept beside the keys, so the entry it came with can be
+            // verified and appended again (F3a).
+            state.envelopes.insert(epoch, to_base64url(&sealed));
+            keep_verified_envelopes(state);
             Output::applied(None)
         }
         Err(error) => Output::refused(None, error.code.as_str()),

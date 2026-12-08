@@ -2,8 +2,9 @@
 //! applies every held change in seq order. `deny` keeps the device's own values: for each held record it
 //! receives the held change's clocks, sets every field the held change carries to the device's local value (a
 //! field the device lacks becomes `null`) at a fresh tick later than the held change's clock, and marks the
-//! record dirty, to be pushed again based on the held change's seq. The push is a restore only while this account
-//! is an owner or admin at the log's head (see `push.rs`).
+//! record dirty, to be pushed again based on the held change's seq. A record the device does not hold has no value
+//! of its own to push, so it becomes a tombstone instead: `deleted` is set to `true` (F5). The push is a restore only
+//! while this account is an owner or admin at the log's head (see `push.rs`).
 
 use std::collections::BTreeMap;
 
@@ -42,6 +43,10 @@ pub(super) fn approve(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
 /// Denies every held change: the device pushes its own version of each record again (see the module's doc). Each
 /// held change gets a `refused` verdict with the problem `denied`, and the records are reported as applied, since
 /// their clocks and their held fields changed. A change whose denial fails stays held, with its problem.
+///
+/// The push is a restore only while the account is an owner or admin, and `push.rs` sends the `restore` cause only then.
+/// So a deny by a member who is not an owner or admin carries no restore cause, and the hold applies to it on another
+/// device, which holds it in turn (F6). Release 1's personal space has only the owner, so this cannot happen there.
 pub(super) fn deny(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
     let mut list = std::mem::take(&mut state.held_changes);
     state.held.clear();
@@ -97,14 +102,22 @@ fn denied(
             Err(error) => return Err(error.code.as_str().to_string()),
         }
     }
-    let mut record = state
+    let Some(mut record) = state
         .record(&candidate.record.record_type, &candidate.record.id)
         .cloned()
-        .unwrap_or_else(|| RecordState {
+    else {
+        // The device holds no copy, so every field it would push would be null, and the record would be empty. It is a
+        // tombstone instead, the representation a delete has everywhere else: `deleted` is true at a fresh tick (F5).
+        clock = tick(&clock, now_ms as f64).map_err(|error| error.code.as_str().to_string())?;
+        let tombstone = RecordState {
             record_type: candidate.record.record_type.clone(),
             id: candidate.record.id.clone(),
             fields: BTreeMap::new(),
-        });
+        };
+        let tombstone = set_field(&tombstone, "deleted", JsonValue::Bool(true), &clock)
+            .map_err(|error| error.code.as_str().to_string())?;
+        return Ok((tombstone, clock));
+    };
     for name in candidate.record.fields.keys() {
         let local = record
             .fields

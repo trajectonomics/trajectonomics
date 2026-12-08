@@ -69,8 +69,8 @@ pub struct Candidate {
     pub record: RecordState,
     /// The record's blind id in hex. A state saved before it was kept has `""`, which no change matches.
     pub blind: String,
-    /// True when the change is a restore by an owner or admin at the log's head (root ADR 0002, decision
-    /// 4), so the hold does not count it.
+    /// True when the change's cause is `restore`, as the author sent it (root ADR 0002, decision 4). Whether the hold
+    /// exempts it is decided when the candidate is settled, from the author's role at the log's head then (F4).
     pub restore: bool,
 }
 
@@ -184,6 +184,9 @@ pub struct StateParts {
     pub sync_from: Option<i64>,
     /// The push marks: the base seq and the restore cause a dirty record's next push carries.
     pub push_marks: BTreeMap<RecordKey, PushMark>,
+    /// The seqs an open sync's pages changed, each with the value it had when the sync began, so an aborted sync puts
+    /// them back (F1). Empty when no sync is open.
+    pub sync_seqs: BTreeMap<String, Option<i64>>,
 }
 
 /// The device's state. Its records are kept sorted by type, then id, in UTF-8 order, so a record's
@@ -222,6 +225,7 @@ pub struct EngineState {
     pub log_due: bool,
     pub sync_from: Option<i64>,
     pub push_marks: BTreeMap<RecordKey, PushMark>,
+    pub sync_seqs: BTreeMap<String, Option<i64>>,
 }
 
 impl EngineState {
@@ -271,6 +275,9 @@ impl EngineState {
             .chain(&parts.quarantined_changes)
         {
             checked_fields(&candidate.record).map_err(|error| error.message)?;
+        }
+        if parts.sync_seqs.keys().any(|blind| !is_blind_hex(blind)) {
+            return Err("a booked blind id is 16 bytes of hex".to_string());
         }
         if parts.seqs.keys().any(|blind| !is_blind_hex(blind)) {
             return Err("a blind id is 16 bytes of hex".to_string());
@@ -354,6 +361,7 @@ impl EngineState {
             log_due: parts.log_due,
             sync_from: parts.sync_from,
             push_marks: parts.push_marks,
+            sync_seqs: parts.sync_seqs,
         })
     }
 
@@ -637,6 +645,9 @@ pub struct EngineStateWire {
     pub sync_from: Option<i64>,
     #[serde(default)]
     pub push_marks: Vec<PushMarkWire>,
+    /// The seqs an open sync's pages changed, with the value each had when the sync began (F1). Empty when no sync is open.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sync_seqs: BTreeMap<String, Option<i64>>,
 }
 
 impl From<EngineState> for EngineStateWire {
@@ -722,8 +733,49 @@ impl From<EngineState> for EngineStateWire {
                     restore: mark.restore,
                 })
                 .collect(),
+            sync_seqs: state.sync_seqs,
         }
     }
+}
+
+/// The dirty marks of a state's JSON form, one per record: a record that is dirty twice is refused.
+fn dirty_of(items: Vec<DirtyWire>) -> Result<BTreeMap<RecordKey, u64>, String> {
+    let count = items.len();
+    let dirty: BTreeMap<RecordKey, u64> = items
+        .into_iter()
+        .map(|item| {
+            (
+                RecordKey {
+                    record_type: item.record_type,
+                    id: item.id,
+                },
+                item.version,
+            )
+        })
+        .collect();
+    if dirty.len() != count {
+        return Err("a record is dirty twice".to_string());
+    }
+    Ok(dirty)
+}
+
+/// The push marks of a state's JSON form, one per record: a record with two marks is refused.
+fn push_marks_of(items: Vec<PushMarkWire>) -> Result<BTreeMap<RecordKey, PushMark>, String> {
+    let mut push_marks = BTreeMap::new();
+    for item in items {
+        let key = RecordKey {
+            record_type: item.record_type,
+            id: item.id,
+        };
+        let mark = PushMark {
+            base_seq: item.base_seq,
+            restore: item.restore,
+        };
+        if push_marks.insert(key, mark).is_some() {
+            return Err("a record has two push marks".to_string());
+        }
+    }
+    Ok(push_marks)
 }
 
 impl TryFrom<EngineStateWire> for EngineState {
@@ -739,23 +791,7 @@ impl TryFrom<EngineStateWire> for EngineState {
                 last_seen_version: bundle.last_seen_version,
             }),
         };
-        let dirty_count = wire.dirty.len();
-        let dirty: BTreeMap<RecordKey, u64> = wire
-            .dirty
-            .into_iter()
-            .map(|item| {
-                (
-                    RecordKey {
-                        record_type: item.record_type,
-                        id: item.id,
-                    },
-                    item.version,
-                )
-            })
-            .collect();
-        if dirty.len() != dirty_count {
-            return Err("a record is dirty twice".to_string());
-        }
+        let dirty = dirty_of(wire.dirty)?;
         let mut envelopes = BTreeMap::new();
         for item in wire.envelopes {
             if envelopes.insert(item.epoch, item.sealed).is_some() {
@@ -773,20 +809,7 @@ impl TryFrom<EngineStateWire> for EngineState {
                 return Err("an entry is written twice".to_string());
             }
         }
-        let mut push_marks = BTreeMap::new();
-        for item in wire.push_marks {
-            let key = RecordKey {
-                record_type: item.record_type,
-                id: item.id,
-            };
-            let mark = PushMark {
-                base_seq: item.base_seq,
-                restore: item.restore,
-            };
-            if push_marks.insert(key, mark).is_some() {
-                return Err("a record has two push marks".to_string());
-            }
-        }
+        let push_marks = push_marks_of(wire.push_marks)?;
         let stored_heads = wire.known_heads;
         let state = EngineState::from_parts(StateParts {
             me: wire.me,
@@ -839,6 +862,7 @@ impl TryFrom<EngineStateWire> for EngineState {
             log_due: wire.log_due,
             sync_from: wire.sync_from,
             push_marks,
+            sync_seqs: wire.sync_seqs,
         })?;
         if stored_heads.is_some_and(|stored| stored != state.known_heads) {
             return Err("knownHeads are not the hashes of the log's entries".to_string());

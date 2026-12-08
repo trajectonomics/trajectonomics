@@ -426,3 +426,74 @@ fn writing_the_device_record_twice_without_new_changes_does_not_move_the_point()
         .expect("the device record is written");
     assert_eq!(own.fields["point"].0, JsonValue::Int(3));
 }
+
+#[test]
+fn a_device_that_joined_later_appends_the_whole_log_after_a_restore() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    learn(&mut first, &relay);
+    first.run(Input::LocalRecords {
+        records: notes(5, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    // The owner's device starts epoch 2, so the log has two entries, and the device that joins after that holds the
+    // envelope each entry was written with. It never wrote either entry.
+    rotate(&mut relay, &mut first);
+    let mut second = join_device(&relay, SEED + 10);
+    learn(&mut second, &relay);
+    second.sync(&relay);
+
+    // The relay is restored from a backup that holds no log, and it answers under a new generation. The device that
+    // joined later sees the new generation first, so it appends the whole log.
+    let mut restored = TestRelay::default();
+    second.run(Input::Generation {
+        generation: Some(RESTORED.to_string()),
+    });
+    let logged = second.run(Input::Log {
+        entries: Value::Array(restored.log()),
+    });
+    let appends: Vec<(Value, Value)> = logged
+        .iter()
+        .filter_map(|output| match output {
+            Output::Request {
+                request: Request::AppendLog { entry, envelopes },
+            } => Some((entry.clone(), json!(envelopes))),
+            _ => None,
+        })
+        .collect();
+    let numbers: Vec<Value> = appends
+        .iter()
+        .map(|(entry, _)| entry["n"].clone())
+        .collect();
+    assert_eq!(numbers, vec![json!(0), json!(1)]);
+    assert!(
+        appends
+            .iter()
+            .all(|(_, envelopes)| envelopes.as_array().map(Vec::len) == Some(1)),
+        "each entry goes with the envelope it was written with"
+    );
+
+    // The relay takes every entry: the first starts the space, and each later one follows it.
+    for (index, (entry, envelopes)) in appends.iter().enumerate() {
+        let body = json!({"entry": entry, "envelopes": envelopes});
+        let taken = if index == 0 {
+            restored.create_space(&body)
+        } else {
+            restored.append_log(&body)
+        };
+        taken.expect("the relay takes the entry");
+    }
+    assert_eq!(restored.log().len(), 2);
+
+    // With the relay at the device's head, nothing is left to append, and the device has finished its append.
+    let at_head = second.run(Input::Log {
+        entries: Value::Array(restored.log()),
+    });
+    assert!(at_head.iter().all(|output| !matches!(
+        output,
+        Output::Request {
+            request: Request::AppendLog { .. }
+        }
+    )));
+    assert!(!second.state.log_due);
+}

@@ -18,6 +18,7 @@ use super::Env;
 use super::convert::to_serde;
 use super::keyring::{EpochKeys, Keyring};
 use super::state::{BundleState, EngineState, StateParts};
+use super::steps::keep_verified_envelopes;
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bundle::{BundleExpectation, KeyBundle, sign_key_bundle, verify_key_bundle};
 use crate::sync::core::bytes::{Random, draw_bytes, equal_bytes, from_hex, to_hex};
@@ -370,7 +371,7 @@ pub fn join(
         device: device.clone(),
     })
     .map_err(sync_problem)?;
-    let state = EngineState::from_parts(StateParts {
+    let mut state = EngineState::from_parts(StateParts {
         me: account_id.to_string(),
         space_id,
         log: log.to_vec(),
@@ -389,6 +390,9 @@ pub fn join(
         ..StateParts::default()
     })
     .map_err(state_problem)?;
+    // An entry whose envelope is the one this account holds for its epoch keeps that envelope, so the phone can append
+    // it again after a relay restore (F3a).
+    keep_verified_envelopes(&mut state);
     Ok(Joined { state, keyring })
 }
 
