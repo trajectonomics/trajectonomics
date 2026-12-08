@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 const SITE_MASCOT = join(import.meta.dir, "..", "public", "mascot")
+const MASCOT_COMPONENT = join(import.meta.dir, "..", "src", "components", "Mascot.astro")
 // The brand lives at the monorepo root, which is three folders up from this file.
 const BRAND_MASCOT = join(
 	import.meta.dir,
@@ -34,5 +35,13 @@ describe("the mascot poses the Site serves", () => {
 				await readFile(join(BRAND_MASCOT, pose)),
 			)
 		}
+	})
+
+	it("include a file for every pose the Mascot component accepts", async () => {
+		const source = await readFile(MASCOT_COMPONENT, "utf8")
+		const union = source.match(/readonly pose:([^\n]+)/)?.[1] ?? ""
+		const accepted = [...union.matchAll(/"([a-z-]+)"/g)].map((match) => `${match[1]}.webp`)
+		expect(accepted.length).toBeGreaterThan(0)
+		expect(await poses(SITE_MASCOT)).toEqual(expect.arrayContaining(accepted))
 	})
 })
