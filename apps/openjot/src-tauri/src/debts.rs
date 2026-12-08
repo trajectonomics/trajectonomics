@@ -4387,15 +4387,21 @@ mod tests {
             "the same payment, with the new amount"
         );
         assert!(!is_tombstone(&conn, "debt_payments", &old_id), "updated, not deleted");
-        let stamped: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sync_field_clocks
-                 WHERE tbl = 'debt_payments' AND row_id = ?1 AND field = 'amount_satang'",
-                params![old_id],
-                |r| r.get(0),
+        let stamped: Vec<String> = conn
+            .prepare(
+                "SELECT field FROM sync_field_clocks
+                 WHERE tbl = 'debt_payments' AND row_id = ?1 ORDER BY field",
             )
-            .expect("count the amount's clock");
-        assert_eq!(stamped, 1, "the amount's own clock moved with the edit");
+            .expect("prepare the payment's field clocks")
+            .query_map(params![old_id], |r| r.get(0))
+            .expect("query the payment's field clocks")
+            .collect::<Result<_, _>>()
+            .expect("read the payment's field clocks");
+        assert_eq!(
+            stamped,
+            vec!["amount_satang".to_string()],
+            "only the amount's own clock moved with the edit"
+        );
         assert_eq!(debt_by_id(&conn, &debt_id).unwrap().unwrap().paid_satang, 30_000);
         cleanup(&path);
     }
