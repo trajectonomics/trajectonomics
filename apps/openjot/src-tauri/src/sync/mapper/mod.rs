@@ -326,14 +326,18 @@ fn sorted(value: JsonValue) -> JsonValue {
     }
 }
 
-/// True when a zero-clock `openjot.<column>` value is the column's own SQL default, evaluated (NULL when it has none). Such a
-/// value is not sent, because the other phone's default supplies it. A name that is not an OpenJot column is not a default.
+/// True when a zero-clock `openjot.*` value is its default, so it is not sent, because the other phone's default supplies it.
+/// The default is the column's own SQL default, evaluated (NULL when it has none), or an empty claims list. A name that is
+/// neither an OpenJot column nor the claims list has no default.
 fn is_column_default(
     conn: &Connection,
     columns: &[ColumnMeta],
     name: &str,
     value: &JsonValue,
 ) -> Result<bool, String> {
+    if name == "openjot.claims" {
+        return Ok(*value == JsonValue::Array(Vec::new()));
+    }
     let Some(column) = name
         .strip_prefix("openjot.")
         .and_then(|bare| columns.iter().find(|candidate| candidate.name == bare))
@@ -441,18 +445,10 @@ fn read_row(
         .iter()
         .map(|(name, _, clock)| (name.clone(), clock.clone()))
         .collect();
-    // A zero-clock OpenJot column that holds its column's default is not sent: the other phone's default supplies it. A
-    // zero-clock OpenJot value that is not the default is sent, because a seed writes it at the floor clock (ADR 0023,
-    // decision 6), and a phone without that seed could not apply the record. A ledger field is always sent: `currency` is
-    // THB at the zero clock, and a virtual account's fields all are (sync-mapper.md).
+    // A ledger field is always sent: `currency` is THB at the zero clock, and a virtual account's fields all are
+    // (sync-mapper.md). An `openjot.*` field is checked for its default once the shadows are in (below).
     let mut fields: BTreeMap<String, (JsonValue, String)> = BTreeMap::new();
     for (name, value, clock) in derived {
-        if clock == ZERO_CLOCK
-            && name.starts_with("openjot.")
-            && is_column_default(conn, columns, &name, &value)?
-        {
-            continue;
-        }
         fields.insert(name, (value, clock));
     }
     for extra in side::read_extras(conn, synced.record_type, key)? {
@@ -469,6 +465,21 @@ fn read_row(
         } else {
             fields.insert(extra.field, (sorted(extra.value), extra.clock));
         }
+    }
+    // A zero-clock OpenJot value that is its default is not sent, because the other phone's default supplies it, whether the
+    // value came from the row or from a shadow. A zero-clock value that is not the default is sent: a seed writes it at the
+    // floor clock (ADR 0023, decision 6), and a phone without that seed could not apply the record.
+    let mut defaults = Vec::new();
+    for (name, (value, clock)) in &fields {
+        if clock == ZERO_CLOCK
+            && name.starts_with("openjot.")
+            && is_column_default(conn, columns, name, value)?
+        {
+            defaults.push(name.clone());
+        }
+    }
+    for name in defaults {
+        fields.remove(&name);
     }
     fields.insert(
         "deleted".to_string(),
@@ -537,7 +548,7 @@ pub fn list_records(conn: &Connection) -> Result<Listed, String> {
                 continue;
             }
             match read_row(conn, synced, &columns, &key)? {
-                Read::State(state) => listed.records.push(state),
+                Read::State(state) => listed.records.push(sent(state)),
                 Read::Absent => {}
                 Read::Unpushable { table, reason } => listed.skipped.push(Skipped {
                     table,
@@ -597,7 +608,32 @@ fn listing(
         (None, Some(hold)) => Some(hold.state),
         (None, None) => None,
     };
-    Ok((state, skip))
+    Ok((state.map(sent), skip))
+}
+
+/// A record as it is sent: a zero-clock `openjot.created_at` or `openjot.updated_at` is left out, because each phone stamps
+/// its own (`sync-mapper.md`, "Clocks on write"). The local view keeps it, so a merge keeps the row's own value.
+fn sent(mut state: RecordState) -> RecordState {
+    state.fields.retain(|name, (_, clock)| {
+        !(columns::is_timestamp_bookkeeping(name) && clock.as_str() == ZERO_CLOCK)
+    });
+    state
+}
+
+/// Gives a zero-clock `created_at` or `updated_at` of a merged record the value the local row holds at the zero clock. The
+/// row keeps its own, so a version that differs only there merges to no change (`sync-mapper.md`, "Clocks on write").
+fn keep_own_timestamps(merged: &mut RecordState, local: &RecordState) {
+    for field in ["openjot.created_at", "openjot.updated_at"] {
+        let own = local
+            .fields
+            .get(field)
+            .filter(|(_, clock)| clock == ZERO_CLOCK);
+        if let (Some((value, _)), Some(entry)) = (own, merged.fields.get_mut(field)) {
+            if entry.1 == ZERO_CLOCK {
+                entry.0 = value.clone();
+            }
+        }
+    }
 }
 
 /// The local state of a record id: its live row, else its tombstone, else (for the seven virtual accounts) the
@@ -658,6 +694,10 @@ fn extras_of(synced: &Synced, columns: &[ColumnMeta], merged: &RecordState) -> V
         .fields
         .iter()
         .filter(|(name, _)| name.as_str() != "deleted")
+        // A zero-clock created_at or updated_at is the row's own value, never a shadow (`sync-mapper.md`, "Clocks on write").
+        .filter(|(name, (_, clock))| {
+            !(columns::is_timestamp_bookkeeping(name) && clock == ZERO_CLOCK)
+        })
         .filter(|(name, _)| match name.strip_prefix("openjot.") {
             Some(column) if columns::is_device_local(synced, column) => false,
             Some(column) if columns::is_key(synced, column) => false,
@@ -938,6 +978,7 @@ fn write_live(
     key: &str,
     merged: RecordState,
     mut reasons: Vec<String>,
+    now_ms: u64,
     report: &mut ApplyReport,
 ) -> Result<(), String> {
     let lookup = match synced.table {
@@ -948,7 +989,13 @@ fn write_live(
         Ok(writes) => writes,
         Err(hold) => return hold_record(tx, merged, hold, reasons, report),
     };
-    if let Err(hold) = columns::finish_writes(synced, columns, &merged, &mut writes) {
+    let base = match columns::live_snapshot(tx, synced, columns, key)? {
+        Some(snapshot) => Some(snapshot_json(&snapshot)?),
+        None => None,
+    };
+    if let Err(hold) =
+        columns::finish_writes(synced, columns, &merged, base.as_ref(), now_ms, &mut writes)
+    {
         return hold_record(tx, merged, hold, reasons, report);
     }
     if let Some(hold) = parent_hold(tx, synced, &merged)? {
@@ -1052,6 +1099,15 @@ fn write_live(
     Ok(())
 }
 
+/// The values of a live row as JSON, in the shape a tombstone holds them.
+fn snapshot_json(snapshot: &Snapshot) -> Result<Map<String, Json>, String> {
+    snapshot
+        .columns
+        .iter()
+        .map(|(name, value)| Ok((name.clone(), columns::sql_serde(value)?)))
+        .collect()
+}
+
 /// Writes a tombstone: the row is deleted (its trigger writes a tombstone that is then overwritten) and the
 /// tombstone JSON is the merged values, in the trigger's shape. A row this phone never had goes straight to
 /// `sync_rows`.
@@ -1066,18 +1122,12 @@ fn write_deleted(
     report: &mut ApplyReport,
 ) -> Result<(), String> {
     let mut writes = decode_fields(tx, synced, columns, &merged).unwrap_or_default();
-    let _ = columns::finish_writes(synced, columns, &merged, &mut writes);
     let live = columns::live_snapshot(tx, synced, columns, key)?;
     let base: Option<Map<String, Json>> = match &live {
-        Some(snapshot) => Some(
-            snapshot
-                .columns
-                .iter()
-                .map(|(name, value)| Ok((name.clone(), columns::sql_serde(value)?)))
-                .collect::<Result<_, String>>()?,
-        ),
+        Some(snapshot) => Some(snapshot_json(snapshot)?),
         None => columns::tombstone_json(tx, synced.table, key)?,
     };
+    let _ = columns::finish_writes(synced, columns, &merged, base.as_ref(), now_ms, &mut writes);
     let object = columns::tombstone_object(tx, synced, columns, &writes, base.as_ref())?;
     let text = serde_json::to_string(&Json::Object(object))
         .map_err(|e| format!("encode a tombstone: {e}"))?;
@@ -1167,6 +1217,21 @@ fn apply_one(
         }
         None => (incoming, Vec::new()),
     };
+    // A zero-clock clash on created_at or updated_at is not flagged: each phone stamps its own, and the row keeps its own
+    // (`sync-mapper.md`, "Clocks on write").
+    let conflicts: Vec<String> = conflicts
+        .into_iter()
+        .filter(|field| {
+            !(columns::is_timestamp_bookkeeping(field)
+                && merged
+                    .fields
+                    .get(field.as_str())
+                    .is_some_and(|(_, clock)| clock.as_str() == ZERO_CLOCK))
+        })
+        .collect();
+    if let Some(own) = &local {
+        keep_own_timestamps(&mut merged, own);
+    }
     if local.as_ref() == Some(&merged) && conflicts.is_empty() {
         // The canonical version is applied and changes nothing. Every write and hold sets the record's Needs review flags
         // again, which drops an `invalid` flag an earlier invalid version left. This path writes none, so it clears it here.
@@ -1188,12 +1253,12 @@ fn apply_one(
         merged
             .fields
             .insert("deleted".to_string(), (JsonValue::Bool(false), fresh));
-        return write_live(tx, synced, &columns, &key, merged, reasons, report);
+        return write_live(tx, synced, &columns, &key, merged, reasons, now_ms, report);
     }
     if deleted {
         return write_deleted(tx, synced, &columns, &key, merged, reasons, now_ms, report);
     }
-    write_live(tx, synced, &columns, &key, merged, reasons, report)
+    write_live(tx, synced, &columns, &key, merged, reasons, now_ms, report)
 }
 
 fn debts_use(conn: &Connection, person: &str) -> Result<bool, String> {

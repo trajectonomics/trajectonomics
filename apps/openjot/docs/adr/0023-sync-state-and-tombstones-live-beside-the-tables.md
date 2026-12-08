@@ -88,7 +88,9 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
    (its tombstone holds), and a seed that is still exactly as written, with no edit, gets the
    floor. `store::set_floor` gives a posting the floor after its record and tags are written. A
    backfill of a row that existed before sync keeps a real tick, because that row may hold the
-   person's edits.
+   person's edits. A seed value that differs between app versions ties at the zero clock: the greater value wins,
+   and the merge flags `same-clock`, except for `openjot.created_at` and `openjot.updated_at`, which are never
+   flagged (`sync-mapper.md`, "Clocks on write").
 
 ## Consequences
 

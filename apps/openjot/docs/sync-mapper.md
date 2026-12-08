@@ -157,9 +157,19 @@ row.
 - **A row the mapper writes** gets `base_hlc` = the zero clock, plus one `sync_field_clocks` row per
   supplied column at that field's clock.
 - **A column nobody supplied** keeps a deterministic default at the zero clock. A zero-clock
-  `openjot.` column is not emitted when it equals its default (`is_column_default`). A zero-clock value
-  that differs from the default, such as a seed's own value, is emitted. A timestamp default comes from
-  the record's lowest non-zero clock.
+  `openjot.` value is sent only when it differs from its default (`is_column_default`): the column's SQL
+  default, or an empty `openjot.claims` list. A zero-clock value that differs from the default, such as a
+  seed's own value, is sent. The rule holds whether the value came from the row or from a shadow.
+- **`openjot.created_at` and `openjot.updated_at` are never sent at the zero clock.** Each phone stamps its
+  own, so a recurring posting that two phones make carries two different timestamps, and neither is sent. The
+  two phones send the same posting, which merges to no change. A zero-clock clash on either field is not a
+  `same-clock` flag, even when the other record comes from an older client. The local row keeps its own value
+  (the merge keeps it; the listing leaves it out), and it is never a shadow.
+- **Writing a row takes its timestamps from the apply.** A new row whose record sends no `created_at` or
+  `updated_at`, or sends one at the zero clock, takes it from the record's lowest non-zero clock, or from the
+  apply's `now_ms` when every clock is the zero clock. So a posting a phone never made is dated when it
+  arrives, never 1970. A zero-clock timestamp in the record is never written. An existing row keeps its own
+  `created_at` and `updated_at` unless the record sends a non-zero clock for them.
 - **This also stops re-flooring.** `store::seed_row` can't re-floor a merged row, because its base no
   longer carries the zero clock.
 - **Pending pushes come from versions, not clocks.** A record with no pushed version is pending. That

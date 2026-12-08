@@ -315,3 +315,7 @@ Each decision is in the code, and the test that holds it is named where one does
   person edits it. Clearing it needs a set-difference on each run; not in this PR.
 - **`Input::Bundle`.** The run does not feed a served bundle to the engine. A bundle is read once, at unlock or join.
 - **The live socket and the hosted relay.** As in Scope above.
+- **`sync.device` is flagged.** The device record is flagged `unmapped`, and the flag is counted in the status' review
+  flags. The record is device bookkeeping and should be neither flagged nor counted. Not in this PR.
+- **The device record waits a run after `devices-disagree`.** On `devices-disagree`, the device record's batch is built
+  but not sent until the next run. Not in this PR.

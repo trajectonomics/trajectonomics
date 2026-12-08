@@ -87,6 +87,9 @@ struct Port {
     stale_pushes: Mutex<u32>,
     /// When set, the next push panics before the relay sees it: the app is killed during the push.
     kill_on_push: Mutex<bool>,
+    /// When set, the relay is replaced by this copy right after the next push is stored, so the push is answered under
+    /// another generation by a copy that may not hold it (a relay restored from a backup while the run was in flight).
+    restore_after_push: Mutex<Option<TestRelay>>,
 }
 
 impl Port {
@@ -205,10 +208,15 @@ impl RelayPort for Port {
             }
         }
         match self.with(|relay| relay.push(&self.account, body)) {
-            Ok(seqs) => Ok(Reply {
-                body: seqs,
-                generation: self.generation_now(),
-            }),
+            Ok(seqs) => {
+                if let Some(copy) = self.restore_after_push.lock().unwrap().take() {
+                    self.with(|relay| *relay = copy);
+                }
+                Ok(Reply {
+                    body: seqs,
+                    generation: self.generation_now(),
+                })
+            }
             Err(Refusal::Stale(ids)) => Err(Failure::Stale(ids)),
             Err(Refusal::Malformed(_)) => Err(Failure::Refused("relay-refused")),
         }
@@ -235,6 +243,7 @@ impl Phone {
                 account: account.to_string(),
                 stale_pushes: Mutex::new(0),
                 kill_on_push: Mutex::new(false),
+                restore_after_push: Mutex::new(None),
             },
         }
     }
@@ -446,6 +455,40 @@ fn a_stale_push_reaches_the_other_phone() {
     a.sync();
     assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
     assert!(snapshot(&a.conn()).contains(&"tag|tag_test|Trip B".to_string()));
+}
+
+/// A push answered under another generation by a restored copy that lacks it: the reply is not taken as an accepted push
+/// (the batch is aborted, and the records stay dirty), so the edit is pushed again and reaches the other phone. Taken as
+/// accepted, the edit would be lost, because the copy never stored it.
+#[test]
+fn a_push_answered_by_another_generation_is_pushed_again_and_reaches_the_other_phone() {
+    let (relay, mut a, mut b) = two_phones();
+    let backup = relay.lock().unwrap().clone();
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip A changed' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    *a.port.restore_after_push.lock().unwrap() = Some(backup.restored_as(RESTORED_GENERATION));
+    a.sync();
+    // The reply is an abort of the batch, not a push the engine can take as accepted, so the run is not a problem.
+    assert_eq!(a.status().state, "idle", "{:?}", a.status());
+    b.sync();
+    a.sync();
+    b.sync();
+    assert_eq!(
+        dirty_records(&a),
+        0,
+        "nothing is left unpushed: {}",
+        dirty_keys(&a)
+    );
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+    assert!(
+        snapshot(&b.conn()).contains(&"tag|tag_test|Trip A changed".to_string()),
+        "the edit reached the other phone: {:?}",
+        snapshot(&b.conn())
+    );
 }
 
 #[test]

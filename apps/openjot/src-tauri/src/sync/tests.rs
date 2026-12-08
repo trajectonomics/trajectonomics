@@ -9,7 +9,7 @@ use chrono::{Datelike, Local, NaiveDate};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, params};
 
-use super::clock::{CLOCK_SQL, FLOOR_CLOCK_SQL};
+use super::clock::{CLOCK_SQL, FLOOR_CLOCK_SQL, OLD_FLOOR_CLOCK_SQL};
 use super::store::{self, field_clock, restore_row, row_state};
 use super::tables::{CHILDREN, DEVICE_ONLY, SYNCED, key_expr, quote};
 use crate::db::{
@@ -1148,6 +1148,60 @@ fn an_install_that_wrote_the_old_floor_moves_it_to_the_zero_clock_once() {
         row_state(&conn, &tbl, &key).unwrap().unwrap().base_hlc,
         zero
     );
+}
+
+#[test]
+fn init_db_moves_an_old_floor_when_the_database_opens() {
+    let scratch = Scratch::new();
+    let field_row: String;
+    {
+        let conn = init_db(&scratch.0).unwrap();
+        // An install from before the zero clock: every row, and one field clock, carries this device's old floor.
+        conn.execute_batch(&format!(
+            "UPDATE sync_rows SET base_hlc = {old};
+             INSERT INTO sync_field_clocks (tbl, row_id, field, hlc)
+                 SELECT tbl, row_id, 'name_en', {old} FROM sync_rows WHERE tbl = 'accounts' LIMIT 1;",
+            old = OLD_FLOOR_CLOCK_SQL
+        ))
+        .unwrap();
+        field_row = conn
+            .query_row(
+                "SELECT row_id FROM sync_field_clocks WHERE tbl = 'accounts' AND field = 'name_en'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    }
+    // Opening the database again is what moves the floor.
+    let conn = init_db(&scratch.0).unwrap();
+    let zero = floor_clock(&conn);
+    let old: String = conn
+        .query_row(&format!("SELECT {OLD_FLOOR_CLOCK_SQL}"), [], |r| r.get(0))
+        .unwrap();
+    let left: i64 = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM sync_rows WHERE base_hlc = ?1)
+                  + (SELECT COUNT(*) FROM sync_field_clocks WHERE hlc = ?1)",
+            params![old],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0, "no clock is left at this device's old floor");
+    assert_eq!(
+        row_state(&conn, "accounts", &field_row)
+            .unwrap()
+            .unwrap()
+            .base_hlc,
+        zero
+    );
+    let hlc: String = conn
+        .query_row(
+            "SELECT hlc FROM sync_field_clocks WHERE tbl = 'accounts' AND field = 'name_en' AND row_id = ?1",
+            params![field_row],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(hlc, zero, "the field clock is the zero clock");
 }
 
 #[test]
