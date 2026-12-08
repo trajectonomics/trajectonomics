@@ -98,4 +98,4 @@ pub use wire_pull_response::{PullResponse, PulledChange, validate_pull_response}
 pub use wire_push::{PushAccepted, PushChange, PushRequest, PushStale, validate_push};
 
 #[cfg(test)]
-mod vectors;
+pub(crate) mod vectors;
