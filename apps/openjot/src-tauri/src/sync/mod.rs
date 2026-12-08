@@ -2,6 +2,7 @@
 //! syncs, and the tombstones and per-field clocks that generated triggers keep.
 
 pub mod clock;
+pub mod core;
 pub mod store;
 pub mod tables;
 
