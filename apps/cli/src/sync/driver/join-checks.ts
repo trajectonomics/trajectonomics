@@ -1,8 +1,16 @@
 import type { Database } from "bun:sqlite"
-import { replayLog, type SignedKeyBundle } from "@trajectonomics/sync-core"
+import {
+	type JsonObject,
+	type JsonValue,
+	type LogEntry,
+	replayLog,
+	type SignedKeyBundle,
+} from "@trajectonomics/sync-core"
 import { type AppError, fail, isAppError } from "../../errors"
 import { PROGRAM_NAME } from "../../program-name"
+import { publicKeysOf } from "../keys/account-keys"
 import type { KeysFile } from "../keys/keys-file"
+import type { UnlockedKeys } from "../keys/unlock"
 import type { RelayClient } from "../relay/client"
 import { relayError } from "../relay/failure"
 import { syncEnabled } from "../store/tables"
@@ -60,4 +68,53 @@ export function setUpElsewhere(existing: KeysFile | null, account: Account): boo
 		existing !== null &&
 		(existing.accountId !== account.accountId || existing.spaceId !== account.spaceId)
 	)
+}
+
+/** The space a join checks a log against: this account, the space the relay names for it, and its identity's Ed25519 key. */
+export type Founder = {
+	readonly accountId: string
+	readonly spaceId: string
+	readonly ed25519: string
+}
+
+/**
+ * Whether `entry` is the genesis of the space `founder` founded (ADR-0095 §2, trust on join): the entry that starts
+ * the space, authored by the account and naming it, and holding the Ed25519 key of the account's identity. Replay
+ * does not establish this, because a relay can found a space of its own and sign its genesis with a key its body names.
+ */
+export function isFoundedBy(entry: LogEntry | undefined, founder: Founder): boolean {
+	if (entry === undefined || entry.kind !== "genesis") return false
+	return (
+		entry.space_id === founder.spaceId &&
+		entry.author === founder.accountId &&
+		entry.body["account_id"] === founder.accountId &&
+		ed25519Named(entry.body) === founder.ed25519
+	)
+}
+
+/** The Ed25519 key a genesis body's `public_keys` names (the field path the log's body rules use), if it names one. */
+function ed25519Named(body: JsonObject): JsonValue | undefined {
+	const keys = body["public_keys"]
+	if (typeof keys !== "object" || keys === null || Array.isArray(keys)) return undefined
+	return keys["ed25519"]
+}
+
+/**
+ * The refusal when the log a join read, or the genesis a resumed join stored, is not a space this account founded.
+ * It runs after the whole log is read and before anything is written (ADR-0095 §2).
+ */
+export function untrustedSpaceRefusal(args: {
+	readonly account: Account
+	readonly unlocked: UnlockedKeys
+	readonly whole: WholeLog
+	readonly existing: KeysFile | null
+}): AppError | undefined {
+	const founder: Founder = {
+		accountId: args.account.accountId,
+		spaceId: args.account.spaceId,
+		ed25519: publicKeysOf(args.unlocked.identity).ed25519,
+	}
+	const offered = isFoundedBy(args.whole.entries[0], founder)
+	const stored = args.existing === null || isFoundedBy(args.existing.genesis, founder)
+	return offered && stored ? undefined : fail("sync_space_untrusted")
 }

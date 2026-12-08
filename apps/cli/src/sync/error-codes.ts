@@ -54,6 +54,11 @@ export const syncErrorCodes = {
 		message:
 			"Joining needs an empty ledger: this one already holds rows beyond the personal entity.",
 	},
+	sync_space_untrusted: {
+		exit: 3,
+		message:
+			"The relay offered a space this account did not create, so this device did not join it.",
+	},
 	sync_no_account: {
 		exit: 3,
 		message: "The sync relay has no account for this sign-in.",

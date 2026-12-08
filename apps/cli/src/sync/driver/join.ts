@@ -6,7 +6,14 @@ import type { UnlockedKeys } from "../keys/unlock"
 import { parseRelayOrigin } from "../relay/origin"
 import { runAttempt } from "./attempt"
 import { attemptUntilCommitted } from "./cycle"
-import { type Account, accountOf, joinRefusal, setUpElsewhere, wholeLogOf } from "./join-checks"
+import {
+	type Account,
+	accountOf,
+	joinRefusal,
+	setUpElsewhere,
+	untrustedSpaceRefusal,
+	wholeLogOf,
+} from "./join-checks"
 import { type JoinSecret, joinedKeysOf, unlockOf } from "./join-keys"
 import { startJoined } from "./join-start"
 import type { WholeLog } from "./log-read"
@@ -54,6 +61,8 @@ export async function joinSync(input: JoinInput): Promise<JoinResult | AppError>
 	const whole = await wholeLogOf(input.relay, account.spaceId)
 	if (isAppError(whole)) return whole
 	if (setUpElsewhere(existing, account)) return fail("sync_already_set_up_elsewhere")
+	const untrusted = untrustedSpaceRefusal({ account, unlocked, whole, existing })
+	if (untrusted !== undefined) return untrusted
 	return joinWith(input, { origin, existing, account, unlocked, whole })
 }
 
