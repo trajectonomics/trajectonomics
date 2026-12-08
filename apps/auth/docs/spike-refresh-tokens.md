@@ -148,7 +148,7 @@ The access JWT's meaningful claims (no user identifier copied):
 ```
 
 `jose.jwtVerify(token, createLocalJWKSet(jwks), { issuer, audience: "https://trajectonomics.com/data", algorithms: ["EdDSA"] })`
-passed. The same call with `audience: "https://relay.trajectonomics.com"` failed with
+passed. The same call with the relay audience (the old `relay.` host, before 1407) failed with
 `unexpected "aud" claim value`, and `algorithms: ["RS256"]` failed. A resource server must therefore
 accept an audience **array that contains** its own URI; the userinfo endpoint is a second audience
 on OIDC access tokens. Do not compare the whole `aud` array for equality.
