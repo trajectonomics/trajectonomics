@@ -4,11 +4,15 @@
 //! caller then overwrites the clocks with the merged ones (`set_clocks`), so an apply never leaves a
 //! local tick on a record (`sync-mapper.md`, "Apply rules").
 
-use rusqlite::{Transaction, params, params_from_iter, types::Value};
+use rusqlite::{OptionalExtension, Transaction, params, params_from_iter, types::Value};
 
 use super::ZERO_CLOCK;
 use crate::legs::RecordLeg;
+use crate::sync::core::jcs::{JsonValue, canonicalize};
 use crate::sync::tables::{Synced, quote};
+
+/// The record type of a transaction. Its `tags` shadows are extra fields of this type (`sync-mapper.md`, "Shadows").
+const TRANSACTION: &str = "ledger.transaction";
 
 /// What one decoded record writes: its columns, the clock of each column or child field, and the child
 /// lists of a transaction (`None` leaves a child table alone).
@@ -233,5 +237,130 @@ pub fn delete_row(
         ),
         params_from_iter(key.iter().map(|(_, value)| value.clone())),
     )?;
+    Ok(())
+}
+
+/// A record that names a tag a cascade is about to change here. Its `_tags` clock and its `tags` shadow are read
+/// before the cascade, and put back after it, so the only change on this phone is the value (`sync-mapper.md`,
+/// "Cascades").
+#[derive(Clone, Debug, PartialEq)]
+pub struct TagsClocks {
+    record_id: String,
+    /// The `_tags` clock, or `None` when the record has no clock of its own and its row's base applies.
+    tags_clock: Option<String>,
+    /// The `tags` shadow's clock and its list of tag ids, or `None` when the record keeps no shadow.
+    shadow: Option<(String, Vec<String>)>,
+}
+
+/// Reads the `_tags` clock and the `tags` shadow of each record that names `tag_id`, before a cascade ticks them.
+pub fn preserve_tags_clocks(tx: &Transaction<'_>, tag_id: &str) -> Result<Vec<TagsClocks>, String> {
+    let records: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT record_id FROM record_tags WHERE tag_id = ?1 ORDER BY record_id")
+            .map_err(|e| format!("list the records of tag {tag_id}: {e}"))?;
+        let rows = stmt
+            .query_map(params![tag_id], |r| r.get::<_, String>(0))
+            .map_err(|e| format!("list the records of tag {tag_id}: {e}"))?;
+        rows.collect::<rusqlite::Result<Vec<String>>>()
+            .map_err(|e| format!("list the records of tag {tag_id}: {e}"))?
+    };
+    let mut saved = Vec::with_capacity(records.len());
+    for record_id in records {
+        let tags_clock: Option<String> = tx
+            .query_row(
+                "SELECT hlc FROM sync_field_clocks WHERE tbl = 'records' AND row_id = ?1 AND field = '_tags'",
+                params![record_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("read the tags clock of {record_id}: {e}"))?;
+        let shadow: Option<(String, String)> = tx
+            .query_row(
+                "SELECT value, hlc FROM sync_extra_fields WHERE record_type = ?1 AND record_id = ?2 AND field = 'tags'",
+                params![TRANSACTION, record_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| format!("read the tags shadow of {record_id}: {e}"))?;
+        let shadow = match shadow {
+            Some((text, clock)) => {
+                let tags: Vec<String> = serde_json::from_str(&text)
+                    .map_err(|e| format!("the tags shadow of {record_id} is not a list: {e}"))?;
+                Some((clock, tags))
+            }
+            None => None,
+        };
+        saved.push(TagsClocks {
+            record_id,
+            tags_clock,
+            shadow,
+        });
+    }
+    Ok(saved)
+}
+
+/// Moves the records of a tag taken out for a name clash to the keeper that now holds the name. Each record names the
+/// keeper, and keeps the clocks it had. The keeper must be written first: `record_tags` references `tags`.
+pub fn reroute_tags(
+    tx: &Transaction<'_>,
+    saved: &[TagsClocks],
+    from: &str,
+    to: &str,
+) -> Result<(), String> {
+    for item in saved {
+        tx.execute(
+            "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
+            params![item.record_id, to],
+        )
+        .map_err(|e| format!("re-point the tag {from}: {e}"))?;
+    }
+    restore_tags_clocks(tx, saved, |tag| {
+        let moved = if tag == from { to } else { tag };
+        Some(moved.to_string())
+    })
+}
+
+/// Puts back what a cascade ticked. Each record gets its saved `_tags` clock (or none, so its row's base applies
+/// again), and its `tags` shadow keeps its clock with each tag mapped by `map`: `None` drops a removed tag, and a new
+/// id moves a tag. The list keeps its order and has no repeats.
+pub fn restore_tags_clocks(
+    tx: &Transaction<'_>,
+    saved: &[TagsClocks],
+    map: impl Fn(&str) -> Option<String>,
+) -> Result<(), String> {
+    for item in saved {
+        match &item.tags_clock {
+            Some(clock) => tx.execute(
+                "INSERT INTO sync_field_clocks (tbl, row_id, field, hlc) VALUES ('records', ?1, '_tags', ?2)
+                 ON CONFLICT (tbl, row_id, field) DO UPDATE SET hlc = excluded.hlc",
+                params![item.record_id, clock],
+            ),
+            None => tx.execute(
+                "DELETE FROM sync_field_clocks WHERE tbl = 'records' AND row_id = ?1 AND field = '_tags'",
+                params![item.record_id],
+            ),
+        }
+        .map_err(|e| format!("put back the tags clock of {}: {e}", item.record_id))?;
+        if let Some((clock, tags)) = &item.shadow {
+            let mut kept: Vec<String> = Vec::new();
+            for tag in tags {
+                if let Some(tag) = map(tag) {
+                    if !kept.contains(&tag) {
+                        kept.push(tag);
+                    }
+                }
+            }
+            let text = canonicalize(&JsonValue::Array(
+                kept.into_iter().map(JsonValue::Str).collect(),
+            ))
+            .map_err(|e| e.message)?;
+            tx.execute(
+                "UPDATE sync_extra_fields SET value = ?1, hlc = ?2
+                 WHERE record_type = ?3 AND record_id = ?4 AND field = 'tags'",
+                params![text, clock, TRANSACTION, item.record_id],
+            )
+            .map_err(|e| format!("put back the tags shadow of {}: {e}", item.record_id))?;
+        }
+    }
     Ok(())
 }

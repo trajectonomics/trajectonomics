@@ -6,12 +6,16 @@
 use std::collections::BTreeMap;
 
 use super::account::{Lookup, NO_INCOME, NO_SPENDING, NO_WALLET, deduction_account};
-use super::amount::{from_decimal, to_decimal};
+use super::amount::{AmountError, from_decimal, to_decimal};
 use super::columns::{Clocks, Snapshot};
 use super::write::Writes;
-use super::{Field, Hold, ZERO_CLOCK};
+use super::{
+    Field, Hold, UNPUSHABLE_AMOUNT, UNPUSHABLE_CURRENCY, UNPUSHABLE_KIND, UNPUSHABLE_PART,
+    UNPUSHABLE_TRANSFER, ZERO_CLOCK,
+};
 use crate::legs::{DEDUCTION_KINDS, RecordLeg, ledger_legs};
-use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::jcs::{JsonValue, MAX_SAFE_INTEGER};
+use crate::sync::core::ledger::minor_digits;
 use crate::sync::core::merge::RecordState;
 use rusqlite::types::Value;
 
@@ -77,15 +81,31 @@ fn wallet_side(pocket: Option<&String>, account: Option<&String>) -> String {
     }
 }
 
-/// The legs of a transaction (`sync-mapper.md`, "Legs"). `parents` gives each pocket's wallet. `None` when a
-/// leg cannot be written: an unknown kind, a magnitude over 2^53 − 1 minor units, a currency without digits,
-/// or a part with no category. Such a record is not pushed.
-pub fn encode_legs(row: &TxLegs, parents: &BTreeMap<String, String>) -> Option<Vec<JsonValue>> {
+/// The legs of a transaction (`sync-mapper.md`, "Legs"). `parents` gives each pocket's wallet. `Err` with the reason
+/// code when a leg cannot be written: an unknown kind, a currency without digits, a magnitude over 2^53 − 1 minor
+/// units, a transfer with parts, or a part with no category. Such a record is not pushed.
+pub fn encode_legs(
+    row: &TxLegs,
+    parents: &BTreeMap<String, String>,
+) -> Result<Vec<JsonValue>, &'static str> {
     if !matches!(row.kind.as_str(), "spending" | "income" | "transfer") {
-        return None;
+        return Err(UNPUSHABLE_KIND);
     }
     let currency = row.currency.as_str();
-    let text_amount = |minor: i64| to_decimal(minor, currency).ok();
+    if minor_digits(currency).is_err() {
+        return Err(UNPUSHABLE_CURRENCY);
+    }
+    // Checked before any sum or negation: `ledger_legs` does plain arithmetic on these amounts.
+    let in_range = |minor: i64| minor.unsigned_abs() <= MAX_SAFE_INTEGER.unsigned_abs();
+    if !in_range(row.amount) || !row.parts.iter().all(|part| in_range(part.amount_satang)) {
+        return Err(UNPUSHABLE_AMOUNT);
+    }
+    let text_amount = |minor: i64| {
+        to_decimal(minor, currency).map_err(|error| match error {
+            AmountError::UnknownCurrency => UNPUSHABLE_CURRENCY,
+            AmountError::OutOfRange | AmountError::Malformed => UNPUSHABLE_AMOUNT,
+        })
+    };
     let parent_of = |pocket: &Option<String>, account: &Option<String>| -> Option<String> {
         pocket.as_ref().map(|p| {
             parents
@@ -119,7 +139,7 @@ pub fn encode_legs(row: &TxLegs, parents: &BTreeMap<String, String>) -> Option<V
 
     if row.kind == "transfer" {
         if !row.parts.is_empty() {
-            return None;
+            return Err(UNPUSHABLE_TRANSFER);
         }
         let to_account = wallet_side(row.to_pocket_id.as_ref(), row.to_account_id.as_ref());
         let mut to_hints = vec![(ROLE, text("to"))];
@@ -132,7 +152,7 @@ pub fn encode_legs(row: &TxLegs, parents: &BTreeMap<String, String>) -> Option<V
             currency,
             to_hints,
         ));
-        return Some(legs);
+        return Ok(legs);
     }
 
     let stored = ledger_legs(&row.kind, row.amount, &row.parts);
@@ -141,16 +161,17 @@ pub fn encode_legs(row: &TxLegs, parents: &BTreeMap<String, String>) -> Option<V
         None if row.kind == "income" => NO_INCOME.to_string(),
         None => NO_SPENDING.to_string(),
     };
+    let main_amount = *stored.get(1).ok_or(UNPUSHABLE_KIND)?;
     legs.push(leg(
         &main_account,
-        &text_amount(*stored.get(1)?)?,
+        &text_amount(main_amount)?,
         currency,
         vec![(ROLE, text("main"))],
     ));
     for (part, amount) in row.parts.iter().zip(stored.iter().skip(2)) {
         let amount_text = text_amount(*amount)?;
         if part.kind == "category" {
-            let category = part.category_id.as_ref()?;
+            let category = part.category_id.as_ref().ok_or(UNPUSHABLE_PART)?;
             legs.push(leg(
                 category,
                 &amount_text,
@@ -169,10 +190,10 @@ pub fn encode_legs(row: &TxLegs, parents: &BTreeMap<String, String>) -> Option<V
                 hints,
             ));
         } else {
-            return None;
+            return Err(UNPUSHABLE_PART);
         }
     }
-    Some(legs)
+    Ok(legs)
 }
 
 /// Reads one leg: its account, its amount in THB minor units, and its hints. A leg that is not an object
@@ -409,13 +430,13 @@ fn latest(clocks: &[&str]) -> String {
 }
 
 /// The ledger fields of a transaction row, each with its clock (`sync-mapper.md`, "ledger.transaction"). The
-/// `legs` clock is the largest of its source columns' clocks and `_legs`. `None` when the legs cannot be
-/// written (`encode_legs`).
+/// `legs` clock is the largest of its source columns' clocks and `_legs`. `Err` with the reason code when the legs
+/// cannot be written (`encode_legs`).
 pub fn encode_tx(
     snapshot: &Snapshot,
     clocks: &Clocks,
     parents: &BTreeMap<String, String>,
-) -> Option<Vec<Field>> {
+) -> Result<Vec<Field>, &'static str> {
     let text = |column: &str| -> Option<String> {
         match snapshot.columns.get(column) {
             Some(Value::Text(text)) => Some(text.clone()),
@@ -464,7 +485,7 @@ pub fn encode_tx(
             ])
         })
         .collect();
-    Some(vec![
+    Ok(vec![
         (
             "date".into(),
             optional(text("local_date")),

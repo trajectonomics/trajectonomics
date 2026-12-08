@@ -9,7 +9,10 @@ use super::account;
 use super::amount::{AmountError, from_decimal, to_decimal};
 use super::columns::Clocks;
 use super::side;
-use super::{ApplyReport, Field, adopt_extras, apply, list_records, read_record, retry_held};
+use super::{
+    ApplyReport, Field, Skipped, UNPUSHABLE_AMOUNT, UNPUSHABLE_KIND, adopt_extras, apply,
+    list_records, read_record, retry_held,
+};
 use crate::db::init_db;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::ledger::{AccountIndex, AccountInfo};
@@ -164,6 +167,11 @@ fn apply_to(conn: &mut Connection, records: &[RecordState]) -> ApplyReport {
     report
 }
 
+/// The records `list_records` sends. Its skipped rows are checked where a test names them.
+fn listed_records(conn: &Connection) -> Result<Vec<RecordState>, String> {
+    list_records(conn).map(|listed| listed.records)
+}
+
 /// The records with each cascaded tombstone's `deleted` clock set to a constant. A cascade keeps the tick its own
 /// delete made on this phone (`sync-mapper.md`, "Deletes"), so those clocks differ from A's by design.
 fn masked(records: Vec<RecordState>) -> Vec<RecordState> {
@@ -280,7 +288,7 @@ fn assert_valid_transaction(record: &RecordState, accounts: &AccountIndex) {
 #[test]
 fn every_synced_table_round_trips_through_an_empty_database() {
     let a = sample();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let mut b = empty();
     let report = apply_to(&mut b, &records);
     assert_eq!(report.held, 0, "nothing is held: {:?}", held_reasons(&b));
@@ -299,7 +307,7 @@ fn every_synced_table_round_trips_through_an_empty_database() {
             synced.table
         );
     }
-    assert_eq!(sorted(list_records(&b).unwrap()), sorted(records));
+    assert_eq!(sorted(listed_records(&b).unwrap()), sorted(records));
     println!("round trip iterated the registry: {}", tables.join(", "));
     let review: i64 = b
         .query_row("SELECT COUNT(*) FROM sync_review", [], |r| r.get(0))
@@ -314,23 +322,23 @@ fn every_synced_table_round_trips_through_an_empty_database() {
 #[test]
 fn a_tombstone_round_trips_and_restores() {
     let a = sample();
-    let before = list_records(&a).unwrap();
+    let before = listed_records(&a).unwrap();
     let mut b = empty();
     apply_to(&mut b, &before);
     assert_eq!(
-        sorted(list_records(&b).unwrap()),
+        sorted(listed_records(&b).unwrap()),
         sorted(before.clone()),
         "the first apply writes A's rows and clocks"
     );
     a.execute("DELETE FROM records WHERE id = 'rec_spend'", [])
         .unwrap();
-    let after = list_records(&a).unwrap();
+    let after = listed_records(&a).unwrap();
     let deleted = one(&after, "ledger.transaction", "rec_spend");
     assert_eq!(field(&deleted, "deleted").0, JsonValue::Bool(true));
     apply_to(&mut b, &after);
     assert_eq!(count(&b, "records"), 1, "rec_spend is gone from B");
     assert_eq!(
-        sorted(masked(list_records(&b).unwrap())),
+        sorted(masked(listed_records(&b).unwrap())),
         sorted(masked(after.clone()))
     );
     assert!(
@@ -391,7 +399,7 @@ fn each_transaction_shape_is_valid_with_its_accounts() {
     let conn = sample();
     add_shapes(&conn);
     // card_ktc is one of the seeded accounts, so the card shapes' legs have an account.
-    let records = list_records(&conn).unwrap();
+    let records = listed_records(&conn).unwrap();
     let accounts = account_index_of(&records);
     for id in [
         "shape_income",
@@ -411,7 +419,7 @@ fn each_transaction_shape_is_valid_with_its_accounts() {
     // The shapes also survive a round trip.
     let mut b = empty();
     apply_to(&mut b, &records);
-    assert_eq!(sorted(list_records(&b).unwrap()), sorted(records));
+    assert_eq!(sorted(listed_records(&b).unwrap()), sorted(records));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -421,7 +429,7 @@ fn each_transaction_shape_is_valid_with_its_accounts() {
 #[test]
 fn every_emitted_account_is_valid_including_the_virtual_ones() {
     let conn = sample();
-    let records = list_records(&conn).unwrap();
+    let records = listed_records(&conn).unwrap();
     let mut checked = 0;
     for record in records.iter().filter(|r| r.record_type == "ledger.account") {
         let values = values_of(record).unwrap();
@@ -457,7 +465,7 @@ fn every_emitted_account_is_valid_including_the_virtual_ones() {
 #[test]
 fn unknown_fields_and_unmapped_records_are_sent_back_unchanged() {
     let a = sample();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let spend = one(&records, "ledger.transaction", "rec_spend");
 
     // An extra key on a leg, carried by a newer legs field.
@@ -499,7 +507,7 @@ fn unknown_fields_and_unmapped_records_are_sent_back_unchanged() {
         report.held, 1,
         "the entity is held as unmapped; the transaction is written"
     );
-    let back = list_records(&b).unwrap();
+    let back = listed_records(&b).unwrap();
     assert_eq!(
         legs_of(&one(&back, "ledger.transaction", "rec_spend")),
         legs,
@@ -576,7 +584,7 @@ fn device_local_columns_never_appear_and_apply_never_overwrites_them() {
     let a = sample();
     a.execute("DELETE FROM slips WHERE id = 'slip_test'", [])
         .unwrap();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let local_names: Vec<&str> = DEVICE_ONLY
         .iter()
         .map(|d| d.table)
@@ -667,7 +675,7 @@ fn a_record_with_a_currency_round_trips_with_its_digits() {
            VALUES ('rec_dinar', 'spending', 1234, 'BHD', '2026-01-10', 'bank_test', 'cat_test', 'x', 'x');",
     )
     .unwrap();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let yen = one(&records, "ledger.transaction", "rec_yen");
     let dinar = one(&records, "ledger.transaction", "rec_dinar");
     let JsonValue::Array(yen_legs) = legs_of(&yen) else {
@@ -720,22 +728,44 @@ fn a_record_with_a_currency_round_trips_with_its_digits() {
 }
 
 #[test]
-fn an_amount_over_the_safe_integer_is_not_pushed() {
+fn a_row_whose_legs_cannot_be_written_is_skipped_with_its_reason() {
     let a = sample();
-    a.execute(
+    a.execute_batch(
         "INSERT INTO records (id, kind, amount_satang, local_date, account_id, category_id, created_at, updated_at)
-           VALUES ('rec_huge', 'spending', 9007199254740992, '2026-01-10', 'bank_test', 'cat_test', 'x', 'x')",
-        [],
+           VALUES ('rec_huge', 'spending', 9007199254740992, '2026-01-10', 'bank_test', 'cat_test', 'x', 'x');
+         INSERT INTO records (id, kind, amount_satang, local_date, account_id, category_id, created_at, updated_at)
+           VALUES ('rec_odd', 'refund', 500, '2026-01-10', 'bank_test', 'cat_test', 'x', 'x');",
     )
     .unwrap();
-    let records = list_records(&a).unwrap();
-    assert!(
-        !records.iter().any(|r| r.id == "rec_huge"),
-        "the record is not pushed"
+    let listed = list_records(&a).unwrap();
+    let mut skipped = listed.skipped.clone();
+    skipped.sort_by(|x, y| x.id.cmp(&y.id));
+    assert_eq!(
+        skipped,
+        vec![
+            Skipped {
+                table: "records",
+                id: "rec_huge".to_string(),
+                reason: UNPUSHABLE_AMOUNT,
+            },
+            Skipped {
+                table: "records",
+                id: "rec_odd".to_string(),
+                reason: UNPUSHABLE_KIND,
+            },
+        ],
+        "each row names its reason"
     );
     assert!(
-        records.iter().any(|r| r.id == "rec_spend"),
-        "the other records are"
+        !listed
+            .records
+            .iter()
+            .any(|r| r.id == "rec_huge" || r.id == "rec_odd"),
+        "neither row is pushed"
+    );
+    assert!(
+        listed.records.iter().any(|r| r.id == "rec_spend"),
+        "the other records are listed"
     );
 }
 
@@ -790,7 +820,7 @@ fn legs_takes_the_largest_of_its_sources_and_a_note_leaves_it_alone() {
 #[test]
 fn two_phones_edits_to_one_transaction_merge_into_one_whole_legs_field() {
     let a0 = sample();
-    let shared = list_records(&a0).unwrap();
+    let shared = listed_records(&a0).unwrap();
     let mut a = sample();
     let mut b = empty();
     apply_to(&mut b, &shared);
@@ -806,12 +836,12 @@ fn two_phones_edits_to_one_transaction_merge_into_one_whole_legs_field() {
     )
     .unwrap();
     let a_rec = one(
-        &list_records(&a).unwrap(),
+        &listed_records(&a).unwrap(),
         "ledger.transaction",
         "rec_spend",
     );
     let b_rec = one(
-        &list_records(&b).unwrap(),
+        &listed_records(&b).unwrap(),
         "ledger.transaction",
         "rec_spend",
     );
@@ -822,18 +852,18 @@ fn two_phones_edits_to_one_transaction_merge_into_one_whole_legs_field() {
     };
     let expected_legs = legs_of(newer);
 
-    let a_all = list_records(&a).unwrap();
-    let b_all = list_records(&b).unwrap();
+    let a_all = listed_records(&a).unwrap();
+    let b_all = listed_records(&b).unwrap();
     let report_a = apply_to(&mut a, &b_all);
     let report_b = apply_to(&mut b, &a_all);
     assert_eq!((report_a.held, report_b.held), (0, 0));
     let merged_a = one(
-        &list_records(&a).unwrap(),
+        &listed_records(&a).unwrap(),
         "ledger.transaction",
         "rec_spend",
     );
     let merged_b = one(
-        &list_records(&b).unwrap(),
+        &listed_records(&b).unwrap(),
         "ledger.transaction",
         "rec_spend",
     );
@@ -864,7 +894,7 @@ fn two_phones_edits_to_one_transaction_merge_into_one_whole_legs_field() {
 #[test]
 fn a_newer_legs_field_alone_rewrites_the_columns() {
     let a = sample();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let mut b = empty();
     apply_to(&mut b, &records);
     let spend = one(&records, "ledger.transaction", "rec_spend");
@@ -899,7 +929,7 @@ fn a_newer_legs_field_alone_rewrites_the_columns() {
 #[test]
 fn a_newer_name_alone_renames_both_languages() {
     let a = sample();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let mut b = empty();
     apply_to(&mut b, &records);
     let bank = one(&records, "ledger.account", "bank_test");
@@ -947,7 +977,7 @@ fn sync_state(conn: &Connection) -> Vec<String> {
 #[test]
 fn apply_leaves_the_merged_clocks_and_a_second_apply_changes_nothing() {
     let a = sample();
-    let records = list_records(&a).unwrap();
+    let records = listed_records(&a).unwrap();
     let mut b = empty();
     apply_to(&mut b, &records);
     let once = sync_state(&b);
@@ -958,7 +988,7 @@ fn apply_leaves_the_merged_clocks_and_a_second_apply_changes_nothing() {
         "a second apply writes no clock, row or flag"
     );
     assert_eq!(report.written, 0, "nothing is written twice: {report:?}");
-    assert_eq!(sorted(list_records(&b).unwrap()), sorted(records.clone()));
+    assert_eq!(sorted(listed_records(&b).unwrap()), sorted(records.clone()));
 
     // A later local edit beats the applied clock.
     let applied = one(&records, "ledger.transaction", "rec_spend");
@@ -982,7 +1012,7 @@ fn apply_leaves_the_merged_clocks_and_a_second_apply_changes_nothing() {
 #[test]
 fn a_transaction_pulled_before_its_wallet_is_written_at_once() {
     let mut b = empty();
-    let records = list_records(&sample()).unwrap();
+    let records = listed_records(&sample()).unwrap();
     let spend = one(&records, "ledger.transaction", "rec_spend");
     let mut legs = legs_of(&spend);
     if let JsonValue::Array(items) = &mut legs {
@@ -1004,7 +1034,7 @@ fn a_transaction_pulled_before_its_wallet_is_written_at_once() {
 
 #[test]
 fn a_delete_on_one_phone_and_an_edit_on_the_other_end_as_a_tombstone() {
-    let shared = list_records(&sample()).unwrap();
+    let shared = listed_records(&sample()).unwrap();
     let mut a = sample();
     let mut b = empty();
     apply_to(&mut b, &shared);
@@ -1016,13 +1046,13 @@ fn a_delete_on_one_phone_and_an_edit_on_the_other_end_as_a_tombstone() {
     .unwrap();
     a.execute("DELETE FROM records WHERE id = 'rec_spend'", [])
         .unwrap();
-    apply_to(&mut b, &list_records(&a).unwrap());
+    apply_to(&mut b, &listed_records(&a).unwrap());
     assert_eq!(
         count(&b, "records"),
         1,
         "B's record is deleted by A's later delete"
     );
-    apply_to(&mut a, &list_records(&b).unwrap());
+    apply_to(&mut a, &listed_records(&b).unwrap());
     let a_view = state(&a, "ledger.transaction", "rec_spend");
     assert_eq!(
         field(&a_view, "deleted").0,
@@ -1038,21 +1068,21 @@ fn a_delete_on_one_phone_and_an_edit_on_the_other_end_as_a_tombstone() {
 
 #[test]
 fn a_pulled_live_record_restores_a_tombstone_without_restore_row() {
-    let shared = list_records(&sample()).unwrap();
+    let shared = listed_records(&sample()).unwrap();
     let a = sample();
     let mut b = empty();
     apply_to(&mut b, &shared);
     let live = count(&b, "records");
     a.execute("DELETE FROM records WHERE id = 'rec_spend'", [])
         .unwrap();
-    apply_to(&mut b, &list_records(&a).unwrap());
+    apply_to(&mut b, &listed_records(&a).unwrap());
     assert_eq!(
         count(&b, "records"),
         live - 1,
         "B keeps rec_spend's tombstone and no row for it"
     );
     assert!(store::restore_row(&a, "records", "rec_spend").unwrap());
-    let restored = list_records(&a).unwrap();
+    let restored = listed_records(&a).unwrap();
     let report = apply_to(&mut b, &restored);
     assert_eq!(report.held, 0, "held: {:?}", held_reasons(&b));
     assert_eq!(
@@ -1068,13 +1098,14 @@ fn a_pulled_live_record_restores_a_tombstone_without_restore_row() {
 
 #[test]
 fn a_tag_delete_cascades_into_the_records_tags() {
-    let shared = list_records(&sample()).unwrap();
+    // One origin for both lists: each database has its own device id in its seeds' clocks.
     let a = sample();
+    let shared = listed_records(&a).unwrap();
     let mut b = empty();
     apply_to(&mut b, &shared);
     a.execute("DELETE FROM tags WHERE id = 'tag_test'", [])
         .unwrap();
-    let report = apply_to(&mut b, &list_records(&a).unwrap());
+    let report = apply_to(&mut b, &listed_records(&a).unwrap());
     assert_eq!(report.held, 0);
     assert_eq!(count(&b, "tags"), 0, "the tag is gone on B");
     assert_eq!(count(&b, "record_tags"), 0, "the record no longer names it");
@@ -1082,6 +1113,45 @@ fn a_tag_delete_cascades_into_the_records_tags() {
         .0
         .clone();
     assert_eq!(tags, JsonValue::Array(vec![]));
+    assert_eq!(
+        sorted(listed_records(&b).unwrap()),
+        sorted(listed_records(&a).unwrap()),
+        "B's records and clocks are A's, record for record"
+    );
+}
+
+/// A pulled tag tombstone with no record that names the tag: the record loses the tag, and keeps every clock it had.
+/// Its `tags` shadow is the one the cascade rewrites, so a stale list would show the tag back.
+#[test]
+fn a_pulled_tag_delete_alone_drops_the_tag_and_keeps_the_records_clocks() {
+    let a = sample();
+    let shared = listed_records(&a).unwrap();
+    let mut b = empty();
+    apply_to(&mut b, &shared);
+    let before = state(&b, "ledger.transaction", "rec_spend");
+    a.execute("DELETE FROM tags WHERE id = 'tag_test'", [])
+        .unwrap();
+    let tombstone: Vec<RecordState> = listed_records(&a)
+        .unwrap()
+        .into_iter()
+        .filter(|r| r.record_type == "ledger.tag")
+        .collect();
+    assert_eq!(apply_to(&mut b, &tombstone).held, 0);
+    let after = state(&b, "ledger.transaction", "rec_spend");
+    assert_eq!(
+        field(&after, "tags").0,
+        JsonValue::Array(vec![]),
+        "the record no longer names the tag"
+    );
+    assert_eq!(
+        field(&after, "tags").1,
+        field(&before, "tags").1,
+        "the tags clock is the one the record had"
+    );
+    let (mut without_tags, mut kept) = (after.clone(), before.clone());
+    without_tags.fields.remove("tags");
+    kept.fields.remove("tags");
+    assert_eq!(without_tags, kept, "no other field moves");
 }
 
 /// Two phones each create a row under the same UNIQUE value with different ids. The lower id keeps the row on
@@ -1091,8 +1161,8 @@ fn collision(table_sql_a: &str, table_sql_b: &str, record_type: &str, loser: &st
     let mut b = sample();
     a.execute_batch(table_sql_a).unwrap();
     b.execute_batch(table_sql_b).unwrap();
-    let from_b = list_records(&b).unwrap();
-    let from_a = list_records(&a).unwrap();
+    let from_b = listed_records(&b).unwrap();
+    let from_a = listed_records(&a).unwrap();
     apply_to(&mut a, &from_b);
     apply_to(&mut b, &from_a);
     for conn in [&a, &b] {
@@ -1178,7 +1248,7 @@ fn a_slip_bank_reference_clash_keeps_the_lower_id() {
 #[test]
 fn an_invalid_record_is_written_and_flagged_or_held_when_it_cannot_be_written() {
     let mut b = empty();
-    let records = list_records(&sample()).unwrap();
+    let records = listed_records(&sample()).unwrap();
     apply_to(&mut b, &records);
     // An unknown account is written and flagged: the rows can hold it.
     let spend = one(&records, "ledger.transaction", "rec_spend");
@@ -1253,7 +1323,7 @@ fn an_invalid_record_is_written_and_flagged_or_held_when_it_cannot_be_written() 
 
 #[test]
 fn a_child_under_a_deleted_parent_is_held_as_parent_deleted() {
-    let shared = list_records(&sample()).unwrap();
+    let shared = listed_records(&sample()).unwrap();
     // B never had the debt, so deleting its record cascades to nothing. A's live debt then arrives under it.
     let without_debt: Vec<RecordState> = shared
         .iter()
@@ -1279,7 +1349,7 @@ fn a_child_under_a_deleted_parent_is_held_as_parent_deleted() {
 
 #[test]
 fn a_held_child_is_written_by_retry_once_its_parent_arrives() {
-    let all = list_records(&sample()).unwrap();
+    let all = listed_records(&sample()).unwrap();
     let debt = one(&all, "openjot.debt", "debt_test");
     let rest: Vec<RecordState> = all
         .iter()
@@ -1314,7 +1384,7 @@ fn a_held_child_is_written_by_retry_once_its_parent_arrives() {
 
 #[test]
 fn a_person_still_used_by_a_debt_is_not_deleted() {
-    let shared = list_records(&sample()).unwrap();
+    let shared = listed_records(&sample()).unwrap();
     let mut b = empty();
     apply_to(&mut b, &shared);
     let person = one(&shared, "openjot.person", "person_test");
@@ -1366,8 +1436,8 @@ fn two_fresh_databases_exchange_seeds_with_no_duplicates_and_a_restart_keeps_the
     let scratch = Scratch::new();
     let mut a = fresh();
     let mut b = init_db(&scratch.0).expect("a file database");
-    let from_a = list_records(&a).unwrap();
-    let from_b = list_records(&b).unwrap();
+    let from_a = listed_records(&a).unwrap();
+    let from_b = listed_records(&b).unwrap();
     let report_b = apply_to(&mut b, &from_a);
     let report_a = apply_to(&mut a, &from_b);
     assert_eq!((report_a.held, report_b.held), (0, 0), "no record is held");
@@ -1388,8 +1458,8 @@ fn two_fresh_databases_exchange_seeds_with_no_duplicates_and_a_restart_keeps_the
         "no duplicate categories"
     );
     assert_eq!(
-        sorted(list_records(&a).unwrap()),
-        sorted(list_records(&b).unwrap())
+        sorted(listed_records(&a).unwrap()),
+        sorted(listed_records(&b).unwrap())
     );
 
     // A restart (init_db again) gives a merged seed no fresh floor.
@@ -1411,4 +1481,218 @@ fn the_side_tables_are_device_only_and_the_virtual_accounts_are_listed() {
     assert_eq!(account::virtual_accounts().len(), 7);
     assert!(side::held_records(&fresh()).unwrap().is_empty());
     let _: Option<Field> = None;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// 15. Review fixes: a refused adoption is flagged and the rest still move; a held version is listed merged with
+// the local row; a value with no canonical form is refused, not an error; a tag clash moves a tag with no tick.
+// ---------------------------------------------------------------------------------------------------------
+
+#[test]
+fn a_refused_adoption_is_rolled_back_and_flagged_while_the_others_adopt() {
+    let mut conn = sample();
+    conn.execute_batch(
+        "ALTER TABLE records ADD COLUMN reviewer_note TEXT CHECK (reviewer_note IN ('checked'));
+         ALTER TABLE records ADD COLUMN reviewer_seen TEXT;",
+    )
+    .unwrap();
+    store::install(&conn).unwrap();
+    let extras = [
+        ("rec_spend", "openjot.reviewer_note", "\"bogus\""),
+        ("rec_income", "openjot.payee_normalized", "not json"),
+        ("rec_spend", "openjot.reviewer_seen", "\"yes\""),
+    ];
+    for (i, (id, field, value)) in extras.iter().enumerate() {
+        conn.execute(
+            "INSERT INTO sync_extra_fields (record_type, record_id, field, value, hlc)
+             VALUES ('ledger.transaction', ?1, ?2, ?3, ?4)",
+            params![id, field, value, clock(9_000_000_000_000, 40 + i as u64)],
+        )
+        .unwrap();
+    }
+    let tx = conn.transaction().unwrap();
+    assert_eq!(adopt_extras(&tx).unwrap(), 1, "only the good extra moves");
+    tx.commit().unwrap();
+    let rows = |sql: &str| -> Vec<String> {
+        let mut stmt = conn.prepare(sql).unwrap();
+        stmt.query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect()
+    };
+    assert_eq!(
+        rows("SELECT record_id || ' ' || field FROM sync_extra_fields ORDER BY 1"),
+        [
+            "rec_income openjot.payee_normalized",
+            "rec_spend openjot.reviewer_note"
+        ],
+        "the refused and the corrupt extras stay"
+    );
+    assert_eq!(
+        rows(
+            "SELECT record_id || ' ' || reason FROM sync_review WHERE reason = 'adopt-failed' ORDER BY 1"
+        ),
+        ["rec_income adopt-failed", "rec_spend adopt-failed"],
+        "both are flagged"
+    );
+    let seen: Option<String> = conn
+        .query_row(
+            "SELECT reviewer_seen FROM records WHERE id = 'rec_spend'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        seen.as_deref(),
+        Some("yes"),
+        "the good value is in its column"
+    );
+    let note: Option<String> = conn
+        .query_row(
+            "SELECT reviewer_note FROM records WHERE id = 'rec_spend'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(note, None, "the refused value is not in its column");
+}
+
+#[test]
+fn a_held_version_is_listed_merged_with_the_local_row() {
+    let mut b = sample();
+    let local = state(&b, "ledger.transaction", "rec_spend");
+    // The peer's tags do not parse, so its version is held. Its memo is older than the local edit made below.
+    let future = clock(9_000_000_000_000, 30);
+    let peer = with_field(
+        &with_field(&local, "tags", text("not a list"), &future),
+        "memo",
+        text("from the peer"),
+        &clock(1_000, 0),
+    );
+    assert_eq!(
+        apply_to(&mut b, &[peer]).held,
+        1,
+        "held: {:?}",
+        held_reasons(&b)
+    );
+    b.execute(
+        "UPDATE records SET note = 'edited here' WHERE id = 'rec_spend'",
+        [],
+    )
+    .unwrap();
+    let listed = list_records(&b).unwrap();
+    assert!(listed.skipped.is_empty(), "nothing is skipped");
+    let merged = one(&listed.records, "ledger.transaction", "rec_spend");
+    assert_eq!(
+        field(&merged, "memo").0,
+        text("edited here"),
+        "the local edit is sent"
+    );
+    assert!(
+        field(&merged, "memo").1 > clock(1_000, 0),
+        "with its newer clock"
+    );
+    assert_eq!(
+        field(&merged, "tags"),
+        &(text("not a list"), future),
+        "the hold's newer field is kept"
+    );
+    assert_eq!(
+        state(&b, "ledger.transaction", "rec_spend"),
+        merged,
+        "read_record gives the state list_records sends"
+    );
+}
+
+#[test]
+fn a_value_with_no_canonical_form_is_skipped_and_flagged_and_the_rest_apply() {
+    let a = sample();
+    let records = listed_records(&a).unwrap();
+    let spend = one(&records, "ledger.transaction", "rec_spend");
+    let income = one(&records, "ledger.transaction", "rec_income");
+    let float_memo = with_field(
+        &spend,
+        "memo",
+        JsonValue::Float(1.5),
+        &clock(9_000_000_000_000, 50),
+    );
+    let huge_payee = with_field(
+        &income,
+        "payee",
+        JsonValue::Int(i64::MAX),
+        &clock(9_000_000_000_000, 51),
+    );
+    let mut incoming: Vec<RecordState> = records
+        .iter()
+        .filter(|r| r.id != "rec_spend" && r.id != "rec_income")
+        .cloned()
+        .collect();
+    incoming.push(float_memo);
+    incoming.push(huge_payee);
+    let mut b = empty();
+    let report = apply_to(&mut b, &incoming);
+    assert_eq!(report.skipped, 2, "both are refused: {report:?}");
+    // The debt, its payment and the slip name the two refused transactions, so they wait for them.
+    assert_eq!(
+        held_reasons(&b),
+        [
+            "openjot.debt debt_test missing-parent",
+            "openjot.debt-payment dpay_test missing-parent",
+            "openjot.slip slip_test missing-parent",
+        ],
+        "only the records that name a refused transaction are held"
+    );
+    assert_eq!(report.held, 3);
+    assert!(report.written > 0, "the other records are written");
+    assert_eq!(
+        count(&b, "records"),
+        0,
+        "the two transactions are not written"
+    );
+    let flagged: Vec<String> = {
+        let mut stmt = b
+            .prepare("SELECT record_id || ' ' || reason FROM sync_review WHERE reason = 'invalid' ORDER BY 1")
+            .unwrap();
+        stmt.query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect()
+    };
+    assert_eq!(flagged, ["rec_income invalid", "rec_spend invalid"]);
+}
+
+#[test]
+fn a_tag_clash_moves_the_records_tag_without_a_tick() {
+    let mut b = sample();
+    // The record names tag_z, which clashes by name with the incoming tag_a. The lower id, tag_a, keeps the name.
+    b.execute_batch(
+        "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_z', 'Holiday', '#000000', 0, 0);
+         INSERT INTO record_tags (record_id, tag_id) VALUES ('rec_spend', 'tag_z');",
+    )
+    .unwrap();
+    let before = state(&b, "ledger.transaction", "rec_spend");
+    let mut incoming = one(&listed_records(&b).unwrap(), "ledger.tag", "tag_test");
+    incoming.id = "tag_a".to_string();
+    let incoming = with_field(
+        &incoming,
+        "name",
+        text("Holiday"),
+        &clock(9_000_000_000_000, 60),
+    );
+    let report = apply_to(&mut b, &[incoming]);
+    assert_eq!(
+        report.held,
+        1,
+        "tag_z waits as the duplicate: {:?}",
+        held_reasons(&b)
+    );
+    let after = state(&b, "ledger.transaction", "rec_spend");
+    assert_eq!(
+        *field(&after, "tags"),
+        (
+            JsonValue::Array(vec![text("tag_a"), text("tag_test")]),
+            field(&before, "tags").1.clone()
+        ),
+        "the record names the keeper, and its tags clock is the one it had"
+    );
 }

@@ -239,6 +239,28 @@ pub fn duplicate_keeper(
     Ok(keeper.flatten())
 }
 
+/// The held record under this id, if there is one.
+pub fn held_one(conn: &Connection, record_type: &str, id: &str) -> Result<Option<Held>, String> {
+    let row: Option<(String, String, Option<String>)> = conn
+        .query_row(
+            "SELECT state, reason, waiting_on FROM sync_held_records WHERE record_type = ?1 AND record_id = ?2",
+            params![record_type, id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|e| format!("read a held record: {e}"))?;
+    match row {
+        None => Ok(None),
+        Some((text, reason, waiting_on)) => Ok(Some(Held {
+            record_type: record_type.to_string(),
+            record_id: id.to_string(),
+            state: parse_state(&text)?,
+            reason,
+            waiting_on,
+        })),
+    }
+}
+
 /// Whether a record is held under this id.
 pub fn is_held(conn: &Connection, record_type: &str, id: &str) -> Result<bool, String> {
     let found: Option<i64> = conn
@@ -271,6 +293,21 @@ pub fn set_review(
         )
         .map_err(|e| format!("flag {record_type} {id}: {e}"))?;
     }
+    Ok(())
+}
+
+/// Adds one reason to a record's Needs review flags, and keeps the reasons it has.
+pub fn flag_review(
+    conn: &Connection,
+    record_type: &str,
+    id: &str,
+    reason: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "INSERT OR IGNORE INTO sync_review (record_type, record_id, reason) VALUES (?1, ?2, ?3)",
+        params![record_type, id, reason],
+    )
+    .map_err(|e| format!("flag {record_type} {id}: {e}"))?;
     Ok(())
 }
 

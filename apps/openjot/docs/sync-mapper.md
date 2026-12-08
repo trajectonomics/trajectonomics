@@ -111,7 +111,8 @@ written in `legs.rs`'s `ledger_legs` order (ADR 0022 decision 3).
 - **Holding buys:** a buy is a transfer to the holding's wallet, with `to_holding_id` and `units`
   beside it. Two legs on one account is valid, with shape `split`.
 - **Zero amounts:** emitted as they are, so validation flags `zero-leg`.
-- **Out of range:** an amount over 2^53 − 1 minor units is flagged and not pushed.
+- **Out of range:** an amount over 2^53 − 1 minor units is not pushed. `list_records` skips the row
+  with `unpushable-amount` (see [Listing](#listing)).
 
 **Virtual accounts.** The seven `openjot-no-*` and `openjot-deduction-*` ids are emitted as
 `ledger.account` records but are never rows. Every one of their fields has the zero clock, so every
@@ -135,6 +136,20 @@ phone emits the same bytes:
    hint-less legs of three or more, mixed currencies, two categories, a currency other than THB, or
    an equity leg.
 
+## Listing
+
+`list_records` gives `Listed { records, skipped }`. It writes nothing, so the adapter flags each skipped
+row.
+
+- **Records:** each live row and tombstone, the seven virtual accounts, and each held record. A held
+  record whose id has a local row (a live row or a tombstone) is sent merged with it, field by field,
+  as core `merge_records` merges, so the hold's newer fields and the row's newer edits both reach the
+  list. `read_record` gives the same state for one record.
+- **Skipped:** a row whose legs cannot be written. Its `reason` is a fixed code: `unpushable-amount`
+  (a magnitude over 2^53 − 1), `unpushable-currency` (no digit count), `unpushable-kind` (a kind that
+  is not spending, income or transfer), `unpushable-part` (a part with no category, or of an unknown
+  kind), or `unpushable-transfer` (a transfer with parts).
+
 ## Clocks on write
 
 - **A row the mapper writes** gets `base_hlc` = the zero clock, plus one `sync_field_clocks` row per
@@ -157,7 +172,10 @@ Each is created in `init_db` before `store::install` and registered in `tables.r
 - `sync_review(record_type, record_id, reason)` holds the "Needs review" flags.
 
 When an upgrade adds a column that matches a stored `openjot.<column>`, `adopt_extras` moves the
-value and clock into the row at start.
+value and clock into the row at start. Each move runs in a savepoint of its own. A value the column
+refuses (a CHECK, NOT NULL or type failure), or an extra that is not JSON, is rolled back and stays
+an extra, and its record is flagged `adopt-failed` under Needs review. The other values still move.
+`adopt_extras` returns `Err` only for a database fault.
 
 ## Apply rules
 
@@ -184,12 +202,24 @@ written at once. Hint-less ones are held with `waiting_on`.
   values. Insert from the merged record and overwrite the clocks. `restore_row` is only for a
   person's restore.
 - **Cascades:** cascaded row deletes (slips, debts, payments) keep their trigger ticks and are
-  pushed. A cascaded child-field stamp, such as `_tags` after a tag delete, is reverted, with a
-  shadow taken first. A child that arrives live under a deleted parent is held as `parent-deleted`.
+  pushed. A tag's delete, or a tag clash that moves a tag out, cascades into `record_tags`, and the
+  trigger ticks the `_tags` clock of each record that names the tag. That tick is not a change the
+  person made on this phone, so the mapper reads each such record's `_tags` clock and its `tags`
+  shadow first (`preserve_tags_clocks`), and after the cascade puts the clocks back and rewrites the
+  shadow's list without the removed tag, or with the keeper's id (`restore_tags_clocks`). The only
+  change is the value. A clash re-points the records to the keeper only after the keeper row is
+  written (`reroute_tags`), because `record_tags` references `tags`. A child that arrives live under a
+  deleted parent is held as `parent-deleted`.
   A person deleted while debts still use them is not deleted: they get `deleted: false` at a fresh
   tick.
 
+**`apply` returns `Err` only for a database fault.** Nothing a peer sends makes it fail.
+
 **Unmapped and invalid records:**
+- **Not canonical:** a value with a float, an integer outside ±(2^53 − 1), or a lone surrogate, or a
+  clock out of format. Such a record can be neither held (`sync_held_records` stores canonical JSON)
+  nor merged, so it is skipped and its record is flagged `invalid`. The rest of the page still
+  applies, and the held copy and the row stay as they were.
 - **Unmapped type** (`ledger.entity`, `openretire.*`, anything later): hold it as `unmapped`, never
   show it, and send it back unchanged.
 - **Invalid after a merge:** run the core validators (`validate_transaction`, `validate_account`). If
@@ -214,10 +244,10 @@ written at once. Hint-less ones are held with `waiting_on`.
 
 | File | Public functions |
 |---|---|
-| `mod.rs` | `list_records(conn)`, `read_record(conn, type, id) -> Option<RecordState>`, `apply(tx, &[RecordState], now_ms) -> ApplyReport`, `retry_held(tx)`, `adopt_extras(tx)` |
+| `mod.rs` | `list_records(conn) -> Listed`, `read_record(conn, type, id) -> Option<RecordState>`, `apply(tx, &[RecordState], now_ms) -> Result<ApplyReport, String>`, `retry_held(tx)`, `adopt_extras(tx) -> Result<usize, String>` |
 | `amount.rs` (pure) | `to_decimal(minor, currency)`, `from_decimal(text, currency)` |
 | `legs.rs` (pure) | `encode(&TxColumns)`, `decode(&legs, &AccountLookup) -> Decoded \| Held` |
 | `account.rs` (pure) | `encode(table, &row)`, `decode(fields) -> (table, columns)`, `virtual_accounts()` |
 | `columns.rs` | `row_to_fields`, `fields_to_row`: the generic `openjot.*` codec |
 | `side.rs` | reads and writes of extras, shadows, held records and review flags |
-| `write.rs` | `write_row`, `write_tombstone`, `write_clocks`, `preserve_child_clocks`, `resolve_unique` |
+| `write.rs` | `upsert_row`, `set_clocks`, `delete_row`, `preserve_tags_clocks`, `restore_tags_clocks`, `reroute_tags` |
