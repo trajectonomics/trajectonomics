@@ -876,15 +876,6 @@ fn is_name_edge(c: char) -> bool {
     c.is_ascii_punctuation() || c.is_whitespace() || c == '•'
 }
 
-/// True when a name ends in an initial: one letter and its full stop, after a space or at the
-/// start (`Somsak K.`, `สมศักดิ์ ค.`). `Ltd.` is not an initial.
-fn ends_with_initial(text: &str) -> bool {
-    let mut rev = text.chars().rev();
-    rev.next() == Some('.')
-        && rev.next().is_some_and(char::is_alphabetic)
-        && rev.next().is_none_or(char::is_whitespace)
-}
-
 fn clean_name(text: &str) -> Option<String> {
     // `SCB มณี SHOP (ปุ๊ เรือสำเภา)` → the shop's own name. Done before the
     // bank-word reject, which would otherwise drop the whole line.
@@ -927,13 +918,7 @@ fn clean_name(text: &str) -> Option<String> {
         kept.truncate(at);
     }
     let joined = kept.join(" ");
-    // An initial keeps its full stop, as printed: `Somsak K.` and `สมศักดิ์ ค.`.
-    let body = joined.trim_start_matches(is_name_edge);
-    let trimmed = if ends_with_initial(body) {
-        body
-    } else {
-        body.trim_end_matches(is_name_edge)
-    };
+    let trimmed = joined.trim_matches(is_name_edge).trim();
     if trimmed.is_empty() || trimmed.chars().filter(|c| c.is_alphabetic()).count() < 2 {
         return None;
     }
@@ -1544,7 +1529,7 @@ fn sender_matches_receiver_names(sender: Option<&str>, receiver: Option<&str>) -
     }
     let has_full_word_match = sender_tokens
         .iter()
-        .any(|t| t.len() >= 3 && recv_tokens.iter().any(|r| r == t));
+        .any(|t| t.chars().count() >= 3 && recv_tokens.iter().any(|r| r == t));
     if !has_full_word_match {
         return false;
     }
@@ -3238,7 +3223,7 @@ Amount 500.00 THB
 21 Nov 2026 17:28";
         let p = parse(text);
         assert_eq!(p.sender_name.as_deref(), Some("นาย สมชาย ใจดี"));
-        assert_eq!(p.receiver_name.as_deref(), Some("สมศักดิ์ ค."));
+        assert_eq!(p.receiver_name.as_deref(), Some("สมศักดิ์ ค"));
     }
 
     #[test]
@@ -3257,17 +3242,17 @@ Transaction ID:
 5,000.00 Baht
 0.00 Baht";
         let p = parse(text);
-        assert_eq!(p.receiver_name.as_deref(), Some("Somsak K."));
+        assert_eq!(p.receiver_name.as_deref(), Some("Somsak K"));
         assert_eq!(
             clean_name("Somsak K. TMB Thanachart Bank").as_deref(),
-            Some("Somsak K.")
+            Some("Somsak K")
         );
         // A bank name with no person's name before it is still rejected, and a first name
         // that is also a bank's name is kept.
         assert_eq!(clean_name("TMBThanachart Bank"), None);
         assert_eq!(
             clean_name("Thanachart S.").as_deref(),
-            Some("Thanachart S.")
+            Some("Thanachart S")
         );
     }
 
@@ -3290,7 +3275,7 @@ RAMKHAMHAENG UNIVERSITY
     #[test]
     fn a_thai_shop_product_keeps_the_name_in_parentheses() {
         let p = parse(&make_slip("ร้านถุงเงิน (สมหญิง ส.)"));
-        assert_eq!(p.receiver_name.as_deref(), Some("สมหญิง ส."));
+        assert_eq!(p.receiver_name.as_deref(), Some("สมหญิง ส"));
     }
 
     #[test]

@@ -4600,9 +4600,9 @@ Amount:
     fn an_expense_app_list_screenshot_is_skipped_by_the_gate() {
         // Rows and a total, no date, no QR. The total passes the amount and confidence checks,
         // so the missing date is what skips it.
-        let list = "อาหาร 120\nเดินทาง 350\nค่าเช่า 15,000\nรวม 102,199.22";
+        let list = "อาหาร 120\nเดินทาง 350\nค่าเช่า 15,000\nรวม 48,250.75";
         let parsed = parse_slip_text(list, None, &[], None);
-        assert_eq!(parsed.amount_satang, Some(10_219_922));
+        assert_eq!(parsed.amount_satang, Some(4_825_075));
         assert!(parsed.confidence >= 0.35);
         assert_eq!(parsed.occurred_date, None);
         assert!(is_skipped_non_slip(&parsed, None));
