@@ -11,6 +11,15 @@ export type Api = {
 	): Promise<Answer<T>>
 }
 
+/** Throws, naming the step, when the relay answers with any status but the one expected. */
+export function expectStatus(answer: Answer<unknown>, status: number, step: string): void {
+	if (answer.status !== status) {
+		throw new Error(
+			`${step}: expected status ${status}, got ${answer.status} ${JSON.stringify(answer.body)}`,
+		)
+	}
+}
+
 export function apiAt(base: string, token: string): Api {
 	return {
 		base,
