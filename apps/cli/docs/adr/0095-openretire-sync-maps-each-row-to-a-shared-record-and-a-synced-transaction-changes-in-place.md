@@ -226,6 +226,9 @@ instead of minting new ones.
 - **`tx` gains `deleted_at`.** Every read that lists or totals transactions skips a row that has
   it. The export and the restore carry it, as they do every other tombstone (ADR-0016). A deleted
   transaction keeps its postings, so it can be restored.
+- **A deleted transaction keeps its `external_ref` taken.** The unique index keeps the reference, so a
+  re-import of that bank row reports `duplicate` (or `external_ref_conflict` when its content differs)
+  against the deleted transaction. An "already recorded, deleted" import status is a follow-up.
 - **In a ledger with sync turned on** (its `sync_state` row exists, even after its space was
   deleted, until the `sync off` follow-up exists; reversible), `tx amend` rewrites the transaction in place, as a new `version` with the same id, and
   `tx void` sets its tombstone. Neither adds a reversal or a replacement, so OpenJot sees one record
