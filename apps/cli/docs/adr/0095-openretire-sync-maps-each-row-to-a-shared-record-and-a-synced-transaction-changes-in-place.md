@@ -58,7 +58,13 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
   and says the key is protected only by the file's mode. Wrapping it with the OS keychain is a
   follow-up issue.
 - **One personal space per account.** `init` refuses with `sync_already_set_up_elsewhere` when
-  `GET /v1/me` already lists a space this account owns, and says to run `sync join` instead.
+  `GET /v1/me` already lists a space this account owns that is not the one in `sync/keys.json`, and
+  says to run `sync join` instead.
+- **`init` can be run again until it finishes.** It writes `sync/keys.json` (with the space id it
+  drew) before it sends anything, and every later step is safe to repeat: putting the same bundle
+  again, creating a space that already exists with the same genesis, writing `sync_state` when it is
+  missing, and pushing what is unpushed. So an `init` cut off by a lost connection is finished by
+  running `init` again, and never leaves the account owning a space no command can reach.
 - **The password rule** is root ADR 0003's: at least 12 characters and a zxcvbn score of 4, after
   NFC normalisation. This ADR approves two dependencies for it, each pinned to one exact version:
   `@zxcvbn-ts/core` and `@zxcvbn-ts/language-common`. A generated six-word passphrase is a
@@ -67,7 +73,8 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
   password wrap and the recovery wrap it just made, and decrypts the sealed identity, before it puts
   the bundle; a failure stops with `sync_self_check_failed` and nothing is sent.
 - **The recovery key is shown once**, as root ADR 0003's 56 Crockford characters in 14 groups, in
-  `init`'s output and never anywhere else. It is not saved.
+  the output of the `init` that finishes. Until then it waits in `sync/keys.json`, so an `init` that
+  is run again can still show it; the finishing `init` removes it from the file.
 - **Trust on join.** The joining device unwraps the root key, decrypts the identity, derives the
   Ed25519 public key from the seed, and verifies the bundle under that key. From then on it refuses
   a bundle older than the newest version it has seen.
@@ -92,9 +99,17 @@ one SQLite transaction, and a crash can't do one without the other:
   is new rather than changed (ADR-0017), `restore` reads every layout from 1 to 7, and an older
   `traj` refuses a version-7 export as it refuses any newer schema.
 - **A ledger restored from an export is not set up for sync.** Its tables start empty, so
-  `sync status` says so even when `sync/keys.json` exists. Joining a ledger that already has rows
+  `sync status` says so even when `sync/keys.json` exists, and `pull`, `push` and `approve` refuse
+  with `sync_not_set_up` rather than reading every row as new. Joining a ledger that already has rows
   needs root ADR 0006's matching (decision 7), which is a follow-up issue; until then `join`
   refuses a ledger with any row beyond the personal entity, as `sync_join_needs_empty_ledger`.
+- **The personal entity is one record everywhere.** It has the same fixed id in every ledger
+  (`00000000-0000-7000-8000-000000000001`), so `init` pushes it and `join` writes the pulled record
+  over the seeded row in its first pull, before its first comparison (§5) runs.
+- **A daily copy** (root ADR 0002, decision 4). Before a leaf writes pulled or approved records into
+  the ledger for the first time on a calendar day, it copies the database to
+  `sync/copies/<YYYY-MM-DD>.db` (SQLite `VACUUM INTO`, mode `0600`) and removes copies older than
+  7 days.
 
 ### 4. Which row becomes which record
 
@@ -150,6 +165,12 @@ and the record last agreed. Each field that differs is a local edit, set on the 
 `tick(clock, min(row's updated_at, now))`, and `applied` becomes the row's values. A row with no
 record is a new record. After §6 writes a record into its row, `applied` becomes that row's values.
 
+**Every write runs the comparison first.** `pull` and `push` run it at the start, and again inside
+the SQLite transaction that writes pulled records into rows; `approve` runs it inside its write. If
+that second comparison finds an edit (another `traj` wrote while the pull was on the network),
+nothing is written, and the leaf starts again from recording edits, at most three times before it
+stops with `sync_busy`. So no row is overwritten before its edit is recorded.
+
 Comparing with `applied`, never with the merged fields, is what keeps the rule sound:
 
 - a remote change that is waiting for review (§6) leaves its row and `applied` as they were, so it
@@ -167,8 +188,9 @@ every later command are covered without changes.
 After a pull settles, every record whose merged fields changed, and every record still waiting for
 review, is written to the ledger tables in one canonical order, so two devices that apply the same
 records from the same rows get the same result: live entities by id; live accounts, parents before
-children, then by id; transactions by date, then id; scenarios by id; then the deletes in reverse,
-accounts children first, then entities. Each goes through the same checks a local write runs: the
+children, then by id; transactions, live or deleted, by date, then id; scenarios by id; then the
+account and entity deletes in reverse, accounts children first, then entities. A transaction's
+tombstone is therefore written before the delete of the account it posts to. Each goes through the same checks a local write runs: the
 Store's account checks, the core ledger's transaction validation, live and unarchived accounts, the
 link rules, and ADR-0078's later-balance check. A write keeps the record's `version` and timestamps
 instead of minting new ones.
@@ -193,10 +215,12 @@ instead of minting new ones.
 - **`tx` gains `deleted_at`.** Every read that lists or totals transactions skips a row that has
   it. The export and the restore carry it, as they do every other tombstone (ADR-0016). A deleted
   transaction keeps its postings, so it can be restored.
-- **In a ledger with sync turned on,** `tx amend` rewrites the transaction in place, as a new
-  `version` with the same id, and `tx void` sets its tombstone. Neither adds a reversal or a
-  replacement, so OpenJot sees one record that changed or was deleted. The commands' output says
-  which kind of correction they made.
+- **In a ledger with sync turned on** (its `sync_state` row exists, even after its space was
+  deleted), `tx amend` rewrites the transaction in place, as a new `version` with the same id, and
+  `tx void` sets its tombstone. Neither adds a reversal or a replacement, so OpenJot sees one record
+  that changed or was deleted. The commands' output says which kind of correction they made. An
+  in-place amend runs every check `tx add` runs, ADR-0078's included; a tombstone runs the checks a
+  void runs today.
 - **A ledger without sync keeps ADR-0016's corrections**: a void writes a reversal, an amend a
   reversal and a replacement.
 - **Rows written before sync was turned on** sync as they are: an old reversal or replacement is an
@@ -225,9 +249,14 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
   - **waiting** (an epoch whose envelope hasn't arrived, a head or author this device's log doesn't
     have yet): kept in `sync_pending`, checked again by the recheck input, and the record is not
     pushed until it resolves, so a real edit this device can't read yet is never overwritten;
-  - **quarantined** (a clock more than 24 hours ahead): a local edit to the record is pushed and
-    replaces it, as root ADR 0006 says, and the pending copy is dropped when that push is accepted;
-  - **held**: the record is not pushed until `sync approve`; denying is a follow-up.
+  - **quarantined** (a clock more than 24 hours ahead): a local edit to the record drops the
+    pending copy at once, so a later recheck can't release it over the edit, and the edit is pushed
+    and replaces it at the relay, as root ADR 0006 says;
+  - **held**: the record is not pushed until `sync approve`.
+- **No deny yet (reversible).** Root ADR 0002, decision 4, lets the person deny a held change, which
+  pushes the held versions back. Until that follow-up, a held record waits for `sync approve`, and a
+  waiting record waits for the envelope or log entry it needs. `sync status` names each such record
+  and why it waits.
 - **Waiting and quarantined changes are checked again only by the recheck input**, which the CLI
   sends at the start of each pull, so a page never releases one by itself.
 
@@ -238,7 +267,8 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
   decision 6).
 - **Device comparison.** After a pull that follows the device's last push returns `more: false`,
   with no unpushed edit, no held, waiting or quarantined change and no record that needs review
-  (a `too-large` record included), the device writes its `sync.device`
+  (a `too-large` record included; reversible: such a record blocks the comparison until it is
+  settled), the device writes its `sync.device`
   record (id: its device id; fields: `point`, the `seq` of the last change it applied that isn't a
   `sync.*` record; `state_hash`, sync-core's `stateHash` in hex; `generation`), but only when `point`
   moved. It compares with every other `sync.device` record of the same generation and the same
@@ -274,7 +304,8 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
 - Follow-up issues: device-flow sign-in for the hosted relay (after #1407); the OS keychain for the
   root key; denying a held change, which pushes the held versions back as a restore; changing the
   sync password and replacing a lost recovery key; a generated passphrase; joining a ledger that
-  already has rows (root ADR 0006, decision 7); telemetry codes for the self-checks; the live
+  already has rows (root ADR 0006, decision 7); `sync off`, which turns sync off for a ledger;
+  telemetry codes for the self-checks; the live
   socket; restoring a space from the relay's history; following `merged_into`; `openretire import`'s
   "already recorded" matches.
 - `verify-traj` gains a sync feature: two scratch homes sync through a local relay, and their
