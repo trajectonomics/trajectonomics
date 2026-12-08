@@ -74,4 +74,21 @@ describe("0009_relay_audience.sql", () => {
 		expect(identifiers).not.toContain(RELAY_IDENTIFIER_0003)
 		expect(identifiers).toEqual(OAUTH_RESOURCES.map((resource) => resource.identifier).sort())
 	})
+
+	it("moves a client's link to the relay resource with it, under D1's foreign keys and transaction", () => {
+		const database = new Database(":memory:")
+		database.exec("pragma foreign_keys = on")
+		const files = readdirSync(new URL("../../migrations/", import.meta.url), { encoding: "utf8" })
+			.filter((file) => file.endsWith(".sql"))
+			.sort()
+		for (const file of files.filter((name) => name < "0009")) database.exec(committed(file))
+		database.exec(
+			`insert into "oauthClientResource" ("id", "clientId", "resourceId", "metadata", "createdAt") values ('link_openjot_relay', 'openjot', '${RELAY_IDENTIFIER_0003}', null, '2026-12-08T00:00:00.000Z')`,
+		)
+		database.transaction(() => database.exec(committed("0009_relay_audience.sql")))()
+		const link = database
+			.query(`select "resourceId" from "oauthClientResource" where "id" = 'link_openjot_relay'`)
+			.get() as { resourceId: string }
+		expect(link.resourceId).toBe(RELAY_AUDIENCE)
+	})
 })
