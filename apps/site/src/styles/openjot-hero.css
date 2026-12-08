@@ -1,11 +1,11 @@
 /*
  * The OpenJot hero (ADR 0039, ADR 0041, ADR 0046): one stacked, centred column on a phone and a tablet,
  * and two columns from 64 rem. The copy column holds the headline, the lede and the tester sign-up
- * (ADR 0046's 2026-12-07 amendment); the three steps run in a row under both columns. Below 64 rem the
- * order is copy, sign-up, phone, steps, and the first screen holds the headline, the lede and the
- * sign-up's heading, goal and form. From 64 rem the copy column down to the form's button and the whole
- * phone fit the first screen, and the phone grows with the viewport's height up to 24 rem. The box keeps
- * the frame's own 390 × 844 screen ratio, border included, so a width of w is w × 844 / 390 tall.
+ * (ADR 0046's 2026-12-07 amendment). The three steps under the hero were cut on 2026-12-08 (ADR 0046).
+ * Below 64 rem the order is copy, sign-up, phone, and the first screen holds the headline, the lede and
+ * the sign-up's heading, goal and form. From 64 rem the copy column down to the form's button and the
+ * whole phone fit the first screen, and the phone grows with the viewport's height up to 18 rem. The box
+ * keeps the frame's own 390 × 844 screen ratio, border included, so a width of w is w × 844 / 390 tall.
  */
 
 .openjot-hero {
@@ -25,7 +25,7 @@
 /* The phone follows the copy, inside the room the mascot's peek takes above its frame. */
 .openjot-hero .hero-app {
 	margin-top: 3rem;
-	padding-bottom: 1.5rem;
+	padding-bottom: 3rem;
 }
 
 .openjot-hero .openjot-window {
@@ -101,31 +101,29 @@
 @media (min-width: 64rem) {
 	.openjot-hero {
 		/*
-		 * The whole phone fits the first screen and takes the height the hero has. The 9 rem the
-		 * formula leaves is the frame's 8 rem from the hero's top (the grid's 5.5 rem padding and the phone's 2.5 rem margin) and the 16 px the frame's bottom keeps clear
-		 * of the viewport: at 1024 × 768 and 1280 × 800 the frame's bottom sits exactly 16 px above
-		 * the fold, and at 1280 × 800 and 1440 × 900 the frame is 303 px and 349 px wide. Its top stays
-		 * below the header's bottom plus the mascot's 58 px peek. Below about 704 px of height the
-		 * 17 rem floor wins: the phone stays readable, and its bottom may pass the fold while its
-		 * centred button stays in view.
+		 * The whole phone fits the first screen. The 14 rem is the frame's 8 rem from the hero's top and
+		 * 6 rem more, so the frame's bottom sits 96 px above the fold. The frame is 251 px wide at 1024 ×
+		 * 768, 266 px at 1280 × 800 and the 288 px cap at 1440 × 900. Below about 744 px of height the
+		 * 15 rem floor wins: the phone stays readable and its centred button stays in view.
 		 */
-		--oj-phone: clamp(17rem, calc((100svh - 9rem) * 390 / 844), 24rem);
+		--oj-phone: clamp(15rem, calc((100svh - 14rem) * 390 / 844), 18rem);
 	}
 
 	.openjot-hero .openjot-hero-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) var(--oj-phone);
 		align-items: center;
-		column-gap: 3rem;
+		column-gap: 4rem;
 		width: 100%;
 		max-width: 72rem;
 		margin-inline: auto;
 		/*
 		 * 5.5 rem clears the fixed header for the copy; the phone column adds 2.5 rem more, so the frame
-		 * still starts 8 rem down with the mascot's 58 px peek above it. A copy column taller than the
-		 * phone (Thai) then starts 2.5 rem higher, which keeps its form button on the first screen.
+		 * still starts 8 rem down with the mascot's peek above it. A copy column taller than the phone
+		 * (Thai) then starts 2.5 rem higher, which keeps its form button on the first screen. The 3 rem
+		 * at the foot is the room the section keeps below the phone.
 		 */
-		padding: 5.5rem 1.5rem 2rem;
+		padding: 5.5rem 1.5rem 3rem;
 	}
 
 	.openjot-hero .hero-rise {
@@ -147,16 +145,16 @@
 
 	.openjot-hero .mascot-peek {
 		right: 1.5rem;
-		width: 5.5rem;
+		width: 4.5rem;
 	}
 
 	.openjot-hero [data-hero-headline] {
-		font-size: 3rem;
+		font-size: 2.5rem;
 	}
 }
 
 @media (min-width: 80rem) {
 	.openjot-hero [data-hero-headline] {
-		font-size: 3.75rem;
+		font-size: 3rem;
 	}
 }

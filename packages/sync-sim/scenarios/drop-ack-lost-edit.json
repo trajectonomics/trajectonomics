@@ -1,0 +1,37 @@
+{
+  "seed": 1,
+  "ticks": 500,
+  "events": [
+    {
+      "tick": 162,
+      "kind": "edit",
+      "device": 0,
+      "space": 1,
+      "type": "note",
+      "id": "n-3",
+      "edit": {
+        "op": "set",
+        "field": "body",
+        "value": "SIMMARK-1-8"
+      }
+    },
+    {
+      "tick": 169,
+      "kind": "edit",
+      "device": 2,
+      "space": 1,
+      "type": "note",
+      "id": "n-3",
+      "edit": {
+        "op": "set",
+        "field": "body",
+        "value": "SIMMARK-1-9"
+      }
+    }
+  ],
+  "bug": "drop-ack",
+  "expect": [
+    "divergence",
+    "lost-edit"
+  ]
+}

@@ -2,6 +2,7 @@
 // the Summary drilldown. Pure: records in, newest-first days and their totals out.
 
 import { budgetAmountSatang } from "./debts.ts";
+import { categoryPartSatang, isSplit } from "./split.ts";
 import type { DebtKind, PeriodRange, RecordItem, RecordKind } from "./types";
 
 /** The computed Summary entries the drilldown can open (ADR 0013, ADR 0015). */
@@ -115,6 +116,13 @@ function filterAmount(record: RecordItem, filter: CategoryRecordsFilter): number
     (filter.type === "tag" || filter.type === "category") && filter.includeNonBudget === true;
   if (record.kind !== filter.kind) return null;
   if (filter.kind === "income" && record.countsAsIncome === false && !wholeAmounts) return null;
+  if (filter.type === "category" && isSplit(record)) {
+    // A split is listed under each category it has a part in, for that part's amount (ADR 0022).
+    const part = categoryPartSatang(record, filter.categoryId);
+    if (part === null) return null;
+    if (wholeAmounts) return part;
+    return budgetAmountSatang(record) > 0 ? part : null;
+  }
   if (filter.type === "category") {
     if (record.categoryId !== filter.categoryId) return null;
   } else if (!record.tagIds.includes(filter.tagId)) {

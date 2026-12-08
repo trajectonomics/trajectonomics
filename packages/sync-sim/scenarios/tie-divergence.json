@@ -1,0 +1,31 @@
+{
+  "seed": 4,
+  "ticks": 500,
+  "events": [
+    {
+      "tick": 209,
+      "kind": "pull",
+      "device": 3,
+      "space": 0
+    },
+    {
+      "tick": 243,
+      "kind": "tie",
+      "space": 0,
+      "type": "note",
+      "id": "n-2",
+      "field": "body",
+      "first": 3,
+      "second": 0,
+      "values": [
+        "SIMMARK-4-10",
+        "SIMMARK-4-11"
+      ]
+    }
+  ],
+  "bug": "tie",
+  "expect": [
+    "divergence",
+    "lost-edit"
+  ]
+}

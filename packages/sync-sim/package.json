@@ -1,0 +1,33 @@
+{
+	"name": "@trajectonomics/sync-sim",
+	"private": true,
+	"version": "0.0.0-development",
+	"description": "A seeded simulator for sync: devices, a model relay and a faulty network, checked every tick and at convergence. Test-only.",
+	"license": "AGPL-3.0-only",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/trajectonomics/trajectonomics.git",
+		"directory": "packages/sync-sim"
+	},
+	"type": "module",
+	"packageManager": "bun@1.4.4",
+	"engines": {
+		"node": ">=20.0.0"
+	},
+	"scripts": {
+		"test": "bun test",
+		"typecheck": "tsc -p tsconfig.json",
+		"lint": "biome ci --error-on-warnings .",
+		"format": "biome check --write .",
+		"sim": "bun run src/cli.ts",
+		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
+	},
+	"dependencies": {
+		"@trajectonomics/sync-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.3",
+		"@types/bun": "^1.4.4",
+		"typescript": "^7.0.2"
+	}
+}

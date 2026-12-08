@@ -5,13 +5,6 @@ import type { OpenJotTesterProgressWords } from "./openjot-words"
 export const THAI_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testersEyebrow: "รับสมัครผู้ทดสอบ",
 	testersHeading: "ช่วยพา OpenJot ขึ้น Google Play",
-	testersLede: "Google Play ให้แอปใหม่ผ่านการทดสอบก่อน สมัครด้วยอีเมล Google ที่ใช้ในมือถือ Android",
-	testerStepTitles: Object.freeze(["ใส่อีเมล", "กดเข้าร่วม 2 ปุ่ม", "อยู่ในกลุ่ม 14 วัน"] as const),
-	testerStepCopies: Object.freeze([
-		"ใช้บัญชี Google เดียวกับที่ใช้ในมือถือ",
-		"เข้ากลุ่มผู้ทดสอบ แล้วกด “เป็นผู้ทดสอบ” ใน Google Play",
-		"ติดตั้งแอปจาก Google Play และอย่าออกจากกลุ่ม",
-	] as const),
 	testerEmailLabel: "อีเมลบัญชี Google",
 	testerEmailPlaceholder: "you@gmail.com",
 	testerButton: "สมัครทดสอบ",

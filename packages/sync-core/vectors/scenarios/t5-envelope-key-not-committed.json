@@ -1,0 +1,159 @@
+{
+  "id": "t5-envelope-key-not-committed",
+  "threat": "T5",
+  "description": "The relay seals keys it made itself to the account, for an epoch whose commitment the log has signed, after the epoch's real keys. The device refuses them, because the keys do not match the commitment, and keeps the real keys it already holds, so a change from a writer still applies.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "envelope",
+      "epoch": 1,
+      "envelope": "AVld5bV8LoS4AtlCkP7OGkuBDKzi66Dhg-SapSZPlGt_qnQDnlwpaQQdVZ8ckZ1Rz-0pwx5_EIhbyQgz-UTs5UmQ3yltEjbKREch3Wim4BNMtZsa5xKwMvo_rs9crFhgYjfz2LiwnqNCxAARZmJqs1I"
+    },
+    {
+      "relay": "envelope",
+      "epoch": 1,
+      "envelope": "Ad4C7m7gjVX4MI40reVAAYnAhAOVv6kCQn_FRb3uwqFF3rDTU7e85aaGyUJDOTQSNyETYK_-DvXjQW8AjuPilAY3Yqk1q_o6t21Is5IYn50_zOQVl7Bw0wNMsV3xG3uvXmx2EgCPlTxI7zV3nW34V-0"
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "ASQ4M4YLC7w092BmtqnXgN_4AOaDBIFXtSVDZzbbIoiRC9IvAKxaup96Ycz8ac1RBY9JyGrR6zkcSqzVtN6ZsEqQ-YjZazQT7DKhClwkmUrOy3kKuksaUaTfqQjUhmpov1FCUpGk75ZcOHZFgxwYO1LFrZVJt1YS4j7fMFAsFuK9Prn9MiQgh-VQLKRtN295u-llsFoVHOt2kTRzu-J2Sn2MPo9e0wzoCSEkNnlvOcx-m0rRRKlTewvn1ekmKcsiQ9o1sQXBty2w9IhS7qhEk7-P4LSQq8oVjvYw3To",
+            "signature": "xVIK2gERaSNjd2bjpT9U4085-AJLCf5yZQR3VaqEEUnzyZYMnYrDd7sorW-G_zpDgF2PVmDTSF4sH0fQwt_AAw"
+          }
+        ],
+        "cursor": 5,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "applied"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "commitment-mismatch"
+        }
+      ],
+      [
+        {
+          "verdict": "applied",
+          "seq": 5
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "pending": [],
+      "highestSeq": 5,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1"
+    }
+  }
+}

@@ -28,3 +28,4 @@ export {
 	valuesOf,
 } from "./merge"
 export { type Shape, shapeOf } from "./shape"
+export { stateHash } from "./state-hash"

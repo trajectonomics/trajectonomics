@@ -495,3 +495,12 @@ body {
     transform: translateY(0);
   }
 }
+
+:root[data-demo],
+:root[data-demo] * {
+  scrollbar-width: none;
+}
+
+:root[data-demo] ::-webkit-scrollbar {
+  display: none;
+}

@@ -245,6 +245,7 @@ pub fn query_records_in_range(
                 debts: Vec::new(),
                 non_budget_satang: 0,
                 payback: None,
+                legs: Vec::new(),
             })
         })
         .map_err(|e| e.to_string())?;
@@ -267,6 +268,7 @@ pub fn query_records_in_range(
         out.push(rec);
     }
     crate::debts::attach(conn, &mut out)?;
+    crate::legs::attach(conn, &mut out)?;
     Ok(out)
 }
 
@@ -436,6 +438,40 @@ pub fn build_summary_payload(
             }
             "transfer" => transfer += rec.amount_satang,
             _ => {}
+        }
+        let split_here = crate::legs::is_split(&rec.legs)
+            && rec.kind == kind
+            && (kind == "spending" || (kind == "income" && rec.counts_as_income));
+        if split_here {
+            // A split's parts go under their own categories; its record total and tags stay
+            // whole (ADR 0022 decision 6). It has no debts, so it is wholly in or out.
+            for (cid, amount) in crate::legs::category_parts(rec) {
+                if include_non_budget {
+                    let entry = cat_totals.entry(cid).or_default();
+                    entry.amount += amount;
+                    if rec.non_budget_satang > 0 {
+                        entry.non_budget += amount;
+                    }
+                    entry.count += 1;
+                } else if rec.non_budget_satang == 0 {
+                    let entry = cat_totals.entry(cid).or_default();
+                    entry.amount += amount;
+                    entry.count += 1;
+                }
+            }
+            let tag_amount = if include_non_budget {
+                Some(rec.amount_satang)
+            } else {
+                Some(budget_amount).filter(|amount| *amount > 0)
+            };
+            if let Some(tag_amount) = tag_amount {
+                for tid in &rec.tag_ids {
+                    let te = tag_totals.entry(tid.clone()).or_insert((0, 0));
+                    te.0 += tag_amount;
+                    te.1 += 1;
+                }
+            }
+            continue;
         }
         match (rec.kind == kind, kind) {
             (true, "income") => {
@@ -742,10 +778,13 @@ pub fn build_budgets(
         let spent_satang: i64 = match (scope_type.as_str(), scope_id.as_deref()) {
             ("category", Some(cid)) => conn
                 .query_row(
-                    "SELECT COALESCE(SUM(r.amount_satang - COALESCE(nb.non_budget_satang, 0)), 0)
-                     FROM records r
+                    "SELECT COALESCE(SUM(CASE WHEN p.is_split = 0 THEN r.amount_satang - COALESCE(nb.non_budget_satang, 0)
+                                              WHEN COALESCE(nb.non_budget_satang, 0) = 0 THEN p.amount_satang
+                                              ELSE 0 END), 0)
+                     FROM record_category_parts p
+                     JOIN records r ON r.id = p.record_id
                      LEFT JOIN record_non_budget nb ON nb.record_id = r.id
-                     WHERE r.kind = 'spending' AND r.category_id = ?1 AND r.local_date >= ?2 AND r.local_date <= ?3
+                     WHERE r.kind = 'spending' AND p.category_id = ?1 AND r.local_date >= ?2 AND r.local_date <= ?3
                        AND (?4 IS NULL OR r.account_id IN (SELECT value FROM json_each(?4)))",
                     params![cid, start_ymd, end_ymd, accounts],
                     |r| r.get(0),
@@ -1326,6 +1365,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             }
         };
         crate::db::upsert_record(&conn, &record("spending", 12_000, None, None)).unwrap();
@@ -1465,6 +1505,7 @@ mod tests {
                 counts_as_income,
                 debts: None,
                 payback: None,
+                legs: None,
             }
         };
 
@@ -1607,6 +1648,7 @@ mod tests {
                 counts_as_income: true,
                 debts: None,
                 payback: None,
+                legs: None,
             },
         )
         .expect("save the transfer");

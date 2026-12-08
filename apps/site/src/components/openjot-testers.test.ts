@@ -37,7 +37,7 @@ function inside(page: ScannedPage, ancestor: HtmlElement, token: string): HtmlEl
 	)
 }
 
-/** The hero, which holds the sign-up and the steps, as a scanned page, in each Language the Site builds. */
+/** The hero, which holds the sign-up, as a scanned page, in each Language the Site builds. */
 async function rendered(language: Language) {
 	const dictionary = openJotDictionaryFor(language)
 	const html = await renderComponent(OpenJotHero, { dictionary, language })
@@ -147,18 +147,10 @@ describe("the OpenJot tester sign-up form", () => {
 			expect(page.elements.indexOf(actions)).toBeLessThan(page.elements.indexOf(sameAccount))
 		})
 
-		it(`pairs the three steps and links the privacy note (${language})`, async () => {
+		it(`links the privacy note and carries no steps row (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
-			const steps = withClass(page, "openjot-step")
-			expect(steps).toHaveLength(3)
-			for (const [index, step] of steps.entries()) {
-				expect(text(page, inside(page, step, "openjot-step-title"))).toBe(
-					dictionary.testerStepTitles[index] ?? "",
-				)
-				expect(text(page, inside(page, step, "openjot-step-copy"))).toBe(
-					dictionary.testerStepCopies[index] ?? "",
-				)
-			}
+			expect(withClass(page, "openjot-steps")).toHaveLength(0)
+			expect(withClass(page, "openjot-step")).toHaveLength(0)
 			const note = one(withClass(page, "openjot-tester-note"), "privacy note")
 			expect(text(page, note)).toContain(dictionary.testerNote)
 			const link = inside(page, note, "openjot-link")

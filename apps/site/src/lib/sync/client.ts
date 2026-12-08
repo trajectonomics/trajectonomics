@@ -4,8 +4,8 @@ import { syncPageUpdate } from "./waitlist"
 /**
  * Apply the price test and the waitlist links to the page a visitor opened. The static HTML is the
  * ฿99 variant with the ฿99 reference id; this reads the address, writes the Thai amounts the address
- * selected, and rewrites the Sync and Founding Member buttons, with every `utm_*` parameter copied
- * across. With no script the page still works at ฿99, and the English page only ever gains attribution.
+ * selected, and rewrites the Sync, Family and Founding Member buttons, with every `utm_*` parameter
+ * copied across. With no script the page still works at ฿99, and the English page only ever gains attribution.
  */
 export function startSyncPage(win: Window = window, doc: Document = document): void {
 	const language: Language = doc.documentElement.lang === "th" ? "th" : "en"
@@ -21,5 +21,8 @@ export function startSyncPage(win: Window = window, doc: Document = document): v
 	}
 	for (const link of doc.querySelectorAll("[data-sync-founder-waitlist]")) {
 		link.setAttribute("href", update.founderHref)
+	}
+	for (const link of doc.querySelectorAll("[data-sync-family-waitlist]")) {
+		link.setAttribute("href", update.familyHref)
 	}
 }

@@ -30,14 +30,6 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"นำเข้าใบแจ้งยอดบัตรเครดิต",
 		"ส่งออก CSV/JSON",
 	] as const),
-	featureCopies: Object.freeze([
-		"อ่าน QR และตัวหนังสือบนสลิปได้ในเครื่อง ไม่ต้องพิมพ์เอง",
-		"มีกฎแยกหมวดร้านค้าในตัว 247 ข้อ ตั้งแต่ 7-Eleven ถึง BTS แก้หมวดครั้งเดียว ครั้งหน้า OpenJot จำได้เอง",
-		"โอนเงินระหว่างบัญชีของตัวเองไม่ใช่รายจ่าย OpenJot ดูออก และไม่นับซ้ำ",
-		"ตั้งงบแล้วรู้ว่ายังใช้ได้อีกวันละเท่าไหร่ ดูกราฟแยกตามหมวด และเทียบย้อนหลัง 6 เดือน",
-		"นำเข้าใบแจ้งยอด PDF ที่ตั้งรหัสไว้ได้เลย ทั้ง KBank, SCB, KTC, Krungsri, BBL, ttb, UOB และ AEON",
-		"ส่งออกเป็น CSV หรือ JSON ได้ทุกเมื่อ แอปมีภาษาไทยและอังกฤษ ธีมชมพูหรือดำส้ม",
-	] as const),
 	supportedAppsLabel: "ใช้ได้กับ",
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	...THAI_OPENJOT_PRIVACY,
@@ -45,7 +37,6 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	...THAI_OPENJOT_TESTER_PROGRESS,
 	...THAI_OPENJOT_FAQ,
 	closingHeading: "ให้ OpenJot ช่วยจดตั้งแต่วันนี้",
-	closingLede: "ฟรี โอเพนซอร์ส และทุกรายการอยู่ในมือถือคุณ",
 })
 
 /** Thai's OpenJot page: the Language's own build path under `openjot/`. */
