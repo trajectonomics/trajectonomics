@@ -16,11 +16,15 @@ export type HealInput = {
 
 /**
  * Heals an account list (relay ADR 0002, decision 6). A `404` on a space that existed queues `null` for the
- * caller, since a restored log may no longer name them. A member's first `2xx` in this object's lifetime queues
- * their current role at the current clock, unless a delivery is already pending. Other answers change nothing.
+ * caller, once per caller in this object's lifetime, so a stranger's repeated calls write nothing more. A
+ * member's first `2xx` in this object's lifetime queues their current role at the current clock, unless a
+ * delivery is already pending. Other answers change nothing.
  */
 export function healAfter(input: HealInput, status: number, existed: boolean): void {
 	if (status === 404 && existed) {
+		const key = `null:${input.caller}`
+		if (input.healed.has(key)) return
+		input.healed.add(key)
 		queueRole(input.db, input.caller, null, nextClock(input.db), input.now)
 		return
 	}

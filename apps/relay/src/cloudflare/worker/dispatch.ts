@@ -76,8 +76,19 @@ function refusedWithoutSpace(
 	}).response
 }
 
-/** The live socket goes to the space's object with the caller the Worker verified, replacing any the client sent. */
-function live(request: Request, env: Env, caller: string, spaceId: string): Promise<Response> {
+/**
+ * The live socket goes to the space's object with the caller the Worker verified, replacing any the client sent.
+ * A request that isn't a WebSocket upgrade is answered `426` before it reaches the object.
+ */
+async function live(
+	request: Request,
+	env: Env,
+	caller: string,
+	spaceId: string,
+): Promise<Response> {
+	if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+		return responseOf({ status: 426, body: { error: "upgrade-required" } })
+	}
 	const headers = new Headers(request.headers)
 	headers.delete("x-relay-caller")
 	headers.set("x-relay-caller", caller)
