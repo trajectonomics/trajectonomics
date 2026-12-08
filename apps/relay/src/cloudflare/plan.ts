@@ -38,3 +38,18 @@ export function resolvedPlan(statuses: ReadonlyMap<string, PlanDetail>): PlanPor
 		},
 	}
 }
+
+/**
+ * The plan port a call runs with. An account the call did not read (a `transfer` landed between the read and the
+ * transaction) is not covered for this call: it never throws, so the call answers as a lapsed plan does.
+ */
+export function resolvedOrUncovered(statuses: ReadonlyMap<string, PlanDetail>): PlanPort {
+	return {
+		statusOf(accountId) {
+			const status = statuses.get(accountId)
+			return status === undefined
+				? { covered: false, sizeCap: null }
+				: { covered: status.covered, sizeCap: status.sizeCap }
+		},
+	}
+}

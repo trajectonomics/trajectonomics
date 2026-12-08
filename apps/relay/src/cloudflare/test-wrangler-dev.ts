@@ -26,6 +26,10 @@ export type WranglerOptions = {
 	readonly vars?: Readonly<Record<string, string>>
 	/** Polled after wrangler is ready; the worker is up when it resolves `true`. */
 	readonly ready: (url: string) => Promise<boolean>
+	/** The state directory; a test shares it with a migration applied first. A fresh one by default. */
+	readonly persistTo?: string
+	/** Starts wrangler with `--test-scheduled`, so the cron can be fired over HTTP. */
+	readonly testScheduled?: boolean
 }
 
 export async function startWranglerDev(options: WranglerOptions): Promise<WranglerDev> {
@@ -40,8 +44,9 @@ export async function startWranglerDev(options: WranglerOptions): Promise<Wrangl
 		"--port",
 		String(port),
 		"--persist-to",
-		makeTempDir(),
+		options.persistTo ?? makeTempDir(),
 		...varArgs(options.vars ?? {}),
+		...(options.testScheduled === true ? ["--test-scheduled"] : []),
 	]
 	const child = spawn("node", args, {
 		env: { ...process.env, WRANGLER_SEND_METRICS: "false" },

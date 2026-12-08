@@ -17,6 +17,16 @@
 	"migrations": [
 		{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject", "GuardObject"] }
 	],
+	"d1_databases": [
+		// Created on 2026-12-08 in the Trajectonomics account.
+		{
+			"binding": "BILLING",
+			"database_name": "traj-relay",
+			"database_id": "4bbd4f4c-7e1a-468d-a577-6b73dabbcd48",
+			"migrations_dir": "migrations"
+		}
+	],
+	"triggers": { "crons": ["17 3 * * *"] },
 	"ratelimits": [
 		{ "name": "REQUESTS", "namespace_id": "11961", "simple": { "limit": 600, "period": 60 } },
 		{ "name": "CREATES", "namespace_id": "11962", "simple": { "limit": 10, "period": 60 } }
@@ -29,6 +39,12 @@
 		"RELAY_HISTORY_DAYS": "30",
 		"RELAY_RATE_LIMIT": "10000",
 		"RELAY_MAX_SPACE_BYTES": "268435456",
-		"RELAY_MAX_SPACES": "20"
+		"RELAY_MAX_SPACES": "20",
+		// Billing is off until a date is set (an ISO date or milliseconds). Before it, every account is covered.
+		"RELAY_PAID_FROM": "",
+		"RELAY_POLAR_API": "https://sandbox-api.polar.sh",
+		"RELAY_POLAR_PRODUCTS": "sync-month:631bec30-b4b7-474d-a436-ca69a5197cae,sync-year:1197bc2f-7265-4cf0-aaea-c47f2f69810c,founding-month:7a9c56cd-f62e-437c-8be5-b5b4f873c92c",
+		"RELAY_CHECKOUT_SUCCESS_URL": ""
+		// Secrets, set with `wrangler secret put`: `POLAR_TOKEN` (Polar API) and `POLAR_WEBHOOK_SECRET` (the webhook).
 	}
 }

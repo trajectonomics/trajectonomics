@@ -2,15 +2,19 @@ import { DurableObject } from "cloudflare:workers"
 import type { CoreRequest, CoreResponse, Outcome } from "../../core/index"
 import type { SqlDb } from "../../sql/db"
 import { coreRequestOf, responseOf } from "../../web/http"
+import type { LapseGate } from "../billing/plan-source"
+import { billingFrom } from "../billing/settings"
+import { billingWiring } from "../billing/wiring"
 import type { WorkerConfig } from "../config"
 import { tableExists } from "../object-state"
-import { freePlan, type PlanSource } from "../plan"
+import type { PlanSource } from "../plan"
 import { durableSqlDb } from "../sql"
 import { runObjectAlarm } from "./alarm"
-import { configFromEnv, type Env } from "./env"
+import { configFromEnv, type Env, relayVarsOf } from "./env"
 import { beginRestoreOf, markRestoredOf, type RestoreGate, restoringAnswer } from "./restore-gate"
 import { finishSpaceRestoreOf, nameOf } from "./restore-object"
 import { migrateSpace, runCall, type SpaceHost, storageOf } from "./run"
+import { closeEverySocket } from "./sockets"
 
 const LIVE = /^\/v1\/spaces\/([0-9a-f]{32})\/live$/
 
@@ -22,6 +26,7 @@ export class SpaceObject extends DurableObject<Env> {
 	private readonly db: SqlDb = durableSqlDb(this.ctx.storage.sql)
 	private readonly config: WorkerConfig
 	private readonly plans: PlanSource
+	private readonly lapses: LapseGate | undefined
 	private readonly healed = new Set<string>()
 	private readonly gate: RestoreGate = { restoring: false }
 
@@ -30,7 +35,14 @@ export class SpaceObject extends DurableObject<Env> {
 		const parsed = configFromEnv(env)
 		if (!parsed.ok) throw new Error(`the relay is misconfigured: ${parsed.errors.join("; ")}`)
 		this.config = parsed.config
-		this.plans = freePlan(this.config.maxSpaceBytes)
+		const billing = billingFrom(relayVarsOf(env))
+		if (!billing.ok) throw new Error(`the relay is misconfigured: ${billing.errors.join("; ")}`)
+		// RELAY_TEST_HOOKS=1 (tests only) reads the plan on every call, so a test sees a change at once.
+		const { RELAY_TEST_HOOKS: testHooks } = relayVarsOf(env)
+		const cached = testHooks !== "1"
+		const wiring = billingWiring(env.BILLING, billing.settings, this.config.maxSpaceBytes, cached)
+		this.plans = wiring.plans
+		this.lapses = wiring.lapses
 		ctx.blockConcurrencyWhile(async () => {
 			if (tableExists(this.db, "spaces")) migrateSpace(this.host())
 			await finishSpaceRestoreOf(ctx, env, this.db, nameOf(ctx))
@@ -86,6 +98,8 @@ export class SpaceObject extends DurableObject<Env> {
 			db: this.db,
 			config: this.config,
 			plans: this.plans,
+			lapses: this.lapses,
+			closeSockets: () => closeEverySocket(this.ctx),
 			storageFor: (spaceId) => storageOf(this.host(), spaceId),
 		})
 	}

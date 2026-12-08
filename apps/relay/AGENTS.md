@@ -55,3 +55,6 @@ A bad value answers `500 {error: "misconfigured"}` and logs every problem.
 - **Run the Worker locally under Node.** Bun's `fetch` can't drive `wrangler dev`, so run it with `node node_modules/wrangler/bin/wrangler.js dev` (or through `src/cloudflare/test-wrangler-dev.ts`, which the integration test uses). `bun run test` runs `src/cloudflare/worker.test.ts` against the real `wrangler.jsonc`, with a local issuer from `src/bun/test-jwks.ts`.
 - `bun run build` is a dry-run bundle (`wrangler deploy --dry-run`); `.wrangler/` is ignored.
 - The pure rules have their own tests beside them: the stamp rule (`stamp.ts`), the outbox and its backoff (`outbox.ts`), the pause clock (`pause.ts`), the plan map (`plan.ts`), config parsing (`config.ts`) and the account's stamped membership (`account-membership.ts`).
+- Billing (relay ADR 0002, decisions 8 and 9; `src/cloudflare/billing/`, D1 `traj-relay`) is off until `RELAY_PAID_FROM` (ISO date or ms) is set. Vars: `RELAY_POLAR_API`, `RELAY_POLAR_PRODUCTS` (`<plan>-<month|year>:<product id>`), `RELAY_CHECKOUT_SUCCESS_URL`; secrets `POLAR_TOKEN`, `POLAR_WEBHOOK_SECRET`. `RELAY_TEST_HOOKS=1` (tests only) turns off the 60 s plan cache.
+- Routes: `POST /v1/billing/polar` (before auth, signed); `GET /v1/plan`; `PUT` and `DELETE /v1/plan/seats/{account}`; `POST /v1/plan/checkout`. The cron `17 3 * * *` runs the Polar reconcile.
+

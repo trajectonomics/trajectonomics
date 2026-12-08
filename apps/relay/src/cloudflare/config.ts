@@ -83,7 +83,7 @@ export function accountsOf(text: string | undefined): ReadonlySet<string> {
 }
 
 /** An https URL, or plain http to this machine only (a local issuer under test). */
-function isHttps(text: string): boolean {
+export function isHttps(text: string): boolean {
 	try {
 		const url = new URL(text)
 		if (url.protocol === "https:") return true

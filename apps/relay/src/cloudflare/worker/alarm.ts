@@ -1,5 +1,6 @@
 import type { Storage } from "../../core/index"
 import type { SqlDb } from "../../sql/db"
+import type { LapseGate } from "../billing/plan-source"
 import { relayConfigOf, type WorkerConfig } from "../config"
 import { storedEpoch, tableExists } from "../object-state"
 import type { OutboxRow } from "../outbox"
@@ -15,6 +16,8 @@ export type AlarmHost = {
 	readonly db: SqlDb
 	readonly config: WorkerConfig
 	readonly plans: PlanSource
+	readonly lapses: LapseGate | undefined
+	readonly closeSockets: () => void
 	readonly storageFor: (spaceId: string) => Storage
 }
 
@@ -30,6 +33,8 @@ export async function runObjectAlarm(host: AlarmHost): Promise<void> {
 		now: Date.now(),
 		config: relayConfigOf(host.config),
 		plans: host.plans,
+		lapses: host.lapses,
+		onLapsed: host.closeSockets,
 		transaction: (fn) => host.ctx.storage.transactionSync(fn),
 		deliver: (row: OutboxRow) => deliverMembership(host.env, spaceId, row, storedEpoch(host.db)),
 	})
