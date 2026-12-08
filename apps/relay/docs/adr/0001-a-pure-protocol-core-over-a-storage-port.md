@@ -200,7 +200,12 @@ Durable Objects, clocks or randomness.
       it opens it read-only and checks its schema version, its tables and SQLite's
       `quick_check`. It then builds the restored database beside the live one, with its new
       generations, and only then swaps it in, keeping the old database as
-      `relay.sqlite.before-restore`. A backup that fails a check leaves the data as it was.
+      `relay.sqlite.before-restore`. An older `before-restore` moves to the first free
+      `relay.sqlite.before-restore.<n>` and is never deleted, because after an interrupted
+      restore it can hold the only copy of the data. A backup that fails a check leaves the data
+      as it was, and a `RESTORING` marker an interrupted restore left stays until a restore
+      finishes. A request whose `Host` header Bun cannot parse is answered
+      `400 {"error":"bad-host"}`.
 
 ## Consequences
 
