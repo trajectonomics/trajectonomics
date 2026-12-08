@@ -27,8 +27,9 @@ describe("the mascot poses the Site serves", () => {
 		const brandPoses = await poses(BRAND_MASCOT)
 
 		expect(sitePoses.length).toBeGreaterThan(0)
-		expect(sitePoses).toEqual(brandPoses)
+		// The Site serves only the poses it draws, so the brand may ship more (peek and wave stay in the brand's folder).
 		for (const pose of sitePoses) {
+			expect(brandPoses, `${pose} is one of the brand's poses`).toContain(pose)
 			expect(await readFile(join(SITE_MASCOT, pose))).toEqual(
 				await readFile(join(BRAND_MASCOT, pose)),
 			)

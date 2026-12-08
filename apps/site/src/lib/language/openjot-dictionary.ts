@@ -13,9 +13,9 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly heroHeadingPrefix: string
 	/** The words of the headline the accent colour highlights. */
 	readonly heroHeadingAccent: string
-	/** The one sentence under the headline: what the app does. */
 	/** The small label above the headline: the kind of product the page is about. */
 	readonly heroEyebrow: string
+	/** The one sentence under the headline: what the app does. */
 	readonly heroLede: string
 	/** The tester goal's label, the progress bar's accessible name. */
 	readonly testerProgressEyebrow: string
@@ -36,8 +36,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly demoFrameTitle: string
 	/** The Demo phone's poster: the app's home screen, for a reader who cannot see it. */
 	readonly phoneAlt: string
-	/** The strip's heading, visually hidden: it names the section for a screen reader. */
-	readonly featuresHeading: string
 	/** Four short items under the hero, in order; each is plain text, not a heading (ADR 0049). */
 	readonly featureTitles: readonly [string, string, string, string]
 	/** The line before the banking apps' names. */

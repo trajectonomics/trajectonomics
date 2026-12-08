@@ -19,7 +19,6 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	demoOpen: "เปิดเต็มจอ",
 	demoFrameTitle: "OpenJot ด้วยข้อมูลตัวอย่าง",
 	phoneAlt: "หน้าแรก: รายจ่ายของวันเรียงตามเวลา แต่ละรายการมีหมวด",
-	featuresHeading: "OpenJot ทำอะไรได้บ้าง",
 	featureTitles: Object.freeze([
 		"อ่านสลิปจาก 20 แอป",
 		"แยกหมวดให้เอง",

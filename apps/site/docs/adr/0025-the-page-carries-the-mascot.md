@@ -27,3 +27,5 @@ The owner asked on 2026-11-22 for more personality on the landing page, through 
 - **Cut the robot out of a blog cover as a WebP.** Rejected. The covers are lit 3D renders with their own sky and dunes, and a cut-out would clash with the flat panels and hairlines. It would also need one file per pose and a request each.
 - **Put the robot in the hero's copy, beside the headline.** Rejected. The headline is the owner's and holds still ([ADR 0012](./0012-one-h2-per-section.md)), and the hero's field already carries the stage's motion. On the window's edge the robot is beside the product, not competing with the words.
 - **Wave once on entry with the reveal helper.** Rejected for now. It costs Program JavaScript, and an idle wave with long rests reads the same at any frame the visitor arrives on.
+
+> Amended 2026-12-08 (ADR 0051): the `peek` over the hero's window and the `wave` above the closing call to action are gone, with the motion that went with them. The robot stays on the other places.
