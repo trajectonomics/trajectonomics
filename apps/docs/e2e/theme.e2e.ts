@@ -3,7 +3,7 @@ import { DOCS_BASE_PATH, TABS } from "../src/lib/tabs"
 import { NOT_FOUND_PATH, openPage, pagesUnderTest } from "./built-site"
 import { waitForIsland } from "./docs-portal"
 import { expect, test } from "./fixtures"
-import { expectDarkTheme, seedStoredLightTheme } from "./theme"
+import { expectLightTheme, seedStoredDarkTheme } from "./theme"
 
 /** The page whose links the shell swaps in without a reload, and the Tab one of them opens. */
 const LANDING_PATH = `${DOCS_BASE_PATH}/`
@@ -38,21 +38,21 @@ test("no layout offers a control that switches the Theme", async ({ page }) => {
 	}
 })
 
-test.describe("a device set to light with a stored light preference", () => {
-	test.use({ colorScheme: "light" })
+test.describe("a device set to dark with a stored dark preference", () => {
+	test.use({ colorScheme: "dark" })
 
 	for (const path of pagesUnderTest()) {
-		test(`a page at ${path} still renders the dark Theme`, async ({ page }) => {
-			await seedStoredLightTheme(page)
+		test(`a page at ${path} still renders the light Theme`, async ({ page }) => {
+			await seedStoredDarkTheme(page)
 			await openPage(page, path)
-			await expectDarkTheme(page)
+			await expectLightTheme(page)
 		})
 	}
 
-	test("the Theme stays dark when the shell swaps the next page in without a reload", async ({
+	test("the Theme stays light when the shell swaps the next page in without a reload", async ({
 		page,
 	}) => {
-		await seedStoredLightTheme(page)
+		await seedStoredDarkTheme(page)
 		await openPage(page, LANDING_PATH)
 		await waitForIsland(page)
 		await markDocument(page)
@@ -63,6 +63,6 @@ test.describe("a device set to light with a stored light preference", () => {
 		expect(await documentWasKept(page), "the page was swapped in place, not loaded again").toBe(
 			true,
 		)
-		await expectDarkTheme(page)
+		await expectLightTheme(page)
 	})
 })

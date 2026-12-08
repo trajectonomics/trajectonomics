@@ -6,6 +6,9 @@ import { SEARCH_INDEX_FILE } from "./search-index"
 const OPERATOR_LINK = '<a href="/docs/cli/">Use traj: install it and get your first answer</a>'
 const CONTRIBUTE_LINK =
 	'<a href="/docs/contribute/">For Contributors: help make the tax rules right</a>'
+/** The hero's two start links lead into the Tabs too, but they sit outside the audiences section. */
+const START_LINK = '<a href="/docs/cli/">Start with traj</a>'
+const SECONDARY_LINK = '<a href="/docs/contribute/">Contribute to the tax rules</a>'
 
 function landingPage(body: string, head = ""): BuiltFile {
 	return {
@@ -28,24 +31,20 @@ function searchIndex(pageIds: readonly string[]): BuiltFile {
 	}
 }
 
-/** The Landing Page body around its Tab links and the release line, when the build has one. */
-function landingBody(links: string, line = ""): string {
-	return `<div id="landing-body">${links}${line}</div>`
+/** The Landing Page body: its hero's start links, then the audiences section holding `entries`. */
+function landingBody(entries: string): string {
+	return `<div id="landing-body"><h1>Docs</h1>${START_LINK}${SECONDARY_LINK}<section id="audiences">${entries}</section></div>`
 }
 
-function codesOf(files: readonly BuiltFile[], releaseLine?: string): readonly string[] {
-	return checkLandingPage(files, releaseLine).map((failure) => failure.code)
+function codesOf(files: readonly BuiltFile[]): readonly string[] {
+	return checkLandingPage(files).map((failure) => failure.code)
 }
 
-const RELEASE_LINE = "Docs for traj 0.4.0"
-
-const TWO_ENTRIES = landingBody(`${OPERATOR_LINK}${CONTRIBUTE_LINK}`, `<p>${RELEASE_LINE}</p>`)
+const TWO_ENTRIES = landingBody(`${OPERATOR_LINK}${CONTRIBUTE_LINK}`)
 
 describe("the built Landing Page", () => {
-	test("a page with one link to each Tab and no redirect reports no failure", () => {
-		expect(codesOf([landingPage(TWO_ENTRIES), searchIndex(["/docs/cli"])], RELEASE_LINE)).toEqual(
-			[],
-		)
+	test("a page with one link to each Tab in its audiences section and no redirect reports no failure", () => {
+		expect(codesOf([landingPage(TWO_ENTRIES), searchIndex(["/docs/cli"])])).toEqual([])
 	})
 
 	test("a page that is a meta refresh is reported as LANDING_PAGE_REDIRECT", () => {
@@ -54,11 +53,17 @@ describe("the built Landing Page", () => {
 		expect(codesOf([stub])).toEqual(["LANDING_PAGE_REDIRECT"])
 	})
 
-	test("a page missing the link to a Tab is reported as LANDING_PAGE_LINKS", () => {
+	test("a page whose audiences section misses the link to a Tab is reported as LANDING_PAGE_LINKS", () => {
 		expect(codesOf([landingPage(landingBody(OPERATOR_LINK))])).toEqual(["LANDING_PAGE_LINKS"])
 	})
 
-	test("a page with a third link into a Tab is reported as LANDING_PAGE_LINKS", () => {
+	test("a page with no audiences section is reported as LANDING_PAGE_LINKS", () => {
+		const bare = `<div id="landing-body"><h1>Docs</h1>${START_LINK}${SECONDARY_LINK}</div>`
+
+		expect(codesOf([landingPage(bare)])).toEqual(["LANDING_PAGE_LINKS"])
+	})
+
+	test("a third link into a Tab inside the audiences section is reported as LANDING_PAGE_LINKS", () => {
 		const extra = '<a href="/docs/cli/installation/">Installation</a>'
 
 		expect(
@@ -66,13 +71,13 @@ describe("the built Landing Page", () => {
 		).toEqual(["LANDING_PAGE_LINKS"])
 	})
 
-	test("the same Tab linked twice is reported as LANDING_PAGE_LINKS", () => {
+	test("the same Tab linked twice inside the audiences section is reported as LANDING_PAGE_LINKS", () => {
 		expect(codesOf([landingPage(landingBody(`${OPERATOR_LINK}${OPERATOR_LINK}`))])).toEqual([
 			"LANDING_PAGE_LINKS",
 		])
 	})
 
-	test("links outside the page body, such as the header title and Tabs, do not count", () => {
+	test("links outside the audiences section, such as the header's Tabs and the hero's start links, do not count", () => {
 		const header = [
 			'<header id="nd-nav">',
 			'<a href="/">Trajectonomics Docs</a>',
@@ -94,26 +99,6 @@ describe("the built Landing Page", () => {
 		expect(codesOf([landingPage(TWO_ENTRIES), searchIndex(["/docs"])])).toEqual([
 			"LANDING_PAGE_INDEXED",
 		])
-	})
-
-	test("a page that does not state the release line is reported as LANDING_PAGE_RELEASE_LINE", () => {
-		const bare = landingPage(landingBody(`${OPERATOR_LINK}${CONTRIBUTE_LINK}`))
-
-		expect(codesOf([bare], RELEASE_LINE)).toEqual(["LANDING_PAGE_RELEASE_LINE"])
-	})
-
-	test("a page that states another release is reported as LANDING_PAGE_RELEASE_LINE", () => {
-		const stale = landingPage(
-			landingBody(`${OPERATOR_LINK}${CONTRIBUTE_LINK}`, "<p>Docs for traj 0.3.0</p>"),
-		)
-
-		expect(codesOf([stale], RELEASE_LINE)).toEqual(["LANDING_PAGE_RELEASE_LINE"])
-	})
-
-	test("a build with no release line, as in a shallow clone, requires no line", () => {
-		const bare = landingPage(landingBody(`${OPERATOR_LINK}${CONTRIBUTE_LINK}`))
-
-		expect(codesOf([bare])).toEqual([])
 	})
 
 	test("a missing page is left to the required-pages check", () => {

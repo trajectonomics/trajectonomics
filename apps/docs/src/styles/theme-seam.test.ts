@@ -6,7 +6,7 @@ import { findSeamViolations } from "../lib/theme-seam"
 const SEAM_PATH = "src/styles/theme-seam.css"
 const GLOBAL_PATH = "src/styles/global.css"
 
-/** Colour variables the Docs Portal shell reads; the seam defines each one for light and dark. */
+/** Colour variables the Docs Portal shell reads; the seam maps each one onto the light Theme's roles. */
 const SHELL_COLOURS = [
 	"--color-fd-accent",
 	"--color-fd-accent-foreground",
@@ -119,9 +119,17 @@ describe("theme seam", () => {
 		}
 	})
 
-	test("the seam states the dark rendering mode for a reader with JavaScript off", async () => {
+	test("the seam states the light rendering mode for a reader with JavaScript off", async () => {
 		const css = await Bun.file(SEAM_PATH).text()
-		expect(declarationValue(declarationsOf(css, ":root"), "color-scheme")).toBe("dark")
+		expect(declarationValue(declarationsOf(css, ":root"), "color-scheme")).toBe("light")
+	})
+
+	test("the seam declares the display and meta faces once, on :root, for the landing's utilities", async () => {
+		const css = await Bun.file(SEAM_PATH).text()
+		const root = declarationsOf(css, ":root")
+		expect(declarationValue(root, "--font-display")).toContain('"Aleo"')
+		expect(declarationValue(root, "--font-meta")).toContain('"Azeret Mono"')
+		expect(css.match(/--font-display\s*:/g) ?? []).toHaveLength(1)
 	})
 
 	test("the seam caps the layout at 1400px once, on :root", async () => {
@@ -150,17 +158,18 @@ describe("theme seam", () => {
 		expect(imports).not.toContain("@fontsource-variable/inter/index.css")
 	})
 
-	test("the global stylesheet imports both design-system themes and the seam last", async () => {
+	test("the global stylesheet imports the one light Theme and the seam last", async () => {
 		const css = await Bun.file(GLOBAL_PATH).text()
 		const imports = [...css.matchAll(/@import\s+"([^"]+)"/g)].map((match) => match[1])
 		expect(imports).toContain("fumadocs-ui/css/neutral.css")
 		expect(imports).toContain("@trajectonomics/brand/current/light.css")
-		expect(imports).toContain("@trajectonomics/brand/current/dark.css")
+		expect(imports).not.toContain("@trajectonomics/brand/current/dark.css")
 		expect(imports.indexOf("./theme-seam.css")).toBeGreaterThan(
 			imports.indexOf("fumadocs-ui/css/neutral.css"),
 		)
 		expect(imports.indexOf("./theme-seam.css")).toBeGreaterThan(
-			imports.indexOf("@trajectonomics/brand/current/dark.css"),
+			imports.indexOf("@trajectonomics/brand/current/light.css"),
 		)
+		expect(imports.at(-1)).toBe("./theme-seam.css")
 	})
 })

@@ -29,3 +29,5 @@ On 2026-11-27 the owner asked for the Mascot in the Docs Portal, "in some places
 - **Draw a flat SVG robot on the Portal.** Rejected: the owner already rejected a drawn robot on the Site as fake next to the renders ([site ADR 0026](https://github.com/trajectonomics/trajectonomics/blob/main/apps/site/docs/adr/0026-the-mascot-is-a-rendered-cut-out.md)).
 - **Put the robot in the MDX body as JSX.** Rejected: the Markdown twins refuse a JSX body, and the twin would lose or change its words.
 - **Link the Site's images across Workers.** Rejected: a second Worker's asset path is not a stable contract, and the copy is a few kilobytes.
+
+> Amended 2026-12-09 ([ADR 0021](./0021-the-landing-takes-the-sites-format.md)): the landing carries no Mascot. The prompt card has no `peek` robot and the ending (with `wave`) is gone, so the Portal no longer copies `peek` or `wave`.

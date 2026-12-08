@@ -5,7 +5,7 @@ import { checkTheme } from "./theme"
 const PAGE = "cli/index.html"
 
 /** A built page whose `<html>` carries `attributes` and whose body is `body`. */
-function page(attributes = ' data-theme="dark"', body = ""): BuiltFile {
+function page(attributes = ' data-theme="light"', body = ""): BuiltFile {
 	return { path: PAGE, content: `<!doctype html><html${attributes}><body>${body}</body></html>` }
 }
 
@@ -14,29 +14,29 @@ function codesOf(files: readonly BuiltFile[]): readonly string[] {
 }
 
 describe("the Theme of a built page", () => {
-	test("a page that declares the dark Theme and offers no toggle reports no failure", () => {
+	test("a page that declares the light Theme and offers no toggle reports no failure", () => {
 		expect(codesOf([page()])).toEqual([])
 	})
 
-	test("a page whose <html> leaves out the dark Theme is reported as THEME_NOT_DARK", () => {
-		expect(codesOf([page(' lang="en"')])).toEqual(["THEME_NOT_DARK"])
-		expect(codesOf([page(' data-theme="light"')])).toEqual(["THEME_NOT_DARK"])
+	test("a page whose <html> leaves out the light Theme is reported as THEME_NOT_LIGHT", () => {
+		expect(codesOf([page(' lang="en"')])).toEqual(["THEME_NOT_LIGHT"])
+		expect(codesOf([page(' data-theme="dark"')])).toEqual(["THEME_NOT_LIGHT"])
 	})
 
-	test("a document without an <html> element is reported as THEME_NOT_DARK", () => {
+	test("a document without an <html> element is reported as THEME_NOT_LIGHT", () => {
 		expect(codesOf([{ path: PAGE, content: "<!doctype html><title>A page</title>" }])).toEqual([
-			"THEME_NOT_DARK",
+			"THEME_NOT_LIGHT",
 		])
 	})
 
-	test("a page whose <html> carries the light class is reported as THEME_LIGHT_CLASS", () => {
-		expect(codesOf([page(' data-theme="dark" class="light"')])).toEqual(["THEME_LIGHT_CLASS"])
-		const withOthers = page(' data-theme="dark" class="scroll-smooth light"')
-		expect(codesOf([withOthers])).toEqual(["THEME_LIGHT_CLASS"])
+	test("a page whose <html> carries the dark class is reported as THEME_DARK_CLASS", () => {
+		expect(codesOf([page(' data-theme="light" class="dark"')])).toEqual(["THEME_DARK_CLASS"])
+		const withOthers = page(' data-theme="light" class="scroll-smooth dark"')
+		expect(codesOf([withOthers])).toEqual(["THEME_DARK_CLASS"])
 	})
 
-	test("a light class outside <html> is not the Theme and reports no failure", () => {
-		expect(codesOf([page(undefined, '<div class="light"></div>')])).toEqual([])
+	test("a dark class outside <html> is not the Theme and reports no failure", () => {
+		expect(codesOf([page(undefined, '<div class="dark"></div>')])).toEqual([])
 	})
 
 	test("a page that still renders the theme toggle is reported as THEME_TOGGLE_PRESENT", () => {
@@ -46,11 +46,11 @@ describe("the Theme of a built page", () => {
 	})
 
 	test("a non-HTML build file is ignored", () => {
-		expect(codesOf([{ path: "api/search.json", content: '{"theme":"light"}' }])).toEqual([])
+		expect(codesOf([{ path: "api/search.json", content: '{"theme":"dark"}' }])).toEqual([])
 	})
 
 	test("each failure names the page it comes from", () => {
-		const failures = checkTheme([page(' data-theme="light" class="light"')])
+		const failures = checkTheme([page(' data-theme="dark" class="dark"')])
 		expect(failures.map((failure) => failure.path)).toEqual([PAGE, PAGE])
 	})
 })

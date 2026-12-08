@@ -40,16 +40,6 @@ async function mascotBox(page: Page, pose: string): Promise<Box> {
 	return box
 }
 
-/** Every rendered box matching `selector`. */
-async function boxesOf(page: Page, selector: string): Promise<readonly Box[]> {
-	const found: Box[] = []
-	for (const element of await page.locator(selector).all()) {
-		const box = await element.boundingBox()
-		if (box !== null) found.push(box)
-	}
-	return found
-}
-
 /** Every line of text a heading renders, not its full-width block box. */
 async function headingTextBoxes(page: Page): Promise<readonly Box[]> {
 	return page.evaluate(() => {
@@ -83,32 +73,14 @@ async function expectLoaded(page: Page, pose: string): Promise<void> {
 		.toBeGreaterThan(0)
 }
 
+test("the Landing Page carries no Mascot, as the Site's hero has none (ADR 0021)", async ({
+	page,
+}) => {
+	await openPage(page, LANDING_PATH)
+	await expect(page.locator('img[src*="/mascot/"]')).toHaveCount(0)
+})
+
 for (const widthPx of [1280, 390]) {
-	test(`the Landing Page's Mascots fit and cover nothing at ${widthPx}px`, async ({ page }) => {
-		await page.setViewportSize({ width: widthPx, height: TEST_VIEWPORT_HEIGHT_PX })
-		await openPage(page, LANDING_PATH)
-		await waitForIsland(page)
-
-		const peek = await mascotBox(page, "peek")
-		await expectClearOfHeadings(page, "peek", peek)
-		for (const button of await boxesOf(
-			page,
-			'section[aria-labelledby="agent-start-heading"] button',
-		)) {
-			expect(overlaps(peek, button), "the peek Mascot covers the prompt panel's button").toBe(false)
-		}
-		const picture = await page
-			.locator('ol[aria-label="How a question gets its answer"]')
-			.boundingBox()
-		if (picture === null) throw new Error("the hero picture is laid out")
-		expect(overlaps(peek, picture), "the peek Mascot covers the hero picture").toBe(false)
-		await expectLoaded(page, "peek")
-
-		const wave = await mascotBox(page, "wave")
-		await expectClearOfHeadings(page, "wave", wave)
-		await expectLoaded(page, "wave")
-	})
-
 	test(`the 404 page's Mascot sits above the heading and covers nothing at ${widthPx}px`, async ({
 		page,
 	}) => {

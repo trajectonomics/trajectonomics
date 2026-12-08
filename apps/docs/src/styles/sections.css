@@ -1,0 +1,76 @@
+/*
+ * The landing's sections below the hero (the Site's ADR 0012 and ADR 0051, ported by ADR 0021): every section
+ * opens with the home's head, a mono eyebrow led by the accent block, a display heading and a short lede,
+ * left aligned inside a 72 rem column. Sections alternate between the page surface and the muted surface.
+ * Every colour is a design-system role; the faces and sizes are Tailwind utilities on the elements.
+ */
+
+/* Every section is positioned, so it paints after the hero in the page's stacking order. */
+.section-surface,
+.section-muted {
+	position: relative;
+}
+
+/* A section on the page surface, the first one meeting the hero in the same flat colour, with no seam. */
+.section-surface {
+	background: var(--ds-color-background);
+	color: var(--ds-color-foreground);
+}
+
+/* A section on the muted surface, ruled above and below, between two on the page surface. */
+.section-muted {
+	border-block: 1px solid var(--ds-color-border);
+	background: var(--ds-color-muted);
+	color: var(--ds-color-foreground);
+}
+
+.section-inner {
+	max-width: 72rem;
+	margin: 0 auto;
+	padding: 4rem 1.25rem;
+}
+
+@media (min-width: 40rem) {
+	.section-inner {
+		padding: 6rem 1.5rem;
+	}
+}
+
+.section-head {
+	display: flex;
+	max-width: 40rem;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 16px;
+	margin-bottom: 2.5rem;
+}
+
+/* The eyebrow: a mono label led by the accent block the hero's pill carried. */
+.eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.eyebrow::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	background: var(--ds-color-accent);
+}
+
+/* The display headings stay light (300), with the tracking the Site sets. */
+.section-heading {
+	font-weight: 300;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
+.section-lede {
+	margin: 0;
+	max-width: 36rem;
+	text-wrap: pretty;
+}

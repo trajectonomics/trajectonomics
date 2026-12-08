@@ -15,7 +15,7 @@ import { checkBuild } from "./index"
 /** A built page around `content`, carrying the one Theme the Docs Portal ships. */
 function page(
 	path: string,
-	content = '<!doctype html><html data-theme="dark"><title>A page</title></html>',
+	content = '<!doctype html><html data-theme="light"><title>A page</title></html>',
 ): BuiltFile {
 	return { path, content }
 }
@@ -50,7 +50,7 @@ function alternate(twin: string): string {
 }
 
 const OPERATOR_TAB_PAGE = [
-	'<html data-theme="dark"><head>',
+	'<html data-theme="light"><head>',
 	`<title>CLI &amp; Quickstart</title>`,
 	shareTags(`${DOCS_BASE_PATH}/cli/`, "CLI &amp; Quickstart"),
 	alternate(`${DOCS_BASE_PATH}/cli.md`),
@@ -65,10 +65,8 @@ const OPERATOR_TAB_PAGE = [
 	"</body></html>",
 ].join("")
 
-const RELEASE_LINE = "Docs for traj 0.4.0"
-
 const LANDING_PAGE = [
-	'<html data-theme="dark"><head>',
+	'<html data-theme="light"><head>',
 	"<title>Trajectonomics Docs</title>",
 	shareTags(`${DOCS_BASE_PATH}/`, "Trajectonomics Docs"),
 	alternate(`${DOCS_BASE_PATH}/index.md`),
@@ -78,16 +76,19 @@ const LANDING_PAGE = [
 	`<a href="${DOCS_BASE_PATH}/cli/">CLI &amp; Quickstart</a>`,
 	`<a href="${DOCS_BASE_PATH}/contribute/">Contribute</a></header>`,
 	'<div id="landing-body">',
+	"<h1>Trajectonomics Docs</h1>",
+	`<a href="${DOCS_BASE_PATH}/cli/">Start with traj</a>`,
+	`<a href="${DOCS_BASE_PATH}/contribute/">Contribute to the tax rules</a>`,
+	'<section id="audiences">',
 	`<a href="${DOCS_BASE_PATH}/cli/">Use traj: install it and get your first answer</a>`,
 	`<a href="${DOCS_BASE_PATH}/contribute/">For Contributors: help make the tax rules right</a>`,
-	`<p>${RELEASE_LINE}</p>`,
-	"<h1>Trajectonomics Docs</h1>",
+	"</section>",
 	"</div>",
 	"</body></html>",
 ].join("")
 
 const NOT_FOUND_PAGE = [
-	'<html data-theme="dark">',
+	'<html data-theme="light">',
 	'<header id="nd-nav">',
 	`<a href="${DOCS_BASE_PATH}/" aria-label="Trajectonomics Docs"><svg></svg></a>`,
 	'<button data-search-full=""></button>',
@@ -146,7 +147,7 @@ const COMPLETE_BUILD: readonly BuiltFile[] = [
 	page(
 		"cli/commands/tx/index.html",
 		[
-			'<html data-theme="dark"><head>',
+			'<html data-theme="light"><head>',
 			"<title>tx</title>",
 			shareTags(`${DOCS_BASE_PATH}/cli/commands/tx/`, "tx"),
 			alternate(`${DOCS_BASE_PATH}/cli/commands/tx.md`),
@@ -183,17 +184,15 @@ const COMPLETE_BUILD: readonly BuiltFile[] = [
 
 describe("the check of the built Docs Portal", () => {
 	test("a complete build reports no failure", () => {
-		expect(checkBuild(COMPLETE_BUILD, RELEASE_LINE)).toEqual([])
+		expect(checkBuild(COMPLETE_BUILD)).toEqual([])
 	})
 
 	test("a build whose Installation page shows no copyable PATH line reports that rule", () => {
 		const withoutLine = page(
 			"cli/installation/index.html",
-			'<html data-theme="dark"><main><p>Add ~/.local/bin to your PATH.</p></main></html>',
+			'<html data-theme="light"><main><p>Add ~/.local/bin to your PATH.</p></main></html>',
 		)
-		const codes = checkBuild([...COMPLETE_BUILD, withoutLine], RELEASE_LINE).map(
-			(failure) => failure.code,
-		)
+		const codes = checkBuild([...COMPLETE_BUILD, withoutLine]).map((failure) => failure.code)
 
 		expect(codes).toContain("INSTALLATION_PAGE_PATH_LINE_MISSING")
 	})
@@ -201,7 +200,7 @@ describe("the check of the built Docs Portal", () => {
 	test("a build that breaks several rules reports every failed rule, not only the first", () => {
 		const stale: BuiltFile = { path: "_redirects", content: "/docs /docs/cli/ 302\n" }
 
-		expect(checkBuild([stale], RELEASE_LINE).map((failure) => failure.code)).toEqual([
+		expect(checkBuild([stale]).map((failure) => failure.code)).toEqual([
 			"NOT_FOUND_PAGE_MISSING",
 			"LANDING_PAGE_MISSING",
 			"OPERATOR_TAB_PAGE_MISSING",

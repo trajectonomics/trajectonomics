@@ -11,8 +11,9 @@ import { indexReference } from "./index-reference"
 import { twinUrl } from "./twin-url"
 
 /**
- * The Markdown twin of the Landing Page, from the constants the page renders and the release line it
- * shows: the prompt a reader hands their Agent comes first, because an Agent reading this twin is the
+ * The Markdown twin of the Landing Page, from the constants the page renders. The release line the build names is the one fact the page
+ * no longer states (ADR 0021); the twin keeps it, because an Agent reads which `traj` release the Portal
+ * documents. The prompt a reader hands their Agent comes first, because an Agent reading this twin is the
  * one the prompt is for.
  */
 export function buildLandingTwin(origin: string, releaseLine?: string): string {

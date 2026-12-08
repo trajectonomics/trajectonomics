@@ -2,7 +2,6 @@
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 @import "@trajectonomics/brand/current/light.css";
-@import "@trajectonomics/brand/current/dark.css";
 @import "@trajectonomics/brand/current/fonts/brand.css";
 /* The one header frame every static site draws: the bar, the 36 px tile and the nav-link type. */
 @import "@trajectonomics/brand/header.css";
@@ -10,7 +9,9 @@
 @import "./prose-flow.css";
 @import "./prose-tree.css";
 @import "./prose-lists.css";
-@import "./agent-routes.css";
 @import "./header-shell.css";
 @import "./motion.css";
+@import "./page-hero.css";
+@import "./trust.css";
+@import "./sections.css";
 @import "./theme-seam.css";

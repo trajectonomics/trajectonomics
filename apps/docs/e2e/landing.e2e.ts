@@ -1,30 +1,17 @@
-import {
-	agentPrompt,
-	agentRoutes,
-	COPIED_LABEL,
-	COPY_FAILED_LABEL,
-	COPY_PROMPT_LABEL,
-} from "../src/lib/agent-start"
-import { readReleaseLine } from "../src/lib/release-line-source"
-import { SITE_ORIGIN } from "../src/lib/site"
-import { SITE_HOME_PATH } from "../src/lib/site-home"
+import type { Locator } from "@playwright/test"
 import { DOCS_BASE_PATH, TABS, tabUrl } from "../src/lib/tabs"
-import { openSearch, otherTab, searchTerm, waitForIsland } from "./docs-portal"
+import { TRUST_FACTS } from "../src/lib/trust-facts"
 import { expect, test } from "./fixtures"
 import { TEST_VIEWPORT_HEIGHT_PX } from "./viewports"
 
 const LANDING_PATH = `${DOCS_BASE_PATH}/`
 
-/** The release line the built page must state: the newest cli tag this checkout sees, or none. */
-const RELEASE_LINE = readReleaseLine()
-
-/** Whether `url` is the Site Home, the Site Worker's root (ADR 0017). */
-function isSiteHome(url: URL): boolean {
-	return url.pathname === SITE_HOME_PATH && url.search === "" && url.hash === ""
+/** The box a locator draws, in CSS pixels from the viewport's top-left corner. */
+async function boxOf(locator: Locator) {
+	const box = await locator.boundingBox()
+	if (box === null) throw new Error("the element is not laid out")
+	return box
 }
-
-/** A Site Home document, so the browser test never asks the network for trajectonomics.com. */
-const SITE_HOME_DOCUMENT = "<!doctype html><html lang='en'><title>Site Home</title></html>"
 
 test("the /docs mount reaches the Landing Page", async ({ page }) => {
 	const response = await page.goto(DOCS_BASE_PATH)
@@ -54,165 +41,114 @@ test("the Landing Page's header drops the Tabs below lg", async ({ page }) => {
 	await expect(page.locator("#nd-nav [data-shell-tabs] a").filter({ visible: true })).toHaveCount(0)
 })
 
-test("the hero picture keeps its column clear of the prompt at 1024px", async ({ page }) => {
+// The two viewports the first screen is held to (ADR 0021, the Site's ADR 0051).
+for (const viewport of [
+	{ width: 360, height: 780 },
+	{ width: 1280, height: 800 },
+]) {
+	test(`the headline, the lede and the primary action sit in the first screen at ${viewport.width}×${viewport.height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport)
+		await page.goto(LANDING_PATH)
+
+		const header = await boxOf(page.locator("#nd-nav"))
+		const parts = [
+			["headline", page.getByRole("heading", { level: 1 })],
+			["lede", page.locator("[data-hero-lede]")],
+			["primary action", page.locator("[data-hero-primary]")],
+		] as const
+		for (const [name, locator] of parts) {
+			const box = await boxOf(locator)
+			expect(box.y, `the ${name} starts below the fixed header`).toBeGreaterThanOrEqual(
+				header.y + header.height,
+			)
+			expect(box.y + box.height, `the ${name} ends inside the first screen`).toBeLessThanOrEqual(
+				viewport.height,
+			)
+		}
+	})
+}
+
+test("the hero's picture sits beside its copy from 1024px and under it on a phone", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 1024, height: TEST_VIEWPORT_HEIGHT_PX })
 	await page.goto(LANDING_PATH)
 
-	const edges = await page.evaluate(() => {
-		const picture = document.querySelector('ol[aria-label="How a question gets its answer"]')
-		const prompt = document.querySelector('section[aria-labelledby="agent-start-heading"]')
-		return picture === null || prompt === null
-			? null
-			: {
-					pictureRight: picture.getBoundingClientRect().right,
-					promptLeft: prompt.getBoundingClientRect().left,
-				}
-	})
-	if (edges === null) throw new Error("the hero picture or the prompt panel is missing")
+	const copy = await boxOf(page.locator(".page-hero-copy"))
+	const picture = await boxOf(page.locator(".page-hero-visual"))
+	expect(copy.x + copy.width, "the copy column ends before the picture column").toBeLessThanOrEqual(
+		picture.x,
+	)
 
-	expect(edges.pictureRight, "the hero picture ends before the prompt begins").toBeLessThanOrEqual(
-		edges.promptLeft,
+	await page.setViewportSize({ width: 390, height: TEST_VIEWPORT_HEIGHT_PX })
+	const phoneCopy = await boxOf(page.locator(".page-hero-copy"))
+	const phonePicture = await boxOf(page.locator(".page-hero-visual"))
+	expect(phonePicture.y, "the picture sits under the copy on a phone").toBeGreaterThanOrEqual(
+		phoneCopy.y + phoneCopy.height,
 	)
 })
 
-test("the Landing Page has one entry per Tab, each linking to its Tab", async ({ page }) => {
+test("the hero's copy comes before its picture in the reading and tab order", async ({ page }) => {
 	await page.goto(LANDING_PATH)
 
-	// The header's centred Tabs sit inside the home layout's main landmark too, so the entries are
-	// counted in the page body alone.
-	const entries = page
-		.locator("#landing-body")
-		.locator(TABS.map((tab) => `a[href="${tabUrl(tab)}"]`).join(", "))
-	await expect(entries).toHaveCount(TABS.length)
-	for (const tab of TABS) {
-		await expect(page.getByRole("link", { name: tab.entry, exact: true })).toHaveAttribute(
-			"href",
-			tabUrl(tab),
+	const copyFirst = await page.evaluate(() => {
+		const primary = document.querySelector("[data-hero-primary]")
+		const prompt = document.querySelector("[data-agent-prompt]")
+		return (
+			primary !== null &&
+			prompt !== null &&
+			(primary.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 		)
-	}
-})
-
-test("each audience entry says what its reader gets", async ({ page }) => {
-	await page.goto(LANDING_PATH)
-
-	for (const tab of TABS) {
-		const link = page.getByRole("link", { name: tab.entry, exact: true })
-		const descriptionId = await link.getAttribute("aria-describedby")
-		expect(descriptionId, `${tab.folder} entry describes its reader's next step`).not.toBeNull()
-		await expect(page.locator(`#${descriptionId}`)).toHaveText(tab.description)
-	}
-})
-
-test("the Landing Page states the newest traj release this build sees", async ({ page }) => {
-	test.skip(RELEASE_LINE === undefined, "this checkout has no cli-v tag, so the line is omitted")
-	await page.goto(LANDING_PATH)
-
-	await expect(page.getByText(RELEASE_LINE ?? "", { exact: true })).toBeVisible()
-})
-
-test("the Landing Page ends with Site Home, Source and License links", async ({ page }) => {
-	await page.goto(LANDING_PATH)
-
-	await expect(page.getByRole("link", { name: "Site Home", exact: true })).toHaveAttribute(
-		"href",
-		SITE_HOME_PATH,
-	)
-	await expect(page.getByRole("link", { name: "Source", exact: true })).toHaveAttribute(
-		"href",
-		"https://github.com/trajectonomics/trajectonomics/tree/main/apps/docs",
-	)
-	await expect(page.getByRole("link", { name: "License", exact: true })).toHaveAttribute(
-		"href",
-		"https://github.com/trajectonomics/trajectonomics/blob/main/apps/docs/LICENSE",
-	)
-})
-
-test("the ending's Site Home link loads the Site Home as one document and never prefetches", async ({
-	page,
-}) => {
-	await page.goto(LANDING_PATH)
-	await page.route(
-		(url) => isSiteHome(url),
-		(route) => route.fulfill({ status: 200, contentType: "text/html", body: SITE_HOME_DOCUMENT }),
-	)
-
-	const siteHomeRequests: string[] = []
-	page.on("request", (request) => {
-		if (isSiteHome(new URL(request.url()))) {
-			siteHomeRequests.push(request.resourceType())
-		}
 	})
-
-	const link = page.getByRole("link", { name: "Site Home", exact: true })
-	await link.hover()
-	// Longer than Astro's 80ms hover prefetch debounce.
-	await page.waitForTimeout(300)
-	expect(siteHomeRequests, "hovering fetched the Site Home").toEqual([])
-
-	await link.click()
-	await expect.poll(() => siteHomeRequests).toEqual(["document"])
-	await expect(page).toHaveURL(SITE_HOME_PATH)
+	expect(copyFirst).toBe(true)
 })
 
-test("an audience entry opens its Tab", async ({ page }) => {
-	const tab = otherTab(TABS[0])
-	await page.goto(LANDING_PATH)
-
-	await page.getByRole("link", { name: tab.entry, exact: true }).click()
-
-	await expect(page).toHaveURL(tabUrl(tab))
-})
-
-test("search opens on the Landing Page and does not offer the Landing Page", async ({ page }) => {
-	await page.goto(LANDING_PATH)
-
-	await openSearch(page)
-	await page.getByRole("combobox", { name: "Search" }).fill(searchTerm(TABS[0]))
-
-	await expect(page.getByRole("option").first()).toBeVisible()
-	await expect(page.getByRole("option").filter({ hasText: "Trajectonomics Docs" })).toHaveCount(0)
-})
-
-test("Copy prompt puts the Agent prompt on the clipboard and says so", async ({
-	page,
-	context,
-}) => {
-	await context.grantPermissions(["clipboard-read", "clipboard-write"])
-	await page.goto(LANDING_PATH)
-	await waitForIsland(page)
-
-	await page.getByRole("button", { name: COPY_PROMPT_LABEL, exact: true }).click()
-
-	await expect(page.getByRole("button", { name: COPIED_LABEL, exact: true })).toBeVisible()
-	await expect(page.getByRole("status").filter({ hasText: "prompt copied" })).toHaveCount(1)
-	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(agentPrompt(SITE_ORIGIN))
-})
-
-test("the Landing Page shows the prompt it copies and each Agent route with its own copy control", async ({
+test("the hero has a filled primary link to the first Tab and a text link with an arrow to the second", async ({
 	page,
 }) => {
 	await page.goto(LANDING_PATH)
 
-	await expect(page.locator("[data-agent-prompt]")).toHaveText(agentPrompt(SITE_ORIGIN))
-	for (const route of agentRoutes(SITE_ORIGIN)) {
-		await expect(page.getByText(route.snippet, { exact: true })).toBeVisible()
-		await expect(
-			page.getByRole("button", { name: `Copy ${route.title}`, exact: true }),
-		).toBeVisible()
-	}
+	await expect(page.locator("[data-hero-primary]")).toHaveAttribute("href", tabUrl(TABS[0]))
+	const secondary = page.locator(".page-hero-secondary")
+	await expect(secondary).toHaveAttribute("href", tabUrl(TABS[1]))
+	await expect(secondary.locator("svg")).toHaveCount(1)
 })
 
-test("Copy prompt says so when the browser refuses the clipboard", async ({ page }) => {
-	await page.addInitScript(() => {
-		Object.defineProperty(navigator, "clipboard", {
-			value: { writeText: () => Promise.reject(new Error("denied")) },
-		})
-	})
+test("the trust strip states three facts under the hero", async ({ page }) => {
 	await page.goto(LANDING_PATH)
-	await waitForIsland(page)
 
-	await page.getByRole("button", { name: COPY_PROMPT_LABEL, exact: true }).click()
+	const facts = page.locator(".trust-item")
+	await expect(facts).toHaveCount(3)
+	await expect(facts).toHaveText([...TRUST_FACTS])
+})
 
-	await expect(page.getByRole("button", { name: COPY_FAILED_LABEL, exact: true })).toBeVisible()
-	await expect(page.getByRole("status").filter({ hasText: "was not copied" })).toHaveCount(1)
+test("the Landing Page has one h1 and one h2 per section", async ({ page }) => {
+	await page.goto(LANDING_PATH)
+
+	await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+	await expect(page.locator("[data-hero] h2")).toHaveCount(1)
+	await expect(page.locator("#audiences h2")).toHaveCount(1)
+	await expect(page.locator("#agent-routes h2")).toHaveCount(1)
+})
+
+test("the Landing Page ends with the Agent routes and carries no closing block", async ({
+	page,
+}) => {
+	await page.goto(LANDING_PATH)
+
+	await expect(page.getByRole("link", { name: "Source", exact: true })).toHaveCount(0)
+	await expect(page.getByRole("link", { name: "License", exact: true })).toHaveCount(0)
+	await expect(page.locator("#landing-body > section").last()).toHaveAttribute("id", "agent-routes")
+})
+
+test("the Landing Page has no sideways scroll at 320px", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 })
+	await page.goto(LANDING_PATH)
+
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+	)
+	expect(overflow, "pixels the page scrolls sideways").toBeLessThanOrEqual(0)
 })

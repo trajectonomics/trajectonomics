@@ -1,11 +1,11 @@
 /*
  * Render the curated screenshots `design/portal-shell.md` requires and commits under
- * `docs/screenshots/`: the built Docs Portal at 1280, 2000 and 390px in light and dark, driven
+ * `docs/screenshots/`: the built Docs Portal at 1280, 2000 and 390px in the one Theme it ships, light, driven
  * the way `e2e/screenshots.e2e.ts` drives it (same viewport height, full page, settled page).
  * The e2e suite's own tree stays flat and gitignored; this one is the evidence a PR carries.
  *
- * Both sets stay while the Docs Portal exposes one Theme (docs#89): the set captured with the
- * device set to light renders the same dark look, so light's return needs no new evidence.
+ * The Docs Portal ships one Theme (ADR 0020), so one set covers it: a device in either scheme renders
+ * the same light page.
  */
 import { mkdir } from "node:fs/promises"
 import { dirname } from "node:path"
@@ -39,7 +39,7 @@ async function waitForAnimations(page: Page): Promise<void> {
 /** Capture one shot from a page already opening the built site. */
 async function capture(page: Page, shot: CuratedShot): Promise<void> {
 	await page.setViewportSize({ width: shot.widthPx, height: TEST_VIEWPORT_HEIGHT_PX })
-	// The shell forces the dark Theme, so the light set renders the same dark look; the device
+	// The shell forces the light Theme (ADR 0020), so a device set to dark still renders it; the device
 	// scheme is still emulated, because it is what a reader on that device actually brings.
 	await page.emulateMedia({ colorScheme: shot.theme })
 	await page.goto(`${BASE_URL}${shot.path}`)

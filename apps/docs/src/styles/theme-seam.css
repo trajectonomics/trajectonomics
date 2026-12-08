@@ -5,9 +5,9 @@
  * Colours, radius, spacing, font families and font sizes come from the design
  * system: global.css imports the prebuilt
  * @trajectonomics/brand/current stylesheets, which set the `--ds-*`
- * roles under `[data-theme="light"]` and `[data-theme="dark"]`, and this seam
- * maps them onto the variables the shell reads. The active Theme is the
- * `data-theme` attribute on <html> (set in Layout.astro). The status colours
+ * roles under `[data-theme="light"]`, and this seam maps them onto the
+ * variables the shell reads. The Docs Portal ships that one Theme (ADR 0020),
+ * which the `data-theme` attribute on <html> names (set in Layout.astro). The status colours
  * (`--color-fd-info`, `-warning`, `-error`, `-success`, `-idea` and `-diff-*`)
  * stay in the Fumadocs preset: they do not vary by theme and the shell only
  * reads them.
@@ -23,13 +23,21 @@
 
 :root {
 	/*
-	 * The Docs Portal exposes the design-system dark Theme only while the organisation ships
-	 * one look (the owner reversed the light-only decision on 17 Nov 2026, docs#89). next-themes
-	 * writes this rendering mode when it runs; stating it here is what gives a reader with
-	 * JavaScript off the dark rendering mode for scrollbars and form controls. Light's return
-	 * deletes this declaration.
+	 * The Docs Portal ships the light Theme only (ADR 0020). next-themes writes this rendering mode
+	 * when it runs; stating it here is what gives a reader with JavaScript off the light rendering
+	 * mode for scrollbars and form controls.
 	 */
-	color-scheme: dark;
+	color-scheme: light;
+
+	/*
+	 * The two brand faces. `--font-display` is the display face of the header's Docs marker and of the
+	 * landing's headings; `--font-meta` is the meta face of the header's Tabs, the eyebrow labels and the
+	 * trust strip. The landing names them as `font-(family-name:--font-display)` and
+	 * `font-(family-name:--font-meta)` utilities, so no other stylesheet declares a face.
+	 */
+	--font-display: "Aleo", "Aleo Fallback", Georgia, serif;
+	--font-meta:
+		"Azeret Mono", "Azeret Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
 
 	--fd-layout-width: 1400px;
 
@@ -60,11 +68,6 @@
 
 	--font-sans: "Inter Variable", var(--ds-font-family-sans);
 	--font-mono: var(--ds-font-family-mono);
-	/* The display face of the header's Docs marker, as the blog and the Site draw their markers. */
-	--font-display: "Aleo", "Aleo Fallback", Georgia, serif;
-	/* The meta face of the header's centred Tabs: the shared nav-link type the other sites draw. */
-	--font-meta:
-		"Azeret Mono", "Azeret Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
 
 	--text-xs: var(--ds-font-size-xs);
 	--text-sm: var(--ds-font-size-sm);
