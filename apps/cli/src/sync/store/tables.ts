@@ -10,6 +10,8 @@ import { canonicalize, type JsonObject, type RecordState } from "@trajectonomics
  * the driver casts them back, so the Store never imports the engine.
  */
 export type SyncMeta = {
+	/** The save this state is: each write counts up from the rev it loaded, so a write from an older rev is stale (ADR-0095 §5). */
+	rev: number
 	generation: string | null
 	highestSeq: number
 	log: { n: number; head: string }
@@ -49,7 +51,13 @@ export function readState(db: Database): SyncState | null {
 		)
 		.get()
 	if (row === null) return null
-	return { spaceId: row.space_id, meta: JSON.parse(row.meta) as SyncMeta }
+	const meta = JSON.parse(row.meta) as Omit<SyncMeta, "rev"> & { readonly rev?: number }
+	return { spaceId: row.space_id, meta: { ...meta, rev: meta.rev ?? 0 } }
+}
+
+/** The rev of the stored sync state, or 0 when none is stored: a write checks it inside its transaction. */
+export function storedRev(db: Database): number {
+	return readState(db)?.meta.rev ?? 0
 }
 
 export function writeState(db: Database, state: SyncState): void {

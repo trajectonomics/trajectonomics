@@ -17,7 +17,7 @@ export type Session = {
 	readonly relay: RelayClient
 	readonly now: () => number
 	readonly random: Random
-	readonly hooks?: { readonly beforeCommit?: () => void }
+	readonly hooks?: { readonly beforeCommit?: () => void | Promise<void> }
 }
 
 /** What a command provides before this device's keys are known: the database, the relay and the clock. */

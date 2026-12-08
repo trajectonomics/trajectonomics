@@ -13,6 +13,8 @@ export type Loaded = {
 	readonly state: EngineState
 	readonly stored: ReadonlyMap<string, StoredRecord>
 	readonly logCount: number
+	/** The rev of the sync state these tables held when they were read (ADR-0095 §5). */
+	readonly rev: number
 }
 
 /** The Ed25519 public key of the identity's seed, in hex: the anchor the account's bundles are trusted under. */
@@ -56,5 +58,5 @@ export async function loadEngine(
 		state = next
 	}
 	const byKey = new Map(stored.records.map((record) => [keyOf(record.type, record.id), record]))
-	return { state, stored: byKey, logCount: stored.logCount }
+	return { state, stored: byKey, logCount: stored.logCount, rev: row.meta.rev }
 }

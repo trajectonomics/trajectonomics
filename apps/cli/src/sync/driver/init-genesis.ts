@@ -53,7 +53,7 @@ export async function startGenesis(
 	return saveEngine(
 		session.db,
 		f.state,
-		{ stored: new Map(), logCount: 0 },
+		{ stored: new Map(), logCount: 0, rev: 0 },
 		{
 			accepted: [{ epoch: own.epoch, sealed: own.sealed }],
 			logEnvelopes: new Map([[keys.genesis.n, keys.genesisEnvelopes]]),

@@ -8,7 +8,7 @@ import { type AppError, isAppError } from "../../errors"
 import { applyRecords } from "../store/apply"
 import { syncContext } from "../store/context"
 import { type LocalEdits, localEdits } from "../store/local-edits"
-import { readRecords } from "../store/tables"
+import { readRecords, storedRev } from "../store/tables"
 import type { Attempt } from "./attempt"
 import { appliedOf, type Comparison, reviewOf, summaryOf, type Written } from "./commit-summary"
 import { type Feed, feed } from "./feed"
@@ -17,17 +17,18 @@ import { type Session, storeClockOf } from "./session"
 import { immediate, type Outcome } from "./tx"
 
 /**
- * The final write of an attempt (ADR-0095 §5 and §6): inside one `BEGIN IMMEDIATE`, the local edits are
- * compared with the ones the attempt started from; a difference means another writer got in, so nothing is
- * written and the attempt is run again. Otherwise the changed records are applied, the follow-ups and the
- * device comparison are fed, and the engine is persisted. The hook runs before the transaction opens.
+ * The final write of an attempt (ADR-0095 §5 and §6): inside one `BEGIN IMMEDIATE`, the sync state's rev and the
+ * local edits are compared with the ones the attempt started from; a difference means another writer got in, so
+ * nothing is written and the attempt is run again. Otherwise the changed records are applied, the follow-ups and
+ * the device comparison are fed, and the engine is persisted. The hook runs, and is awaited, before the
+ * transaction opens.
  */
 export async function commitAttempt(
 	session: Session,
 	attempt: Attempt,
 	previous: Previous,
 ): Promise<Written | "retry" | AppError> {
-	session.hooks?.beforeCommit?.()
+	await session.hooks?.beforeCommit?.()
 	return immediate(session.db, () => settle(session, attempt, previous))
 }
 
@@ -37,6 +38,7 @@ async function settle(
 	previous: Previous,
 ): Promise<Outcome<Written | "retry" | AppError>> {
 	const { db } = session
+	if (storedRev(db) !== previous.rev) return { commit: false, value: "retry" }
 	if (!sameEdits(localEdits(db, readRecords(db)), attempt.before)) {
 		return { commit: false, value: "retry" }
 	}

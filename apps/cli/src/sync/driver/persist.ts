@@ -31,10 +31,11 @@ export type Extra = {
 	readonly comparison?: JsonObject | null
 }
 
-/** What the tables held when they were loaded: the stored records and how many log rows there were. */
+/** What the tables held when they were loaded: the stored records, how many log rows there were, and the sync state's rev. */
 export type Previous = {
 	readonly stored: ReadonlyMap<string, StoredRecord>
 	readonly logCount: number
+	readonly rev: number
 }
 
 /**
@@ -62,16 +63,17 @@ export function persistEngine(
 	for (const envelope of extra.accepted ?? []) {
 		writeEnvelope(db, envelope.epoch, envelope.sealed)
 	}
-	writeState(db, { spaceId: state.spaceId, meta: metaOf(db, state, extra) })
+	writeState(db, { spaceId: state.spaceId, meta: metaOf(db, state, extra, previous.rev + 1) })
 }
 
 function envelopesText(list: readonly WireEnvelope[] | undefined): string | null {
 	return list === undefined ? null : canonicalize(list as unknown as JsonValue)
 }
 
-function metaOf(db: Database, state: EngineState, extra: Extra): SyncMeta {
+function metaOf(db: Database, state: EngineState, extra: Extra, rev: number): SyncMeta {
 	const previous = readState(db)?.meta
 	return {
+		rev,
 		generation: state.generation,
 		highestSeq: state.highestSeq,
 		log: { n: state.remembered.n, head: state.remembered.head },

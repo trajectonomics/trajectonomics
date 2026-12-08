@@ -91,7 +91,7 @@ async function joinWith(input: JoinInput, found: Found): Promise<JoinResult | Ap
 	if (isAppError(start)) return start
 	const cycle = await attemptUntilCommitted(
 		session,
-		async () => ({ state: start.state, stored: new Map(), logCount: 0 }),
+		async () => ({ state: start.state, stored: new Map(), logCount: 0, rev: 0 }),
 		(state, loaded) =>
 			runAttempt(session, state, loaded, { skipLocalEdits: true, carried: start.accepted }),
 	)
