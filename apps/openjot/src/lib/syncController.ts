@@ -166,11 +166,14 @@ export function createSyncController(deps: SyncControllerDeps) {
    * `locked` with `keys-not-saved`, and `syncRunEnabled` keeps every run from starting.
    */
   async function abortSave(): Promise<SyncResult> {
-    let status: SyncStatus;
+    // Sync must end off here: keys the Keystore does not hold must never run. Any other reply,
+    // or a rejected turn-off, locks it.
+    let status: SyncStatus = { ...offStatus(), state: "locked", problem: "keys-not-saved" };
     try {
-      status = parseSyncStatus(await api.syncTurnOff());
+      const reply = parseSyncStatus(await api.syncTurnOff());
+      if (reply.state === "off") status = reply;
     } catch {
-      status = { ...offStatus(), state: "locked", problem: "keys-not-saved" };
+      // Stays locked.
     }
     record(status);
     return { ok: false, code: "keys-not-saved" };

@@ -267,6 +267,21 @@ test("a failed seal whose turn-off also fails locks Sync with keys-not-saved, so
   assert.equal(names(add.trace).includes("runner.now"), false);
 });
 
+test("a failed seal whose turn-off answers anything but off still locks Sync", async () => {
+  const turnOn = build({
+    replies: {
+      syncTurnOn: { recoveryKey: "7K3M-9QXD", keystoreBlob: "b1" },
+      syncTurnOff: statusOf("idle"),
+    },
+    save: false,
+  });
+  assert.deepEqual(await turnOn.controller.turnOn(TURN_ON), { ok: false, code: "keys-not-saved" });
+  const after = get(turnOn.controller);
+  assert.equal(after.status.state, "locked");
+  assert.equal(after.status.problem, "keys-not-saved");
+  assert.equal(syncRunEnabled(after), false);
+});
+
 test("a sync run may start only once the store has booted, with no recovery key to confirm and a state that syncs", () => {
   const runnable = ["idle", "syncing", "held", "problem"];
   const states = ["off", "locked", "needs-setup", ...runnable];
