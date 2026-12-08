@@ -62,27 +62,28 @@ export async function withSession<T>(
 	ctx: Context,
 	work: (session: Session) => Promise<Result<T> | AppError>,
 ): Promise<Result<T> | AppError> {
-	const stored = readKeys(dataDirectoryOf(ctx))
-	if (isAppError(stored)) return stored
-	if (stored === null) return notSetUp()
-	const keys = forgetShownRecoveryKey(ctx, stored)
-	return withStoreAsync(ctx, (store) => {
+	const keys = readKeys(dataDirectoryOf(ctx))
+	if (isAppError(keys)) return keys
+	if (keys === null) return notSetUp()
+	const result = await withStoreAsync(ctx, (store) => {
 		const ambient = ambientOf(ctx, store, keys.relay, tokenOf(ctx) ?? keys.token)
 		return work(sessionOf(ambient, keys))
 	})
+	if (!isAppError(result)) forgetShownRecoveryKey(ctx, keys)
+	return result
 }
 
 /**
- * The keys without the recovery key `init` showed (ADR-0095 §2). `init` never removes it itself, because a
- * write to a closed or broken stdout fails silently; the first pull, push or approve after it does, so an
- * `init` whose output was lost shows it again when run again. A keys file that cannot be rewritten keeps the
- * key, says so on stderr, and the leaf goes on.
+ * Removes the recovery key `init` showed from the keys file (ADR-0095 §2), once a pull, push or approve has
+ * succeeded. `init` never removes it itself, because a write to a closed or broken stdout fails silently, so
+ * an `init` whose output was lost shows it again when run again. A leaf that fails, such as a pull on a ledger
+ * whose `init` stopped before it printed anything, keeps it. A keys file that cannot be rewritten keeps the
+ * key and says so on stderr.
  */
-function forgetShownRecoveryKey(ctx: Context, keys: KeysFile): KeysFile {
-	if (keys.pendingRecoveryKey === null) return keys
-	const forgotten: KeysFile = { ...keys, pendingRecoveryKey: null }
-	const failed = writeKeys(dataDirectoryOf(ctx), forgotten)
-	if (failed === undefined) return forgotten
-	ctx.notify?.(`warning: the recovery key is still in sync/keys.json: ${failed.body.message}`)
-	return keys
+function forgetShownRecoveryKey(ctx: Context, keys: KeysFile): void {
+	if (keys.pendingRecoveryKey === null) return
+	const failed = writeKeys(dataDirectoryOf(ctx), { ...keys, pendingRecoveryKey: null })
+	if (failed !== undefined) {
+		ctx.notify?.(`warning: the recovery key is still in sync/keys.json: ${failed.body.message}`)
+	}
 }

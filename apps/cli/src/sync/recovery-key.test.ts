@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { copyFileSync, mkdirSync } from "node:fs"
+import { join } from "node:path"
 import { makeTempDir } from "../temp-dir"
 import { capture } from "../test-support"
 import { readKeys } from "./keys/keys-io"
@@ -30,7 +32,7 @@ function recoveryKeyOf(out: string): string | null {
 
 describe("the recovery key init shows (cli ADR-0095 §2)", () => {
 	test(
-		"stays in the keys file, is shown again by a rerun, and is removed by the first pull",
+		"stays in the keys file, is shown again by a rerun, and is removed by the first pull that succeeds",
 		async () => {
 			const home = makeTempDir("traj-recovery-")
 			const env = { TRAJ_HOME: home, DO_NOT_TRACK: "1" }
@@ -56,6 +58,15 @@ describe("the recovery key init shows (cli ADR-0095 §2)", () => {
 			expect(recoveryKeyOf(again.out)).toBe(shown)
 			expect((await capture(["sync", "status", "--json"], env)).code).toBe(0)
 			expect(pendingKey(home)).toBe(shown)
+			// A ledger whose init stopped before it printed anything: its keys file, and no sync state.
+			const half = makeTempDir("traj-recovery-half-")
+			const halfEnv = { TRAJ_HOME: half, DO_NOT_TRACK: "1" }
+			expect((await capture(["init"], halfEnv)).code).toBe(0)
+			mkdirSync(join(half, "sync"), { recursive: true, mode: 0o700 })
+			copyFileSync(join(home, "sync", "keys.json"), join(half, "sync", "keys.json"))
+			const refused = await capture(["sync", "pull", "--json"], halfEnv)
+			expect(JSON.parse(refused.err).error.code).toBe("sync_not_set_up")
+			expect(pendingKey(half)).toBe(shown)
 			expect((await capture(["sync", "pull", "--json"], env)).code).toBe(0)
 			expect(pendingKey(home)).toBeNull()
 		},
