@@ -7,6 +7,7 @@ import { offStatus, problemStatus } from "../../src/lib/sync.ts";
 import {
   createSyncController,
   keystoreOf,
+  syncRunEnabled,
   windowKeystore,
 } from "../../src/lib/syncController.ts";
 
@@ -235,6 +236,50 @@ test("turn on that cannot keep its keys turns Sync off and fails with keys-not-s
   assert.deepEqual(names(trace), ["syncTurnOn", "keystore.save", "syncTurnOff"]);
   assert.equal(get(controller).recoveryKey, null);
   assert.equal(get(controller).status.state, "off");
+});
+
+test("a failed seal whose turn-off also fails locks Sync with keys-not-saved, so no run may start", async () => {
+  const turnOn = build({
+    replies: { syncTurnOn: { recoveryKey: "7K3M-9QXD", keystoreBlob: "b1" } },
+    fails: { syncTurnOff: "relay-unreachable" },
+    save: false,
+  });
+  assert.deepEqual(await turnOn.controller.turnOn(TURN_ON), { ok: false, code: "keys-not-saved" });
+  assert.deepEqual(names(turnOn.trace), ["syncTurnOn", "keystore.save", "syncTurnOff"]);
+  const afterTurnOn = get(turnOn.controller);
+  assert.equal(afterTurnOn.status.state, "locked");
+  assert.equal(afterTurnOn.status.problem, "keys-not-saved");
+  assert.equal(afterTurnOn.recoveryKey, null);
+  assert.equal(syncRunEnabled(afterTurnOn), false);
+
+  const add = build({
+    replies: { syncAddPhone: { keystoreBlob: "b2" } },
+    fails: { syncTurnOff: "relay-unreachable" },
+    save: false,
+  });
+  const result = await add.controller.add({
+    relayUrl: TURN_ON.relayUrl,
+    token: TURN_ON.token,
+    secret: { password: TURN_ON.password },
+  });
+  assert.deepEqual(result, { ok: false, code: "keys-not-saved" });
+  assert.equal(get(add.controller).status.state, "locked");
+  assert.equal(names(add.trace).includes("runner.now"), false);
+});
+
+test("a sync run may start only once the store has booted, with no recovery key to confirm and a state that syncs", () => {
+  const runnable = ["idle", "syncing", "held", "problem"];
+  const states = ["off", "locked", "needs-setup", ...runnable];
+  for (const state of states) {
+    const booted = { booted: true, status: statusOf(state), recoveryKey: null, busy: false };
+    assert.equal(syncRunEnabled(booted), runnable.includes(state), `${state} once booted`);
+    assert.equal(syncRunEnabled({ ...booted, booted: false }), false, `${state} before boot`);
+    assert.equal(
+      syncRunEnabled({ ...booted, recoveryKey: "7K3M-9QXD" }),
+      false,
+      `${state} with a recovery key to confirm`,
+    );
+  }
 });
 
 test("turn on that the relay refuses fails with the adapter's code and keeps no keys", async () => {

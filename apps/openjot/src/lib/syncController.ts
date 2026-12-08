@@ -24,6 +24,17 @@ export interface SyncState {
   busy: boolean;
 }
 
+/** The states a sync run may start in: Sync is on, and its keys are where a run can use them. */
+const RUNNABLE_STATES: readonly SyncStatus["state"][] = ["idle", "syncing", "held", "problem"];
+
+/**
+ * Whether a sync run may start: the store has booted, no recovery key is still waiting to be
+ * confirmed, and the state syncs. `off`, `locked` and `needs-setup` never run.
+ */
+export function syncRunEnabled(state: SyncState): boolean {
+  return state.booted && !state.recoveryKey && RUNNABLE_STATES.includes(state.status.state);
+}
+
 /** The outcome of an action. A failure carries the fixed code the screen maps to its words (sync.ts). */
 export type SyncResult = { ok: true } | { ok: false; code: string };
 
@@ -149,9 +160,19 @@ export function createSyncController(deps: SyncControllerDeps) {
     }
   }
 
-  /** The keys did not reach the Keystore, so Sync is turned off again and the adapter keeps no keys. */
+  /**
+   * The keys did not reach the Keystore, so Sync is turned off again and the adapter keeps no keys.
+   * When that turn-off fails too, the adapter still holds keys this phone did not keep: Sync reads as
+   * `locked` with `keys-not-saved`, and `syncRunEnabled` keeps every run from starting.
+   */
   async function abortSave(): Promise<SyncResult> {
-    record(await statusOf(() => api.syncTurnOff()));
+    let status: SyncStatus;
+    try {
+      status = parseSyncStatus(await api.syncTurnOff());
+    } catch {
+      status = { ...offStatus(), state: "locked", problem: "keys-not-saved" };
+    }
+    record(status);
     return { ok: false, code: "keys-not-saved" };
   }
 

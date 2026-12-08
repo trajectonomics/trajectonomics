@@ -89,21 +89,20 @@ test("the relay address is read the way the Server step describes", () => {
   const cases = [
     ["sync.example.com", "https://sync.example.com"],
     ["  https://sync.example.com/  ", "https://sync.example.com"],
-    ["https://sync.example.com/relay/", "https://sync.example.com/relay"],
+    ["HTTPS://Sync.Example.com:443", "https://sync.example.com:443"],
     ["sync.example.com:8443", "https://sync.example.com:8443"],
     ["10.0.2.2:8787", "https://10.0.2.2:8787"],
+    ["https://ตัวอย่าง.com", "https://ตัวอย่าง.com"],
     ["http://10.0.2.2:8787", "http://10.0.2.2:8787"],
     ["http://10.0.2.2:8787/", "http://10.0.2.2:8787"],
-    ["http://localhost:8787", "http://localhost:8787"],
-    ["http://127.0.0.1:8787", "http://127.0.0.1:8787"],
+    ["http://192.168.1.5:8787", "http://192.168.1.5:8787"],
     ["http://192.168.1.20:8787", "http://192.168.1.20:8787"],
-    ["http://172.16.0.5", "http://172.16.0.5"],
-    ["http://172.31.255.1", "http://172.31.255.1"],
-    ["http://100.64.0.9", "http://100.64.0.9"],
-    ["http://100.127.0.9", "http://100.127.0.9"],
+    ["http://172.16.0.5:8787", "http://172.16.0.5:8787"],
+    ["http://172.31.255.1:8787", "http://172.31.255.1:8787"],
+    ["http://10.255.255.255:8787", "http://10.255.255.255:8787"],
+    ["HTTP://LOCALHOST:8787", "http://localhost:8787"],
+    ["http://127.0.0.1:8787", "http://127.0.0.1:8787"],
     ["http://[::1]:8787", "http://[::1]:8787"],
-    ["http://nas.local:8787", "http://nas.local:8787"],
-    ["http://nas.home.arpa", "http://nas.home.arpa"],
   ];
   for (const [typed, url] of cases) {
     assert.deepEqual(relayUrl(typed), { ok: true, url }, typed);
@@ -112,18 +111,48 @@ test("the relay address is read the way the Server step describes", () => {
 
 test("a relay address refused for http or for its shape gets the word for why", () => {
   const cases = [
+    // Plain http needs an explicit port, and a loopback or private IPv4 host. Anything else is refused.
     ["http://sync.example.com", "syncUrlNeedsHttps"],
+    ["http://sync.example.com:8787", "syncUrlNeedsHttps"],
     ["http://8.8.8.8:8787", "syncUrlNeedsHttps"],
-    ["http://172.32.0.1", "syncUrlNeedsHttps"],
-    ["http://100.128.0.1", "syncUrlNeedsHttps"],
+    ["http://8.8.8.8:80", "syncUrlNeedsHttps"],
+    ["http://localhost", "syncUrlNeedsHttps"],
+    ["http://10.0.2.2", "syncUrlNeedsHttps"],
+    ["http://nas.local:8787", "syncUrlNeedsHttps"],
+    ["http://nas.home.arpa:8787", "syncUrlNeedsHttps"],
     ["http://10.evil.example", "syncUrlNeedsHttps"],
+    ["http://172.32.0.1", "syncUrlNeedsHttps"],
+    ["http://172.32.0.1:80", "syncUrlNeedsHttps"],
+    ["http://172.15.255.255:80", "syncUrlNeedsHttps"],
+    ["http://192.169.0.1:80", "syncUrlNeedsHttps"],
+    ["http://11.0.0.1:80", "syncUrlNeedsHttps"],
+    ["http://100.64.0.9:8787", "syncUrlNeedsHttps"],
+    ["http://100.128.0.1", "syncUrlNeedsHttps"],
+    ["http://127.0.0.2:8787", "syncUrlNeedsHttps"],
+    ["http://0x7f.0.0.1:8787", "syncUrlNeedsHttps"],
+    ["http://010.0.0.1:8787", "syncUrlNeedsHttps"],
+    ["http://999.0.0.1:8787", "syncUrlNeedsHttps"],
+    ["http://[fd00::1]:8787", "syncUrlNeedsHttps"],
+    // Text that is not an address at all.
     ["ftp://sync.example.com", "syncUrlInvalid"],
     ["https://user:pass@sync.example.com", "syncUrlInvalid"],
     ["https://sync.example.com/?token=1", "syncUrlInvalid"],
     ["https://sync.example.com/#top", "syncUrlInvalid"],
+    ["https://sync.example.com/relay/", "syncUrlInvalid"],
+    ["https://sync.example.com//", "syncUrlInvalid"],
     ["", "syncUrlInvalid"],
     ["   ", "syncUrlInvalid"],
     ["https://sync example.com", "syncUrlInvalid"],
+    ["https://sync.example.com\\admin", "syncUrlInvalid"],
+    ["https://sync%41.example.com", "syncUrlInvalid"],
+    ["https://sync.example.com:port", "syncUrlInvalid"],
+    ["https://sync.example.com:", "syncUrlInvalid"],
+    ["https://sync.example.com:99999", "syncUrlInvalid"],
+    ["https://999.0.0.1", "syncUrlInvalid"],
+    ["https://a:b:8787", "syncUrlInvalid"],
+    ["https://:8787", "syncUrlInvalid"],
+    ["https://", "syncUrlInvalid"],
+    ["http://10.0.2.2:", "syncUrlInvalid"],
   ];
   for (const [typed, error] of cases) {
     assert.deepEqual(relayUrl(typed), { ok: false, error }, typed);
@@ -205,6 +234,9 @@ test("each failure code shows the words its screen gives it", () => {
     ["relay-bad-reply", "turn-on", "syncErrBadReply", false],
     ["relay-bad-reply", "add", "syncErrBadReply", false],
     ["relay-bad-reply", "problem", "syncErrBadReply", true],
+    ["bad-relay-url", "turn-on", "syncErrBadUrl", false],
+    ["bad-relay-url", "add", "syncErrBadUrl", false],
+    ["bad-relay-url", "problem", "syncErrOther", true],
     ["account-has-sync", "turn-on", "syncErrHasSync", false],
     ["no-sync-account", "add", "syncErrNoSync", false],
     ["password-weak", "turn-on", "syncErrWeak", false],
@@ -227,6 +259,7 @@ test("each failure code shows the words its screen gives it", () => {
     ["store-failed", "problem", "syncErrStore", true],
     ["keys-not-saved", "turn-on", "syncErrKeys", false],
     ["keys-not-saved", "add", "syncErrKeys", false],
+    ["keys-not-forgotten", "confirm", "syncErrForget", false],
     ["demo", "turn-on", "syncErrDemo", false],
     ["demo", "add", "syncErrDemo", false],
     ["pull-too-large", "problem", "syncErrTooLarge", true],
@@ -269,12 +302,14 @@ function expectedKeys() {
     "keys-corrupt",
     "store-failed",
     "keys-not-saved",
+    "keys-not-forgotten",
+    "bad-relay-url",
     "demo",
     "pull-too-large",
     "devices-disagree",
     "unknown",
   ];
-  const screens = ["turn-on", "add", "problem"];
+  const screens = ["turn-on", "add", "confirm", "problem"];
   return codes.flatMap((code) => screens.map((screen) => syncFailureWord(code, screen).key));
 }
 

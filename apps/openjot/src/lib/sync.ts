@@ -167,64 +167,106 @@ export function parseSyncKeys(json: unknown): SyncKeysRead {
   }
 }
 
-/** The result of reading the relay address the person typed: its origin and path, or the word for why not. */
+/** The result of reading the relay address the person typed: its origin, or the word for why not. */
 export type RelayAddress =
   | { ok: true; url: string }
   | { ok: false; error: "syncUrlInvalid" | "syncUrlNeedsHttps" };
 
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const SCHEME = /^([a-z][a-z0-9+.-]*):\/\//i;
+/** Whitespace, a query, a fragment or user info: none of them is in a relay address. */
+const FORBIDDEN = /[\s?#@]/;
+/** What a host and its port may be made of: letters, digits, dot, dash, underscore, colon and brackets. */
+const HOST_CHARACTERS = /^[\p{L}\p{M}0-9._:\[\]-]+$/u;
+const DIGITS = /^[0-9]+$/;
 
-/**
- * Whether a plain `http:` host stays on the home network: a private IPv4 address (the URL parser
- * has already written it in dotted decimal), or a name that is local by convention. A public name
- * is not private, whatever it looks like.
- */
-function isPrivateHost(host: string): boolean {
-  const address = IPV4.exec(host);
-  if (address !== null) {
-    const first = Number(address[1]);
-    const second = Number(address[2]);
-    return (
-      first === 127 ||
-      first === 10 ||
-      (first === 192 && second === 168) ||
-      (first === 172 && second >= 16 && second <= 31) ||
-      (first === 100 && second >= 64 && second <= 127)
-    );
+/** The four numbers of a dotted-decimal IPv4 address, or null when the host is not one. */
+function ipv4Octets(host: string): number[] | null {
+  const parts = host.split(".");
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    const octet = Number(part);
+    // A leading zero is refused: some readers take `010` to be octal 8.
+    if (!DIGITS.test(part) || String(octet) !== part || octet > 255) return null;
+    octets.push(octet);
   }
-  return (
-    host === "localhost" ||
-    host === "[::1]" ||
-    host.endsWith(".local") ||
-    host.endsWith(".home.arpa")
-  );
+  return octets;
 }
 
 /**
- * The relay's origin and path from what the person typed. `https://` is added when there is no
- * scheme and a trailing slash is dropped. A user name, password, query or fragment is refused, and
- * plain `http:` is accepted only for a private host, because the token must stay off the open net.
+ * Whether a plain `http:` host stays on the home network: loopback (`127.0.0.1`, `localhost` or
+ * `[::1]`), or a private IPv4 address (`10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`). The host
+ * is matched as typed: no name is looked up, and no name other than `localhost` counts.
+ */
+function isHomeHost(host: string): boolean {
+  if (host === "127.0.0.1" || host === "localhost" || host === "[::1]") return true;
+  const octets = ipv4Octets(host);
+  if (octets === null) return false;
+  const [first = -1, second = -1] = octets;
+  return (
+    first === 10 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168)
+  );
+}
+
+/** The host and the port of an authority, or null when it has any other shape. An IPv6 host is in brackets. */
+function splitAuthority(authority: string): { host: string; port: string | null } | null {
+  if (authority.startsWith("[")) {
+    const close = authority.indexOf("]");
+    if (close === -1) return null;
+    const host = authority.slice(0, close + 1);
+    const rest = authority.slice(close + 1);
+    if (rest === "") return { host, port: null };
+    return rest.startsWith(":") && DIGITS.test(rest.slice(1))
+      ? { host, port: rest.slice(1) }
+      : null;
+  }
+  const parts = authority.split(":");
+  if (parts.length > 2) return null;
+  const [host = "", port] = parts;
+  if (port === undefined) return { host, port: null };
+  return DIGITS.test(port) ? { host, port } : null;
+}
+
+/** Whether the URL parser accepts the text. It has the last word on a port above 65535 and on an IP literal. */
+function parsesAsUrl(text: string): boolean {
+  try {
+    new URL(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The relay's origin from what the person typed. The adapter's `origin_of` (src-tauri/src/sync/adapter/
+ * relay.rs) takes this same rule in a parallel pull request, so the two agree once both have landed.
+ * Text with no scheme is read as `https://`, as it always was.
+ * The address has no whitespace, query, fragment or user info, and its path is empty or `/`. `https`
+ * takes any host and an optional port. Plain `http` takes only an explicit port and a home host
+ * (`isHomeHost`), because the token must stay off the open net. The scheme and host come out in lower
+ * case, and the port is kept as typed.
  */
 export function relayUrl(input: string): RelayAddress {
   const invalid: RelayAddress = { ok: false, error: "syncUrlInvalid" };
   const typed = input.trim();
-  if (typed === "") return invalid;
-  let url: URL;
-  try {
-    url = new URL(SCHEME.test(typed) ? typed : `https://${typed}`);
-  } catch {
-    return invalid;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return invalid;
-  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
-    return invalid;
-  }
-  if (url.protocol === "http:" && !isPrivateHost(url.hostname)) {
+  if (typed === "" || FORBIDDEN.test(typed)) return invalid;
+  const scheme = SCHEME.exec(typed);
+  const protocol = (scheme?.[1] ?? "https").toLowerCase();
+  if (protocol !== "https" && protocol !== "http") return invalid;
+  const rest = (scheme === null ? typed : typed.slice(scheme[0].length)).toLowerCase();
+  const slash = rest.indexOf("/");
+  const authority = slash === -1 ? rest : rest.slice(0, slash);
+  const path = slash === -1 ? "" : rest.slice(slash);
+  if (path !== "" && path !== "/") return invalid;
+  const parts = splitAuthority(authority);
+  if (parts === null || parts.host === "" || !HOST_CHARACTERS.test(authority)) return invalid;
+  if (protocol === "http" && (parts.port === null || !isHomeHost(parts.host))) {
     return { ok: false, error: "syncUrlNeedsHttps" };
   }
-  const path = url.pathname.replace(/\/+$/, "");
-  return { ok: true, url: `${url.protocol}//${url.host}${path}` };
+  const url = `${protocol}://${authority}`;
+  return parsesAsUrl(url) ? { ok: true, url } : invalid;
 }
 
 /** The characters a recovery key has once its spaces and dashes are taken out. */
@@ -254,8 +296,8 @@ export function normaliseGroup(input: string): string {
   return input.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
 }
 
-/** The screen a failure is shown on: the Turn on flow, the Add flow, or the status screen's problem card. */
-export type SyncFailure = "turn-on" | "add" | "problem";
+/** The screen a failure is shown on: the Turn on flow, the Add flow, the recovery key check, or the status screen's problem card. */
+export type SyncFailure = "turn-on" | "add" | "confirm" | "problem";
 
 /** The words for one code on one screen: their key, and whether the code is printed under them. */
 export interface SyncWord {
@@ -300,6 +342,7 @@ const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>>
       problem: word("syncErrBadReply", true),
     },
   ],
+  ["bad-relay-url", { "turn-on": word("syncErrBadUrl"), add: word("syncErrBadUrl") }],
   ["account-has-sync", { "turn-on": word("syncErrHasSync") }],
   ["no-sync-account", { add: word("syncErrNoSync") }],
   ["password-weak", { "turn-on": word("syncErrWeak") }],
@@ -335,6 +378,7 @@ const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>>
     "keys-not-saved",
     { "turn-on": word("syncErrKeys"), add: word("syncErrKeys") },
   ],
+  ["keys-not-forgotten", { confirm: word("syncErrForget") }],
   ["demo", { "turn-on": word("syncErrDemo"), add: word("syncErrDemo") }],
   ["pull-too-large", { problem: word("syncErrTooLarge", true) }],
   ["devices-disagree", { problem: word("syncErrDisagree", true) }],

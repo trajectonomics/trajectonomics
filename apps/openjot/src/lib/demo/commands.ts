@@ -1625,8 +1625,9 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     case "sync_now":
     case "sync_decide_hold":
     case "sync_turn_off":
-      // The Demo never reaches a relay or a keystore: each Sync command fails with the one fixed code.
-      throw new Error("demo");
+      // The Demo never reaches a relay or a keystore. Tauri rejects with the fixed code itself, a string
+      // and not an Error, so the screens read `demo` (sync.ts) as they read every other code.
+      throw "demo";
     case "sync_check_password": {
       // The Demo scores by length alone: 12 characters or more counts as strong, so the screen can be walked.
       const length = [...text(args, "password")].length;

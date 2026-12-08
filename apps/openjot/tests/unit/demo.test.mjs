@@ -1187,3 +1187,20 @@ test("the Demo scores a Sync password by its length and draws the fixed passphra
   );
   assert.equal(runCommand(state, "sync_status", {}, now).applied, 0);
 });
+
+test("every Sync command that needs a relay or a Keystore rejects with the string demo, as Tauri does", () => {
+  const state = demoState();
+  const now = new Date(2026, 2, 18, 12);
+  const commands = [
+    "sync_turn_on",
+    "sync_add_phone",
+    "sync_unlock",
+    "sync_now",
+    "sync_decide_hold",
+    "sync_turn_off",
+  ];
+  for (const command of commands) {
+    // A thrown Error would reach the screens as `unknown`, so the value itself is checked.
+    assert.throws(() => runCommand(state, command, {}, now), (error) => error === "demo", command);
+  }
+});

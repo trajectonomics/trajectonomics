@@ -414,3 +414,27 @@ test("saving with an empty recovery key keeps only the blob, as the Keystore doe
   assert.equal(bridge.syncSaveKeys("blob-2", ""), true);
   assert.deepEqual(JSON.parse(bridge.syncLoadKeys()), { state: "ok", blob: "blob-2" });
 });
+
+test("a Sync command on the Demo rejects with demo through api, so the turn-on screen says it is not in this demo", async () => {
+  install();
+  const { api } = await import("../../src/lib/api.ts");
+  const { createSyncController } = await import("../../src/lib/syncController.ts");
+  const { syncFailureWord } = await import("../../src/lib/sync.ts");
+  const controller = createSyncController({
+    api,
+    keystore: {
+      save: () => true,
+      load: () => ({ state: "none" }),
+      forgetRecovery: () => true,
+      clear: () => true,
+    },
+    runner: { now: () => {} },
+  });
+  const result = await controller.turnOn({
+    relayUrl: "http://10.0.2.2:8787",
+    token: null,
+    password: "correct horse battery",
+  });
+  assert.deepEqual(result, { ok: false, code: "demo" });
+  assert.equal(syncFailureWord(result.code, "turn-on").key, "syncErrDemo");
+});
