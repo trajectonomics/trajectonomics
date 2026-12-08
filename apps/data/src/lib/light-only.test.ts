@@ -23,4 +23,9 @@ describe("the light Theme is the only Theme", () => {
 		expect(sources.length).toBeGreaterThan(0)
 		expect(sources.filter((path) => DARK.test(read(path)))).toEqual([])
 	})
+
+	test("the stylesheet tells the browser the page is light", () => {
+		expect(read("styles/global.css")).toContain("color-scheme: light;")
+		expect(read("styles/global.css")).not.toContain("color-scheme: dark")
+	})
 })

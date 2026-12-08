@@ -19,9 +19,10 @@ the data site moved in its own change. This is that change.
   Theme script.
 - **The stylesheet imports only the light Theme CSS and declares `color-scheme: light`.** The dark
   import and the `[data-theme="dark"]` scheme block are gone.
-- **The charts paint from the light Theme's roles.** Series take the chart roles; text, gridlines,
-  bars and rules take the foreground, muted, border and secondary roles. Nothing in a chart names a
-  colour of its own, except a plan's mark colour below.
+- **The charts paint from the light Theme's roles, and plans in their published colours.** The plan
+  charts (Log, Value, Limits) draw each plan in its colour from `plan-colour.ts`, or in the foreground
+  when its mark is black; only the product page uses the chart roles. Text, gridlines, bars and rules
+  take the foreground, muted, border and secondary roles.
 - **A plan's published brand colour stays as data.** `plan-colour.ts` keeps each third-party mark's
   colour, as it did on the dark Theme. A plan whose mark is black uses the page's foreground role,
   which is dark on cream.
@@ -32,7 +33,11 @@ the data site moved in its own change. This is that change.
 ## Consequences
 
 - A dark device now sees the light data site.
-- On the cream ground the chart series measure 4.8 to 5.6:1 and the text 7:1 or better. The Claude
-  plan's published orange measures 2.92:1, a little under the 3:1 WCAG asks for graphics. It stays
-  as published; whether a lighter-ground variant is wanted is the owner's call.
+- On the cream ground the plan colours measure: Claude 2.92:1, Mistral 3.13:1 (2.89:1 on the
+  secondary surface), Antigravity 3.68:1, Meta 4.89:1, and the foreground 16.4:1. Claude's and
+  Mistral's are under the 3:1 WCAG 1.4.11 asks of a graphic. They stay as published: on the Log chart
+  Claude's is the only solid line with circle markers, the legend names every plan, and the scatter
+  labels its marks. Whether a lighter-ground variant is wanted is the owner's call.
+- Text that painted in `destructive` or `accent` on cream fell under 4.5:1 ("never read" on Your data,
+  the estimate tag); it takes the foreground now, and the dot, border or row tint carries the state.
 - Restoring the dark Theme later means a new record and rebuilt paints, not flipping a constant.
