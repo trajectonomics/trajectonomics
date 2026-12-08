@@ -73,9 +73,12 @@ impl Keyring {
 
     /// The account's identity public keys, as (X25519, Ed25519), when the keyring holds the identity.
     pub fn identity_public(&self) -> Option<(&[u8], &[u8])> {
-        self.identity
-            .as_ref()
-            .map(|keys| (keys.x25519_public.as_slice(), keys.ed25519_public.as_slice()))
+        self.identity.as_ref().map(|keys| {
+            (
+                keys.x25519_public.as_slice(),
+                keys.ed25519_public.as_slice(),
+            )
+        })
     }
 
     /// The keys of `epoch`, when the device has opened them.

@@ -3,22 +3,26 @@
 //! relay's answer goes back as the input the adapter would send. Every batch is checked with the wire rules, and a
 //! failing run names its seed.
 
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 
 use super::keyring::Keyring;
 use super::push::prepare;
 use super::setup;
-use super::state::{EngineState, EngineStateWire, RecordWire};
+use super::state::{EngineState, EngineStateWire, RecordKey, RecordWire, Waiting};
 use super::test_relay::{Refusal, TestRelay};
 use super::{Env, Input, Output, Request, VerdictKind, step};
-use crate::sync::core::base64url::from_base64url;
+use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bytes::{Random, from_hex, to_hex};
-use crate::sync::core::clock::{ParsedClock, format_clock};
+use crate::sync::core::change::{ChangeFields, sign_change};
+use crate::sync::core::clock::{ParsedClock, compare_clocks, format_clock};
 use crate::sync::core::deletion::sign_deletion_notice;
-use crate::sync::core::errors::SyncError;
+use crate::sync::core::errors::{SyncError, SyncErrorCode};
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::merge::RecordState;
-use crate::sync::core::record::{EncryptedRecord, RecordInput, encrypt_record};
+use crate::sync::core::record::{EncryptedRecord, RecordInput, blind_id, encrypt_record};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::recovery_key::encode_recovery_key;
 use crate::sync::core::wire_limits::WIRE_LIMITS;
@@ -31,6 +35,7 @@ const NOW_MS: u64 = 1_800_000_000_000;
 const SEED: u64 = 0x5EED_2026;
 /// A bound on the pages and batches one sync or push may take, so a loop that never settles fails the test.
 const MAX_ROUNDS: usize = 1_000;
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 /// A seeded random source (SplitMix64). The same seed gives the same run, so a failing run can be replayed.
 pub(super) struct SeededRandom(u64);
@@ -73,12 +78,14 @@ pub(super) struct Device {
     random: SeededRandom,
 }
 
-/// What a run of pushes or a round did: the size and ciphertext bytes of each batch sent, and every output.
+/// What a run of pushes or a round did: the size and ciphertext bytes of each batch sent, every output, and how many
+/// batches the relay refused as stale (`409`).
 #[derive(Default)]
 pub(super) struct PushRun {
     sizes: Vec<usize>,
     bytes: Vec<usize>,
     outputs: Vec<Output>,
+    stale: usize,
 }
 
 impl Device {
@@ -122,6 +129,12 @@ impl Device {
         self.pull_pages(relay, first)
     }
 
+    /// Delivers a push reply the relay sent this device. A stale reply is followed by the pulls the engine asks for.
+    fn answer(&mut self, relay: &TestRelay, input: Input) -> Vec<Output> {
+        let answered = self.run(input);
+        self.pull_pages(relay, answered)
+    }
+
     /// Sends every batch the device has to send, as the adapter does: `prepare-push`, the relay's answer, then
     /// `push-accepted`, or `push-stale` followed by the pull the engine asks for. It stops when a prepare has no
     /// batch left to send.
@@ -142,6 +155,7 @@ impl Device {
                     run.outputs.extend(answered);
                 }
                 Err(Refusal::Stale(stale)) => {
+                    run.stale += 1;
                     let answered = self.run(Input::PushStale { stale });
                     let pulled = self.pull_pages(relay, answered);
                     run.outputs.extend(pulled);
@@ -152,17 +166,6 @@ impl Device {
             }
         }
         panic!("the device still had a batch to send after {MAX_ROUNDS} batches");
-    }
-
-    /// One full round: a sync, then every batch the device has to send.
-    fn round(&mut self, relay: &mut TestRelay) -> PushRun {
-        let pulled = self.sync(relay);
-        let pushed = self.push_all(relay);
-        PushRun {
-            sizes: pushed.sizes,
-            bytes: pushed.bytes,
-            outputs: pulled.into_iter().chain(pushed.outputs).collect(),
-        }
     }
 }
 
@@ -268,10 +271,15 @@ fn clock_at(ms: u64) -> String {
 
 /// One record as the mapper hands it over: one field, stamped a second before the device's clock.
 fn wire_record(record_type: &str, id: &str, field: &str, value: Value) -> RecordWire {
+    wire_record_at(record_type, id, field, value, NOW_MS - 1_000)
+}
+
+/// One record as the mapper hands it over, with its one field stamped at `ms`.
+fn wire_record_at(record_type: &str, id: &str, field: &str, value: Value, ms: u64) -> RecordWire {
     serde_json::from_value(json!({
         "type": record_type,
         "id": id,
-        "fields": { field: [value, clock_at(NOW_MS - 1_000)] },
+        "fields": { field: [value, clock_at(ms)] },
     }))
     .expect("a record in the wire shape")
 }
@@ -439,6 +447,12 @@ fn thirty_offline_edits_go_out_in_one_batch_and_arrive_unchanged_on_a_second_dev
     assert_eq!(snapshot(&second.state), snapshot(&first.state));
 }
 
+/// A push reply the relay sent a device, which the device gets at its due operation.
+struct DelayedReply {
+    due: usize,
+    input: Input,
+}
+
 #[test]
 fn a_seeded_run_of_200_operations_across_two_devices_converges() {
     let seed = SEED ^ 0xA5A5;
@@ -454,46 +468,140 @@ fn a_seeded_run_of_200_operations_across_two_devices_converges() {
     second.sync(&relay);
     let mut devices = [first, second];
 
-    let mut edits = 0;
-    let mut refused = 0;
-    let mut held = 0;
+    // The newest edit of each field, by its clock: what both devices hold once the run settles. The pool is small
+    // (20 records, 2 fields), so the devices edit the same fields and their pushes race.
+    let mut newest: BTreeMap<(String, String), (JsonValue, String)> = BTreeMap::new();
+    // A device's push reply waits here until it is due. A device prepares again only once its reply is in.
+    let mut replies: [Option<DelayedReply>; 2] = [None, None];
+    let mut edits = 0usize;
+    let mut conflicts = 0usize;
+    let mut delayed = 0usize;
+    let mut refused = 0usize;
+    let mut held = 0usize;
     for op in 0..200 {
+        for who in 0..2 {
+            if replies[who].as_ref().is_some_and(|reply| reply.due <= op) {
+                let reply = replies[who].take().expect("a due reply");
+                delayed += 1;
+                let outputs = devices[who].answer(&relay, reply.input);
+                assert!(
+                    problems(&outputs).is_empty(),
+                    "seed {seed:#x}: op {op}: a reply left a problem: {:?}",
+                    problems(&outputs)
+                );
+                refused += count(&outputs, VerdictKind::Refused);
+                held += count(&outputs, VerdictKind::Held);
+            }
+        }
         let who = ops.below(2) as usize;
-        let run = match ops.below(10) {
-            0..=5 => {
-                let id = ops.below(2000);
+        // Mostly edits and pushes, so the devices push the same few fields while the other is behind them.
+        match ops.below(10) {
+            0..=3 => {
+                let id = format!("n{:04}", ops.below(20));
+                let field = if ops.below(2) == 0 { "title" } else { "memo" };
+                let value = json!(format!("op {op} value {}", ops.next_u64()));
+                let outputs = edit(&mut devices[who], &id, field, value);
+                assert_eq!(
+                    verdicts(&outputs),
+                    vec![VerdictKind::Applied],
+                    "seed {seed:#x}: op {op} edits {id}.{field}"
+                );
                 edits += 1;
-                let value = format!("op {op} value {}", ops.next_u64());
-                PushRun {
-                    outputs: edit(
-                        &mut devices[who],
-                        &format!("n{id:04}"),
-                        "title",
-                        json!(value),
-                    ),
-                    ..PushRun::default()
+                let written = devices[who]
+                    .state
+                    .record("note", &id)
+                    .and_then(|record| record.fields.get(field))
+                    .cloned()
+                    .expect("an edit sets its field");
+                let key = (id, field.to_string());
+                let newer = match newest.get(&key) {
+                    Some((_, clock)) => compare_clocks(&written.1, clock) == Ordering::Greater,
+                    None => true,
+                };
+                if newer {
+                    newest.insert(key, written);
                 }
             }
-            6..=7 => devices[who].round(&mut relay),
-            _ => devices[who].push_all(&mut relay),
-        };
-        refused += count(&run.outputs, VerdictKind::Refused);
-        held += count(&run.outputs, VerdictKind::Held);
+            4 => {
+                let outputs = devices[who].sync(&relay);
+                refused += count(&outputs, VerdictKind::Refused);
+                held += count(&outputs, VerdictKind::Held);
+            }
+            _ => {
+                if replies[who].is_none() {
+                    let outputs = devices[who].run(Input::PreparePush);
+                    assert!(
+                        problems(&outputs).is_empty(),
+                        "seed {seed:#x}: op {op}: prepare left a problem: {:?}",
+                        problems(&outputs)
+                    );
+                    if let Some(body) = push_body(&outputs) {
+                        // The relay applies the batch at once. The device hears back after 1 to 5 later operations.
+                        let due = op + 2 + ops.below(5) as usize;
+                        let input = match relay.push(ACCOUNT, &body) {
+                            Ok(seqs) => Input::PushAccepted { seqs },
+                            Err(Refusal::Stale(ids)) => {
+                                conflicts += 1;
+                                Input::PushStale { stale: ids }
+                            }
+                            Err(Refusal::Malformed(rule)) => {
+                                panic!(
+                                    "seed {seed:#x}: the engine built a push the relay refuses: {rule}"
+                                )
+                            }
+                        };
+                        replies[who] = Some(DelayedReply { due, input });
+                    }
+                }
+            }
+        }
     }
-    for _ in 0..3 {
+    // The run is over: every reply still waiting comes in, then rounds run until no device has anything to send.
+    for who in 0..2 {
+        if let Some(reply) = replies[who].take() {
+            delayed += 1;
+            let outputs = devices[who].answer(&relay, reply.input);
+            refused += count(&outputs, VerdictKind::Refused);
+            held += count(&outputs, VerdictKind::Held);
+        }
+    }
+    // A round pulls on both devices, then lets both push. A round that sends nothing ends the run: its pulls all saw
+    // the relay's final state, so no device is behind it.
+    for _ in 0..MAX_ROUNDS {
         for device in devices.iter_mut() {
-            let run = device.round(&mut relay);
+            let pulled = device.sync(&relay);
+            refused += count(&pulled, VerdictKind::Refused);
+            held += count(&pulled, VerdictKind::Held);
+        }
+        let mut sent = 0;
+        for device in devices.iter_mut() {
+            let run = device.push_all(&mut relay);
+            sent += run.sizes.len();
+            conflicts += run.stale;
             refused += count(&run.outputs, VerdictKind::Refused);
             held += count(&run.outputs, VerdictKind::Held);
         }
+        if sent == 0 && devices.iter().all(|device| device.state.dirty.is_empty()) {
+            break;
+        }
     }
-    println!("seeded run: seed {seed:#x}, {edits} edits, {refused} refused, {held} held");
+    println!(
+        "seeded run: seed {seed:#x}, {edits} edits, {conflicts} 409s, {delayed} delayed replies"
+    );
     assert_eq!(refused, 0, "seed {seed:#x}: no change was refused");
     assert_eq!(held, 0, "seed {seed:#x}: no change was held");
+    assert!(
+        conflicts > 0,
+        "seed {seed:#x}: a push met a 409, so the race happened"
+    );
     for device in &devices {
         assert!(
             device.state.dirty.is_empty(),
             "seed {seed:#x}: nothing is left to send"
+        );
+        assert!(
+            device.state.in_flight.is_empty(),
+            "seed {seed:#x}: no batch is out"
         );
     }
     assert_eq!(
@@ -501,9 +609,22 @@ fn a_seeded_run_of_200_operations_across_two_devices_converges() {
         snapshot(&devices[1].state),
         "seed {seed:#x}: both devices hold the same records"
     );
+    for ((id, field), (value, clock)) in &newest {
+        for device in &devices {
+            let held_field = device
+                .state
+                .record("note", id)
+                .and_then(|record| record.fields.get(field));
+            assert_eq!(
+                held_field,
+                Some(&(value.clone(), clock.clone())),
+                "seed {seed:#x}: {id}.{field} holds its newest edit"
+            );
+        }
+    }
     println!(
-        "seeded run: seed {seed:#x} converged; both devices hold {} records and nothing is dirty",
-        devices[0].state.records.len()
+        "seeded run: seed {seed:#x} converged; {} edited fields hold their newest edit on both devices",
+        newest.len()
     );
 }
 
@@ -625,6 +746,10 @@ fn an_edit_made_while_a_batch_is_in_flight_stays_dirty_after_the_batch_is_accept
         .expect("the relay takes the batch");
     let answered = first.run(Input::PushAccepted { seqs });
     assert!(problems(&answered).is_empty());
+    assert!(
+        answered.contains(&Output::request(Request::PushReady)),
+        "the edit made in flight asks for a push"
+    );
     assert_eq!(
         first.state.dirty.len(),
         1,
@@ -805,4 +930,427 @@ fn a_joining_device_opens_the_epoch_keys_that_turn_on_made() {
     assert_eq!(opened.index_key.as_slice(), made.index_key.as_slice());
     assert!(joined.state.first_pull);
     assert_eq!(joined.state.log_state.epoch, 1);
+}
+
+/// A change as a relay's pull page carries it, from the account that wrote it, in base64url.
+fn pulled(
+    seq: i64,
+    blind: &[u8],
+    epoch: i64,
+    log_head: &[u8],
+    ciphertext: &[u8],
+    signature: &[u8],
+) -> Value {
+    json!({
+        "seq": seq,
+        "blind_id": to_base64url(blind),
+        "epoch": epoch,
+        "author": ACCOUNT,
+        "log_head": to_base64url(log_head),
+        "ciphertext": to_base64url(ciphertext),
+        "signature": to_base64url(signature),
+    })
+}
+
+/// A change the owner signs, under `epoch`, over `blind` and `ciphertext` at `log_head`.
+fn owner_change(
+    seed: &[u8],
+    space: &[u8],
+    epoch: i64,
+    log_head: &[u8],
+    blind: &[u8],
+    ciphertext: &[u8],
+) -> Vec<u8> {
+    sign_change(
+        seed,
+        &ChangeFields {
+            space_id: space,
+            author: ACCOUNT,
+            epoch,
+            log_head,
+            blind_id: blind,
+            ciphertext,
+            cause: None,
+        },
+    )
+    .expect("the owner signs the change")
+}
+
+/// The owner's signing seed and the head of its log, copied out so a test can sign while it drives the device.
+fn owner_seed_and_head(device: &Device) -> (Vec<u8>, Vec<u8>) {
+    let seed = device
+        .keys
+        .signing_seed()
+        .expect("the owner holds its seed")
+        .to_vec();
+    let head = from_hex(&device.state.log_state.head).expect("the head is hex");
+    (seed, head)
+}
+
+/// The blind id of a note under the device's epoch-1 index key.
+fn blind_of(device: &Device, id: &str) -> Vec<u8> {
+    let keys = device.keys.epoch(1).expect("the device holds epoch 1");
+    blind_id(&keys.index_key, "note", id).expect("a blind id")
+}
+
+/// The refusals in the outputs, as (seq, problem), in order.
+fn refusals(outputs: &[Output]) -> Vec<(Option<i64>, String)> {
+    outputs
+        .iter()
+        .filter_map(|output| match output {
+            Output::Verdict {
+                verdict: VerdictKind::Refused,
+                seq,
+                problem,
+            } => Some((*seq, problem.clone().unwrap_or_default())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A relay that holds one space made for `account` under an identity drawn from `seed`: a log a relay could
+/// substitute for the account's own.
+fn space_made_under(account: &str, seed: u64) -> TestRelay {
+    let mut random = SeededRandom::new(seed);
+    let mut env = Env {
+        now_ms: NOW_MS,
+        random: &mut random,
+    };
+    let on = setup::turn_on(account, PASSWORD, &mut env).expect("turn on");
+    let mut relay = TestRelay::default();
+    relay
+        .create_space(&on.space)
+        .expect("the relay takes the space");
+    relay.put_bundle(&on.bundle);
+    relay
+}
+
+#[test]
+fn a_log_made_under_another_identity_is_refused_on_join() {
+    let mut relay = TestRelay::default();
+    create_account(&mut relay, SEED);
+    let forged = space_made_under(ACCOUNT, SEED ^ 0xF0F0);
+    let unlocked = setup::unlock_with_password(&relay.bundle().to_string(), PASSWORD, ACCOUNT)
+        .expect("the password opens the bundle");
+    let log: Vec<JsonValue> = forged.log().iter().map(from_serde).collect();
+    let mut random = SeededRandom::new(SEED + 3);
+    let mut env = Env {
+        now_ms: NOW_MS,
+        random: &mut random,
+    };
+    let refused = setup::join(
+        &unlocked,
+        ACCOUNT,
+        &log,
+        &forged.envelopes_of(ACCOUNT),
+        &mut env,
+    )
+    .err();
+    assert_eq!(refused.map(|error| error.code), Some("space-not-yours"));
+}
+
+#[test]
+fn a_log_whose_owner_is_another_account_is_refused_on_join() {
+    let mut relay = TestRelay::default();
+    create_account(&mut relay, SEED);
+    let other = "acct-tests-2";
+    let forged = space_made_under(other, SEED ^ 0x0F0F);
+    let unlocked = setup::unlock_with_password(&relay.bundle().to_string(), PASSWORD, ACCOUNT)
+        .expect("the password opens the bundle");
+    let log: Vec<JsonValue> = forged.log().iter().map(from_serde).collect();
+    let mut random = SeededRandom::new(SEED + 3);
+    let mut env = Env {
+        now_ms: NOW_MS,
+        random: &mut random,
+    };
+    let refused = setup::join(
+        &unlocked,
+        ACCOUNT,
+        &log,
+        &forged.envelopes_of(other),
+        &mut env,
+    )
+    .err();
+    assert_eq!(refused.map(|error| error.code), Some("space-not-yours"));
+}
+
+#[test]
+fn a_late_push_reply_never_moves_a_blind_id_base_back() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "title", "start"),
+    });
+    first.push_all(&mut relay);
+    // first's edit of n0000 goes out and the relay takes it at seq 21, but the reply is held back.
+    edit(&mut first, "n0000", "title", json!("first"));
+    let sent = push_body(&first.run(Input::PreparePush)).expect("first's batch");
+    let late = relay
+        .push(ACCOUNT, &sent)
+        .expect("the relay takes first's batch");
+    assert_eq!(late, vec![21]);
+    // second joins, takes the relay's version and edits the record: its push is based on seq 21 and takes seq 22.
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    edit(&mut second, "n0000", "title", json!("second"));
+    assert_eq!(second.push_all(&mut relay).sizes, vec![1]);
+    // first pulls the relay's version (seq 22). Then the late reply, for seq 21, arrives.
+    first.sync(&relay);
+    let blind = to_hex(&blind_of(&first, "n0000"));
+    assert_eq!(first.state.seqs.get(&blind), Some(&22));
+    first.run(Input::PushAccepted { seqs: late });
+    assert_eq!(
+        first.state.seqs.get(&blind),
+        Some(&22),
+        "the late reply keeps the later seq"
+    );
+    // The next push of n0000 is based on that later seq.
+    edit(&mut first, "n0000", "title", json!("third"));
+    let next = push_body(&first.run(Input::PreparePush)).expect("the next batch");
+    assert_eq!(next["changes"][0]["base_seq"], json!(22));
+}
+
+#[test]
+fn a_change_that_may_be_behind_blocks_its_record_and_a_refusal_for_good_does_not() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "title", "start"),
+    });
+    first.push_all(&mut relay);
+    edit(&mut first, "n0000", "title", json!("edited"));
+    edit(&mut first, "n0001", "title", json!("edited"));
+    let (seed, head) = owner_seed_and_head(&first);
+    let space = first.state.space_bytes();
+    let ciphertext = vec![7u8; 80];
+    let ahead = owner_change(
+        &seed,
+        &space,
+        2,
+        &head,
+        &blind_of(&first, "n0000"),
+        &ciphertext,
+    );
+    let page = json!({
+        "changes": [
+            // Epoch 2 is one this device holds no keys for, so the change may be behind it: it waits.
+            pulled(100, &blind_of(&first, "n0000"), 2, &head, &ciphertext, &ahead),
+            // A signature that does not verify is refused for good, and nothing waits on it.
+            pulled(101, &blind_of(&first, "n0001"), 1, &head, &ciphertext, &[0u8; 64]),
+        ],
+        "cursor": 101,
+        "more": false,
+    });
+    let outputs = first.run(Input::Pull { response: page });
+    assert_eq!(
+        refusals(&outputs),
+        vec![
+            (Some(100), "unknown-epoch".to_string()),
+            (Some(101), "bad-signature".to_string()),
+        ]
+    );
+    assert_eq!(
+        first.state.waiting,
+        vec![Waiting {
+            seq: 100,
+            blind: to_hex(&blind_of(&first, "n0000")),
+        }]
+    );
+    // n0000 is held back, so only n0001 goes out, and n0000 stays dirty.
+    let body = push_body(&first.run(Input::PreparePush)).expect("n0001 is sent");
+    assert_eq!(batch_size(&body), 1);
+    let sent = from_base64url(body["changes"][0]["blind_id"].as_str().expect("a blind id"))
+        .expect("base64url");
+    assert_eq!(sent, blind_of(&first, "n0001"));
+    assert!(
+        first
+            .state
+            .dirty
+            .contains_key(&RecordKey::new("note", "n0000"))
+    );
+}
+
+#[test]
+fn an_accepted_push_supersedes_a_change_that_was_waiting_for_its_record() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "title", "start"),
+    });
+    first.push_all(&mut relay);
+    edit(&mut first, "n0000", "title", json!("edited"));
+    // n0000's batch is out when a change that may be behind it arrives.
+    assert!(push_body(&first.run(Input::PreparePush)).is_some());
+    let (seed, head) = owner_seed_and_head(&first);
+    let space = first.state.space_bytes();
+    let ciphertext = vec![7u8; 80];
+    let ahead = owner_change(
+        &seed,
+        &space,
+        2,
+        &head,
+        &blind_of(&first, "n0000"),
+        &ciphertext,
+    );
+    let page = json!({
+        "changes": [pulled(100, &blind_of(&first, "n0000"), 2, &head, &ciphertext, &ahead)],
+        "cursor": 100,
+        "more": false,
+    });
+    first.run(Input::Pull { response: page });
+    assert_eq!(first.state.waiting.len(), 1);
+    // The relay takes the batch at seq 200, later than the waiting change, which it therefore supersedes.
+    let answered = first.run(Input::PushAccepted { seqs: vec![200] });
+    assert!(problems(&answered).is_empty());
+    assert!(first.state.waiting.is_empty());
+    assert_eq!(
+        first.state.seqs.get(&to_hex(&blind_of(&first, "n0000"))),
+        Some(&200)
+    );
+}
+
+#[test]
+fn at_most_1000_changes_wait_and_a_later_one_is_refused_for_good() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    let (seed, head) = owner_seed_and_head(&first);
+    let space = first.state.space_bytes();
+    let ciphertext = vec![7u8; 80];
+    // Change n is over its own blind id, under epoch 2, which this device holds no keys for: each may be behind it.
+    let change = |n: usize| -> Value {
+        let mut blind = [0u8; 16];
+        blind[..8].copy_from_slice(&(n as u64).to_be_bytes());
+        let signature = owner_change(&seed, &space, 2, &head, &blind, &ciphertext);
+        pulled(n as i64 + 1, &blind, 2, &head, &ciphertext, &signature)
+    };
+    let page: Vec<Value> = (0..1000).map(|n| change(n)).collect();
+    first.run(Input::Pull {
+        response: json!({ "changes": page, "cursor": 1000, "more": true }),
+    });
+    assert_eq!(first.state.waiting.len(), 1000);
+    let last = json!({ "changes": [change(1000)], "cursor": 1001, "more": false });
+    let outputs = first.run(Input::Pull { response: last });
+    assert_eq!(
+        refusals(&outputs),
+        vec![(Some(1001), "unknown-epoch".to_string())]
+    );
+    assert_eq!(
+        first.state.waiting.len(),
+        1000,
+        "past the cap a waiting change is only refused"
+    );
+}
+
+#[test]
+fn a_record_the_engine_would_not_take_is_refused_alone_and_the_others_apply() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    let mut records = notes(2, "title", "good");
+    // A float cannot be encoded for a push, and a clock more than a day ahead is refused by the receive rule.
+    records.insert(1, wire_record("note", "n0500", "title", json!(1.5)));
+    records.insert(
+        2,
+        wire_record_at(
+            "note",
+            "n0600",
+            "title",
+            json!("ahead"),
+            NOW_MS + 2 * DAY_MS,
+        ),
+    );
+    let outputs = first.run(Input::LocalRecords { records });
+    let refused: Vec<(String, String)> = outputs
+        .iter()
+        .filter_map(|output| match output {
+            Output::LocalRefused { id, problem, .. } => Some((id.clone(), problem.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        refused,
+        vec![
+            ("n0500".to_string(), "invalid-json-value".to_string()),
+            ("n0600".to_string(), "clock-ahead".to_string()),
+        ]
+    );
+    assert_eq!(verdicts(&outputs), vec![VerdictKind::Applied]);
+    assert!(first.state.record("note", "n0500").is_none());
+    assert!(first.state.record("note", "n0600").is_none());
+    assert_eq!(first.state.dirty.len(), 2, "the two good records are dirty");
+    let body = push_body(&first.run(Input::PreparePush)).expect("the good records are sent");
+    assert_eq!(batch_size(&body), 2);
+}
+
+#[test]
+fn an_edit_that_cannot_be_encoded_is_refused_and_never_becomes_dirty() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "title", "hello"),
+    });
+    first.push_all(&mut relay);
+    let before = snapshot(&first.state);
+    let outputs = edit(&mut first, "n0000", "title", json!(1.5));
+    assert_eq!(outputs, vec![Output::refused(None, "invalid-json-value")]);
+    assert!(first.state.dirty.is_empty());
+    assert_eq!(snapshot(&first.state), before);
+}
+
+#[test]
+fn a_record_that_fails_to_encrypt_stays_dirty_and_the_rest_of_the_batch_goes() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(3, "title", "hello"),
+    });
+    let refuse_n0001 =
+        |input: &RecordInput<'_>, random: &mut dyn Random| -> Result<EncryptedRecord, SyncError> {
+            if input.id == "n0001" {
+                return Err(SyncError::new(
+                    SyncErrorCode::InvalidInput,
+                    "a test refusal",
+                ));
+            }
+            encrypt_record(input, random)
+        };
+    let mut env = Env {
+        now_ms: NOW_MS,
+        random: &mut first.random,
+    };
+    let outputs = prepare(&mut first.state, &first.keys, &mut env, &refuse_n0001);
+    assert_eq!(problems(&outputs), vec!["invalid-input".to_string()]);
+    let body = push_body(&outputs).expect("the other two records are sent");
+    assert_eq!(batch_size(&body), 2);
+    assert!(
+        first
+            .state
+            .dirty
+            .contains_key(&RecordKey::new("note", "n0001"))
+    );
+    assert_eq!(first.state.in_flight.len(), 2);
+}
+
+#[test]
+fn a_prepare_while_a_batch_is_in_flight_changes_nothing_and_an_abort_keeps_every_mark() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(3, "title", "hello"),
+    });
+    push_body(&first.run(Input::PreparePush)).expect("a batch");
+    let in_flight = first.state.in_flight.clone();
+    assert_eq!(
+        problems(&first.run(Input::PreparePush)),
+        vec!["push-in-flight".to_string()]
+    );
+    assert_eq!(
+        first.state.in_flight, in_flight,
+        "the batch in flight is kept"
+    );
+    assert_eq!(first.state.dirty.len(), 3);
+    assert!(first.run(Input::PushAbort).is_empty());
+    assert!(first.state.in_flight.is_empty());
+    assert_eq!(first.state.dirty.len(), 3, "an abort keeps every mark");
+    let again = push_body(&first.run(Input::PreparePush)).expect("the batch is sent again");
+    assert_eq!(batch_size(&again), 3);
 }

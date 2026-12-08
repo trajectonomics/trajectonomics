@@ -109,6 +109,8 @@ pub enum Input {
         #[serde(default)]
         stale: Vec<String>,
     },
+    /// The adapter's push failed in transport: the batch is dropped, and every dirty mark stays for the next prepare.
+    PushAbort,
     /// The adapter asks for a sync: a pull from the device's cursor.
     SyncNow,
 }
@@ -134,6 +136,12 @@ pub enum Output {
     /// The records a settled sync changed, each once, in seq order, with the merged clocks, for the adapter
     /// to write into the database.
     Apply { records: Vec<RecordWire> },
+    /// A local record the engine would not take. It changes nothing, and the other records of its batch still apply.
+    LocalRefused {
+        record_type: String,
+        id: String,
+        problem: String,
+    },
 }
 
 /// The four verdicts a scenario step can have.
@@ -198,7 +206,10 @@ impl Output {
     pub fn seq(&self) -> Option<i64> {
         match self {
             Self::Verdict { seq, .. } => *seq,
-            Self::Request { .. } | Self::Problem { .. } | Self::Apply { .. } => None,
+            Self::Request { .. }
+            | Self::Problem { .. }
+            | Self::Apply { .. }
+            | Self::LocalRefused { .. } => None,
         }
     }
 }
@@ -241,12 +252,11 @@ pub fn step(
             &field,
             &value,
         )],
-        Input::LocalRecords { records } => {
-            vec![steps::local_records(state, env.now_ms, &records)]
-        }
+        Input::LocalRecords { records } => steps::local_records(state, env.now_ms, &records),
         Input::PreparePush => push::prepare(state, keys, env, &encrypt_record),
-        Input::PushAccepted { seqs } => push::accepted(state, &seqs),
+        Input::PushAccepted { seqs } => push::accepted(state, keys, &seqs),
         Input::PushStale { stale } => push::stale(state, &stale),
+        Input::PushAbort => push::abort(state),
         Input::SyncNow => vec![Output::request(Request::Pull {
             cursor: state.highest_seq,
         })],

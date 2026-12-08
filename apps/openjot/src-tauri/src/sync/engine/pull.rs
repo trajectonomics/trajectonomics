@@ -16,7 +16,7 @@ use serde_json::Value;
 use super::Output;
 use super::Request;
 use super::keyring::Keyring;
-use super::state::{Candidate, ChangeKind, EngineState, RecordKey, RecordWire};
+use super::state::{Candidate, ChangeKind, EngineState, RecordKey, RecordWire, Waiting};
 use super::steps::mark_dirty;
 use crate::sync::core::bytes::to_hex;
 use crate::sync::core::change::{ChangeFields, verify_change};
@@ -34,6 +34,11 @@ use crate::sync::core::wire_pull_response::{PullResponse, PulledChange, validate
 type Fields = BTreeMap<String, FieldValue>;
 
 const CLOCK_AHEAD: &str = "clock-ahead";
+const UNKNOWN_EPOCH: &str = "unknown-epoch";
+const NOT_A_WRITER: &str = "not-a-writer";
+
+/// The most changes that may wait at once (the CLI's `MAX_WAITING`). Past it, a waiting refusal is a refusal for good.
+pub(super) const MAX_WAITING: usize = 1000;
 
 /// What checking one change of a page gives: a refusal now, a change quarantined for its clock, or a
 /// candidate for the open sync.
@@ -60,11 +65,6 @@ pub(super) fn pull(
         return vec![Output::warned("rolled-back")];
     }
     let before = state.highest_seq;
-    // Every change the page validates is the relay's current version of its record, refused or not, so
-    // the next push is based on the seq the relay holds (ADR 0002, decision 3).
-    for change in &page.changes {
-        state.seqs.insert(to_hex(&change.blind_id), change.seq);
-    }
     let checked: Vec<Checked> = {
         let view: &EngineState = state;
         page.changes
@@ -73,9 +73,22 @@ pub(super) fn pull(
             .collect()
     };
     let mut verdicts = Vec::with_capacity(checked.len());
-    for item in checked {
+    // Each change is booked in page order. Every change the page validates is the relay's current version of its
+    // record, refused or not, so the next push is based on the seq the relay holds (ADR 0002, decision 3), and a
+    // seq only moves forward. A newer change supersedes an older waiting one for its blind id before its own
+    // verdict is booked (the CLI's `supersede`). The checks read none of what booking changes, so they ran first.
+    for (change, item) in page.changes.iter().zip(checked) {
+        let blind = to_hex(&change.blind_id);
+        let known = state.seqs.entry(blind.clone()).or_insert(0);
+        *known = (*known).max(change.seq);
+        supersede(state, &blind, change.seq);
         match item {
-            Checked::Refused { seq, problem } => verdicts.push(Output::refused(Some(seq), problem)),
+            Checked::Refused { seq, problem } => {
+                if waits(state, change, problem) {
+                    wait(state, seq, blind);
+                }
+                verdicts.push(Output::refused(Some(seq), problem));
+            }
             Checked::Quarantined(candidate) => {
                 verdicts.push(Output::refused(Some(candidate.seq), CLOCK_AHEAD));
                 state.quarantined.push(candidate.seq);
@@ -117,6 +130,33 @@ fn rolled_back(state: &EngineState, page: &PullResponse) -> bool {
             .is_some_and(|change| change.seq <= state.highest_seq)
 }
 
+/// A refusal that waits rather than fails for good (the CLI's `waits`): the epoch's keys may not have arrived yet, or
+/// the author is a member of this device's log whose log head the change names is one the device does not hold. Any
+/// other refusal is for good, so a relay cannot park a record behind a change it invented.
+fn waits(state: &EngineState, change: &PulledChange, problem: &str) -> bool {
+    if problem == UNKNOWN_EPOCH {
+        return true;
+    }
+    problem == NOT_A_WRITER
+        && current_key_of(&state.log_state, &change.author).is_some()
+        && !state.known_heads.contains(&to_hex(&change.log_head))
+}
+
+/// Parks a waiting change, unless the list is full: past [`MAX_WAITING`] it is only refused.
+fn wait(state: &mut EngineState, seq: i64, blind: String) {
+    if state.waiting.len() < MAX_WAITING {
+        state.waiting.push(Waiting { seq, blind });
+    }
+}
+
+/// A newer change for a blind id replaces the older one at the relay, which keeps only the latest, so an older
+/// waiting copy of it can never be released and is dropped (the CLI's `supersede`).
+fn supersede(state: &mut EngineState, blind: &str, seq: i64) {
+    state
+        .waiting
+        .retain(|item| item.blind != blind || item.seq >= seq);
+}
+
 /// Checks one change in the order the spec gives. The first failure is the refusal.
 fn check_one(state: &EngineState, keys: &Keyring, change: &PulledChange, now_ms: u64) -> Checked {
     let refuse = |problem: &'static str| Checked::Refused {
@@ -127,7 +167,7 @@ fn check_one(state: &EngineState, keys: &Keyring, change: &PulledChange, now_ms:
         return refuse(problem);
     }
     let Some(epoch_keys) = keys.epoch(change.epoch) else {
-        return refuse("unknown-epoch");
+        return refuse(UNKNOWN_EPOCH);
     };
     let space = state.space_bytes();
     let plaintext = match decrypt_record(&DecryptInput {
@@ -178,7 +218,7 @@ fn author_problem(state: &EngineState, change: &PulledChange) -> Option<&'static
     Some(if key.is_some() && !verified {
         "bad-signature"
     } else {
-        "not-a-writer"
+        NOT_A_WRITER
     })
 }
 
@@ -376,7 +416,11 @@ fn fields_text(record: &RecordState) -> Option<String> {
 /// leaves the relay's version as it is clears the mark, since the relay holds that version, and a merge that
 /// took a field the relay lacks marks the record dirty, so the next push sends it. It returns the verdict,
 /// and the record's key when applying changed it. A failure leaves the state as it was.
-fn apply(state: &mut EngineState, candidate: &Candidate, now_ms: u64) -> (Output, Option<RecordKey>) {
+fn apply(
+    state: &mut EngineState,
+    candidate: &Candidate,
+    now_ms: u64,
+) -> (Output, Option<RecordKey>) {
     match merged(state, candidate, now_ms) {
         Ok((record, clock)) => {
             let key = RecordKey::of(&record);
@@ -392,7 +436,10 @@ fn apply(state: &mut EngineState, candidate: &Candidate, now_ms: u64) -> (Output
             let changed = (before.as_ref() != Some(&record)).then_some(key);
             (Output::applied(Some(candidate.seq)), changed)
         }
-        Err(error) => (Output::refused(Some(candidate.seq), error.code.as_str()), None),
+        Err(error) => (
+            Output::refused(Some(candidate.seq), error.code.as_str()),
+            None,
+        ),
     }
 }
 

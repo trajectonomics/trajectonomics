@@ -9,8 +9,9 @@ use std::collections::BTreeSet;
 use serde_json::json;
 
 use super::keyring::{EpochKeys, Keyring};
+use super::pull::too_deep;
 use super::state::{EngineState, InFlight, RecordKey};
-use super::steps::drop_quarantined;
+use super::steps::drop_quarantined_below;
 use super::{Env, Output, Request};
 use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bytes::{Random, from_hex, to_hex};
@@ -18,7 +19,9 @@ use crate::sync::core::change::{ChangeFields, sign_change};
 use crate::sync::core::errors::SyncError;
 use crate::sync::core::jcs::{JsonObject, JsonValue, MAX_SAFE_INTEGER, canonicalize, object};
 use crate::sync::core::merge::RecordState;
-use crate::sync::core::record::{DecryptInput, EncryptedRecord, RecordInput, decrypt_record};
+use crate::sync::core::record::{
+    DecryptInput, EncryptedRecord, RecordInput, blind_id, decrypt_record,
+};
 use crate::sync::core::wire_limits::WIRE_LIMITS;
 
 /// The encryption a push uses. The real one is `encrypt_record`. A test passes its own to check that a bad
@@ -37,17 +40,20 @@ struct Sealed {
 }
 
 /// Builds the push of the dirty records, in type and id order, as one batch. A record that is held, quarantined
-/// or pending in an open sync waits, and so does any record the device cannot send under the wire limits. The
-/// batch stops at the relay's count or byte limit, and the rest waits for the next prepare. A failed self-check
-/// sends nothing. The batch is kept as `in_flight` until the relay answers. With nothing to send, it outputs
-/// nothing.
+/// or pending in an open sync waits, and so does one whose blind id a waiting change holds, and any record the
+/// device cannot send under the wire limits. A record that fails to encrypt stays dirty, the batch goes on without
+/// it, and the first such failure is reported once. The batch stops at the relay's count or byte limit, and the
+/// rest waits for the next prepare. A failed self-check sends nothing. The batch is kept as `in_flight` until the
+/// relay answers, so a prepare while one is in flight changes nothing. With nothing to send, it outputs nothing.
 pub(super) fn prepare(
     state: &mut EngineState,
     keys: &Keyring,
     env: &mut Env<'_>,
     encrypt: &Encrypt,
 ) -> Vec<Output> {
-    state.in_flight.clear();
+    if !state.in_flight.is_empty() {
+        return vec![Output::problem("push-in-flight")];
+    }
     let (Some(device), Some(seed)) = (state.device_id.clone(), keys.signing_seed()) else {
         return vec![Output::problem("not-set-up")];
     };
@@ -87,9 +93,15 @@ pub(super) fn prepare(
         .map(|(key, version)| (key.clone(), *version))
         .collect();
 
+    let waiting: BTreeSet<String> = state
+        .waiting
+        .iter()
+        .map(|item| item.blind.clone())
+        .collect();
     let mut batch: Vec<Sealed> = Vec::new();
     let mut bytes = 0usize;
     let mut too_large = false;
+    let mut encrypt_failure: Option<String> = None;
     for (key, version) in dirty {
         if held.contains(&key) || quarantined.contains(&key) || pending.contains(&key) {
             continue;
@@ -112,8 +124,17 @@ pub(super) fn prepare(
             &mut *env.random,
         ) {
             Ok(encrypted) => encrypted,
-            Err(error) => return vec![Output::problem(error.code.as_str())],
+            // The record stays dirty, and the batch goes on without it (rule 4d).
+            Err(error) => {
+                if encrypt_failure.is_none() {
+                    encrypt_failure = Some(error.code.as_str().to_string());
+                }
+                continue;
+            }
         };
+        if waiting.contains(&to_hex(&encrypted.blind_id)) {
+            continue;
+        }
         let size = encrypted.ciphertext.len();
         if size > WIRE_LIMITS.ciphertext_bytes {
             too_large = true;
@@ -136,12 +157,15 @@ pub(super) fn prepare(
         batch.push(sealed);
     }
 
+    let mut outputs = Vec::with_capacity(3);
+    if too_large {
+        outputs.push(Output::problem("too-large"));
+    }
+    if let Some(code) = &encrypt_failure {
+        outputs.push(Output::problem(code));
+    }
     if batch.is_empty() {
-        return if too_large {
-            vec![Output::problem("too-large")]
-        } else {
-            Vec::new()
-        };
+        return outputs;
     }
     let mut changes = Vec::with_capacity(batch.len());
     let mut in_flight = Vec::with_capacity(batch.len());
@@ -177,10 +201,6 @@ pub(super) fn prepare(
         });
     }
     state.in_flight = in_flight;
-    let mut outputs = Vec::with_capacity(2);
-    if too_large {
-        outputs.push(Output::problem("too-large"));
-    }
     outputs.push(Output::request(Request::Push {
         body: json!({ "changes": changes }),
     }));
@@ -188,25 +208,80 @@ pub(super) fn prepare(
 }
 
 /// The relay took the batch, one seq for each change, in order. Each record's seq becomes the base of its next
-/// push. A record still at the version it was sealed at is clean; one edited since stays dirty. A quarantined
-/// change for a record just pushed is superseded at the relay, so it is dropped. A reply that does not match
-/// the batch changes no record: it keeps every mark, and the next prepare sends them again.
-pub(super) fn accepted(state: &mut EngineState, seqs: &[i64]) -> Vec<Output> {
+/// push, but a seq only moves forward, so a reply that arrives after a pull which saw a later version keeps that
+/// one. A record still at the version it was sealed at is clean; one edited since stays dirty. A quarantined change
+/// for a record just pushed, and a waiting change for a blind id just pushed, are superseded at the relay by the
+/// seq it gave, so they are dropped when their seq is below it. A reply that does not match the batch changes no
+/// record: it keeps every mark, and the next prepare sends them again. When a dirty record is left that a push can
+/// send, the answer asks for one.
+pub(super) fn accepted(state: &mut EngineState, keys: &Keyring, seqs: &[i64]) -> Vec<Output> {
     let batch = std::mem::take(&mut state.in_flight);
     let valid = seqs.iter().all(|seq| (0..=MAX_SAFE_INTEGER).contains(seq));
     if batch.len() != seqs.len() || !valid {
         return vec![Output::problem("push-reply-mismatch")];
     }
     for (item, seq) in batch.iter().zip(seqs) {
-        state.seqs.insert(item.blind_id.clone(), *seq);
+        let known = state.seqs.entry(item.blind_id.clone()).or_insert(0);
+        *known = (*known).max(*seq);
         if state.dirty.get(&item.key) == Some(&item.version) {
             state.dirty.remove(&item.key);
         }
+        drop_quarantined_below(state, &item.key, *seq);
+        state
+            .waiting
+            .retain(|waiting| waiting.blind != item.blind_id || waiting.seq >= *seq);
     }
-    for item in &batch {
-        drop_quarantined(state, &item.key);
+    if push_ready(state, keys) {
+        vec![Output::request(Request::PushReady)]
+    } else {
+        Vec::new()
     }
+}
+
+/// True when a dirty record is left that a push can send: one that is not held, quarantined or pending in an open
+/// sync, and whose blind id no waiting change holds. The blind id is taken under the log's current epoch, the one a
+/// push is sealed under. Without that epoch's keys nothing can be waiting for a push, so only the first test applies.
+fn push_ready(state: &EngineState, keys: &Keyring) -> bool {
+    let epoch = keys.epoch(state.log_state.epoch);
+    state.dirty.keys().any(|key| {
+        let blocked = state
+            .held_changes
+            .iter()
+            .chain(&state.quarantined_changes)
+            .chain(&state.pending)
+            .any(|candidate| RecordKey::of(&candidate.record) == *key);
+        let waiting = epoch.is_some_and(|epoch| {
+            blind_id(&epoch.index_key, &key.record_type, &key.id).is_ok_and(|blind| {
+                state
+                    .waiting
+                    .iter()
+                    .any(|item| item.blind == to_hex(&blind))
+            })
+        });
+        !blocked && !waiting
+    })
+}
+
+/// The adapter's push failed in transport. The batch is dropped and every dirty mark stays, so the next prepare sends
+/// those records again. Nothing is output.
+pub(super) fn abort(state: &mut EngineState) -> Vec<Output> {
+    state.in_flight.clear();
     Vec::new()
+}
+
+/// The checks a record's plaintext must pass before it may become dirty, run without keys: the record type has no NUL
+/// byte, no value nests deeper than a pull accepts, and the fields canonicalise, which `encrypt_record` requires
+/// whatever the keys are. The problem is the code the failing check gives. `local-records` and `edit` refuse a record
+/// that fails, so a push never meets one (rule 4c).
+pub(super) fn encodable(record: &RecordState) -> Result<(), String> {
+    if record.record_type.contains('\u{0}')
+        || record.fields.values().any(|(value, _)| too_deep(value))
+    {
+        return Err("invalid-input".to_string());
+    }
+    canonicalize(&JsonValue::Object(fields_json(record)))
+        .map(|_| ())
+        .map_err(|error| error.code.as_str().to_string())
 }
 
 /// The relay refused the batch as stale (`409`). Every record of the batch stays dirty, and a pull follows so

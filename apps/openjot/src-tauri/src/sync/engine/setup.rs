@@ -34,6 +34,7 @@ use crate::sync::core::log_entry::{
 use crate::sync::core::log_envelopes::{Envelope, envelopes_hash};
 use crate::sync::core::log_replay::{ReplayOptions, replay_log};
 use crate::sync::core::log_rules::Kind;
+use crate::sync::core::log_state::PublicKeys;
 use crate::sync::core::password_wrap::{unwrap_ark_with_password, wrap_ark_with_password};
 use crate::sync::core::record::SPACE_ID_BYTES;
 use crate::sync::core::record_plaintext::from_serde;
@@ -55,6 +56,7 @@ const PASSWORD_WRONG: &str = "password-wrong";
 const RECOVERY_WRONG: &str = "recovery-wrong";
 const KEYS_CORRUPT: &str = "keys-corrupt";
 const BAD_LOG: &str = "bad-log";
+const SPACE_NOT_YOURS: &str = "space-not-yours";
 const UNKNOWN_EPOCH: &str = "unknown-epoch";
 const ENVELOPE_NOT_FOR_ACCOUNT: &str = "envelope-not-for-account";
 const BAD_STATE: &str = "bad-state";
@@ -74,8 +76,9 @@ pub type SetupResult<T> = Result<T, SetupError>;
 pub struct TurnOn {
     /// The account root key. It never leaves the device in the clear.
     pub ark: Zeroizing<Vec<u8>>,
-    /// The recovery key as the person writes it down: 14 groups of four Crockford characters.
-    pub recovery_key: String,
+    /// The recovery key as the person writes it down: 14 groups of four Crockford characters. It is wiped when the
+    /// value is dropped, like the other secrets here.
+    pub recovery_key: Zeroizing<String>,
     /// The signed key bundle, the body of `PUT /v1/me/keys`.
     pub bundle: Value,
     /// The body of `POST /v1/spaces`: the signed genesis entry and its envelopes.
@@ -231,7 +234,7 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
     );
     Ok(TurnOn {
         ark,
-        recovery_key: recovery_text,
+        recovery_key: Zeroizing::new(recovery_text),
         bundle: to_serde(&signed),
         space: to_serde(&space_body),
         state,
@@ -282,9 +285,11 @@ pub fn unlock_with_recovery(
 }
 
 /// Brings a phone into a space that already exists, using the identity it unlocked (ADR 0024, decision 7). The
-/// log is replayed. Each envelope addressed to the account is opened against its epoch's commitment, and the
-/// keys it holds go into the keyring. The phone gets its own device id from `env`, and its first pull is marked
-/// as one, so it holds nothing back.
+/// log is replayed. The space must be this account's own: its owner is the account, and its one member is the
+/// account under the unlocked identity's keys (rule 1), so a log a relay substitutes is `space-not-yours`. Each
+/// envelope addressed to the account is opened against its epoch's commitment, and the keys it holds go into the
+/// keyring. The phone gets its own device id from `env`, and its first pull is marked as one, so it holds nothing
+/// back.
 pub fn join(
     unlocked: &Unlocked,
     account_id: &str,
@@ -309,6 +314,21 @@ pub fn join(
         },
     )
     .map_err(|_| SetupError { code: BAD_LOG })?;
+    let ours = PublicKeys {
+        x25519: to_hex(&unlocked.identity.x25519_public),
+        ed25519: to_hex(&unlocked.identity.ed25519_public),
+    };
+    let own = replayed.owner == account_id
+        && !replayed.members.is_empty()
+        && replayed
+            .members
+            .iter()
+            .all(|member| member.account_id == account_id && member.public_keys == ours);
+    if !own {
+        return Err(SetupError {
+            code: SPACE_NOT_YOURS,
+        });
+    }
     let mut keyring = Keyring::of_identity(&unlocked.identity);
     let mut own = BTreeMap::new();
     for envelope in envelopes {

@@ -10,7 +10,8 @@ use serde_json::Value;
 
 use super::Output;
 use super::keyring::{EpochKeys, Keyring};
-use super::state::{EngineState, RecordKey, RecordWire, heads_of};
+use super::push::encodable;
+use super::state::{Candidate, EngineState, RecordKey, RecordWire, heads_of};
 use crate::sync::core::base64url::from_base64url;
 use crate::sync::core::bundle::{BundleExpectation, verify_key_bundle};
 use crate::sync::core::bytes::from_hex;
@@ -184,6 +185,10 @@ pub(super) fn edit(
         });
     match set_field(&local, field, value, &clock) {
         Ok(record) => {
+            // A value that cannot be encrypted never becomes dirty, so the edit is refused and changes nothing (rule 4c).
+            if let Err(problem) = encodable(&record) {
+                return Output::refused(None, &problem);
+            }
             let key = RecordKey::of(&record);
             state.put_record(record);
             state.clock = clock;
@@ -195,45 +200,70 @@ pub(super) fn edit(
     }
 }
 
-/// The records the mapper reads from the database, each with its clocks (`local-records`). Every record is
-/// checked before anything changes, and the whole batch is applied to a copy of the state, so one bad record
-/// changes none. For each record:
+/// The records the mapper reads from the database, each with its clocks (`local-records`). Each record is taken on its
+/// own, so a bad one changes nothing and the others in the batch still apply (rule 4b). For each record:
 /// - the device does not hold it: it is added and marked dirty;
 /// - the device holds it and the merge would change its fields: the merge is kept, marked dirty, and any
 ///   quarantined copy is dropped. The merge, not a plain overwrite, keeps a pulled field the mapper has not
 ///   written yet;
 /// - the merge would leave the device's copy as it is: nothing happens.
 ///
-/// The device clock moves past every clock a changed record takes, so later edits tick past them.
-pub(super) fn local_records(state: &mut EngineState, now_ms: u64, records: &[RecordWire]) -> Output {
-    let mut next = state.clone();
+/// A record is refused, with a `localRefused` output that names it, when its fields are bad, its merge fails, its
+/// clock is more than a day ahead, or it cannot be encoded for a push. The device clock moves past every clock a
+/// taken record carries, so later edits tick past them. The outputs are the refusals in input order, then the
+/// applied verdict.
+pub(super) fn local_records(
+    state: &mut EngineState,
+    now_ms: u64,
+    records: &[RecordWire],
+) -> Vec<Output> {
+    let mut outputs = Vec::with_capacity(records.len() + 1);
     for wire in records {
-        let incoming = wire.clone().into_record();
-        if checked_fields(&incoming).is_err() {
-            return Output::refused(None, "invalid-input");
+        if let Err(problem) = take_local_record(state, now_ms, &wire.clone().into_record()) {
+            outputs.push(Output::LocalRefused {
+                record_type: wire.record_type.clone(),
+                id: wire.id.clone(),
+                problem,
+            });
         }
-        let key = RecordKey::of(&incoming);
-        let changed = match next.record(&key.record_type, &key.id).cloned() {
-            None => incoming.clone(),
-            Some(local) => match merge_records(&local, &incoming) {
-                Ok(merged) if merged.state.fields != local.fields => merged.state,
-                Ok(_) => continue,
-                Err(error) => return Output::refused(None, error.code.as_str()),
-            },
-        };
-        for (_, (_, remote)) in &incoming.fields {
-            match receive(&next.clock, remote, now_ms as f64) {
-                Ok(Receive::Accepted { local }) => next.clock = local,
-                Ok(Receive::Refused { reason }) => return Output::refused(None, reason.as_str()),
-                Err(error) => return Output::refused(None, error.code.as_str()),
-            }
-        }
-        next.put_record(changed);
-        drop_quarantined(&mut next, &key);
-        mark_dirty(&mut next, key);
     }
-    *state = next;
-    Output::applied(None)
+    outputs.push(Output::applied(None));
+    outputs
+}
+
+/// Takes one record of a `local-records` batch. It is merged and marked dirty, or it is refused and the state is left
+/// as it was: the clock moves on a copy until the record is through every check.
+fn take_local_record(
+    state: &mut EngineState,
+    now_ms: u64,
+    incoming: &RecordState,
+) -> Result<(), String> {
+    if checked_fields(incoming).is_err() {
+        return Err("invalid-input".to_string());
+    }
+    let key = RecordKey::of(incoming);
+    let changed = match state.record(&key.record_type, &key.id) {
+        None => incoming.clone(),
+        Some(local) => match merge_records(local, incoming) {
+            Ok(merged) if merged.state.fields != local.fields => merged.state,
+            Ok(_) => return Ok(()),
+            Err(error) => return Err(error.code.as_str().to_string()),
+        },
+    };
+    encodable(&changed)?;
+    let mut clock = state.clock.clone();
+    for (_, (_, remote)) in &incoming.fields {
+        match receive(&clock, remote, now_ms as f64) {
+            Ok(Receive::Accepted { local }) => clock = local,
+            Ok(Receive::Refused { reason }) => return Err(reason.as_str().to_string()),
+            Err(error) => return Err(error.code.as_str().to_string()),
+        }
+    }
+    state.clock = clock;
+    state.put_record(changed);
+    drop_quarantined(state, &key);
+    mark_dirty(state, key);
+    Ok(())
 }
 
 /// Marks a record dirty at a version no earlier mark had. Versions come from one counter, so a version an
@@ -246,10 +276,23 @@ pub(super) fn mark_dirty(state: &mut EngineState, key: RecordKey) {
 /// Drops every quarantined copy of a record. A local edit replaces it, so no later release can apply over
 /// the edit, and the edit is pushed in its place (ADR 0095 §8).
 pub(super) fn drop_quarantined(state: &mut EngineState, key: &RecordKey) {
+    drop_quarantined_where(state, |candidate| RecordKey::of(&candidate.record) == *key);
+}
+
+/// Drops the quarantined copies of a record that are older than `seq`, the seq the relay gave a push of that record.
+/// A copy at or above it is newer than the relay's version, so it stays (the CLI's `push-result`).
+pub(super) fn drop_quarantined_below(state: &mut EngineState, key: &RecordKey, seq: i64) {
+    drop_quarantined_where(state, |candidate| {
+        candidate.seq < seq && RecordKey::of(&candidate.record) == *key
+    });
+}
+
+/// Removes the quarantined changes that `drops` selects, and their seqs from the quarantine list.
+fn drop_quarantined_where(state: &mut EngineState, drops: impl Fn(&Candidate) -> bool) {
     let dropped: Vec<i64> = state
         .quarantined_changes
         .iter()
-        .filter(|candidate| RecordKey::of(&candidate.record) == *key)
+        .filter(|candidate| drops(candidate))
         .map(|candidate| candidate.seq)
         .collect();
     if dropped.is_empty() {
@@ -257,6 +300,6 @@ pub(super) fn drop_quarantined(state: &mut EngineState, key: &RecordKey) {
     }
     state
         .quarantined_changes
-        .retain(|candidate| RecordKey::of(&candidate.record) != *key);
+        .retain(|candidate| !drops(candidate));
     state.quarantined.retain(|seq| !dropped.contains(seq));
 }

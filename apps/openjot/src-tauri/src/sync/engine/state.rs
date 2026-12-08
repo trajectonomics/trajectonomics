@@ -102,6 +102,17 @@ pub struct InFlight {
     pub version: u64,
 }
 
+/// A pulled change that may be behind this device: its epoch's envelope has not arrived, or its author is a member
+/// whose log head this device does not hold yet (the CLI's `waits`). The change is refused, as it is for good, but its
+/// record is not pushed until a newer change for the blind id supersedes this one or an accepted push does. `blind`
+/// is the blind id in hex.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Waiting {
+    pub seq: i64,
+    pub blind: String,
+}
+
 /// Everything a state is made of, before it is checked by [`EngineState::from_parts`]. `Default` gives an
 /// empty device, so a caller names only what it has.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -124,6 +135,8 @@ pub struct StateParts {
     pub held_changes: Vec<Candidate>,
     /// The quarantined changes in full, so a push leaves their records alone until they are released.
     pub quarantined_changes: Vec<Candidate>,
+    /// The changes that may be behind this device. A record whose blind id one of them holds is not pushed.
+    pub waiting: Vec<Waiting>,
     /// The relay's current seq for each blind id this device has seen (hex). A push's `base_seq` is this
     /// value, or 0 for a blind id it has not seen.
     pub seqs: BTreeMap<String, i64>,
@@ -164,6 +177,7 @@ pub struct EngineState {
     pub pending: Vec<Candidate>,
     pub held_changes: Vec<Candidate>,
     pub quarantined_changes: Vec<Candidate>,
+    pub waiting: Vec<Waiting>,
     pub seqs: BTreeMap<String, i64>,
     pub dirty: BTreeMap<RecordKey, u64>,
     pub dirty_versions: u64,
@@ -224,8 +238,15 @@ impl EngineState {
         if parts.seqs.keys().any(|blind| !is_blind_hex(blind)) {
             return Err("a blind id is 16 bytes of hex".to_string());
         }
-        if parts.in_flight.iter().any(|item| !is_blind_hex(&item.blind_id)) {
+        if parts
+            .in_flight
+            .iter()
+            .any(|item| !is_blind_hex(&item.blind_id))
+        {
             return Err("an in-flight blind id is 16 bytes of hex".to_string());
+        }
+        if parts.waiting.iter().any(|item| !is_blind_hex(&item.blind)) {
+            return Err("a waiting blind id is 16 bytes of hex".to_string());
         }
         if parts
             .dirty
@@ -266,6 +287,7 @@ impl EngineState {
             pending: parts.pending,
             held_changes: parts.held_changes,
             quarantined_changes: parts.quarantined_changes,
+            waiting: parts.waiting,
             seqs: parts.seqs,
             dirty: parts.dirty,
             dirty_versions: parts.dirty_versions,
@@ -491,6 +513,9 @@ pub struct EngineStateWire {
     pub held_changes: Vec<CandidateWire>,
     #[serde(default)]
     pub quarantined_changes: Vec<CandidateWire>,
+    /// The changes that may be behind the device. A state saved before they existed has none.
+    #[serde(default)]
+    pub waiting: Vec<Waiting>,
     #[serde(default)]
     pub seqs: BTreeMap<String, i64>,
     #[serde(default)]
@@ -536,6 +561,7 @@ impl From<EngineState> for EngineStateWire {
                 .iter()
                 .map(CandidateWire::of)
                 .collect(),
+            waiting: state.waiting,
             seqs: state.seqs,
             dirty: state
                 .dirty
@@ -652,6 +678,7 @@ impl TryFrom<EngineStateWire> for EngineState {
                 .into_iter()
                 .map(candidate_of)
                 .collect(),
+            waiting: wire.waiting,
             seqs: wire.seqs,
             dirty,
             dirty_versions: wire.dirty_versions,
