@@ -8,6 +8,13 @@ import { freePlan, type PlanSource } from "../plan"
 import { durableSqlDb } from "../sql"
 import { runObjectAlarm } from "./alarm"
 import { configFromEnv, type Env } from "./env"
+import {
+	beginRestoreOf,
+	finishSpaceRestoreOf,
+	markRestoredOf,
+	nameOf,
+	type RestoreAnswer,
+} from "./restore-object"
 import { migrateSpace, runCall, type SpaceHost, storageOf } from "./run"
 
 const LIVE = /^\/v1\/spaces\/([0-9a-f]{32})\/live$/
@@ -30,7 +37,18 @@ export class SpaceObject extends DurableObject<Env> {
 		this.plans = freePlan(this.config.maxSpaceBytes)
 		ctx.blockConcurrencyWhile(async () => {
 			if (tableExists(this.db, "spaces")) migrateSpace(this.host())
+			await finishSpaceRestoreOf(ctx, env, this.db, nameOf(ctx))
 		})
+	}
+
+	/** Admin restore: records the marker and aborts, so the next construction finishes it (relay ADR 0002, decision 10). */
+	beginRestore(at: number): Promise<RestoreAnswer> {
+		return beginRestoreOf(this.ctx, this.env, "space", at)
+	}
+
+	/** The test hook: records a marker with no bookmark, and aborts. */
+	testMarkRestored(): Promise<{ readonly epoch: number }> {
+		return markRestoredOf(this.ctx, this.env, "space")
 	}
 
 	/** Calls the core on a space, as the Worker sends it: the caller is the Worker's, and so is the space. */

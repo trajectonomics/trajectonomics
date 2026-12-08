@@ -11,6 +11,13 @@ import { accountObjectStorage } from "../object-storage"
 import { resolvedPlan } from "../plan"
 import { durableSqlDb } from "../sql"
 import { configFromEnv, type Env, workerRandom } from "./env"
+import {
+	beginRestoreOf,
+	finishAccountRestoreOf,
+	markRestoredOf,
+	nameOf,
+	type RestoreAnswer,
+} from "./restore-object"
 
 /**
  * One account: its key bundle, its generation and its space list, with each listed space's stamp (relay ADR 0002,
@@ -31,7 +38,18 @@ export class AccountObject extends DurableObject<Env> {
 				(fn) => ctx.storage.transactionSync(fn),
 				ACCOUNT_OBJECT_TABLES,
 			)
+			await finishAccountRestoreOf(ctx, env, this.db, nameOf(ctx))
 		})
+	}
+
+	/** Admin restore: records the marker and aborts, so the next construction finishes it (relay ADR 0002, decision 10). */
+	beginRestore(at: number): Promise<RestoreAnswer> {
+		return beginRestoreOf(this.ctx, this.env, "account", at)
+	}
+
+	/** The test hook: records a marker with no bookmark, and aborts. */
+	testMarkRestored(): Promise<{ readonly epoch: number }> {
+		return markRestoredOf(this.ctx, this.env, "account")
 	}
 
 	/** Runs the core on the caller's own account: `me` and `keys`. */

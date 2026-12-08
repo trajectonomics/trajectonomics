@@ -1,4 +1,5 @@
 export { accountMe } from "./account"
+export { allEntries } from "./entries"
 export { handle } from "./handle"
 export { maintain } from "./maintain"
 export { applyMembership } from "./membership"

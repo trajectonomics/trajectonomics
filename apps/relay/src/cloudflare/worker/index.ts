@@ -2,12 +2,15 @@ import { routeOf } from "../../core/index"
 import { coreRequestOf, responseOf, serverError } from "../../web/http"
 import { defaultJwksSource } from "../../web/jwks"
 import { authenticatePlatform } from "../../web/platform"
+import { bearerOf } from "../admin-token"
 import type { WorkerConfig } from "../config"
 import { isCreate } from "../worker-route"
+import { adminRoute } from "./admin"
 import { dispatch } from "./dispatch"
 import { configFromEnv, type Env } from "./env"
 
 export { AccountObject } from "./account-object"
+export { GuardObject } from "./guard-object"
 export { SpaceObject } from "./space-object"
 
 /** The hosted relay (relay ADR 0002): a Worker that checks the caller, and Durable Objects that hold the data. */
@@ -26,6 +29,8 @@ async function serve(request: Request, env: Env): Promise<Response> {
 	if (request.method === "GET" && url.pathname === "/healthz") {
 		return responseOf({ status: 200, body: { ok: true } })
 	}
+	const admin = await adminRoute(request, env)
+	if (admin !== undefined) return admin
 	const parsed = configFromEnv(env)
 	if (!parsed.ok) {
 		console.error("relay: misconfigured", parsed.errors)
@@ -41,10 +46,6 @@ async function serve(request: Request, env: Env): Promise<Response> {
 	const routed = routeOf(core)
 	if ("response" in routed) return responseOf(routed.response)
 	return dispatch(request, env, config, auth.sub, core, routed.target)
-}
-
-function bearerOf(request: Request): string | undefined {
-	return /^bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1]
 }
 
 function refusedAuth(status: 401 | 503): Response {

@@ -16,6 +16,8 @@ export type Person = {
 	readonly identity: Identity
 	readonly random: Random
 	readonly api: Api
+	/** The signed bundle the account PUT, so a test can PUT the same bytes again. */
+	readonly bundle: ReturnType<typeof bundleFor>
 }
 
 /** Makes an account on the relay at `base`: its device, its account root key, and its signed bundle, PUT to `/v1/me/keys`. */
@@ -26,7 +28,7 @@ export async function personAt(base: string, issuer: TestIssuer, account: string
 	const api = apiAt(base, await issuer.sign(account))
 	const bundle = bundleFor(identity, account, ark, random)
 	expectStatus(await api.call("PUT", "/v1/me/keys", bundle), 200, `${account} PUT keys`)
-	return { account, identity, random, api }
+	return { account, identity, random, api, bundle }
 }
 
 export const asOwner = (p: Person): Owner => ({ account: p.account, identity: p.identity })
