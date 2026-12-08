@@ -1,6 +1,7 @@
 //! The setup operations (OpenJot ADR 0024, decision 7; root ADR 0003, decisions 5, 6 and 9; root ADR 0008,
 //! decision 6; openretire ADR 0095 §2). They are pure: randomness comes from `env`, and nothing leaves except
-//! as the values the caller stores or sends. [`turn_on`] makes an account's keys and its personal space,
+//! as the values the caller stores or sends. [`turn_on`] makes an account's keys and its personal space, and
+//! [`resume_turn_on`] makes them again when the keys reached the relay and the space did not.
 //! [`unlock_with_password`] and [`unlock_with_recovery`] open a key bundle a device fetched, and [`join`]
 //! brings a phone into a space that already exists. The password policy (length, zxcvbn) is not checked here:
 //! the adapter checks it before it calls [`turn_on`].
@@ -122,15 +123,50 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
     let random: &mut dyn Random = &mut *env.random;
     let ark = make_account_root_key(random).map_err(sync_problem)?;
     let identity = make_identity(random).map_err(sync_problem)?;
+    build_turn_on(&ark, &identity, account_id, password, FIRST_VERSION, random)
+}
+
+/// Finishes a turn-on whose keys the relay took and whose space it did not (`docs/sync-adapter.md`, "A partial turn-on").
+/// It reuses the account root key and the identity that `unlocked` opened, and makes a new recovery key (the first was never
+/// shown to the person), a new space and its genesis, and a bundle one version newer than the one unlocked. The adapter puts
+/// that bundle, then makes the space.
+pub fn resume_turn_on(
+    unlocked: &Unlocked,
+    account_id: &str,
+    password: &str,
+    env: &mut Env<'_>,
+) -> SetupResult<TurnOn> {
+    let random: &mut dyn Random = &mut *env.random;
+    build_turn_on(
+        &unlocked.ark,
+        &unlocked.identity,
+        account_id,
+        password,
+        unlocked.bundle_version + 1,
+        random,
+    )
+}
+
+/// The keys, the bundle, the space and the state of a turn-on, from an account root key and an identity. [`turn_on`] and
+/// [`resume_turn_on`] share it, so a new account and a resumed one have the same shapes. Every new wrap is opened before it
+/// is returned.
+fn build_turn_on(
+    ark: &[u8],
+    identity: &Identity,
+    account_id: &str,
+    password: &str,
+    version: i64,
+    random: &mut dyn Random,
+) -> SetupResult<TurnOn> {
     let recovery_key =
         Zeroizing::new(draw_bytes(random, RECOVERY_KEY_BYTES).map_err(sync_problem)?);
     let password_wrap =
-        wrap_ark_with_password(&ark, password, account_id, None, random).map_err(sync_problem)?;
+        wrap_ark_with_password(ark, password, account_id, None, random).map_err(sync_problem)?;
     let recovery_wrap =
-        wrap_ark_with_recovery_key(&ark, &recovery_key, random).map_err(sync_problem)?;
-    let encrypted_identity = seal_identity(&ark, &identity, random).map_err(sync_problem)?;
+        wrap_ark_with_recovery_key(ark, &recovery_key, random).map_err(sync_problem)?;
+    let encrypted_identity = seal_identity(ark, identity, random).map_err(sync_problem)?;
     let bundle = KeyBundle {
-        version: FIRST_VERSION,
+        version,
         account_id: account_id.to_string(),
         x25519_public: to_hex(&identity.x25519_public),
         ed25519_public: to_hex(&identity.ed25519_public),
@@ -141,12 +177,13 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
     let recovery_text = encode_recovery_key(&recovery_key).map_err(sync_problem)?;
     check_new_wraps(
         &signed,
-        &ark,
-        &identity,
+        ark,
+        identity,
         password,
         account_id,
         &recovery_key,
         &recovery_text,
+        version,
     )?;
 
     let space_id = draw_bytes(random, SPACE_ID_BYTES).map_err(sync_problem)?;
@@ -176,7 +213,7 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
             prev_hash: GENESIS_PREV_HASH.to_string(),
             author: account_id.to_string(),
             kind: Kind::Genesis,
-            body: genesis_body(account_id, &identity),
+            body: genesis_body(account_id, identity),
             epoch: FIRST_EPOCH,
             key_commit: Some(to_hex(&commit)),
             envelopes_hash: Some(to_hex(&envelopes_hash(&envelopes).map_err(sync_problem)?)),
@@ -216,7 +253,7 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
         bundle: Some(BundleState {
             account_id: account_id.to_string(),
             trusted_signing_key: identity.ed25519_public.clone(),
-            last_seen_version: FIRST_VERSION,
+            last_seen_version: version,
         }),
         envelopes: own,
         written_envelopes: written,
@@ -225,7 +262,7 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
     })
     .map_err(state_problem)?;
 
-    let mut keyring = Keyring::of_identity(&identity);
+    let mut keyring = Keyring::of_identity(identity);
     keyring.set_epoch(
         FIRST_EPOCH,
         EpochKeys {
@@ -234,7 +271,7 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
         },
     );
     Ok(TurnOn {
-        ark,
+        ark: Zeroizing::new(ark.to_vec()),
         recovery_key: Zeroizing::new(recovery_text),
         bundle: to_serde(&signed),
         space: to_serde(&space_body),
@@ -456,6 +493,7 @@ fn check_new_wraps(
     account_id: &str,
     recovery_key: &[u8],
     recovery_text: &str,
+    version: i64,
 ) -> SetupResult<()> {
     let failed = SetupError {
         code: WRAP_SELF_CHECK,
@@ -488,7 +526,7 @@ fn check_new_wraps(
         &BundleExpectation {
             trusted_signing_key: &identity.ed25519_public,
             account_id,
-            last_seen_version: FIRST_VERSION,
+            last_seen_version: version,
         },
     )
     .map_err(|_| failed)?;

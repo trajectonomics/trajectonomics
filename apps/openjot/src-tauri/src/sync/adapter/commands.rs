@@ -15,12 +15,14 @@ use zeroize::Zeroizing;
 use crate::db::DbState;
 use crate::sync::adapter::driver::{Run, code_of, read_whole_log};
 use crate::sync::adapter::keys::{Blob, rebuild_keyring};
-use crate::sync::adapter::relay::{HttpRelay, RelayPort, host_of, origin_of};
+use crate::sync::adapter::relay::{Failure, HttpRelay, RelayPort, host_of, origin_of};
 use crate::sync::adapter::store::{self, Row};
 use crate::sync::adapter::{OsRandom, Session, SyncService, now_ms};
 use crate::sync::clock::RENEW_DEVICE_SQL;
+use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_envelopes::Envelope;
-use crate::sync::engine::setup::{self, Unlocked};
+use crate::sync::core::merge::RecordState;
+use crate::sync::engine::setup::{self, TurnOn, Unlocked};
 use crate::sync::engine::{Candidate, EngineState, Env, Keyring};
 
 const ACCOUNT_HAS_SYNC: &str = "account-has-sync";
@@ -31,6 +33,10 @@ const SECRET_MISSING: &str = "secret-missing";
 const PASSWORD_WEAK: &str = "password-weak";
 const RESTORED_COPY: &str = "restored-copy";
 const STORE_FAILED: &str = "store-failed";
+/// The relay keeps the account's keys back after a restore: a phone that already uses Sync puts its keys back first.
+const KEYS_HELD: &str = "keys-held";
+/// A key derivation that could not be joined off the async runtime.
+const SETUP_FAILED: &str = "setup-failed";
 
 /// The sync password's length limits (`apps/cli/src/sync/keys/password.ts`). The zxcvbn score the CLI also requires is not
 /// checked here: this build has no zxcvbn crate, and `docs/sync-adapter.md` names the gap.
@@ -60,6 +66,8 @@ pub struct Status {
     pub notice: Option<String>,
     /// The fixed codes of the last run's warnings, such as `too-large`. A warning does not stop a run.
     pub warnings: Vec<String>,
+    /// The records the call wrote into the database. A run reports the records it wrote; the other calls write none, so 0.
+    pub applied: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -67,6 +75,16 @@ pub struct Status {
 pub struct HeldBy {
     pub author: String,
     pub count: usize,
+    /// How many of the held changes delete their record. A hold shows no record, so this is as much as the person sees of it.
+    pub deleted: usize,
+}
+
+/// What a run leaves: whether its state could not be saved or read back, so its session must be dropped, and how many
+/// records it wrote into the database.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RunOutcome {
+    pub lost: bool,
+    pub applied: usize,
 }
 
 /// What turning Sync on gives: the recovery key, shown once, and the keystore blob the app seals.
@@ -201,20 +219,33 @@ fn review_count(conn: &Connection) -> Result<usize, &'static str> {
 /// The held changes, counted per author in author order. A held author's bookkeeping (`sync.*`, which the screens never show)
 /// is held with its changes, but it is not counted: the count is of the records the person would decide about.
 fn held_by(changes: &[Candidate]) -> Vec<HeldBy> {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut counts: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     for change in changes {
         if change.record.record_type.starts_with("sync.") {
             continue;
         }
-        *counts.entry(change.author.as_str()).or_insert(0) += 1;
+        let (count, deleted) = counts.entry(change.author.as_str()).or_insert((0, 0));
+        *count += 1;
+        if is_deletion(&change.record) {
+            *deleted += 1;
+        }
     }
     counts
         .into_iter()
-        .map(|(author, count)| HeldBy {
+        .map(|(author, (count, deleted))| HeldBy {
             author: author.to_string(),
             count,
+            deleted,
         })
         .collect()
+}
+
+/// True when a record's `deleted` field is set: how a delete travels, as its tombstone.
+fn is_deletion(record: &RecordState) -> bool {
+    matches!(
+        record.fields.get("deleted"),
+        Some((JsonValue::Bool(true), _))
+    )
 }
 
 /// The status a session and the database give. No session and a saved state is `locked`: the keys are not open, and `lost`
@@ -238,6 +269,7 @@ pub fn status_of(
         relay_host: None,
         notice: None,
         warnings: Vec::new(),
+        applied: 0,
     };
     let Some(row) = row else {
         return Ok(status);
@@ -280,8 +312,74 @@ fn status_while_running(db: &Mutex<Connection>) -> Result<Status, &'static str> 
     Ok(status)
 }
 
-/// Turns Sync on for an account that has no keys (`sync_turn_on`). The keys and the personal space go to the relay, and the
-/// phone keeps the state. Nothing is saved until the relay took both.
+/// Runs a key derivation off the async runtime, so a slow Argon2id does not hold a runtime thread (`docs/sync-adapter.md`,
+/// "Keys"). A task that cannot be joined gives `setup-failed`.
+async fn off_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, &'static str> + Send + 'static,
+) -> Result<T, &'static str> {
+    match tauri::async_runtime::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(_) => Err(SETUP_FAILED),
+    }
+}
+
+/// The text of an optional secret, for the setup calls that take it as `&str`.
+fn secret_text(secret: &Option<Zeroizing<String>>) -> Option<&str> {
+    secret.as_ref().map(|text| text.as_str())
+}
+
+/// The relay's `stale-version` refusal on `PUT /v1/me/keys` means another device moved the account's bundle, so the account
+/// has Sync (ADR 0002, decision 11). Any other failure keeps its own code.
+fn put_code(failure: &Failure) -> &'static str {
+    match failure {
+        Failure::Refused("stale-version") => ACCOUNT_HAS_SYNC,
+        other => code_of(other),
+    }
+}
+
+/// A new account's keys and personal space (`setup::turn_on`), made off the runtime.
+async fn fresh(account_id: &str, password: &str) -> Result<TurnOn, &'static str> {
+    let account_id = account_id.to_string();
+    let password = Zeroizing::new(password.to_string());
+    off_runtime(move || {
+        let mut random = OsRandom;
+        let mut env = Env {
+            now_ms: now_ms(),
+            random: &mut random,
+        };
+        setup::turn_on(&account_id, &password, &mut env).map_err(|error| error.code)
+    })
+    .await
+}
+
+/// Finishes a partial turn-on: the keys reached the relay and the space did not (`docs/sync-adapter.md`, "A partial
+/// turn-on"). The password must open the bundle the relay holds, and then the keys are made again under the same account root
+/// key: a new recovery key, a new space and a bundle one version newer. Both steps run off the runtime.
+async fn resume(
+    bundle: &serde_json::Value,
+    account_id: &str,
+    password: &str,
+) -> Result<TurnOn, &'static str> {
+    let bundle_json = serde_json::to_string(bundle).map_err(|_| STORE_FAILED)?;
+    let account_id = account_id.to_string();
+    let password = Zeroizing::new(password.to_string());
+    off_runtime(move || {
+        let unlocked = setup::unlock_with_password(&bundle_json, &password, &account_id)
+            .map_err(|error| error.code)?;
+        let mut random = OsRandom;
+        let mut env = Env {
+            now_ms: now_ms(),
+            random: &mut random,
+        };
+        setup::resume_turn_on(&unlocked, &account_id, &password, &mut env)
+            .map_err(|error| error.code)
+    })
+    .await
+}
+
+/// Turns Sync on for an account (`sync_turn_on`): for one with no keys, or one whose keys reached the relay without a space
+/// (`resume`). The keys and the personal space go to the relay, and the phone keeps the state. Nothing is saved until the
+/// relay took both. An account whose keys the relay holds back is `keys-held`: a phone that already uses Sync puts them back.
 pub async fn turn_on<R: RelayPort>(
     db: &Mutex<Connection>,
     slot: &mut Option<Session>,
@@ -295,21 +393,16 @@ pub async fn turn_on<R: RelayPort>(
     }
     check_password(password)?;
     let me = relay.me().await.map_err(|failure| code_of(&failure))?.body;
-    if me.keys.is_some() {
-        return Err(ACCOUNT_HAS_SYNC);
-    }
-    let turn = {
-        let mut random = OsRandom;
-        let mut env = Env {
-            now_ms: now_ms(),
-            random: &mut random,
-        };
-        setup::turn_on(&me.account_id, password, &mut env).map_err(|error| error.code)?
+    let turn = match &me.keys {
+        Some(_) if !me.spaces.is_empty() => return Err(ACCOUNT_HAS_SYNC),
+        Some(bundle) => resume(bundle, &me.account_id, password).await?,
+        None if me.keys_held => return Err(KEYS_HELD),
+        None => fresh(&me.account_id, password).await?,
     };
     relay
         .put_keys(&turn.bundle)
         .await
-        .map_err(|failure| code_of(&failure))?;
+        .map_err(|failure| put_code(&failure))?;
     relay
         .create_space(&turn.space)
         .await
@@ -375,10 +468,27 @@ pub async fn add_phone<R: RelayPort>(
         return Err(SYNC_ALREADY_ON);
     }
     let me = relay.me().await.map_err(|failure| code_of(&failure))?.body;
+    if me.keys_held {
+        return Err(KEYS_HELD);
+    }
     let bundle = me.keys.clone().ok_or(NO_SYNC_ACCOUNT)?;
     let space = me.spaces.first().cloned().ok_or(SPACE_MISSING)?;
     let bundle_json = serde_json::to_string(&bundle).map_err(|_| STORE_FAILED)?;
-    let unlocked = unlock(&bundle_json, &me.account_id, password, recovery_key)?;
+    let unlocked = {
+        let account_id = me.account_id.clone();
+        let json = bundle_json.clone();
+        let password = password.map(|text| Zeroizing::new(text.to_string()));
+        let recovery_key = recovery_key.map(|text| Zeroizing::new(text.to_string()));
+        off_runtime(move || {
+            unlock(
+                &json,
+                &account_id,
+                secret_text(&password),
+                secret_text(&recovery_key),
+            )
+        })
+        .await?
+    };
     let whole = read_whole_log(relay, &space)
         .await
         .map_err(|failure| code_of(&failure))?;
@@ -461,32 +571,53 @@ fn open_session(row: &Row, keystore_blob: Option<&str>) -> Result<Session, &'sta
     })
 }
 
-/// One sync run over the session. Its outcome is kept on the session for the status. Gives true when the run's state could
-/// not be saved or read back, so the caller drops the session (`settle_run`).
+/// One sync run over the session. Its outcome is kept on the session for the status, and what it leaves is returned: whether
+/// the session must be dropped (`settle_run`), and the records it wrote.
 pub async fn run_sync<R: RelayPort>(
     db: &Mutex<Connection>,
     copies: Option<&Path>,
     session: &mut Session,
     relay: &R,
-) -> bool {
+) -> RunOutcome {
     let mut run = Run::new(db, relay, session, copies);
     let outcome = run.sync().await;
     run.finish(&outcome);
-    run.lost()
+    RunOutcome {
+        lost: run.lost(),
+        applied: run.applied(),
+    }
 }
 
-/// The person's decision on the held changes, then a run (`sync_decide_hold`). Gives true when the session must be dropped.
+/// The person's decision on the held changes, then a run (`sync_decide_hold`). What it leaves is returned, as `run_sync` gives it.
 pub async fn run_decide<R: RelayPort>(
     db: &Mutex<Connection>,
     copies: Option<&Path>,
     session: &mut Session,
     relay: &R,
     approve: bool,
-) -> bool {
+) -> RunOutcome {
     let mut run = Run::new(db, relay, session, copies);
     let outcome = run.decide(approve).await;
     run.finish(&outcome);
-    run.lost()
+    RunOutcome {
+        lost: run.lost(),
+        applied: run.applied(),
+    }
+}
+
+/// Settles a run's session and gives the status the run leaves. The records the run wrote are its `applied` count.
+fn finish_run(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    slot: &mut Option<Session>,
+    run: Option<RunOutcome>,
+) -> Result<Status, String> {
+    let (dropped, applied) = run.map_or((false, 0), |outcome| (outcome.lost, outcome.applied));
+    let mut lost = lost_guard(service)?;
+    settle_run(slot, &mut lost, dropped);
+    let mut status = status_of(db, slot.as_ref(), *lost).map_err(str_error)?;
+    status.applied = applied;
+    Ok(status)
 }
 
 fn relay_for(session: &Session) -> Result<HttpRelay, &'static str> {
@@ -526,16 +657,18 @@ pub async fn sync_turn_on(
     token: Option<String>,
     password: String,
 ) -> Result<TurnOnReply, String> {
+    // The password and the token are wrapped at once, so no plain copy of them outlives this call.
+    let password = Zeroizing::new(password);
+    let token = token.map(Zeroizing::new).filter(|text| !text.is_empty());
     let origin = origin_of(&relay_url).map_err(str_error)?;
-    let token = token.filter(|text| !text.is_empty());
-    let relay = HttpRelay::new(&origin, token.as_deref()).map_err(str_error)?;
+    let relay = HttpRelay::new(&origin, secret_text(&token)).map_err(str_error)?;
     let mut slot = service.session.lock().await;
     turn_on(
         &db.0,
         &mut slot,
         &relay,
         &origin,
-        token.as_deref(),
+        secret_text(&token),
         &password,
     )
     .await
@@ -552,20 +685,23 @@ pub async fn sync_add_phone(
     password: Option<String>,
     recovery_key: Option<String>,
 ) -> Result<KeystoreReply, String> {
+    // The secrets are wrapped at once, so no plain copy of them outlives this call.
+    let token = token.map(Zeroizing::new).filter(|text| !text.is_empty());
+    let password = password.map(Zeroizing::new).filter(|text| !text.is_empty());
+    let recovery_key = recovery_key
+        .map(Zeroizing::new)
+        .filter(|text| !text.is_empty());
     let origin = origin_of(&relay_url).map_err(str_error)?;
-    let token = token.filter(|text| !text.is_empty());
-    let password = password.filter(|text| !text.is_empty());
-    let recovery_key = recovery_key.filter(|text| !text.is_empty());
-    let relay = HttpRelay::new(&origin, token.as_deref()).map_err(str_error)?;
+    let relay = HttpRelay::new(&origin, secret_text(&token)).map_err(str_error)?;
     let mut slot = service.session.lock().await;
     add_phone(
         &db.0,
         &mut slot,
         &relay,
         &origin,
-        token.as_deref(),
-        password.as_deref(),
-        recovery_key.as_deref(),
+        secret_text(&token),
+        secret_text(&password),
+        secret_text(&recovery_key),
     )
     .await
     .map_err(str_error)
@@ -595,16 +731,14 @@ pub async fn sync_now(
     service: State<'_, SyncService>,
 ) -> Result<Status, String> {
     let mut slot = service.session.lock().await;
-    let dropped = match slot.as_mut() {
+    let run = match slot.as_mut() {
         Some(session) => {
             let relay = relay_for(session).map_err(str_error)?;
-            run_sync(&db.0, service.copies.as_deref(), session, &relay).await
+            Some(run_sync(&db.0, service.copies.as_deref(), session, &relay).await)
         }
-        None => false,
+        None => None,
     };
-    let mut lost = lost_guard(&service)?;
-    settle_run(&mut slot, &mut lost, dropped);
-    status_of(&db.0, slot.as_ref(), *lost).map_err(str_error)
+    finish_run(&db.0, &service, &mut slot, run)
 }
 
 /// The person approves or denies the held changes, then a run (`sync_decide_hold`).
@@ -615,16 +749,14 @@ pub async fn sync_decide_hold(
     approve: bool,
 ) -> Result<Status, String> {
     let mut slot = service.session.lock().await;
-    let dropped = match slot.as_mut() {
+    let run = match slot.as_mut() {
         Some(session) => {
             let relay = relay_for(session).map_err(str_error)?;
-            run_decide(&db.0, service.copies.as_deref(), session, &relay, approve).await
+            Some(run_decide(&db.0, service.copies.as_deref(), session, &relay, approve).await)
         }
-        None => false,
+        None => None,
     };
-    let mut lost = lost_guard(&service)?;
-    settle_run(&mut slot, &mut lost, dropped);
-    status_of(&db.0, slot.as_ref(), *lost).map_err(str_error)
+    finish_run(&db.0, &service, &mut slot, run)
 }
 
 /// Turns Sync off on this phone (`sync_turn_off`). The records, their clocks and the mapper's tables stay; the keys and the

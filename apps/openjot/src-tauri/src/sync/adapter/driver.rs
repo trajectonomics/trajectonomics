@@ -139,6 +139,8 @@ pub struct Run<'a, R: RelayPort> {
     restarts: u32,
     /// True when the state could not be saved or read back. The caller then drops the session.
     lost: bool,
+    /// Records this run wrote into the database: the mapper's written count, summed over the run's commits.
+    applied: usize,
 }
 
 impl<'a, R: RelayPort> Run<'a, R> {
@@ -163,6 +165,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             pages: 0,
             restarts: 0,
             lost: false,
+            applied: 0,
         }
     }
 
@@ -171,9 +174,56 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.lost
     }
 
-    /// One full sync: the daily copy, the recheck, the local records, a pull, a push, and, after a push, a settled pull and
-    /// the device comparison.
+    /// The records this run wrote into the database.
+    pub fn applied(&self) -> usize {
+        self.applied
+    }
+
+    /// One full sync: the account step, then the sync itself (`sync_pass`).
     pub async fn sync(&mut self) -> Result<(), Stop> {
+        self.me_step().await?;
+        self.sync_pass().await
+    }
+
+    /// The account step, the first thing every run does (`docs/sync-adapter.md`, "The account step"). It reads `GET /v1/me`.
+    /// When the relay holds the account's keys back after a restore, it puts the phone's bundle back (ADR 0002, decision 11).
+    /// A `stale-version` refusal means the relay already holds a bundle at least as new, and the run goes on. Any other failure
+    /// stops the run with its code.
+    async fn me_step(&mut self) -> Result<(), Stop> {
+        let reply = self.relay.me().await.map_err(stop_of)?;
+        let outputs = if self.changed(reply.generation.as_deref()) {
+            self.restart(reply.generation)?
+        } else {
+            self.generation(reply.generation)?
+        };
+        self.drain(outputs).await?;
+        if reply.body.keys_held {
+            self.put_back_keys().await?;
+        }
+        Ok(())
+    }
+
+    /// Puts the phone's own bundle back on the relay (`PUT /v1/me/keys`). The bundle is the one the `sync_engine` row keeps.
+    async fn put_back_keys(&mut self) -> Result<(), Stop> {
+        let stored = {
+            let conn = self.db.lock().map_err(|_| store_failed())?;
+            store::load(&conn)
+                .map_err(|_| store_failed())?
+                .and_then(|row| row.bundle_json)
+        };
+        let bundle: Value = stored
+            .as_deref()
+            .and_then(|text| serde_json::from_str(text).ok())
+            .ok_or_else(store_failed)?;
+        match self.relay.put_keys(&bundle).await {
+            Ok(_) | Err(Failure::Refused("stale-version")) => Ok(()),
+            Err(failure) => Err(stop_of(failure)),
+        }
+    }
+
+    /// The daily copy, the recheck, the local records, a pull, a push, and, after a push, a settled pull and the device
+    /// comparison.
+    async fn sync_pass(&mut self) -> Result<(), Stop> {
         self.session.warnings.clear();
         // A batch an earlier run sent and never settled (the app was killed during the push) is unknown here. Its records
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
@@ -205,7 +255,21 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let outputs = self.step(Input::SyncNow)?;
         self.drain(outputs).await?;
         let outputs = self.step(Input::Compare)?;
-        self.drain(outputs).await
+        self.answer_comparison(outputs).await
+    }
+
+    /// Answers the comparison's outputs. Its requests, the device record's push (`PushReady`), are answered before the
+    /// comparison's problem stops the run, so a `devices-disagree` run still sends its device record (`docs/sync-adapter.md`,
+    /// step 6). Draining the problem first would leave that push queued behind it, to be sent by the next run.
+    async fn answer_comparison(&mut self, outputs: Vec<Output>) -> Result<(), Stop> {
+        let (problems, requests): (Vec<Output>, Vec<Output>) = outputs
+            .into_iter()
+            .partition(|output| matches!(output, Output::Problem { .. }));
+        self.drain(requests).await?;
+        match problems.into_iter().next() {
+            Some(Output::Problem { code }) => Err(Stop::Problem(code)),
+            _ => Ok(()),
+        }
     }
 
     /// Runs the push phase: batches are prepared and sent while records need pushing. A stale reply pulls and prepares again
@@ -263,11 +327,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// The person's decision on a held sync, then a sync. The local rows are read first, so the decision is made on the
     /// person's newest edits: a deny pushes the device's own versions, and an edit made since the last run must be among them.
     pub async fn decide(&mut self, approve: bool) -> Result<(), Stop> {
+        self.me_step().await?;
         self.record_local().await?;
         let input = if approve { Input::Approve } else { Input::Deny };
         let outputs = self.step(input)?;
         self.drain(outputs).await?;
-        self.sync().await
+        self.sync_pass().await
     }
 
     /// Records how the run ended: its problem, if any, and when it finished.
@@ -342,7 +407,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
     fn persist(&mut self, outputs: &[Output], flags: &[Flag]) -> Result<(), Stop> {
         let saved = serde_json::to_string(&self.session.state).map_err(|_| store_failed())?;
         match commit(self.db, outputs, flags, &saved, now_ms()) {
-            Ok(()) => Ok(()),
+            Ok(written) => {
+                self.applied += written;
+                Ok(())
+            }
             Err(_) => {
                 if !self.reload() {
                     self.lost = true;
@@ -573,20 +641,22 @@ impl<'a, R: RelayPort> Run<'a, R> {
     }
 }
 
-/// Writes what a step settled, and the state, in one `IMMEDIATE` transaction.
+/// Writes what a step settled, and the state, in one `IMMEDIATE` transaction. Gives the records the mapper wrote, which the
+/// run counts as applied once the commit has gone through.
 fn commit(
     db: &Mutex<Connection>,
     outputs: &[Output],
     flags: &[Flag],
     saved: &str,
     now: u64,
-) -> Result<(), String> {
+) -> Result<usize, String> {
     let mut conn = db
         .lock()
         .map_err(|_| "the database lock is poisoned".to_string())?;
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| format!("begin the commit: {e}"))?;
+    let mut written = 0;
     for output in outputs {
         match output {
             Output::Apply { records } => {
@@ -594,8 +664,8 @@ fn commit(
                     .iter()
                     .map(|wire| wire.clone().into_record())
                     .collect();
-                mapper::apply(&tx, &incoming, now)?;
-                mapper::retry_held(&tx, now)?;
+                written += mapper::apply(&tx, &incoming, now)?.written;
+                written += mapper::retry_held(&tx, now)?.written;
                 advance_clock(&tx, &incoming, now)?;
             }
             Output::LocalRefused {
@@ -610,7 +680,8 @@ fn commit(
         side::flag_review(&tx, &flag.record_type, &flag.id, &flag.reason)?;
     }
     store::save_state(&tx, saved)?;
-    tx.commit().map_err(|e| format!("commit: {e}"))
+    tx.commit().map_err(|e| format!("commit: {e}"))?;
+    Ok(written)
 }
 
 /// Moves the app's clock past the newest clock an apply writes (ADR 0006, decision 5). The mapper writes the merged clocks
@@ -1036,7 +1107,8 @@ mod tests {
         };
         let db = database_with_a_row(&session);
         let mut run = Run::new(&db, &relay, &mut session, None);
-        let outcome = tauri::async_runtime::block_on(run.sync());
+        // The account step is its own relay call, which this relay does not serve: the sync pass is what this test measures.
+        let outcome = tauri::async_runtime::block_on(run.sync_pass());
         assert_eq!(
             outcome,
             Err(Stop::Quiet),
@@ -1108,6 +1180,94 @@ mod tests {
             *relay.batches.lock().unwrap(),
             0,
             "nothing is pushed outside the push phase"
+        );
+    }
+
+    /// A relay that takes every push, numbering its changes in order, and counts the batches it takes. Its other calls
+    /// are unreachable.
+    struct Accepting {
+        batches: Mutex<u32>,
+    }
+
+    impl RelayPort for Accepting {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            _cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn push(&self, _space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            *self.batches.lock().unwrap() += 1;
+            let changes = body["changes"].as_array().map_or(0, Vec::len) as i64;
+            Ok(Reply {
+                body: (1..=changes).collect(),
+                generation: None,
+            })
+        }
+    }
+
+    #[test]
+    fn a_comparison_that_disagrees_sends_its_device_push_before_the_run_stops() {
+        let mut session = fresh_session();
+        let relay = Accepting {
+            batches: Mutex::new(0),
+        };
+        let db = database_with_a_row(&session);
+        let mut run = Run::new(&db, &relay, &mut session, None);
+        run.pushing = true;
+        // A dirty record stands for the device record the comparison wrote, which the push must carry.
+        run.step(Input::Edit {
+            record_type: "tag".to_string(),
+            id: "tag_device".to_string(),
+            field: "name".to_string(),
+            value: json!("Device"),
+        })
+        .unwrap();
+        assert!(!run.session.state.dirty.is_empty());
+        let outcome = tauri::async_runtime::block_on(run.answer_comparison(vec![
+            Output::request(Request::PushReady),
+            Output::problem("devices-disagree"),
+        ]));
+        assert_eq!(
+            outcome,
+            Err(Stop::Problem("devices-disagree".to_string())),
+            "the run still ends with its problem"
+        );
+        assert_eq!(
+            *relay.batches.lock().unwrap(),
+            1,
+            "the device record's batch is sent in this run, not the next"
+        );
+        assert!(
+            run.session.state.dirty.is_empty(),
+            "the relay accepted the batch, so nothing is left to push"
         );
     }
 }

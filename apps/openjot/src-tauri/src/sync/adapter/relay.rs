@@ -60,6 +60,9 @@ pub struct Me {
     pub account_id: String,
     /// The signed key bundle the account has, or `None` before its keys are put.
     pub keys: Option<Value>,
+    /// True when the relay holds the account's keys back after a restore. A device that has the keys puts its bundle back
+    /// first (ADR 0002, decision 11).
+    pub keys_held: bool,
     /// The spaces the account is a member of, by id (hex).
     pub spaces: Vec<String>,
 }
@@ -204,9 +207,18 @@ fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) -> Failure 
         404 if in_space => Failure::SpaceMissing,
         410 => Failure::SpaceDeleted,
         409 if push => stale_of(bytes),
+        // A key bundle the relay already holds is at least as new as the one sent (ADR 0002, decision 11).
+        409 if error_word_is(bytes, "stale-version") => Failure::Refused("stale-version"),
         500..=599 => Failure::Unreachable,
         _ => Failure::Refused("relay-refused"),
     }
+}
+
+/// True when a reply's body names this error word. The word is compared and never kept: the failure it gives carries a
+/// fixed code.
+fn error_word_is(bytes: &[u8], word: &str) -> bool {
+    read_relay_json(bytes)
+        .is_ok_and(|body| matches!(body.get("error"), Some(JsonValue::Str(text)) if text == word))
 }
 
 /// The blind ids a 409 names, or a refusal when its body names none.
@@ -388,9 +400,10 @@ fn read_me(body: &JsonValue, generation: Option<String>) -> Result<Reply<Me>, Fa
         Some(bundle) if check_bundle(bundle) => Some(to_serde(bundle)),
         _ => return Err(bad),
     };
-    if !matches!(body.get("keys_held"), Some(JsonValue::Bool(_))) {
-        return Err(bad);
-    }
+    let keys_held = match body.get("keys_held") {
+        Some(JsonValue::Bool(held)) => *held,
+        _ => return Err(bad),
+    };
     let JsonValue::Array(items) = field(body, "spaces")? else {
         return Err(bad);
     };
@@ -410,6 +423,7 @@ fn read_me(body: &JsonValue, generation: Option<String>) -> Result<Reply<Me>, Fa
         body: Me {
             account_id,
             keys,
+            keys_held,
             spaces,
         },
         generation,
@@ -674,6 +688,10 @@ pub fn host_of(origin: &str) -> String {
 mod tests {
     use super::*;
     use crate::sync::engine::setup;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
     fn an_origin_is_https_or_loopback_http_with_a_port_and_nothing_else() {
@@ -842,5 +860,144 @@ mod tests {
         assert!(read_created(&from_serde(&json!({ "generation": "ab" }))).is_err());
         assert!(read_seqs(&from_serde(&json!({ "seqs": [1, 2] }))).is_ok());
         assert!(read_seqs(&from_serde(&json!({ "seqs": [1], "x": 2 }))).is_err());
+    }
+
+    /// A loopback server that answers each connection with the next canned reply, and counts the connections it accepted.
+    /// It serves as many connections as it has replies, so a request the client sends again (after a redirect, say) is
+    /// counted and never answered.
+    fn serve(replies: Vec<Vec<u8>>) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        let origin = format!(
+            "http://{}",
+            listener.local_addr().expect("the port's address")
+        );
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&accepted);
+        std::thread::spawn(move || {
+            for reply in replies {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                counter.fetch_add(1, Ordering::SeqCst);
+                let mut head = Vec::new();
+                let mut chunk = [0u8; 1024];
+                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => head.extend_from_slice(&chunk[..n]),
+                    }
+                }
+                // The client may stop reading early, as it does for a body over the cap, so a failed write is not a failure.
+                let _ = stream.write_all(&reply);
+            }
+        });
+        (origin, accepted)
+    }
+
+    /// One HTTP/1.1 answer that closes its connection, with a status line and a body.
+    fn http(status: &str, body: &[u8]) -> Vec<u8> {
+        let mut reply = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
+        reply.extend_from_slice(body);
+        reply
+    }
+
+    /// `GET /v1/me` against a loopback server.
+    fn me_over(origin: &str) -> Result<Reply<Me>, Failure> {
+        let relay = HttpRelay::new(origin, Some("relay-token")).expect("an HTTP client");
+        tauri::async_runtime::block_on(relay.me())
+    }
+
+    #[test]
+    fn a_me_reply_says_whether_the_relay_holds_the_keys_back() {
+        let held = br#"{"account_id":"acct_x","generation":null,"keys":null,"keys_held":true,"spaces":[]}"#;
+        let (origin, _) = serve(vec![http("200 OK", held)]);
+        let me = me_over(&origin).expect("a strict reply is read");
+        assert!(me.body.keys_held);
+        assert!(me.body.keys.is_none());
+    }
+
+    #[test]
+    fn an_unauthorized_or_forbidden_answer_is_the_unauthorized_failure() {
+        for status in ["401 Unauthorized", "403 Forbidden"] {
+            let (origin, accepted) = serve(vec![http(status, br#"{"error":"unauthorized"}"#)]);
+            assert_eq!(
+                me_over(&origin).err(),
+                Some(Failure::Unauthorized),
+                "{status}"
+            );
+            assert_eq!(accepted.load(Ordering::SeqCst), 1, "{status}");
+        }
+    }
+
+    #[test]
+    fn a_server_error_is_unreachable_over_http() {
+        let (origin, _) = serve(vec![http("503 Service Unavailable", b"")]);
+        assert_eq!(me_over(&origin).err(), Some(Failure::Unreachable));
+    }
+
+    #[test]
+    fn a_redirect_is_refused_and_not_followed() {
+        let redirect = b"HTTP/1.1 302 Found\r\nLocation: /v1/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (origin, accepted) = serve(vec![redirect.to_vec()]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-refused"))
+        );
+        assert_eq!(
+            accepted.load(Ordering::SeqCst),
+            1,
+            "the client sent one request"
+        );
+    }
+
+    #[test]
+    fn a_reply_over_the_body_cap_is_refused_before_it_is_read_whole() {
+        let body = vec![b' '; crate::sync::adapter::json::MAX_BODY_BYTES + 1];
+        let (origin, _) = serve(vec![http("200 OK", &body)]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+    }
+
+    #[test]
+    fn a_malformed_or_non_strict_reply_is_a_bad_reply_over_http() {
+        let malformed = br#"{"account_id":"acct_x",}"#;
+        let (origin, _) = serve(vec![http("200 OK", malformed)]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+        let non_strict = br#"{"account_id":"acct_x","generation":null,"keys":null,"keys_held":false,"spaces":[],"extra":1}"#;
+        let (origin, _) = serve(vec![http("200 OK", non_strict)]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+    }
+
+    #[test]
+    fn a_key_put_refused_as_stale_is_the_stale_version_code_and_other_conflicts_are_not() {
+        assert_eq!(
+            failure_of(
+                409,
+                br#"{"error":"stale-version","version":2}"#,
+                false,
+                false
+            ),
+            Failure::Refused("stale-version")
+        );
+        assert_eq!(
+            failure_of(409, br#"{"error":"space-exists"}"#, false, false),
+            Failure::Refused("relay-refused")
+        );
+        assert_eq!(
+            failure_of(409, b"not json", false, false),
+            Failure::Refused("relay-refused")
+        );
     }
 }

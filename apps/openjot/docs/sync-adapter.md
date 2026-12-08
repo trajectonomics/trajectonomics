@@ -84,6 +84,7 @@ Status mapping:
 | 2xx | the decoded reply |
 | 409 on push | `stale(ids)`, then the engine's `push-stale` |
 | 401, 403 | `relay-unauthorized` |
+| 409 on `PUT /v1/me/keys` with the error `stale-version` | `stale-version`: the account step takes it as done, and a turn-on or resume takes it as `account-has-sync` |
 | 404 on a space | `space-missing` |
 | 410 | the engine's `space-deleted` |
 | 5xx, a timeout, or no connection | the engine's `unavailable`; the run stops with `relay-unreachable` |
@@ -127,6 +128,11 @@ At the start of each run, a push batch that an earlier run left in flight is abo
 killed during a push leaves that batch unknown, so its records stay dirty until the next push's answer, a
 `409` or an acceptance, settles them. Each run also starts with empty `warnings`.
 
+0. **Account step.** `GET /v1/me` runs first, in `sync_now` and in the run inside `sync_decide_hold`. A storage generation
+   the reply names is handled as any reply's is (step 4). When `keys_held` is true, the phone's stored `bundle_json`
+   goes back with `PUT /v1/me/keys` (ADR 0002, decision 11), so a restored relay gets the keys it lost before anything
+   else. A `stale-version` refusal means the relay already holds a bundle at least as new, and the run goes on. Any
+   other failure is the run's problem code.
 1. **Daily copy**, if one is due (below). A failure sets `copy-failed` in the status and the run goes
    on.
 2. **`recheck`**, so time that has passed releases what it can.
@@ -205,12 +211,12 @@ Every command returns a fixed error code on failure, never a relay's text, a tok
 
 | Command | What it does |
 |---|---|
-| `sync_status` | `off`, `locked`, `idle`, `syncing`, `held`, `problem` or `needs-setup`, with counts (held per author, waiting, quarantined, review flags), the last finished run's time and the relay's host. No data. |
-| `sync_turn_on { relay_url, token, password }` | `me` first; an account that already has keys is refused `account-has-sync`, and the screens offer "add this phone" instead. Then `setup::turn_on`, `put_keys` with the bundle, `create_space` with the genesis and its envelope, then save. Returns `{ recovery_key, keystore_blob }`. |
-| `sync_add_phone { relay_url, token, password? , recovery_key? }` | `me` for the bundle and the space; unlock with whichever secret was given; `read_log` with every page and envelope; `setup::join`; save. Returns `{ keystore_blob }`. |
+| `sync_status` | `off`, `locked`, `idle`, `syncing`, `held`, `problem` or `needs-setup`, with counts (held per author, each with its `deleted` count; waiting, quarantined, review flags), the last finished run's time and the relay's host. No data. `applied` is 0: a call that runs nothing wrote no record. |
+| `sync_turn_on { relay_url, token, password }` | `me` first, then by what the relay holds. **Keys and a space:** `account-has-sync`, and the screens offer "add this phone" instead. **Keys and no space** (an earlier turn-on stopped after `PUT /v1/me/keys`): the **resume**. The password must open the bundle the relay holds, or the command gives `password-wrong` and writes nothing. `setup::resume_turn_on` then makes a new recovery key, a new space and a bundle one version newer, under the same account root key and identity. **Keys held back** (`keys_held`, no keys): `keys-held`, because a phone that already uses Sync puts its keys back first. **No keys:** `setup::turn_on`. Then `put_keys` with the bundle (a `stale-version` refusal is `account-has-sync`), `create_space` with the genesis and its envelope, then save. Returns `{ recovery_key, keystore_blob }`. Both key derivations run in `spawn_blocking`. |
+| `sync_add_phone { relay_url, token, password? , recovery_key? }` | `me`: `keys-held` when the relay holds the keys back, and then no other call is made; `no-sync-account` without keys; `space-missing` without a space. Then unlock with whichever secret was given, off the runtime; `read_log` with every page and envelope; `setup::join`; save. Returns `{ keystore_blob }`. |
 | `sync_unlock { keystore_blob }` | Opens the keys at start, or reports `needs-setup` (`restored-copy`). |
-| `sync_now` | One run. Returns the status. |
-| `sync_decide_hold { approve }` | Sends `approve` or `deny`, then runs. |
+| `sync_now` | One run: the account step (below), then the sync. Returns the status, with `applied`: the records the run wrote. |
+| `sync_decide_hold { approve }` | The account step, then sends `approve` or `deny`, then the sync. Returns the status, with `applied`. |
 | `sync_turn_off` | Drops the keys and the `sync_engine` row. The data, its clocks and the mapper's tables stay. The screens then clear the keystore blob. |
 
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
@@ -240,6 +246,18 @@ All run with `cargo test --lib sync::adapter`, with no network:
 - **Crash safety:** a failed commit after `Apply` leaves the stored state and the rows consistent, and
   the next run brings the same rows.
 - **A restored copy:** a blob whose device id differs gives `needs-setup` (`restored-copy`).
+- **The account step and the resume:** a relay that holds the keys back gets the phone's bundle before the sync, a
+  `stale-version` put-back still syncs, and a put-back the relay fails stops the run with its code
+  (`a_run_puts_back_the_keys_a_restored_relay_holds_back_and_then_syncs`). A partial turn-on resumes with the same
+  password and a phone added with the new recovery key syncs (`a_partial_turn_on_resumes_...`); a wrong password writes
+  nothing (`password-wrong`); keys with a space refuse with `account-has-sync`. `keys-held` refuses `turn_on` and
+  `add_phone` with no call after the account read.
+- **Status and review:** a held batch counts its deletes, a run reports the records it wrote (and a status reports 0),
+  and two phones that compare devices leave no review flag (`two_phones_that_compare_devices_leave_no_review_flag`).
+  The devices-disagree push is `a_comparison_that_disagrees_sends_its_device_push_before_the_run_stops` in `driver.rs`.
+- **Refusal paths:** 401 and 403, 5xx, a refused redirect (not followed), a body over the cap, and malformed or
+  non-strict replies, each over a loopback server (`relay.rs`); the number edges and non-JSON forms (`json.rs`); and
+  `sync-already-on`, `no-sync-account` and `space-missing` (`commands.rs`). `secret-missing` has its own test.
 - **Nothing readable reaches the relay.** After a run, search every byte the `TestRelay` stored for a
   record's memo text and its amount as text. Neither is there. This is the issue's "Done when" grep,
   done in a test.
@@ -258,11 +276,14 @@ Each decision is in the code, and the test that holds it is named where one does
   core reports as `random-length`.
 - **Clock.** `now_ms` is the wall clock in milliseconds. Only the adapter reads it; the engine gets it through `Env`.
 - **Status.** The JSON is camelCase: `state`, `problem`, `reason` (`restored-copy`, with `needs-setup`), `held` (one
-  `{author, count}` per held author; the device's own `sync.*` bookkeeping is held with its author's changes but not
-  counted), `waiting`, `quarantined`, `reviewFlags`, `lastRunAt`, `relayHost`, `notice` and `warnings` (a run's warnings, by fixed code). While a run holds the
-  session, `sync_status` answers `syncing` without waiting for it.
+  `{author, count, deleted}` per held author, where `deleted` counts the held changes that delete their record; the
+  device's own `sync.*` bookkeeping is held with its author's changes but not counted), `waiting`, `quarantined`,
+  `reviewFlags`, `lastRunAt`, `relayHost`, `notice`, `warnings` (a run's warnings, by fixed code) and `applied` (the
+  records the call wrote: a run's count, else 0). While a run holds the session, `sync_status` answers `syncing` without
+  waiting for it.
 - **Fixed codes.** A command fails with one of: `bad-relay-url`, `password-weak`, `account-has-sync`,
-  `sync-already-on`, `no-sync-account`, `space-missing`, `secret-missing`, `store-failed`, the relay's codes
+  `sync-already-on`, `no-sync-account`, `keys-held`, `space-missing`, `secret-missing`, `store-failed`,
+  `setup-failed` (a key derivation that could not be joined off the runtime), the relay's codes
   (`relay.rs`) and the setup's codes (`setup.rs`: `password-wrong`, `recovery-wrong`, `keys-corrupt`,
   `space-not-yours` and the rest). A relay's text never reaches an error.
 - **Password.** The CLI's length rule (`apps/cli/src/sync/keys/password.ts`): NFC, then 12 to 1024 characters.
@@ -272,7 +293,20 @@ Each decision is in the code, and the test that holds it is named where one does
   the blob and the state do not share are all `restored-copy`: the engine state is dropped, the phone gets a new
   device id in the same transaction (`drop_restored`), and the status says `needs-setup`. `sync_unlock` takes `null` for a phone that kept no blob. (`a_phone_restored_from_a_copy_needs_setup_and_keeps_its_records`.)
 - **Add this phone.** Refused with `sync-already-on` while the phone has a working state; allowed once the state was
-  dropped. It joins the first space the account has.
+  dropped. It joins the first space the account has. A relay that holds the account's keys back refuses it with
+  `keys-held`, and makes no other call (`add_phone_is_refused_keys_held_and_the_relay_gets_no_other_call`).
+- **A partial turn-on is resumed.** Keys on the relay with no space is the state a turn-on leaves when its space
+  request fails after `PUT /v1/me/keys`. The next turn-on opens the bundle with the password the person typed, and
+  makes the keys again under the same account root key and identity, with a new recovery key (the first was never
+  shown) and a new space. The bundle is one version newer, so the relay takes it. A `stale-version` on that put means
+  another device moved the account: `account-has-sync`. (`a_partial_turn_on_resumes_with_the_same_password_and_a_phone_added_with_the_new_key_syncs`.)
+- **Key derivation and secrets.** Argon2id runs in `spawn_blocking` for `turn_on`, the resume and both unlocks, so no
+  runtime thread waits on it. The password, the recovery key and the token are wrapped in `Zeroizing` as the command
+  receives them. The keystore blob's `ark` and `token` are read into `Zeroizing` as they are parsed: zeroize's `serde`
+  feature is off, so the wrap happens in the deserializer.
+- **The device record.** The engine's `sync.device` records are never mapped, held or flagged, so they are not counted
+  in `reviewFlags`. A `devices-disagree` comparison answers its own requests (the device record's push) before it
+  stops the run, so that push goes out in the run that found the disagreement.
 - **Push rounds.** After a `409` the run pulls, as the engine asks, and prepares again. At most three stale rounds per
   run; the fourth stops the push quietly, and the next run sends again. The push phase ends when a prepare sends no
   batch, so a record that cannot be pushed yet cannot keep it going. (`a_stale_push_is_pulled_and_pushed_again_in_the_same_run`.)
@@ -298,24 +332,16 @@ Each decision is in the code, and the test that holds it is named where one does
 
 ### Deferred
 
-- **Keys after a relay restore.** A run does not read `keys_held` from the relay's `me` reply, so a relay restored
-  from a backup that lost the account's key bundle is not put back by sync. The CLI's `me-step` makes that check
-  before it syncs. Not in this PR.
-- **Argon2id off the async runtime.** Key derivation is not run with `spawn_blocking`, so a slow derivation holds a
-  runtime thread. Not in this PR.
-- **Zeroizing the arguments.** `sync_turn_on` takes the password as a plain `String`, and `BlobWire` holds `ark` and
-  `token` as plain `String`s. Both should be `Zeroizing` end to end. Not in this PR.
 - **The zxcvbn score.** See Password above. This blocks PR 6, not this PR's tests.
-- **A partial turn-on.** `PUT /v1/me/keys` and `POST /v1/spaces` are two calls. If the second fails after the first,
-  the account has keys and no space, and a later turn-on is refused `account-has-sync`. The fix is a retry that finds
-  keys without a space, which needs the password again. Not in this PR.
 - **The whole state, written after every step.** The state JSON holds every record, so a large book costs a full
   write per step. The mapper's rows are written in the same transaction, so the cost is time, not correctness.
 - **Flags that outlive their rows.** A row the mapper skipped keeps its flag when it later becomes pushable, until the
   person edits it. Clearing it needs a set-difference on each run; not in this PR.
 - **`Input::Bundle`.** The run does not feed a served bundle to the engine. A bundle is read once, at unlock or join.
 - **The live socket and the hosted relay.** As in Scope above.
-- **`sync.device` is flagged.** The device record is flagged `unmapped`, and the flag is counted in the status' review
-  flags. The record is device bookkeeping and should be neither flagged nor counted. Not in this PR.
-- **The device record waits a run after `devices-disagree`.** On `devices-disagree`, the device record's batch is built
-  but not sent until the next run. Not in this PR.
+- **The relay creates the space and its reply is lost.** The phone then saves nothing. A later turn-on is refused
+  `account-has-sync`, and Add this phone works, but the person never saw the recovery key. Release 1 has no command to
+  make a new one.
+- **`move_old_floor` runs two UPDATE scans on every start.** It scans `sync_rows` and `sync_field_clocks` with no
+  index on the clock it matches. Measured on a scratch database of 10,000 tags (10,140 `sync_rows`, no field clocks),
+  one call took 5.5 to 6.2 ms in a debug build, over three calls. The code is unchanged.
