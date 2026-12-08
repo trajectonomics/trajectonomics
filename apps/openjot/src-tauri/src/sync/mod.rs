@@ -4,6 +4,7 @@
 pub mod clock;
 pub mod core;
 pub mod engine;
+pub mod mapper;
 pub mod store;
 pub mod tables;
 
