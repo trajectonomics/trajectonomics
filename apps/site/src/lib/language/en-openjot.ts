@@ -19,7 +19,6 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	demoOpen: "Open full screen",
 	demoFrameTitle: "OpenJot with sample data",
 	phoneAlt: "Home: a timeline of the day's expenses, each with a category",
-	featuresHeading: "What OpenJot can do",
 	featureTitles: Object.freeze([
 		"Reads slips from 20 apps",
 		"Sorts itself",

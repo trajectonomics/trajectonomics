@@ -76,4 +76,4 @@ OpenJot Demo in the hero behind a click-to-load phone frame. It supersedes ADR 0
 
 > Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): the features grid is gone; four short items in one strip under the hero replace it.
 
-> Amended by ADR 0051 (2026-12-08): the hero is `PageHero`, with no ground or mascot peek, and the closing block is gone.
+> Amended by ADR 0051 (2026-12-08): the hero is `PageHero`, with no ground or mascot peek.

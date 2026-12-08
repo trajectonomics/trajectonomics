@@ -1,7 +1,7 @@
 /*
- * The closed-test sign-up in the OpenJot hero (ADR 0040, ADR 0046's 2026-12-07 amendment): the copy
- * column's last block, the form and its privacy note. It is centred on a phone and a tablet, and
- * left-aligned from 64 rem beside the copy. The two result messages are hidden until the Worker
+ * The closed-test sign-up in the OpenJot sign-up section under the hero (ADR 0040, ADR 0051): the form and
+ * its privacy note. It is centred, at most 30 rem wide, and from 64 rem it starts at the section's left edge.
+ * The two result messages are hidden until the Worker
  * redirects to their fragment; the thanks message then hides the form through a sibling selector, with
  * no script. The thanks state's links are in openjot-tester-thanks.css, the goal counter in
  * openjot-tester-progress.css. Selectors run in ascending specificity so the cascade stays easy to read.
@@ -111,7 +111,7 @@
 	display: none;
 }
 
-/* From 64 rem the sign-up sits in the copy column, so it takes the copy's left edge. */
+/* From 64 rem the sign-up starts at the section's left edge instead of being centred. */
 @media (min-width: 64rem) {
 	.openjot-signup {
 		margin-left: 0;
