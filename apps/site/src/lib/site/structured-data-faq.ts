@@ -1,6 +1,5 @@
 import type { Language } from "../language/language"
 import { dictionaryFor } from "../language/languages"
-import { openJotDictionaryFor } from "../language/openjot-dictionary"
 
 /** One question's Answer: the text the page shows under the question. */
 export interface FaqAnswerNode {
@@ -69,11 +68,5 @@ export function faqPageFrom(
 /** The FAQPage one Language home states: the same questions and answers the page shows, under its URL. */
 export function faqPage(language: Language, url: string): FaqPageNode {
 	const dictionary = dictionaryFor(language)
-	return faqPageFrom(language, url, dictionary.faqQuestions, dictionary.faqAnswers)
-}
-
-/** The FAQPage the OpenJot page states: its own questions and answers, under its own URL. */
-export function openJotFaqPage(language: Language, url: string): FaqPageNode {
-	const dictionary = openJotDictionaryFor(language)
 	return faqPageFrom(language, url, dictionary.faqQuestions, dictionary.faqAnswers)
 }

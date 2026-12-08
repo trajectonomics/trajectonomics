@@ -97,3 +97,5 @@ elements.
   more radio, one more panel and one more label in `src/styles/openjot-tour.css`.
 
 > Amended by ADR 0046 (2026-12-06): the install steps and their two disclosures, the checksum and the fingerprint are gone from the page; one plain answer on installing stays in the FAQ.
+
+> Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): the Features, Privacy, FAQ and closing sections are gone; the page is one hero and one strip, and the privacy detail is in the privacy policy.

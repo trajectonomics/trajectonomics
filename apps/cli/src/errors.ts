@@ -9,6 +9,7 @@ export const RETRYABLE_CODES: readonly ErrorCode[] = [
 	"disk_full",
 	"intake_busy",
 	"intake_rate_limited",
+	"sync_busy",
 ]
 
 export type FailOptions = {

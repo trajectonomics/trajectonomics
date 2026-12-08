@@ -6,7 +6,9 @@ import type { Ctx } from "./context"
 import { write } from "./guard"
 import { iso } from "./ids"
 import { fromLedgerError } from "./ledger-errors"
+import { syncOn } from "./sync-on"
 import { appendTransaction } from "./transactions"
+import { amendInPlace } from "./tx-amend-in-place"
 import { externalRefTaken, storeChecks } from "./tx-checks"
 import { postingsOf, txById } from "./tx-content"
 import { coreTransaction } from "./tx-core"
@@ -88,6 +90,7 @@ export function amendTransaction(
 					postings: postingsOf(ctx, standing.id),
 				}
 			}
+			if (syncOn(ctx)) return amendInPlace(ctx, original, input)
 			const conflict = externalRefTaken(ctx, input.replacement.externalRef)
 			if (conflict) return conflict
 			// One clock reading and one write: a failure in the second insert writes neither row.

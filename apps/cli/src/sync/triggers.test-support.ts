@@ -6,15 +6,17 @@ import { defineCommand, defineGroup } from "../command"
 import { isAppError } from "../errors"
 import { makeTempDir } from "../temp-dir"
 import { type Captured, capture } from "../test-support"
+import { driverTriggers } from "./driver/triggers.test-support"
 import type { SyncRaised } from "./error-codes"
 import { type AccountKeys, createAccountKeys } from "./keys/account-keys"
 import { readKeys } from "./keys/keys-io"
 import { checkNewBundle } from "./keys/self-check"
 import { unlockWithPassword, unlockWithRecovery } from "./keys/unlock"
 import { cryptoRandom } from "./random"
-import { type RelayClient, relayClient } from "./relay/client"
+import { relayClient } from "./relay/client"
 import { relayError } from "./relay/failure"
 import { parseRelayOrigin } from "./relay/origin"
+import { closedOrigin, refusingRelay } from "./relay-triggers.test-support"
 
 const ACCOUNT = "trigger-account"
 const PASSWORD = "Ocelot-Harbor-Quill-9162"
@@ -53,20 +55,6 @@ function accountKeys(): Promise<AccountKeys> {
 		return keys
 	})
 	return account
-}
-
-/** A relay client whose every request is answered with one status, through the real client and transport. */
-function refusingRelay(status: number): RelayClient {
-	const answer = async () => new Response(JSON.stringify({ error: "unauthorized" }), { status })
-	return relayClient({ origin: "http://127.0.0.1:1", fetcher: answer as unknown as typeof fetch })
-}
-
-/** An origin nothing listens on: its port was free a moment ago, and no relay has taken it since. */
-async function closedOrigin(): Promise<string> {
-	const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") })
-	const origin = `http://127.0.0.1:${server.port}`
-	await server.stop(true)
-	return origin
 }
 
 /** One real trigger for every code the sync modules raise, so the contract test reaches each through `run()`. */
@@ -109,4 +97,5 @@ export const syncTriggers: Record<SyncRaised, () => Promise<Captured>> = {
 		const reply = await refusingRelay(401).me()
 		return reply.ok ? undefined : relayError(reply)
 	}),
+	...driverTriggers(probed),
 }

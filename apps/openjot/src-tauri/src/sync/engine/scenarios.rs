@@ -117,6 +117,7 @@ pub(super) fn start_of(start: &Value) -> Result<(EngineState, Keyring), String> 
         held: Vec::new(),
         quarantined: Vec::new(),
         pending: Vec::new(),
+        ..StateParts::default()
     })?;
     let keys = Keyring::from_json(start)?;
     Ok((state, keys))
@@ -162,17 +163,21 @@ fn input_of(step: &Value) -> Result<Input, String> {
     })
 }
 
-/// A step's outputs as the vectors write its verdicts: `{verdict, seq?, problem?}`.
+/// A step's verdicts as the vectors write them: `{verdict, seq?, problem?}`. The other outputs (a request, a
+/// problem, the records a sync applied) are not verdicts, so they are left out.
 fn verdicts_json(outputs: &[Output]) -> Value {
     Value::Array(
         outputs
             .iter()
-            .map(|output| {
+            .filter_map(|output| {
                 let Output::Verdict {
                     verdict,
                     seq,
                     problem,
-                } = output;
+                } = output
+                else {
+                    return None;
+                };
                 let mut object = Map::new();
                 object.insert("verdict".to_string(), json!(verdict));
                 if let Some(seq) = seq {
@@ -181,7 +186,7 @@ fn verdicts_json(outputs: &[Output]) -> Value {
                 if let Some(problem) = problem {
                     object.insert("problem".to_string(), json!(problem));
                 }
-                Value::Object(object)
+                Some(Value::Object(object))
             })
             .collect(),
     )

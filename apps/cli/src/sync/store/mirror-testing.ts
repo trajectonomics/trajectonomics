@@ -25,8 +25,9 @@ export type BuiltIds = {
  * to (whose history must still apply on another device), a plain transaction, a void with its
  * reversal, and an amendment with its reversal and replacement (cli ADR-0095 §4).
  */
-export function builtLedger(): { store: Store; ids: BuiltIds } {
-	const store = mustOpen(ledgerHome(), steppingClock())
+export function builtLedger(): { store: Store; home: string; ids: BuiltIds } {
+	const home = ledgerHome()
+	const store = mustOpen(home, steppingClock())
 	const open = (name: string, type: "asset" | "expense" | "income", parent: string | null = null) =>
 		must(
 			store.createAccount({
@@ -62,7 +63,7 @@ export function builtLedger(): { store: Store; ids: BuiltIds } {
 	const original = must(store.addTransaction(transfer("2026-01-20", food, cash, 30000))).tx.id
 	must(store.amendTransaction(original, { replacement: transfer("2026-01-21", food, cash, 35000) }))
 	must(store.closeAccount(old))
-	return { store, ids: { assets, cash, food, salary, old, plain, lunch } }
+	return { store, home, ids: { assets, cash, food, salary, old, plain, lunch } }
 }
 
 /** A fresh ledger the built ledger's records were applied to, with the export both must match. */

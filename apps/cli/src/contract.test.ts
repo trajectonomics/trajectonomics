@@ -136,6 +136,9 @@ describe("contract", () => {
 		...syncTriggers,
 	}
 
+	// One test runs every registered code's trigger in turn, and the sync triggers derive keys with
+	// suite 1's Argon2id (64 MiB), so it outgrows bun's 5 s default; on 2026-12-08 the merge queue
+	// timed it out at 5000 ms while the same commit had passed its pull request run.
 	it("makes every envelope's exitCode equal the value run() returns", async () => {
 		for (const code of Object.keys(registry) as ErrorCode[]) {
 			const res = await triggers[code]()
@@ -148,7 +151,7 @@ describe("contract", () => {
 			expect(error.code).toBe(code)
 			expect(error.exitCode).toBe(res.code)
 		}
-	})
+	}, 120_000)
 
 	it("names the absolute ledger path in ledger_missing details", async () => {
 		const home = tempHome()

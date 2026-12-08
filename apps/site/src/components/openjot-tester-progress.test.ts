@@ -21,7 +21,7 @@ function text(page: ScannedPage, element: HtmlElement): string {
 
 describe("the OpenJot tester goal counter", () => {
 	for (const { language } of LANGUAGES) {
-		it(`shows the count, the bar and what is left (${language})`, async () => {
+		it(`shows the count and the bar, and no sentence under them (${language})`, async () => {
 			const dictionary = openJotDictionaryFor(language)
 			const html = await renderComponent(OpenJotTesterProgress, { dictionary })
 			const page = scanComponent(html)
@@ -37,11 +37,9 @@ describe("the OpenJot tester goal counter", () => {
 			expect(bar.attributes["aria-valuetext"]).toBe(
 				testerWords(dictionary.testerProgressAria, TESTER_PROGRESS),
 			)
-			const sentence = one(withClass(page, "openjot-tester-progress-sentence"), "sentence")
-			const template = TESTER_PROGRESS.isGoalReached
-				? dictionary.testerProgressReached
-				: dictionary.testerProgressRemaining
-			expect(text(page, sentence)).toBe(testerWords(template, TESTER_PROGRESS))
+			// The sentence that said what is left is gone: no caption, and no element carries it.
+			expect(html).not.toContain("figcaption")
+			expect(withClass(page, "openjot-tester-progress-sentence")).toHaveLength(0)
 			expect(scriptElements(html)).toEqual([])
 		})
 	}
