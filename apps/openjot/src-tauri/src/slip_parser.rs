@@ -935,6 +935,13 @@ fn clean_name(text: &str) -> Option<String> {
     {
         kept.truncate(at);
     }
+    // A line that is only a bank's name (`TMB Thanachart Bank`) is no one's name.
+    if !line_matches_merchant_product(&kept.join(" "))
+        && kept.iter().any(|word| is_bank_word(word))
+        && kept.iter().all(|word| is_bank_name_tail(word))
+    {
+        return None;
+    }
     let joined = kept.join(" ");
     let trimmed = joined.trim_matches(is_name_edge).trim();
     if trimmed.is_empty() || trimmed.chars().filter(|c| c.is_alphabetic()).count() < 2 {
@@ -1596,7 +1603,7 @@ fn line_matches_merchant_product(line: &str) -> bool {
 fn is_bank_word(word: &str) -> bool {
     let lower = word.to_lowercase();
     let bare = lower.trim_matches(|c: char| c.is_ascii_punctuation() && c != '!');
-    BANK_WORDS.contains(&bare)
+    BANK_WORDS.contains(&bare) || bare.starts_with("ธนาคาร")
 }
 
 /// True when a word can follow the first bank word at the end of a line: another bank word,
@@ -2776,9 +2783,19 @@ xxx-x-x5678-x
             clean_name("นาย สมชาย กรุงไทยเจริญ").as_deref(),
             Some("นาย สมชาย กรุงไทยเจริญ")
         );
-        assert_eq!(clean_name("บัตรกรุงไทย").as_deref(), Some("บัตรกรุงไทย"));
-        assert_eq!(clean_name("TMBAM EASTSPRING").as_deref(), Some("TMBAM EASTSPRING"));
+        assert_eq!(
+            clean_name("ร้านกรุงไทยตัวอย่าง").as_deref(),
+            Some("ร้านกรุงไทยตัวอย่าง")
+        );
+        assert_eq!(clean_name("TMBXY SUNRISE").as_deref(), Some("TMBXY SUNRISE"));
         assert_eq!(clean_name("กรุงไทย"), None);
+        // A line that is only a bank's name is still no one's name, and a Thai bank name
+        // joined onto a person's line is cut off.
+        assert_eq!(clean_name("TMB Thanachart Bank"), None);
+        assert_eq!(
+            clean_name("Somsak K. ธนาคารกสิกรไทย").as_deref(),
+            Some("Somsak K")
+        );
     }
 
     // --- Trans ref from text -----------------------------------------------

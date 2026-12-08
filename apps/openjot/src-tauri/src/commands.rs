@@ -4633,4 +4633,29 @@ Amount:
         assert!(parsed.trans_ref.is_some() || parsed.sender_acct_last4.is_some());
         assert!(!is_skipped_non_slip(&parsed, None));
     }
+
+    #[test]
+    fn a_dateless_slip_is_kept_by_a_reference_alone_or_by_accounts_alone() {
+        let reference_only = parse_slip_text(
+            "SCB\nTransfer successful\nAmount 500.00 THB\nRef No: 2026ABC123456",
+            None,
+            &[],
+            None,
+        );
+        assert_eq!(reference_only.occurred_date, None);
+        assert!(reference_only.trans_ref.is_some());
+        assert!(reference_only.sender_acct_last4.is_none() && reference_only.receiver_acct_last4.is_none());
+        assert!(!is_skipped_non_slip(&reference_only, None));
+
+        let accounts_only = parse_slip_text(
+            "SCB\nTransfer successful\nXXX-X-X1234-X\nXXX-X-X5678-X\nAmount 500.00 THB",
+            None,
+            &[],
+            None,
+        );
+        assert_eq!(accounts_only.occurred_date, None);
+        assert!(accounts_only.trans_ref.is_none());
+        assert!(accounts_only.sender_acct_last4.is_some() || accounts_only.receiver_acct_last4.is_some());
+        assert!(!is_skipped_non_slip(&accounts_only, None));
+    }
 }
