@@ -61,5 +61,11 @@ export async function finishAccountRestoreOf(
 
 /** Every live socket closes with 1012, so a device reconnects and sees the new generation. */
 export function closeLiveSockets(ctx: DurableObjectState): void {
-	for (const socket of ctx.getWebSockets()) socket.close(RESTART, "restored")
+	for (const socket of ctx.getWebSockets()) {
+		try {
+			socket.close(RESTART, "restored")
+		} catch {
+			// A socket already closing throws; that must never stop a restore once its bookmark is armed.
+		}
+	}
 }
