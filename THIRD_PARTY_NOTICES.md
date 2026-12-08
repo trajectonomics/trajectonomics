@@ -299,3 +299,10 @@ The coin logos in `apps/openjot/static/instrument-icons/crypto/` come from [spot
 - Thai mutual funds: Thai SEC (Securities and Exchange Commission, Thailand), via [data.go.th](https://data.go.th/dataset/dataset_11_0002), dataset `dataset_11_0002`, under the Open Data Common licence. Attribution: "Thai SEC (Securities and Exchange Commission, Thailand), via data.go.th, dataset_11_0002, Open Data Common". The names are read from `https://dividend.sec.or.th/stat-report/MF_REGIS_TH.csv`; only registered funds are kept.
 - US stocks and ETFs: the names come from the U.S. Securities and Exchange Commission's EDGAR company tickers file, `https://www.sec.gov/files/company_tickers_exchange.json`; the SEC is cited as the source. The tickers included are OpenJot's own hand-written list in `apps/openjot/scripts/instrument-lists/us-tickers.txt`, not a market operator's list.
 - Crypto and gold: OpenJot's own hand-written lists (`apps/openjot/scripts/instrument-lists/crypto.txt` and the two gold entries in `scripts/instruments.mjs`).
+
+## EFF large word list
+
+- Source: https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+- Copyright: Electronic Frontier Foundation; word list by Joseph Bonneau
+- Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- File: `apps/openjot/src-tauri/src/sync/adapter/eff_large_wordlist.txt`, the words of the sync passphrase. The dice numbers are removed (`cut -f2`); the words are unchanged.

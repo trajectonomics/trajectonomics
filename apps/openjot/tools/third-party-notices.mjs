@@ -691,6 +691,21 @@ async function modelComponents(cacheDir, warnings) {
   ];
 }
 
+/** The EFF large word list that `sync_generate_passphrase` draws from (CC BY 4.0). Its licence text comes from SPDX, as the fallback texts of the Rust crates do. */
+function wordListComponents() {
+  return [
+    {
+      eco: "wordlist",
+      name: "EFF large word list (the sync passphrase's words; the dice numbers are removed)",
+      version: "2016-07-18",
+      license: "CC-BY-4.0",
+      url: "https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt",
+      texts: [],
+      fallback: { ids: ["CC-BY-4.0"], holder: "Electronic Frontier Foundation; word list by Joseph Bonneau" },
+    },
+  ];
+}
+
 function appComponent() {
   const pkg = JSON.parse(read("package.json"));
   return { eco: "app", name: "OpenJot", version: pkg.version, license: "AGPL-3.0-only", url: "https://github.com/trajectonomics/trajectonomics/tree/main/apps/openjot", texts: [{ text: read("LICENSE") }], fallback: null };
@@ -708,6 +723,7 @@ const ECOSYSTEMS = [
   ["android", "Android and Java/Kotlin libraries (classes.dex and resources)", ["The Google ML Kit and Google Play services libraries are proprietary; the open-source notices they ship are reproduced in Part 2."]],
   ["native", "Native libraries", []],
   ["model", "OCR model", []],
+  ["wordlist", "Word lists (bundled into the Rust sync code)", ["Electronic Frontier Foundation; word list by Joseph Bonneau. The dice numbers are removed from the file; the words are unchanged."]],
 ];
 
 async function resolveFallbacks(cacheDir, components, warnings) {
@@ -886,7 +902,7 @@ export async function generate({ apk, cache }) {
   const apkZip = readZip(readFileSync(apk));
   const [rust, npm, android, model] = await Promise.all([rustComponents(cache, warnings), npmComponents(cache), androidComponents(cache, apkZip, warnings), modelComponents(cache, warnings)]);
   const native = await nativeComponents(cache, apkZip, android, warnings);
-  const components = [appComponent(), ...[...rust, ...npm, ...android, ...native, ...model].sort((a, b) => ECOSYSTEMS.findIndex(([e]) => e === a.eco) - ECOSYSTEMS.findIndex(([e]) => e === b.eco) || cmp(a.name, b.name) || cmp(a.version, b.version)), ...brandFontComponents()];
+  const components = [appComponent(), ...[...rust, ...npm, ...android, ...native, ...model, ...wordListComponents()].sort((a, b) => ECOSYSTEMS.findIndex(([e]) => e === a.eco) - ECOSYSTEMS.findIndex(([e]) => e === b.eco) || cmp(a.name, b.name) || cmp(a.version, b.version)), ...brandFontComponents()];
   await resolveFallbacks(cache, components, warnings);
   return { text: render(components, warnings), components, warnings };
 }
