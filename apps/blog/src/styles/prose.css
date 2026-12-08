@@ -32,8 +32,10 @@
 	margin-top: 0.5em;
 }
 
+/* A link in running text is underlined, so colour alone never marks it (WCAG 1.4.1). */
 .post-body a {
 	color: var(--ds-color-foreground);
+	text-decoration: underline;
 	text-underline-offset: 4px;
 }
 
