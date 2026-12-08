@@ -24,9 +24,15 @@ export function parsePosting(row: StoredPosting): PostingRow {
 	return { ...row, dimensions: row.dimensions === null ? null : JSON.parse(row.dimensions) }
 }
 
+/**
+ * The live transaction with this id in the personal entity, or null: a tombstone is not found
+ * (cli ADR-0095 §7).
+ */
 export function txById(ctx: Ctx, id: string): TxRow | null {
 	return ctx.db
-		.query<TxRow, [string, string]>(`SELECT ${TX_COLUMNS} FROM tx WHERE id = ?1 AND entity_id = ?2`)
+		.query<TxRow, [string, string]>(
+			`SELECT ${TX_COLUMNS} FROM tx WHERE id = ?1 AND entity_id = ?2 AND deleted_at IS NULL`,
+		)
 		.get(id, ctx.entityId)
 }
 

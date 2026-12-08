@@ -7,6 +7,7 @@ import { PERSONAL_ENTITY_ID } from "../../store/ids"
 import type { TxRow } from "../../store/rows"
 import { storeChecks } from "../../store/tx-checks"
 import { txByExternalRef } from "../../store/tx-content"
+import { liveCorrection } from "../../store/tx-corrections"
 import { laterRefusals } from "../../store/tx-later"
 import type { NewPosting, NewTransaction } from "../../store/types"
 import type { TxParts } from "./mapping"
@@ -62,15 +63,18 @@ function txExists(db: Database, id: string): boolean {
 
 /**
  * A tombstone keeps its postings, so the accounts and the link it names must exist for the foreign
- * keys, and the correction fields must agree as they do for a live row. Nothing else is checked: a
+ * keys, and the correction fields must agree as they do for a live row. A transaction that a live
+ * correction still cancels is refused as a void refuses it, `already_corrected` (cli ADR-0095 §7):
+ * the pass loop tries it again once that correction is tombstoned too. Nothing else is checked: a
  * deleted transaction is out of every balance.
  */
-export function checkDeleted(db: Database, { tx, postings }: TxParts): void {
+export function checkDeleted(ctx: Ctx, { tx, postings }: TxParts): void {
 	if ((tx.linkedTo === null) !== (tx.correctionKind === null)) refuse("invalid_input")
 	for (const posting of postings) {
-		if (!accountExists(db, posting.accountId)) refuse("UNKNOWN_ACCOUNT")
+		if (!accountExists(ctx.db, posting.accountId)) refuse("UNKNOWN_ACCOUNT")
 	}
-	if (tx.linkedTo !== null && !txExists(db, tx.linkedTo)) refuse("invalid_input")
+	if (tx.linkedTo !== null && !txExists(ctx.db, tx.linkedTo)) refuse("invalid_input")
+	if (liveCorrection(ctx, tx.id) !== null) refuse("already_corrected")
 }
 
 /** An external reference is unique in the entity, tombstones included: the index keeps it. */

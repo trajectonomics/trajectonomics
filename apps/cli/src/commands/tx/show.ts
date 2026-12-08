@@ -42,12 +42,7 @@ export const show: Leaf = defineCommand({
 			const tx = store.getTransaction(input.id)
 			if (isAppError(tx)) return tx
 			if (tx === null) return transactionNotFound(input.id)
-			// A tombstoned transaction is still shown, with its postings (cli ADR-0095 §7).
-			const postings = store.listPostings({
-				sort: "tx_id",
-				filter: { id: tx.id },
-				includeDeleted: true,
-			})
+			const postings = store.listPostings({ sort: "tx_id", filter: { id: tx.id } })
 			if (isAppError(postings)) return postings
 			const names = accountNames(store)
 			if (isAppError(names)) return names

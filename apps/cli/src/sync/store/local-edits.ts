@@ -38,10 +38,18 @@ function withUnmappedLegKeys(legs: JsonValue, current: JsonValue | undefined): J
 	})
 }
 
-/** The names of the fields whose mapped value differs from `applied`; an absent field is null. */
+// `shape` is derived from the accounts a transaction posts to, so an account's type can change it
+// with no edit of the person's. It is written only with the legs it describes (cli ADR-0095 §4).
+const SHAPE = "shape"
+
+/**
+ * The names of the fields whose mapped value differs from `applied`; an absent field is null.
+ * `shape` is never one of them: `changedEdits` writes it with `legs` instead.
+ */
 function changedFields(values: JsonObject, applied: JsonObject): string[] {
 	const names = new Set([...Object.keys(values), ...Object.keys(applied)])
 	return [...names]
+		.filter((name) => name !== SHAPE)
 		.filter((name) => canonicalize(values[name] ?? null) !== canonicalize(applied[name] ?? null))
 		.sort()
 }
@@ -57,13 +65,6 @@ function editOf(row: LocalRecord, field: string, value: JsonValue): Edit {
 	return { type: row.type, id: row.id, field, value, atMs: row.updatedAtMs }
 }
 
-/**
- * The local edits since each record last agreed with its row, found by comparing every row with
- * the record's `applied` values (cli ADR-0095 §5). Never compared with the merged fields, so a
- * remote change waiting for review is not read as a local edit that reverts it. A row no record
- * holds is a new record: each of its non-null mapped fields is an edit. A record whose `applied`
- * is null never agreed with its row, so it has no edits yet.
- */
 /** A new record's edits: every mapped field its row has, except the ones that are null. */
 function newRecordEdits(row: LocalRecord): Edit[] {
 	return Object.entries(row.values)
@@ -71,13 +72,23 @@ function newRecordEdits(row: LocalRecord): Edit[] {
 		.map(([field, value]) => editOf(row, field, value))
 }
 
-/** An existing record's edits: the fields that differ from what it last agreed with. */
+/**
+ * An existing record's edits: the fields that differ from what it last agreed with. A transaction
+ * whose legs changed also gets its `shape`, the row's current one (cli ADR-0095 §4).
+ */
 function changedEdits(row: LocalRecord, record: StoredRecord, applied: JsonObject): Edit[] {
-	return changedFields(row.values, applied).map((field) =>
-		editOf(row, field, valueFor(row, field, record)),
-	)
+	const changed = changedFields(row.values, applied)
+	const fields = changed.includes("legs") ? [...changed, SHAPE].sort() : changed
+	return fields.map((field) => editOf(row, field, valueFor(row, field, record)))
 }
 
+/**
+ * The local edits since each record last agreed with its row, found by comparing every row with
+ * the record's `applied` values (cli ADR-0095 §5). Never compared with the merged fields, so a
+ * remote change waiting for review is not read as a local edit that reverts it. A row no record
+ * holds is a new record: each of its non-null mapped fields is an edit. A record whose `applied`
+ * is null never agreed with its row, so it has no edits yet.
+ */
 export function localEdits(db: Database, records: readonly StoredRecord[]): LocalEdits {
 	const stored = new Map(records.map((record) => [keyOf(record.type, record.id), record]))
 	const edits: Edit[] = []

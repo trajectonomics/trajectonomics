@@ -12,6 +12,7 @@ import { applyTransaction } from "./apply-tx"
 import type { Edit } from "./local-edits"
 import {
 	ACCOUNT,
+	type AccountIndexCache,
 	ENTITY,
 	keyOf,
 	type LocalRecord,
@@ -38,10 +39,15 @@ function codesOf(error: unknown): string[] {
 	throw error
 }
 
-function applyOne(ctx: Ctx, record: RecordState, plan: MainPlan): LocalRecord {
+function applyOne(
+	ctx: Ctx,
+	record: RecordState,
+	plan: MainPlan,
+	accounts: AccountIndexCache,
+): LocalRecord {
 	if (record.type === ENTITY) return applyEntity(ctx, record)
 	if (record.type === ACCOUNT) return applyAccount(ctx, record)
-	if (record.type === TRANSACTION) return applyTransaction(ctx, record)
+	if (record.type === TRANSACTION) return applyTransaction(ctx, record, accounts)
 	return applyScenario(ctx, record, plan)
 }
 
@@ -52,13 +58,20 @@ export function followUpOf(local: LocalRecord): Edit {
 
 /**
  * One record, inside a savepoint: it is written whole or not at all, so a refusal leaves the ledger
- * as the record found it and the batch goes on.
+ * as the record found it and the batch goes on. A written account can change the shape of the
+ * transactions that post to it, so the batch's account index is dropped after one (ADR-0095 §6).
  */
-export function attempt(ctx: Ctx, record: RecordState, plan: MainPlan): Outcome {
+export function attempt(
+	ctx: Ctx,
+	record: RecordState,
+	plan: MainPlan,
+	accounts: AccountIndexCache,
+): Outcome {
 	ctx.db.run(`SAVEPOINT ${POINT}`)
 	try {
-		const local = applyOne(ctx, record, plan)
+		const local = applyOne(ctx, record, plan, accounts)
 		ctx.db.run(`RELEASE ${POINT}`)
+		if (record.type === ACCOUNT) accounts.reset()
 		const followUps = lostMainPlan(record, plan) ? [followUpOf(local)] : []
 		return { ok: true, local, followUps }
 	} catch (error) {

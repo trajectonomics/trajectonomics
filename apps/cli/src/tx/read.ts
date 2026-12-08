@@ -46,12 +46,13 @@ const transactionShape = {
 
 export const readTransaction: z.ZodType<ReadTransaction> = z.strictObject(transactionShape)
 
-/** A transaction as `tx show` states it: whether a synced device deleted it (cli ADR-0095 §7). */
+/** A transaction as `tx show` states it, with the `deletedAt` field that output always carries. */
 export type ShownTransaction = ReadTransaction & { deletedAt: string | null }
 
 /**
- * `tx show` also states the tombstone. The other transaction views stay as they were: a live
- * listing never holds a tombstone.
+ * `tx show` finds only live transactions, a tombstone is not found (cli ADR-0095 §7), so its
+ * `deletedAt` is always null. The field stays so the output does not change. The other transaction
+ * views stay as they were: a live listing never holds a tombstone.
  */
 export const readShownTransaction: z.ZodType<ShownTransaction> = z.strictObject({
 	...transactionShape,

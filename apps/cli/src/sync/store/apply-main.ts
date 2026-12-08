@@ -48,18 +48,25 @@ function later(a: Claim, b: Claim): Claim {
 /**
  * Decides which live scenario keeps the main plan, across the batch and the ledger's stored main
  * row (ADR-0095 §4, "One main scenario"). The unique index allows one, so every other claim is
- * unmarked, and that unmarking is recorded as a local edit.
+ * unmarked, and that unmarking is recorded as a local edit. A claim whose key is in `excluded` is
+ * left out: the batch refused that record, so it cannot keep the plan.
  */
-export function mainPlanOf(db: Database, records: readonly RecordState[]): MainPlan {
+export function mainPlanOf(
+	db: Database,
+	records: readonly RecordState[],
+	excluded: ReadonlySet<string>,
+): MainPlan {
 	const scenarios = records.filter((record) => record.type === SCENARIO)
 	const batchIds = new Set(scenarios.map((record) => record.id))
 	const claims: Claim[] = []
 	for (const record of scenarios) {
 		const claim = claimOf(record)
-		if (claim !== null) claims.push(claim)
+		if (claim !== null && !excluded.has(keyOf(SCENARIO, record.id))) claims.push(claim)
 	}
 	for (const id of liveMainIds(db)) {
-		if (!batchIds.has(id)) claims.push({ id, clock: storedMainClock(db, id), inBatch: false })
+		if (!batchIds.has(id) && !excluded.has(keyOf(SCENARIO, id))) {
+			claims.push({ id, clock: storedMainClock(db, id), inBatch: false })
+		}
 	}
 	if (claims.length === 0) return { winner: null, demoted: [] }
 	const winner = claims.reduce(later)

@@ -31,7 +31,8 @@ describe("the rules a batch from another device meets (cli ADR-0095 §4 to §7)"
 		)
 		const result = applyBatch(mirror, [tombstone])
 		expect(result.written).toEqual([keyOf(TRANSACTION, plain)])
-		expect(mirror.store.getTransaction(plain)).toMatchObject({ deletedAt: LATER_ISO })
+		expect(mirror.store.getTransaction(plain)).toBeNull()
+		expect(onlyRow(transactionsWhere(mirror.db, plain)).tx.deletedAt).toBe(LATER_ISO)
 		const live = must(mirror.store.listTransactions({ sort: "id" })).map((tx) => tx.id)
 		expect(live).not.toContain(plain)
 		const all = must(mirror.store.listTransactions({ sort: "id", includeDeleted: true }))
@@ -117,7 +118,7 @@ describe("the rules a batch from another device meets (cli ADR-0095 §4 to §7)"
 			record.type === TRANSACTION && record.id === plain ? remote : record,
 		)
 		const { edits } = localEdits(mirror.db, storedOf(records, applied))
-		expect(edits.map((edit) => edit.field)).toEqual(["legs"])
+		expect(edits.map((edit) => edit.field)).toEqual(["legs", "shape"])
 		expect(edits[0]?.value).toEqual(
 			expect.arrayContaining([expect.objectContaining({ memo_line: "kept" })]),
 		)

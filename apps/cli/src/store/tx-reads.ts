@@ -27,7 +27,10 @@ export function listTransactions(
 	)
 }
 
-/** The transaction with this id in the personal entity, tombstoned or not, or null. */
+/**
+ * The live transaction with this id in the personal entity, or null: a tombstone is not found
+ * (cli ADR-0095 §7).
+ */
 export function getTransaction(ctx: Ctx, id: string): TxRow | null | AppError {
 	return read(ctx.db, () => txById(ctx, id))
 }

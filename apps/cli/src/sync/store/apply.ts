@@ -2,9 +2,9 @@ import type { JsonObject, RecordState } from "@trajectonomics/sync-core"
 import type { AppError } from "../../errors"
 import type { Ctx } from "../../store/context"
 import { write } from "../../store/guard"
-import { attempt, demote } from "./apply-attempt"
-import { type MainPlan, mainPlanOf } from "./apply-main"
-import { canonicalOrder } from "./apply-order"
+import { demote } from "./apply-attempt"
+import { mainPlanOf } from "./apply-main"
+import { passes } from "./apply-passes"
 import type { Edit } from "./local-edits"
 import { isSyncType, keyOf } from "./mapping"
 
@@ -20,41 +20,41 @@ export type ApplyResult = {
 	followUps: Edit[]
 }
 
+const BATCH = "sync_batch"
+
+/** One try at the batch: its result, and the main-plan winner the passes refused, if one did. */
+type Try = { result: ApplyResult; refused: string | null }
+
 /**
- * The batch in canonical order, in passes until a pass writes nothing. Whatever is left is kept for
- * review with the codes of its last refusal, and a later batch that carries it again retries it.
+ * One try at the batch in a savepoint of its own (cli ADR-0095 §4): the main plan, the demotions it
+ * makes, then the passes. When the winner of the plan is refused, the try is rolled back, so the
+ * stored main row it would have unmarked keeps its mark.
+ */
+function tryBatch(ctx: Ctx, batch: readonly RecordState[], excluded: ReadonlySet<string>): Try {
+	ctx.db.run(`SAVEPOINT ${BATCH}`)
+	const plan = mainPlanOf(ctx.db, batch, excluded)
+	const result: ApplyResult = { written: [], applied: new Map(), review: new Map(), followUps: [] }
+	demote(ctx, plan, result)
+	passes(ctx, batch, plan, result)
+	const refused = plan.winner !== null && result.review.has(plan.winner) ? plan.winner : null
+	if (refused !== null) ctx.db.run(`ROLLBACK TO ${BATCH}`)
+	ctx.db.run(`RELEASE ${BATCH}`)
+	return { result, refused }
+}
+
+/**
+ * The batch's result. A main-plan winner the passes refuse gives up its claim, and the batch is
+ * tried again without it, so a refused scenario never unmarks the stored main plan. Each retry
+ * leaves one more claim out, so the loop ends after at most as many tries as the batch has claims.
  */
 function applyBatch(ctx: Ctx, batch: readonly RecordState[]): ApplyResult {
-	const result: ApplyResult = { written: [], applied: new Map(), review: new Map(), followUps: [] }
-	const plan: MainPlan = mainPlanOf(ctx.db, batch)
-	demote(ctx, plan, result)
-	let pending = canonicalOrder(batch)
-	const reasons = new Map<string, string[]>()
-	let progress = true
-	while (progress && pending.length > 0) {
-		progress = false
-		const kept: RecordState[] = []
-		for (const record of pending) {
-			const key = keyOf(record.type, record.id)
-			const outcome = attempt(ctx, record, plan)
-			if (outcome.ok) {
-				result.written.push(key)
-				result.applied.set(key, outcome.local.values)
-				result.followUps.push(...outcome.followUps)
-				reasons.delete(key)
-				progress = true
-			} else {
-				reasons.set(key, outcome.codes)
-				kept.push(record)
-			}
-		}
-		pending = kept
+	const excluded = new Set<string>()
+	let tried = tryBatch(ctx, batch, excluded)
+	while (tried.refused !== null) {
+		excluded.add(tried.refused)
+		tried = tryBatch(ctx, batch, excluded)
 	}
-	for (const record of pending) {
-		const key = keyOf(record.type, record.id)
-		result.review.set(key, reasons.get(key) ?? [])
-	}
-	return result
+	return tried.result
 }
 
 /**

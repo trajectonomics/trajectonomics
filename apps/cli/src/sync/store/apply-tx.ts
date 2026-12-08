@@ -4,7 +4,14 @@ import type { Ctx } from "../../store/context"
 import { PERSONAL_ENTITY_ID } from "../../store/ids"
 import { canonicalDimensions } from "../../store/tx-content"
 import { checkDeleted, checkExternalRef, checkLaterBalances, checkLive } from "./apply-tx-checks"
-import { type LocalRecord, localRowOf, rowOf, TRANSACTION, type TxParts } from "./mapping"
+import {
+	type AccountIndexCache,
+	type LocalRecord,
+	localRowOf,
+	rowOf,
+	TRANSACTION,
+	type TxParts,
+} from "./mapping"
 import { refuse } from "./refusal"
 
 /** Writes the row and replaces its postings, keeping the record's version and timestamps (ADR-0095 §6). */
@@ -53,14 +60,18 @@ function writeTransaction(db: Database, { tx, postings }: TxParts): void {
  * Writes one synced transaction, live or tombstoned. A live one is updated in place when its row
  * exists, so an amended transaction keeps its id (ADR-0095 §7), and its values are read back.
  */
-export function applyTransaction(ctx: Ctx, record: RecordState): LocalRecord {
+export function applyTransaction(
+	ctx: Ctx,
+	record: RecordState,
+	accounts: AccountIndexCache,
+): LocalRecord {
 	const parts = rowOf(TRANSACTION, record)
 	if (parts.tx.entityId !== PERSONAL_ENTITY_ID) refuse("other-entity")
 	const live = parts.tx.deletedAt === null
 	if (live) checkLive(ctx, parts)
-	else checkDeleted(ctx.db, parts)
+	else checkDeleted(ctx, parts)
 	checkExternalRef(ctx, parts.tx)
 	writeTransaction(ctx.db, parts)
 	if (live) checkLaterBalances(ctx, parts)
-	return localRowOf(ctx.db, TRANSACTION, parts.tx.id)
+	return localRowOf(ctx.db, TRANSACTION, parts.tx.id, accounts)
 }
