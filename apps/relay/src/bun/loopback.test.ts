@@ -30,6 +30,19 @@ test("with no token, a plain request from this machine is served as the local ac
 	}
 })
 
+test("a Host header Bun cannot parse is refused with 400 bad-host, never a 500", async () => {
+	const relay = await relayWith()
+	try {
+		const answer = await rawExchange(relay.port, [
+			requestText("GET", "/v1/me", relay.port, { Host: "evil@127.0.0.1" }),
+		])
+		expect(answer.status).toBe(400)
+		expect(JSON.parse(answer.body)).toEqual({ error: "bad-host" })
+	} finally {
+		await relay.stop()
+	}
+})
+
 test("with no token, a Host that is not this machine is refused with 403 forbidden-host", async () => {
 	const relay = await relayWith()
 	try {

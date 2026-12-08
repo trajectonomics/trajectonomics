@@ -11,8 +11,10 @@ import { counterRandom } from "../core/test-people"
 import { backupDataDir } from "./backup"
 import { runCli } from "./cli"
 import { configFrom, type ServerConfig } from "./config"
+import { dataPathsOf } from "./paths"
 import { restoreDataDir } from "./restore"
 import { startRelay, systemRandom } from "./server"
+import { readState } from "./state"
 import { apiAt } from "./test-api"
 import { changeFor, type Plain, type WireChange } from "./test-records"
 import { bundleFor, createSpace, type Space } from "./test-sync"
@@ -89,8 +91,11 @@ test(
 			await first.stop()
 		}
 
+		// The backup predates the last push, so the clean stop recorded more writes than it holds.
+		const recorded = readState(dataPathsOf(dir)) ?? 0
 		expect(restoreDataDir(dir, backup, systemRandom)).toEqual({ spaces: 1, accounts: 1 })
 		expect(existsSync(join(dir, "relay.sqlite.before-restore"))).toBe(true)
+		expect(readState(dataPathsOf(dir))).toBeGreaterThanOrEqual(recorded)
 
 		const second = await startRelay(configOf(dir))
 		try {

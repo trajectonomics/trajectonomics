@@ -16,7 +16,8 @@ type Built = { readonly report: RestoreReport; readonly writes: number }
 /**
  * Brings a backup back over a data directory, offline. The backup is proved first and the restored
  * database is built beside the live one, so a backup that fails a check, or a failure before the swap,
- * leaves the data as it was. The live database is kept as `relay.sqlite.before-restore`. Every space
+ * leaves the data as it was. The live database is kept as `relay.sqlite.before-restore`, and an older
+ * one moves to `relay.sqlite.before-restore.<n>`, never deleted. Every space
  * and account gets a new generation, and the write count never goes below the last clean stop's (root
  * ADR 0002, decision 11). A restore interrupted after the swap leaves `RESTORING`, which refuses a start
  * until it is run again.
@@ -35,6 +36,8 @@ export function restoreDataDir(dir: string, file: string, random: Random): Resto
 
 function restoreHeld(paths: DataPaths, file: string, random: Random): RestoreReport {
 	const recorded = readState(paths) ?? 0
+	// A marker an interrupted restore left stays until a restore finishes, so a failed retry keeps refusing starts.
+	const interrupted = existsSync(paths.restoring)
 	markRestoring(paths)
 	let built: Built
 	try {
@@ -42,7 +45,7 @@ function restoreHeld(paths: DataPaths, file: string, random: Random): RestoreRep
 		swapIn(paths)
 	} catch (error) {
 		removeDatabaseFiles(paths.replacement)
-		clearRestoring(paths)
+		if (!interrupted) clearRestoring(paths)
 		throw error
 	}
 	writeState(paths, built.writes)

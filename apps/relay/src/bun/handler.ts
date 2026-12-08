@@ -28,6 +28,8 @@ export type Handler = (
  */
 export function createHandler(options: HandlerOptions): Handler {
 	return async (request, server) => {
+		// A malformed Host header leaves Bun a bare path as the URL, which no later step could parse.
+		if (!URL.canParse(request.url)) return jsonResponse(400, { error: "bad-host" })
 		if (request.method === "GET" && new URL(request.url).pathname === "/healthz") {
 			return jsonResponse(200, { ok: true })
 		}
