@@ -32,6 +32,12 @@
 	text-underline-offset: 4px;
 }
 
+/* The current page's item in an open group is underlined, as a current nav link is. */
+.header-menu-group a[aria-current="page"] .header-menu-name {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
 @media (width < 48rem) {
 	/* In the phone sheet a group is one full-width row, and its panel opens in the sheet's own flow. */
 	.ds-header-nav[popover]:popover-open > .header-menu-group {

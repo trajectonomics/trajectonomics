@@ -38,3 +38,6 @@ the sheet as full-width rows of their own.
 - The one menu script binds every disclosure in the document when it runs, and it runs where the Language
   menu sits. So a group must come before the Language menu in the markup, which the centre column already
   does. A group placed after the Language menu would need a script of its own.
+- A browser without the Popover API (older than Chrome 114, Safari 17 or Firefox 125) shows the phone
+  menu as a scrolling row, where an open group's panel is clipped. The flat links worked there; the
+  groups do not. This is accepted: every browser the Site supports has had popover since 2024.

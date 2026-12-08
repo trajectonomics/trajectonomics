@@ -13,7 +13,7 @@ for (const underTest of HOMES) {
 		page,
 	}) => {
 		await visit(page, underTest)
-		const menu = page.locator("details[data-header-menu]").first()
+		const menu = page.locator("details[data-header-menu]:not(.header-menu-group)")
 		const firstLink = menu.locator("a").first()
 		await expect(firstLink).toBeHidden()
 		await menu.locator("summary").click()

@@ -122,6 +122,8 @@ const { summaryLabel, currentLabel, choices } = Astro.props
 
 			menu.addEventListener("keydown", (event) => {
 				if (event.key !== "Escape" || !menu.open) return
+				// Escape closes this disclosure only: in the phone sheet it must not also dismiss the popover.
+				event.preventDefault()
 				menu.open = false
 				hoverOpened = false
 				if (summary instanceof HTMLElement) summary.focus()
