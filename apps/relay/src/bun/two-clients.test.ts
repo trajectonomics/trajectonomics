@@ -18,16 +18,20 @@ function configOf(dir: string): ServerConfig {
 	return result.config
 }
 
-test("two devices of one account share an encrypted space, and the disk holds no plaintext", async () => {
-	const dir = makeTempDir()
-	const relay = await startRelay(configOf(dir))
-	const { firstCiphertext } = await runTwoClients(relay.url, TOKEN).finally(() => relay.stop())
-	const files = ["relay.sqlite", "relay.sqlite-wal", "relay.sqlite-shm"]
-		.map((name) => join(dir, name))
-		.filter((path) => existsSync(path))
-	const database = readFileSync(join(dir, "relay.sqlite"))
-	expect(database.indexOf(firstCiphertext)).toBeGreaterThan(-1)
-	for (const path of files) {
-		expect(readFileSync(path).indexOf(Buffer.from(MARKER))).toBe(-1)
-	}
-}, LONG)
+test(
+	"two devices of one account share an encrypted space, and the disk holds no plaintext",
+	async () => {
+		const dir = makeTempDir()
+		const relay = await startRelay(configOf(dir))
+		const { firstCiphertext } = await runTwoClients(relay.url, TOKEN).finally(() => relay.stop())
+		const files = ["relay.sqlite", "relay.sqlite-wal", "relay.sqlite-shm"]
+			.map((name) => join(dir, name))
+			.filter((path) => existsSync(path))
+		const database = readFileSync(join(dir, "relay.sqlite"))
+		expect(database.indexOf(firstCiphertext)).toBeGreaterThan(-1)
+		for (const path of files) {
+			expect(readFileSync(path).indexOf(Buffer.from(MARKER))).toBe(-1)
+		}
+	},
+	LONG,
+)
