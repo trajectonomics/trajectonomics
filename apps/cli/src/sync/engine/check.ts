@@ -15,14 +15,22 @@ export type Checked = {
 	readonly waiting?: WaitingChange
 }
 
-/** The refusals that wait rather than fail for good: an epoch whose envelope has not arrived, or an author the log does not write (ADR-0095 §8). */
-const WAITING_REFUSALS: ReadonlySet<string> = new Set(["unknown-epoch", "not-a-writer"])
-
 /** Checks one change in the order the spec gives: author and signature, epoch, decryption, fields, clocks. A throw is a refusal, and a waiting refusal keeps the change. */
 export function checkChange(d: Working, ctx: Deps, change: PulledChange): Checked {
 	const checked = checkedOrRefused(d, ctx, change)
-	if (checked.refused === undefined || !WAITING_REFUSALS.has(checked.refused)) return checked
+	if (!waits(d, change, checked.refused)) return checked
 	return { ...checked, waiting: { seq: change.seq, blind: toHex(change.blind_id), change } }
+}
+
+/**
+ * A refusal waits rather than fails for good only when this device may be behind (ADR-0095 §8): an
+ * epoch whose envelope has not arrived, or an author who doesn't write at a head this device's log
+ * doesn't hold yet. An author who doesn't write at a head the device knows, a removed member's
+ * change among them (T7, T14), is refused for good, so it never parks its record.
+ */
+function waits(d: Working, change: PulledChange, refused: string | undefined): boolean {
+	if (refused === "unknown-epoch") return true
+	return refused === "not-a-writer" && !d.knownHeads.includes(toHex(change.log_head))
 }
 
 function checkedOrRefused(d: Working, ctx: Deps, change: PulledChange): Checked {

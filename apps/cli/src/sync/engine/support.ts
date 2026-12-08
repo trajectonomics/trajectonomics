@@ -18,6 +18,8 @@ import type { Deps } from "./types"
 
 export const NOW_MS = 1_796_688_000_000
 export const ANA = "acc-ana"
+/** A log head no start fixture holds, so a change signed at it reads as from a log this device lacks. */
+export const UNSEEN_HEAD: string = "ee".repeat(32)
 export const ANA_DEVICE = "00000000000000a1"
 export const BASE_CLOCK: Clock = "01a252855700000000000000000000a1"
 

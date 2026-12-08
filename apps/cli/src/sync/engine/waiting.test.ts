@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import { type DeletionNotice, type RecordState, toBase64url } from "@trajectonomics/sync-core"
 import { signedChange } from "./signed"
 import { startEngine } from "./start"
-import { FUTURE_CLOCK, LATER, NOW_MS, pageOf, run } from "./support"
+import { FUTURE_CLOCK, LATER, NOW_MS, pageOf, run, UNSEEN_HEAD } from "./support"
 import { baseStart } from "./vector-start.test-helper"
 
 // A change Ana signs that the relay sends with an author the log does not write: it waits (ADR-0095 §8).
@@ -63,9 +63,8 @@ describe("waiting changes", () => {
 	test("a recheck leaves a change that still waits where it is, with no verdict", async () => {
 		const base = baseStart()
 		const state = startEngine(base)
-		const logHead = state.logState.head
 		const wire = {
-			...signedChange({ seq: 5, record: memo("t2", "x"), start: base, logHead }),
+			...signedChange({ seq: 5, record: memo("t2", "x"), start: base, logHead: UNSEEN_HEAD }),
 			author: ZED,
 		}
 		const [waiting] = await run(state, { relay: "pull", response: pageOf([wire]) })
@@ -85,7 +84,7 @@ describe("waiting changes", () => {
 		})
 		const logHead = state.logState.head
 		const waitingOnT1 = {
-			...signedChange({ seq: 5, record: memo("t1", "x"), start: base, logHead }),
+			...signedChange({ seq: 5, record: memo("t1", "x"), start: base, logHead: UNSEEN_HEAD }),
 			author: ZED,
 		}
 		const forgedOnT2 = {
@@ -103,6 +102,25 @@ describe("waiting changes", () => {
 		expect(after.waiting.map((item) => item.seq)).toEqual([5])
 		const [, prepared] = await run(after, { client: "prepare-push" })
 		expect(prepared.push?.keys).toEqual([{ type: "transaction", id: "t2" }])
+	})
+
+	test("a non-writer at a head this device knows is refused for good and never parks its record", async () => {
+		const base = baseStart()
+		const state = startEngine({ ...base, dirty: [{ type: "transaction", id: "t1" }] })
+		const removed = {
+			...signedChange({
+				seq: 5,
+				record: memo("t1", "x"),
+				start: base,
+				logHead: state.logState.head,
+			}),
+			author: ZED,
+		}
+		const [after, page] = await run(state, { relay: "pull", response: pageOf([removed]) })
+		expect(page.verdicts).toEqual([{ verdict: "refused", seq: 5, problem: "not-a-writer" }])
+		expect(after.waiting).toEqual([])
+		const [, prepared] = await run(after, { client: "prepare-push" })
+		expect(prepared.push?.keys).toEqual([{ type: "transaction", id: "t1" }])
 	})
 
 	test("a local edit drops the record's quarantined change, so no recheck releases it over the edit", async () => {
@@ -159,7 +177,7 @@ describe("waiting changes", () => {
 				seq: 5,
 				record: memo("t2", "x"),
 				start: base,
-				logHead: state.logState.head,
+				logHead: UNSEEN_HEAD,
 			}),
 			author: ZED,
 		}

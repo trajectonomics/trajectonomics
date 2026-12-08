@@ -6,7 +6,7 @@ import { type EngineSecrets, startFromSnapshot } from "./restore"
 import { signedChange } from "./signed"
 import { type EngineSnapshot, snapshotOf } from "./snapshot"
 import { startEngine } from "./start"
-import { ANA, anaSeed, FUTURE_CLOCK, LATER, pageOf, run } from "./support"
+import { ANA, anaSeed, FUTURE_CLOCK, LATER, pageOf, run, UNSEEN_HEAD } from "./support"
 import { baseStart } from "./vector-start.test-helper"
 
 const ZED = "acc-zed"
@@ -41,7 +41,12 @@ describe("snapshot round trip", () => {
 		}
 		const quarantined = signedChange({ seq: 6, record: future, start: base, logHead })
 		const waited = {
-			...signedChange({ seq: 7, record: memo("t2", "zed", LATER), start: base, logHead }),
+			...signedChange({
+				seq: 7,
+				record: memo("t2", "zed", LATER),
+				start: base,
+				logHead: UNSEEN_HEAD,
+			}),
 			author: ZED,
 		}
 		const afterHeld = await run(start, { relay: "pull", response: pageOf([held]) })
