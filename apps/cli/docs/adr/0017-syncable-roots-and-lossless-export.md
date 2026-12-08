@@ -17,3 +17,7 @@ Leaving the scenario hash untagged was rejected: if canonicalisation ever change
 ## Consequences
 
 Adding a field to a record is additive and keeps the format version; changing the meaning of an existing field is a format-version bump. `traj schema` stays a view of the CLI's own registry, not of the database.
+
+## Amendment (ADR-0095, 2026-12-08)
+
+A synced `tx` is updated in place, as a new `version` with the same id, and carries a `deleted_at` tombstone. The correction rule above (void, then add a new transaction) holds only for ledgers without sync. Each syncable row maps to one shared record, and the row's `created_at`, `updated_at` and `version` come from that record, so two synced ledgers export the same bytes.
