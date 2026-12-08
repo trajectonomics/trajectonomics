@@ -1,0 +1,60 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the stylesheet and the chevron it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+import MenuChevron from "./MenuChevron.astro"
+import "./menu.css"
+import "./nav-menu.css"
+
+/** One page a group lists: its name, an optional muted note under it, and whether it is the current page. */
+interface Item {
+	readonly href: string
+	readonly label: string
+	/** What the page is, in a line under the name ("Retirement planner"); the link's accessible name reads it too. */
+	readonly note?: string | undefined
+	/** Whether this is the current page: `aria-current="page"` marks it. */
+	readonly current: boolean
+}
+
+interface Props {
+	/** The group's name on the bar, which is also its disclosure's accessible name ("Apps", "Learn"). */
+	readonly label: string
+	/** The pages the group lists, in the order its panel shows them. */
+	readonly items: readonly Item[]
+	/** Whether the group holds the current page: its summary then takes the underline, as a current link does. */
+	readonly current: boolean
+}
+
+const { label, items, current } = Astro.props
+---
+
+<details class="header-menu header-menu-group" data-header-menu>
+	<summary class="header-menu-summary ds-nav-link" data-current={current ? "" : undefined}>
+		<span>{label}</span>
+		<MenuChevron />
+	</summary>
+	<div class="header-menu-panel">
+		{
+			items.map((item) => (
+				<a
+					class={
+						item.note === undefined
+							? "header-menu-link"
+							: "header-menu-link header-menu-link-described"
+					}
+					href={item.href}
+					aria-current={item.current ? "page" : undefined}
+				>
+					<span class="header-menu-name">{item.label}</span>
+					{item.note === undefined ? null : <span class="header-menu-note">{item.note}</span>}
+				</a>
+			))
+		}
+	</div>
+</details>
+
+{/*
+	A group ships no script of its own. The one menu script is LanguageMenu's (ADR 0005): it binds every
+	`details[data-header-menu]` that is in the document when it runs, and it runs where LanguageMenu sits.
+	So a group must come before the Language menu in the markup. SiteHeader draws the centre before the
+	tools, which is where the Language menu sits, so every group is bound.
+*/}

@@ -67,7 +67,7 @@ test("the glyph hide resolves only after a slow colour transition has finished",
 	// A slow visitor transition: the hide must outwait it, never photograph it half-done.
 	await page.addStyleTag({ content: "header * { transition: color 2s linear !important; }" })
 	const boxes = await textBoxes(page)
-	const link = page.locator("header.site-header details[data-header-menu] > summary")
+	const link = page.locator("header.site-header details[data-header-menu]:has(a[lang]) > summary")
 	const box = await link.boundingBox()
 	if (box === null) throw new Error("the Language menu's summary has no box to sample")
 	await page.addStyleTag({ content: HIDE_GLYPHS })

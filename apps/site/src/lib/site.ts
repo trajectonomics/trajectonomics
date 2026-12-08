@@ -101,8 +101,8 @@ export { OPENRETIRE_PATH } from "./site/openretire"
 export const OPENJOT_PATH = "/openjot/"
 
 /**
- * The Sync page's one address on the Site: its own build serves it in the resolved Language. Nothing
- * links it yet, so the home's visual snapshots do not move (#971).
+ * The Sync page's one address on the Site: its own build serves it in the resolved Language, and the
+ * header's Apps group links it on every page (ADR 0050).
  */
 export const SYNC_PATH = "/sync/"
 
