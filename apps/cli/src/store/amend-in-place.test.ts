@@ -71,6 +71,38 @@ describe("amendTransaction in a synced ledger rewrites the row in place", () => 
 		})
 	})
 
+	it("keeps the original's memo and reference when the amend names none", () => {
+		const { store, cash, food, lunch } = lunchStore()
+		const tagged = { ...lunch, memo: "lunch", externalRef: "bank-1" }
+		const original = must(store.addTransaction(tagged)).tx
+		turnOnSync(store.path)
+		const outcome = must(
+			store.amendTransaction(original.id, {
+				replacement: replacement(cash, food, 10000, "2026-03-02"),
+			}),
+		)
+		expect(outcome).toMatchObject({
+			status: "amended_in_place",
+			tx: { memo: "lunch", externalRef: "bank-1" },
+		})
+		const again = store.addTransaction(tagged)
+		expect(isAppError(again) ? again.body.code : again.status).toBe("external_ref_conflict")
+	})
+
+	it("refuses to rewrite a reversal, which a void undoes instead", () => {
+		const { store, cash, food, lunch } = lunchStore()
+		const original = must(store.addTransaction(lunch)).tx
+		const voided = must(store.voidTransaction(original.id, { date: "2026-03-02" }))
+		if (voided.status !== "voided") throw new Error(`expected voided, got ${voided.status}`)
+		turnOnSync(store.path)
+		const outcome = store.amendTransaction(voided.tx.id, {
+			replacement: replacement(cash, food, 10000, "2026-03-03"),
+		})
+		if (!isAppError(outcome)) throw new Error("expected invalid_input")
+		expect(outcome.body).toMatchObject({ code: "invalid_input", path: "id" })
+		expect(must(store.getTransaction(voided.tx.id))).toMatchObject({ version: 1 })
+	})
+
 	it("refuses a reference another transaction holds, and keeps the row's own", () => {
 		const { store, cash, food, lunch } = lunchStore()
 		const first = must(store.addTransaction({ ...lunch, externalRef: "bank-1" })).tx

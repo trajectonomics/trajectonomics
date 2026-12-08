@@ -1,4 +1,4 @@
-import { type AppError, isAppError } from "../errors"
+import { type AppError, fail, isAppError } from "../errors"
 import { yearFailure } from "../year"
 import type { Ctx } from "./context"
 import { iso } from "./ids"
@@ -9,13 +9,16 @@ import { laterRefusals } from "./tx-later"
 import type { NewAmendment, NewTransaction, TxAmended, TxRow } from "./types"
 
 /**
- * The row the original becomes: the replacement's date, memo, reference and postings, under the
- * original's own link and kind, so a correction stays a correction (cli ADR-0095 §7).
+ * The row the original becomes: the replacement's date and postings, under the original's own link
+ * and kind, so a correction stays a correction. The memo and the reference are the replacement's when
+ * it names them and the original's otherwise, so a rewrite in place never drops the bank reference an
+ * import's idempotency rests on (cli ADR-0095 §7).
  */
 function rowFor(original: TxRow, replacement: NewTransaction): NewTransaction {
-	const memo = replacement.memo === undefined ? {} : { memo: replacement.memo }
-	const externalRef =
-		replacement.externalRef === undefined ? {} : { externalRef: replacement.externalRef }
+	const memoText = replacement.memo ?? original.memo
+	const refText = replacement.externalRef ?? original.externalRef
+	const memo = memoText === null ? {} : { memo: memoText }
+	const externalRef = refText === null ? {} : { externalRef: refText }
 	const link =
 		original.linkedTo === null || original.correctionKind === null
 			? {}
@@ -47,6 +50,14 @@ function rewrite(ctx: Ctx, id: string, row: NewTransaction): void {
  * a refusal rolls the whole write back.
  */
 export function amendInPlace(ctx: Ctx, original: TxRow, input: NewAmendment): TxAmended | AppError {
+	// A reversal cancels the transaction it links to, so new postings under it would leave that one
+	// marked cancelled by postings that no longer cancel it. A void undoes a reversal cleanly.
+	if (original.correctionKind === "reversal") {
+		return fail("invalid_input", {
+			path: "id",
+			message: "This transaction reverses another one; void it instead of amending it.",
+		})
+	}
 	// No reversal is written, so the reversal date is not used; a date outside the years is refused.
 	const year = input.voidDate === undefined ? null : yearFailure(input.voidDate, "voidDate")
 	if (year !== null) return year
