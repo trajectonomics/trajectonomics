@@ -85,7 +85,8 @@ pub fn sign_entry(entry: UnsignedEntry, ed25519_seed: &[u8]) -> Result<LogEntry,
 /// Strict Ed25519 verification of an entry under a public key. A malformed entry or key gives
 /// `false`, never a failure.
 pub fn verify_entry(entry: &LogEntry, public_key: &[u8]) -> bool {
-    let Ok(signature) = from_hex(&entry.signature) else {
+    // Lowercase hex of 64 bytes only, as `verifyEntry`'s `hexOfLength` reads it.
+    let Some(signature) = hex_text_of_length(JsText::Text(&entry.signature), 64) else {
         return false;
     };
     let Ok(message) = entry_message(&entry.unsigned) else {
@@ -181,6 +182,10 @@ mod tests {
         let mut bad_signature = entry.clone();
         bad_signature.signature = "zz".to_string();
         assert!(!verify_entry(&bad_signature, &public));
+        // TypeScript reads the signature as lowercase hex only, so an uppercase copy is refused.
+        let mut uppercase = entry.clone();
+        uppercase.signature = entry.signature.to_uppercase();
+        assert!(!verify_entry(&uppercase, &public));
     }
 
     #[test]
