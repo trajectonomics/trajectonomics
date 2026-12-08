@@ -9,6 +9,7 @@ import { FIXTURE_AS_OF, fixtureHome } from "./ledger-fixture"
 import { type StoreRaised, storeTriggers } from "./store/store-triggers"
 import { ledgerHome, SCENARIO_DOCUMENT, tempHome } from "./store/testing"
 import type { Trigger } from "./store/trigger-setup"
+import { syncTriggers } from "./sync/triggers.test-support"
 import { makeTempDir } from "./temp-dir"
 import { type Captured, capture } from "./test-support"
 import { throwingRoot } from "./test-tree"
@@ -132,6 +133,7 @@ describe("contract", () => {
 			return capture(["scenario", "rm", "base", "--json"], { TRAJ_HOME: home })
 		},
 		...probed(storeTriggers),
+		...syncTriggers,
 	}
 
 	it("makes every envelope's exitCode equal the value run() returns", async () => {
