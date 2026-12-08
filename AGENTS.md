@@ -85,7 +85,9 @@ Every brief states its finish condition as checks the delegate can run (rule 14)
 
 A brief to DeepSeek, by any route, carries this repository's code and docs only: never a secret, a token or a person's financial data.
 
-A reviewer reads the pull request without touching anyone else's checkout: `gh pr diff`, or a scratch `git clone --shared` under `~/.cache` (rule 8). It never runs `git checkout` or `git switch` in a worktree it did not create. On 2026-11-28 a reviewer of #945 ran a checkout in the lead session's worktree. A delegate's worktree starts from the lead's HEAD, so the next delegate would have built on the wrong base.
+A reviewer reads the pull request without touching anyone else's checkout: `gh pr diff`, or a scratch `git clone --shared` under `~/.cache` (rule 8). It never runs `git checkout` or `git switch` in a worktree it did not create. On 2026-11-28 a reviewer of #945 ran a checkout in the lead session's worktree. A `delegate_task` worktree starts from the lead's HEAD, so the next delegate would have built on the wrong base.
+
+A Claude `Agent` with `isolation: "worktree"` does not start from the lead's HEAD: it gets a worktree under the main checkout's `.claude/worktrees/`, based on `main`. A brief for stacked work names the base commit and has the delegate merge it first (`git merge --ff-only <sha>`, or a plain merge when `main` has moved), or gives it the absolute path of an existing worktree instead. On 2026-12-08 two #956 builders started from `main` rather than the PR below them, and only the brief's base check caught it.
 
 A delegate's completion notice is final only when it carries the brief's report: the commit, the diff stat and each check's output. A notice that says it is still waiting on a run ("the browser spec is running, I'll continue once it reports") means the delegate is still at work. Leave its worktree and processes alone until its final report arrives. On 2026-12-05 the lead took such a notice for the end of #1154's delegate. It killed the delegate's Playwright run and started its own in the same worktree, and the two runs collided on ports and on `test-results/`.
 
