@@ -4,11 +4,17 @@ import { canonicalize, type JsonObject, type RecordState } from "@trajectonomics
 // Typed access to the sync tables of schema step 7 (cli ADR-0095 §3). Each write is one statement
 // per row, and the caller runs it inside the transaction that also applies the change it records.
 
-/** The cursor and the clocks of one synced ledger: the single row of `sync_state`. */
+/**
+ * The cursor, the clocks and the snapshot fields that have no table of their own (cli ADR-0095 §3): the
+ * single row of `sync_state`. `logState`, `sync` and `restore` hold the sync engine's own types as JSON;
+ * the driver casts them back, so the Store never imports the engine.
+ */
 export type SyncMeta = {
+	/** The save this state is: each write counts up from the rev it loaded, so a write from an older rev is stale (ADR-0095 §5). */
+	rev: number
 	generation: string | null
 	highestSeq: number
-	log: { n: number; head: string | null }
+	log: { n: number; head: string }
 	firstPull: boolean
 	clock: string
 	bundleVersion: number | null
@@ -16,6 +22,12 @@ export type SyncMeta = {
 	cleanSincePush: boolean
 	comparison: JsonObject | null
 	gone: JsonObject | null
+	me: string
+	deviceId: string | null
+	knownHeads: string[]
+	logState: JsonObject
+	sync: JsonObject[]
+	restore: string[] | null
 }
 
 export type SyncState = { spaceId: string; meta: SyncMeta }
@@ -39,7 +51,13 @@ export function readState(db: Database): SyncState | null {
 		)
 		.get()
 	if (row === null) return null
-	return { spaceId: row.space_id, meta: JSON.parse(row.meta) as SyncMeta }
+	const meta = JSON.parse(row.meta) as Omit<SyncMeta, "rev"> & { readonly rev?: number }
+	return { spaceId: row.space_id, meta: { ...meta, rev: meta.rev ?? 0 } }
+}
+
+/** The rev of the stored sync state, or 0 when none is stored: a write checks it inside its transaction. */
+export function storedRev(db: Database): number {
+	return readState(db)?.meta.rev ?? 0
 }
 
 export function writeState(db: Database, state: SyncState): void {

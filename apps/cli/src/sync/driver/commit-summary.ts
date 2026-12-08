@@ -1,0 +1,57 @@
+import type { JsonObject } from "@trajectonomics/sync-core"
+import type { Output, Verdict } from "../engine"
+import type { ApplyResult } from "../store/apply"
+import type { Attempt } from "./attempt"
+import type { Counts, CycleSummary, RecordRef } from "./session"
+
+/** The device comparison a write reports (ADR-0095 §9). */
+export type Comparison = NonNullable<Output["comparison"]>
+
+/** A cycle's summary before its attempt count is known. */
+export type Written = Omit<CycleSummary, "attempts">
+
+/** The applied values: the ones the comparison found (a join keeps none: the pull replaces its seeded row), then the written ones. */
+export function appliedOf(attempt: Attempt, result: ApplyResult): Map<string, JsonObject> {
+	const applied = new Map<string, JsonObject>(attempt.skipLocalEdits ? [] : attempt.before.applied)
+	for (const [key, values] of result.applied) applied.set(key, values)
+	return applied
+}
+
+/** The review codes after this write: null for a record written, the codes for one kept for review. */
+export function reviewOf(result: ApplyResult): Map<string, string[] | null> {
+	const review = new Map<string, string[] | null>()
+	for (const key of result.written) review.set(key, null)
+	for (const [key, codes] of result.review) review.set(key, codes)
+	return review
+}
+
+/** What a committed write reports: the pull's count, the verdicts, the records written and kept, and the comparison. */
+export function summaryOf(
+	attempt: Attempt,
+	result: ApplyResult,
+	comparison: Comparison | undefined,
+): Written {
+	return {
+		pulled: attempt.pulled,
+		verdicts: countsOf(attempt.feed.verdicts),
+		written: result.written.map(refOf),
+		review: [...result.review].map(([key, codes]) => ({ ...refOf(key), codes })),
+		comparison: comparison ?? null,
+	}
+}
+
+function refOf(key: string): RecordRef {
+	const [type, id] = JSON.parse(key) as [string, string]
+	return { type, id }
+}
+
+function countsOf(verdicts: readonly Verdict[]): Counts {
+	const count = (kind: Verdict["verdict"]): number =>
+		verdicts.filter((v) => v.verdict === kind).length
+	return {
+		applied: count("applied"),
+		held: count("held"),
+		refused: count("refused"),
+		warned: count("warned"),
+	}
+}
