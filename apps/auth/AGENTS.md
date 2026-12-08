@@ -28,8 +28,12 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
    `src/core/clients-migration.test.ts` compares it with the generator's output, byte for byte. A
    later manifest change ships as a new numbered migration from its own explicit lists, never by
    regenerating `0003`: `bun run clients:openjot` writes `0007_openjot_client.sql` for the account
-   audience and the `openjot` client, and the same test proves every manifest entry is covered by
-   exactly one of the two files. `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
+   audience and the `openjot` client, `bun run clients:canary` writes `0011_sync_canary_client.sql`
+   for the `traj-sync-canary` client (ADR 0010), and the same test proves every manifest entry is
+   covered by exactly one of the three files. The generator only inserts rows, so a change to a row
+   already seeded is one hand-written `update` in a new file, the only hand-written `update` migrations:
+   `0009_relay_audience.sql` (the relay's new identifier) and `0010_sync_canary_scope.sql` (the
+   relay's `sync:canary` scope). `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
    generated the same way from the two account plugins. `0006_marketing_consent_language.sql` is the
    one additive statement a later column needs: the generator only prints `create table` for a fresh
    database, so a column added to a table an earlier migration created is one `alter table` in a new
@@ -86,6 +90,11 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     the `marketingSend` row is the idempotency key. `GET /api/marketing/unsubscribe` never writes
     (scanners prefetch links); `POST` writes the same atomic withdrawal the account toggle writes,
     with `source = "email-link"`, and a repeated click writes no second row.
+13. The sync canary is a confidential client, `traj-sync-canary` (ADR 0010): its one grant is
+    `client_credentials`, it authenticates with a `private_key_jwt` assertion, and its only scope is
+    `sync:canary` on the relay audience. Its private key is the `relay-canary` Worker's secret
+    `CANARY_CLIENT_KEY`; this repository holds only the public key, in `src/core/clients.ts` and
+    `migrations/0011_sync_canary_client.sql`, never the private one.
 
 ## The pages
 

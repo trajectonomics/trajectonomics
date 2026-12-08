@@ -3,20 +3,44 @@
  * grant, then asks these functions; it does not decide anything itself.
  *
  * RFC 8707 lets a client ask for more than one resource, but this platform issues a token for one
- * audience only (ADR 0001, gate 1). Two rules enforce that:
+ * audience only (ADR 0001, gate 1). Three rules enforce that:
  * - a request may carry at most one `resource` value on the device, authorize and token endpoints;
- * - a refresh may not add a resource the original grant did not have, including the first one.
+ * - a refresh may not add a resource the original grant did not have, including the first one;
+ * - a `client_credentials` request must name exactly one configured resource in its form body
+ *   (ADR 0010), so a machine never gets a token outside its client's resource link.
  *
  * A grant also has an absolute lifetime: rotation issues a new refresh token, but the grant's
  * approval time never moves, so the chain cannot be extended forever (gate 3).
  */
 
-export type ResourceRejection = "multiple-resources" | "resource-widening"
+export type ResourceRejection =
+	| "multiple-resources"
+	| "resource-widening"
+	| "resource-missing"
+	| "resource-unknown"
 export type GrantRejection = "grant-expired" | "grant-unknown"
 
 /** True when the request carried more than one `resource` value, repeated or as a JSON array. */
 export function resourceParameterRejection(values: readonly string[]): ResourceRejection | null {
 	return values.length > 1 ? "multiple-resources" : null
+}
+
+/**
+ * Why a `client_credentials` request's resource is refused. Better Auth 1.7.28 reads the resource
+ * from the form body only, and treats its own userinfo URL as no resource at all. A request that
+ * names none in its body (or names it only in the query string), names two, or names a resource
+ * this platform does not configure would get a token outside its client's resource link, scope
+ * allowlist and 15-minute lifetime. Only one configured resource, in the body, passes.
+ */
+export function clientCredentialsResourceRejection(input: {
+	grantType: string
+	bodyValues: readonly string[]
+	known: readonly string[]
+}): ResourceRejection | null {
+	if (input.grantType !== "client_credentials") return null
+	const [value, ...rest] = input.bodyValues
+	if (value === undefined || rest.length > 0) return "resource-missing"
+	return input.known.includes(value) ? null : "resource-unknown"
 }
 
 /**

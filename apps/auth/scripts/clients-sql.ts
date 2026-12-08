@@ -1,4 +1,3 @@
-import { clientManifestProblems } from "../src/core/client-manifest"
 import { OAUTH_CLIENTS, type OAuthClientDefinition } from "../src/core/clients"
 import {
 	ACCOUNT_AUDIENCE,
@@ -6,13 +5,14 @@ import {
 	OAUTH_RESOURCES,
 	type OAuthResourceDefinition,
 } from "../src/core/resources"
-import { clientValues, quote, slug } from "./client-sql-values"
 import { RELAY_RESOURCE_0003 } from "./frozen-relay-0003"
 
 /** Deterministic seed time for `0003`, so the generated SQL is stable history. */
 export const SEEDED_AT = "2026-11-27T00:00:00.000Z"
 /** The seed time of the later migration; the OpenJot client was added on 2026-12-03. */
 export const OPENJOT_SEEDED_AT = "2026-12-03T00:00:00.000Z"
+/** The seed time of the sync canary's scope (`0010`) and client (`0011`), added on 2026-12-08. */
+export const CANARY_SEEDED_AT = "2026-12-08T00:00:00.000Z"
 
 /**
  * What `0003_oauth_clients.sql` contained when it was generated: the two data clients and their two
@@ -39,6 +39,15 @@ export const RESOURCES_0007: readonly OAuthResourceDefinition[] = Object.freeze(
 	fromManifest(OAUTH_RESOURCES, (resource) => resource.identifier, ACCOUNT_AUDIENCE, "resource"),
 ])
 
+/**
+ * The `0011` entry: the sync canary, the one confidential client. It inserts no resource, because
+ * its relay resource is `0003`'s, renamed by `0009` and widened by `0010`.
+ */
+export const CLIENTS_0011: readonly OAuthClientDefinition[] = Object.freeze([
+	fromManifest(OAUTH_CLIENTS, (client) => client.clientId, "traj-sync-canary", "client"),
+])
+export const RESOURCES_0011: readonly OAuthResourceDefinition[] = Object.freeze([])
+
 function fromManifest<T>(
 	items: readonly T[],
 	key: (item: T) => string,
@@ -48,76 +57,4 @@ function fromManifest<T>(
 	const found = items.find((item) => key(item) === wanted)
 	if (found === undefined) throw new Error(`${what} ${wanted} is missing from the manifest`)
 	return found
-}
-
-export type ClientsSqlInput = {
-	readonly clients: readonly OAuthClientDefinition[]
-	readonly resources: readonly OAuthResourceDefinition[]
-	/** The one `createdAt`/`updatedAt` every inserted row carries. */
-	readonly createdAt: string
-	/** The package script that writes this file, named in its header. */
-	readonly command?: string
-}
-
-/**
- * One client migration, from explicit lists. `0003_oauth_clients.sql` is generated once from
- * `CLIENTS_0003` and `RESOURCES_0003`; a later manifest change ships as its own numbered file
- * (for example `0007_openjot_client.sql`), never as a rewrite of `0003` (ADR 0002).
- */
-export function clientsSql(input: ClientsSqlInput): string {
-	const problems = clientManifestProblems()
-	if (problems.length > 0) {
-		throw new Error(`client manifest is invalid: ${JSON.stringify(problems)}`)
-	}
-
-	const command = input.command ?? "bun run clients:sql"
-	const lines: string[] = [
-		`-- Generated from \`${command}\` in apps/auth. Do not edit by hand.`,
-		"-- First-party OAuth clients, each linked to exactly one resource (ADR 0002, gate 5).",
-		"-- Public clients: no secret, no HTTP registration, no admin endpoint.",
-		"",
-	]
-
-	for (const resource of input.resources) {
-		lines.push(
-			`insert or ignore into "oauthResource" ("id", "identifier", "name", "accessTokenTtl", "refreshTokenTtl", "signingAlgorithm", "signingKeyId", "allowedScopes", "customClaims", "dpopBoundAccessTokensRequired", "disabled", "createdAt", "updatedAt", "policyVersion", "metadata") values (` +
-				[
-					quote(`resource_${slug(resource.identifier)}`),
-					quote(resource.identifier),
-					quote(resource.name),
-					String(resource.accessTokenTtl),
-					"null",
-					"null",
-					"null",
-					quote(JSON.stringify(resource.allowedScopes)),
-					"null",
-					"0",
-					"0",
-					quote(input.createdAt),
-					quote(input.createdAt),
-					"1",
-					"null",
-				].join(", ") +
-				");",
-		)
-	}
-
-	for (const client of input.clients) {
-		lines.push(
-			`insert or ignore into "oauthClient" ("id", "clientId", "clientSecret", "clientDiscoveryId", "disabled", "skipConsent", "enableEndSession", "subjectType", "scopes", "clientCredentialsScopes", "userId", "createdAt", "updatedAt", "name", "uri", "icon", "contacts", "tos", "policy", "softwareId", "softwareVersion", "softwareStatement", "redirectUris", "postLogoutRedirectUris", "backchannelLogoutUri", "backchannelLogoutSessionRequired", "tokenEndpointAuthMethod", "applicationType", "jwks", "jwksUri", "grantTypes", "responseTypes", "requirePKCE", "dpopBoundAccessTokens", "referenceId", "metadata") values (${clientValues(client, input.createdAt)});`,
-		)
-		lines.push(
-			`insert or ignore into "oauthClientResource" ("id", "clientId", "resourceId", "metadata", "createdAt") values (` +
-				[
-					quote(`link_${client.clientId}_${slug(client.resource)}`),
-					quote(client.clientId),
-					quote(client.resource),
-					"null",
-					quote(input.createdAt),
-				].join(", ") +
-				");",
-		)
-	}
-
-	return `${lines.join("\n")}\n`
 }
