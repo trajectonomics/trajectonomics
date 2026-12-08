@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite"
 import type { ChartOfAccounts } from "@trajectonomics/core/ledger"
 import type { AppError } from "../errors"
 import type {
@@ -75,6 +76,11 @@ export type WriteOptions = { dryRun?: boolean }
 export interface Store extends ScenarioStore, Planning, AccountBatch {
 	/** The database file this store owns. */
 	readonly path: string
+	/**
+	 * The store's own connection, for the sync driver only (cli ADR-0095 §3). It is configured the way
+	 * every connection is: foreign keys on, the busy timeout set, WAL. `close()` closes it.
+	 */
+	readonly database: Database
 	/**
 	 * The copy written because opening this store migrated the database, so a caller can say where
 	 * to go back to. Absent for a database already at head and for a new one (cli ADR-0050).

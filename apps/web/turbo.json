@@ -3,7 +3,7 @@
 	"extends": ["//"],
 	"tasks": {
 		"demo": {
-			"dependsOn": ["@trajectonomics/core#build"],
+			"dependsOn": ["@trajectonomics/core#build", "@trajectonomics/sync-core#build"],
 			"inputs": [
 				"package.json",
 				"scripts/demo*.ts",

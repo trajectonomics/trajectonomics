@@ -1,8 +1,10 @@
+import { SYNC_STDIN } from "./help-examples-sync"
 import { PROGRAM_NAME } from "./program-name"
 import { PROJECTION_SCENARIO } from "./projection/testing"
 
-/** Standard input for each example that reads stdin with `-`, by its exact command. */
+/** Standard input for each example that reads stdin with `-` or a secret, by its exact command. */
 export const STDIN: Record<string, string> = {
+	...SYNC_STDIN,
 	[`${PROGRAM_NAME} tx add --postings -`]: JSON.stringify({
 		date: "2026-03-05",
 		memo: "Lunch with two",

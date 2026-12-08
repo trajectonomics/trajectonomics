@@ -1,6 +1,5 @@
-import { Database } from "bun:sqlite"
 import { createHash } from "node:crypto"
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 import { isAppError } from "../../errors"
 import { exportJsonl } from "../../interchange/write"
 import { mustOpen, steppingClock } from "../../store/testing"
@@ -21,11 +20,14 @@ export async function startRelayClient(): Promise<{
 	return { relay, client: relayClient({ origin: relay.origin }) }
 }
 
-/** The ambient handles of a ledger home, over its database, on the relay the test gives. */
+/**
+ * The ambient handles of a ledger home, over the Store's own connection (cli ADR-0095 §3), on the relay the test
+ * gives. The connection is closed through `db`, as before.
+ */
 export function ambientOf(home: string, relay: RelayClient): Ambient {
 	return {
 		home,
-		db: new Database(join(home, "traj.db")),
+		db: mustOpen(home, steppingClock()).database,
 		relay,
 		now: () => Date.now(),
 		random: cryptoRandom,

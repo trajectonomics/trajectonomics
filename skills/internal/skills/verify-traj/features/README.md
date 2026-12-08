@@ -43,3 +43,4 @@ Every driven step ends in an observable end state: an exact output line or a nam
 - [Import a statement](./import-statement.md) covers the CSV template, one import, the idempotency key and a re-import no-op.
 - [Reports](./reports.md) covers net worth and profit and loss at a date.
 - [Plan and tax](./plan-and-tax.md) covers a prefilled Scenario, the Thai Levy, an FI date and a tax-allowance report.
+- [Sync](./sync.md) covers two devices of one account: sync init and join, a push and a pull, then identical exports from both.

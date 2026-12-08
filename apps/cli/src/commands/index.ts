@@ -19,6 +19,7 @@ import { report } from "./report"
 import { restore } from "./restore"
 import { scenario } from "./scenario"
 import { schema } from "./schema"
+import { sync } from "./sync"
 import { telemetry } from "./telemetry"
 import { tx } from "./tx"
 import { version } from "./version"
@@ -46,6 +47,7 @@ export const root: Group = defineGroup({
 		restore,
 		scenario,
 		schema,
+		sync,
 		telemetry,
 		tx,
 		version,

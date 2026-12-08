@@ -1,5 +1,3 @@
-import { Database } from "bun:sqlite"
-import { join } from "node:path"
 import { makeAccountRootKey, makeIdentity, toHex } from "@trajectonomics/sync-core"
 import { type AppError, isAppError } from "../../errors"
 import { ledgerHome, mustOpen, steppingClock } from "../../store/testing"
@@ -44,7 +42,10 @@ export async function makeKeys(accountId: string, origin: string = NO_RELAY): Pr
 	}
 }
 
-/** A session on a ledger home, with its database open. The relay and the clock are the caller's. */
+/**
+ * A session on a ledger home, over the Store's own connection (cli ADR-0095 §3), so foreign keys and the busy
+ * timeout are the ones the commands use. The relay and the clock are the caller's.
+ */
 export function sessionOn(
 	home: string,
 	keys: KeysFile,
@@ -53,7 +54,7 @@ export function sessionOn(
 ): Session {
 	return {
 		home,
-		db: new Database(join(home, "traj.db")),
+		db: mustOpen(home, steppingClock()).database,
 		keys,
 		relay,
 		now: nowMs,
