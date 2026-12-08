@@ -1,16 +1,6 @@
-/* The footer's lower half (ADR 0012): the facts under a hairline, the disclaimer and the wordmark.
- * The facts strip carries the rule, so the disclaimer needs none of its own. */
+/* The footer's lower half (ADR 0012): the cookie reset line under the links, and the wordmark. Every page ends with it (ADR 0052). */
 
-.footer-disclaimer {
-	max-width: 48rem;
-	margin: 0;
-	font-size: 13px;
-	line-height: 1.7;
-	opacity: 0.72;
-	text-wrap: pretty;
-}
-
-/* The organisation footer's one fine-print link, where a product footer carries the facts and legal text. */
+/* The footer's one fine-print link: the cookie reset, which every page's footer carries. */
 .footer-cookie {
 	margin: 0;
 	font-size: 13px;

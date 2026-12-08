@@ -6,9 +6,10 @@ import { orgDictionaryFor } from "../language/org-dictionary"
 import { platformDictionaryFor } from "../language/platform-dictionary"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import type { BuiltFile } from "./built-files"
-import { type BuildFailure, buildFailure } from "./failures"
+import { type BuildFailure, type BuildFailureCode, buildFailure } from "./failures"
 import { elementsByTag, type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtLanguagePages, carriesProductFooter } from "./language-pages"
+import { unescapeText } from "./html-tag"
+import { builtLanguagePages } from "./language-pages"
 
 /** The words a page's hero states, which every page's Dictionary carries under the same names. */
 type HeroWords = Pick<Dictionary, "heroHeadingPrefix" | "heroHeadingAccent" | "heroSubline">
@@ -17,23 +18,35 @@ function nextAfter(page: ScannedPage, from: HtmlElement, tag: string): HtmlEleme
 	return page.elements.slice(page.elements.indexOf(from) + 1).find((element) => element.tag === tag)
 }
 
-/** The footer carries the Site's disclaimer, the one paragraph that also carries the tax wording. */
-function footerFailures(
+/** How many text runs of the page state the words, with whitespace collapsed as a reader sees it. */
+function statements(page: ScannedPage, words: string): number {
+	const runs = page.text.map((run) => unescapeText(run.text).replace(/\s+/g, " "))
+	return runs.filter((run) => run.includes(words)).length
+}
+
+/**
+ * The OpenRetire disclaimer is the product's one line of fine print: its page states it once, after the
+ * FAQ, and no other page states it (ADR 0052).
+ */
+function disclaimerFailures(
 	file: BuiltFile,
-	page: ScannedPage,
-	dictionary: Dictionary,
+	page: LanguagePage,
+	scanned: ScannedPage,
 ): readonly BuildFailure[] {
-	const footer = elementsByTag(page, "footer")[0]
-	const disclaimer = footer === undefined ? undefined : nextAfter(page, footer, "p")
-	if (disclaimer !== undefined && textOf(page, disclaimer) === dictionary.footerDisclaimer)
-		return []
-	return [
-		buildFailure(
-			"DISCLAIMER_NOT_RENDERED",
-			file.path,
-			`the footer's first paragraph does not show "${dictionary.footerDisclaimer}".`,
-		),
+	const disclaimer = dictionaryFor(page.language).disclaimer
+	const stated = statements(scanned, disclaimer)
+	const failure = (code: BuildFailureCode, message: string) => [
+		buildFailure(code, file.path, message),
 	]
+	if (page.kind !== "openretire") {
+		return stated === 0
+			? []
+			: failure("DISCLAIMER_ON_OTHER_PAGE", `the ${page.kind} page states "${disclaimer}".`)
+	}
+	if (stated === 1) return []
+	return stated === 0
+		? failure("DISCLAIMER_NOT_RENDERED", `the OpenRetire page does not state "${disclaimer}" once.`)
+		: failure("DISCLAIMER_REPEATED", `the OpenRetire page states "${disclaimer}" ${stated} times.`)
 }
 
 /** The hero's headline (its plain run and its accent) and its sub-line, as the page's Dictionary writes them. */
@@ -84,15 +97,13 @@ function heroWordsOf(page: LanguagePage): HeroWords {
 	return dictionaryFor(page.language)
 }
 
-/** Every page renders its headline and its sub-line, and a product page its footer's owner text. */
+/** Every page renders its headline and its sub-line, and the OpenRetire page renders its one disclaimer. */
 export function checkPageText(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	return builtLanguagePages(files).flatMap(({ page, file }) => {
 		const scanned = scanHtml(file.content)
 		return [
 			...heroFailures(file, scanned, heroWordsOf(page)),
-			...(carriesProductFooter(page)
-				? footerFailures(file, scanned, dictionaryFor(page.language))
-				: []),
+			...disclaimerFailures(file, page, scanned),
 		]
 	})
 }

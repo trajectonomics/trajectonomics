@@ -5,8 +5,14 @@ import { checkPageText } from "./page-text"
 import { heroCodes, heroHome } from "./testing/hero"
 import { home } from "./testing/homes"
 
-describe("the text a Language home renders", () => {
-	it("passes every home, whose headline, sub-line and disclaimer are its Dictionary's", () => {
+/** The organisation home's headline and sub-line, the words its page renders above any other text. */
+function orgBody(): string {
+	const dictionary = orgDictionaryFor("en")
+	return `<h1><span>${dictionary.heroHeadingPrefix}</span> <span>${dictionary.heroHeadingAccent}</span></h1><p>${dictionary.heroSubline}</p>`
+}
+
+describe("the text every page renders", () => {
+	it("passes every page, whose headline and sub-line are its Dictionary's and whose disclaimer is OpenRetire's once", () => {
 		expect(heroCodes(checkPageText)).toEqual([])
 	})
 
@@ -29,15 +35,28 @@ describe("the text a Language home renders", () => {
 		])
 	})
 
-	it("fails a home whose footer lost its disclaimer", () => {
+	it("fails the OpenRetire page that does not state its disclaimer", () => {
 		expect(heroCodes(checkPageText, heroHome("en", { disclaimer: "" }))).toEqual([
 			"DISCLAIMER_NOT_RENDERED",
 		])
 	})
 
-	it("leaves the organisation home alone, whose footer carries no disclaimer", () => {
-		const dictionary = orgDictionaryFor("en")
-		const body = `<h1><span>${dictionary.heroHeadingPrefix}</span> <span>${dictionary.heroHeadingAccent}</span></h1><p>${dictionary.heroSubline}</p>`
-		expect(checkPageText([home("en", body)])).toEqual([])
+	it("fails the OpenRetire page that states its disclaimer twice", () => {
+		const page = heroHome("en")
+		const content = page.content.replace(
+			"</main>",
+			`<p>${dictionaryFor("en").disclaimer}</p></main>`,
+		)
+		expect(heroCodes(checkPageText, { path: page.path, content })).toEqual(["DISCLAIMER_REPEATED"])
+	})
+
+	it("fails the organisation home that states the OpenRetire disclaimer", () => {
+		const disclaimer = dictionaryFor("en").disclaimer
+		const failures = checkPageText([home("en", `${orgBody()}<p>${disclaimer}</p>`)])
+		expect(failures.map((failure) => failure.code)).toEqual(["DISCLAIMER_ON_OTHER_PAGE"])
+	})
+
+	it("leaves the organisation home alone, which states no disclaimer", () => {
+		expect(checkPageText([home("en", orgBody())])).toEqual([])
 	})
 })

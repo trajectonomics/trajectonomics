@@ -73,3 +73,5 @@ wide cards are the two views. `/llms-full.txt` describes both views instead of t
 Amended by ADR 0046 (2026-12-06): the CLI feature, the CLI FAQ entry and the closing section's second link are removed; the page keeps five features, seven FAQ entries and one closing link.
 
 > Amended 2026-12-08 (ADR 0051): the closing call to action is gone. OpenRetire's page ends with its FAQ and the product footer.
+>
+> Amended 2026-12-08 (ADR 0052): OpenRetire's page ends with its FAQ, its one disclaimer line and the organisation footer, as every page does.

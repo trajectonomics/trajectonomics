@@ -3,63 +3,24 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
 import type { Language } from "../lib/language/language"
-import { localizedPath } from "../lib/language/languages"
 import type { OrgDictionary } from "../lib/language/org-dictionary"
-import {
-	DOCS_PATH,
-	GITHUB_ISSUES_URL,
-	GITHUB_ORG_URL,
-	LICENCE_URL,
-	PLATFORM_PATH,
-	SITE_NAME,
-} from "../lib/site"
-import {
-	type FooterColumn,
-	type FooterVariant,
-	organisationFooterColumns,
-} from "../lib/site/footer"
-import Facts from "./Facts.astro"
+import { SITE_NAME } from "../lib/site"
+import { organisationFooterColumns } from "../lib/site/footer"
 import Mascot from "./Mascot.astro"
 
 interface Props {
 	readonly dictionary: Dictionary
-	/** The organisation's words: the footer's columns when it is the organisation's own footer. */
+	/** The organisation's words: the footer's columns, which every page's footer shows (ADR 0052). */
 	readonly org: OrgDictionary
 	readonly language: Language
 	/** The page the cookie reset returns to: the address the visitor is reading. */
 	readonly address: string
-	/** Whose footer this is: the product's links and fine print, or the organisation's. */
-	readonly variant?: FooterVariant
 }
 
-const { dictionary, org, language, address, variant = "product" } = Astro.props
+const { dictionary, org, language, address } = Astro.props
 
-/** The product footer's columns: the product's pages, where it is built and how to get help. */
-const productColumns: readonly FooterColumn[] = [
-	{
-		label: dictionary.footerProductLabel,
-		links: [
-			{ text: dictionary.footerDocsLink, href: DOCS_PATH },
-			{ text: dictionary.footerPrivacyLink, href: localizedPath(language, PLATFORM_PATH) },
-			{ text: dictionary.footerCookieLink, href: `${address}?consent=reset`, rel: "nofollow" },
-		],
-	},
-	{
-		label: dictionary.footerSourceLabel,
-		links: [{ text: dictionary.org, href: GITHUB_ORG_URL }],
-	},
-	{
-		label: dictionary.footerHelpLabel,
-		links: [
-			{ text: dictionary.footerIssues, href: GITHUB_ISSUES_URL },
-			{ text: dictionary.licence, href: LICENCE_URL },
-		],
-	},
-]
-
-/** The organisation footer's three columns: both products, the source and the pages it publishes. */
-const columns =
-	variant === "organisation" ? organisationFooterColumns(org, language) : productColumns
+/** The footer's three columns: both products, the source and the pages the organisation publishes. */
+const columns = organisationFooterColumns(org, language)
 ---
 
 <footer class="site-footer border-t border-border bg-stage text-stage-foreground">
@@ -86,24 +47,15 @@ const columns =
 						</div>
 					))
 				}
-				{/* The Mascot sits in the grid's free cell, on the hairline under the links (mascot-places.css). */}
+				{/* The Mascot sits in the grid's free cell, under the links (mascot-places.css). */}
 				<Mascot pose="sit" class="mascot-sit" />
 			</div>
 		</div>
-		{
-			variant === "organisation" ? (
-				<p class="footer-cookie">
-					<a class="footer-link" href={`${address}?consent=reset`} rel="nofollow">
-						{dictionary.footerCookieLink}
-					</a>
-				</p>
-			) : (
-				<>
-					<Facts dictionary={dictionary} />
-					<p class="footer-disclaimer">{dictionary.footerDisclaimer}</p>
-				</>
-			)
-		}
+		<p class="footer-cookie">
+			<a class="footer-link" href={`${address}?consent=reset`} rel="nofollow">
+				{dictionary.footerCookieLink}
+			</a>
+		</p>
 	</div>
 	<div class="footer-wordmark" aria-hidden="true" data-text={SITE_NAME}></div>
 </footer>

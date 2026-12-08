@@ -45,10 +45,5 @@ export const THAI_SECTIONS = Object.freeze({
 		"ไม่เปลี่ยน ข้อมูลชุดเดิมกับวันที่เดิมให้คำตอบเดิมเสมอ เพราะแอปคำนวณด้วยสูตร ไม่ได้ให้ AI เดา ใครจะตรวจตัวเลขซ้ำก็ได้",
 	] as const),
 	footerTagline: "แอปการเงินฟรีและโอเพนซอร์ส: OpenRetire และ OpenJot",
-	footerProductLabel: "ผลิตภัณฑ์",
-	footerSourceLabel: "โอเพนซอร์ส",
-	footerHelpLabel: "ช่วยเหลือ",
 	footerDocsLink: "เอกสารทั้งหมด",
-	footerPrivacyLink: "ความเป็นส่วนตัว",
-	footerIssues: "แจ้งบั๊ก",
 })

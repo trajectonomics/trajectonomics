@@ -70,3 +70,5 @@ keep that placement, in the Run thread on 2026-11-18:
   its own page and its own fix.
 
 Amended by ADR 0046 (2026-12-06): the product footer states two facts, the desktop app and the currency, and no longer names the CLI's download size.
+
+> Amended 2026-12-08 (ADR 0052): the two facts leave the footer. The desktop app's status and the baht-only currency are said in the hero and the FAQ, and every page ends with the organisation footer.

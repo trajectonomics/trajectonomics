@@ -1,0 +1,13 @@
+/*
+ * The OpenRetire disclaimer (ADR 0052): the one line of fine print the product page ends with, after its
+ * FAQ. A small muted paragraph in the page's own column, with no heading and no eyebrow. Its colour is the
+ * `text-muted-foreground` Semantic Token Role, set on the element.
+ */
+
+.page-disclaimer {
+	max-width: 48rem;
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.7;
+	text-wrap: pretty;
+}

@@ -91,7 +91,7 @@ The page at `/platform/` and `/th/platform/`: what each app sends Trajectonomics
 to self-host the servers, with the account at `platform.trajectonomics.com/account/` and the one
 platform privacy policy linked from it ([root ADR 0001](../../docs/adr/0001-trajectonomics-is-the-platform.md), #1193, [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)). It is built at
 `platform/index.html` and `th/platform/index.html`, ends with
-the organisation footer, and draws the organisation's Structured data. Both footers link to it as "Privacy".
+the organisation footer, and draws the organisation's Structured data. Every page's footer links to it as "Privacy".
 _Avoid_: Privacy page, about page, platform docs
 
 **Language build path**:
