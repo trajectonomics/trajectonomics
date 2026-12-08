@@ -93,6 +93,8 @@ is `#[cfg(test)]` today; the first such migration makes it `pub(crate)` for prod
 The app writes some rows itself: the banks, the cash wallet, the investment apps, the card
 wallets, the default categories and the merchant rules (`seed_defaults` in `db.rs`), and each
 recurring posting. They go through `store::seed_row` or get `store::set_floor`, so their base
-clock is the floor (millisecond 0, counter 0, this device's id) and a person's edit or delete on
-any phone beats them. A seed the person deleted is never seeded again. ADR 0023, decision 6, has
-the reasons.
+clock is the floor: the zero clock (millisecond 0, counter 0, a zero device id), the same on every
+phone. The same seed on two phones merges to no change, and a person's edit or delete on any phone
+beats them. A seed the person deleted is never seeded again. ADR 0023, decision 6, has the reasons.
+An install whose seeds carry the per-device floor from before #1503 moves them to the zero clock once,
+when the database opens (`store::move_old_floor`).

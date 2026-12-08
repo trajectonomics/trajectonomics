@@ -400,7 +400,7 @@ pub fn tombstone_object(
 }
 
 /// The SQL default of a column as a tombstone value: the default expression evaluated, or NULL.
-fn default_of(conn: &Connection, column: &ColumnMeta) -> Result<Json, String> {
+pub fn default_of(conn: &Connection, column: &ColumnMeta) -> Result<Json, String> {
     let Some(default) = column.default.as_deref() else {
         return Ok(Json::Null);
     };

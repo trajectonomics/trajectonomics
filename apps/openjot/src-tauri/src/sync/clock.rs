@@ -47,10 +47,20 @@ pub const NOW_MS_SQL: &str = "CAST(ROUND((julianday('now') - 2440587.5) * 864000
 pub const CLOCK_SQL: &str =
     "(SELECT printf('%012x%04x%s', ms, counter, device_id) FROM sync_clock WHERE id = 1)";
 
-/// The floor clock: millisecond 0, counter 0, this device's id. Every real clock is greater, so an
-/// edit or a delete on any phone beats a row the app wrote by itself (seeds, recurring postings).
-pub const FLOOR_CLOCK_SQL: &str =
+/// The floor clock: millisecond 0, counter 0 and a zero device id, the same on every phone (ADR 0023, decision 6). Every real
+/// clock is greater, so an edit or a delete on any phone beats a row the app wrote by itself (seeds, recurring postings). The
+/// same seed on two phones carries the same clock, so it merges to no change.
+pub const FLOOR_CLOCK_SQL: &str = "'00000000000000000000000000000000'";
+
+/// The floor clock before it was the zero clock: millisecond 0, counter 0 and this device's id. `init_db` moves the rows that
+/// carry it to `FLOOR_CLOCK_SQL` (`sync::store::move_old_floor`).
+pub const OLD_FLOOR_CLOCK_SQL: &str =
     "(SELECT printf('%012x%04x%s', 0, 0, device_id) FROM sync_clock WHERE id = 1)";
+
+/// Gives `sync_clock` a new random device id (ADR 0023): a phone restored from a copy shares its id with the phone the copy
+/// was taken from, and two phones with one id cannot break a tie. The milliseconds and the counter stay.
+pub const RENEW_DEVICE_SQL: &str =
+    "UPDATE sync_clock SET device_id = lower(hex(randomblob(8))) WHERE id = 1";
 
 /// Reads a clock into its milliseconds, counter and device id.
 pub fn parse_clock(text: &str) -> Result<Parts, ClockError> {

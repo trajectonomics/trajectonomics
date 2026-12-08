@@ -85,6 +85,8 @@ struct Port {
     account: String,
     /// How many of this phone's next pushes the relay refuses as stale, before it takes them.
     stale_pushes: Mutex<u32>,
+    /// When set, the next push panics before the relay sees it: the app is killed during the push.
+    kill_on_push: Mutex<bool>,
 }
 
 impl Port {
@@ -187,6 +189,9 @@ impl RelayPort for Port {
     }
 
     async fn push(&self, _space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+        if std::mem::take(&mut *self.kill_on_push.lock().unwrap()) {
+            panic!("the app was killed during the push");
+        }
         {
             let mut stale = self.stale_pushes.lock().unwrap();
             if *stale > 0 {
@@ -210,10 +215,12 @@ impl RelayPort for Port {
     }
 }
 
-/// One phone: its database, its open session if any, and its port onto the shared relay.
+/// One phone: its database, its open session if any, the code of a run that dropped its session, and its port onto the
+/// shared relay.
 struct Phone {
     db: Mutex<Connection>,
     slot: Option<Session>,
+    lost: Option<&'static str>,
     port: Port,
 }
 
@@ -222,10 +229,12 @@ impl Phone {
         Phone {
             db: Mutex::new(init_db(Path::new(":memory:")).expect("an in-memory database")),
             slot: None,
+            lost: None,
             port: Port {
                 relay: Arc::clone(relay),
                 account: account.to_string(),
                 stale_pushes: Mutex::new(0),
+                kill_on_push: Mutex::new(false),
             },
         }
     }
@@ -235,13 +244,61 @@ impl Phone {
     }
 
     fn status(&self) -> Status {
-        commands::status_of(&self.db, self.slot.as_ref()).expect("a status")
+        commands::status_of(&self.db, self.slot.as_ref(), self.lost).expect("a status")
     }
 
+    /// One run, settled as `sync_now` settles it.
     fn sync(&mut self) {
         let session = self.slot.as_mut().expect("the phone has its keys open");
-        block_on(commands::run_sync(&self.db, None, session, &self.port));
+        let dropped = block_on(commands::run_sync(&self.db, None, session, &self.port));
+        commands::settle_run(&mut self.slot, &mut self.lost, dropped);
     }
+}
+
+#[test]
+fn the_keys_replies_do_not_print_their_secrets() {
+    let turned_on = commands::TurnOnReply {
+        recovery_key: "recovery-secret-7f3a".to_string(),
+        keystore_blob: "blob-secret-9c1e".to_string(),
+    };
+    let added = commands::KeystoreReply {
+        keystore_blob: "blob-secret-9c1e".to_string(),
+    };
+    for shown in [format!("{turned_on:?}"), format!("{added:?}")] {
+        assert!(shown.contains("<redacted>"), "{shown}");
+        assert!(!shown.contains("secret"), "{shown}");
+    }
+}
+
+#[test]
+fn a_store_that_cannot_be_written_or_read_back_drops_the_session_as_locked() {
+    let relay = shared_relay();
+    let mut phone = Phone::new(&relay, ACCOUNT);
+    turn_on(&mut phone);
+    // The saved state no longer parses, so a failed commit cannot reload the state it holds.
+    phone
+        .conn()
+        .execute(
+            "UPDATE sync_engine SET engine_json = 'not json' WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    // Every write of the state fails, so the run's commit fails.
+    phone
+        .conn()
+        .execute_batch(
+            "CREATE TRIGGER refuse_state_insert BEFORE INSERT ON sync_engine
+               BEGIN SELECT RAISE(ABORT, 'simulated store failure'); END;
+             CREATE TRIGGER refuse_state_update BEFORE UPDATE ON sync_engine
+               BEGIN SELECT RAISE(ABORT, 'simulated store failure'); END;",
+        )
+        .unwrap();
+    phone.sync();
+    assert!(phone.slot.is_none(), "the session is dropped");
+    assert_eq!(phone.lost, Some("store-failed"));
+    let status = phone.status();
+    assert_eq!(status.state, "locked");
+    assert_eq!(status.problem.as_deref(), Some("store-failed"));
 }
 
 fn shared_relay() -> Arc<Mutex<TestRelay>> {
@@ -302,7 +359,6 @@ fn two_phones_round_trip_the_records_through_the_relay() {
 }
 
 #[test]
-#[ignore = "a seed tie makes the other phone hold the re-pushed seeds (docs/sync-adapter.md, Deferred)"]
 fn edits_on_both_phones_converge() {
     let (_relay, mut a, mut b) = two_phones();
     // Different fields of the books: both edits survive on both phones.
@@ -364,7 +420,7 @@ fn a_stale_push_is_pulled_and_pushed_again_in_the_same_run() {
     let status = b.status();
     assert_eq!(status.state, "idle", "{status:?}");
     // The retried push took the edit, so nothing is left unpushed.
-    assert_eq!(dirty_records(&b), 0);
+    assert_eq!(dirty_records(&b), 0, "{}", dirty_keys(&b));
 }
 
 /// The records a phone's engine holds dirty: edits its relay does not hold yet.
@@ -377,11 +433,9 @@ fn dirty_records(phone: &Phone) -> usize {
     state["dirty"].as_array().map_or(0, Vec::len)
 }
 
-/// The other phone receives the stale push's edit. Ignored: two phones that join with their own default seeds can tie on
-/// the seeds' floor clocks. The phone whose seeds win re-pushes all of them, and the other phone holds them as the
-/// account's updates (`docs/sync-adapter.md`, "Deferred"). It fails whenever the seeds tie in the other phone's favour.
+/// The other phone receives the stale push's edit. The two phones' seeds carry the same floor clock (the zero clock, ADR 0023),
+/// so the other phone takes the edit and holds nothing.
 #[test]
-#[ignore = "a seed tie makes the other phone hold the re-pushed seeds (docs/sync-adapter.md, Deferred)"]
 fn a_stale_push_reaches_the_other_phone() {
     let (_relay, mut a, mut b) = two_phones();
     *b.port.stale_pushes.lock().unwrap() = 1;
@@ -602,16 +656,428 @@ fn adding_a_phone_needs_the_password_or_the_recovery_key() {
     assert_eq!(missing, "secret-missing");
 }
 
-/// The relay the account's HTTP calls reach, when a caller starts one: `RELAY_URL` and `RELAY_TOKEN`. Without them the test
-/// passes at once, and `cargo test -- --ignored` runs it against a relay the caller started.
+/// The generation a restored copy of the relay answers under in the tests.
+const RESTORED_GENERATION: &str = "0123456789abcdef0123456789abcdef";
+
+/// The engine state a phone keeps, as its saved JSON.
+fn engine_json(phone: &Phone) -> String {
+    phone
+        .conn()
+        .query_row("SELECT engine_json FROM sync_engine", [], |row| row.get(0))
+        .unwrap()
+}
+
+/// The dirty records of a phone's engine, as the state keeps them.
+fn dirty_keys(phone: &Phone) -> String {
+    let state: serde_json::Value = serde_json::from_str(&engine_json(phone)).unwrap();
+    state["dirty"].to_string()
+}
+
+/// The device id of a phone's sync clock.
+fn clock_device(phone: &Phone) -> String {
+    phone
+        .conn()
+        .query_row("SELECT device_id FROM sync_clock WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_push_left_in_flight_by_a_killed_app_is_settled_by_the_next_run() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    turn_on(&mut a);
+    let joined = add_phone(&mut b);
+    a.sync();
+    b.sync();
+    b.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip killed' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    // The app is killed while the batch is on its way: the batch is saved as in flight, and no reply is saved.
+    *b.port.kill_on_push.lock().unwrap() = true;
+    let killed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| b.sync()));
+    assert!(killed.is_err(), "the app died during the push");
+    let saved: serde_json::Value = serde_json::from_str(&engine_json(&b)).unwrap();
+    assert!(
+        saved["inFlight"]
+            .as_array()
+            .is_some_and(|batch| !batch.is_empty()),
+        "the batch is saved as in flight: {}",
+        saved["inFlight"]
+    );
+    // The app starts again: its keys open from the keystore blob, and the next run settles the batch.
+    b.slot = None;
+    commands::unlock_keys(&b.db, &mut b.slot, Some(&joined.keystore_blob)).unwrap();
+    b.sync();
+    let status = b.status();
+    assert_eq!(status.state, "idle", "{status:?}");
+    assert_eq!(
+        dirty_records(&b),
+        0,
+        "the batch's records were pushed: {}",
+        dirty_keys(&b)
+    );
+    a.sync();
+    assert!(snapshot(&a.conn()).contains(&"tag|tag_test|Trip killed".to_string()));
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+}
+
+#[test]
+fn a_record_too_large_to_send_is_a_warning_and_the_others_still_push() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    turn_on(&mut a);
+    add_phone(&mut b);
+    a.sync();
+    b.sync();
+    // A memo longer than one change may be: that record cannot be sent, and the tag next to it still goes.
+    let memo = "m".repeat(70 * 1024);
+    a.conn()
+        .execute(
+            "UPDATE records SET note = ?1 WHERE id = 'rec_spend'",
+            [&memo],
+        )
+        .unwrap();
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip big' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    a.sync();
+    let status = a.status();
+    assert_eq!(status.state, "idle", "{status:?}");
+    assert_eq!(status.problem, None, "{status:?}");
+    assert_eq!(status.warnings, vec!["too-large".to_string()], "{status:?}");
+    assert_eq!(
+        dirty_records(&a),
+        1,
+        "the record too large to send stays dirty"
+    );
+    b.sync();
+    assert!(snapshot(&b.conn()).contains(&"tag|tag_test|Trip big".to_string()));
+    // The next run raises the same warning, and does not stick.
+    a.sync();
+    let again = a.status();
+    assert_eq!(again.state, "idle", "{again:?}");
+    assert_eq!(again.warnings, vec!["too-large".to_string()], "{again:?}");
+}
+
+#[test]
+fn a_restored_relay_is_followed_and_the_next_push_is_accepted() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    turn_on(&mut a);
+    add_phone(&mut b);
+    a.sync();
+    b.sync();
+    // The relay is backed up, then edited, and then restored from the backup: the copy answers under a new generation.
+    let backup = relay.lock().unwrap().clone();
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip after backup' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    a.sync();
+    *relay.lock().unwrap() = backup.restored_as(RESTORED_GENERATION);
+    // A's next edit goes out under the new generation: A follows the copy, pulls from seq 0 and pushes what the copy lacks.
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip A restored' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    a.sync();
+    let status = a.status();
+    assert_eq!(status.state, "idle", "{status:?}");
+    assert_eq!(
+        dirty_records(&a),
+        0,
+        "nothing is left unpushed: {}",
+        dirty_keys(&a)
+    );
+    b.sync();
+    assert_eq!(b.status().state, "idle", "{:?}", b.status());
+    a.sync();
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+    let both = snapshot(&b.conn());
+    assert!(
+        both.contains(&"tag|tag_test|Trip A restored".to_string()),
+        "{both:?}"
+    );
+    assert!(
+        both.contains(&"record|rec_spend|a memo the relay must not read|98765".to_string()),
+        "nothing is lost: {both:?}"
+    );
+}
+
+#[test]
+fn a_deny_keeps_an_edit_made_since_the_last_run() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    let fifty_tags: String = (0..50)
+        .map(|i| {
+            format!("INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_h{i:02}', 'Holiday {i}', '#777777', 0, 0);\n")
+        })
+        .collect();
+    a.conn().execute_batch(BOOKS).unwrap();
+    a.conn().execute_batch(&fifty_tags).unwrap();
+    turn_on(&mut a);
+    add_phone(&mut b);
+    a.sync();
+    b.sync();
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Renamed ' || id WHERE id LIKE 'tag_h%'",
+            [],
+        )
+        .unwrap();
+    a.sync();
+    b.sync();
+    assert_eq!(b.status().state, "held", "{:?}", b.status());
+    // The person edits one held tag on B after the hold, and then denies the hold.
+    b.conn()
+        .execute("UPDATE tags SET name = 'Mine' WHERE id = 'tag_h00'", [])
+        .unwrap();
+    let session = b.slot.as_mut().expect("B has its keys open");
+    let dropped = block_on(commands::run_decide(&b.db, None, session, &b.port, false));
+    assert!(!dropped);
+    a.sync();
+    b.sync();
+    a.sync();
+    assert!(
+        snapshot(&a.conn()).contains(&"tag|tag_h00|Mine".to_string()),
+        "A has the edit"
+    );
+    assert!(
+        snapshot(&b.conn()).contains(&"tag|tag_h00|Mine".to_string()),
+        "B keeps the edit"
+    );
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+}
+
+#[test]
+fn an_edit_after_a_far_clock_was_taken_wins_over_it() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    turn_on(&mut a);
+    // A's clock runs 20 hours ahead of the time, so its edits carry clocks B takes. B's clock must move past them.
+    a.conn()
+        .execute("UPDATE sync_clock SET ms = ms + 72000000", [])
+        .unwrap();
+    add_phone(&mut b);
+    a.sync();
+    b.sync();
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip far A' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    a.sync();
+    b.sync();
+    assert!(snapshot(&b.conn()).contains(&"tag|tag_test|Trip far A".to_string()));
+    b.conn()
+        .execute(
+            "UPDATE tags SET name = 'Trip B later' WHERE id = 'tag_test'",
+            [],
+        )
+        .unwrap();
+    b.sync();
+    a.sync();
+    b.sync();
+    let on_a = snapshot(&a.conn());
+    assert!(
+        on_a.contains(&"tag|tag_test|Trip B later".to_string()),
+        "{on_a:?}"
+    );
+    assert_eq!(on_a, snapshot(&b.conn()));
+}
+
+#[test]
+fn two_fresh_phones_join_with_no_hold_and_nothing_dirty_from_the_seeds() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    turn_on(&mut a);
+    add_phone(&mut b);
+    a.sync();
+    b.sync();
+    a.sync();
+    for phone in [&a, &b] {
+        let status = phone.status();
+        assert_eq!(status.state, "idle", "{status:?}");
+        assert!(status.held.is_empty(), "{status:?}");
+        assert_eq!(dirty_records(phone), 0, "the seeds are not dirty");
+    }
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+}
+
+#[test]
+fn a_restored_copy_gets_a_new_clock_device_id() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    turn_on(&mut a);
+    let joined = add_phone(&mut b);
+    a.sync();
+    b.sync();
+    let before = clock_device(&b);
+    // A copy of the database, with a blob whose device id is another phone's.
+    let blob = Blob::from_text(&joined.keystore_blob).unwrap();
+    let other = Blob {
+        ark: blob.ark.clone(),
+        token: blob.token.clone(),
+        device_id: "0000000000000001".to_string(),
+    }
+    .to_text();
+    b.slot = None;
+    commands::unlock_keys(&b.db, &mut b.slot, Some(other.as_str())).unwrap();
+    assert_eq!(b.status().state, "needs-setup");
+    let after = clock_device(&b);
+    assert_eq!(after.len(), 16);
+    assert_ne!(
+        after, before,
+        "the copy's clock writes under a device id of its own"
+    );
+}
+
+#[test]
+fn a_run_that_cannot_save_or_read_back_its_state_drops_the_session() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    let turned = turn_on(&mut a);
+    let good = engine_json(&a);
+    // The stored state cannot be read back, and no state can be saved: the run's commit fails, and so does the reload.
+    a.conn()
+        .execute("UPDATE sync_engine SET engine_json = 'not a state'", [])
+        .unwrap();
+    a.conn()
+        .execute_batch(
+            "CREATE TRIGGER refuse_saves BEFORE UPDATE ON sync_engine
+             BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
+        )
+        .unwrap();
+    a.sync();
+    assert!(a.slot.is_none(), "the session is dropped");
+    let status = a.status();
+    assert_eq!(status.state, "locked", "{status:?}");
+    assert_eq!(
+        status.problem.as_deref(),
+        Some("store-failed"),
+        "{status:?}"
+    );
+    // The refusal lifts and the state comes back: the keys open again from the keystore blob.
+    a.conn().execute_batch("DROP TRIGGER refuse_saves").unwrap();
+    a.conn()
+        .execute("UPDATE sync_engine SET engine_json = ?1", [&good])
+        .unwrap();
+    commands::unlock_keys(&a.db, &mut a.slot, Some(&turned.keystore_blob)).unwrap();
+    a.lost = None;
+    assert_eq!(a.status().state, "idle", "{:?}", a.status());
+}
+
+#[test]
+fn the_replies_do_not_print_their_secrets() {
+    let turned = TurnOnReply {
+        recovery_key: "RECOVERY-SECRET-TEXT".to_string(),
+        keystore_blob: "BLOB-SECRET-TEXT".to_string(),
+    };
+    let shown = format!("{turned:?}");
+    assert!(
+        !shown.contains("RECOVERY-SECRET-TEXT") && !shown.contains("BLOB-SECRET-TEXT"),
+        "{shown}"
+    );
+    let added = KeystoreReply {
+        keystore_blob: "BLOB-SECRET-TEXT".to_string(),
+    };
+    let shown = format!("{added:?}");
+    assert!(!shown.contains("BLOB-SECRET-TEXT"), "{shown}");
+}
+
+/// The exchange over the real relay (`docs/sync-adapter.md`, Tests): phone A turns Sync on, phone B adds itself, A writes two
+/// records, A runs then B, B edits and B runs then A, and both phones end with the same rows. It needs `RELAY_URL`
+/// and `RELAY_TOKEN` set, and fails without them, against a relay the caller started with a scratch `RELAY_DATA`; it removes nothing there.
 #[test]
 #[ignore = "needs RELAY_URL and RELAY_TOKEN: a relay the caller started (docs/sync-adapter.md, Tests)"]
-fn the_http_relay_answers_its_account_call() {
+fn the_exchange_over_the_http_relay_converges() {
     let (Ok(url), Ok(token)) = (std::env::var("RELAY_URL"), std::env::var("RELAY_TOKEN")) else {
-        return;
+        // Fail, never return: a run without a relay must not pass with nothing checked.
+        panic!(
+            "RELAY_URL and RELAY_TOKEN must name a relay the caller started (docs/sync-adapter.md, Tests)"
+        );
     };
     let origin = origin_of(&url).expect("RELAY_URL is an origin the adapter accepts");
-    let relay = HttpRelay::new(&origin, Some(&token)).expect("an HTTP client");
-    let me = block_on(relay.me()).expect("the relay answers the account call for the token");
-    assert!(!me.body.account_id.is_empty());
+    let relay_a = HttpRelay::new(&origin, Some(&token)).expect("an HTTP client");
+    let relay_b = HttpRelay::new(&origin, Some(&token)).expect("an HTTP client");
+    let db_a = Mutex::new(init_db(Path::new(":memory:")).expect("an in-memory database"));
+    let db_b = Mutex::new(init_db(Path::new(":memory:")).expect("an in-memory database"));
+    let mut slot_a: Option<Session> = None;
+    let mut slot_b: Option<Session> = None;
+    db_a.lock().unwrap().execute_batch(BOOKS).unwrap();
+    block_on(commands::turn_on(
+        &db_a,
+        &mut slot_a,
+        &relay_a,
+        &origin,
+        Some(&token),
+        PASSWORD,
+    ))
+    .expect("A turns Sync on");
+    block_on(commands::add_phone(
+        &db_b,
+        &mut slot_b,
+        &relay_b,
+        &origin,
+        Some(&token),
+        Some(PASSWORD),
+        None,
+    ))
+    .expect("B joins the account");
+    let run = |db: &Mutex<Connection>, slot: &mut Option<Session>, relay: &HttpRelay| {
+        let session = slot.as_mut().expect("the phone has its keys open");
+        let dropped = block_on(commands::run_sync(db, None, session, relay));
+        assert!(!dropped, "the run kept its state");
+    };
+    run(&db_a, &mut slot_a, &relay_a);
+    run(&db_b, &mut slot_b, &relay_b);
+    assert_eq!(
+        snapshot(&db_b.lock().unwrap()),
+        snapshot(&db_a.lock().unwrap())
+    );
+    db_b.lock()
+        .unwrap()
+        .execute(
+            "UPDATE records SET note = 'lunch on B' WHERE id = 'rec_spend'",
+            [],
+        )
+        .unwrap();
+    run(&db_b, &mut slot_b, &relay_b);
+    run(&db_a, &mut slot_a, &relay_a);
+    assert_eq!(
+        snapshot(&db_a.lock().unwrap()),
+        snapshot(&db_b.lock().unwrap())
+    );
+    assert!(
+        snapshot(&db_a.lock().unwrap())
+            .iter()
+            .any(|row| row.starts_with("record|rec_spend|lunch on B|")),
+        "B's edit reached A"
+    );
 }

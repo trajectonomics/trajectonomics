@@ -1,22 +1,24 @@
 //! One sync run (`docs/sync-adapter.md`, "One sync run"). The driver owns the order of the steps and answers what the engine
 //! asks for. It runs the engine on the in-memory state, and after every step it saves the state and writes what the step
 //! settled in one `IMMEDIATE` transaction. A failed commit reloads the state the database holds and stops the run with
-//! `store-failed`, so a crash never leaves the cursor ahead of the rows it covers. No database lock is held across a
-//! relay call.
+//! `store-failed`, so a crash never leaves the cursor ahead of the rows it covers. When the state cannot be read back either,
+//! the run reports that its session must be dropped. No database lock is held across a relay call.
 
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::Mutex;
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use crate::sync::adapter::copy;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
 use crate::sync::adapter::store;
 use crate::sync::adapter::{OsRandom, Session, now_ms};
+use crate::sync::clock::{self, CLOCK_SQL};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::merge::RecordState;
 use crate::sync::engine::convert::to_serde;
 use crate::sync::engine::state::EnvelopeWire;
 use crate::sync::engine::{EngineState, Env, Input, Output, RecordWire, Request, step};
@@ -25,8 +27,19 @@ use crate::sync::tables::SYNCED;
 
 /// The most stale (`409`) replies one run takes. The fourth ends the push, and the next run sends again.
 pub const MAX_STALE_ROUNDS: u32 = 3;
+/// The most pull requests one run sends. A relay that keeps sending pages ends the run quietly, and the next run continues
+/// from the cursor the engine holds.
+pub const MAX_PULL_PAGES: u32 = 200;
+/// The most storage-generation changes one run follows. The next one ends the run with `generation-loop`.
+pub const MAX_GENERATION_RESTARTS: u32 = 3;
+/// The most membership entries a whole-log read takes. Past it, the read is refused as `log-too-large`.
+pub const MAX_LOG_ENTRIES: usize = 10_000;
 /// The fixed problem a run gives when the relay still lacks the log's entries after the one round of appends a run allows.
 pub const LOG_BEHIND: &str = "relay-log-behind";
+/// The fixed problem a run gives when the storage generation keeps changing under it.
+pub const GENERATION_LOOP: &str = "generation-loop";
+/// The fixed problem a whole-log read gives past `MAX_LOG_ENTRIES`.
+pub const LOG_TOO_LARGE: &str = "log-too-large";
 const STORE_FAILED: &str = "store-failed";
 
 /// Why a run ended early. A problem is a fixed code the status shows; `Quiet` ends a run with nothing to report.
@@ -54,7 +67,7 @@ pub struct WholeLog {
 }
 
 /// Reads every page of a space's membership log, from its first entry. Each page asks for the entries past the last one
-/// read; a page that does not move on is refused.
+/// read; a page that does not move on is refused, and so is a log past `MAX_LOG_ENTRIES`.
 pub async fn read_whole_log<R: RelayPort>(relay: &R, space: &str) -> Result<WholeLog, Failure> {
     let mut whole = WholeLog::default();
     let mut after: Option<i64> = None;
@@ -69,6 +82,9 @@ pub async fn read_whole_log<R: RelayPort>(relay: &R, space: &str) -> Result<Whol
             _ => None,
         });
         whole.entries.extend(page.entries);
+        if whole.entries.len() > MAX_LOG_ENTRIES {
+            return Err(Failure::Refused(LOG_TOO_LARGE));
+        }
         whole.envelopes.extend(page.envelopes);
         if page.notice.is_some() {
             whole.notice = page.notice;
@@ -115,6 +131,14 @@ pub struct Run<'a, R: RelayPort> {
     batches: u32,
     /// True once the relay accepted a batch in this run.
     pushed: bool,
+    /// True while the push phase runs. A `PushReady` output is acted on only then.
+    pushing: bool,
+    /// Pull requests sent in this run.
+    pages: u32,
+    /// Storage-generation changes this run has met.
+    restarts: u32,
+    /// True when the state could not be saved or read back. The caller then drops the session.
+    lost: bool,
 }
 
 impl<'a, R: RelayPort> Run<'a, R> {
@@ -135,12 +159,25 @@ impl<'a, R: RelayPort> Run<'a, R> {
             stale_rounds: 0,
             batches: 0,
             pushed: false,
+            pushing: false,
+            pages: 0,
+            restarts: 0,
+            lost: false,
         }
+    }
+
+    /// True when the run's state could not be saved or read back, so its session must be dropped.
+    pub fn lost(&self) -> bool {
+        self.lost
     }
 
     /// One full sync: the daily copy, the recheck, the local records, a pull, a push, and, after a push, a settled pull and
     /// the device comparison.
     pub async fn sync(&mut self) -> Result<(), Stop> {
+        self.session.warnings.clear();
+        // A batch an earlier run sent and never settled (the app was killed during the push) is unknown here. Its records
+        // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
+        self.step(Input::PushAbort)?;
         self.daily_copy();
         let outputs = self.step(Input::Recheck)?;
         self.drain(outputs).await?;
@@ -149,21 +186,43 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.drain(outputs).await?;
         self.push_phase().await?;
         if self.pushed {
-            let outputs = self.step(Input::SyncNow)?;
-            self.drain(outputs).await?;
-            let outputs = self.step(Input::Compare)?;
-            self.drain(outputs).await?;
+            self.settle_and_compare().await?;
         }
         Ok(())
     }
 
-    /// Prepares and sends batches while records need pushing. A stale reply pulls and prepares again (the engine asks for the
-    /// pull), and the stale rounds are bounded in `push_batch`. The loop ends when no batch was sent, so a record that cannot
-    /// be pushed yet (held, waiting or quarantined) cannot keep it going.
+    /// The settled pull after a push, then the device comparison. The comparison writes this device's `sync.device` record
+    /// and asks for it to be pushed (`push-ready`), so a `PushReady` is acted on here as in the push phase. Both run after
+    /// the local records and the first pull, so nothing is pushed before them.
+    async fn settle_and_compare(&mut self) -> Result<(), Stop> {
+        self.pushing = true;
+        let outcome = self.settle_then_compare().await;
+        self.pushing = false;
+        outcome
+    }
+
+    async fn settle_then_compare(&mut self) -> Result<(), Stop> {
+        let outputs = self.step(Input::SyncNow)?;
+        self.drain(outputs).await?;
+        let outputs = self.step(Input::Compare)?;
+        self.drain(outputs).await
+    }
+
+    /// Runs the push phase: batches are prepared and sent while records need pushing. A stale reply pulls and prepares again
+    /// (the engine asks for the pull), and the stale rounds are bounded in `push_batch`.
     async fn push_phase(&mut self) -> Result<(), Stop> {
+        self.pushing = true;
+        let outcome = self.push_loop().await;
+        self.pushing = false;
+        outcome
+    }
+
+    /// Prepares and sends batches while records need pushing. The loop ends when no batch was sent, so a record that cannot
+    /// be pushed yet (held, waiting or quarantined) cannot keep it going.
+    async fn push_loop(&mut self) -> Result<(), Stop> {
         while !self.session.state.dirty.is_empty() {
             let sent_before = self.batches;
-            let outputs = self.step(Input::PreparePush)?;
+            let outputs = self.prepare()?;
             self.drain(outputs).await?;
             if self.batches == sent_before {
                 break;
@@ -172,8 +231,39 @@ impl<'a, R: RelayPort> Run<'a, R> {
         Ok(())
     }
 
-    /// The person's decision on a held sync, then a sync.
+    /// Asks the engine for one push batch. A problem that comes with a batch, and `too-large` on its own, is a warning on
+    /// the status: the records that can be sent still go, and the run goes on. Any other problem stops the run.
+    fn prepare(&mut self) -> Result<Vec<Output>, Stop> {
+        let outputs = self.step(Input::PreparePush)?;
+        let sends = outputs.iter().any(|output| {
+            matches!(
+                output,
+                Output::Request {
+                    request: Request::Push { .. }
+                }
+            )
+        });
+        let mut kept = Vec::with_capacity(outputs.len());
+        for output in outputs {
+            match output {
+                Output::Problem { code } if sends || code == "too-large" => self.warn(&code),
+                other => kept.push(other),
+            }
+        }
+        Ok(kept)
+    }
+
+    /// Adds a warning to the session's status, once.
+    fn warn(&mut self, code: &str) {
+        if !self.session.warnings.iter().any(|known| known == code) {
+            self.session.warnings.push(code.to_string());
+        }
+    }
+
+    /// The person's decision on a held sync, then a sync. The local rows are read first, so the decision is made on the
+    /// person's newest edits: a deny pushes the device's own versions, and an edit made since the last run must be among them.
     pub async fn decide(&mut self, approve: bool) -> Result<(), Stop> {
+        self.record_local().await?;
         let input = if approve { Input::Approve } else { Input::Deny };
         let outputs = self.step(input)?;
         self.drain(outputs).await?;
@@ -247,30 +337,38 @@ impl<'a, R: RelayPort> Run<'a, R> {
         Ok(outputs)
     }
 
-    /// Writes what a step settled in one transaction with the saved state. A failure reloads the state the database holds.
+    /// Writes what a step settled in one transaction with the saved state. A failure reloads the state the database holds;
+    /// when that fails too, the run is marked lost.
     fn persist(&mut self, outputs: &[Output], flags: &[Flag]) -> Result<(), Stop> {
         let saved = serde_json::to_string(&self.session.state).map_err(|_| store_failed())?;
-        let result = commit(self.db, outputs, flags, &saved, now_ms());
-        match result {
+        match commit(self.db, outputs, flags, &saved, now_ms()) {
             Ok(()) => Ok(()),
             Err(_) => {
-                self.reload();
+                if !self.reload() {
+                    self.lost = true;
+                }
                 Err(store_failed())
             }
         }
     }
 
-    /// Puts the engine state the database holds back in memory, after a commit failed.
-    fn reload(&mut self) {
+    /// Puts the engine state the database holds back in memory, after a commit failed. Gives false when that state cannot
+    /// be read back. The session is then dropped, so no later commit can save a state ahead of its rows.
+    fn reload(&mut self) -> bool {
         let Ok(conn) = self.db.lock() else {
-            return;
+            return false;
         };
-        if let Ok(Some(row)) = store::load(&conn)
-            && let Some(text) = row.engine_json
-            && let Ok(state) = serde_json::from_str::<EngineState>(&text)
-        {
-            self.session.state = state;
-        }
+        let Ok(Some(row)) = store::load(&conn) else {
+            return false;
+        };
+        let Some(state) = row
+            .engine_json
+            .and_then(|text| serde_json::from_str::<EngineState>(&text).ok())
+        else {
+            return false;
+        };
+        self.session.state = state;
+        true
     }
 
     /// Answers the requests and the stops a step gave, in order, until none is left.
@@ -281,7 +379,14 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 Output::Request { request } => {
                     let next = match request {
                         Request::Pull { cursor } => self.pull_page(cursor).await?,
-                        Request::PushReady => self.step(Input::PreparePush)?,
+                        // Records waiting to be pushed are sent only in the push phase, after the local records and the pull.
+                        Request::PushReady => {
+                            if self.pushing {
+                                self.prepare()?
+                            } else {
+                                Vec::new()
+                            }
+                        }
                         Request::Push { body } => self.push_batch(body).await?,
                         Request::AppendLog { entry, envelopes } => {
                             self.append(entry, envelopes).await?
@@ -319,7 +424,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
         stop_of(failure)
     }
 
-    /// The generation a reply named, given to the engine before the reply's body.
+    /// The generation a reply named, given to the engine before the reply's body. Only the first generation the device sees
+    /// is recorded this way: a change goes through `restart`.
     fn generation(&mut self, generation: Option<String>) -> Result<Vec<Output>, Stop> {
         match generation {
             Some(generation) => self.step(Input::Generation {
@@ -329,13 +435,41 @@ impl<'a, R: RelayPort> Run<'a, R> {
         }
     }
 
+    /// True when a reply names a storage generation other than the one the engine holds (a relay restored from a backup).
+    fn changed(&self, generation: Option<&str>) -> bool {
+        matches!(
+            (self.session.state.generation.as_deref(), generation),
+            (Some(known), Some(named)) if known != named
+        )
+    }
+
+    /// A reply named a new storage generation. The engine starts the sync again from seq 0: its outputs are a pull from 0 and
+    /// a fetch of the log. The reply's body is not fed. A run follows at most `MAX_GENERATION_RESTARTS` changes; the next
+    /// one ends it with `generation-loop`.
+    fn restart(&mut self, generation: Option<String>) -> Result<Vec<Output>, Stop> {
+        self.restarts += 1;
+        if self.restarts > MAX_GENERATION_RESTARTS {
+            return Err(Stop::Problem(GENERATION_LOOP.to_string()));
+        }
+        self.step(Input::Generation { generation })
+    }
+
     async fn pull_page(&mut self, cursor: i64) -> Result<Vec<Output>, Stop> {
+        // A run sends at most `MAX_PULL_PAGES` pulls. The run ends quietly at the cap, and the next run continues from the
+        // cursor the engine holds.
+        self.pages += 1;
+        if self.pages > MAX_PULL_PAGES {
+            return Err(Stop::Quiet);
+        }
         let relay = self.relay;
         let space = self.session.state.space_id.clone();
         let reply = match relay.pull(&space, cursor, PULL_LIMIT).await {
             Ok(reply) => reply,
             Err(failure) => return Err(self.fail(failure)),
         };
+        if self.changed(reply.generation.as_deref()) {
+            return self.restart(reply.generation);
+        }
         let mut outputs = self.generation(reply.generation)?;
         outputs.extend(self.step(Input::Pull {
             response: to_serde(&reply.body),
@@ -349,6 +483,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let space = self.session.state.space_id.clone();
         match relay.push(&space, &body).await {
             Ok(reply) => {
+                if self.changed(reply.generation.as_deref()) {
+                    // The batch was answered by another generation, so its answer is not fed. The batch is dropped with
+                    // the rest of the old state, and every record stays dirty for the next push.
+                    let mut outputs = self.restart(reply.generation)?;
+                    outputs.extend(self.step(Input::PushAbort)?);
+                    return Ok(outputs);
+                }
                 self.pushed = true;
                 let mut outputs = self.generation(reply.generation)?;
                 outputs.extend(self.step(Input::PushAccepted { seqs: reply.body })?);
@@ -385,7 +526,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
             "envelopes": serde_json::to_value(&envelopes).unwrap_or(Value::Null),
         });
         match relay.append_log(&space, &body).await {
-            Ok(reply) => self.generation(reply.generation),
+            Ok(reply) => {
+                if self.changed(reply.generation.as_deref()) {
+                    return self.restart(reply.generation);
+                }
+                self.generation(reply.generation)
+            }
             Err(failure) => Err(self.fail(failure)),
         }
     }
@@ -397,6 +543,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
             Ok(whole) => whole,
             Err(failure) => return Err(self.fail(failure)),
         };
+        if self.changed(whole.generation.as_deref()) {
+            return self.restart(whole.generation);
+        }
         let mut outputs = self.generation(whole.generation.clone())?;
         let entries = Value::Array(whole.entries.iter().map(to_serde).collect());
         outputs.extend(self.step(Input::Log { entries })?);
@@ -441,12 +590,13 @@ fn commit(
     for output in outputs {
         match output {
             Output::Apply { records } => {
-                let incoming: Vec<_> = records
+                let incoming: Vec<RecordState> = records
                     .iter()
                     .map(|wire| wire.clone().into_record())
                     .collect();
                 mapper::apply(&tx, &incoming, now)?;
                 mapper::retry_held(&tx, now)?;
+                advance_clock(&tx, &incoming, now)?;
             }
             Output::LocalRefused {
                 record_type,
@@ -463,6 +613,37 @@ fn commit(
     tx.commit().map_err(|e| format!("commit: {e}"))
 }
 
+/// Moves the app's clock past the newest clock an apply writes (ADR 0006, decision 5). The mapper writes the merged clocks
+/// and no local tick, so without this a later edit on this phone could carry an older clock than a value it has just taken,
+/// and lose to it. The clock never moves back and keeps this phone's device id. A clock more than a day ahead of now is not
+/// taken; the engine has already quarantined such a change, so none reaches this point.
+fn advance_clock(tx: &Transaction<'_>, records: &[RecordState], now: u64) -> Result<(), String> {
+    let newest = records
+        .iter()
+        .flat_map(|record| record.fields.values().map(|(_, clock)| clock.as_str()))
+        .max();
+    let Some(newest) = newest else {
+        return Ok(());
+    };
+    let local: String = tx
+        .query_row(&format!("SELECT {CLOCK_SQL}"), [], |row| row.get(0))
+        .map_err(|e| format!("read the sync clock: {e}"))?;
+    let Ok(moved) = clock::receive(&local, newest, now) else {
+        return Ok(());
+    };
+    if moved == local {
+        return Ok(());
+    }
+    let parts =
+        clock::parse_clock(&moved).map_err(|_| "the sync clock is not a clock".to_string())?;
+    tx.execute(
+        "UPDATE sync_clock SET ms = ?1, counter = ?2 WHERE id = 1",
+        params![parts.ms as i64, parts.counter as i64],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("move the sync clock: {e}"))
+}
+
 fn store_failed() -> Stop {
     Stop::Problem(STORE_FAILED.to_string())
 }
@@ -471,6 +652,7 @@ fn store_failed() -> Stop {
 mod tests {
     use super::*;
     use crate::sync::adapter::relay::{LogPage, Me};
+    use crate::sync::core::record_plaintext::from_serde;
     use crate::sync::engine::setup;
 
     /// A relay that takes every append and never shows it: the log it serves stays as it was.
@@ -530,6 +712,213 @@ mod tests {
         }
     }
 
+    /// A relay whose every pull is an empty page that says `more`, with the cursor moved on each time. It records the limit
+    /// each pull asked for. Its other calls are unreachable.
+    struct Endless {
+        limits: Mutex<Vec<usize>>,
+    }
+
+    impl RelayPort for Endless {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            cursor: i64,
+            limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            self.limits.lock().unwrap().push(limit);
+            Ok(Reply {
+                body: from_serde(&json!({ "changes": [], "cursor": cursor + 1, "more": true })),
+                generation: None,
+            })
+        }
+
+        async fn push(&self, _space: &str, _body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            Err(Failure::Unreachable)
+        }
+    }
+
+    /// A relay that names a new storage generation on every answer, and sends empty pages that end.
+    struct Restarting {
+        answers: Mutex<u32>,
+    }
+
+    impl Restarting {
+        fn next_generation(&self) -> Option<String> {
+            let mut answers = self.answers.lock().unwrap();
+            *answers += 1;
+            Some(format!("{:032x}", *answers))
+        }
+    }
+
+    impl RelayPort for Restarting {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            Ok(Reply {
+                body: LogPage {
+                    entries: Vec::new(),
+                    envelopes: Vec::new(),
+                    more: false,
+                    notice: None,
+                },
+                generation: self.next_generation(),
+            })
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            _cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            Ok(Reply {
+                body: from_serde(&json!({ "changes": [], "cursor": 0, "more": false })),
+                generation: self.next_generation(),
+            })
+        }
+
+        async fn push(&self, _space: &str, _body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            Err(Failure::Unreachable)
+        }
+    }
+
+    /// A relay whose log has more entries than a whole-log read takes, in one page.
+    struct BigLog;
+
+    impl RelayPort for BigLog {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            Ok(Reply {
+                body: LogPage {
+                    entries: vec![JsonValue::Null; MAX_LOG_ENTRIES + 1],
+                    envelopes: Vec::new(),
+                    more: false,
+                    notice: None,
+                },
+                generation: None,
+            })
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            _cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn push(&self, _space: &str, _body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            Err(Failure::Unreachable)
+        }
+    }
+
+    /// A relay that counts the batches it is sent. Its other calls are unreachable.
+    struct Pushes {
+        batches: Mutex<u32>,
+    }
+
+    impl RelayPort for Pushes {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            _cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn push(&self, _space: &str, _body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            *self.batches.lock().unwrap() += 1;
+            Err(Failure::Unreachable)
+        }
+    }
+
     /// The session a phone makes when it turns Sync on, for a test to run on.
     fn fresh_session() -> Session {
         let mut random = OsRandom;
@@ -546,8 +935,26 @@ mod tests {
             keyring: turn.keyring,
             problem: None,
             notice: None,
+            warnings: Vec::new(),
             last_run_at: None,
         }
+    }
+
+    /// A database with the one row Sync keeps: a commit saves the state into it.
+    fn database_with_a_row(session: &Session) -> Mutex<Connection> {
+        let db = Mutex::new(crate::db::init_db(Path::new(":memory:")).unwrap());
+        store::put(
+            &db.lock().unwrap(),
+            &store::Row {
+                relay_url: "https://relay.test".to_string(),
+                account_id: session.account_id.clone(),
+                engine_json: None,
+                bundle_json: None,
+                last_run_at: None,
+            },
+        )
+        .unwrap();
+        db
     }
 
     fn append_request() -> Output {
@@ -564,19 +971,7 @@ mod tests {
             log: session.state.log.clone(),
             appends: Mutex::new(0),
         };
-        let db = Mutex::new(crate::db::init_db(Path::new(":memory:")).unwrap());
-        // The phone's row exists, as it does on a phone with Sync on: a commit saves the state into it.
-        store::put(
-            &db.lock().unwrap(),
-            &store::Row {
-                relay_url: "https://relay.test".to_string(),
-                account_id: "acct_driver".to_string(),
-                engine_json: None,
-                bundle_json: None,
-                last_run_at: None,
-            },
-        )
-        .unwrap();
+        let db = database_with_a_row(&session);
         let mut run = Run::new(&db, &relay, &mut session, None);
         let first = tauri::async_runtime::block_on(run.drain(vec![append_request()]));
         assert_eq!(first, Ok(()));
@@ -630,6 +1025,89 @@ mod tests {
         assert_eq!(
             stop_of(Failure::Refused("relay-bad-reply")),
             Stop::Problem("relay-bad-reply".to_string())
+        );
+    }
+
+    #[test]
+    fn a_run_asks_for_pages_of_the_pull_limit_and_ends_quietly_at_the_page_cap() {
+        let mut session = fresh_session();
+        let relay = Endless {
+            limits: Mutex::new(Vec::new()),
+        };
+        let db = database_with_a_row(&session);
+        let mut run = Run::new(&db, &relay, &mut session, None);
+        let outcome = tauri::async_runtime::block_on(run.sync());
+        assert_eq!(
+            outcome,
+            Err(Stop::Quiet),
+            "the cap ends the run, with no problem"
+        );
+        let limits = relay.limits.lock().unwrap();
+        assert_eq!(
+            limits.len(),
+            MAX_PULL_PAGES as usize,
+            "one pull per page, up to the cap"
+        );
+        assert!(
+            limits.iter().all(|limit| *limit == PULL_LIMIT),
+            "every page asks for {PULL_LIMIT} changes"
+        );
+    }
+
+    #[test]
+    fn a_log_past_the_entry_cap_is_refused_as_too_large() {
+        let outcome = tauri::async_runtime::block_on(read_whole_log(&BigLog, "space"));
+        assert_eq!(outcome.err(), Some(Failure::Refused(LOG_TOO_LARGE)));
+    }
+
+    #[test]
+    fn a_storage_generation_that_keeps_changing_ends_the_run_with_generation_loop() {
+        let mut session = fresh_session();
+        let relay = Restarting {
+            answers: Mutex::new(0),
+        };
+        let db = database_with_a_row(&session);
+        let mut run = Run::new(&db, &relay, &mut session, None);
+        let first = tauri::async_runtime::block_on(
+            run.drain(vec![Output::request(Request::Pull { cursor: 0 })]),
+        );
+        assert_eq!(first, Ok(()), "the first generation is only recorded");
+        let second = tauri::async_runtime::block_on(
+            run.drain(vec![Output::request(Request::Pull { cursor: 0 })]),
+        );
+        assert_eq!(
+            second,
+            Err(Stop::Problem(GENERATION_LOOP.to_string())),
+            "the fourth change ends the run"
+        );
+    }
+
+    #[test]
+    fn a_push_ready_output_outside_the_push_phase_sends_nothing() {
+        let mut session = fresh_session();
+        let relay = Pushes {
+            batches: Mutex::new(0),
+        };
+        let db = database_with_a_row(&session);
+        let mut run = Run::new(&db, &relay, &mut session, None);
+        // An edit makes a record dirty, so a prepare would have a batch to send.
+        let edited = run
+            .step(Input::Edit {
+                record_type: "tag".to_string(),
+                id: "tag_pending".to_string(),
+                field: "name".to_string(),
+                value: json!("Pending"),
+            })
+            .unwrap();
+        assert!(!edited.is_empty());
+        assert!(!run.session.state.dirty.is_empty());
+        let outcome =
+            tauri::async_runtime::block_on(run.drain(vec![Output::request(Request::PushReady)]));
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            *relay.batches.lock().unwrap(),
+            0,
+            "nothing is pushed outside the push phase"
         );
     }
 }

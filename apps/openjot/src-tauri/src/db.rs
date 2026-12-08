@@ -516,6 +516,8 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     // Sync state (ADR 0023). Every table created later in init_db must be created before this call,
     // so its triggers are generated.
     crate::sync::store::install(&conn)?;
+    // The floor clock is the zero clock on every phone (ADR 0023, decision 6): an install that wrote the old floor moves here.
+    crate::sync::store::move_old_floor(&conn)?;
 
     seed_defaults(&conn)?;
     // The card wallets exist now. A failed migration is logged and tried again on the next start.

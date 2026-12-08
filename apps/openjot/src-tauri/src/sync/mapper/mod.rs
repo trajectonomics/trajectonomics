@@ -326,6 +326,24 @@ fn sorted(value: JsonValue) -> JsonValue {
     }
 }
 
+/// True when a zero-clock `openjot.<column>` value is the column's own SQL default, evaluated (NULL when it has none). Such a
+/// value is not sent, because the other phone's default supplies it. A name that is not an OpenJot column is not a default.
+fn is_column_default(
+    conn: &Connection,
+    columns: &[ColumnMeta],
+    name: &str,
+    value: &JsonValue,
+) -> Result<bool, String> {
+    let Some(column) = name
+        .strip_prefix("openjot.")
+        .and_then(|bare| columns.iter().find(|candidate| candidate.name == bare))
+    else {
+        return Ok(false);
+    };
+    let default = columns::default_of(conn, column)?;
+    Ok(from_serde(&default) == *value)
+}
+
 /// The ledger and `openjot.*` fields of a row, derived from its columns and clocks. `Err` with the reason code when a
 /// transaction's legs cannot be written, so the record is not pushed.
 fn derive_fields(
@@ -423,13 +441,20 @@ fn read_row(
         .iter()
         .map(|(name, _, clock)| (name.clone(), clock.clone()))
         .collect();
-    // A zero-clock OpenJot column is the column's default, so it is not sent. A ledger field is always sent:
-    // `currency` is THB at the zero clock, and a virtual account's fields all are (sync-mapper.md).
-    let mut fields: BTreeMap<String, (JsonValue, String)> = derived
-        .into_iter()
-        .filter(|(name, _, clock)| clock != ZERO_CLOCK || !name.starts_with("openjot."))
-        .map(|(name, value, clock)| (name, (value, clock)))
-        .collect();
+    // A zero-clock OpenJot column that holds its column's default is not sent: the other phone's default supplies it. A
+    // zero-clock OpenJot value that is not the default is sent, because a seed writes it at the floor clock (ADR 0023,
+    // decision 6), and a phone without that seed could not apply the record. A ledger field is always sent: `currency` is
+    // THB at the zero clock, and a virtual account's fields all are (sync-mapper.md).
+    let mut fields: BTreeMap<String, (JsonValue, String)> = BTreeMap::new();
+    for (name, value, clock) in derived {
+        if clock == ZERO_CLOCK
+            && name.starts_with("openjot.")
+            && is_column_default(conn, columns, &name, &value)?
+        {
+            continue;
+        }
+        fields.insert(name, (value, clock));
+    }
     for extra in side::read_extras(conn, synced.record_type, key)? {
         if extra.field == "deleted" {
             continue;

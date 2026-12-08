@@ -1,7 +1,8 @@
 //! The relay (`docs/sync-adapter.md`, "The relay"). `RelayPort` has the seven calls a device makes; `HttpRelay` makes them
-//! over HTTP with reqwest, and the tests make them on an in-memory relay. Every request body is checked with core's wire
-//! validators before it is sent, and every reply is read by `json.rs` and checked before it is returned. A relay's own
-//! error word is never kept: each failure is a [`Failure`] with a fixed code.
+//! over HTTP with reqwest, and the tests make them on an in-memory relay. Every request body is checked before it is sent:
+//! a key bundle by its shape, and the other bodies by core's wire validators. Every reply is read by `json.rs` and checked
+//! as the CLI's reply schemas check it (`apps/cli/src/sync/relay/replies.ts`): strict objects, exact keys, hex lengths. A
+//! relay's own error word is never kept: each failure is a [`Failure`] with a fixed code.
 
 use std::future::Future;
 use std::time::Duration;
@@ -21,8 +22,13 @@ use crate::sync::engine::convert::to_serde;
 
 /// How long one request may take before the relay is unreachable.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// The pull page size the engine asks for (the wire limit is 200 changes; the CLI asks for 500 too).
-pub const PULL_LIMIT: usize = 500;
+/// The pull page size the engine asks for. The wire limit is 1000 changes. At the 64 KiB ciphertext limit, a page of 100
+/// changes is about 8.8 MB, above the 8 MiB body cap `json.rs` reads: such a page is refused as `relay-bad-reply`, and a
+/// page of about 95 of the largest changes is the most that fits.
+pub const PULL_LIMIT: usize = 100;
+
+/// The roles a space member may have (`packages/sync-core/src/log-rules.ts`).
+const ROLES: [&str; 5] = ["owner", "admin", "writer", "reader", "emergency"];
 
 /// Why a relay call gave no answer to use. Each carries a fixed code, never the relay's text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -227,6 +233,113 @@ fn generation_of(text: &str) -> Option<String> {
         .then(|| text.to_ascii_lowercase())
 }
 
+/// One lowercase hex digit, as the relay writes them.
+fn is_lower_hex(byte: u8) -> bool {
+    byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
+}
+
+/// True when `text` is lowercase hex of exactly `bytes` bytes.
+fn is_hex(text: &str, bytes: usize) -> bool {
+    text.len() == 2 * bytes && text.bytes().all(is_lower_hex)
+}
+
+/// True when `text` is lowercase hex of at least `bytes` bytes, in whole bytes.
+fn is_hex_at_least(text: &str, bytes: usize) -> bool {
+    text.len() >= 2 * bytes && text.len() % 2 == 0 && text.bytes().all(is_lower_hex)
+}
+
+/// True when `value` is an object whose members are the `required` ones and any of the `optional` ones, and nothing else:
+/// the CLI's `z.strictObject`.
+fn strict(value: &JsonValue, required: &[&str], optional: &[&str]) -> bool {
+    let JsonValue::Object(members) = value else {
+        return false;
+    };
+    members
+        .iter()
+        .all(|(name, _)| required.contains(&name.as_str()) || optional.contains(&name.as_str()))
+        && required.iter().all(|name| value.get(name).is_some())
+}
+
+/// The text a member holds, when it is a text that is not empty.
+fn text_member(value: &JsonValue, name: &str) -> Option<String> {
+    match value.get(name) {
+        Some(JsonValue::Str(text)) if !text.is_empty() => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// True when a member is a non-negative integer.
+fn natural(value: Option<&JsonValue>) -> bool {
+    matches!(value, Some(JsonValue::Int(number)) if *number >= 0)
+}
+
+/// True when a member is lowercase hex of exactly `bytes` bytes.
+fn hex_member(value: Option<&JsonValue>, bytes: usize) -> bool {
+    matches!(value, Some(JsonValue::Str(text)) if is_hex(text, bytes))
+}
+
+/// True when a bundle has the shape the CLI's `signedBundleSchema` gives (`apps/cli/src/sync/wire-schemas.ts`): strict
+/// objects, a version of at least 1, suite 1, a non-empty account id, 32-byte keys, a signature of 64 bytes, and a wrap of
+/// one of the three kinds. Whether the signature verifies is for the engine to check when it opens the bundle.
+pub fn check_bundle(bundle: &JsonValue) -> bool {
+    if !strict(
+        bundle,
+        &[
+            "version",
+            "suite",
+            "accountId",
+            "publicKeys",
+            "encryptedIdentity",
+            "wraps",
+            "signature",
+        ],
+        &[],
+    ) {
+        return false;
+    }
+    let keys_ok = bundle.get("publicKeys").is_some_and(|keys| {
+        strict(keys, &["x25519", "ed25519"], &[])
+            && hex_member(keys.get("x25519"), 32)
+            && hex_member(keys.get("ed25519"), 32)
+    });
+    let encrypted_ok = matches!(bundle.get("encryptedIdentity"), Some(JsonValue::Str(text)) if is_hex_at_least(text, 41));
+    let wraps_ok = matches!(bundle.get("wraps"), Some(JsonValue::Array(wraps)) if wraps.iter().all(check_wrap));
+    matches!(bundle.get("version"), Some(JsonValue::Int(version)) if *version >= 1)
+        && matches!(bundle.get("suite"), Some(JsonValue::Int(1)))
+        && text_member(bundle, "accountId").is_some()
+        && keys_ok
+        && encrypted_ok
+        && wraps_ok
+        && hex_member(bundle.get("signature"), 64)
+}
+
+/// One wrap of the account root key, by its kind: a password wrap, a recovery wrap or an emergency kit.
+fn check_wrap(wrap: &JsonValue) -> bool {
+    let sealed_ok = |value: Option<&JsonValue>| matches!(value, Some(JsonValue::Str(text)) if is_hex_at_least(text, 41));
+    match wrap.get("kind") {
+        Some(JsonValue::Str(kind)) if kind == "password" => {
+            strict(wrap, &["kind", "argon2", "salt", "sealed"], &[])
+                && wrap.get("argon2").is_some_and(|argon2| {
+                    strict(argon2, &["m", "t", "p"], &[])
+                        && natural(argon2.get("m"))
+                        && natural(argon2.get("t"))
+                        && natural(argon2.get("p"))
+                })
+                && hex_member(wrap.get("salt"), 16)
+                && sealed_ok(wrap.get("sealed"))
+        }
+        Some(JsonValue::Str(kind)) if kind == "recovery" => {
+            strict(wrap, &["kind", "sealed"], &[]) && sealed_ok(wrap.get("sealed"))
+        }
+        Some(JsonValue::Str(kind)) if kind == "emergency" => {
+            strict(wrap, &["kind", "kitId", "sealed"], &[])
+                && text_member(wrap, "kitId").is_some()
+                && sealed_ok(wrap.get("sealed"))
+        }
+        _ => false,
+    }
+}
+
 /// The body of a reply, when the protocol gives it one of this shape.
 fn field<'a>(body: &'a JsonValue, name: &str) -> Result<&'a JsonValue, Failure> {
     body.get(name).ok_or(Failure::Refused("relay-bad-reply"))
@@ -250,42 +363,163 @@ fn refused_by(failure: crate::sync::core::wire_fields::WireFailure) -> Failure {
     Failure::Refused(failure.code.as_str())
 }
 
+/// Reads `GET /v1/me` as the CLI's `meSchema` reads it: the five members exactly, a non-empty account id, a generation of
+/// 32 hex or null, a bundle or null, `keys_held`, and the spaces, each a strict object of a 32-hex id and a role.
+fn read_me(body: &JsonValue, generation: Option<String>) -> Result<Reply<Me>, Failure> {
+    let bad = Failure::Refused("relay-bad-reply");
+    if !strict(
+        body,
+        &["account_id", "generation", "keys", "keys_held", "spaces"],
+        &[],
+    ) {
+        return Err(bad);
+    }
+    let account_id = text_of(field(body, "account_id")?)?;
+    if account_id.is_empty() {
+        return Err(bad);
+    }
+    match body.get("generation") {
+        Some(JsonValue::Null) => {}
+        Some(JsonValue::Str(text)) if is_hex(text, 16) => {}
+        _ => return Err(bad),
+    }
+    let keys = match body.get("keys") {
+        Some(JsonValue::Null) => None,
+        Some(bundle) if check_bundle(bundle) => Some(to_serde(bundle)),
+        _ => return Err(bad),
+    };
+    if !matches!(body.get("keys_held"), Some(JsonValue::Bool(_))) {
+        return Err(bad);
+    }
+    let JsonValue::Array(items) = field(body, "spaces")? else {
+        return Err(bad);
+    };
+    let mut spaces = Vec::with_capacity(items.len());
+    for item in items {
+        if !strict(item, &["space_id", "role"], &[]) {
+            return Err(bad);
+        }
+        let space_id = text_of(field(item, "space_id")?)?;
+        let role_ok = matches!(item.get("role"), Some(JsonValue::Str(role)) if ROLES.contains(&role.as_str()));
+        if !is_hex(&space_id, 16) || !role_ok {
+            return Err(bad);
+        }
+        spaces.push(space_id);
+    }
+    Ok(Reply {
+        body: Me {
+            account_id,
+            keys,
+            spaces,
+        },
+        generation,
+    })
+}
+
+/// Reads a log page as the CLI's `logPageSchema` reads it: `entries`, `envelopes` and `more`, and a `notice` when there is
+/// one. Each envelope is a strict object of its number, its recipient, its epoch and its sealed bytes.
+fn read_log_page(body: &JsonValue, generation: Option<String>) -> Result<Reply<LogPage>, Failure> {
+    let bad = Failure::Refused("relay-bad-reply");
+    if !strict(body, &["entries", "envelopes", "more"], &["notice"]) {
+        return Err(bad);
+    }
+    let JsonValue::Array(entries) = field(body, "entries")? else {
+        return Err(bad);
+    };
+    let JsonValue::Array(envelopes) = field(body, "envelopes")? else {
+        return Err(bad);
+    };
+    let mut decoded = Vec::with_capacity(envelopes.len());
+    for envelope in envelopes {
+        if !strict(envelope, &["n", "recipient", "epoch", "sealed"], &[])
+            || !natural(envelope.get("n"))
+        {
+            return Err(bad);
+        }
+        let sealed = from_base64url(&text_of(field(envelope, "sealed")?)?)
+            .ok_or(Failure::Refused("bad-encoding"))?;
+        decoded.push(LogEnvelope {
+            recipient: text_of(field(envelope, "recipient")?)?,
+            epoch: match field(envelope, "epoch")? {
+                JsonValue::Int(epoch) if *epoch >= 0 => *epoch,
+                _ => return Err(bad),
+            },
+            sealed,
+        });
+    }
+    let more = match field(body, "more")? {
+        JsonValue::Bool(more) => *more,
+        _ => return Err(bad),
+    };
+    Ok(Reply {
+        body: LogPage {
+            entries: entries.clone(),
+            envelopes: decoded,
+            more,
+            notice: body.get("notice").cloned(),
+        },
+        generation,
+    })
+}
+
+/// Reads an append's reply: the number of the entry the relay stored, and its head (`{n, head}`, as the CLI reads it).
+fn read_appended(body: &JsonValue) -> Result<(), Failure> {
+    if !strict(body, &["n", "head"], &[])
+        || !natural(body.get("n"))
+        || !hex_member(body.get("head"), 32)
+    {
+        return Err(Failure::Refused("relay-bad-reply"));
+    }
+    Ok(())
+}
+
+/// Reads a key bundle's reply: the version the relay holds (`{version}`).
+fn read_version(body: &JsonValue) -> Result<(), Failure> {
+    let version_ok = matches!(body.get("version"), Some(JsonValue::Int(version)) if *version >= 1);
+    if !strict(body, &["version"], &[]) || !version_ok {
+        return Err(Failure::Refused("relay-bad-reply"));
+    }
+    Ok(())
+}
+
+/// Reads a space's creation reply: its generation, 16 bytes of hex (`{generation}`).
+fn read_created(body: &JsonValue) -> Result<String, Failure> {
+    if !strict(body, &["generation"], &[]) {
+        return Err(Failure::Refused("relay-bad-reply"));
+    }
+    match body.get("generation") {
+        Some(JsonValue::Str(text)) if is_hex(text, 16) => Ok(text.clone()),
+        _ => Err(Failure::Refused("relay-bad-reply")),
+    }
+}
+
+/// Reads a push's reply: one seq for each change, in order (`{seqs}`).
+fn read_seqs(body: &JsonValue) -> Result<Vec<i64>, Failure> {
+    if !strict(body, &["seqs"], &[]) {
+        return Err(Failure::Refused("relay-bad-reply"));
+    }
+    let JsonValue::Array(items) = field(body, "seqs")? else {
+        return Err(Failure::Refused("relay-bad-reply"));
+    };
+    items.iter().map(int_of).collect()
+}
+
 impl RelayPort for HttpRelay {
     async fn me(&self) -> Result<Reply<Me>, Failure> {
         let answer = self.send(reqwest::Method::GET, "/v1/me", None).await?;
         let body = read_ok(&answer, false, false)?;
-        let account_id = text_of(field(&body, "account_id")?)?;
-        if account_id.is_empty() {
-            return Err(Failure::Refused("relay-bad-reply"));
-        }
-        let keys = match body.get("keys") {
-            None | Some(JsonValue::Null) => None,
-            Some(bundle) => Some(to_serde(bundle)),
-        };
-        let mut spaces = Vec::new();
-        if let JsonValue::Array(items) = field(&body, "spaces")? {
-            for item in items {
-                spaces.push(text_of(field(item, "space_id")?)?);
-            }
-        } else {
-            return Err(Failure::Refused("relay-bad-reply"));
-        }
-        Ok(Reply {
-            body: Me {
-                account_id,
-                keys,
-                spaces,
-            },
-            generation: answer.generation,
-        })
+        read_me(&body, answer.generation)
     }
 
     async fn put_keys(&self, bundle: &Value) -> Result<Reply<()>, Failure> {
+        if !check_bundle(&from_serde(bundle)) {
+            return Err(Failure::Refused("bad-bundle"));
+        }
         let answer = self
             .send(reqwest::Method::PUT, "/v1/me/keys", Some(bundle))
             .await?;
         let body = read_ok(&answer, false, false)?;
-        int_of(field(&body, "version")?)?;
+        read_version(&body)?;
         Ok(Reply {
             body: (),
             generation: answer.generation,
@@ -298,8 +532,7 @@ impl RelayPort for HttpRelay {
             .send(reqwest::Method::POST, "/v1/spaces", Some(body))
             .await?;
         let reply = read_ok(&answer, false, false)?;
-        let generation = generation_of(&text_of(field(&reply, "generation")?)?)
-            .ok_or(Failure::Refused("relay-bad-reply"))?;
+        let generation = read_created(&reply)?;
         Ok(Reply {
             body: (),
             generation: Some(generation),
@@ -313,38 +546,7 @@ impl RelayPort for HttpRelay {
         };
         let answer = self.send(reqwest::Method::GET, &path, None).await?;
         let body = read_ok(&answer, true, false)?;
-        let JsonValue::Array(entries) = field(&body, "entries")? else {
-            return Err(Failure::Refused("relay-bad-reply"));
-        };
-        let JsonValue::Array(envelopes) = field(&body, "envelopes")? else {
-            return Err(Failure::Refused("relay-bad-reply"));
-        };
-        let mut decoded = Vec::with_capacity(envelopes.len());
-        for envelope in envelopes {
-            let sealed = from_base64url(&text_of(field(envelope, "sealed")?)?)
-                .ok_or(Failure::Refused("bad-encoding"))?;
-            decoded.push(LogEnvelope {
-                recipient: text_of(field(envelope, "recipient")?)?,
-                epoch: match field(envelope, "epoch")? {
-                    JsonValue::Int(epoch) => *epoch,
-                    _ => return Err(Failure::Refused("relay-bad-reply")),
-                },
-                sealed,
-            });
-        }
-        let more = match field(&body, "more")? {
-            JsonValue::Bool(more) => *more,
-            _ => return Err(Failure::Refused("relay-bad-reply")),
-        };
-        Ok(Reply {
-            body: LogPage {
-                entries: entries.clone(),
-                envelopes: decoded,
-                more,
-                notice: body.get("notice").cloned(),
-            },
-            generation: answer.generation,
-        })
+        read_log_page(&body, answer.generation)
     }
 
     async fn append_log(&self, space: &str, body: &Value) -> Result<Reply<()>, Failure> {
@@ -357,7 +559,7 @@ impl RelayPort for HttpRelay {
             )
             .await?;
         let reply = read_ok(&answer, true, false)?;
-        int_of(field(&reply, "n")?)?;
+        read_appended(&reply)?;
         Ok(Reply {
             body: (),
             generation: answer.generation,
@@ -397,13 +599,7 @@ impl RelayPort for HttpRelay {
             )
             .await?;
         let reply = read_ok(&answer, true, true)?;
-        let JsonValue::Array(items) = field(&reply, "seqs")? else {
-            return Err(Failure::Refused("relay-bad-reply"));
-        };
-        let seqs = items
-            .iter()
-            .map(int_of)
-            .collect::<Result<Vec<i64>, Failure>>()?;
+        let seqs = read_seqs(&reply)?;
         Ok(Reply {
             body: seqs,
             generation: answer.generation,
@@ -477,6 +673,7 @@ pub fn host_of(origin: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::engine::setup;
 
     #[test]
     fn an_origin_is_https_or_loopback_http_with_a_port_and_nothing_else() {
@@ -551,5 +748,93 @@ mod tests {
         assert_eq!(generation_of("ABCD"), Some("abcd".to_string()));
         assert_eq!(generation_of("xyz"), None);
         assert_eq!(generation_of(""), None);
+    }
+
+    #[test]
+    fn the_pull_page_asks_for_one_hundred_changes_under_the_wire_limit() {
+        assert_eq!(PULL_LIMIT, 100);
+        assert!(PULL_LIMIT <= crate::sync::core::wire_limits::WIRE_LIMITS.pull_page);
+    }
+
+    #[test]
+    fn put_keys_refuses_a_malformed_bundle_before_it_is_sent() {
+        // Nothing listens on port 9 here: a bundle that was sent would fail as unreachable, not as refused.
+        let relay = HttpRelay::new("http://127.0.0.1:9", None).expect("an HTTP client");
+        let outcome = tauri::async_runtime::block_on(relay.put_keys(&json!({ "version": 1 })));
+        assert_eq!(outcome.err(), Some(Failure::Refused("bad-bundle")));
+    }
+
+    /// A bundle the device itself makes, which the relay must accept.
+    fn a_real_bundle() -> Value {
+        let mut random = crate::sync::adapter::OsRandom;
+        let mut env = crate::sync::engine::Env {
+            now_ms: 0,
+            random: &mut random,
+        };
+        setup::turn_on("acct_shape", "correct horse battery", &mut env)
+            .unwrap()
+            .bundle
+    }
+
+    #[test]
+    fn a_bundle_the_device_makes_has_the_shape_the_cli_accepts() {
+        assert!(check_bundle(&from_serde(&a_real_bundle())));
+    }
+
+    #[test]
+    fn a_bundle_with_an_extra_member_or_a_short_key_is_refused_before_it_is_sent() {
+        let mut extra = a_real_bundle();
+        extra["unexpected"] = json!(1);
+        assert!(!check_bundle(&from_serde(&extra)));
+        let mut short = a_real_bundle();
+        short["publicKeys"]["ed25519"] = json!("abcd");
+        assert!(!check_bundle(&from_serde(&short)));
+        let mut no_account = a_real_bundle();
+        no_account["accountId"] = json!("");
+        assert!(!check_bundle(&from_serde(&no_account)));
+    }
+
+    #[test]
+    fn a_me_reply_is_read_only_with_exactly_the_members_the_cli_reads() {
+        let space = "ab".repeat(16);
+        let valid = json!({
+            "account_id": "acct_x",
+            "generation": null,
+            "keys": null,
+            "keys_held": false,
+            "spaces": [{ "space_id": space, "role": "owner" }],
+        });
+        let me = read_me(&from_serde(&valid), None).unwrap();
+        assert_eq!(me.body.account_id, "acct_x");
+        assert_eq!(me.body.spaces, vec!["ab".repeat(16)]);
+        let mut extra = valid.clone();
+        extra["extra"] = json!(true);
+        assert!(read_me(&from_serde(&extra), None).is_err());
+        let mut empty_id = valid.clone();
+        empty_id["account_id"] = json!("");
+        assert!(read_me(&from_serde(&empty_id), None).is_err());
+        let mut short_space = valid.clone();
+        short_space["spaces"] = json!([{ "space_id": "ab", "role": "owner" }]);
+        assert!(read_me(&from_serde(&short_space), None).is_err());
+        let mut bad_role = valid;
+        bad_role["spaces"] = json!([{ "space_id": "ab".repeat(16), "role": "root" }]);
+        assert!(read_me(&from_serde(&bad_role), None).is_err());
+    }
+
+    #[test]
+    fn a_log_page_and_the_small_replies_are_read_strictly() {
+        let page = json!({ "entries": [], "envelopes": [], "more": false });
+        assert!(read_log_page(&from_serde(&page), None).is_ok());
+        let mut extra = page.clone();
+        extra["extra"] = json!(1);
+        assert!(read_log_page(&from_serde(&extra), None).is_err());
+        assert!(read_appended(&from_serde(&json!({ "n": 1, "head": "ab".repeat(32) }))).is_ok());
+        assert!(read_appended(&from_serde(&json!({ "n": 1, "head": "ab" }))).is_err());
+        assert!(read_version(&from_serde(&json!({ "version": 1 }))).is_ok());
+        assert!(read_version(&from_serde(&json!({ "version": 0 }))).is_err());
+        assert!(read_created(&from_serde(&json!({ "generation": "ab".repeat(16) }))).is_ok());
+        assert!(read_created(&from_serde(&json!({ "generation": "ab" }))).is_err());
+        assert!(read_seqs(&from_serde(&json!({ "seqs": [1, 2] }))).is_ok());
+        assert!(read_seqs(&from_serde(&json!({ "seqs": [1], "x": 2 }))).is_err());
     }
 }

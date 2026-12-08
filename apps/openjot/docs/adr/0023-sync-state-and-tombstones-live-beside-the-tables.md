@@ -78,9 +78,12 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
 6. **Rows the app writes by itself carry the floor clock.** The seeds (the banks, the cash
    wallet, the investment apps, the card wallets, the default categories and the merchant rules)
    and each recurring posting are written by the app, not by a person. Their base clock is the
-   floor: millisecond 0, counter 0 and this device's id (`FLOOR_CLOCK_SQL` in `sync/clock.rs`).
-   Every real clock is greater, so a person's edit or delete on any phone wins over a default
-   another phone wrote later. Without the floor, the default's tick would be the newer clock.
+   floor: millisecond 0, counter 0 and a zero device id, the same on every phone (`FLOOR_CLOCK_SQL`
+   in `sync/clock.rs`). So the same seed on two phones has the same clock and merges to no change.
+   Every real clock is greater, so a person's edit or delete on any phone wins over a default another
+   phone wrote later. Without the floor, the default's tick would be the newer clock. A floor written
+   per device before #1503 moves to the zero clock once, when the database opens
+   (`store::move_old_floor`). The choice is reversible.
    `store::seed_row` writes a seed: a seed the person deleted is never seeded again
    (its tombstone holds), and a seed that is still exactly as written, with no edit, gets the
    floor. `store::set_floor` gives a posting the floor after its record and tags are written. A
@@ -101,7 +104,9 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
   real change, which moves `_legs` once.
 - **A cloned install shares a device id.** A restored disk image has the same `sync_clock` row
   as the original, so two devices can write the same clock. Two devices with the same id cannot
-  break a tie, so #1355 must give a clone a new device id before it syncs.
+  break a tie, so a clone must get a new device id before it syncs. `unlock_keys` does that: when the keys
+  do not open or do not match the saved state, `drop_restored` drops the state and renews the device id in
+  one transaction (`RENEW_DEVICE_SQL`).
 - **Seeded wallets and categories share fixed ids across phones.** The banks, the cash wallet,
   the investment apps and the default categories have the same ids on every install, so they
   merge rather than duplicate.

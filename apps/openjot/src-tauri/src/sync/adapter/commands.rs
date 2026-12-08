@@ -18,6 +18,7 @@ use crate::sync::adapter::keys::{Blob, rebuild_keyring};
 use crate::sync::adapter::relay::{HttpRelay, RelayPort, host_of, origin_of};
 use crate::sync::adapter::store::{self, Row};
 use crate::sync::adapter::{OsRandom, Session, SyncService, now_ms};
+use crate::sync::clock::RENEW_DEVICE_SQL;
 use crate::sync::core::log_envelopes::Envelope;
 use crate::sync::engine::setup::{self, Unlocked};
 use crate::sync::engine::{Candidate, EngineState, Env, Keyring};
@@ -57,6 +58,8 @@ pub struct Status {
     pub relay_host: Option<String>,
     /// A fixed notice, such as `copy-failed`.
     pub notice: Option<String>,
+    /// The fixed codes of the last run's warnings, such as `too-large`. A warning does not stop a run.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -67,7 +70,7 @@ pub struct HeldBy {
 }
 
 /// What turning Sync on gives: the recovery key, shown once, and the keystore blob the app seals.
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TurnOnReply {
     pub recovery_key: String,
@@ -75,10 +78,28 @@ pub struct TurnOnReply {
 }
 
 /// What adding a phone gives: the keystore blob the app seals.
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeystoreReply {
     pub keystore_blob: String,
+}
+
+/// Neither reply's `Debug` shows what it carries: the recovery key and the keystore blob hold the account's secrets.
+impl std::fmt::Debug for TurnOnReply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TurnOnReply")
+            .field("recovery_key", &"<redacted>")
+            .field("keystore_blob", &"<redacted>")
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for KeystoreReply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeystoreReply")
+            .field("keystore_blob", &"<redacted>")
+            .finish()
+    }
 }
 
 fn str_error(code: &'static str) -> String {
@@ -95,9 +116,23 @@ fn save_row(db: &Mutex<Connection>, row: &Row) -> Result<(), &'static str> {
     store::put(&conn, row).map_err(|_| STORE_FAILED)
 }
 
-fn drop_engine(db: &Mutex<Connection>) -> Result<(), &'static str> {
+/// Drops the engine state of a restored copy, and gives the phone's clock a new device id in the same transaction (ADR 0023).
+/// The copy shares its device id with the phone it was taken from, and two phones with one id cannot break a tie.
+fn drop_restored(db: &Mutex<Connection>) -> Result<(), &'static str> {
     let conn = db.lock().map_err(|_| STORE_FAILED)?;
-    store::drop_state(&conn).map_err(|_| STORE_FAILED)
+    let tx = conn.unchecked_transaction().map_err(|_| STORE_FAILED)?;
+    store::drop_state(&tx).map_err(|_| STORE_FAILED)?;
+    tx.execute(RENEW_DEVICE_SQL, []).map_err(|_| STORE_FAILED)?;
+    tx.commit().map_err(|_| STORE_FAILED)
+}
+
+/// Settles a run's session once the run ended: a session whose state could not be saved or read back is dropped, and the
+/// status keeps `store-failed` as its code, until the keys are opened again.
+pub fn settle_run(slot: &mut Option<Session>, lost: &mut Option<&'static str>, dropped: bool) {
+    if dropped {
+        *slot = None;
+        *lost = Some(STORE_FAILED);
+    }
 }
 
 /// The password, Unicode-normalised to NFC, has between 12 and 1024 characters.
@@ -124,7 +159,7 @@ pub fn unlock_keys(
     {
         match open_session(&row, keystore_blob) {
             Ok(session) => *slot = Some(session),
-            Err(_) => drop_engine(db)?,
+            Err(_) => drop_restored(db)?,
         }
     }
     Ok(())
@@ -182,10 +217,12 @@ fn held_by(changes: &[Candidate]) -> Vec<HeldBy> {
         .collect()
 }
 
-/// The status a session and the database give. No session and a saved state is `locked`: the keys are not open.
+/// The status a session and the database give. No session and a saved state is `locked`: the keys are not open, and `lost`
+/// is the code of the run that dropped the session, if one did.
 pub fn status_of(
     db: &Mutex<Connection>,
     session: Option<&Session>,
+    lost: Option<&'static str>,
 ) -> Result<Status, &'static str> {
     let conn = db.lock().map_err(|_| STORE_FAILED)?;
     let row = store::load(&conn).map_err(|_| STORE_FAILED)?;
@@ -200,6 +237,7 @@ pub fn status_of(
         last_run_at: None,
         relay_host: None,
         notice: None,
+        warnings: Vec::new(),
     };
     let Some(row) = row else {
         return Ok(status);
@@ -213,8 +251,10 @@ pub fn status_of(
     }
     status.state = "locked";
     let Some(session) = session else {
+        status.problem = lost.map(str::to_string);
         return Ok(status);
     };
+    status.warnings = session.warnings.clone();
     status.state = if session.problem.is_some() {
         "problem"
     } else if session.state.held.is_empty() {
@@ -233,7 +273,7 @@ pub fn status_of(
 
 /// The status a command gives while a run holds the session: the saved state is still there, so it reads `syncing`.
 fn status_while_running(db: &Mutex<Connection>) -> Result<Status, &'static str> {
-    let mut status = status_of(db, None)?;
+    let mut status = status_of(db, None, None)?;
     if status.state == "locked" {
         status.state = "syncing";
     }
@@ -295,6 +335,7 @@ pub async fn turn_on<R: RelayPort>(
         keyring: turn.keyring,
         problem: None,
         notice: None,
+        warnings: Vec::new(),
         last_run_at: None,
     });
     Ok(TurnOnReply {
@@ -386,6 +427,7 @@ pub async fn add_phone<R: RelayPort>(
         keyring: joined.keyring,
         problem: None,
         notice: None,
+        warnings: Vec::new(),
         last_run_at: None,
     });
     Ok(KeystoreReply { keystore_blob })
@@ -414,33 +456,37 @@ fn open_session(row: &Row, keystore_blob: Option<&str>) -> Result<Session, &'sta
         keyring,
         problem: None,
         notice: None,
+        warnings: Vec::new(),
         last_run_at: row.last_run_at,
     })
 }
 
-/// One sync run over the session. Its outcome is kept on the session for the status.
+/// One sync run over the session. Its outcome is kept on the session for the status. Gives true when the run's state could
+/// not be saved or read back, so the caller drops the session (`settle_run`).
 pub async fn run_sync<R: RelayPort>(
     db: &Mutex<Connection>,
     copies: Option<&Path>,
     session: &mut Session,
     relay: &R,
-) {
+) -> bool {
     let mut run = Run::new(db, relay, session, copies);
     let outcome = run.sync().await;
     run.finish(&outcome);
+    run.lost()
 }
 
-/// The person's decision on the held changes, then a run (`sync_decide_hold`).
+/// The person's decision on the held changes, then a run (`sync_decide_hold`). Gives true when the session must be dropped.
 pub async fn run_decide<R: RelayPort>(
     db: &Mutex<Connection>,
     copies: Option<&Path>,
     session: &mut Session,
     relay: &R,
     approve: bool,
-) {
+) -> bool {
     let mut run = Run::new(db, relay, session, copies);
     let outcome = run.decide(approve).await;
     run.finish(&outcome);
+    run.lost()
 }
 
 fn relay_for(session: &Session) -> Result<HttpRelay, &'static str> {
@@ -450,14 +496,23 @@ fn relay_for(session: &Session) -> Result<HttpRelay, &'static str> {
     )
 }
 
-/// The status the screens read. It never waits for a run: while one holds the session, it says `syncing`.
-#[tauri::command]
+/// The lost code of the last run that dropped its session, if one did and the keys are not open again.
+fn lost_guard(
+    service: &SyncService,
+) -> Result<std::sync::MutexGuard<'_, Option<&'static str>>, String> {
+    service.lost.lock().map_err(|_| str_error(STORE_FAILED))
+}
+
+/// The status the screens read. It never waits for a run: while one holds the session, it says `syncing`. It is `async`
+/// because it locks the database, which a run may hold, so it must not block the main thread.
+#[tauri::command(async)]
 pub fn sync_status(
     db: State<'_, DbState>,
     service: State<'_, SyncService>,
 ) -> Result<Status, String> {
+    let lost = *lost_guard(&service)?;
     match service.session.try_lock() {
-        Ok(slot) => status_of(&db.0, slot.as_ref()).map_err(str_error),
+        Ok(slot) => status_of(&db.0, slot.as_ref(), lost).map_err(str_error),
         Err(_) => status_while_running(&db.0).map_err(str_error),
     }
 }
@@ -526,7 +581,11 @@ pub async fn sync_unlock(
 ) -> Result<Status, String> {
     let mut slot = service.session.lock().await;
     unlock_keys(&db.0, &mut slot, keystore_blob.as_deref()).map_err(str_error)?;
-    status_of(&db.0, slot.as_ref()).map_err(str_error)
+    let mut lost = lost_guard(&service)?;
+    if slot.is_some() {
+        *lost = None;
+    }
+    status_of(&db.0, slot.as_ref(), *lost).map_err(str_error)
 }
 
 /// One sync run (`sync_now`). With no keys open it runs nothing and gives the status it has.
@@ -536,11 +595,16 @@ pub async fn sync_now(
     service: State<'_, SyncService>,
 ) -> Result<Status, String> {
     let mut slot = service.session.lock().await;
-    if let Some(session) = slot.as_mut() {
-        let relay = relay_for(session).map_err(str_error)?;
-        run_sync(&db.0, service.copies.as_deref(), session, &relay).await;
-    }
-    status_of(&db.0, slot.as_ref()).map_err(str_error)
+    let dropped = match slot.as_mut() {
+        Some(session) => {
+            let relay = relay_for(session).map_err(str_error)?;
+            run_sync(&db.0, service.copies.as_deref(), session, &relay).await
+        }
+        None => false,
+    };
+    let mut lost = lost_guard(&service)?;
+    settle_run(&mut slot, &mut lost, dropped);
+    status_of(&db.0, slot.as_ref(), *lost).map_err(str_error)
 }
 
 /// The person approves or denies the held changes, then a run (`sync_decide_hold`).
@@ -551,11 +615,16 @@ pub async fn sync_decide_hold(
     approve: bool,
 ) -> Result<Status, String> {
     let mut slot = service.session.lock().await;
-    if let Some(session) = slot.as_mut() {
-        let relay = relay_for(session).map_err(str_error)?;
-        run_decide(&db.0, service.copies.as_deref(), session, &relay, approve).await;
-    }
-    status_of(&db.0, slot.as_ref()).map_err(str_error)
+    let dropped = match slot.as_mut() {
+        Some(session) => {
+            let relay = relay_for(session).map_err(str_error)?;
+            run_decide(&db.0, service.copies.as_deref(), session, &relay, approve).await
+        }
+        None => false,
+    };
+    let mut lost = lost_guard(&service)?;
+    settle_run(&mut slot, &mut lost, dropped);
+    status_of(&db.0, slot.as_ref(), *lost).map_err(str_error)
 }
 
 /// Turns Sync off on this phone (`sync_turn_off`). The records, their clocks and the mapper's tables stay; the keys and the
@@ -567,5 +636,7 @@ pub async fn sync_turn_off(
 ) -> Result<Status, String> {
     let mut slot = service.session.lock().await;
     turn_off(&db.0, &mut slot).map_err(str_error)?;
-    status_of(&db.0, None).map_err(str_error)
+    let mut lost = lost_guard(&service)?;
+    *lost = None;
+    status_of(&db.0, None, None).map_err(str_error)
 }

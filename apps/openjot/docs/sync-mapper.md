@@ -156,13 +156,15 @@ row.
 
 - **A row the mapper writes** gets `base_hlc` = the zero clock, plus one `sync_field_clocks` row per
   supplied column at that field's clock.
-- **A column nobody supplied** keeps a deterministic default at the zero clock. A zero-clock column
-  is never emitted. A timestamp default comes from the record's lowest non-zero clock.
+- **A column nobody supplied** keeps a deterministic default at the zero clock. A zero-clock
+  `openjot.` column is not emitted when it equals its default (`is_column_default`). A zero-clock value
+  that differs from the default, such as a seed's own value, is emitted. A timestamp default comes from
+  the record's lowest non-zero clock.
 - **This also stops re-flooring.** `store::seed_row` can't re-floor a merged row, because its base no
-  longer carries this device's id.
+  longer carries the zero clock.
 - **Pending pushes come from versions, not clocks.** A record with no pushed version is pending. That
-  covers seeds and recurring postings, which carry the floor clock: two phones' floor clocks differ
-  by device id, and they converge without a flag.
+  covers seeds and recurring postings, which carry the zero clock: every phone's zero clock is the same,
+  so the same seed on two phones merges to no change and they converge without a flag.
 
 ## Three new device-only tables
 

@@ -30,6 +30,9 @@ pub struct SyncService {
     session: tauri::async_runtime::Mutex<Option<Session>>,
     /// `<app data dir>/sync-copies`, or `None` where no copy is taken (the tests).
     copies: Option<PathBuf>,
+    /// The fixed code of a run whose state could not be saved or read back: its session was dropped, and the status says
+    /// `locked` with this code until the keys are opened again.
+    lost: std::sync::Mutex<Option<&'static str>>,
 }
 
 impl SyncService {
@@ -37,6 +40,7 @@ impl SyncService {
         Self {
             session: tauri::async_runtime::Mutex::new(None),
             copies,
+            lost: std::sync::Mutex::new(None),
         }
     }
 }
@@ -54,6 +58,8 @@ pub struct Session {
     pub problem: Option<String>,
     /// A fixed notice the status shows, such as `copy-failed`.
     pub notice: Option<String>,
+    /// The fixed codes of the warnings the last run raised (a record too large to send, for one). They do not stop a run.
+    pub warnings: Vec<String>,
     /// When the last run finished, in ms since the Unix epoch.
     pub last_run_at: Option<i64>,
 }
