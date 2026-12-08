@@ -21,7 +21,8 @@ export type BuiltIds = {
 
 /**
  * A ledger made through the Store's own API, so every row is one a person could have written: a
- * parent with a child, an account archived with no postings, a plain transaction, a void with its
+ * parent with a child, an account archived with no postings, an account closed after it was posted
+ * to (whose history must still apply on another device), a plain transaction, a void with its
  * reversal, and an amendment with its reversal and replacement (cli ADR-0095 §4).
  */
 export function builtLedger(): { store: Store; ids: BuiltIds } {
@@ -52,9 +53,12 @@ export function builtLedger(): { store: Store; ids: BuiltIds } {
 	const food = open("Food", "expense")
 	const salary = open("Salary", "income")
 	const old = open("Old wallet", "expense")
+	const snacks = open("Snacks", "expense")
 	const plain = must(store.addTransaction(transfer("2026-01-05", cash, salary, 5000000))).tx.id
 	const lunch = must(store.addTransaction(transfer("2026-01-10", food, cash, 12050))).tx.id
 	must(store.voidTransaction(lunch, { date: "2026-01-12" }))
+	must(store.addTransaction(transfer("2026-01-15", snacks, cash, 2000)))
+	must(store.closeAccount(snacks))
 	const original = must(store.addTransaction(transfer("2026-01-20", food, cash, 30000))).tx.id
 	must(store.amendTransaction(original, { replacement: transfer("2026-01-21", food, cash, 35000) }))
 	must(store.closeAccount(old))

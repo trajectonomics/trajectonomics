@@ -30,10 +30,13 @@ function inputOf({ tx, postings }: TxParts): NewTransaction {
 	}
 }
 
-/** A live transaction passes the store's own checks, then the core's validation (cli ADR-0095 §6). */
+/**
+ * A live transaction passes the store's own checks, then the core's validation (cli ADR-0095 §6). An
+ * archived account is allowed: archiving stops new local postings, not another device's history.
+ */
 export function checkLive(ctx: Ctx, parts: TxParts): void {
 	const input = inputOf(parts)
-	const refused = storeChecks(ctx, input)
+	const refused = storeChecks(ctx, input, "allow")
 	if (refused !== undefined) refuseWith(refused)
 	const linked = parts.tx.linkedTo === null ? {} : { linkedTo: parts.tx.linkedTo }
 	validateTransaction(

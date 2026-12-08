@@ -200,8 +200,10 @@ records from the same rows get the same result: live entities by id; live accoun
 children, then by id; transactions, live or deleted, by date, then id; scenarios by id; then the
 account and entity deletes in reverse, accounts children first, then entities. A transaction's
 tombstone is therefore written before the delete of the account it posts to. Each goes through the same checks a local write runs: the
-Store's account checks, the core ledger's transaction validation, live and unarchived accounts, the
-link rules, and ADR-0078's later-balance check. A write keeps the record's `version` and timestamps
+Store's account checks, the core ledger's transaction validation, live accounts, the link rules, and
+ADR-0078's later-balance check. The one local check a record skips is "unarchived": closing an
+account stops new local postings, and a transaction another device wrote before or beside the close
+is history, so a new device can still rebuild a ledger whose closed accounts have postings. A write keeps the record's `version` and timestamps
 instead of minting new ones.
 
 - **A record that fails is kept and flagged, never dropped (reversible).** It stays in
