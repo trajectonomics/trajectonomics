@@ -912,13 +912,131 @@ pub(crate) fn apply_payback(conn: &Connection, record_id: &str, input: &RecordIn
             } else {
                 "youOwe"
             };
-            conn.execute("DELETE FROM debt_payments WHERE record_id = ?1", params![record_id])
-                .map_err(|e| format!("delete payback rows: {e}"))?;
-            let debts = open_debts_for_person_in(conn, person, direction)?;
-            let allocations = allocate(&debts, input.amount_satang);
-            write_payments(conn, record_id, &allocations)
+            let allocations =
+                payback_allocation(conn, record_id, person, direction, input.amount_satang)?;
+            reconcile_payments(conn, record_id, &allocations)
         }
     }
+}
+
+/// The savepoint `payback_allocation` opens and rolls back.
+const ALLOCATION_SAVEPOINT: &str = "payback_allocation";
+
+/// The id of a payment of `record_id` to `debt_id` (#1415). A UUIDv8 of the pair, so two phones
+/// that allocate the same record to the same debt write one payment (ADR 0023).
+fn payment_id(record_id: &str, debt_id: &str) -> String {
+    crate::db::stable_uuid_v8("openjot.debt-payment", &[record_id, debt_id])
+}
+
+/// The allocation a payback of `amount` makes over the Person's open debts in `direction`, as if
+/// the record's own payments were not there. They are deleted inside a savepoint, the debts are
+/// read, and the savepoint is rolled back. The rollback also undoes the triggers' writes to
+/// `sync_rows`, `sync_field_clocks` and `sync_clock` (ADR 0023), so the read leaves no tombstone
+/// and no tick behind.
+fn payback_allocation(
+    conn: &Connection,
+    record_id: &str,
+    person_id: &str,
+    direction: &str,
+    amount: i64,
+) -> Result<Vec<(String, i64)>, String> {
+    conn.execute_batch(&format!("SAVEPOINT {ALLOCATION_SAVEPOINT}"))
+        .map_err(|e| format!("begin payback allocation: {e}"))?;
+    let allocation = (|| -> Result<Vec<(String, i64)>, String> {
+        conn.execute("DELETE FROM debt_payments WHERE record_id = ?1", params![record_id])
+            .map_err(|e| format!("delete payback rows: {e}"))?;
+        let debts = open_debts_for_person_in(conn, person_id, direction)?;
+        Ok(allocate(&debts, amount))
+    })();
+    // Rolled back and released whether or not the read worked, so the caller's transaction goes on.
+    conn.execute_batch(&format!(
+        "ROLLBACK TO SAVEPOINT {ALLOCATION_SAVEPOINT}; RELEASE SAVEPOINT {ALLOCATION_SAVEPOINT}"
+    ))
+    .map_err(|e| format!("roll back payback allocation: {e}"))?;
+    allocation
+}
+
+/// One payment row, as the reconcile reads it.
+struct PaymentRow {
+    id: String,
+    debt_id: String,
+    amount_satang: i64,
+}
+
+/// The payments a record holds now, oldest first.
+fn record_payments(conn: &Connection, record_id: &str) -> Result<Vec<PaymentRow>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, debt_id, amount_satang FROM debt_payments
+             WHERE record_id = ?1 ORDER BY created_at, id",
+        )
+        .map_err(|e| format!("prepare record payments: {e}"))?;
+    let rows = stmt
+        .query_map(params![record_id], |r| {
+            Ok(PaymentRow {
+                id: r.get(0)?,
+                debt_id: r.get(1)?,
+                amount_satang: r.get(2)?,
+            })
+        })
+        .map_err(|e| format!("query record payments: {e}"))?;
+    let mut payments = Vec::new();
+    for row in rows {
+        payments.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(payments)
+}
+
+/// Makes the record's payments match `allocations`, writing only what changed (#1415). A payment
+/// whose debt and amount are both wanted is kept and not touched. A payment whose debt is wanted
+/// at another amount is updated in place, so it keeps its id. A payment no allocation wants is
+/// deleted. A wanted debt left with no payment gets a new one under its fixed id.
+fn reconcile_payments(
+    conn: &Connection,
+    record_id: &str,
+    allocations: &[(String, i64)],
+) -> Result<(), String> {
+    let mut current = record_payments(conn, record_id)?;
+    let mut unmatched: Vec<(&str, i64)> = Vec::new();
+    for (debt_id, amount) in allocations.iter().filter(|(_, amount)| *amount > 0) {
+        match current
+            .iter()
+            .position(|p| p.debt_id == *debt_id && p.amount_satang == *amount)
+        {
+            Some(index) => {
+                current.remove(index);
+            }
+            None => unmatched.push((debt_id.as_str(), *amount)),
+        }
+    }
+    let mut inserts: Vec<(&str, i64)> = Vec::new();
+    for (debt_id, amount) in unmatched {
+        match current.iter().position(|p| p.debt_id == debt_id) {
+            Some(index) => {
+                let payment = current.remove(index);
+                conn.execute(
+                    "UPDATE debt_payments SET amount_satang = ?2 WHERE id = ?1",
+                    params![payment.id, amount],
+                )
+                .map_err(|e| format!("update debt payment: {e}"))?;
+            }
+            None => inserts.push((debt_id, amount)),
+        }
+    }
+    for payment in current {
+        conn.execute("DELETE FROM debt_payments WHERE id = ?1", params![payment.id])
+            .map_err(|e| format!("delete debt payment: {e}"))?;
+    }
+    let now = now_rfc3339();
+    for (debt_id, amount) in inserts {
+        conn.execute(
+            "INSERT INTO debt_payments (id, debt_id, record_id, amount_satang, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![payment_id(record_id, debt_id), debt_id, record_id, amount, now],
+        )
+        .map_err(|e| format!("insert debt payment: {e}"))?;
+    }
+    Ok(())
 }
 
 /// Drops the newest payments until their sum fits `amount`, newest debt first.
@@ -4141,5 +4259,281 @@ mod tests {
     fn the_non_budget_meta_covers_payback_and_ignores_anything_else() {
         assert!(non_budget_meta(NON_BUDGET_PAYBACK).is_some());
         assert_eq!(non_budget_meta("not-a-debt"), None);
+    }
+
+    /// Every row of `sql`, each cell as its debug text, so two snapshots compare byte for byte.
+    fn rows_as_text(conn: &Connection, sql: &str) -> Vec<Vec<String>> {
+        let mut stmt = conn.prepare(sql).expect("prepare snapshot");
+        let width = stmt.column_count();
+        let rows = stmt
+            .query_map([], |row| {
+                let mut cells = Vec::with_capacity(width);
+                for i in 0..width {
+                    cells.push(format!("{:?}", row.get::<_, rusqlite::types::Value>(i)?));
+                }
+                Ok(cells)
+            })
+            .expect("query snapshot");
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.expect("snapshot row"));
+        }
+        out
+    }
+
+    /// The payment rows, and their sync rows and field clocks: what a payment write leaves alone.
+    fn payment_state(conn: &Connection) -> (Vec<Vec<String>>, Vec<Vec<String>>, Vec<Vec<String>>) {
+        (
+            rows_as_text(conn, "SELECT * FROM debt_payments ORDER BY id"),
+            rows_as_text(
+                conn,
+                "SELECT * FROM sync_rows WHERE tbl = 'debt_payments' ORDER BY row_id",
+            ),
+            rows_as_text(
+                conn,
+                "SELECT * FROM sync_field_clocks WHERE tbl = 'debt_payments' ORDER BY row_id, field",
+            ),
+        )
+    }
+
+    /// The `sync_clock` row, as text.
+    fn clock_state(conn: &Connection) -> Vec<Vec<String>> {
+        rows_as_text(conn, "SELECT * FROM sync_clock")
+    }
+
+    /// Each payment of a record as (id, debt id, amount), by id.
+    fn payment_amounts(conn: &Connection, record_id: &str) -> Vec<(String, String, i64)> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, debt_id, amount_satang FROM debt_payments
+                 WHERE record_id = ?1 ORDER BY id",
+            )
+            .expect("prepare payments");
+        let rows = stmt
+            .query_map(params![record_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+            })
+            .expect("query payments");
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.expect("payment row"));
+        }
+        out
+    }
+
+    /// Whether the sync row of `row_id` in `tbl` is a tombstone.
+    fn is_tombstone(conn: &Connection, tbl: &str, row_id: &str) -> bool {
+        conn.query_row(
+            "SELECT deleted FROM sync_rows WHERE tbl = ?1 AND row_id = ?2",
+            params![tbl, row_id],
+            |r| r.get::<_, i64>(0),
+        )
+        .expect("a sync row")
+            == 1
+    }
+
+    /// An income record of `amount` that pays back Ann's debts, saved under `id` when one is given.
+    fn payback_input(ann: &str, amount: i64, id: Option<&str>) -> RecordInput {
+        let mut payback = input("income", amount, &today(), None);
+        payback.id = id.map(str::to_string);
+        payback.counts_as_income = false;
+        payback.payback = Some(crate::db::PaybackLink {
+            person_id: Some(ann.to_string()),
+        });
+        payback
+    }
+
+    #[test]
+    fn a_note_only_resave_leaves_the_payments_and_their_sync_rows_untouched() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)])
+            .expect("owed");
+        let saved = upsert_record(&conn, &payback_input(&ann, 50_000, None)).expect("payback");
+        let before = payment_state(&conn);
+        assert_eq!(before.0.len(), 1, "one payment to the one debt");
+
+        // Only the note changes: the record row is written, and no payment is.
+        let mut noted = payback_input(&ann, 50_000, Some(saved.id.as_str()));
+        noted.note = Some("Paid back, the note only".to_string());
+        upsert_record(&conn, &noted).expect("note-only re-save");
+        assert_eq!(payment_state(&conn), before);
+
+        // apply_payback on its own, with the same input: no payment moves, and no clock ticks.
+        let clock = clock_state(&conn);
+        apply_payback(&conn, &saved.id, &noted).expect("apply the same payback");
+        assert_eq!(clock_state(&conn), clock, "sync_clock does not tick");
+        assert_eq!(payment_state(&conn), before);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn an_amount_change_updates_the_payment_in_place() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)])
+            .expect("owed");
+        let saved = upsert_record(&conn, &payback_input(&ann, 50_000, None)).expect("payback");
+        let before = payment_amounts(&conn, &saved.id);
+        assert_eq!(before.len(), 1);
+        let (old_id, debt_id, _) = before[0].clone();
+
+        upsert_record(&conn, &payback_input(&ann, 30_000, Some(saved.id.as_str())))
+            .expect("shrink the payback to 30k");
+
+        assert_eq!(
+            payment_amounts(&conn, &saved.id),
+            vec![(old_id.clone(), debt_id.clone(), 30_000)],
+            "the same payment, with the new amount"
+        );
+        assert!(!is_tombstone(&conn, "debt_payments", &old_id), "updated, not deleted");
+        let stamped: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sync_field_clocks
+                 WHERE tbl = 'debt_payments' AND row_id = ?1 AND field = 'amount_satang'",
+                params![old_id],
+                |r| r.get(0),
+            )
+            .expect("count the amount's clock");
+        assert_eq!(stamped, 1, "the amount's own clock moved with the edit");
+        assert_eq!(debt_by_id(&conn, &debt_id).unwrap().unwrap().paid_satang, 30_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn moving_the_allocation_tombstones_the_dropped_payment_and_reuses_fixed_ids() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        let older = save_spending(&conn, 30_000, &days_ago(4), vec![debt(&ann, "lent", 30_000)])
+            .expect("older");
+        let newer = save_spending(&conn, 50_000, &days_ago(1), vec![debt(&ann, "lent", 50_000)])
+            .expect("newer");
+        let (older_debt, newer_debt) = (older.debts[0].id.clone(), newer.debts[0].id.clone());
+
+        // 30k fits the older debt alone.
+        let saved = upsert_record(&conn, &payback_input(&ann, 30_000, None)).expect("payback 30k");
+        let record = saved.id.clone();
+        assert_eq!(payment_amounts(&conn, &record).len(), 1);
+
+        // 60k reaches the newer debt: a new payment, under the fixed id of this record and debt.
+        upsert_record(&conn, &payback_input(&ann, 60_000, Some(record.as_str())))
+            .expect("payback 60k");
+        let newer_payment = payment_amounts(&conn, &record)
+            .into_iter()
+            .find(|(_, debt, _)| *debt == newer_debt)
+            .expect("a payment to the newer debt");
+        assert_eq!(newer_payment.0, payment_id(&record, &newer_debt));
+        assert_eq!(newer_payment.2, 30_000);
+
+        // 30k again: the newer debt leaves the allocation, so its payment is deleted, as a tombstone.
+        upsert_record(&conn, &payback_input(&ann, 30_000, Some(record.as_str())))
+            .expect("payback 30k again");
+        assert_eq!(payment_amounts(&conn, &record).len(), 1);
+        assert!(is_tombstone(&conn, "debt_payments", &newer_payment.0));
+
+        // 60k once more: the same id comes back live.
+        upsert_record(&conn, &payback_input(&ann, 60_000, Some(record.as_str())))
+            .expect("payback 60k again");
+        let back = payment_amounts(&conn, &record)
+            .into_iter()
+            .find(|(_, debt, _)| *debt == newer_debt)
+            .expect("the newer debt's payment again");
+        assert_eq!(back.0, newer_payment.0);
+        assert!(!is_tombstone(&conn, "debt_payments", &back.0));
+        assert_eq!(debt_by_id(&conn, &older_debt).unwrap().unwrap().paid_satang, 30_000);
+        assert_eq!(debt_by_id(&conn, &newer_debt).unwrap().unwrap().paid_satang, 30_000);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn two_fresh_databases_allocating_the_same_record_to_the_same_debt_write_one_payment_id() {
+        let mut seen = Vec::new();
+        for _ in 0..2 {
+            let (conn, path) = temp_db();
+            let ann = person(&conn, "Ann");
+            let owed = save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)])
+                .expect("owed");
+            // A new debt gets a random id on the phone that makes it, and a synced debt keeps that
+            // id on every phone. Set the shared id here, as the sync would deliver it.
+            conn.execute(
+                "UPDATE debts SET id = 'debt_shared' WHERE record_id = ?1",
+                params![owed.id],
+            )
+            .expect("the synced debt id");
+            upsert_record(&conn, &payback_input(&ann, 50_000, Some("payback_shared")))
+                .expect("payback");
+            seen.push(payment_amounts(&conn, "payback_shared"));
+            cleanup(&path);
+        }
+        assert_eq!(seen[0].len(), 1);
+        assert_eq!(seen[0], seen[1], "both phones write the same payment");
+        assert_eq!(seen[0][0].0, payment_id("payback_shared", "debt_shared"));
+    }
+
+    #[test]
+    fn a_pre_fix_payment_with_a_random_id_keeps_its_id_when_its_allocation_is_unchanged() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)])
+            .expect("owed");
+        let saved = upsert_record(&conn, &payback_input(&ann, 50_000, None)).expect("payback");
+        let record = saved.id.clone();
+        let (_, debt_id, _) = payment_amounts(&conn, &record)[0].clone();
+
+        // Before the fix a payment got a random id: put one in place of the fixed-id payment.
+        let random = Uuid::new_v4().to_string();
+        conn.execute(
+            "DELETE FROM debt_payments WHERE record_id = ?1",
+            params![record],
+        )
+        .expect("drop the fixed-id payment");
+        conn.execute(
+            "INSERT INTO debt_payments (id, debt_id, record_id, amount_satang, created_at)
+             VALUES (?1, ?2, ?3, 50000, ?4)",
+            params![random, debt_id, record, now_rfc3339()],
+        )
+        .expect("the pre-fix payment");
+        let before = payment_state(&conn);
+
+        upsert_record(&conn, &payback_input(&ann, 50_000, Some(record.as_str())))
+            .expect("re-save with the same allocation");
+
+        assert_eq!(
+            payment_amounts(&conn, &record),
+            vec![(random.clone(), debt_id, 50_000)],
+            "the random id is kept"
+        );
+        assert_eq!(payment_state(&conn), before, "no payment or sync row was written");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn the_payback_allocation_ignores_the_records_own_payments_and_leaves_no_sync_trace() {
+        let (conn, path) = temp_db();
+        let ann = person(&conn, "Ann");
+        save_spending(&conn, 80_000, &days_ago(2), vec![debt(&ann, "lent", 80_000)])
+            .expect("owed");
+        let saved = upsert_record(&conn, &payback_input(&ann, 50_000, None)).expect("payback");
+        let debt_id = payment_amounts(&conn, &saved.id)[0].1.clone();
+        let (before, clock) = (payment_state(&conn), clock_state(&conn));
+
+        // The debt's whole 80k is open: this record's own 50k payment is not counted against it.
+        let allocation =
+            payback_allocation(&conn, &saved.id, &ann, "owedToYou", 50_000).expect("allocation");
+        assert_eq!(allocation, vec![(debt_id, 50_000)]);
+        // The savepoint's delete was rolled back: no payment, tombstone or tick is left behind.
+        assert_eq!(payment_state(&conn), before);
+        assert_eq!(clock_state(&conn), clock);
+        cleanup(&path);
+    }
+
+    #[test]
+    fn a_payment_id_is_a_pinned_uuid_v8_of_its_record_and_debt() {
+        // SHA-256 of "openjot.debt-payment", NUL, "rec_1", NUL, "debt_1", its first 16 bytes made
+        // into a UUIDv8. Computed independently, so a change to the construction fails here.
+        let id = payment_id("rec_1", "debt_1");
+        assert_eq!(id, "f2391f3b-e619-8f89-97d8-19b364425c4b");
+        assert_eq!(Uuid::parse_str(&id).expect("a uuid").get_version_num(), 8);
+        assert_ne!(payment_id("debt_1", "rec_1"), id, "the parts are not interchangeable");
     }
 }
