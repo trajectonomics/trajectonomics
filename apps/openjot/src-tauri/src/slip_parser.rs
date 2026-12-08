@@ -298,8 +298,7 @@ const NAME_REJECT: &[&str] = &[
     "bbl",
     "krungthai",
     "krungsri",
-    "tmb",
-    "กรุงไทย",
+    "tmbthanachart",
     "dime!",
     "oime!",
     "powered by",
@@ -316,8 +315,7 @@ const NAME_REJECT: &[&str] = &[
 ];
 /// Bank names inside [`NAME_REJECT`]. A merchant-QR product line is allowed to
 /// contain these (`SCB มณี SHOP`, `Krungthai ถุงเงิน`); the other reject words
-/// still apply. A name line that ends in these keeps the name before them (see
-/// [`clean_name`]).
+/// still apply.
 const BANK_NAME_WORDS: &[&str] = &[
     "ธนาคาร",
     "kbank",
@@ -327,8 +325,25 @@ const BANK_NAME_WORDS: &[&str] = &[
     "bbl",
     "krungthai",
     "krungsri",
-    "tmb",
+    "dime!",
+    "oime!",
+];
+/// Whole words that name a bank. A name line that ends in these keeps the name before
+/// them (see [`clean_name`]). They match whole words only, so a surname or a company
+/// that merely contains one (`กรุงไทยเจริญ`, `TMBAM`) is never cut.
+const BANK_WORDS: &[&str] = &[
+    "ธนาคาร",
+    "ธนาคารกรุงไทย",
     "กรุงไทย",
+    "kbank",
+    "scb",
+    "ktb",
+    "ttb",
+    "bbl",
+    "krungthai",
+    "krungsri",
+    "tmb",
+    "tmbthanachart",
     "dime!",
     "oime!",
 ];
@@ -426,6 +441,9 @@ const EXACT_NOISE_LINES: &[&str] = &[
     "ttb",
     "bbl",
     "krungthai",
+    "กรุงไทย",
+    "ธนาคารกรุงไทย",
+    "tmb",
     "dime!",
     "oime!",
     "fee:",
@@ -1574,10 +1592,11 @@ fn line_matches_merchant_product(line: &str) -> bool {
     })
 }
 
-/// True when a word is a bank's name or part of one (`KBank`, `TMBThanachart`, `กรุงไทย`).
+/// True when a whole word is a bank's name (`KBank`, `TMBThanachart`, `กรุงไทย`).
 fn is_bank_word(word: &str) -> bool {
     let lower = word.to_lowercase();
-    BANK_NAME_WORDS.iter().any(|bank| lower.contains(bank))
+    let bare = lower.trim_matches(|c: char| c.is_ascii_punctuation() && c != '!');
+    BANK_WORDS.contains(&bare)
 }
 
 /// True when a word can follow the first bank word at the end of a line: another bank word,
@@ -2740,9 +2759,26 @@ xxx-x-x5678-x
     fn a_thai_initial_does_not_match_a_different_surname() {
         assert!(!detect_self_transfer(
             Some("นาย สมชาย ค."),
-            Some("นาย สมศักดิ์ คงดี"),
+            Some("นาย สมชาย ใจดี"),
             &[],
         ));
+    }
+
+    #[test]
+    fn one_shared_thai_letter_is_not_a_shared_word() {
+        // A one-letter Thai word is three bytes. It is not a full word in common.
+        assert!(!sender_matches_receiver_names(Some("ก. ข."), Some("ก. ขาว")));
+    }
+
+    #[test]
+    fn a_surname_or_company_that_contains_a_bank_name_is_kept() {
+        assert_eq!(
+            clean_name("นาย สมชาย กรุงไทยเจริญ").as_deref(),
+            Some("นาย สมชาย กรุงไทยเจริญ")
+        );
+        assert_eq!(clean_name("บัตรกรุงไทย").as_deref(), Some("บัตรกรุงไทย"));
+        assert_eq!(clean_name("TMBAM EASTSPRING").as_deref(), Some("TMBAM EASTSPRING"));
+        assert_eq!(clean_name("กรุงไทย"), None);
     }
 
     // --- Trans ref from text -----------------------------------------------
@@ -3264,11 +3300,11 @@ Transaction ID:
 สมชาย ใจดี
 กรุงไทย
 XXX-X-X1234-X
-RAMKHAMHAENG UNIVERSITY
+SUNRISE VALLEY COLLEGE
 เลขที่อ้างอิง: 1234567890
 จำนวนเงิน 500.00 บาท";
         let p = parse(text);
-        assert_eq!(p.receiver_name.as_deref(), Some("RAMKHAMHAENG UNIVERSITY"));
+        assert_eq!(p.receiver_name.as_deref(), Some("SUNRISE VALLEY COLLEGE"));
         assert_eq!(p.sender_name.as_deref(), Some("สมชาย ใจดี"));
     }
 
