@@ -2275,16 +2275,27 @@ struct DueRule {
     counts_as_income: bool,
 }
 
+/// A UUIDv8 made from the first 16 bytes of the SHA-256 of `label`, then of each part, every piece
+/// joined to the one before by a NUL byte. Every install gives the same id for the same label and
+/// parts, so two phones that write the same row write one row (ADR 0023).
+pub(crate) fn stable_uuid_v8(label: &str, parts: &[&str]) -> String {
+    let mut text = label.to_string();
+    for part in parts {
+        text.push('\0');
+        text.push_str(part);
+    }
+    let digest = Sha256::digest(text.as_bytes());
+    let mut bytes = [0_u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string()
+}
+
 /// The id of a recurring posting, a UUIDv8 made from its rule and due date. Every install gives
 /// the same id for the same rule and day, so two phones that post the same due rent write one
 /// record (ADR 0023). The first 16 bytes of its SHA-256 are the id's bytes.
 pub fn recurring_posting_id(rule_id: &str, due: NaiveDate) -> String {
-    let digest = Sha256::digest(
-        format!("openjot.recurring-posting\0{rule_id}\0{}", due.format("%Y-%m-%d")).as_bytes(),
-    );
-    let mut bytes = [0_u8; 16];
-    bytes.copy_from_slice(&digest[..16]);
-    uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string()
+    let date = due.format("%Y-%m-%d").to_string();
+    stable_uuid_v8("openjot.recurring-posting", &[rule_id, date.as_str()])
 }
 
 /// A posting exists when its record is live, or when this phone deleted it: a posting the person
@@ -2973,6 +2984,8 @@ mod tests {
     fn a_recurring_posting_id_is_a_stable_uuid_v8_for_its_rule_and_day() {
         let due = ymd("2026-04-07");
         let id = recurring_posting_id("rule_a", due);
+        // Pinned, so a change to `stable_uuid_v8` that moves recurring ids fails here.
+        assert_eq!(id, "a07fb6b0-5b8a-8dcb-a0a0-df23cfc0a6ce");
         assert_eq!(recurring_posting_id("rule_a", due), id);
         assert_eq!(Uuid::parse_str(&id).expect("a uuid").get_version_num(), 8);
         assert_ne!(recurring_posting_id("rule_a", ymd("2026-04-14")), id);
