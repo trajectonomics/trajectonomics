@@ -90,7 +90,12 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
   from the file after, so a crash between the two shows it twice rather than never.
 - **Trust on join.** The joining device unwraps the root key, decrypts the identity, derives the
   Ed25519 public key from the seed, and verifies the bundle under that key. From then on it refuses
-  a bundle older than the newest version it has seen.
+  a bundle older than the newest version it has seen. Before it writes anything, it also checks the
+  space the relay names: the log's genesis must start that space, be authored by this account, name
+  it, and hold the Ed25519 key of the identity it just unlocked. A log that replays is not enough,
+  because a relay can found a space of its own and seal an envelope to this account's public key, so
+  any other space is refused as `sync_space_untrusted` (exit 3). A resumed join checks its stored
+  genesis the same way.
 
 ### 3. The sync state lives in the ledger's own database
 
