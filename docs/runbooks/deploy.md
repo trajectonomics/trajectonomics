@@ -48,8 +48,10 @@ installed apps.
 1. **API token (owner, Cloudflare dashboard).** **My Profile → API Tokens → Create Token →** the
    **Edit Cloudflare Workers** template. Under **Account Resources**, pick only the Trajectonomics
    account; under **Zone Resources**, only `trajectonomics.com`. The template cannot apply D1
-   migrations, so add **D1: Edit** on the    account to the token (the data, auth and OpenJot Workers apply
-   theirs before they deploy). Create it, and copy it once.
+   migrations, so add **D1: Edit** on the account to the token (the data, auth, OpenJot, intake and
+   relay Workers apply theirs before they deploy). The template's Workers Scripts permission also
+   covers Durable Objects (the relay), and its zone permissions cover the Custom Domains (intake,
+   relay). Create it, and copy it once.
 2. **Secrets and the switch.** Store the token and the account ID, then switch deploys on:
    ```sh
    gh secret set CLOUDFLARE_API_TOKEN -R trajectonomics/trajectonomics       # paste the token
@@ -220,7 +222,9 @@ are set by hand, never in `wrangler.jsonc`, each when its step starts:
   bunx wrangler secret put RELAY_ALLOWED_ACCOUNTS
   ```
 - `POLAR_TOKEN` and `POLAR_WEBHOOK_SECRET`, at stage 3 (billing): the Polar API token and the
-  webhook's secret, put with `bunx wrangler secret put` in the same folder.
+  webhook's secret, put with `bunx wrangler secret put` in the same folder. At the same step,
+  `wrangler.jsonc` moves `RELAY_POLAR_API` from the sandbox to `https://api.polar.sh`, swaps
+  `RELAY_POLAR_PRODUCTS` for the production product ids, and sets `RELAY_PAID_FROM`.
 - `ADMIN_TOKEN`, only during a restore drill, and deleted afterwards (`wrangler secret delete`);
   see [`relay-restore.md`](relay-restore.md).
 

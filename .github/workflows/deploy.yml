@@ -4,8 +4,8 @@ name: Deploy
 # blog (worker "blog", apps/blog), the data Worker (worker "data", apps/data), the auth Worker
 # (worker "auth", apps/auth), the intake Worker (worker "intake", apps/intake), the hosted sync relay
 # (worker "relay", apps/relay) and OpenJot's download and comparison Worker (worker "moojot-site",
-# apps/openjot/site) to Cloudflare Workers from main. Every static site is served under one host: the Site at trajectonomics.com (with
-# OpenJot's page at /openjot), the docs at /docs, the blog at /blog and the data site at /data. The
+# apps/openjot/site) to Cloudflare Workers from main. Every static site is served under one host:
+# the Site at trajectonomics.com (with OpenJot's page at /openjot), the docs at /docs, the blog at /blog and the data site at /data. The
 # Site owns the apex as a Custom Domain; the docs, blog and data Workers declare zone routes for
 # their paths and keep their old subdomains for redirects. The auth Worker is on its own origin on
 # purpose: platform.trajectonomics.com is a Custom Domain, so an XSS on a site sharing one host
@@ -28,8 +28,8 @@ name: Deploy
 #                         (the Site's build refreshes the Star snapshot first; see "Refresh the star count").
 #
 # Safety switch: nothing runs until the repository variable DEPLOYS_ENABLED is true. It needs the
-# secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit; D1: Edit for the data, auth, OpenJot and
-# intake and relay Workers) and CLOUDFLARE_ACCOUNT_ID.
+# secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, which covers Durable Objects; D1: Edit for
+# the data, auth, OpenJot, intake and relay Workers) and CLOUDFLARE_ACCOUNT_ID.
 on:
   push:
     branches: [main]
