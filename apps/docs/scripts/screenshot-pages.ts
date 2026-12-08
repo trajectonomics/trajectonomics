@@ -1,7 +1,7 @@
 /*
  * The curated screenshot set `design/portal-shell.md` requires, committed under
- * `docs/screenshots/`: the built Docs Portal at 1280, 2000 and 390px in light and dark, plus the
- * surfaces no plain page load opens. `scripts/screenshots.ts` captures it.
+ * `docs/screenshots/`: the built Docs Portal at 1280, 2000 and 390px in the one Theme it ships, light
+ * (ADR 0020), plus the surfaces no plain page load opens. `scripts/screenshots.ts` captures it.
  */
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
@@ -24,7 +24,7 @@ interface CuratedPage {
 
 /** One committed screenshot: the theme, width and page it shows, and the file it lands in. */
 export interface CuratedShot {
-	readonly theme: "light" | "dark"
+	readonly theme: "light"
 	readonly widthPx: number
 	readonly path: string
 	readonly drive: ((page: Page) => Promise<void>) | null
@@ -103,7 +103,7 @@ const PAGES: readonly CuratedPage[] = [
 
 /** Every curated screenshot, as `<root>/<theme>/<width>/<page>.png`. */
 export function curatedShots(root = "screenshots"): CuratedShot[] {
-	const themes = ["light", "dark"] as const
+	const themes = ["light"] as const
 	return themes.flatMap((theme) =>
 		PAGES.flatMap((page) =>
 			page.widthsPx.map((widthPx) => ({

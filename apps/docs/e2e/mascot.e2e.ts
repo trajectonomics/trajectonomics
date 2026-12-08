@@ -97,16 +97,10 @@ for (const widthPx of [1280, 390]) {
 		)) {
 			expect(overlaps(peek, button), "the peek Mascot covers the prompt panel's button").toBe(false)
 		}
-		const picture = await page
-			.locator('ol[aria-label="How a question gets its answer"]')
-			.boundingBox()
-		if (picture === null) throw new Error("the hero picture is laid out")
-		expect(overlaps(peek, picture), "the peek Mascot covers the hero picture").toBe(false)
+		const copy = await page.locator(".page-hero-copy").boundingBox()
+		if (copy === null) throw new Error("the hero's copy is laid out")
+		expect(overlaps(peek, copy), "the peek Mascot covers the hero's copy").toBe(false)
 		await expectLoaded(page, "peek")
-
-		const wave = await mascotBox(page, "wave")
-		await expectClearOfHeadings(page, "wave", wave)
-		await expectLoaded(page, "wave")
 	})
 
 	test(`the 404 page's Mascot sits above the heading and covers nothing at ${widthPx}px`, async ({

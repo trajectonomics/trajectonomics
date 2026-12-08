@@ -43,17 +43,13 @@ export function Provider({ pathname, params, children }: ProviderProps) {
 			navigate={portalNavigate}
 			components={{ Link: PortalLink }}
 			search={{ SearchDialog }}
-			// next-themes emits both attributes, so the design-system Theme CSS
-			// (scoped to [data-theme]) follows the same toggle as Fumadocs' .dark class.
-			// The Docs Portal exposes the dark Theme only while the organisation ships one look
-			// (the owner reversed the light-only decision on 17 Nov 2026, docs#89): `forcedTheme`
-			// is applied before the stored preference and the device's scheme are read, so both
-			// lose, and `hotKey` off leaves no shortcut that flips nothing. The light Theme CSS
-			// stays loaded: light's return deletes these three values and re-enables the switch
-			// in lib/layout.shared.tsx.
+			// next-themes writes both attributes, so the design-system Theme CSS (scoped to
+			// [data-theme]) and Fumadocs' class follow the one Theme. The Docs Portal ships the light
+			// Theme only (ADR 0020): `forcedTheme` is applied before any stored preference and the
+			// device's scheme are read, so both lose, and `hotKey` off leaves no shortcut to a switch.
 			theme={{
 				attribute: ["class", "data-theme"],
-				forcedTheme: "dark",
+				forcedTheme: "light",
 				enableSystem: false,
 				hotKey: false,
 			}}

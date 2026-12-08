@@ -5,6 +5,7 @@ import faviconIco from "@trajectonomics/brand/current/favicon/favicon.ico?url"
 import faviconSvg from "@trajectonomics/brand/current/favicon/favicon.svg?url"
 import icon192 from "@trajectonomics/brand/current/favicon/icon-192.png?url"
 import icon512 from "@trajectonomics/brand/current/favicon/icon-512.png?url"
+import lightCss from "@trajectonomics/brand/current/light.css?raw"
 import AgentLine from "../components/AgentLine.astro"
 import {
 	OG_TYPE,
@@ -15,6 +16,7 @@ import {
 	SITE_NAME,
 	TWITTER_CARD,
 } from "../lib/head-tags"
+import { themeBackground } from "../lib/theme-paint"
 import "../styles/global.css"
 
 interface Props {
@@ -36,14 +38,18 @@ interface Props {
 
 const { title, description, markdownTwin, path, lang = "en" } = Astro.props
 const share = path === undefined ? undefined : pageShare(path, title, description)
+// The Docs Portal ships the light Theme only (ADR 0020). The browser's bar takes the Theme's `background`
+// as the brand's published CSS states it, so no colour literal is written here.
+const paint = themeBackground(lightCss)
 ---
 
-<!-- data-theme is the no-JS fallback; the theme provider (provider.tsx) forces the dark Theme and
+<!-- data-theme is the no-JS fallback; the theme provider (provider.tsx) forces the light Theme and
      sets class and data-theme together before first paint, selecting the design-system Theme CSS. -->
-<html lang={lang} data-theme="dark" transition:animate="none">
+<html lang={lang} data-theme="light" transition:animate="none">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		{paint === undefined ? null : <meta name="theme-color" content={paint} />}
 		<title>{title}</title>
 		{description && <meta name="description" content={description} />}
 		{

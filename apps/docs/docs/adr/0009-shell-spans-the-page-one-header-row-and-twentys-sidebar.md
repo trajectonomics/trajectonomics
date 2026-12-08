@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: partially superseded by [ADR 0020](./0020-the-portal-ships-the-light-theme.md)
 ---
 
 # The Docs Portal shell spans the page, its header is one row, and its sidebar is Twenty's
@@ -30,7 +30,7 @@ below records the reversal.
   search trigger, a hairline closes the block, and the tree follows at Twenty's rhythm. The sidebar
   is not collapsible, because the search lives in it and a collapsed sidebar would strand the
   search. Below `lg` the drawer carries the same block above the Tab dropdown.
-- **The portal is dark only.** The theme provider forces `dark`, the theme switch is off in both
+- **The portal was dark only (superseded by [ADR 0020](./0020-the-portal-ships-the-light-theme.md)).** The theme provider forced `dark`, the theme switch is off in both
   layouts, and the seam declares `color-scheme: dark`, so a reader without JavaScript gets dark
   too. The light Theme CSS and its seam stay loaded and mapped: light's return is that one value
   plus the switch. The owner chose the light Theme first and reversed it to dark on 17 November

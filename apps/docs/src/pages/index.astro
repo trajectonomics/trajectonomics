@@ -3,10 +3,7 @@ import { Landing } from "../components/landing"
 import Layout from "../layouts/Layout.astro"
 import { twinPath } from "../lib/agent/twin-path"
 import { PORTAL_NAME, PORTAL_PURPOSE } from "../lib/portal"
-import { readReleaseLine } from "../lib/release-line-source"
 import { DOCS_BASE_PATH } from "../lib/tabs"
-
-const releaseLine = readReleaseLine()
 ---
 
 <Layout
@@ -15,10 +12,5 @@ const releaseLine = readReleaseLine()
 	markdownTwin={twinPath(DOCS_BASE_PATH)}
 	path={`${DOCS_BASE_PATH}/`}
 >
-	<Landing
-		client:load
-		pathname={Astro.url.pathname}
-		params={Astro.params}
-		releaseLine={releaseLine}
-	/>
+	<Landing client:load pathname={Astro.url.pathname} params={Astro.params} />
 </Layout>

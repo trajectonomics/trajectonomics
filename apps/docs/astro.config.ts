@@ -39,13 +39,12 @@ export default defineConfig({
 						prefixDocsLinks(),
 						...plugins,
 					],
-					// GitHub's current dark palette, not the older `github-dark` Fumadocs defaults to:
-					// that theme's comment colour (#6A737D) fails WCAG AA on the dark code surface
-					// (#171717, 3.7:1), and the accessibility suite fails every page with a fence.
-					// The light palette stays the default; replace this once the design system owns
-					// syntax colours (docs#89).
+					// The Docs Portal ships the light Theme only (ADR 0020), so the light palette is the one a
+					// reader sees. GitHub's plain light palette has a token at 3.48:1 on the white code surface
+					// (the accessibility suite fails `/docs/cli/commands/tx/`), so the high-contrast one is used;
+					// the dark key is inert while no page carries `.dark`.
 					rehypeCodeOptions: {
-						themes: { light: "github-light", dark: "github-dark-default" },
+						themes: { light: "github-light-high-contrast", dark: "github-dark-default" },
 					},
 				},
 			},

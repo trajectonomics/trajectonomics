@@ -49,8 +49,8 @@ export type BuildFailureCode =
 	| "INSTALLATION_PAGE_PATH_LINE_MISSING"
 	| "PLACEHOLDER_COPY_PRESENT"
 	| "IMPORT_TEMPLATE_NOT_SHOWN"
-	| "THEME_NOT_DARK"
-	| "THEME_LIGHT_CLASS"
+	| "THEME_NOT_LIGHT"
+	| "THEME_DARK_CLASS"
 	| "THEME_TOGGLE_PRESENT"
 
 /** One failed build check: the rule's code, the file it concerns and a line a maintainer can act on. */

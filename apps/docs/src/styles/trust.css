@@ -1,0 +1,72 @@
+/*
+ * The trust facts under the landing's hero (the Site's ADR 0051, ported by ADR 0021): two by two on a phone,
+ * one row from 48 rem, with the columns set by the count (`--trust-count`, written by trust-strip.tsx). A
+ * lone last fact on a phone takes the full row, so it stays centred under the others. The face and the size
+ * are Tailwind utilities on the list (`font-meta`, `text-xs`), as `page-hero.css` explains.
+ */
+.trust-band {
+	max-width: 72rem;
+	margin: 0 auto;
+	padding-inline: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+	.trust-band {
+		padding-inline: 1.5rem;
+	}
+}
+
+.trust {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	margin: 0;
+	padding: 0;
+	border-block: 1px solid var(--ds-color-border);
+	list-style: none;
+	letter-spacing: 0.08em;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+/* Thai has no capitals to space out. */
+.trust:lang(th) {
+	letter-spacing: 0;
+}
+
+.trust-item {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 14px 8px;
+	text-wrap: balance;
+}
+
+.trust-item:nth-child(even) {
+	border-left: 1px solid var(--ds-color-border);
+}
+
+.trust-item:nth-child(n + 3) {
+	border-top: 1px solid var(--ds-color-border);
+}
+
+.trust-item:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
+}
+
+@media (min-width: 48rem) {
+	.trust {
+		grid-template-columns: repeat(var(--trust-count, 4), auto);
+	}
+
+	.trust-item:nth-child(n + 2) {
+		border-left: 1px solid var(--ds-color-border);
+	}
+
+	.trust-item:nth-child(n + 3) {
+		border-top: 0;
+	}
+
+	.trust-item:last-child:nth-child(odd) {
+		grid-column: auto;
+	}
+}

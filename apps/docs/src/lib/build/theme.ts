@@ -4,11 +4,11 @@ import { buildFailure } from "./failures"
 import { tagAttribute } from "./html"
 import { isRedirectPage } from "./redirect-page"
 
-/** The one Theme the Docs Portal exposes while the organisation ships one look (docs#89). */
-export const DARK_THEME = "dark"
+/** The one Theme the Docs Portal ships (ADR 0020): every built page names it on `<html>`. */
+export const LIGHT_THEME = "light"
 
-/** The light Theme's class, which no `<html>` may carry while the Theme is forced dark. */
-const LIGHT_CLASS = "light"
+/** The dark Theme's class, which no `<html>` may carry while the Docs Portal ships the light Theme. */
+const DARK_CLASS = "dark"
 
 /** Fumadocs' theme switch marks its control with this attribute. */
 const THEME_TOGGLE = /\bdata-theme-toggle\b/
@@ -27,21 +27,21 @@ function classesOf(attributes: string): readonly string[] {
 function pageFailures(page: BuiltFile): readonly BuildFailure[] {
 	const attributes = htmlAttributes(page.content)
 	const failures: BuildFailure[] = []
-	if (tagAttribute(attributes, "data-theme") !== DARK_THEME) {
+	if (tagAttribute(attributes, "data-theme") !== LIGHT_THEME) {
 		failures.push(
 			buildFailure(
-				"THEME_NOT_DARK",
+				"THEME_NOT_LIGHT",
 				page.path,
-				`the <html> element does not declare data-theme="${DARK_THEME}"`,
+				`the <html> element does not declare data-theme="${LIGHT_THEME}"`,
 			),
 		)
 	}
-	if (classesOf(attributes).includes(LIGHT_CLASS)) {
+	if (classesOf(attributes).includes(DARK_CLASS)) {
 		failures.push(
 			buildFailure(
-				"THEME_LIGHT_CLASS",
+				"THEME_DARK_CLASS",
 				page.path,
-				`the <html> element carries the ${LIGHT_CLASS} class`,
+				`the <html> element carries the ${DARK_CLASS} class`,
 			),
 		)
 	}
@@ -53,7 +53,7 @@ function pageFailures(page: BuiltFile): readonly BuildFailure[] {
 	return failures
 }
 
-/** Failures for every built page whose `<html>` is not dark or that still offers a theme toggle. */
+/** Failures for every built page whose `<html>` is not light, carries the dark class, or still offers a theme toggle. */
 export function checkTheme(files: readonly BuiltFile[]): readonly BuildFailure[] {
 	return files
 		.filter((file) => file.path.endsWith(".html") && !isRedirectPage(file.content))
