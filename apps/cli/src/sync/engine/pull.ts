@@ -1,5 +1,5 @@
 import { toHex, validatePullResponse } from "@trajectonomics/sync-core"
-import { type Checked, checkChange } from "./check"
+import { type Checked, checkChange, MAX_WAITING } from "./check"
 import { finishSync } from "./settle"
 import type { Working } from "./state"
 import type { Deps, Verdict } from "./types"
@@ -18,17 +18,29 @@ export function pullPage(d: Working, ctx: Deps, response: unknown): Verdict[] {
 		return [{ verdict: "warned", problem: "rolled-back" }]
 	}
 	for (const change of changes) d.relaySeqs.set(toHex(change.blind_id), change.seq)
-	const refusals = changes.flatMap((change) => admit(d, checkChange(d, ctx, change)))
+	const refusals = changes.flatMap((change) => {
+		supersede(d, toHex(change.blind_id), change.seq)
+		return admit(d, checkChange(d, ctx, change))
+	})
 	d.highestSeq = cursor
 	if (more) return refusals
 	return [...refusals, ...finishSync(d, ctx)].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+}
+
+/**
+ * A newer change for a blind id replaces the older one at the relay, which keeps only the latest, so
+ * an older waiting or quarantined copy of it can never be released and is dropped.
+ */
+function supersede(d: Working, blind: string, seq: number): void {
+	d.waiting = d.waiting.filter((item) => item.blind !== blind || item.seq >= seq)
+	d.quarantined = d.quarantined.filter((item) => item.blind !== blind || item.seq >= seq)
 }
 
 /** Books one checked change: its key for a restore, its quarantine, wait or candidate, and a refusal's verdict. */
 function admit(d: Working, item: Checked): Verdict[] {
 	if (item.key !== undefined) d.restore?.add(item.key)
 	if (item.quarantine !== undefined) d.quarantined.push(item.quarantine)
-	if (item.waiting !== undefined) d.waiting.push(item.waiting)
+	if (item.waiting !== undefined && d.waiting.length < MAX_WAITING) d.waiting.push(item.waiting)
 	if (item.candidate !== undefined) d.sync.push(item.candidate)
 	if (item.refused === undefined) return []
 	return [{ verdict: "refused", seq: item.seq, problem: item.refused }]

@@ -1,4 +1,10 @@
-import { type PulledChange, type RecordPlaintext, receive, toHex } from "@trajectonomics/sync-core"
+import {
+	currentKeyOf,
+	type PulledChange,
+	type RecordPlaintext,
+	receive,
+	toHex,
+} from "@trajectonomics/sync-core"
 import { authorProblem, decrypt } from "./check-steps"
 import { fieldsOf, kindOf } from "./fields"
 import { codeOf, keyOf } from "./keys"
@@ -22,15 +28,23 @@ export function checkChange(d: Working, ctx: Deps, change: PulledChange): Checke
 	return { ...checked, waiting: { seq: change.seq, blind: toHex(change.blind_id), change } }
 }
 
+/** The most changes that may wait at once; past it a waiting refusal is a refusal for good. */
+export const MAX_WAITING = 1000
+
 /**
  * A refusal waits rather than fails for good only when this device may be behind (ADR-0095 §8): an
- * epoch whose envelope has not arrived, or an author who doesn't write at a head this device's log
- * doesn't hold yet. An author who doesn't write at a head the device knows, a removed member's
- * change among them (T7, T14), is refused for good, so it never parks its record.
+ * epoch whose envelope has not arrived, or a member of this device's log who doesn't write at a head
+ * the log doesn't hold yet. An author the log has never listed, or one who doesn't write at a head
+ * the device knows (a removed member, T7, T14), is refused for good, so a relay can't park a record
+ * with a change it invented. The list is capped, so it can't grow without bound either.
  */
 function waits(d: Working, change: PulledChange, refused: string | undefined): boolean {
 	if (refused === "unknown-epoch") return true
-	return refused === "not-a-writer" && !d.knownHeads.includes(toHex(change.log_head))
+	return (
+		refused === "not-a-writer" &&
+		currentKeyOf(d.logState, change.author) !== undefined &&
+		!d.knownHeads.includes(toHex(change.log_head))
+	)
 }
 
 function checkedOrRefused(d: Working, ctx: Deps, change: PulledChange): Checked {

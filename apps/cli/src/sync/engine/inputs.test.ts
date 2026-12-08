@@ -10,9 +10,10 @@ const DAY_MS = 86_400_000
 
 describe("storage generation", () => {
 	test("a new generation restarts from seq 0, marks what the relay lacks, and is not a rolled-back pull", async () => {
-		const start = { ...baseStart(), generation: "aa" }
+		const start = { ...baseStart(), generation: "aa", lastAppliedSeq: 4 }
 		const restored = await run(startEngine(start), { relay: "generation", generation: "bb" })
 		expect(restored[0].highestSeq).toBe(0)
+		expect(restored[0].lastAppliedSeq).toBe(0)
 		const [after, out] = await run(restored[0], { relay: "pull", response: pageOf([], false, 0) })
 		expect(out.verdicts).toEqual([])
 		expect([...after.dirty.values()].map((record) => record.id).sort()).toEqual(["t1", "t2"])

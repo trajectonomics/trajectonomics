@@ -14,6 +14,7 @@ export function generationStep(d: Working, generation: string | null): Verdict[]
 	}
 	d.generation = generation
 	d.highestSeq = 0
+	d.lastAppliedSeq = 0
 	d.relaySeqs = new Map()
 	d.restore = new Set()
 	d.batch = undefined

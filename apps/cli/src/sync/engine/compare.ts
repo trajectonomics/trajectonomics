@@ -15,14 +15,15 @@ type Comparison = NonNullable<Output["comparison"]>
 
 /**
  * The device comparison (ADR-0095 §9). Only a clean device compares: it records its point and state
- * hash when the point moved, then counts the peers at the same generation and point that agree.
+ * hash when the point or the generation moved, then counts the peers at the same generation and point that agree.
  */
 export function compare(d: Working, ctx: Deps): Partial<Output> {
 	const deviceId = d.deviceId
 	if (deviceId === undefined || !isClean(d)) return {}
 	const point = d.lastAppliedSeq
 	const hash = toHex(stateHash([...d.records.values()]))
-	if (fieldOf(d.records.get(keyOf("sync.device", deviceId)), "point") !== point) {
+	const own = d.records.get(keyOf("sync.device", deviceId))
+	if (fieldOf(own, "point") !== point || fieldOf(own, "generation") !== d.generation) {
 		writeField(d, ctx.nowMs, "sync.device", deviceId, "point", point)
 		writeField(d, ctx.nowMs, "sync.device", deviceId, "state_hash", hash)
 		writeField(d, ctx.nowMs, "sync.device", deviceId, "generation", d.generation)

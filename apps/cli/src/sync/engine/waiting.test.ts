@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import { type DeletionNotice, type RecordState, toBase64url } from "@trajectonomics/sync-core"
 import { signedChange } from "./signed"
 import { startEngine } from "./start"
-import { FUTURE_CLOCK, LATER, NOW_MS, pageOf, run, UNSEEN_HEAD } from "./support"
+import { FUTURE_CLOCK, LATER, NOW_MS, pageOf, run } from "./support"
 import { baseStart } from "./vector-start.test-helper"
 
 // A change Ana signs that the relay sends with an author the log does not write: it waits (ADR-0095 §8).
@@ -63,10 +63,8 @@ describe("waiting changes", () => {
 	test("a recheck leaves a change that still waits where it is, with no verdict", async () => {
 		const base = baseStart()
 		const state = startEngine(base)
-		const wire = {
-			...signedChange({ seq: 5, record: memo("t2", "x"), start: base, logHead: UNSEEN_HEAD }),
-			author: ZED,
-		}
+		const logHead = state.logState.head
+		const wire = signedChange({ seq: 5, record: memo("t2", "x"), start: base, logHead, epoch: 2 })
 		const [waiting] = await run(state, { relay: "pull", response: pageOf([wire]) })
 		const [still, out] = await run(waiting, { client: "recheck" })
 		expect(out.verdicts).toEqual([])
@@ -83,10 +81,13 @@ describe("waiting changes", () => {
 			],
 		})
 		const logHead = state.logState.head
-		const waitingOnT1 = {
-			...signedChange({ seq: 5, record: memo("t1", "x"), start: base, logHead: UNSEEN_HEAD }),
-			author: ZED,
-		}
+		const waitingOnT1 = signedChange({
+			seq: 5,
+			record: memo("t1", "x"),
+			start: base,
+			logHead,
+			epoch: 2,
+		})
 		const forgedOnT2 = {
 			...signedChange({ seq: 6, record: memo("t2", "y"), start: base, logHead }),
 			signature: toBase64url(new Uint8Array(64)),
@@ -96,7 +97,7 @@ describe("waiting changes", () => {
 			response: pageOf([waitingOnT1, forgedOnT2]),
 		})
 		expect(page.verdicts).toEqual([
-			{ verdict: "refused", seq: 5, problem: "not-a-writer" },
+			{ verdict: "refused", seq: 5, problem: "unknown-epoch" },
 			{ verdict: "refused", seq: 6, problem: "bad-signature" },
 		])
 		expect(after.waiting.map((item) => item.seq)).toEqual([5])
@@ -172,15 +173,13 @@ describe("waiting changes", () => {
 	test("an owner's deletion notice clears the waiting changes with the records", async () => {
 		const base = baseStart()
 		const state = startEngine(base)
-		const wire = {
-			...signedChange({
-				seq: 5,
-				record: memo("t2", "x"),
-				start: base,
-				logHead: UNSEEN_HEAD,
-			}),
-			author: ZED,
-		}
+		const wire = signedChange({
+			seq: 5,
+			record: memo("t2", "x"),
+			start: base,
+			logHead: state.logState.head,
+			epoch: 2,
+		})
 		const [waiting] = await run(state, { relay: "pull", response: pageOf([wire]) })
 		expect(waiting.waiting.length).toBe(1)
 		const notice = firstStepOf("t2-deletion-notice-from-owner.json")["notice"] as DeletionNotice

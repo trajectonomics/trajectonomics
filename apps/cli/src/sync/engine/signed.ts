@@ -31,14 +31,15 @@ export function keysOf(start: EngineStart): { spaceKey: Uint8Array; indexKey: Ui
 	return { spaceKey: fromHex(key.spaceKey), indexKey: fromHex(key.indexKey) }
 }
 
-/** A record encrypted under the start's keys and signed as Ana, at the head the test names. */
+/** A record encrypted under the start's keys and signed as Ana, at the head and epoch (1 unless named) the test names. */
 export function signedChange(input: {
 	readonly seq: number
 	readonly record: RecordState
 	readonly start: EngineStart
 	readonly logHead: string
+	readonly epoch?: number
 }): PullWire {
-	const epoch = 1
+	const epoch = input.epoch ?? 1
 	const spaceId = fromHex(input.start.spaceId)
 	const sealed = encryptRecord({
 		...keysOf(input.start),
