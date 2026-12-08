@@ -9,6 +9,7 @@ import { type Feed, feed, newFeed } from "./feed"
 import { type Loaded, loadEngine } from "./load"
 import { saveEngine } from "./save"
 import { type CycleSummary, depsOf, type Session } from "./session"
+import { clearStaleTooLarge } from "./too-large"
 import { pushChangeOf } from "./wire"
 
 /** Most rounds of prepare, push and answer one push leaf runs (ADR-0095 §1). */
@@ -57,6 +58,7 @@ async function pushRound(session: Session, counts: Counts): Promise<Step> {
 	const prepared = await feed(f, { client: "prepare-push" })
 	if (prepared.problem !== undefined) return problemFailure(prepared.problem)
 	const review = tooLargeOf(prepared)
+	clearStaleTooLarge(loaded.stored, review)
 	const changes = prepared.push?.changes ?? []
 	if (changes.length === 0) {
 		if (review.size === 0) return "done"
