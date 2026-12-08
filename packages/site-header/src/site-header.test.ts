@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { experimental_AstroContainer as AstroContainer } from "astro/container"
 import LanguageMenu from "./LanguageMenu.astro"
+import NavMenu from "./NavMenu.astro"
 import SiteHeader from "./SiteHeader.astro"
 
 /** The one container a test file renders through, created on the first render. */
@@ -168,5 +169,58 @@ describe("LanguageMenu", () => {
 		expect(html.match(/aria-current="page"/g) ?? []).toHaveLength(1)
 		expect(html).toContain("data-header-menu")
 		expect(html).toContain("pointer: fine")
+	})
+})
+
+describe("NavMenu", () => {
+	const items = [
+		{ href: "/openretire/", label: "OpenRetire", note: "Retirement planner", current: true },
+		{ href: "/openjot/", label: "OpenJot", note: "Expense tracker", current: false },
+		{ href: "/sync/", label: "Sync", note: "Every device", current: false },
+	]
+
+	test("names the group on its summary and lists each page with its note under the name", async () => {
+		const html = await render(NavMenu, { props: { label: "Apps", items, current: false } })
+
+		expect(html).toContain('<details class="header-menu header-menu-group" data-header-menu>')
+		expect(html).toContain('<summary class="header-menu-summary ds-nav-link"')
+		expect(html).toContain("<span>Apps</span>")
+		expect(html).toContain('class="header-menu-chevron"')
+		expect(html.match(/class="header-menu-link header-menu-link-described"/g) ?? []).toHaveLength(3)
+		expect(html).toMatch(
+			/<a class="header-menu-link header-menu-link-described" href="\/openjot\/">\s*<span class="header-menu-name">OpenJot<\/span>\s*<span class="header-menu-note">Expense tracker<\/span>\s*<\/a>/,
+		)
+	})
+
+	test("marks the current page with aria-current, and its group's summary with data-current", async () => {
+		const html = await render(NavMenu, { props: { label: "Apps", items, current: true } })
+
+		expect(html).toMatch(/href="\/openretire\/"\s+aria-current="page"/)
+		expect(html.match(/aria-current="page"/g) ?? []).toHaveLength(1)
+		// Astro writes a true boolean attribute bare, so the summary carries `data-current` with no value.
+		expect(html).toMatch(/<summary class="header-menu-summary ds-nav-link" data-current[\s>]/)
+	})
+
+	test("lists a page without a note as a plain row, and marks nothing when none is current", async () => {
+		const html = await render(NavMenu, {
+			props: {
+				label: "Learn",
+				items: [{ href: "/docs/", label: "Docs", current: false }],
+				current: false,
+			},
+		})
+
+		expect(html).toMatch(
+			/<a class="header-menu-link" href="\/docs\/">\s*<span class="header-menu-name">Docs<\/span>\s*<\/a>/,
+		)
+		expect(html).not.toContain("header-menu-note")
+		expect(html).not.toContain("aria-current")
+		expect(html).not.toContain("data-current")
+	})
+
+	test("ships no script of its own, because the Language menu's script binds every group", async () => {
+		const html = await render(NavMenu, { props: { label: "Apps", items, current: false } })
+
+		expect(html).not.toContain("<script")
 	})
 })

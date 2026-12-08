@@ -58,7 +58,7 @@ for (const underTest of HOMES) {
 		test("the header menus open from the keyboard and close on Escape", async ({ page }) => {
 			await openPage(page, underTest)
 			await expectShippedTheme(page)
-			const menu = page.locator("details[data-header-menu]").first()
+			const menu = page.locator("details[data-header-menu]:not(.header-menu-group)")
 			const summary = menu.locator("summary")
 			const firstLink = menu.locator("a").first()
 			// A closed disclosure keeps its panel out of the tab order, so no hidden link is reachable.

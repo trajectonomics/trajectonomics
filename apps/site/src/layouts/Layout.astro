@@ -51,8 +51,8 @@ interface Props {
 	readonly pageAddress?: string
 	readonly shareImage?: ShareImage
 	readonly structuredData?: string
-	/** Which product page this is, so the header marks that one link. */
-	readonly current?: "openretire" | "openjot" | undefined
+	/** Which Site page this is (a product page, Sync or Platform), so the header marks its link. */
+	readonly current?: "openretire" | "openjot" | "sync" | "platform" | undefined
 	/** Whose footer the page ends with: the product's links and fine print, or the organisation's. */
 	readonly footer?: FooterVariant
 }

@@ -3,6 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 
 import LanguageMenu from "@trajectonomics/site-header/LanguageMenu.astro"
+import NavMenu from "@trajectonomics/site-header/NavMenu.astro"
 import SiteHeader from "@trajectonomics/site-header/SiteHeader.astro"
 import type { Dictionary } from "../lib/language/dictionary"
 import { currentLanguageName } from "../lib/language/dictionary"
@@ -20,7 +21,9 @@ import {
 	DOCS_PATH,
 	OPENJOT_PATH,
 	OPENRETIRE_PATH,
+	PLATFORM_PATH,
 	SITE_NAME,
+	SYNC_PATH,
 } from "../lib/site"
 import RepoLink from "./RepoLink.astro"
 
@@ -31,12 +34,39 @@ interface Props {
 	readonly markCurrent: boolean
 	/** The page's English address: a Language choice goes to that page in the chosen Language. */
 	readonly address: string
-	/** The product page this is, whose header link is then the current page. */
-	readonly current?: "openretire" | "openjot" | undefined
+	/** The Site page this is (a product page, Sync or Platform), whose header link is then the current page. */
+	readonly current?: "openretire" | "openjot" | "sync" | "platform" | undefined
 }
 
 const { language, dictionary, markCurrent, address, current } = Astro.props
-// The Site's sections live in the centre; the reading Language and the repository are its tools.
+// The Site's sections live in the centre, grouped: Apps holds the three product pages, Platform is a
+// plain link, and Learn holds the Docs Portal, the blog and the data site. The reading Language and the
+// repository are the tools at the end (ADR 0050).
+const apps = [
+	{
+		href: localizedPath(language, OPENRETIRE_PATH),
+		label: dictionary.openretireLink,
+		note: dictionary.openretireNote,
+		current: current === "openretire",
+	},
+	{
+		href: localizedPath(language, OPENJOT_PATH),
+		label: dictionary.openjotLink,
+		note: dictionary.openjotNote,
+		current: current === "openjot",
+	},
+	{
+		href: localizedPath(language, SYNC_PATH),
+		label: dictionary.syncLink,
+		note: dictionary.syncNote,
+		current: current === "sync",
+	},
+]
+const learn = [
+	{ href: DOCS_PATH, label: dictionary.docsLink, current: false },
+	{ href: blogPathFor(language), label: dictionary.blogLink, current: false },
+	{ href: DATA_PATH, label: dictionary.dataLink, current: false },
+]
 const choices = [languageEntry(language), ...otherLanguages(language)].map((entry) => ({
 	href: languageChoiceLink(entry.language, address),
 	lang: entry.language,
@@ -54,23 +84,23 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 	menuLabel={dictionary.menuLabel}
 >
 	<Fragment slot="nav">
+		<NavMenu
+			label={dictionary.appsMenuLabel}
+			items={apps}
+			current={apps.some((item) => item.current)}
+		/>
 		<a
 			class="ds-nav-link"
-			href={localizedPath(language, OPENRETIRE_PATH)}
-			aria-current={current === "openretire" ? "page" : undefined}
+			href={localizedPath(language, PLATFORM_PATH)}
+			aria-current={current === "platform" ? "page" : undefined}
 		>
-			{dictionary.openretireLink}
+			{dictionary.platformLink}
 		</a>
-		<a
-			class="ds-nav-link"
-			href={localizedPath(language, OPENJOT_PATH)}
-			aria-current={current === "openjot" ? "page" : undefined}
-		>
-			{dictionary.openjotLink}
-		</a>
-		<a class="ds-nav-link" href={DATA_PATH}>{dictionary.dataLink}</a>
-		<a class="ds-nav-link" href={blogPathFor(language)}>{dictionary.blogLink}</a>
-		<a class="ds-nav-link" href={DOCS_PATH}>{dictionary.docsLink}</a>
+		<NavMenu
+			label={dictionary.learnMenuLabel}
+			items={learn}
+			current={learn.some((item) => item.current)}
+		/>
 	</Fragment>
 	<Fragment slot="menu-end">
 		<RepoLink dictionary={dictionary} class="header-repo-sheet" />

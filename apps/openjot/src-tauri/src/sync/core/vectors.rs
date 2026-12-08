@@ -11,7 +11,6 @@
 //! is held as [`JsonValue`]. And the signature op records noble's ZIP-215 verdict beside the strict
 //! one, which [`zip215_accepts`] reproduces with curve25519-dalek.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use curve25519_dalek::constants::ED25519_BASEPOINT_POINT;
@@ -27,6 +26,7 @@ use super::bytes::{FixedRandom, from_hex, to_hex, utf8};
 use super::cause::{CauseClaim, CauseMark, check_cause};
 use super::change::{Cause, ChangeFields, change_message, sign_change, verify_change};
 use super::clock::{Receive, parse_clock, receive, tick};
+use super::convert::{account_index_of, record_of, text_member};
 use super::deletion::{
     DeletionCheck, DeletionNotice, check_deletion_notice, deletion_message, sign_deletion_notice,
 };
@@ -38,7 +38,7 @@ use super::hpke::hpke_open;
 use super::identity::{make_identity, open_identity, seal_identity};
 use super::jcs::{JsonObject, JsonValue, canonicalize, js_number, number, object, safe_natural};
 use super::labels::label;
-use super::ledger::{AccountIndex, AccountInfo};
+use super::ledger::AccountIndex;
 use super::ledger_account::validate_account;
 use super::ledger_problem::{Problem, Validation};
 use super::ledger_validate::validate_transaction;
@@ -46,7 +46,7 @@ use super::log_entry::entry_hash;
 use super::log_replay::{Remembered, ReplayFailure, ReplayOptions, replay_log};
 use super::log_shape::entry_shape;
 use super::log_state::LogState;
-use super::merge::{RecordState, merge_records, record_json, set_field};
+use super::merge::{merge_records, record_json, set_field};
 use super::password::{Argon2Params, derive_argon2_key};
 use super::password_wrap::{
     open_password_wrap, unwrap_ark_with_password, wrap_ark_with_password,
@@ -1049,14 +1049,6 @@ fn int_value(value: u64) -> JsonValue {
     JsonValue::Int(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
-/// A text member of an object, or `None` when it is absent or not text.
-fn text_member(value: &JsonValue, key: &str) -> Option<String> {
-    match value.get(key) {
-        Some(JsonValue::Str(text)) => Some(text.clone()),
-        _ => None,
-    }
-}
-
 /// A wire verdict as the wire vectors record it: `{valid: true}`, or the code and field of the first
 /// problem.
 fn wire_outcome<T>(result: Result<T, WireFailure>) -> JsonValue {
@@ -1105,43 +1097,6 @@ fn clock_receive_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
             ("accepted", JsonValue::Bool(false)),
             ("reason", JsonValue::Str(reason.as_str().to_string())),
         ]),
-    })
-}
-
-/// A record as a vector holds it: `{type, id, fields}`, each field a `[value, clock]` pair. Any other
-/// shape is `invalid-input`, which the merge and the state hash give for it too.
-fn record_of(value: &JsonValue) -> Result<RecordState, SyncError> {
-    let malformed = || {
-        SyncError::new(
-            SyncErrorCode::InvalidInput,
-            "a record is a text type, a text id and fields of [value, clock] pairs",
-        )
-    };
-    let Some(record_type) = text_member(value, "type") else {
-        return Err(malformed());
-    };
-    let Some(id) = text_member(value, "id") else {
-        return Err(malformed());
-    };
-    let Some(JsonValue::Object(members)) = value.get("fields") else {
-        return Err(malformed());
-    };
-    let mut fields = BTreeMap::new();
-    for (name, pair) in members {
-        let JsonValue::Array(pair) = pair else {
-            return Err(malformed());
-        };
-        match pair.as_slice() {
-            [field, JsonValue::Str(clock)] => {
-                fields.insert(name.clone(), (field.clone(), clock.clone()));
-            }
-            _ => return Err(malformed()),
-        }
-    }
-    Ok(RecordState {
-        record_type,
-        id,
-        fields,
     })
 }
 
@@ -1224,34 +1179,6 @@ fn should_hold_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 /// The account index a ledger case gives, or `None` when it gives none.
 fn accounts_of(inputs: &JsonValue) -> Option<AccountIndex> {
     inputs.get("accounts").map(account_index_of)
-}
-
-/// An account index as the ledger reads it. A `null` account is not listed. An object account carries
-/// its `type`, `currency` and `kind` when they are text, and any other account is listed with nothing.
-fn account_index_of(accounts: &JsonValue) -> AccountIndex {
-    let mut index = AccountIndex::new();
-    let JsonValue::Object(members) = accounts else {
-        return index;
-    };
-    for (name, account) in members {
-        match account {
-            JsonValue::Null => {}
-            JsonValue::Object(_) => {
-                index.insert(
-                    name.clone(),
-                    AccountInfo {
-                        account_type: text_member(account, "type"),
-                        currency: text_member(account, "currency"),
-                        kind: text_member(account, "kind"),
-                    },
-                );
-            }
-            _ => {
-                index.insert(name.clone(), AccountInfo::default());
-            }
-        }
-    }
-    index
 }
 
 /// A ledger verdict as the ledger vectors record it: `{ok: true}`, or the problems in order.

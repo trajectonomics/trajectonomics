@@ -186,6 +186,18 @@ pub const DEVICE_ONLY: &[DeviceOnly] = &[
         table: "sync_field_clocks",
         reason: "sync's own state: each edited field's clock",
     },
+    DeviceOnly {
+        table: "sync_extra_fields",
+        reason: "sync's own state: the unknown fields and the ledger fields the mapper received, kept with their clocks",
+    },
+    DeviceOnly {
+        table: "sync_held_records",
+        reason: "sync's own state: whole records the mapper holds (an unmapped type, a parent not there yet, a duplicate)",
+    },
+    DeviceOnly {
+        table: "sync_review",
+        reason: "sync's own state: the Needs review flags of the records the mapper wrote or held",
+    },
 ];
 
 /// The row id text for a synced table's key: the one column's value, or a JSON array of the values.

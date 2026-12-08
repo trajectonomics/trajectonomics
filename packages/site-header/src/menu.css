@@ -1,7 +1,8 @@
 /*
- * The Language menu: a native disclosure whose panel floats 8 px under its summary. The frame and
- * the link type come from `@trajectonomics/brand/header.css` and the brand's `--ds-*` roles, so no
- * colour is written here.
+ * The header's disclosure menus: a native disclosure whose panel floats 8 px under its summary. The
+ * Language menu at the end of the bar and the two group menus in the centre (Apps, Learn) share it.
+ * The frame and the link type come from `@trajectonomics/brand/header.css` and the brand's `--ds-*`
+ * roles, so no colour is written here. The group menus add `nav-menu.css`.
  */
 
 .header-menu {

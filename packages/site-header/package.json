@@ -12,6 +12,7 @@
 	"exports": {
 		"./SiteHeader.astro": "./src/SiteHeader.astro",
 		"./LanguageMenu.astro": "./src/LanguageMenu.astro",
+		"./NavMenu.astro": "./src/NavMenu.astro",
 		"./package.json": "./package.json"
 	},
 	"scripts": {

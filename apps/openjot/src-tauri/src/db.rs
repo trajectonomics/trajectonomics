@@ -507,6 +507,9 @@ pub fn init_db(db_path: &Path) -> Result<Connection, String> {
     crate::debts::add_debt_schema(&conn)?;
     add_category_confirmed(&conn)?;
     add_card_schema(&conn)?;
+    // The mapper's device-only state (OpenJot ADR 0024): unknown fields, held records and the
+    // Needs review flags. Created here, so the registry guard sees them.
+    crate::sync::mapper::side::create_tables(&conn)?;
     // Sync state (ADR 0023). Every table created later in init_db must be created before this call,
     // so its triggers are generated.
     crate::sync::store::install(&conn)?;

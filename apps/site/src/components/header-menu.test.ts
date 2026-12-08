@@ -8,7 +8,9 @@ import {
 	DOCS_PATH,
 	OPENJOT_PATH,
 	OPENRETIRE_PATH,
+	PLATFORM_PATH,
 	STAR_REPOS,
+	SYNC_PATH,
 } from "../lib/site"
 import { STAR_SNAPSHOT } from "../lib/site/star-snapshot"
 import { formatStarCount } from "../lib/site/stars"
@@ -61,17 +63,19 @@ describe("the header's phone menu", () => {
 			expect(page.elements.indexOf(button)).toBeLessThan(page.elements.indexOf(panel))
 			expect(page.elements.indexOf(panel)).toBeLessThan(page.elements.indexOf(end))
 
-			const links = elementsByTag(page, "a").filter(
-				(element) =>
-					element.ancestors.includes(panel) &&
-					(element.attributes["class"] ?? "").split(/\s+/).includes("ds-nav-link"),
-			)
-			expect(links.map((link) => link.attributes["href"])).toEqual([
+			// The sheet lists every page in reading order: Apps, Platform, then Learn. The repository row is not a page.
+			const hrefs = elementsByTag(page, "a")
+				.filter((element) => element.ancestors.includes(panel))
+				.map((element) => element.attributes["href"])
+				.filter((href) => href !== STAR_REPOS[0]?.url)
+			expect(hrefs).toEqual([
 				localizedPath(language, OPENRETIRE_PATH),
 				localizedPath(language, OPENJOT_PATH),
-				DATA_PATH,
-				blogPathFor(language),
+				localizedPath(language, SYNC_PATH),
+				localizedPath(language, PLATFORM_PATH),
 				DOCS_PATH,
+				blogPathFor(language),
+				DATA_PATH,
 			])
 		})
 

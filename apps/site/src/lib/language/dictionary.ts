@@ -43,6 +43,20 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly openretireLink: string
 	/** The header's link to the OpenJot page on the Site. */
 	readonly openjotLink: string
+	/** The header's link to the Sync page on the Site. */
+	readonly syncLink: string
+	/** The header's link to the Platform page on the Site. */
+	readonly platformLink: string
+	/** The header's Apps group: its name on the bar, which is also its disclosure's accessible name. */
+	readonly appsMenuLabel: string
+	/** The header's Learn group: its name on the bar, which is also its disclosure's accessible name. */
+	readonly learnMenuLabel: string
+	/** The line under OpenRetire in the Apps group: what the page is. */
+	readonly openretireNote: string
+	/** The line under OpenJot in the Apps group: what the page is. */
+	readonly openjotNote: string
+	/** The line under Sync in the Apps group: what the page is. */
+	readonly syncNote: string
 	/** The header's one repository link, heard with its star count: the GitHub mark, the count and an arrow. */
 	readonly repoLinkLabel: string
 	/** The small label above the Features heading. */
