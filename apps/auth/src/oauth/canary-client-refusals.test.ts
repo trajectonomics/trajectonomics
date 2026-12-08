@@ -1,7 +1,7 @@
 /**
  * What the sync canary is refused (ADR 0010), against the real Better Auth instance: a
  * user-delegated scope, a resource it is not linked to, a public client's grant, any grant but
- * client_credentials, and a request that names no resource. `canary-client.test.ts` covers what
+ * client_credentials, and a request that names no resource (refused by the token hook). `canary-client.test.ts` covers what
  * the canary is issued.
  */
 import { describe, expect, it } from "bun:test"
@@ -14,7 +14,6 @@ import {
 	freshKey,
 	grantFields,
 	seedKey,
-	type TokenBody,
 	tokenRequest,
 } from "./canary-client-harness"
 import { testAuth } from "./test-auth"
@@ -87,7 +86,7 @@ describe("the sync canary's refusals", () => {
 		expect(await errorCode(device)).toBe("unauthorized_client")
 	})
 
-	it("issues an opaque one-hour token with no audience when the request names no resource", async () => {
+	it("refuses a request that names no resource, so no token without an audience is issued", async () => {
 		const test = testAuth()
 		const key = await freshKey()
 		seedKey(test, key.jwk)
@@ -99,13 +98,9 @@ describe("the sync canary's refusals", () => {
 			client_assertion: await assertionFor(key.privateKey),
 			scope: "sync:canary",
 		})
-		// The canary always names its resource (ADR 0010). Without one the library has no audience to
-		// put in a JWT, so the token is opaque: the relay cannot verify it and it names no audience,
-		// so it can never be taken for a relay token.
-		expect(response.status).toBe(200)
-		const body = (await response.json()) as TokenBody
-		expect(body.access_token.split(".")).not.toHaveLength(3)
-		// Not the canary's fifteen minutes: with no resource the library falls back to its one-hour default.
-		expect(body.expires_in).toBe(3600)
+		// Without the token hook's rule Better Auth 1.7.28 answers 200 with an opaque one-hour token
+		// that names no audience (ADR 0010, decision 2).
+		expect(response.status).toBe(400)
+		expect(await errorCode(response)).toBe("invalid_target")
 	})
 })

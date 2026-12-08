@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import {
+	clientCredentialsResourceRejection,
 	grantLifetimeRejection,
 	mergeResourceSources,
 	refreshResourceRejection,
@@ -139,5 +140,29 @@ describe("mergeResourceSources", () => {
 		expect(resourceParameterRejection(mergeResourceSources([[data], [], [data, relay], []]))).toBe(
 			"multiple-resources",
 		)
+	})
+})
+
+describe("clientCredentialsResourceRejection", () => {
+	it("refuses a client_credentials request with no resource", () => {
+		expect(
+			clientCredentialsResourceRejection({ grantType: "client_credentials", values: [] }),
+		).toBe("resource-missing")
+	})
+	it("allows a client_credentials request that names one resource", () => {
+		expect(
+			clientCredentialsResourceRejection({
+				grantType: "client_credentials",
+				values: ["https://sync.trajectonomics.com"],
+			}),
+		).toBeNull()
+	})
+	it("leaves every other grant to its own rules", () => {
+		expect(
+			clientCredentialsResourceRejection({ grantType: "refresh_token", values: [] }),
+		).toBeNull()
+		expect(
+			clientCredentialsResourceRejection({ grantType: "authorization_code", values: [] }),
+		).toBeNull()
 	})
 })

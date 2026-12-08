@@ -9,7 +9,7 @@ ask me to confirm" of 2026-12-08 **(reversible)**: the owner can disable the cli
 
 ## Context
 
-The hosted relay's canary (root ADR 0008, #1384) is a scheduled Worker that pushes and pulls
+The hosted relay's canary (relay ADR 0003, layer 7 of root ADR 0008, #1384) is a scheduled Worker that pushes and pulls
 through `sync.trajectonomics.com` every five minutes, so it needs a relay token with no person
 signing in.
 Every client in `src/core/clients.ts` is public and gets its tokens from a person: the device flow,
@@ -29,7 +29,9 @@ which would stop the canary.
 2. **One scope, `sync:canary`, only for client credentials.** It is not a user-delegated scope, so
    no consent page offers it and no person's grant can carry it. The relay resource allows it, and
    the canary client is linked to the relay resource alone, so its tokens carry
-   `aud: "https://sync.trajectonomics.com"` and nothing else.
+   `aud: "https://sync.trajectonomics.com"` and nothing else. The token hook refuses a
+   `client_credentials` request that names no resource (`invalid_target`): Better Auth 1.7.28 would
+   otherwise issue an opaque one-hour token with no audience.
 3. **The token's `sub` is the client id.** Better Auth puts the client id in `sub` when no user is
    involved, so the canary's account on the relay is `traj-sync-canary`. A Better Auth user id is
    32 letters and digits, so no person's id can equal it. The relay needs no change.
