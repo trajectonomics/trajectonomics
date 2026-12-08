@@ -13,6 +13,10 @@ describe("OAUTH_RESOURCES", () => {
 		expect(DATA_AUDIENCE).toBe("https://trajectonomics.com/data")
 	})
 
+	it("names the relay as https://sync.trajectonomics.com, as root ADR 0002 decision 7 does", () => {
+		expect(RELAY_AUDIENCE).toBe("https://sync.trajectonomics.com")
+	})
+
 	it("keeps an email off the account audience", () => {
 		const account = OAUTH_RESOURCES.find(
 			(resource) => resource.identifier === "https://platform.trajectonomics.com/account",
