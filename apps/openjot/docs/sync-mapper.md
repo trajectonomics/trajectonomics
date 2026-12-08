@@ -170,8 +170,8 @@ row.
   poster's value, a phone that receives the posting dates it when it arrives, counts it after the check and
   takes the money off the wallet again. Its `updated_at` is still not sent. Two phones that post the same
   rule each send their own `created_at`; neither row changes and nothing is flagged.
-- **A new row's timestamps.** `created_at` is the value the record holds, at any clock, the zero clock
-  included. Without one, it is the record's lowest non-zero clock, or the apply's `now_ms` when every clock
+- **A new row's timestamps.** `created_at` is the text value the record holds, at any clock, the zero clock
+  included. Without one, or when it is not text, it is the record's lowest non-zero clock, or the apply's `now_ms` when every clock
   is the zero clock, never 1970. `updated_at` is the record's value only at a non-zero clock; otherwise it is
   derived the same way. An existing row keeps its own `created_at` and `updated_at` unless the record sends a
   non-zero clock for them.
