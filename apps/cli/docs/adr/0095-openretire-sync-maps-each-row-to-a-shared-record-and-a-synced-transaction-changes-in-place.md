@@ -241,6 +241,9 @@ instead of minting new ones.
   reversal and a replacement.
 - **Rows written before sync was turned on** sync as they are: an old reversal or replacement is an
   ordinary transaction with `openretire.linked_to` and `openretire.correction_kind`.
+- **`tx void --date` is optional (reversible).** A synced ledger deletes in place and does not use
+  the date; an unsynced one needs it for its reversal, and a void without it is `invalid_input` at
+  `date`.
 
 ### 8. The engine is a state machine
 
