@@ -794,6 +794,20 @@ pub fn remember_scanned_months(state: State<'_, DbState>, months: Vec<String>) -
     remember_scanned_month_rows(&conn, &months)
 }
 
+/// True when the import gate skips a candidate before any AksonOCR call. A non-slip (an FX
+/// exchange, a stock order, a 0.00 interest notice) is always skipped. An image with no decoded
+/// QR is skipped too when it has no slip amount, a confidence below the bar, or no date. A list
+/// screenshot from an expense app has a total but no date, so it is skipped.
+fn is_skipped_non_slip(
+    parsed: &crate::slip_parser::ParsedSlipData,
+    parsed_qr: Option<&crate::slip_parser::ParsedQr>,
+) -> bool {
+    parsed.is_non_slip
+        || (parsed_qr.is_none() && parsed.amount_satang.unwrap_or(0) <= 0)
+        || (parsed_qr.is_none() && parsed.confidence < 0.35)
+        || (parsed_qr.is_none() && parsed.occurred_date.is_none())
+}
+
 #[tauri::command]
 pub async fn import_slip_candidates(
     state: State<'_, DbState>,
@@ -863,11 +877,8 @@ pub async fn import_slip_candidates(
         );
 
         // Skip non-slip images: FX currency exchanges, stock buy/sell orders, 0.00 interest notices,
-        // or random photos with no valid Slip QR and no clear slip amount.
-        if parsed.is_non_slip
-            || (parsed_qr.is_none() && parsed.amount_satang.unwrap_or(0) <= 0)
-            || (parsed_qr.is_none() && parsed.confidence < 0.35)
-        {
+        // or random photos with no valid Slip QR and no clear slip amount, confidence or date.
+        if is_skipped_non_slip(&parsed, parsed_qr.as_ref()) {
             report.skipped_non_slip += 1;
             continue;
         }
@@ -4583,5 +4594,26 @@ Amount:
             ]
         );
         cleanup(&path);
+    }
+
+    #[test]
+    fn an_expense_app_list_screenshot_is_skipped_by_the_gate() {
+        // Rows and a total, no date, no QR. The total passes the amount and confidence checks,
+        // so the missing date is what skips it.
+        let list = "อาหาร 120\nเดินทาง 350\nค่าเช่า 15,000\nรวม 102,199.22";
+        let parsed = parse_slip_text(list, None, &[], None);
+        assert_eq!(parsed.amount_satang, Some(10_219_922));
+        assert!(parsed.confidence >= 0.35);
+        assert_eq!(parsed.occurred_date, None);
+        assert!(is_skipped_non_slip(&parsed, None));
+    }
+
+    #[test]
+    fn a_slip_with_a_date_and_an_amount_is_not_skipped_for_want_of_a_qr() {
+        let slip = "SCB\nTransfer Successful\n21 Nov 2026 17:28\nAmount 523.00 THB\nFee 0.00";
+        let parsed = parse_slip_text(slip, None, &[], None);
+        assert!(parsed.occurred_date.is_some());
+        assert!(parsed.amount_satang.is_some());
+        assert!(!is_skipped_non_slip(&parsed, None));
     }
 }
