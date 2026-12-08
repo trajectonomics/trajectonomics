@@ -1,10 +1,10 @@
 import type { Server } from "bun"
 import type { CoreRequest, Outcome } from "../core/index"
+import { coreRequestOf, jsonResponse, responseOf, serverError } from "../web/http"
+import type { JwksSource } from "../web/jwks"
 import { authenticate } from "./auth"
 import type { Calls } from "./calls"
 import type { ServerConfig } from "./config"
-import { coreRequestOf, jsonResponse, responseOf, serverError } from "./http"
-import type { JwksSource } from "./jwks"
 import type { Live, SocketData } from "./live"
 import { loopbackRefusal } from "./loopback"
 

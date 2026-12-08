@@ -25,3 +25,4 @@ export {
 	type RelayConfig,
 } from "./request"
 export { markRestored } from "./restore"
+export { routeOf, type Target } from "./route"

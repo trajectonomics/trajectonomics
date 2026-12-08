@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import {
+	createJwksSource,
+	defaultJwksSource,
+	JWKS_MAX_STALE_MS,
+	type JwksSource,
+} from "../web/jwks"
 import { authenticate } from "./auth"
 import { configFrom } from "./config"
-import { createJwksSource, defaultJwksSource, JWKS_MAX_STALE_MS, type JwksSource } from "./jwks"
 import { startTestIssuer, type TestIssuer } from "./test-jwks"
 
 const TOKEN = "k".repeat(40)

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import type { JwksSource } from "../web/jwks"
+import { authenticatePlatform } from "../web/platform"
 import type { ServerConfig } from "./config"
-import { type JwksSource, JwksUnavailableError } from "./jwks"
-import { type TokenVerification, verifyToken } from "./token"
 
 /** The account a request acts as, or why it was refused: `401` for a bad credential, `503` when the issuer's keys are unavailable. */
 export type Authorized =
@@ -48,32 +48,6 @@ async function platformMode(
 	jwks: JwksSource,
 	now: number,
 ): Promise<Authorized> {
-	if (bearer === undefined) return deny(401)
-	try {
-		const first = await verifyWith(bearer, config, jwks, now, {})
-		const result =
-			first.ok || first.reason !== "unknown_kid"
-				? first
-				: await verifyWith(bearer, config, jwks, now, { refresh: true })
-		return result.ok ? allow(result.sub) : deny(401)
-	} catch (error) {
-		if (error instanceof JwksUnavailableError) return deny(503)
-		throw error
-	}
-}
-
-async function verifyWith(
-	bearer: string,
-	config: ServerConfig,
-	jwks: JwksSource,
-	now: number,
-	options: { readonly refresh?: boolean },
-): Promise<TokenVerification> {
-	const { set } = await jwks.get(config.issuer, now, options)
-	return verifyToken(bearer, {
-		jwks: set,
-		issuer: config.issuer,
-		audience: config.audience,
-		nowSeconds: Math.floor(now / 1000),
-	})
+	const result = await authenticatePlatform(bearer, config, jwks, now)
+	return result.ok ? allow(result.sub) : deny(result.status)
 }

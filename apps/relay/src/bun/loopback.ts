@@ -1,4 +1,4 @@
-import { jsonResponse } from "./http"
+import { jsonResponse } from "../web/http"
 
 const LOOPBACK_NAMES = new Set(["127.0.0.1", "localhost", "[::1]"])
 

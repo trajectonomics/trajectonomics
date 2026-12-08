@@ -65,13 +65,13 @@ test("the core and the memory store import only their own modules and sync-core,
 	expect(files.flatMap(violationsIn)).toEqual([])
 })
 
-/** The SQL stores and the Durable Object SQL run on either runtime, so they import no runtime module. */
-const SQL_FILES = ["sql", "cloudflare"]
+/** The SQL stores, the Durable Object SQL and the shared web code run on either runtime, so they import no runtime module. */
+const SQL_FILES = ["sql", "cloudflare", "web"]
 	.map((dir) => join(import.meta.dir, "..", dir))
 	.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)))
 	.filter((path) => path.endsWith(".ts") && !isTestOnly(path))
 
-test("the SQL stores and the Durable Object SQL import no bun: or node: module and read no Bun or process global", () => {
+test("the SQL stores, the Durable Object SQL and the shared web code import no bun: or node: module and read no Bun or process global", () => {
 	expect(SQL_FILES.length).toBeGreaterThan(5)
 	const violations = SQL_FILES.flatMap((file) => {
 		const text = readFileSync(file, "utf8")

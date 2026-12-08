@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
+import { defaultJwksSource } from "../web/jwks"
 import { configFrom } from "./config"
 import { createHandler } from "./handler"
-import { defaultJwksSource } from "./jwks"
 import { createLive } from "./live"
 import { startRelay } from "./server"
 import { apiThrough } from "./test-api"
