@@ -60,6 +60,7 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	footerGithubLink: "GitHub",
 	footerOrgLink: "trajectonomics",
 	footerLicenceLink: "AGPL-3.0-only",
+	footerIssuesLink: "แจ้งบั๊ก",
 	footerDocsLink: "เอกสาร",
 	footerBlogLink: "บล็อก",
 	footerDataLink: "ข้อมูล",

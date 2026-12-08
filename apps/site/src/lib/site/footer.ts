@@ -6,6 +6,7 @@ import {
 	DATA_PATH,
 	DEMO_PATH,
 	DOCS_PATH,
+	GITHUB_ISSUES_URL,
 	GITHUB_ORG_URL,
 	GITHUB_REPO_URL,
 	LICENCE_URL,
@@ -51,6 +52,7 @@ export function organisationFooterColumns(
 				{ text: dictionary.footerGithubLink, href: GITHUB_REPO_URL },
 				{ text: dictionary.footerOrgLink, href: GITHUB_ORG_URL },
 				{ text: dictionary.footerLicenceLink, href: LICENCE_URL },
+				{ text: dictionary.footerIssuesLink, href: GITHUB_ISSUES_URL },
 			],
 		},
 		{

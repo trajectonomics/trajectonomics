@@ -68,6 +68,7 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	footerGithubLink: "GitHub",
 	footerOrgLink: "trajectonomics",
 	footerLicenceLink: "AGPL-3.0-only",
+	footerIssuesLink: "Report a bug",
 	footerDocsLink: "Docs",
 	footerBlogLink: "Blog",
 	footerDataLink: "Data",
