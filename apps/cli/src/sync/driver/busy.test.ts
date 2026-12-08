@@ -2,12 +2,12 @@ import type { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
 import { isAppError } from "../../errors"
 import { must } from "../../store/testing"
-import { readRecords, readState } from "../store/tables"
 import { MAX_ATTEMPTS, pullCycle } from "./cycle"
 import { emptyRelay } from "./relay-stubs-testing"
 import type { CycleSummary, Session } from "./session"
 import { otherWriterAddsAccount, setUpLocal } from "./session-testing"
 import { syncStatus } from "./status"
+import { syncRowsOf } from "./sync-rows-testing"
 
 /** The code of a driver's error, or undefined when the call did not fail. */
 function codeOf(outcome: unknown): string | undefined {
@@ -65,8 +65,8 @@ describe("a write that finds the ledger changed", () => {
 
 	test(`gives sync_busy after ${MAX_ATTEMPTS} tries, and persists nothing`, async () => {
 		const session = must(await setUpLocal(emptyRelay()))
-		const stateBefore = readState(session.db)
-		const recordsBefore = readRecords(session.db)
+		const rowsBefore = syncRowsOf(session.db)
+		expect(rowsBefore["sync_state"]).toHaveLength(1)
 		let writes = 0
 		const always: Session = {
 			...session,
@@ -80,7 +80,6 @@ describe("a write that finds the ledger changed", () => {
 		const failed = await pullCycle(always)
 		expect(codeOf(failed)).toBe("sync_busy")
 		expect(writes).toBe(MAX_ATTEMPTS)
-		expect(readState(session.db)).toEqual(stateBefore)
-		expect(readRecords(session.db)).toEqual(recordsBefore)
+		expect(syncRowsOf(session.db)).toEqual(rowsBefore)
 	})
 })
