@@ -130,3 +130,17 @@ test("a holder whose subscription ended lapses its known accounts, and one that 
 	expect(decisions.grant).toEqual([])
 	expect([...decisions.lapse].sort()).toEqual(["ana", "b"])
 })
+
+test("a subscription a reconcile marked ended comes back when Polar lists it again with the same modified_at", () => {
+	const sub = { id: "a", holder: "ana", plan: "sync" as const, periodEnd: null, modifiedAt: 1 }
+	const decisions = reconcilePlan({
+		listed: [{ ...sub, status: "active" }],
+		stored: [{ ...sub, status: "ended" }],
+		seats: [],
+		known: new Set(["ana"]),
+		lapsed: new Set(),
+	})
+	expect(decisions.upserts).toEqual([{ ...sub, status: "active" }])
+	expect(decisions.grant).toEqual(["ana"])
+	expect(decisions.lapse).toEqual([])
+})

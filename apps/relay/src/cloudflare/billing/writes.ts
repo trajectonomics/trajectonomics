@@ -3,7 +3,8 @@ import type { Subscription } from "./rules"
 
 /**
  * The D1 writes billing makes, one statement each, so the webhook and the reconcile batch them the same way. The
- * subscription upsert only takes a newer `modified_at`, so an out-of-order or duplicate delivery is harmless.
+ * subscription upsert only takes a newer `modified_at`, so an out-of-order or duplicate delivery is harmless. A row
+ * the reconcile marked `ended` (the relay's own status) always takes Polar's copy, which can carry the same `modified_at`.
  */
 
 export function upsertSubscription(db: BillingDb, sub: Subscription): BillingStatement {
@@ -12,7 +13,7 @@ export function upsertSubscription(db: BillingDb, sub: Subscription): BillingSta
 		`INSERT INTO subscriptions (id, holder, plan, status, period_end, modified_at) VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET holder = excluded.holder, plan = excluded.plan, status = excluded.status,
 		   period_end = excluded.period_end, modified_at = excluded.modified_at
-		 WHERE excluded.modified_at > subscriptions.modified_at`,
+		 WHERE excluded.modified_at > subscriptions.modified_at OR subscriptions.status = 'ended'`,
 		[sub.id, sub.holder, sub.plan, sub.status, sub.periodEnd, sub.modifiedAt],
 	)
 }

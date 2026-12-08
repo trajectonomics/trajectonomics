@@ -32,6 +32,14 @@ export type ReconcileDecisions = {
 	readonly lapse: readonly string[]
 }
 
+/**
+ * Whether Polar's copy replaces the stored row: it is newer, or the stored row is `ended`, the status a reconcile
+ * gives a subscription its listing lacked. That mark keeps Polar's `modified_at`, so a subscription that comes back
+ * with the same time must still win, or a paying account would lapse.
+ */
+const replaces = (polar: Subscription, stored: Subscription): boolean =>
+	polar.modifiedAt > stored.modifiedAt || stored.status === "ended"
+
 /** The stored subscriptions once the listing is applied: a listed one wins only when newer, and one it lacks ends. */
 function afterState(
 	stored: readonly Subscription[],
@@ -43,7 +51,7 @@ function afterState(
 	return [...ids].flatMap((id) => {
 		const before = storedById.get(id)
 		const now = listedById.get(id)
-		if (now !== undefined && (before === undefined || now.modifiedAt > before.modifiedAt)) {
+		if (now !== undefined && (before === undefined || replaces(now, before))) {
 			return [now]
 		}
 		if (before === undefined) return []
@@ -58,7 +66,7 @@ export function reconcilePlan(input: ReconcileInput): ReconcileDecisions {
 	const listedIds = new Set(input.listed.map((sub) => sub.id))
 	const upserts = input.listed.filter((sub) => {
 		const before = storedById.get(sub.id)
-		return before === undefined || sub.modifiedAt > before.modifiedAt
+		return before === undefined || replaces(sub, before)
 	})
 	const ended = input.stored
 		.filter((sub) => !listedIds.has(sub.id) && sub.status !== "ended")
