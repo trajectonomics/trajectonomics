@@ -1,5 +1,5 @@
 // Test support for contract.test.ts: one real store path per code the store raises itself.
-import type { CommandRaised } from "../command-raised"
+import type { NonStoreRaised } from "../command-raised"
 import type { ErrorCode } from "../errors"
 import { coreOnly } from "./core-triggers"
 import { HEAD } from "./migrations"
@@ -32,7 +32,7 @@ export type StoreRaised = Exclude<
 	| "backup_unreadable"
 	// Raised by the projection commands, from the engine's own problems.
 	| "projection_refused"
-	| CommandRaised
+	| NonStoreRaised
 >
 
 function fixture() {

@@ -33,6 +33,7 @@ export {
 } from "./identity"
 export { canonicalize, type JsonObject, type JsonValue } from "./jcs"
 export { LABELS, type LabelName } from "./labels"
+export { compareUtf8 } from "./order"
 export {
 	ARGON2_OUTPUT_BYTES,
 	ARGON2_SALT_BYTES,
@@ -69,6 +70,13 @@ export {
 	TAG_BYTES,
 	X25519_BYTES,
 } from "./suite"
+export {
+	expandInputs,
+	type LogDef,
+	type LogDefs,
+	type LogItem,
+	resolveLog,
+} from "./vector-inputs"
 export {
 	type EmergencyWrap,
 	type PasswordWrap,

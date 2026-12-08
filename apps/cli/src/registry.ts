@@ -1,5 +1,6 @@
 import { feedbackErrorCodes } from "./feedback/error-codes"
 import { PROGRAM_NAME } from "./program-name"
+import { syncErrorCodes } from "./sync/error-codes"
 
 /** The coarse class of a finished run. Closed: nothing outside this union can be constructed. */
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5
@@ -96,9 +97,13 @@ const table = {
 } as const
 
 /** Every registered failure name, never reused: the base table and each module's own codes. */
-export type ErrorCode = keyof typeof table | keyof typeof feedbackErrorCodes
+export type ErrorCode =
+	| keyof typeof table
+	| keyof typeof feedbackErrorCodes
+	| keyof typeof syncErrorCodes
 
 export const registry: Record<ErrorCode, { exit: ExitCode; message: string }> = {
 	...table,
 	...feedbackErrorCodes,
+	...syncErrorCodes,
 }

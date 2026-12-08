@@ -1,0 +1,393 @@
+{
+  "id": "t9-own-echo-not-held",
+  "threat": "T9",
+  "description": "A device holds ten records its own account wrote. One pull returns three of them back unchanged, which merge to no change, and one real edit to a fourth. Four changes from one author would pass the 20% hold threshold, but the three echoes do not count, so the one edit is under it and all four apply.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            100,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m1",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            200,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m2",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t3",
+        "fields": {
+          "amount": [
+            300,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m3",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t4",
+        "fields": {
+          "amount": [
+            400,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m4",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t5",
+        "fields": {
+          "amount": [
+            500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m5",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t6",
+        "fields": {
+          "amount": [
+            600,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m6",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t7",
+        "fields": {
+          "amount": [
+            700,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m7",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t8",
+        "fields": {
+          "amount": [
+            800,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m8",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t9",
+        "fields": {
+          "amount": [
+            900,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m9",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t10",
+        "fields": {
+          "amount": [
+            1000,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m10",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "zMxQtmCS8Fb64COIxdY9HQ",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AZKKrcWfpLFf1sMCreKY7maOdOIpZk9k4Dd-eAWI67n1E38kUkqw-Hj4hVSwjy-LwY0Usi-AB8OK83P_0weMpDi3IuS8cZcfldcMXxStJr32nuOTkH8eY0gk1tNm3xvhZglYfUxd1pV9pxo0Ujelp-Fs7ZKlhw1s63u4v94XHj-dFbNo-zNZ-eJg4POpkykwEbo9nlAdpixco-sxQemST_mtdWeHJHQXRgsw6qJ2TwJvOlp5QKFvlow1vM-2n_63JSI2K-wVYDK9kaYNtrzh-Dh2Pvq9f9uYYg",
+            "signature": "HwxXaFr4Ce5PWlayPN0D4OcYGQymuarkIUBP33pbhFqRPHRaCbBTcYxX8XHrt0aV4pBGD6IaQAjvoTENX68JCg"
+          },
+          {
+            "seq": 6,
+            "blind_id": "Vz07CuCXVzimgpJd2TMocA",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Ad9IC0_eRi-KoRKbqOrEeB7yPBGX0FYJDvEtAOX8lS25ZZDgzDGRtl-gNMDlby-8z9AHatmUMIC_KbxrcEjb2Ld2-yZcAA_bEAEdjRL6TTOrYnSE1KWo67cgiFXMNuOW4PTIbxQHX2BHNKB5wRUwmEqath_A6YVwrmsGLyBPThsiKpBGYcbW-mRfnP2UO_DuUNUzUkyMSfhTGQINc6bFNgH1co0VgJjJVwWWNRCIaCVffU3juKNHHf519bOyK9Idv8uGOa5i26-iIAbHEtzhpjuFxlj8NMpQmA",
+            "signature": "FmNFYnT7hZPBzNMRQs3s1xfpbyDTd19SwTv834b8c4D_uq6ekRhdO-DZS_GEKq4CWV0GQlqbOddOEnyaLdrKCg"
+          },
+          {
+            "seq": 7,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AT871-Xw8hPch6eHNtVVKKRKsr_8yCQ17N8qg4TJK55wuiq1YOaXviksxPUPMkjyNYEjfFHJAp6Pl0EqNb0Kt9D8c2TvpsJOcoJLcmIzeZsQD9mP502YtVJ9aDgrb1AmgHELpsk2F5t7ae6Ufyi-rI5BvUBE-JzLtfxYiyly4P9zKwtPbH18buJM5VaperivO2kfvsaGEf0nli8W4WfIgQbELC5kdllXJSv8kYty9gIYHpA3c7xZBgFKSkuAICnZw_uNhWNz4bWdF3IfKcvw3yfEFv1uKSWczA",
+            "signature": "YmDcOgzJB9--1P2xIiXYSE-KCyqFcgK39VzMBuIzFzZHjS64DlNGI01QFC0Lwr-7BDWfg2u8wTPl-qFY-IXxAw"
+          },
+          {
+            "seq": 8,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Ablz0RiVkqP-wv5CWchkmo_3LX8yL44TDzISXQUPHm6gA7k5tWJZDScsyAbCNVevrA7_uozV4CJncHbCIAvFhbi0JZnfyYUvur9umppD3ufkW9qx828wfe6aidt08bWCKvfUaDidCVQUeKoXnYLlHnLmip8uDXrYG6Y6_JaXyLHRcoEXn4ug6i4hfnV29NgID44y0IZ-gpcIXPhWTreL572vfWoXkHWK3zjbARlJp__ZOfvaj2OPo-r0qdUh04eJ2KoEfazgf3Q4bKcE92Y3EJTuOaUX5kmOfQ",
+            "signature": "FtQbW-jaYPSJdDdcA5tafQHXg4XDmj8IL7PweE1AvyLvB56RyMV9pvyOL11UYMUf5p1AIeNWJSHBwTez-hnKDw"
+          }
+        ],
+        "cursor": 8,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "applied",
+          "seq": 5
+        },
+        {
+          "verdict": "applied",
+          "seq": 6
+        },
+        {
+          "verdict": "applied",
+          "seq": 7
+        },
+        {
+          "verdict": "applied",
+          "seq": 8
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              100,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m1",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t10",
+          "fields": {
+            "amount": [
+              1000,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m10",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              200,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m2",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              300,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m3",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t4",
+          "fields": {
+            "amount": [
+              450,
+              "01a252f2bed0000000000000000000a1"
+            ],
+            "memo": [
+              "m4",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t5",
+          "fields": {
+            "amount": [
+              500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m5",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t6",
+          "fields": {
+            "amount": [
+              600,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m6",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t7",
+          "fields": {
+            "amount": [
+              700,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m7",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t8",
+          "fields": {
+            "amount": [
+              800,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m8",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t9",
+          "fields": {
+            "amount": [
+              900,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m9",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "pending": [],
+      "highestSeq": 8,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1"
+    }
+  }
+}
