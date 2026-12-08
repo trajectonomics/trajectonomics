@@ -1,5 +1,13 @@
 import type { Database } from "bun:sqlite"
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
 import { type AppError, fail } from "../../errors"
 
@@ -18,13 +26,19 @@ export function ensureDailyCopy(home: string, db: Database, nowMs: number): AppE
 	const directory = join(home, "sync", "copies")
 	const path = join(directory, `${today}.db`)
 	if (existsSync(path)) return undefined
+	// The copy is written under a temporary name and renamed into place: a copy that fails must never leave
+	// `<date>.db` behind, because the next run would take that file for today's copy and skip making one.
+	const temporary = `${path}.tmp`
 	try {
 		mkdirSync(directory, { recursive: true, mode: 0o700 })
+		rmSync(temporary, { force: true })
 		// VACUUM INTO takes a new or empty file; an empty one made at mode 0600 keeps the copy private from its first byte.
-		writeFileSync(path, "", { mode: 0o600 })
-		db.run("VACUUM INTO ?1", [path])
-		chmodSync(path, 0o600)
+		writeFileSync(temporary, "", { mode: 0o600 })
+		db.run("VACUUM INTO ?1", [temporary])
+		chmodSync(temporary, 0o600)
+		renameSync(temporary, path)
 	} catch (error) {
+		discard(temporary)
 		return fail("sync_copy_failed", {
 			cause: error,
 			details: { path },
@@ -33,6 +47,15 @@ export function ensureDailyCopy(home: string, db: Database, nowMs: number): AppE
 	}
 	pruneCopies(directory, today)
 	return undefined
+}
+
+/** Removes the temporary copy of a failed copy. One that cannot be removed is left, and the next copy removes it first. */
+function discard(temporary: string): void {
+	try {
+		rmSync(temporary, { force: true })
+	} catch {
+		// Left for the next copy, which removes a leftover temporary file before it writes its own.
+	}
 }
 
 /** Removes every copy whose date is more than `KEEP_COPY_DAYS` before `today`. A copy that cannot be removed stays. */
