@@ -125,3 +125,5 @@ this page: the Site's own Worker answers it, as it answers `/`.
 > Amended by ADR 0046 (2026-12-06): the page drops the four screenshots, the three install steps with their Chrome, Android, Play Protect and checksum help, the APK note, the releases link and the signing fingerprint; the FAQ keeps one plain answer on installing, and the page ends with the organisation footer.
 
 > Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): the FAQ, the privacy claims and the FAQPage structured data are gone; the page is one hero and one strip.
+>
+> Amended 2026-12-08 ([ADR 0052](./0052-every-page-ends-with-the-organisation-footer.md)): `checkFacts` is gone. `checkSiteLinks` judges the brand link alone, `checkPageText` states the disclaimer on the OpenRetire pages alone, and `checkOrgFooter` judges every page's footer.

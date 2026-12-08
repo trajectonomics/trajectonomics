@@ -129,10 +129,5 @@ describe("the OpenRetire hero in every Language, in the home's format (ADR 0051)
 			expect(withClass(page, "mascot-peek")).toEqual([])
 			expect(withClass(page, "hero-pill")).toEqual([])
 		})
-
-		it(`carries no facts strip, which belongs to the footer (${language})`, async () => {
-			const page = scanComponent(await renderComponent(Hero, { dictionary }))
-			expect(withAttribute(page, "data-facts")).toEqual([])
-		})
 	}
 })

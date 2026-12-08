@@ -37,6 +37,12 @@ const dictionary = dictionaryFor(language)
 	<Hero dictionary={dictionary} />
 	<Features dictionary={dictionary} />
 	<Faq dictionary={dictionary} />
+	{/* The disclaimer is the product's one line of fine print: after the FAQ, before the footer (ADR 0052). */}
+	<section class="section-surface page-disclaimer-block">
+		<div class="section-inner">
+			<p class="page-disclaimer text-muted-foreground">{dictionary.disclaimer}</p>
+		</div>
+	</section>
 	{/* The cookie card (ADR 0028) is fixed to the screen's bottom corner, so it comes last in the reading order too. */}
 	<Consent dictionary={dictionary} address={localizedPath(language, OPENRETIRE_PATH)} />
 </Layout>

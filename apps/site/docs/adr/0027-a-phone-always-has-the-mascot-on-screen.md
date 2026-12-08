@@ -37,3 +37,5 @@ Measured at 390 × 844, the four places left three stretches with no robot on sc
 - **A second robot inside the demo for reduced motion.** Rejected for now. The stacked chats have no free space that does not cover a message, and the visitors who see that layout asked for less on the page, not more.
 
 > Amended 2026-12-08 (ADR 0051): the hero has no Mascot at any width, so a phone's first screen shows none. The rule above now covers the page from the Features heading down.
+>
+> Amended 2026-12-08 (ADR 0052): the footer's facts strip is gone, so the robot's 32 px seat meets the cookie reset line under the links, not a facts hairline.

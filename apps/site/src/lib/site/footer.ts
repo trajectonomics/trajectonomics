@@ -6,6 +6,7 @@ import {
 	DATA_PATH,
 	DEMO_PATH,
 	DOCS_PATH,
+	GITHUB_ISSUES_URL,
 	GITHUB_ORG_URL,
 	GITHUB_REPO_URL,
 	LICENCE_URL,
@@ -13,9 +14,6 @@ import {
 	OPENRETIRE_PATH,
 	PLATFORM_PATH,
 } from "../site"
-
-/** Which footer a page ends with: the product's links and fine print, or the organisation's. */
-export type FooterVariant = "product" | "organisation"
 
 /** One link in a footer column: the words it shows and where it goes. */
 export interface FooterLink {
@@ -32,8 +30,8 @@ export interface FooterColumn {
 }
 
 /**
- * The organisation footer's three columns: both products, where the source lives, and the pages the
- * organisation publishes. The footer names no product fine print; a product page's footer does.
+ * The footer's three columns, which every page ends with (ADR 0052): both products, where the source lives,
+ * and the pages the organisation publishes. The footer names no product fine print.
  */
 export function organisationFooterColumns(
 	dictionary: OrgDictionary,
@@ -54,6 +52,7 @@ export function organisationFooterColumns(
 				{ text: dictionary.footerGithubLink, href: GITHUB_REPO_URL },
 				{ text: dictionary.footerOrgLink, href: GITHUB_ORG_URL },
 				{ text: dictionary.footerLicenceLink, href: LICENCE_URL },
+				{ text: dictionary.footerIssuesLink, href: GITHUB_ISSUES_URL },
 			],
 		},
 		{

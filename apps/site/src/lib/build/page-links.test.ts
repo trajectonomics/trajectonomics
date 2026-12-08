@@ -12,7 +12,8 @@ describe("the links every Language document must have", () => {
 
 	it("fails a home with no link to the hosted Demo", () => {
 		const page = heroHome("en")
-		const content = page.content.replace(`href="${DEMO_PATH}"`, 'href="/live/"')
+		// The footer repeats the Demo and the Docs links, so every one of them goes, not only the header's.
+		const content = page.content.replaceAll(`href="${DEMO_PATH}"`, 'href="/live/"')
 		expect(heroCodes(checkPageLinks, { path: page.path, content })).toEqual([
 			"PAGE_DEMO_LINK_MISSING",
 		])
@@ -20,7 +21,7 @@ describe("the links every Language document must have", () => {
 
 	it("fails a home with no link to /docs/", () => {
 		const page = heroHome("en")
-		const content = page.content.replace(`href="${DOCS_PATH}"`, 'href="/documentation/"')
+		const content = page.content.replaceAll(`href="${DOCS_PATH}"`, 'href="/documentation/"')
 		expect(heroCodes(checkPageLinks, { path: page.path, content })).toEqual([
 			"PAGE_DOCS_LINK_MISSING",
 		])
@@ -34,7 +35,7 @@ describe("the links every Language document must have", () => {
 
 	it("ignores a link a script only names", () => {
 		const page = heroHome("en")
-		const withoutDocs = page.content.replace(`href="${DOCS_PATH}"`, 'href="/documentation/"')
+		const withoutDocs = page.content.replaceAll(`href="${DOCS_PATH}"`, 'href="/documentation/"')
 		const content = withoutDocs.replace(
 			"</head>",
 			`<script>const tpl = '<a href="${DOCS_PATH}">Docs</a>'</script></head>`,
@@ -56,7 +57,7 @@ describe("the links every Language document must have", () => {
 	it("names each page that misses the Demo once", () => {
 		const pages = heroHomes().map((page) => ({
 			path: page.path,
-			content: page.content.replace(`href="${DEMO_PATH}"`, 'href="/live/"'),
+			content: page.content.replaceAll(`href="${DEMO_PATH}"`, 'href="/live/"'),
 		}))
 		expect(checkPageLinks(pages).map((failure) => failure.path)).toEqual([
 			"/th/openretire/",

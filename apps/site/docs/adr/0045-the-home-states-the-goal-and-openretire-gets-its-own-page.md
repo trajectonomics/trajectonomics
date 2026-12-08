@@ -65,3 +65,5 @@ say, at `/openretire/`, in the shape the OpenJot page already has.
   `OrgDictionary`, one per Language, and the same keys must exist in both.
 
 Amended by ADR 0046 (2026-12-06): the OpenRetire page drops its version pill, CLI button and agents section, its hero fits one screen in two columns from 64 rem, and the product footer loses its CLI links, its third fact and its release line.
+
+> Amended 2026-12-08 ([ADR 0052](./0052-every-page-ends-with-the-organisation-footer.md)): no page has a product footer any more. Every page ends with the organisation footer, and the disclaimer is OpenRetire's alone, after its FAQ.

@@ -37,3 +37,5 @@ The two parts also stopped sharing a version. The CLI's stable release is `v0.2.
 - The skills repository's `v0.1.0` release note says "this tag is the release marker the Site names as stable"; with the Site naming `v0.2.0` and printing no stability word, that sentence belongs to the skills repository to correct.
 
 Amended by ADR 0046 (2026-12-06): the hero pill and the footer release line go, so no product page prints a version any more and the four built-file release rules are removed; the snapshot and its drift report stay.
+
+> Amended 2026-12-08 (ADR 0052): every page ends with the organisation footer, which prints no release line; the snapshot and its drift report stay.

@@ -46,11 +46,6 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 			"Your data stays on your computer",
 			"Thai tax built in",
 		] as const),
-		factLabels: Object.freeze(["Desktop app", "Currency"] as const),
-		factTexts: Object.freeze([
-			"Download coming soon. Runs on your computer.",
-			"Thai baht only, for now.",
-		] as const),
 		docsLink: "Docs",
 		blogLink: "Blog",
 		dataLink: "Data",
@@ -66,7 +61,7 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		repoLinkLabel: "GitHub stars",
 		licence: "AGPL-3.0-only",
 		org: "trajectonomics",
-		footerDisclaimer:
+		disclaimer:
 			"A bug is still possible. Tax is included only when you turn it on, and every figure says whether it includes tax. If you find a bug, report it on GitHub and we will fix it as soon as we can.",
 		notFoundHeading: "Page not found",
 		notFoundBody: "This link may have moved, or it may be mistyped.",

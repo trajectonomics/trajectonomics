@@ -1,11 +1,8 @@
 import { describe, expect, it } from "bun:test"
-import { dictionaryFor } from "../language/languages"
-import { GITHUB_ORG_URL, LICENCE_URL, SITE_NAME } from "../site"
+import { SITE_NAME } from "../site"
 import { checkSiteLinks } from "./site-links"
 import { heroCodes, heroHome } from "./testing/hero"
 import { home } from "./testing/homes"
-
-const DICTIONARY = dictionaryFor("en")
 
 /** The organisation home, with the header's brand lockup the fixture does not carry. */
 function orgHome(): string {
@@ -15,24 +12,13 @@ function orgHome(): string {
 	)
 }
 
-describe("the named links of the footer", () => {
-	it("passes every Language home, whose named links go where they say", () => {
+describe("the brand lockup of every page", () => {
+	it("passes every Language home and OpenRetire page, whose brand lockup goes to its Language's address", () => {
 		expect(heroCodes(checkSiteLinks)).toEqual([])
 	})
 
-	it("fails a licence link that does not open the repository's LICENSE", () => {
-		const page = heroHome("en")
-		const content = page.content.replace(`href="${LICENCE_URL}"`, `href="${GITHUB_ORG_URL}"`)
-		expect(heroCodes(checkSiteLinks, { path: page.path, content })).toEqual(["LINK_HREF_MISMATCH"])
-	})
-
-	it("fails an organisation link that goes to a product folder instead of the organisation", () => {
-		const page = heroHome("en")
-		const content = page.content.replace(
-			`<a href="${GITHUB_ORG_URL}">${DICTIONARY.org}</a>`,
-			`<a href="${GITHUB_ORG_URL}/tree/main/apps/cli">${DICTIONARY.org}</a>`,
-		)
-		expect(heroCodes(checkSiteLinks, { path: page.path, content })).toEqual(["LINK_HREF_MISMATCH"])
+	it("passes the organisation home, whose header carries the brand lockup", () => {
+		expect(checkSiteLinks([{ path: "index.html", content: orgHome() }])).toEqual([])
 	})
 
 	it("fails a brand lockup that links a Language build path instead of the address", () => {
@@ -50,11 +36,5 @@ describe("the named links of the footer", () => {
 		const page = heroHome("en")
 		const content = page.content.replace(' aria-label="trajectonomics"', "")
 		expect(heroCodes(checkSiteLinks, { path: page.path, content })).toEqual(["WORDMARK_MISSING"])
-	})
-
-	it("leaves the organisation footer's own links to the organisation footer rule", () => {
-		// The organisation footer names neither the product's licence nor its organisation link, and
-		// the product footer's named links are not its to carry (ADR 0045).
-		expect(checkSiteLinks([{ path: "index.html", content: orgHome() }])).toEqual([])
 	})
 })

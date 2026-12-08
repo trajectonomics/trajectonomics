@@ -38,8 +38,8 @@ export function switcher(language: Language): string {
 }
 
 /**
- * The organisation footer, as the build writes it: the three columns and the cookie link, with no
- * product fine print (ADR 0045).
+ * The footer every page ends with, as the build writes it: the three columns and the cookie link, with
+ * no fine print (ADR 0045, ADR 0052).
  */
 export function organisationFooter(language: Language): string {
 	const dictionary = orgDictionaryFor(language)

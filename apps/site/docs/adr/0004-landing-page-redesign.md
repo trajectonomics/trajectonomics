@@ -27,3 +27,5 @@ The Language homes (`/en/`, `/th/`) keep their structure — one `header`, one `
 - `PROGRAM_JAVASCRIPT_BUDGET_BYTES` becomes 10,000; the page-weight check and its tests follow.
 - The redesign is chosen from prototype variants rendered in a browser, recorded in the spec doc under `docs/`, before implementation.
 - When design-system#59 lands, the kicker switches from `destructive` to `accent` by changing utility names only.
+
+> Amended 2026-12-08 (ADR 0052): the footer disclaimer is OpenRetire's alone, after its FAQ. No footer states it any more, and every page ends with the organisation footer.

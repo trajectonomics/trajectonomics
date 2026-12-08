@@ -6,9 +6,10 @@ import { orgDictionaryFor } from "../language/org-dictionary"
 import { platformDictionaryFor } from "../language/platform-dictionary"
 import { syncDictionaryFor } from "../language/sync-dictionary"
 import type { BuiltFile } from "./built-files"
+import { checkDisclaimer } from "./disclaimer"
 import { type BuildFailure, buildFailure } from "./failures"
 import { elementsByTag, type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtLanguagePages, carriesProductFooter } from "./language-pages"
+import { builtLanguagePages } from "./language-pages"
 
 /** The words a page's hero states, which every page's Dictionary carries under the same names. */
 type HeroWords = Pick<Dictionary, "heroHeadingPrefix" | "heroHeadingAccent" | "heroSubline">
@@ -17,25 +18,7 @@ function nextAfter(page: ScannedPage, from: HtmlElement, tag: string): HtmlEleme
 	return page.elements.slice(page.elements.indexOf(from) + 1).find((element) => element.tag === tag)
 }
 
-/** The footer carries the Site's disclaimer, the one paragraph that also carries the tax wording. */
-function footerFailures(
-	file: BuiltFile,
-	page: ScannedPage,
-	dictionary: Dictionary,
-): readonly BuildFailure[] {
-	const footer = elementsByTag(page, "footer")[0]
-	const disclaimer = footer === undefined ? undefined : nextAfter(page, footer, "p")
-	if (disclaimer !== undefined && textOf(page, disclaimer) === dictionary.footerDisclaimer)
-		return []
-	return [
-		buildFailure(
-			"DISCLAIMER_NOT_RENDERED",
-			file.path,
-			`the footer's first paragraph does not show "${dictionary.footerDisclaimer}".`,
-		),
-	]
-}
-
+/** How many text runs of the page state the words, with whitespace collapsed as a reader sees it. */
 /** The hero's headline (its plain run and its accent) and its sub-line, as the page's Dictionary writes them. */
 function heroFailures(
 	file: BuiltFile,
@@ -84,15 +67,12 @@ function heroWordsOf(page: LanguagePage): HeroWords {
 	return dictionaryFor(page.language)
 }
 
-/** Every page renders its headline and its sub-line, and a product page its footer's owner text. */
+/** Every page renders its headline and its sub-line, and the OpenRetire page renders its one disclaimer. */
 export function checkPageText(files: readonly BuiltFile[]): readonly BuildFailure[] {
-	return builtLanguagePages(files).flatMap(({ page, file }) => {
-		const scanned = scanHtml(file.content)
-		return [
-			...heroFailures(file, scanned, heroWordsOf(page)),
-			...(carriesProductFooter(page)
-				? footerFailures(file, scanned, dictionaryFor(page.language))
-				: []),
-		]
-	})
+	return [
+		...builtLanguagePages(files).flatMap(({ page, file }) =>
+			heroFailures(file, scanHtml(file.content), heroWordsOf(page)),
+		),
+		...checkDisclaimer(files),
+	]
 }

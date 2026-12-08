@@ -148,9 +148,6 @@ export const GITHUB_CLI_URL = `${GITHUB_REPO_URL}/tree/main/apps/cli`
 /** OpenJot's source folder in the monorepo, which the MobileApplication node names as its `sameAs`. */
 export const GITHUB_OPENJOT_URL = `${GITHUB_REPO_URL}/tree/main/apps/openjot`
 
-/** The repository's issue tracker, where the footer sends a visitor who finds a bug. */
-export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues`
-
 /** The Organisation, for the footer's link. */
 export const GITHUB_ORG_URL = "https://github.com/trajectonomics"
 
@@ -159,6 +156,9 @@ export const SKILLS_LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/skills/customer/
 
 /** The monorepo's own AGPL-3.0-only licence, every footer's licence link. */
 export const LICENCE_URL = `${GITHUB_REPO_URL}/blob/main/LICENSE`
+
+/** Where a visitor reports a bug: the footer links it, and OpenRetire's disclaimer asks for it. */
+export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues`
 
 /**
  * The owner's Google Search Console token, once the owner pastes one in. While it is `undefined` the

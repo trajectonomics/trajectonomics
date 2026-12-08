@@ -1,56 +1,10 @@
-import type { Dictionary } from "../language/dictionary"
-import { CLEAN_URL, languageEntry, localizedPath } from "../language/languages"
-import { GITHUB_ORG_URL, LICENCE_URL, SITE_NAME } from "../site"
+import { CLEAN_URL, localizedPath } from "../language/languages"
+import { SITE_NAME } from "../site"
 import type { BuiltFile } from "./built-files"
 import type { BuildFailure } from "./failures"
 import { buildFailure } from "./failures"
-import { elementsByTag, type HtmlElement, type ScannedPage, scanHtml, textOf } from "./html"
-import { builtLanguagePages, carriesProductFooter } from "./language-pages"
-
-interface ExpectedLink {
-	readonly text: string
-	readonly href: string
-}
-
-/** The named links the footer shows; the Docs link is pinned by `checkPageLinks`. */
-function expectedLinks(dictionary: Dictionary): readonly ExpectedLink[] {
-	return [
-		{ text: dictionary.licence, href: LICENCE_URL },
-		{ text: dictionary.org, href: GITHUB_ORG_URL },
-	]
-}
-
-/** The link whose visible text is exactly `text`, or `undefined` when the page shows none. */
-function linkShowing(
-	links: readonly HtmlElement[],
-	page: ScannedPage,
-	text: string,
-): HtmlElement | undefined {
-	return links.find((link) => textOf(page, link) === text)
-}
-
-/** Each named link is present and goes where the region promises. */
-function namedLinkFailures(
-	path: string,
-	page: ScannedPage,
-	links: readonly HtmlElement[],
-	dictionary: Dictionary,
-): readonly BuildFailure[] {
-	return expectedLinks(dictionary).flatMap((expected) => {
-		const link = linkShowing(links, page, expected.text)
-		if (link === undefined) {
-			return [buildFailure("LINK_MISSING", path, `no link shows "${expected.text}".`)]
-		}
-		if (link.attributes["href"] === expected.href) return []
-		return [
-			buildFailure(
-				"LINK_HREF_MISMATCH",
-				path,
-				`the "${expected.text}" link goes to ${link.attributes["href"] ?? "nowhere"}, not ${expected.href}.`,
-			),
-		]
-	})
-}
+import { elementsByTag, type HtmlElement, scanHtml } from "./html"
+import { builtLanguagePages } from "./language-pages"
 
 /** The brand lockup is the accessible name trajectonomics, and it links the Site's home. */
 function brandFailures(
@@ -79,18 +33,15 @@ function brandFailures(
 }
 
 /**
- * Every named link a product footer shows, and the brand lockup of every page, goes where it says.
- * The organisation footer's own links are the organisation footer rule's to judge (ADR 0045).
+ * The brand lockup of every page goes to the Site's home in that page's Language. The footer's named links
+ * are the organisation footer rule's to judge, on every page (ADR 0052).
  */
 export function checkSiteLinks(files: readonly BuiltFile[]): readonly BuildFailure[] {
-	return builtLanguagePages(files).flatMap(({ page, file }) => {
-		const scanned = scanHtml(file.content)
-		const links = elementsByTag(scanned, "a")
-		return [
-			...(carriesProductFooter(page)
-				? namedLinkFailures(file.path, scanned, links, languageEntry(page.language).dictionary)
-				: []),
-			...brandFailures(file.path, links, localizedPath(page.language, CLEAN_URL)),
-		]
-	})
+	return builtLanguagePages(files).flatMap(({ page, file }) =>
+		brandFailures(
+			file.path,
+			elementsByTag(scanHtml(file.content), "a"),
+			localizedPath(page.language, CLEAN_URL),
+		),
+	)
 }

@@ -110,3 +110,5 @@ carried too much text (owner, 2026-12-08).
 The hero's grid stays 72 rem wide, so its headline still lines up with the sections below. From 64 rem the Demo draws the app at a real phone's 390 px width and scales it down to the frame, so the smaller frame does not squeeze the app's layout. Below 64 rem the phone keeps `min(80vw, 20rem)` and the app runs 1:1, because the 2026-12-06 amendment's "readable first" still holds on phones; the home's hero keeps its own scale.
 
 > Amended by ADR 0051 (2026-12-08): every page takes the home's hero, and the closing blocks on OpenRetire and Sync are gone (OpenJot's went with ADR 0049). The whole phone or window no longer has to fit the first screen: the headline, the lede and the primary action do, and the picture may pass the fold.
+>
+> Amended 2026-12-08 ([ADR 0052](./0052-every-page-ends-with-the-organisation-footer.md)): every page ends with the organisation footer. The product footer's facts and disclaimer go, and OpenRetire's disclaimer stays as one line after its FAQ.

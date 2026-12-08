@@ -41,8 +41,6 @@ export const THAI: LanguageEntry = Object.freeze({
 		heroEyebrow: "แอปเดสก์ท็อป",
 		heroDemoLink: "ลองเดโม",
 		heroTrust: Object.freeze(["ฟรี โอเพนซอร์ส", "ข้อมูลอยู่ในเครื่องคุณ", "คิดภาษีไทยให้"] as const),
-		factLabels: Object.freeze(["แอปบนคอมพิวเตอร์", "สกุลเงิน"] as const),
-		factTexts: Object.freeze(["ดาวน์โหลดได้เร็วๆ นี้ ทำงานในเครื่องคุณ", "ตอนนี้ใช้ได้แค่เงินบาท"] as const),
 		docsLink: "เอกสาร",
 		blogLink: "บล็อก",
 		dataLink: "ข้อมูล",
@@ -58,7 +56,7 @@ export const THAI: LanguageEntry = Object.freeze({
 		repoLinkLabel: "ดาวบน GitHub",
 		licence: "AGPL-3.0-only",
 		org: "trajectonomics",
-		footerDisclaimer:
+		disclaimer:
 			"ยังอาจมีบั๊ก แอปคำนวณภาษีเฉพาะเมื่อคุณเปิดใช้ และทุกตัวเลขบอกไว้ว่ารวมภาษีแล้วหรือยัง ถ้าเจอบั๊ก แจ้งเราทาง GitHub แล้วเราจะรีบแก้",
 		notFoundHeading: "ไม่พบหน้านี้",
 		notFoundBody: "ลิงก์นี้อาจย้ายไปแล้ว หรือพิมพ์ผิด",

@@ -27,13 +27,6 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly heroDemoLink: string
 	/** The three short trust facts under the hero, in order: what the desktop app is, in a few words. */
 	readonly heroTrust: readonly string[]
-	/**
-	 * The two plain facts in the footer, one label per fact: the desktop app and the currency. They sit
-	 * with the footer's fine print.
-	 */
-	readonly factLabels: readonly string[]
-	/** One fact per label, in the same order: the plain sentence under its label. */
-	readonly factTexts: readonly string[]
 	readonly docsLink: string
 	/** The header's link to the blog. */
 	readonly blogLink: string
@@ -84,21 +77,12 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly faqAnswers: readonly string[]
 	readonly licence: string
 	readonly org: string
-	readonly footerDisclaimer: string
+	/** The OpenRetire page's one line of fine print, after its FAQ (ADR 0052). */
+	readonly disclaimer: string
 	/** The footer's one-line description of the project, beside the wordmark. */
 	readonly footerTagline: string
-	/** The footer's first link column: the pages of the Site and the docs. */
-	readonly footerProductLabel: string
-	/** The footer's second link column: the repositories. */
-	readonly footerSourceLabel: string
-	/** The footer's third link column: where to get help or report a bug. */
-	readonly footerHelpLabel: string
-	/** The footer link to the Docs Portal; worded apart from the header's, so no two links read alike. */
+	/** The Docs Portal's link words, which the Answer engine files name; worded apart from the header's. */
 	readonly footerDocsLink: string
-	/** The footer link to the platform's privacy policy, in the page's Language (root ADR 0001). */
-	readonly footerPrivacyLink: string
-	/** The footer link to the repository's issue tracker. */
-	readonly footerIssues: string
 	/** The banner's landmark name, which a screen reader announces before its text. */
 	readonly consentLabel: string
 	/** The banner's question: the one cookie it asks for, what it holds and how long it lasts. */

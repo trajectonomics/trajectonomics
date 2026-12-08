@@ -45,10 +45,5 @@ export const ENGLISH_SECTIONS = Object.freeze({
 		"No. The same data and dates always give the same answer: the app works it out with plain code, not an AI guess, so anyone can check a figure.",
 	] as const),
 	footerTagline: "Free, open-source money apps: OpenRetire and OpenJot.",
-	footerProductLabel: "Product",
-	footerSourceLabel: "Open source",
-	footerHelpLabel: "Help",
 	footerDocsLink: "All docs",
-	footerPrivacyLink: "Privacy",
-	footerIssues: "Report a bug",
 })
