@@ -64,6 +64,9 @@ sync's own state.
 | `price_feed_files` | A price cache, fetched again from the platform. |
 | `sync_clock` | Sync's own state: this device's clock. |
 | `sync_rows` | Sync's own state: each synced row's clock and tombstone. |
+| `sync_extra_fields` | Sync's own state: the fields the mapper received but OpenJot has no column for (unknown fields, and the shadow of each ledger field), kept with their clocks so they go back out unchanged ([sync-mapper.md](sync-mapper.md)). |
+| `sync_held_records` | Sync's own state: whole records the mapper holds instead of writing: an unmapped type, a parent that has not arrived, a duplicate, or a currency other than THB. |
+| `sync_review` | Sync's own state: the Needs review flags on the records the mapper wrote or held. |
 | `sync_field_clocks` | Sync's own state: the clock of each field edited after its row's base. |
 
 ## Adding a table
