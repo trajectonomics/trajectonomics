@@ -1,0 +1,29 @@
+{
+	// The hosted relay at sync.trajectonomics.com (relay ADR 0002). Nothing deploys from this PR.
+	"name": "relay",
+	"main": "src/cloudflare/worker/index.ts",
+	"compatibility_date": "2026-11-01",
+	"workers_dev": false,
+	"routes": [{ "pattern": "sync.trajectonomics.com", "custom_domain": true }],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "SPACES", "class_name": "SpaceObject" },
+			{ "name": "ACCOUNTS", "class_name": "AccountObject" }
+		]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject"] }],
+	"ratelimits": [
+		{ "name": "REQUESTS", "namespace_id": "11961", "simple": { "limit": 600, "period": 60 } },
+		{ "name": "CREATES", "namespace_id": "11962", "simple": { "limit": 10, "period": 60 } }
+	],
+	"vars": {
+		"RELAY_ISSUER": "https://platform.trajectonomics.com",
+		"RELAY_AUDIENCE": "https://sync.trajectonomics.com",
+		// `allow-list` until the stage gate opens; `RELAY_ALLOWED_ACCOUNTS` is a secret, set with `wrangler secret put`.
+		"RELAY_STAGE": "allow-list",
+		"RELAY_HISTORY_DAYS": "30",
+		"RELAY_RATE_LIMIT": "10000",
+		"RELAY_MAX_SPACE_BYTES": "268435456",
+		"RELAY_MAX_SPACES": "20"
+	}
+}

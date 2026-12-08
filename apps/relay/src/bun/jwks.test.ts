@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test"
 import { generateKeyPair, SignJWT } from "jose"
+import { createJwksSource } from "../web/jwks"
 import { authenticate } from "./auth"
 import { configFrom, type ServerConfig } from "./config"
-import { createJwksSource } from "./jwks"
 import { startTestIssuer, type TestIssuer } from "./test-jwks"
 
 const AUDIENCE = "https://sync.test"

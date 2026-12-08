@@ -18,9 +18,10 @@
 		"container-test": "bun run --cwd ../../packages/sync-core build && bun scripts/container-test.ts",
 		"lint": "biome ci --error-on-warnings .",
 		"format": "biome check --write .",
-		"typecheck": "tsc -p tsconfig.json",
+		"typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
 		"test": "bun test --timeout 30000 ./src",
-		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
+		"build": "wrangler deploy --dry-run --outdir .wrangler/deploy",
+		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" && bun ../../tooling/scripts/build-unless-turbo.ts"
 	},
 	"dependencies": {
 		"@trajectonomics/sync-core": "workspace:*",
@@ -28,6 +29,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.3",
+		"@cloudflare/workers-types": "5.20261125.1",
 		"@types/bun": "^1.4.4",
 		"typescript": "^7.0.2",
 		"wrangler": "^4.158.0"

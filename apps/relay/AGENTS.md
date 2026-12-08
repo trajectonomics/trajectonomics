@@ -32,3 +32,25 @@ The sync relay (#462): a pure protocol core over a storage port, and an in-memor
 - **One server per directory.** `relay.lock` is an exclusive SQLite lock held for the process's life, not a pid file: the kernel drops it when the process dies, so a container restarted after a hard kill starts again. `restore` takes the same lock, so it can't run beside a live server.
 - **No token, this machine only.** In none mode with no `RELAY_TOKEN`, a `Host` that is not `127.0.0.1`, `localhost` or `[::1]` gets `403 forbidden-host`, and any request with an `Origin` gets `403 forbidden-origin` (WebSocket upgrades included). Platform mode is not covered: it has no `RELAY_TOKEN`, and a browser never sends a JWT on its own.
 - `src/bun/` keeps the adapter's tests beside it: the storage contract over SQLite, the config and auth rules, and the integration tests (`two-clients`, `platform`, `restore`) that drive the real server over HTTP and a WebSocket with sync-core's own crypto.
+
+## The hosted relay (`src/cloudflare/`, #956)
+
+Follows [relay ADR 0002](docs/adr/0002-the-hosted-relay-on-durable-objects.md). The Worker is `src/cloudflare/worker/index.ts` (`wrangler.jsonc`), with `SpaceObject` and `AccountObject` as its Durable Objects. The logic lives in `src/cloudflare/*.ts` with structural types, and the Bun-testable pieces are there too; `src/cloudflare/worker/` is glue only and is type-checked by `tsconfig.worker.json`. `src/web/` holds the HTTP, JWKS, token and platform-check code both relays share.
+
+- Nothing deploys from this package yet. `RELAY_STAGE` is `allow-list`, and `RELAY_ALLOWED_ACCOUNTS` is a secret set with `wrangler secret put RELAY_ALLOWED_ACCOUNTS`, never a `wrangler.jsonc` var.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RELAY_ISSUER`, `RELAY_AUDIENCE` | `https://platform.trajectonomics.com`, `https://sync.trajectonomics.com` | Platform token checks; plain `http` only to a loopback host (tests) |
+| `RELAY_STAGE` | `allow-list` | `allow-list` admits only `RELAY_ALLOWED_ACCOUNTS` (empty admits nobody); `open` admits all |
+| `RELAY_ALLOWED_ACCOUNTS` | unset | Secret: comma-separated account ids |
+| `RELAY_HISTORY_DAYS` | `30` | How long replaced changes are kept |
+| `RELAY_RATE_LIMIT` | `10000` | Changes per author per hour |
+| `RELAY_MAX_SPACE_BYTES` | `268435456` | A space's size cap on a free plan |
+| `RELAY_MAX_SPACES` | `20` | Spaces an account may own (soft: the list trails by an outbox delivery) |
+
+A bad value answers `500 {error: "misconfigured"}` and logs every problem.
+
+- **Run the Worker locally under Node.** Bun's `fetch` can't drive `wrangler dev`, so run it with `node node_modules/wrangler/bin/wrangler.js dev` (or through `src/cloudflare/test-wrangler-dev.ts`, which the integration test uses). `bun run test` runs `src/cloudflare/worker.test.ts` against the real `wrangler.jsonc`, with a local issuer from `src/bun/test-jwks.ts`.
+- `bun run build` is a dry-run bundle (`wrangler deploy --dry-run`); `.wrangler/` is ignored.
+- The pure rules have their own tests beside them: the stamp rule (`stamp.ts`), the outbox and its backoff (`outbox.ts`), the pause clock (`pause.ts`), the plan map (`plan.ts`), config parsing (`config.ts`) and the account's stamped membership (`account-membership.ts`).
