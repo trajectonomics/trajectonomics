@@ -815,6 +815,31 @@ fn a_short_password_and_a_second_turn_on_are_refused_with_fixed_codes() {
 }
 
 #[test]
+fn a_twelve_character_weak_password_is_refused_before_anything_reaches_the_relay() {
+    // "passwordpassword" has 16 code points, so its length passes, and zxcvbn scores it below 4.
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let weak = block_on(commands::turn_on(
+        &a.db,
+        &mut a.slot,
+        &a.port,
+        ORIGIN,
+        Some(TOKEN),
+        "passwordpassword",
+    ))
+    .unwrap_err();
+    assert_eq!(weak, "password-weak");
+    assert!(a.slot.is_none(), "no keys were opened");
+    assert!(
+        store::load(&a.conn()).unwrap().is_none(),
+        "no row was saved"
+    );
+    let stored = relay.lock().unwrap();
+    assert!(stored.bundle().is_null(), "a key bundle reached the relay");
+    assert!(stored.space_id().is_none(), "a space reached the relay");
+}
+
+#[test]
 fn adding_a_phone_needs_the_password_or_the_recovery_key() {
     let relay = shared_relay();
     let mut a = Phone::new(&relay, ACCOUNT);

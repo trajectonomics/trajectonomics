@@ -50,6 +50,8 @@ rand_core = "=0.6.4"
 unicode-normalization = "=0.1.26"
 x25519-dalek = "=2.0.1"
 zeroize = "=1.9.2"
+# The sync password's score (root ADR 0003, decision 11; `src/sync/adapter/password.rs`): pinned, with its default features off.
+zxcvbn = { version = "=3.1.2", default-features = false }
 
 [profile.release]
 codegen-units = 1

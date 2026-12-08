@@ -212,6 +212,8 @@ Every command returns a fixed error code on failure, never a relay's text, a tok
 | `sync_now` | One run. Returns the status. |
 | `sync_decide_hold { approve }` | Sends `approve` or `deny`, then runs. |
 | `sync_turn_off` | Drops the keys and the `sync_engine` row. The data, its clocks and the mapper's tables stay. The screens then clear the keystore blob. |
+| `sync_check_password { password }` | The Sync screens' password meter: `{ length, score, ok }` for the password, by the rule under Password. It runs on a blocking thread and stores nothing; a failed thread rejects with `password-check-failed`. |
+| `sync_generate_passphrase` | Six words from the EFF large word list (`passphrase.rs`), drawn from the OS random source, joined by single spaces. |
 
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
 `tests/screenshots/fixture.mjs` (AGENTS.md rule 9). The Demo answers `sync_status` with `off`, and the
@@ -262,12 +264,16 @@ Each decision is in the code, and the test that holds it is named where one does
   counted), `waiting`, `quarantined`, `reviewFlags`, `lastRunAt`, `relayHost`, `notice` and `warnings` (a run's warnings, by fixed code). While a run holds the
   session, `sync_status` answers `syncing` without waiting for it.
 - **Fixed codes.** A command fails with one of: `bad-relay-url`, `password-weak`, `account-has-sync`,
-  `sync-already-on`, `no-sync-account`, `space-missing`, `secret-missing`, `store-failed`, the relay's codes
+  `sync-already-on`, `no-sync-account`, `space-missing`, `secret-missing`, `store-failed`, `password-check-failed`, the relay's codes
   (`relay.rs`) and the setup's codes (`setup.rs`: `password-wrong`, `recovery-wrong`, `keys-corrupt`,
   `space-not-yours` and the rest). A relay's text never reaches an error.
-- **Password.** The CLI's length rule (`apps/cli/src/sync/keys/password.ts`): NFC, then 12 to 1024 characters.
-  **Not checked: the zxcvbn score of 4.** This build has no zxcvbn crate, and the Sync screens (PR 6) must not ship
-  before the score check is added. (`turn_on` tests `a_short_password_and_a_second_turn_on_are_refused_with_fixed_codes`.)
+- **Password.** `password.rs` holds the CLI's rule (`apps/cli/src/sync/keys/password.ts`): the password is normalised to
+  NFC, has 12 to 1024 code points, and zxcvbn (`zxcvbn` 3.1.2, default features off) scores it 4 out of 4. Above 1024
+  code points zxcvbn does not run, and the score is 0. zxcvbn reads only the first 100 characters of its input, so a
+  longer password is scored on that prefix. `sync_turn_on` refuses `password-weak` before any relay call, and
+  `sync_check_password` answers the same check for the meter. Neither the password nor zxcvbn's feedback is logged or
+  returned. (`turn_on` tests `a_short_password_and_a_second_turn_on_are_refused_with_fixed_codes` and
+  `a_twelve_character_weak_password_is_refused_before_anything_reaches_the_relay`; `password.rs` tests the score.)
 - **Unlock.** A missing, malformed or unopenable keystore blob, a saved state that does not read, and a device id that
   the blob and the state do not share are all `restored-copy`: the engine state is dropped, the phone gets a new
   device id in the same transaction (`drop_restored`), and the status says `needs-setup`. `sync_unlock` takes `null` for a phone that kept no blob. (`a_phone_restored_from_a_copy_needs_setup_and_keeps_its_records`.)
@@ -305,7 +311,6 @@ Each decision is in the code, and the test that holds it is named where one does
   runtime thread. Not in this PR.
 - **Zeroizing the arguments.** `sync_turn_on` takes the password as a plain `String`, and `BlobWire` holds `ark` and
   `token` as plain `String`s. Both should be `Zeroizing` end to end. Not in this PR.
-- **The zxcvbn score.** See Password above. This blocks PR 6, not this PR's tests.
 - **A partial turn-on.** `PUT /v1/me/keys` and `POST /v1/spaces` are two calls. If the second fails after the first,
   the account has keys and no space, and a later turn-on is refused `account-has-sync`. The fix is a retry that finds
   keys without a space, which needs the password again. Not in this PR.
