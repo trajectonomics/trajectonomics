@@ -137,7 +137,7 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
      reason.
 4. **Pull.**
    - `sync-now` asks for `Request::Pull { cursor }`.
-   - Call `relay.pull(cursor, 100)` (`PULL_LIMIT`). Send `generation` first when the reply has one, then `pull`
+   - Call `relay.pull(cursor, 80)` (`PULL_LIMIT`). Send `generation` first when the reply has one, then `pull`
      with the body.
    - Repeat while the engine asks for another pull, at most `MAX_PULL_PAGES` (200) pulls in a run. At the cap
      the run ends quietly, and the next run continues from the cursor the engine holds.
@@ -298,10 +298,6 @@ Each decision is in the code, and the test that holds it is named where one does
 
 ### Deferred
 
-- **Pull pages at the body cap.** `PULL_LIMIT` is 100 changes. At the 64 KiB ciphertext limit a change is about
-  87 KB in base64, so a page of 100 is about 8.7 MB, above the 8 MiB body cap (`MAX_BODY_BYTES`). The adapter
-  refuses a body over the cap, so a page of the largest changes cannot be read; about 95 of them fit. Set the page
-  size by bytes, not by count. Not in this PR.
 - **Keys after a relay restore.** A run does not read `keys_held` from the relay's `me` reply, so a relay restored
   from a backup that lost the account's key bundle is not put back by sync. The CLI's `me-step` makes that check
   before it syncs. Not in this PR.

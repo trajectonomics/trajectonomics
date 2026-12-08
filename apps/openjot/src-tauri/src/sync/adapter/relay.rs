@@ -22,10 +22,10 @@ use crate::sync::engine::convert::to_serde;
 
 /// How long one request may take before the relay is unreachable.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// The pull page size the engine asks for. The wire limit is 1000 changes. At the 64 KiB ciphertext limit, a page of 100
-/// changes is about 8.8 MB, above the 8 MiB body cap `json.rs` reads: such a page is refused as `relay-bad-reply`, and a
-/// page of about 95 of the largest changes is the most that fits.
-pub const PULL_LIMIT: usize = 100;
+/// The pull page size the engine asks for. The wire limit is 1000 changes. At the 64 KiB ciphertext limit a change is
+/// about 87 KB in base64, so a page of 80 of the largest changes is about 7 MB, under the 8 MiB body cap `json.rs` reads
+/// ([`super::json::MAX_BODY_BYTES`]), with room for the page's other members.
+pub const PULL_LIMIT: usize = 80;
 
 /// The roles a space member may have (`packages/sync-core/src/log-rules.ts`).
 const ROLES: [&str; 5] = ["owner", "admin", "writer", "reader", "emergency"];
@@ -751,8 +751,14 @@ mod tests {
     }
 
     #[test]
-    fn the_pull_page_asks_for_one_hundred_changes_under_the_wire_limit() {
-        assert_eq!(PULL_LIMIT, 100);
+    fn the_pull_page_asks_for_eighty_changes_under_the_wire_limit_and_the_body_cap() {
+        assert_eq!(PULL_LIMIT, 80);
+        // A page of the largest changes (the per-change ciphertext limit in base64url, plus a generous 1 KiB of
+        // members each)
+        // fits under the body cap.
+        let largest =
+            (crate::sync::core::wire_limits::WIRE_LIMITS.ciphertext_bytes * 4).div_ceil(3) + 1024;
+        assert!(PULL_LIMIT * largest < super::super::json::MAX_BODY_BYTES);
         assert!(PULL_LIMIT <= crate::sync::core::wire_limits::WIRE_LIMITS.pull_page);
     }
 
