@@ -1,6 +1,8 @@
 //! What a device keeps between steps (ported from `scenario-state.ts`'s `Device`, without its keys;
 //! OpenJot ADR 0024, decision 1). It holds no secret: the keys are in `keyring.rs`, which has no serde
-//! form, so a state's JSON can never carry one.
+//! form, so a state's JSON can never carry one. The push side adds what a device must remember to send
+//! its records and to settle the relay's answers: the relay's seq for each blind id, the records that
+//! need pushing, the batch in flight, and the envelopes of this account and of the entries it wrote.
 //!
 //! The JSON form is [`EngineStateWire`]. Loading one goes through [`EngineState::from_parts`], which
 //! replays the log from the head the device remembers, as `adoptLog` does, and derives the rest: the
@@ -13,10 +15,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::convert::to_serde;
+use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::clock::is_clock;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_entry::entry_hash;
+use crate::sync::core::log_envelopes::{Envelope, SEALED_BYTES};
 use crate::sync::core::log_replay::{Remembered, ReplayOptions, replay_log};
 use crate::sync::core::log_shape::entry_shape;
 use crate::sync::core::log_state::LogState;
@@ -64,8 +68,43 @@ pub struct Candidate {
     pub record: RecordState,
 }
 
-/// Everything a state is made of, before it is checked by [`EngineState::from_parts`].
-#[derive(Clone, Debug, PartialEq)]
+/// A record's identity: its type and its id. Dirty records and the in-flight batch are keyed by it, and
+/// the order is UTF-8, the order the push batch is built in.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RecordKey {
+    pub record_type: String,
+    pub id: String,
+}
+
+impl RecordKey {
+    pub fn new(record_type: &str, id: &str) -> Self {
+        Self {
+            record_type: record_type.to_string(),
+            id: id.to_string(),
+        }
+    }
+
+    pub fn of(record: &RecordState) -> Self {
+        Self {
+            record_type: record.record_type.clone(),
+            id: record.id.clone(),
+        }
+    }
+}
+
+/// One record of the batch a push sent and waits on (`BatchItem` in the CLI's `types.ts`): its blind id in
+/// hex, its key, and the version of its dirty mark when the batch was sealed. A push that is accepted clears
+/// the mark only while it still has that version, so an edit made meanwhile stays dirty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InFlight {
+    pub blind_id: String,
+    pub key: RecordKey,
+    pub version: u64,
+}
+
+/// Everything a state is made of, before it is checked by [`EngineState::from_parts`]. `Default` gives an
+/// empty device, so a caller names only what it has.
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct StateParts {
     pub me: String,
     pub space_id: String,
@@ -81,6 +120,26 @@ pub struct StateParts {
     pub held: Vec<i64>,
     pub quarantined: Vec<i64>,
     pub pending: Vec<Candidate>,
+    /// The held changes in full, so a push leaves their records alone until the person decides.
+    pub held_changes: Vec<Candidate>,
+    /// The quarantined changes in full, so a push leaves their records alone until they are released.
+    pub quarantined_changes: Vec<Candidate>,
+    /// The relay's current seq for each blind id this device has seen (hex). A push's `base_seq` is this
+    /// value, or 0 for a blind id it has not seen.
+    pub seqs: BTreeMap<String, i64>,
+    /// The records that need pushing, each with the version of its newest unpushed edit.
+    pub dirty: BTreeMap<RecordKey, u64>,
+    /// The last version a dirty mark was given. Every mark takes a new one, so no two marks share a version.
+    pub dirty_versions: u64,
+    /// The batch the last prepare sent, waiting for the relay's answer.
+    pub in_flight: Vec<InFlight>,
+    /// This account's sealed envelope for each epoch it holds, as unpadded base64url. It is not a secret.
+    pub envelopes: BTreeMap<i64, String>,
+    /// The envelopes that travelled with each log entry this device wrote, by entry number: it appends
+    /// them again after a relay restore (root ADR 0002, decision 11).
+    pub written_envelopes: BTreeMap<i64, Vec<Envelope>>,
+    /// The device's id, which is the device part of its clock and goes into each record's plaintext.
+    pub device_id: Option<String>,
 }
 
 /// The device's state. Its records are kept sorted by type, then id, in UTF-8 order, so a record's
@@ -103,6 +162,15 @@ pub struct EngineState {
     pub held: Vec<i64>,
     pub quarantined: Vec<i64>,
     pub pending: Vec<Candidate>,
+    pub held_changes: Vec<Candidate>,
+    pub quarantined_changes: Vec<Candidate>,
+    pub seqs: BTreeMap<String, i64>,
+    pub dirty: BTreeMap<RecordKey, u64>,
+    pub dirty_versions: u64,
+    pub in_flight: Vec<InFlight>,
+    pub envelopes: BTreeMap<i64, String>,
+    pub written_envelopes: BTreeMap<i64, Vec<Envelope>>,
+    pub device_id: Option<String>,
 }
 
 impl EngineState {
@@ -145,8 +213,41 @@ impl EngineState {
         }
         let remembered = replayed;
         let known_heads = heads_of(&parts.log)?;
-        for candidate in &parts.pending {
+        for candidate in parts
+            .pending
+            .iter()
+            .chain(&parts.held_changes)
+            .chain(&parts.quarantined_changes)
+        {
             checked_fields(&candidate.record).map_err(|error| error.message)?;
+        }
+        if parts.seqs.keys().any(|blind| !is_blind_hex(blind)) {
+            return Err("a blind id is 16 bytes of hex".to_string());
+        }
+        if parts.in_flight.iter().any(|item| !is_blind_hex(&item.blind_id)) {
+            return Err("an in-flight blind id is 16 bytes of hex".to_string());
+        }
+        if parts
+            .dirty
+            .values()
+            .any(|version| *version > parts.dirty_versions)
+        {
+            return Err("a dirty version is past the last one given".to_string());
+        }
+        for sealed in parts.envelopes.values() {
+            sealed_of(sealed)?;
+        }
+        for envelope in parts.written_envelopes.values().flatten() {
+            if envelope.sealed.len() != SEALED_BYTES {
+                return Err("a written envelope is 113 bytes".to_string());
+            }
+        }
+        if parts
+            .device_id
+            .as_deref()
+            .is_some_and(|device| !is_device_hex(device))
+        {
+            return Err("the device id is 16 lowercase hex digits".to_string());
         }
         Ok(Self {
             me: parts.me,
@@ -163,6 +264,15 @@ impl EngineState {
             held: parts.held,
             quarantined: parts.quarantined,
             pending: parts.pending,
+            held_changes: parts.held_changes,
+            quarantined_changes: parts.quarantined_changes,
+            seqs: parts.seqs,
+            dirty: parts.dirty,
+            dirty_versions: parts.dirty_versions,
+            in_flight: parts.in_flight,
+            envelopes: parts.envelopes,
+            written_envelopes: parts.written_envelopes,
+            device_id: parts.device_id,
         })
     }
 
@@ -225,12 +335,34 @@ fn sorted_records(records: Vec<RecordState>) -> Result<Vec<RecordState>, String>
     Ok(sorted)
 }
 
+/// A blind id as hex: 16 bytes, in lowercase.
+fn is_blind_hex(text: &str) -> bool {
+    text.len() == 32 && is_lower_hex(text)
+}
+
+/// A device id as hex: 8 bytes, in lowercase.
+fn is_device_hex(text: &str) -> bool {
+    text.len() == 16 && is_lower_hex(text)
+}
+
+fn is_lower_hex(text: &str) -> bool {
+    text.bytes()
+        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+/// The bytes of a sealed envelope held as base64url: exactly one envelope's length, or an error.
+fn sealed_of(text: &str) -> Result<Vec<u8>, String> {
+    from_base64url(text)
+        .filter(|bytes| bytes.len() == SEALED_BYTES)
+        .ok_or_else(|| "an envelope is 113 bytes of base64url".to_string())
+}
+
 // ---------------------------------------------------------------------------------------------
 // The JSON form.
 // ---------------------------------------------------------------------------------------------
 
 /// A record as the JSON form writes it: `{type, id, fields}`, each field a `[value, clock]` pair.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordWire {
     #[serde(rename = "type")]
     pub record_type: String,
@@ -287,9 +419,56 @@ pub struct RememberedWire {
     pub head: String,
 }
 
+/// A dirty record: its key and the version of its newest unpushed edit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DirtyWire {
+    #[serde(rename = "type")]
+    pub record_type: String,
+    pub id: String,
+    pub version: u64,
+}
+
+/// A record of the batch in flight: its blind id in hex, its key and its version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InFlightWire {
+    pub blind_id: String,
+    #[serde(rename = "type")]
+    pub record_type: String,
+    pub id: String,
+    pub version: u64,
+}
+
+/// This account's sealed envelope for one epoch, as base64url.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EpochEnvelopeWire {
+    pub epoch: i64,
+    pub sealed: String,
+}
+
+/// A key envelope as the relay names it: its recipient, its epoch and its sealed bytes in base64url.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EnvelopeWire {
+    pub recipient: String,
+    pub epoch: i64,
+    pub sealed: String,
+}
+
+/// The envelopes one log entry this device wrote carried, by its entry number.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WrittenWire {
+    pub n: i64,
+    pub envelopes: Vec<EnvelopeWire>,
+}
+
 /// The state's JSON form, the one the harness reads and writes. It carries no key. `remembered` and
 /// `knownHeads` may be left out on input: they are then the log's last entry and the hashes of its entries,
-/// as a scenario's start has them, so a caller need not compute a hash to start a device.
+/// as a scenario's start has them, so a caller need not compute a hash to start a device. The push fields
+/// are optional on input, so a scenario's start, which has none of them, still loads.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EngineStateWire {
@@ -308,6 +487,24 @@ pub struct EngineStateWire {
     pub held: Vec<i64>,
     pub quarantined: Vec<i64>,
     pub pending: Vec<CandidateWire>,
+    #[serde(default)]
+    pub held_changes: Vec<CandidateWire>,
+    #[serde(default)]
+    pub quarantined_changes: Vec<CandidateWire>,
+    #[serde(default)]
+    pub seqs: BTreeMap<String, i64>,
+    #[serde(default)]
+    pub dirty: Vec<DirtyWire>,
+    #[serde(default)]
+    pub dirty_versions: u64,
+    #[serde(default)]
+    pub in_flight: Vec<InFlightWire>,
+    #[serde(default)]
+    pub envelopes: Vec<EpochEnvelopeWire>,
+    #[serde(default)]
+    pub written_envelopes: Vec<WrittenWire>,
+    #[serde(default)]
+    pub device_id: Option<String>,
 }
 
 impl From<EngineState> for EngineStateWire {
@@ -333,6 +530,50 @@ impl From<EngineState> for EngineStateWire {
             held: state.held,
             quarantined: state.quarantined,
             pending: state.pending.iter().map(CandidateWire::of).collect(),
+            held_changes: state.held_changes.iter().map(CandidateWire::of).collect(),
+            quarantined_changes: state
+                .quarantined_changes
+                .iter()
+                .map(CandidateWire::of)
+                .collect(),
+            seqs: state.seqs,
+            dirty: state
+                .dirty
+                .iter()
+                .map(|(key, version)| DirtyWire {
+                    record_type: key.record_type.clone(),
+                    id: key.id.clone(),
+                    version: *version,
+                })
+                .collect(),
+            dirty_versions: state.dirty_versions,
+            in_flight: state
+                .in_flight
+                .iter()
+                .map(|item| InFlightWire {
+                    blind_id: item.blind_id.clone(),
+                    record_type: item.key.record_type.clone(),
+                    id: item.key.id.clone(),
+                    version: item.version,
+                })
+                .collect(),
+            envelopes: state
+                .envelopes
+                .iter()
+                .map(|(epoch, sealed)| EpochEnvelopeWire {
+                    epoch: *epoch,
+                    sealed: sealed.clone(),
+                })
+                .collect(),
+            written_envelopes: state
+                .written_envelopes
+                .iter()
+                .map(|(n, envelopes)| WrittenWire {
+                    n: *n,
+                    envelopes: envelopes.iter().map(envelope_wire).collect(),
+                })
+                .collect(),
+            device_id: state.device_id,
         }
     }
 }
@@ -350,6 +591,40 @@ impl TryFrom<EngineStateWire> for EngineState {
                 last_seen_version: bundle.last_seen_version,
             }),
         };
+        let dirty_count = wire.dirty.len();
+        let dirty: BTreeMap<RecordKey, u64> = wire
+            .dirty
+            .into_iter()
+            .map(|item| {
+                (
+                    RecordKey {
+                        record_type: item.record_type,
+                        id: item.id,
+                    },
+                    item.version,
+                )
+            })
+            .collect();
+        if dirty.len() != dirty_count {
+            return Err("a record is dirty twice".to_string());
+        }
+        let mut envelopes = BTreeMap::new();
+        for item in wire.envelopes {
+            if envelopes.insert(item.epoch, item.sealed).is_some() {
+                return Err("an epoch has two envelopes".to_string());
+            }
+        }
+        let mut written_envelopes = BTreeMap::new();
+        for item in wire.written_envelopes {
+            let carried = item
+                .envelopes
+                .into_iter()
+                .map(envelope_of)
+                .collect::<Result<Vec<_>, String>>()?;
+            if written_envelopes.insert(item.n, carried).is_some() {
+                return Err("an entry is written twice".to_string());
+            }
+        }
         let stored_heads = wire.known_heads;
         let state = EngineState::from_parts(StateParts {
             me: wire.me,
@@ -370,16 +645,31 @@ impl TryFrom<EngineStateWire> for EngineState {
             bundle,
             held: wire.held,
             quarantined: wire.quarantined,
-            pending: wire
-                .pending
+            pending: wire.pending.into_iter().map(candidate_of).collect(),
+            held_changes: wire.held_changes.into_iter().map(candidate_of).collect(),
+            quarantined_changes: wire
+                .quarantined_changes
                 .into_iter()
-                .map(|candidate| Candidate {
-                    seq: candidate.seq,
-                    author: candidate.author,
-                    kind: candidate.kind,
-                    record: candidate.record.into_record(),
+                .map(candidate_of)
+                .collect(),
+            seqs: wire.seqs,
+            dirty,
+            dirty_versions: wire.dirty_versions,
+            in_flight: wire
+                .in_flight
+                .into_iter()
+                .map(|item| InFlight {
+                    blind_id: item.blind_id,
+                    key: RecordKey {
+                        record_type: item.record_type,
+                        id: item.id,
+                    },
+                    version: item.version,
                 })
                 .collect(),
+            envelopes,
+            written_envelopes,
+            device_id: wire.device_id,
         })?;
         if stored_heads.is_some_and(|stored| stored != state.known_heads) {
             return Err("knownHeads are not the hashes of the log's entries".to_string());
@@ -412,4 +702,29 @@ impl CandidateWire {
             record: RecordWire::of(&candidate.record),
         }
     }
+}
+
+fn candidate_of(candidate: CandidateWire) -> Candidate {
+    Candidate {
+        seq: candidate.seq,
+        author: candidate.author,
+        kind: candidate.kind,
+        record: candidate.record.into_record(),
+    }
+}
+
+fn envelope_wire(envelope: &Envelope) -> EnvelopeWire {
+    EnvelopeWire {
+        recipient: envelope.recipient.clone(),
+        epoch: envelope.epoch,
+        sealed: to_base64url(&envelope.sealed),
+    }
+}
+
+fn envelope_of(item: EnvelopeWire) -> Result<Envelope, String> {
+    Ok(Envelope {
+        recipient: item.recipient,
+        epoch: item.epoch,
+        sealed: sealed_of(&item.sealed)?,
+    })
 }
