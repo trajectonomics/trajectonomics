@@ -1,10 +1,10 @@
 ---
-// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the window and the mascot it renders.
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the window and the hero it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
-import HeroStage from "./HeroStage.astro"
+import { DEMO_PATH } from "../lib/site"
 import LiveWindow from "./LiveWindow.astro"
-import Mascot from "./Mascot.astro"
+import PageHero from "./PageHero.astro"
 
 interface Props {
 	readonly dictionary: Dictionary
@@ -14,46 +14,23 @@ const { dictionary } = Astro.props
 ---
 
 {/*
-	The hero fits one screen with its window (ADR 0046): the headline, the sub-line and the one
-	download status on top, then the live window. Below 64 rem they stack and centre; from 64 rem the
-	copy sits on the left, left-aligned, and the window on the right, so a desktop visitor sees both
-	at once. The download status is the only action, and the window directly beside it is the second
-	way in. `#demo` stays on the window, because that is what the anchor names.
+	The OpenRetire hero, in the home's format (ADR 0051): the desktop app's download status and the hosted
+	Demo's text link on the left, the live window on the right, so a desktop visitor sees both at once.
+	`#install` names the copy column, where the status is, so an inbound /openretire/#install link lands
+	here; `#demo` names the window, the anchor the live preview has always had.
 */}
-<HeroStage class="openretire-hero">
-	<div class="openretire-hero-grid pb-10 sm:pb-14">
-		<div
-			class="hero-rise openretire-hero-copy relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-6 text-center sm:px-6 sm:pb-8"
-		>
-			<h1
-				data-hero-headline
-				class="max-w-4xl text-[2rem] leading-tight font-normal text-balance text-foreground sm:text-5xl"
-			>
-				<span>{dictionary.heroHeadingPrefix}</span>{" "}
-				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
-			</h1>
-			<p class="mt-5 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-				{dictionary.heroSubline}
-			</p>
-			<div class="openretire-hero-actions mt-7 sm:mt-8">
-				<span
-					class="desktop-soon bg-primary text-primary-foreground"
-					data-bevel
-					data-desktop-coming-soon
-				>
-					{dictionary.heroDownloadSoon}
-				</span>
-			</div>
-		</div>
-		<div
-			id="demo"
-			class="hero-app openretire-hero-window relative mx-auto w-full max-w-[67rem] px-5 sm:px-6"
-		>
-			{/* The mascot peeks over the window's top edge, clipped so it climbs up from behind it (mascot.css). */}
-			<div class="mascot-peek" aria-hidden="true">
-				<Mascot pose="peek" />
-			</div>
-			<LiveWindow dictionary={dictionary} />
-		</div>
+<PageHero
+	class="openretire-hero"
+	eyebrow={dictionary.heroEyebrow}
+	headingPrefix={dictionary.heroHeadingPrefix}
+	headingAccent={dictionary.heroHeadingAccent}
+	lede={dictionary.heroSubline}
+	primary={{ label: dictionary.heroDownloadSoon }}
+	secondary={{ label: dictionary.heroDemoLink, href: DEMO_PATH }}
+	trust={dictionary.heroTrust}
+	copyId="install"
+>
+	<div slot="visual" id="demo">
+		<LiveWindow dictionary={dictionary} />
 	</div>
-</HeroStage>
+</PageHero>

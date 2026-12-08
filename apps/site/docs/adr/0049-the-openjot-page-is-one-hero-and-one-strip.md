@@ -47,3 +47,5 @@ was more words than the page needed.
   blog's comparison post, so an old link keeps working.
 - The four OpenJot visual baselines are deleted. CI writes them again on the next browser run, as
   `apps/site/AGENTS.md` describes.
+
+> Amended by ADR 0051 (2026-12-08): the strip became the sign-up section under the hero, and its four items are the hero's trust strip.

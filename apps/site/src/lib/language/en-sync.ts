@@ -89,9 +89,6 @@ const ENGLISH_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"Sales tax or VAT is worked out at checkout, from where you live.",
 		"Yes. The server will be open source and free to self-host with Docker.",
 	] as const),
-	closingEyebrow: "Waitlist",
-	closingHeading: "Be first to use sync",
-	closingLede: "Free to join. We email you once.",
 })
 
 /** English's Sync page: the root language, at the assets root. */

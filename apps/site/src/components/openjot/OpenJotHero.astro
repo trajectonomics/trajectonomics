@@ -3,9 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import HeroStage from "../HeroStage.astro"
-import Mascot from "../Mascot.astro"
-import OpenJotSignup from "./OpenJotSignup.astro"
+import PageHero from "../PageHero.astro"
 import OpenJotWindow from "./OpenJotWindow.astro"
 
 interface Props {
@@ -17,40 +15,24 @@ const { dictionary, language } = Astro.props
 ---
 
 {/*
-	The hero is the home's stage with the app in the window's place (ADR 0039): the same grain-gradient
-	ground, the headline and the lede, then the tester sign-up in the copy column (ADR 0046's
-	2026-12-07 amendment), then the real app in a portrait phone frame behind its click-to-load facade,
-	with the mascot peeking over the frame's top edge. From 64 rem the copy and the phone share two
-	columns (ADR 0041); below it the hero stacks and centres.
-	The headline, the lede and the sign-up fit the first screen. The copy stays first in the document,
-	so a keyboard or a screen reader meets the sign-up before the app. The copy column carries the
-	`install` anchor, so an inbound /openjot/#install link lands on the sign-up (ADR 0049).
+	The OpenJot hero, in the home's format (ADR 0051): the app's name and one sentence on the left, with
+	the tester sign-up's button and the live app's link beside them; the real app in a portrait phone on
+	the right, behind its click-to-load facade. `#testers` is the sign-up under the hero, and `#demo` names
+	the phone, so both links land on the thing they name. The four facts under the hero are the app's own
+	feature titles. The `openjot-hero` class sizes the phone (openjot-hero.css) and is the hook the app's
+	scaling script reads.
 */}
-<HeroStage class="openjot-hero">
-	<div class="openjot-hero-grid">
-		<div
-			id="install"
-			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-4 text-center sm:px-6"
-		>
-			<h1
-				data-hero-headline
-				class="max-w-4xl text-3xl font-normal text-balance text-foreground sm:text-5xl"
-			>
-				<span>{dictionary.heroHeadingPrefix}</span>{" "}
-				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
-			</h1>
-			<p class="mt-5 max-w-xl text-base text-pretty text-muted-foreground sm:mt-6 sm:text-lg">
-				{dictionary.heroLede}
-			</p>
-			<OpenJotSignup dictionary={dictionary} language={language} />
-		</div>
-		<div class="hero-app relative mx-auto w-full max-w-[67rem] px-5 pb-6 sm:px-6 sm:pb-10">
-			<div class="openjot-window relative mx-auto">
-				<div class="mascot-peek" aria-hidden="true">
-					<Mascot pose="peek" />
-				</div>
-				<OpenJotWindow dictionary={dictionary} language={language} />
-			</div>
-		</div>
+<PageHero
+	class="openjot-hero"
+	eyebrow={dictionary.heroEyebrow}
+	headingPrefix={dictionary.heroHeadingPrefix}
+	headingAccent={dictionary.heroHeadingAccent}
+	lede={dictionary.heroLede}
+	primary={{ label: dictionary.testerButton, href: "#testers" }}
+	secondary={{ label: dictionary.demoStart, href: "#demo" }}
+	trust={dictionary.featureTitles}
+>
+	<div slot="visual" id="demo" class="openjot-window relative mx-auto">
+		<OpenJotWindow dictionary={dictionary} language={language} />
 	</div>
-</HeroStage>
+</PageHero>

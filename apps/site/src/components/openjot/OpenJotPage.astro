@@ -10,7 +10,7 @@ import { openJotStructuredDataJson } from "../../lib/site/openjot-structured-dat
 import { absoluteOpenJotShareImageUrl, openJotShareImageAlt } from "../../lib/social/share-advert"
 import Consent from "../Consent.astro"
 import OpenJotHero from "./OpenJotHero.astro"
-import OpenJotStrip from "./OpenJotStrip.astro"
+import OpenJotTesters from "./OpenJotTesters.astro"
 
 interface Props {
 	readonly language: Language
@@ -61,6 +61,6 @@ const home = dictionaryFor(language)
 		</script>
 	</Fragment>
 	<OpenJotHero dictionary={dictionary} language={language} />
-	<OpenJotStrip dictionary={dictionary} language={language} />
+	<OpenJotTesters dictionary={dictionary} language={language} />
 	<Consent dictionary={home} address={localizedPath(language, OPENJOT_PATH)} corner="right" />
 </Layout>

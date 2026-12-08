@@ -67,11 +67,6 @@
 	text-wrap: pretty;
 }
 
-.platform-actions {
-	justify-content: flex-start;
-	margin-top: 2rem;
-}
-
 .platform-controller {
 	max-width: 44rem;
 	margin: 1.25rem 0 0;

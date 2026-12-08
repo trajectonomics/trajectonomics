@@ -19,3 +19,5 @@ On 2026-11-29 the owner asked for the phone demo beside the title and buttons on
 - The new `openjot-hero.css` is scoped to the OpenJot hero, so the home page's hero stays exactly as it was.
 
 > Amended by ADR 0046 (2026-12-06): the phone shrinks with the viewport instead of keeping its 20-23 rem size, and the whole phone now fits the first screen at every width, not just the "Try the app" label.
+
+> Amended by ADR 0051 (2026-12-08): the two columns come from `PageHero`, and the phone sits in the hero's picture column.

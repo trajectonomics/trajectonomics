@@ -1,9 +1,9 @@
 /*
  * The OpenJot Demo phone (ADR 0039): the real app in a portrait phone frame behind a click-to-load
- * facade, with the mascot peeking over its top edge. Every colour is a Semantic Token Role.
+ * facade. Every colour is a Semantic Token Role.
  */
 
-/* The Demo phone's wrapper: the mascot peeks over its top edge, as on the home's live window. */
+/* The Demo phone's wrapper, as on the home's live window. */
 .openjot-window {
 	margin-top: 8px;
 }

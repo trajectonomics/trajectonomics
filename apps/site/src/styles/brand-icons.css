@@ -10,12 +10,6 @@
 	height: 12px;
 }
 
-/* The four OpenJot strip icons. */
-.openjot-strip-icon svg {
-	width: 28px;
-	height: 28px;
-}
-
 /* The Sync price list's included checks. */
 .sync-pricing-check {
 	width: 18px;

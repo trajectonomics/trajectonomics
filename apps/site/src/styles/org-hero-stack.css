@@ -1,5 +1,5 @@
 /*
- * The hero's right column (`org-hero.css`): the Dashboard window, with the OpenJot phone in front of
+ * The hero's right column (`page-hero.css`): the Dashboard window, with the OpenJot phone in front of
  * its lower-right corner from 56.25 rem, where it covers the end of the plan rather than today's
  * answer. Below that the window is hidden with CSS, so its iframe never loads on a phone, and the
  * phone stands alone, centred, at the size its own page uses.

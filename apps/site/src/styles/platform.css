@@ -3,7 +3,15 @@
  * The rows inside a card live in platform-sends.css. Every colour is a Semantic Token Role.
  */
 
-/* The picture: one card per app, one column on a phone, three equal columns from 768px. */
+/*
+ * The picture's column is the container, so the cards take three columns by the room they have, not by the viewport.
+ * At 900 to 1150 px the copy and the picture share the row, and the picture's column is then too narrow for three.
+ */
+.platform-visual {
+	container-type: inline-size;
+}
+
+/* The picture: one card per app, one full-width column, and three equal columns once its container is 36 rem. */
 .platform-apps {
 	display: grid;
 	width: 100%;
@@ -52,6 +60,7 @@
 	font-size: 1.25rem;
 	font-weight: 300;
 	letter-spacing: -0.01em;
+	line-height: 1.25;
 }
 
 .platform-app-kind {
@@ -65,11 +74,11 @@
 }
 
 /*
- * From 768px the three cards are equal columns, and every card draws the same five rows: its name,
- * its kind, and the three things it sends. A subgrid keeps those rows aligned across the cards, so
- * the records row of one card sits level with the records row of the next.
+ * From 36 rem of picture column the three cards are equal columns, and every card draws the same five rows: its
+ * name, its kind, and the three things it sends. A subgrid keeps those rows aligned across the cards, so the
+ * records row of one card sits level with the records row of the next.
  */
-@media (min-width: 48rem) {
+@container (min-width: 36rem) {
 	.platform-apps {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		grid-template-rows: repeat(5, auto);
@@ -83,6 +92,17 @@
 	}
 
 	.platform-app > * {
+		align-self: start;
+	}
+}
+
+/*
+ * From 56.25 rem the copy starts at the top of the hero's row. Between 900 and 1150 px the three cards stack in the
+ * picture's column, and that stack is taller than the copy: a centred copy would fall below the first screen at
+ * 1024 × 768. The stack runs on below the fold instead.
+ */
+@media (min-width: 56.25rem) {
+	.platform-hero .page-hero-copy {
 		align-self: start;
 	}
 }

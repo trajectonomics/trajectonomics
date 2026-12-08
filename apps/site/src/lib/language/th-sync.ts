@@ -89,9 +89,6 @@ const THAI_SYNC_DICTIONARY: SyncDictionary = Object.freeze({
 		"ยังไม่รวม VAT 7% ซึ่งจะบวกเพิ่มตอนชำระเงิน",
 		"ได้ เซิร์ฟเวอร์จะเป็นโอเพนซอร์ส ติดตั้งเองฟรีด้วย Docker",
 	] as const),
-	closingEyebrow: "รายชื่อรอ",
-	closingHeading: "เป็นคนแรกที่ได้ใช้ Sync",
-	closingLede: "เข้าร่วมฟรี เราอีเมลบอกครั้งเดียว",
 })
 
 /** Thai's Sync page: the Language's own build path under `sync/`. */

@@ -1,0 +1,55 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { openJotPrivacyPolicyUrl, openJotTermsUrl } from "../../lib/site/openjot"
+import OpenJotSignup from "./OpenJotSignup.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+	readonly language: Language
+}
+
+const { dictionary, language } = Astro.props
+---
+
+{/*
+	The sign-up section directly under the hero (ADR 0051): the eyebrow and the heading, then the tester
+	sign-up itself (its goal, its form and its thanks and error states, ADR 0040), the apps the app reads,
+	and the policy and the terms. `#install` names the section's inner block, so an inbound /openjot/#install
+	link lands on the sign-up; `#testers` names the sign-up's own block, the hero's button's target.
+*/}
+<section
+	id="testers-section"
+	class="section-surface bg-background"
+	aria-labelledby="openjot-testers-heading"
+>
+	<div id="install" class="section-inner">
+		<div class="section-head org-section-head">
+			<p class="eyebrow">{dictionary.testersEyebrow}</p>
+			<h2
+				id="openjot-testers-heading"
+				class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+			>
+				{dictionary.testersHeading}
+			</h2>
+		</div>
+
+		<OpenJotSignup dictionary={dictionary} language={language} />
+
+		<p class="openjot-apps">
+			<span class="openjot-meta">{dictionary.supportedAppsLabel}</span>
+			{
+				dictionary.supportedApps.map((app) => (
+					<span class="openjot-app">{app}</span>
+				))
+			}
+		</p>
+		<p class="openjot-meta openjot-testers-links">
+			<a class="openjot-link" href={openJotPrivacyPolicyUrl(language)}>{dictionary.privacyPolicyLink}</a>
+			<span aria-hidden="true"> · </span>
+			<a class="openjot-link" href={openJotTermsUrl(language)}>{dictionary.termsLink}</a>
+		</p>
+	</div>
+</section>

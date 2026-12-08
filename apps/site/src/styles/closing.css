@@ -1,24 +1,7 @@
 /*
- * The closing section (Resend's and Firecrawl's closing bands on Mobbin): one centred column, the
- * section head, a line and the page's one way back to the live window. The filled link takes the
- * window bar's control size and type (command.css).
+ * The bevelled primary action of every hero and product card (ADR 0051): the filled link takes the window
+ * bar's control size and type (command.css).
  */
-
-.closing {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 16px;
-	text-align: center;
-}
-
-.closing-lede {
-	max-width: 34rem;
-}
-
-.closing-actions {
-	margin-top: 16px;
-}
 
 .closing-primary {
 	display: inline-flex;
@@ -45,6 +28,7 @@
 
 /* In-page links land below the fixed header (global.css), with room to read the line above them. */
 #install,
-#demo {
+#demo,
+#testers {
 	scroll-margin-top: 80px;
 }

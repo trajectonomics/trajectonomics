@@ -265,3 +265,5 @@ program JavaScript totals 7,204 bytes, still under the 10,000-byte budget.
 longer draws, and `e2e/hero-ground-recovery.e2e.ts` covers a loss that is never restored (a fresh canvas
 that moves again), the software renderer's moving CSS ground, and the reduced-motion still frame with no
 drift.
+
+> Amended by ADR 0051 (2026-12-08): the grain-gradient ground is removed from every page, and the hero is flat on the page's surface.

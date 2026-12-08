@@ -41,3 +41,5 @@ status: accepted
 > 2. `chart`: standing, front view, holding a small cream card in front of its belly with four orange bars rising left to right. Proud.
 > 3. `wave`: standing, front view, waving hello with the right arm raised high.
 > 4. `lost`: standing, head tilted, one hand scratching its head, a single orange 3D question mark floating above it. Puzzled.
+
+> Amended 2026-12-08 (ADR 0051): the `peek` and `wave` poses have no place on the page any more, so their images and their motion are removed with them.

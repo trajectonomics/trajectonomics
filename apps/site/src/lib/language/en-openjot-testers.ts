@@ -3,6 +3,7 @@ import type { OpenJotTesterProgressWords } from "./openjot-words"
 
 /** The English words of the OpenJot page's closed-test sign-up form (ADR 0040). */
 export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
+	testersEyebrow: "Closed test",
 	testersHeading: "Help OpenJot get on Google Play",
 	testerEmailLabel: "Google account email",
 	testerEmailPlaceholder: "you@gmail.com",

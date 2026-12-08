@@ -77,9 +77,6 @@ export interface SyncDictionary {
 	readonly faqHeading: string
 	readonly faqQuestions: readonly string[]
 	readonly faqAnswers: readonly string[]
-	readonly closingEyebrow: string
-	readonly closingHeading: string
-	readonly closingLede: string
 }
 
 /** The Sync page's build path and words for one Language. */

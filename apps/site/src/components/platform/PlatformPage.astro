@@ -15,9 +15,8 @@ import {
 } from "../../lib/site/platform"
 import { SYNC_SELF_HOST_URL } from "../../lib/site/sync"
 import Consent from "../Consent.astro"
-import HeroStage from "../HeroStage.astro"
-import Arrow from "../icons/Arrow.astro"
 import Icon from "../icons/Icon.astro"
+import PageHero from "../PageHero.astro"
 import Badge from "../ui/Badge.astro"
 
 interface Props {
@@ -47,23 +46,21 @@ const COMING_SOON = [1, 2] as const
 	structuredData={orgStructuredDataJson(language)}
 	footer="organisation"
 >
-	{/* The hero states the promise, then the picture: one card per app and what it sends. */}
-	<HeroStage>
-		<div
-			class="hero-rise platform-hero relative mx-auto flex w-full max-w-5xl flex-col items-center justify-center px-5 pt-20 pb-16 text-center sm:px-6 sm:pt-28 sm:pb-24"
-		>
-			<p class="eyebrow">{dictionary.eyebrow}</p>
-			<h1
-				data-hero-headline
-				class="mt-8 max-w-3xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
-			>
-				<span>{dictionary.heroHeadingPrefix}</span>{" "}
-				<span data-hero-accent class="block text-accent">{dictionary.heroHeadingAccent}</span>
-			</h1>
-			<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-				{dictionary.heroSubline}
-			</p>
-
+	{/*
+		The Platform hero, in the home's format (ADR 0051): the promise on the left, with the account link
+		and the privacy policy beside it; one card per app and what it sends on the right, with the two
+		notes under the cards.
+	*/}
+	<PageHero
+		class="platform-hero"
+		eyebrow={dictionary.eyebrow}
+		headingPrefix={dictionary.heroHeadingPrefix}
+		headingAccent={dictionary.heroHeadingAccent}
+		lede={dictionary.heroSubline}
+		primary={{ label: dictionary.accountCta, href: platformAccountUrl(language) }}
+		secondary={{ label: dictionary.privacyPolicyLink, href: platformPrivacyUrl(language) }}
+	>
+		<div slot="visual" class="platform-visual">
 			<ul class="platform-apps" aria-label={dictionary.appsLabel} data-platform-apps>
 				<li class="platform-app bg-background text-foreground" data-app="openretire">
 					<span class="platform-app-head">
@@ -163,7 +160,6 @@ const COMING_SOON = [1, 2] as const
 					</dl>
 				</li>
 			</ul>
-
 			<p class="platform-details text-foreground">{dictionary.websiteFormNote}</p>
 			<p class="platform-details platform-details-links text-foreground">
 				{dictionary.detailsLead}{" "}
@@ -176,11 +172,11 @@ const COMING_SOON = [1, 2] as const
 				</a>
 			</p>
 		</div>
-	</HeroStage>
+	</PageHero>
 
 	<section class="section-surface bg-background" aria-labelledby="platform-why">
 		<div class="section-inner">
-			<div class="section-head">
+			<div class="section-head org-section-head">
 				<p class="eyebrow">{dictionary.whyEyebrow}</p>
 				<h2
 					id="platform-why"
@@ -206,7 +202,7 @@ const COMING_SOON = [1, 2] as const
 
 	<section class="section-muted bg-muted" aria-labelledby="platform-parts">
 		<div class="section-inner">
-			<div class="section-head">
+			<div class="section-head org-section-head">
 				<p class="eyebrow">{dictionary.platformEyebrow}</p>
 				<h2
 					id="platform-parts"
@@ -229,18 +225,6 @@ const COMING_SOON = [1, 2] as const
 					))
 				}
 			</ul>
-			<div class="install-row platform-actions">
-				<a
-					class="closing-primary bg-primary text-primary-foreground"
-					data-bevel
-					href={platformAccountUrl(language)}
-				>
-					{dictionary.accountCta}
-				</a>
-				<a class="window-exit" data-bevel href={platformPrivacyUrl(language)}>
-					{dictionary.privacyPolicyLink}<Arrow class="window-exit-arrow" />
-				</a>
-			</div>
 			<p class="platform-controller text-muted-foreground">
 				{dictionary.controllerLead}{" "}
 				<a class="platform-controller-link" href="mailto:privacy@trajectonomics.com">
@@ -252,7 +236,7 @@ const COMING_SOON = [1, 2] as const
 
 	<section class="section-surface bg-background" aria-labelledby="platform-self-host">
 		<div class="section-inner">
-			<div class="section-head">
+			<div class="section-head org-section-head">
 				<p class="eyebrow">{dictionary.selfHostEyebrow}</p>
 				<h2
 					id="platform-self-host"

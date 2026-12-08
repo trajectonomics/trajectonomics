@@ -2,6 +2,8 @@ import type { OpenJotDictionary } from "./openjot-dictionary"
 
 /** The closed-test sign-up form's words: the form's labels and its two results. */
 export interface OpenJotTestersWords {
+	/** The small label above the sign-up section's heading: what the sign-up is for, in two words. */
+	readonly testersEyebrow: string
 	readonly testersHeading: string
 	readonly testerEmailLabel: string
 	readonly testerEmailPlaceholder: string

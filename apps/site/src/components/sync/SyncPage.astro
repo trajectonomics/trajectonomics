@@ -21,12 +21,10 @@ import {
 	waitlistReferenceId,
 } from "../../lib/sync/waitlist"
 import Consent from "../Consent.astro"
-import HeroGround from "../HeroGround.astro"
-import Arrow from "../icons/Arrow.astro"
 import Icon from "../icons/Icon.astro"
 import Mascot from "../Mascot.astro"
+import PageHero from "../PageHero.astro"
 import Badge from "../ui/Badge.astro"
-import Separator from "../ui/Separator.astro"
 import SyncAccounts from "./SyncAccounts.astro"
 import SyncPointIcon from "./SyncPointIcon.astro"
 
@@ -57,6 +55,12 @@ const FEATURE_MASCOTS = [
 	undefined,
 	{ pose: "open", place: "bottom-left" },
 ] as const
+
+/** The three trust facts under the hero: the why-card titles on the data, the devices and self-hosting. */
+const heroTrust = [0, 1, 3].flatMap((index) => {
+	const title = dictionary.featureTitles[index]
+	return title === undefined ? [] : [title]
+})
 ---
 
 <Layout
@@ -72,160 +76,132 @@ const FEATURE_MASCOTS = [
 	}}
 	structuredData={syncStructuredDataJson(language)}
 >
-	{/* The hero takes the home hero's stage and grain ground, with one picture of every device. */}
-	<section data-hero class="hero-stage relative isolate flex flex-col overflow-clip bg-background">
-		<HeroGround />
-		<div
-			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-10 text-center sm:px-6 sm:pt-28 sm:pb-14"
-		>
-			<Badge class="hero-pill">
-				<span class="hero-pill-marker" aria-hidden="true"></span>
-				<span>{dictionary.comingSoon}</span>
-				<Separator />
-				<span>{dictionary.encryptedLabel}</span>
-			</Badge>
-			<h1
-				data-hero-headline
-				class="mt-8 max-w-4xl text-4xl font-normal text-balance text-foreground sm:text-6xl"
-			>
-				<span>{dictionary.heroHeadingPrefix}</span>{" "}
-				<span class="block text-accent">{dictionary.heroHeadingAccent}</span>
-			</h1>
-			<p class="mt-8 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
-				{dictionary.heroSubline}
-			</p>
-
-			<div class="install-row mt-10">
-				<a
-					class="closing-primary bg-primary text-primary-foreground"
-					data-bevel
-					data-sync-waitlist
-					href={waitlist}
-					referrerpolicy="no-referrer-when-downgrade"
+	{/*
+		The Sync hero, in the home's format (ADR 0051): the status and the encryption on the eyebrow, the
+		promise and one sentence, the waitlist and the self-host link with the waitlist's note under them, and
+		one picture of every device on the right. The waitlist link keeps its data attribute and its referrer
+		policy: the price and attribution script rewrites it (lib/sync/client.ts).
+	*/}
+	<PageHero
+		eyebrow={`${dictionary.comingSoon} · ${dictionary.encryptedLabel}`}
+		headingPrefix={dictionary.heroHeadingPrefix}
+		headingAccent={dictionary.heroHeadingAccent}
+		lede={dictionary.heroSubline}
+		primary={{
+			label: dictionary.waitlistCta,
+			href: waitlist,
+			attrs: { "data-sync-waitlist": "", referrerpolicy: "no-referrer-when-downgrade" },
+		}}
+		secondary={{ label: dictionary.selfHostCta, href: SYNC_SELF_HOST_URL }}
+		note={dictionary.waitlistNote}
+		trust={heroTrust}
+	>
+		<figure slot="visual" class="live sync-picture">
+			<figcaption class="live-bar">
+				<span class="app-dots" aria-hidden="true"><i /><i /><i /></span>
+				<span class="live-title">{dictionary.pictureCaption}</span>
+				<span class="sync-picture-balance" aria-hidden="true"></span>
+			</figcaption>
+			<div class="sync-picture-body">
+				<svg
+					class="sync-picture-svg"
+					viewBox="0 0 640 300"
+					width="640"
+					height="300"
+					role="img"
+					aria-label={dictionary.pictureAlt}
+					focusable="false"
 				>
-					{dictionary.waitlistCta}
-				</a>
-				<a class="window-exit" data-bevel href={SYNC_SELF_HOST_URL}>
-					{dictionary.selfHostCta}<Arrow class="window-exit-arrow" />
-				</a>
-			</div>
-			<p class="mt-4 text-sm text-muted-foreground">{dictionary.waitlistNote}</p>
-		</div>
-
-		{/* The device picture takes the home window's frame, with its robot over the top edge. */}
-		<div class="relative mx-auto w-full max-w-[67rem] px-5 pb-16 sm:px-6 sm:pb-24">
-			<div class="mascot-peek" aria-hidden="true">
-				<Mascot pose="peek" />
-			</div>
-			<figure class="live sync-picture">
-				<figcaption class="live-bar">
-					<span class="app-dots" aria-hidden="true"><i /><i /><i /></span>
-					<span class="live-title">{dictionary.pictureCaption}</span>
-					<span class="sync-picture-balance" aria-hidden="true"></span>
-				</figcaption>
-				<div class="sync-picture-body">
-					<svg
-						class="sync-picture-svg"
-						viewBox="0 0 640 300"
-						width="640"
-						height="300"
-						role="img"
-						aria-label={dictionary.pictureAlt}
-						focusable="false"
-					>
-						<defs>
-							<clipPath id="sync-jot-left">
-								<rect x="440" y="210" width="40" height="40" rx="10"></rect>
-							</clipPath>
-							<clipPath id="sync-jot-right">
-								<rect x="568" y="210" width="40" height="40" rx="10"></rect>
-							</clipPath>
-							{/* One laptop and its mark, drawn twice at scale 0.62: currentColor and the muted fill inherit through <use>, and the 4.8 stroke renders at 3 units. */}
-							<g id="sync-laptop">
-								<g fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round">
-									<rect x="36" y="96" width="180" height="120" rx="10"></rect>
-									<rect
-										x="54"
-										y="114"
-										width="144"
-										height="84"
-										rx="4"
-										fill="var(--ds-color-muted)"></rect>
-									<path d="M20 232h212l-16-16H36z"></path>
-								</g>
-								<g transform="translate(69.68 99.68) scale(0.11)" fill="currentColor">
-									<path
-										d="M201.5 369.0A70.1 70.1 0 0 1 271.7 298.9L505.9 298.9A21.1 21.1 0 0 1 520.8 334.9L422.7 432.9A21.1 21.1 0 0 1 407.8 439.1L271.7 439.1A70.1 70.1 0 0 1 201.5 369.0ZM404.0 760.7A73.8 73.8 0 0 0 477.8 834.6L477.8 834.6A73.8 73.8 0 0 0 551.6 760.7L551.6 610.6A63.3 63.3 0 0 1 570.2 565.8L723.1 412.9A10.5 10.5 0 0 1 738.1 412.9L771.5 446.3A23.2 23.2 0 0 0 811.0 431.5L825.2 231.1A19.0 19.0 0 0 0 805.0 210.9L604.6 225.1A23.2 23.2 0 0 0 589.8 264.6L623.2 298.0A10.5 10.5 0 0 1 623.2 313.0L465.8 470.4A210.9 210.9 0 0 0 404.0 619.5Z"
-									></path>
-								</g>
+					<defs>
+						<clipPath id="sync-jot-left">
+							<rect x="440" y="210" width="40" height="40" rx="10"></rect>
+						</clipPath>
+						<clipPath id="sync-jot-right">
+							<rect x="568" y="210" width="40" height="40" rx="10"></rect>
+						</clipPath>
+						{/* One laptop and its mark, drawn twice at scale 0.62: currentColor and the muted fill inherit through <use>, and the 4.8 stroke renders at 3 units. */}
+						<g id="sync-laptop">
+							<g fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round">
+								<rect x="36" y="96" width="180" height="120" rx="10"></rect>
+								<rect
+									x="54"
+									y="114"
+									width="144"
+									height="84"
+									rx="4"
+									fill="var(--ds-color-muted)"></rect>
+								<path d="M20 232h212l-16-16H36z"></path>
 							</g>
-						</defs>
-						{/* Sync is the cloud at the top, one laptop sends its change up, and the cloud passes it down to the other three devices. */}
-						<g
-							class="sync-flow"
-							fill="none"
-							stroke="var(--ds-color-accent)"
-							stroke-width="3"
-							stroke-linecap="round"
-							stroke-dasharray="8 10"
-						>
-							<path d="M90 192L320 80"></path>
-							<path d="M320 80L294 192"></path>
-							<path d="M320 80L460 176"></path>
-							<path d="M320 80L588 176"></path>
+							<g transform="translate(69.68 99.68) scale(0.11)" fill="currentColor">
+								<path
+									d="M201.5 369.0A70.1 70.1 0 0 1 271.7 298.9L505.9 298.9A21.1 21.1 0 0 1 520.8 334.9L422.7 432.9A21.1 21.1 0 0 1 407.8 439.1L271.7 439.1A70.1 70.1 0 0 1 201.5 369.0ZM404.0 760.7A73.8 73.8 0 0 0 477.8 834.6L477.8 834.6A73.8 73.8 0 0 0 551.6 760.7L551.6 610.6A63.3 63.3 0 0 1 570.2 565.8L723.1 412.9A10.5 10.5 0 0 1 738.1 412.9L771.5 446.3A23.2 23.2 0 0 0 811.0 431.5L825.2 231.1A19.0 19.0 0 0 0 805.0 210.9L604.6 225.1A23.2 23.2 0 0 0 589.8 264.6L623.2 298.0A10.5 10.5 0 0 1 623.2 313.0L465.8 470.4A210.9 210.9 0 0 0 404.0 619.5Z"
+								></path>
+							</g>
 						</g>
-						<use href="#sync-laptop" transform="translate(11.6 132.5) scale(0.62)"></use>
-						<use href="#sync-laptop" transform="translate(215.6 132.5) scale(0.62)"></use>
-						<path
-							d="M268 100a26 26 0 0 1-2-52a36 36 0 0 1 68-14a28 28 0 0 1 46 22a22 22 0 0 1-4 44z"
-							fill="var(--ds-color-background)"
-							stroke="var(--ds-color-accent)"
-							stroke-width="3"
-							stroke-linejoin="round"></path>
-						<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round">
-							<rect x="306" y="62" width="28" height="22" rx="4"></rect>
-							<path d="M312 62v-6a8 8 0 0 1 16 0v6"></path>
-						</g>
-						<g fill="var(--ds-color-muted)" stroke="currentColor" stroke-width="3">
-							<rect x="432" y="176" width="56" height="100" rx="12"></rect>
-							<rect x="560" y="176" width="56" height="100" rx="12"></rect>
-						</g>
-						<g fill="currentColor">
-							<rect x="448" y="184" width="24" height="4" rx="2"></rect>
-							<rect x="576" y="184" width="24" height="4" rx="2"></rect>
-						</g>
-						<image
-							href="/openjot/app-icon.webp"
-							x="440"
-							y="210"
-							width="40"
-							height="40"
-							clip-path="url(#sync-jot-left)"></image>
-						<image
-							href="/openjot/app-icon.webp"
-							x="568"
-							y="210"
-							width="40"
-							height="40"
-							clip-path="url(#sync-jot-right)"></image>
-					</svg>
-				</div>
-			</figure>
-		</div>
-	</section>
+					</defs>
+					{/* Sync is the cloud at the top, one laptop sends its change up, and the cloud passes it down to the other three devices. */}
+					<g
+						class="sync-flow"
+						fill="none"
+						stroke="var(--ds-color-accent)"
+						stroke-width="3"
+						stroke-linecap="round"
+						stroke-dasharray="8 10"
+					>
+						<path d="M90 192L320 80"></path>
+						<path d="M320 80L294 192"></path>
+						<path d="M320 80L460 176"></path>
+						<path d="M320 80L588 176"></path>
+					</g>
+					<use href="#sync-laptop" transform="translate(11.6 132.5) scale(0.62)"></use>
+					<use href="#sync-laptop" transform="translate(215.6 132.5) scale(0.62)"></use>
+					<path
+						d="M268 100a26 26 0 0 1-2-52a36 36 0 0 1 68-14a28 28 0 0 1 46 22a22 22 0 0 1-4 44z"
+						fill="var(--ds-color-background)"
+						stroke="var(--ds-color-accent)"
+						stroke-width="3"
+						stroke-linejoin="round"></path>
+					<g fill="none" stroke="var(--ds-color-accent)" stroke-width="3" stroke-linecap="round">
+						<rect x="306" y="62" width="28" height="22" rx="4"></rect>
+						<path d="M312 62v-6a8 8 0 0 1 16 0v6"></path>
+					</g>
+					<g fill="var(--ds-color-muted)" stroke="currentColor" stroke-width="3">
+						<rect x="432" y="176" width="56" height="100" rx="12"></rect>
+						<rect x="560" y="176" width="56" height="100" rx="12"></rect>
+					</g>
+					<g fill="currentColor">
+						<rect x="448" y="184" width="24" height="4" rx="2"></rect>
+						<rect x="576" y="184" width="24" height="4" rx="2"></rect>
+					</g>
+					<image
+						href="/openjot/app-icon.webp"
+						x="440"
+						y="210"
+						width="40"
+						height="40"
+						clip-path="url(#sync-jot-left)"></image>
+					<image
+						href="/openjot/app-icon.webp"
+						x="568"
+						y="210"
+						width="40"
+						height="40"
+						clip-path="url(#sync-jot-right)"></image>
+				</svg>
+			</div>
+		</figure>
+	</PageHero>
 
 	<section class="section-surface bg-background" aria-labelledby="sync-features">
 		<div class="section-inner">
-			<div class="section-head-row">
-				<div class="section-head">
-					<p class="eyebrow">{dictionary.featuresEyebrow}</p>
-					<h2
-						id="sync-features"
-						class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
-					>
-						{dictionary.featuresHeading}
-					</h2>
-				</div>
+			<div class="section-head org-section-head">
+				<p class="eyebrow">{dictionary.featuresEyebrow}</p>
+				<h2
+					id="sync-features"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.featuresHeading}
+				</h2>
 			</div>
 
 			<ul class="features sync-features">
@@ -263,16 +239,14 @@ const FEATURE_MASCOTS = [
 
 	<section class="section-muted bg-muted" aria-labelledby="sync-pricing" id="pricing">
 		<div class="section-inner">
-			<div class="section-head-row">
-				<div class="section-head">
-					<p class="eyebrow">{dictionary.pricingEyebrow}</p>
-					<h2
-						id="sync-pricing"
-						class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
-					>
-						{dictionary.pricingHeading}
-					</h2>
-				</div>
+			<div class="section-head org-section-head">
+				<p class="eyebrow">{dictionary.pricingEyebrow}</p>
+				<h2
+					id="sync-pricing"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.pricingHeading}
+				</h2>
 			</div>
 
 			<div class="sync-plans">
@@ -400,7 +374,7 @@ const FEATURE_MASCOTS = [
 	<section class="section-surface bg-background" aria-labelledby="sync-faq">
 		<div class="section-inner faq-layout">
 			<div class="faq-head">
-				<div class="section-head">
+				<div class="section-head org-section-head">
 					<p class="eyebrow">{dictionary.faqEyebrow}</p>
 					<h2
 						id="sync-faq"
@@ -428,33 +402,6 @@ const FEATURE_MASCOTS = [
 		</div>
 	</section>
 
-	<section class="section-muted bg-muted" aria-labelledby="sync-closing">
-		<div class="section-inner closing">
-			<Mascot pose="wave" class="mascot-closing" />
-			<p class="eyebrow">{dictionary.closingEyebrow}</p>
-			<h2
-				id="sync-closing"
-				class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
-			>
-				{dictionary.closingHeading}
-			</h2>
-			<p class="section-lede closing-lede text-foreground">{dictionary.closingLede}</p>
-			<div class="install-row closing-actions">
-				<a
-					class="closing-primary bg-primary text-primary-foreground"
-					data-bevel
-					data-sync-waitlist
-					href={waitlist}
-					referrerpolicy="no-referrer-when-downgrade"
-				>
-					{dictionary.waitlistCta}
-				</a>
-				<a class="window-exit" data-bevel href={SYNC_SELF_HOST_URL}>
-					{dictionary.selfHostCta}<Arrow class="window-exit-arrow" />
-				</a>
-			</div>
-		</div>
-	</section>
 	<Consent dictionary={home} address={localizedPath(language, SYNC_PATH)} />
 </Layout>
 

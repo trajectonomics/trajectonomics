@@ -9,6 +9,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"OpenJot is a free Android app that reads the bank slips on your phone and logs your spending, sorted by category. No sign-up, no ads.",
 	heroHeadingPrefix: "You pay.",
 	heroHeadingAccent: "OpenJot jots it down.",
+	heroEyebrow: "Android app",
 	heroLede: "Reads your bank slips and logs every expense.",
 	inAppTitle: "Opened inside Instagram, LINE or Facebook?",
 	inAppText:
@@ -18,7 +19,6 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	demoOpen: "Open full screen",
 	demoFrameTitle: "OpenJot with sample data",
 	phoneAlt: "Home: a timeline of the day's expenses, each with a category",
-	featuresHeading: "What OpenJot can do",
 	featureTitles: Object.freeze([
 		"Reads slips from 20 apps",
 		"Sorts itself",

@@ -18,15 +18,13 @@
 /* The sizes the Site asks of the brand's icons at their call sites. */
 @import "./brand-icons.css";
 @import "./primitives.css";
-@import "./hero-ground.css";
-@import "./hero-ground-glow.css";
 @import "./landing.css";
 @import "./sections.css";
 @import "./org.css";
 @import "./org-build.css";
-@import "./org-hero.css";
+@import "./page-hero.css";
 @import "./org-hero-stack.css";
-@import "./org-trust.css";
+@import "./trust.css";
 @import "./app.css";
 @import "./features.css";
 @import "./live-demo.css";
@@ -48,7 +46,7 @@
 @import "./openjot.css";
 @import "./openjot-demo.css";
 @import "./openjot-hero.css";
-@import "./openjot-strip.css";
+@import "./openjot-testers.css";
 @import "./openjot-signup.css";
 @import "./openjot-tester-thanks.css";
 @import "./openjot-tester-progress.css";

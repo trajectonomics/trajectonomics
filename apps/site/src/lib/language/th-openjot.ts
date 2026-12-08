@@ -9,6 +9,7 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 		"OpenJot แอปจดรายรับรายจ่ายฟรีบน Android อ่านสลิปในมือถือแล้วจดให้เอง แยกหมวดให้ ไม่ต้องสมัคร ไม่มีโฆษณา",
 	heroHeadingPrefix: "โอนปุ๊บ",
 	heroHeadingAccent: "OpenJot จดให้ปั๊บ",
+	heroEyebrow: "แอป Android",
 	heroLede: "อ่านสลิปในมือถือ แล้วจดรายจ่ายให้เอง",
 	inAppTitle: "เปิดจากในแอป Instagram, LINE หรือ Facebook อยู่ใช่ไหม",
 	inAppText:
@@ -18,7 +19,6 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	demoOpen: "เปิดเต็มจอ",
 	demoFrameTitle: "OpenJot ด้วยข้อมูลตัวอย่าง",
 	phoneAlt: "หน้าแรก: รายจ่ายของวันเรียงตามเวลา แต่ละรายการมีหมวด",
-	featuresHeading: "OpenJot ทำอะไรได้บ้าง",
 	featureTitles: Object.freeze([
 		"อ่านสลิปจาก 20 แอป",
 		"แยกหมวดให้เอง",

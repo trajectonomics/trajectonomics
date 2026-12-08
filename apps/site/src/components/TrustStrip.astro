@@ -1,0 +1,15 @@
+---
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+interface Props {
+	readonly items: readonly string[]
+}
+
+/** The quiet strip of trust facts under every page's hero (ADR 0051). Its columns follow the count. */
+const { items } = Astro.props
+---
+
+<div class="trust-band">
+	<ul class="trust text-muted-foreground" style={`--trust-count: ${items.length}`}>
+		{items.map((item) => <li class="trust-item">{item}</li>)}
+	</ul>
+</div>

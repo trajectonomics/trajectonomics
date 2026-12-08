@@ -4,9 +4,7 @@
  * The Mascot: the blog covers' cream robot with the dark visor, the orange eyes and the orange-tipped antenna,
  * as a soft 3D render cut out of a green screen (ADR 0026). It is decoration, so its `alt` is empty and it says
  * nothing a reader needs. The poses, each a transparent WebP in `public/mascot/` at twice its largest size:
- * - `peek`: the head and two hands only, for the top edge of the hero's live window.
  * - `chart`: standing, holding a card with rising bars, beside the Features heading.
- * - `wave`: standing, one arm up, above the closing call to action.
  * - `lost`: scratching its head under a question mark, on the Not-found page.
  * - `hello`: the head, one hand on the edge and one waving, on the OpenJot page's hero.
  * - `same`: two identical cubes under an equals sign, in the Deterministic feature card (ADR 0028).
@@ -17,27 +15,14 @@
  * - `sit`: sitting on the hairline in the footer's link grid.
  */
 interface Props {
-	readonly pose:
-		| "peek"
-		| "chart"
-		| "wave"
-		| "lost"
-		| "hello"
-		| "same"
-		| "local"
-		| "open"
-		| "tax"
-		| "think"
-		| "sit"
+	readonly pose: "chart" | "lost" | "hello" | "same" | "local" | "open" | "tax" | "think" | "sit"
 	readonly class?: string
 }
 
 const { pose, class: className } = Astro.props
 /** Each file's own size, so the box is reserved before it loads and nothing below it shifts. */
 const SIZE = {
-	peek: { width: 240, height: 161 },
 	chart: { width: 176, height: 300 },
-	wave: { width: 239, height: 340 },
 	lost: { width: 221, height: 380 },
 	hello: { width: 180, height: 120 },
 	same: { width: 128, height: 135 },
@@ -47,8 +32,8 @@ const SIZE = {
 	think: { width: 134, height: 280 },
 	sit: { width: 209, height: 240 },
 }
-// Only the hero's robot is in the first view; the rest wait until the visitor scrolls near them.
-const eager = pose === "peek" || pose === "lost"
+// Only the Not-found page's robot is in the first view; the rest wait until the visitor scrolls near them.
+const eager = pose === "lost"
 ---
 
 <img

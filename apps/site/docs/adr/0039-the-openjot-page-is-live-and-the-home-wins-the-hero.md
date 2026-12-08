@@ -75,3 +75,5 @@ OpenJot Demo in the hero behind a click-to-load phone frame. It supersedes ADR 0
 > Amended by ADR 0046 (2026-12-06): the badge, the APK and requirement line, the releases link and the screenshots row are gone; the hero keeps the live phone, the download and the tester sign-up, and the whole hero fits the first screen.
 
 > Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): the features grid is gone; four short items in one strip under the hero replace it.
+
+> Amended by ADR 0051 (2026-12-08): the hero is `PageHero`, with no ground or mascot peek.
