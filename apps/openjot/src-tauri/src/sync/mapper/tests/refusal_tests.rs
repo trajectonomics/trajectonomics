@@ -321,10 +321,12 @@ fn a_transaction_whose_legs_cannot_be_read_is_held_with_the_reason_it_fails_on()
             "bad-legs",
         ),
         (
+            // It has its `to` leg, so only the main leg can make it refused (review of #1481).
             "a transfer with a main leg",
             JsonValue::Array(vec![
                 wallet_leg("bank_test", "-120.00", "transfer"),
-                main_leg("cat_test", "120.00"),
+                to_leg("pocket_two", "120.00"),
+                main_leg("cat_test", "0.00"),
             ]),
             "bad-legs",
         ),
@@ -731,7 +733,42 @@ fn a_record_the_database_refuses_is_held_with_the_constraint_message() {
     assert_eq!(
         written_state(&conn),
         before,
-        "the savepoint rolled the row back"
+        "the refused row wrote nothing"
+    );
+}
+
+#[test]
+fn a_child_write_the_database_refuses_rolls_the_row_back_to_its_savepoint() {
+    // The row's upsert succeeds and its claim insert fails, so only the savepoint can undo the row.
+    let claimed = with_field(
+        &transaction("rec_claimed", spending_legs()),
+        "openjot.claims",
+        JsonValue::Array(vec![object(vec![
+            ("amount", JsonValue::Int(500)),
+            ("key", text("stmt-1")),
+        ])]),
+        &later(34),
+    );
+    let mut conn = with_accounts();
+    conn.execute_batch(
+        "CREATE TRIGGER refuse_claims BEFORE INSERT ON record_claims
+           BEGIN SELECT RAISE(ABORT, 'probe'); END;",
+    )
+    .unwrap();
+    let before = written_state(&conn);
+    let report = apply_to(&mut conn, &[claimed]);
+    assert_eq!((report.held, report.written), (1, 0), "{report:?}");
+    let held = side::held_records(&conn).unwrap();
+    assert_eq!(held.len(), 1, "the record is held once");
+    assert!(
+        held[0].reason.starts_with("constraint: probe"),
+        "the reason is {}",
+        held[0].reason
+    );
+    assert_eq!(
+        written_state(&conn),
+        before,
+        "the savepoint rolled the row back with its failed claim"
     );
 }
 
@@ -1177,6 +1214,18 @@ fn a_database_fault_fails_the_page_and_its_writes_roll_back() {
     conn.execute_batch("DROP TABLE sync_review").unwrap();
     let tx = conn.transaction().unwrap();
     let error = apply(&tx, &[edited], NOW_MS).unwrap_err();
+    let memo: Option<String> = tx
+        .query_row(
+            "SELECT note FROM records WHERE id = 'rec_spend'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        memo.as_deref(),
+        Some("changed"),
+        "the memo was written before the fault"
+    );
     drop(tx);
     assert!(
         error.contains("sync_review"),
