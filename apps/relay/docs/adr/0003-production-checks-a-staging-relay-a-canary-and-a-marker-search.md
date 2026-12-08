@@ -22,8 +22,10 @@ the drill's `POST /admin/restore`.
    Object namespaces, its own D1 `traj-relay-staging`, its own rate-limit namespaces, and no cron
    (no Polar reconcile). It keeps production's issuer and audience, so one platform token works on
    both and each relay's allow-list decides who gets in. Its `RELAY_ALLOWED_ACCOUNTS` lists only
-   the canary (and later #1383's test accounts). The relay deploy job deploys staging before
-   production.
+   the canary (and later #1383's test accounts). The relay deploy job runs staging's migrations,
+   deploys staging and checks its `/healthz` before production's migrations and deploy, so a bad
+   migration or build stops before production. Staging never sets `RELAY_PAID_FROM`: it has no
+   reconcile cron, so its billing stays off.
    - Why not the canary on production alone: the planted "relay down" failure and the quarterly
      restore drills then run where no person's data is, production's `ADMIN_TOKEN` stays unset,
      and #1383 gets a hosted target.
@@ -39,6 +41,10 @@ the drill's `POST /admin/restore`.
    relay needs no change: the token has the platform's issuer, the relay's audience and a `sub`.
    - #1355 and #955 still need their own clients linked to the relay resource for people's
      tokens; this client is not for them.
+   - **Billing:** once production sets `RELAY_PAID_FROM` (#1386 stage 3), an account with no plan
+     is refused pushes (`402`), and the canary would alert every five minutes. Before that date the
+     billing work (#1447) must cover the canary, for example with a list of complimentary accounts
+     that `covered()` honours, holding `traj-sync-canary`.
 
 3. **The canary Worker** `relay-canary` (`src/canary/`, `wrangler.canary.jsonc`), with no route
    and no `workers.dev` address, writes its results to D1 `traj-canary`.
@@ -57,16 +63,23 @@ the drill's `POST /admin/restore`.
         `seq` 0, decrypts `ping` and checks the run id;
      6. the run's row records the target, ok or the step that failed and its status, the
         round-trip time from A's push to B's decrypt, both generations, and whether it recovered.
+   - **What it re-appends after a restore:** the canary writes no log entry after its genesis, and
+     its genesis and envelope are derived from the seed byte for byte, so it keeps no log of its
+     own: it re-derives the one entry a restore can take away.
    - **Keys** come from the secret `CANARY_SEED` by HKDF-SHA256, with a label per target and a
      `CANARY_ROUND` var to start a fresh space: the account root key, the identity, and each
      target's space id, space key and index key. D1 holds no key, and losing it loses nothing.
-     Nonces come from the runtime's CSPRNG.
+     Nonces come from the runtime's CSPRNG. A new round leaves the old round's space behind, and it
+     counts toward `RELAY_MAX_SPACES` (20) until someone deletes it.
    - **Alerts (reversible):** two failed runs in a row for a target send one email; the first good
      run after sends one more. Every alert is also a row in `alerts`. Mail goes through Cloudflare
      Email Service (`send_email` binding `ALERT`, from `canary@updates.trajectonomics.com`) to the
      secret `ALERT_TO`, set to `alerts@trajectonomics.com`, which lands in the domain's inbox like
      intake's `NOTIFY_TO`. A Monday summary of the week (runs, failures, round-trip p50 and p95,
-     marker hits) is the heartbeat: if it stops arriving, the canary has stopped.
+     marker hits) reports the week. A canary that stops can't report its own silence, so an hourly
+     GitHub Actions workflow reads the newest row of `runs` (with the deploy workflow's Cloudflare
+     token) and fails when it is more than 20 minutes old; GitHub tells the owner of a failed
+     scheduled run.
 
 4. **The plain-text marker.** Each UTC day the canary draws a marker,
    `TRAJCANARY-YYYYMMDD-` and 16 random lowercase letters, and keeps it in `markers`. Every
@@ -74,25 +87,36 @@ the drill's `POST /admin/restore`.
    incident: an email at once, and a row in `marker_hits`. Three searches:
    - **Storage, daily:** the relay exports a `CanaryScan` entrypoint, reachable only through a
      service binding (the canary's `RELAY` and `RELAY_STAGING`), never over HTTP. `scan(needles)`
-     reads every row of every table (not `sqlite_*` or `_cf_*`) in the `AccountObject` of
-     `RELAY_CANARY_ACCOUNT` and in each `SpaceObject` its space list names, and returns only
-     counts: objects, tables, rows, and hits per needle (a value holds the needle's UTF-8 bytes,
-     as text or inside a blob). The canary passes both markers and a control, its account id,
-     which the log stores in plain text. A control count of 0 means the scan read nothing, and it
-     alerts as a broken scan.
+     reads, row by row through the SQL cursor, every table (not `sqlite_*` or `_cf_*`) in the
+     `AccountObject` of `RELAY_CANARY_ACCOUNT` and in each space that account owns (at most 50;
+     a space another account shared with it is not the canary's storage), and returns only counts:
+     objects, tables, rows, and hits per needle (a value holds the needle's UTF-8 bytes, as text or
+     inside a blob). It is refused while an object restores.
+   - **The scan's control:** the canary passes both markers and the `blind_id` of its `ping`
+     change, which only that space's change rows hold, in plain base64url. The scan must report at
+     least two objects (the account and the space) and find the control; otherwise it read nothing
+     that matters, and the canary alerts that the storage search is blind. (The account id would
+     not do: the `AccountObject` alone holds it, so it is found even when no space was read.)
    - **Workers logs, continuously:** `relay` and `relay-staging` name `relay-canary` as a tail
      consumer. Its `tail()` searches each trace's console messages, exceptions and the unredacted
-     request URL for the two markers, and keeps only a count per script. The daily job reports
-     the day's count.
+     request URL for the two markers, and keeps only a count per script. It also counts the
+     traces it saw per script: the canary's own probes reach each relay 288 times a day, so a
+     relay with no trace in a day means the tail is not attached, and the daily job alerts that the
+     log search is blind. The daily job reports the day's counts.
    - **PostHog, daily:** a HogQL `count()` of the last two days' events whose properties hold a
-     marker, with the secret `POSTHOG_PERSONAL_API_KEY` (project 268299, EU). Without the key the
-     search is recorded as skipped.
+     marker, with the secret `POSTHOG_PERSONAL_API_KEY` (project 268299, EU). Its control is the
+     same window's unfiltered `count()`, which the apps and sites keep above 0: a 0 there means the
+     query reads nothing, and the canary alerts that the PostHog search is blind. Without the key
+     the search is recorded as skipped.
 
 5. **The drills**, each on staging, recorded in `docs/runbooks/sync-canary.md`:
    - **Relay down (#1384's planted failure):** detach staging's Custom Domain until two runs fail
      and the alert arrives, then redeploy staging and see the recovery email.
-   - **Marker in a log (#1384's planted marker):** one request to staging carrying today's marker
-     in its URL; the tail counts it and the incident email arrives; a day without it counts 0.
+   - **Marker in a log (#1384's planted marker):** staging is deployed for the drill with
+     `RELAY_TEST_HOOKS=1` and `ADMIN_TOKEN` set, and the test-only `POST /admin/test-log` writes
+     one console line holding today's marker; the tail counts it and the incident email arrives.
+     One request carrying the marker in its URL proves the URL search the same way. Then staging
+     is deployed again from `main` and the secret deleted; a day without a plant counts 0.
    - **Restore (before stage 1, then each quarter):** with `ADMIN_TOKEN` set on staging for the
      drill only, restore the canary's space and then its account to a point an hour back. The
      data must really go back (the space's last `seq` drops), the canary's next run must see the

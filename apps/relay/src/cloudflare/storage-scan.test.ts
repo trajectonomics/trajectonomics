@@ -2,12 +2,10 @@ import { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
 import { type ScanSql, scanStorage } from "./storage-scan"
 
-/** A `ScanSql` over an in-memory database: `exec` answers rows as objects of column values, as a Durable Object's does. */
+/** A `ScanSql` over an in-memory database: `exec` answers a cursor over rows of column values, as a Durable Object's does. */
 function sqlOf(db: Database): ScanSql {
 	return {
-		exec: (query: string) => ({
-			toArray: () => db.query<Record<string, unknown>, []>(query).all(),
-		}),
+		exec: (query: string) => db.query<Record<string, unknown>, []>(query).iterate(),
 	}
 }
 

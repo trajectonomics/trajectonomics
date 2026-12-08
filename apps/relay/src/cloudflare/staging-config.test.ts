@@ -87,8 +87,19 @@ describe("the staging relay in wrangler.jsonc", () => {
 		}
 	})
 
-	test("staging's variables are production's", () => {
-		expect(staging.vars).toEqual(config.vars)
+	test("staging keeps production's relay rules, and its billing stays off", () => {
+		// Only the rules a device meets must match; billing differs on purpose: staging has no reconcile cron, so it
+		// never sets `RELAY_PAID_FROM` (ADR 0003, decision 1).
+		const shared = [
+			"RELAY_ISSUER",
+			"RELAY_AUDIENCE",
+			"RELAY_HISTORY_DAYS",
+			"RELAY_RATE_LIMIT",
+			"RELAY_MAX_SPACE_BYTES",
+			"RELAY_MAX_SPACES",
+		]
+		for (const name of shared) expect(staging.vars[name]).toBe(config.vars[name])
+		expect(staging.vars["RELAY_PAID_FROM"]).toBe("")
 	})
 
 	test("the build dry-runs staging as well as production", () => {

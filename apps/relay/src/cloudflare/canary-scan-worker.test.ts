@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { expectStatus } from "../bun/test-api"
 import { startTestIssuer, type TestIssuer } from "../bun/test-jwks"
+import { addMember } from "../bun/test-membership"
 import { changeFor, type Plain } from "../bun/test-records"
 import { createSpace } from "../bun/test-sync"
 import { removeTempDirs } from "../bun/test-temp"
@@ -15,7 +16,7 @@ import {
 	scanAt,
 	startCanaryDev,
 } from "./test-canary-scan"
-import { eventually, listed, personAt } from "./test-relay-people"
+import { asMember, asOwner, eventually, listed, personAt } from "./test-relay-people"
 import type { WranglerDev } from "./test-wrangler-dev"
 
 /**
@@ -117,6 +118,28 @@ test(
 		expect(counts.hits[0]).toBe(0)
 		expect(counts.hits[1]).toBeGreaterThan(0)
 		console.log(`POST /scan [other account id, canary id]: ${scan.text}`)
+	},
+	SECOND,
+)
+
+test(
+	"a space shared with the canary is not scanned: only the spaces it owns are",
+	async () => {
+		const canary = await personAt(baseOf(), issuerOf(), CANARY)
+		const other = await personAt(baseOf(), issuerOf(), OTHER)
+		// `personAt` restarts the account's draws, so skip past the space the test above created.
+		other.random(64)
+		const shared = await createSpace(other.api, other.account, other.identity, other.random)
+		await addMember(other.api, shared, asOwner(other), asMember(canary), "reader", other.random)
+		await eventually(
+			() => listed(canary.api, shared.id),
+			"the canary's list shows the shared space",
+		)
+		const scan = await scanAt(baseOf(), [OTHER, CANARY])
+		const counts = configuredOf(scan.text)
+		expect(counts.objects).toBe(2)
+		expect(counts.hits[0]).toBe(0)
+		console.log(`POST /scan with a space shared to the canary as reader: ${scan.text}`)
 	},
 	SECOND,
 )

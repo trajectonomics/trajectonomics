@@ -72,7 +72,7 @@ function needleIsValid(needle: unknown): boolean {
 	return length >= MIN_CHARS && length <= MAX_CHARS
 }
 
-/** The first spaces the canary account's own object lists: `GET /v1/me`, answered as the core answers it. */
+/** The first spaces the canary account owns, as its own object lists them: `GET /v1/me`, answered as the core answers it. */
 async function listedSpaces(env: Env, account: string): Promise<string[]> {
 	const answer: CoreResponse = await accountStub(env, account).call(account, LIST_SPACES)
 	if (answer.status !== 200) {
@@ -81,7 +81,11 @@ async function listedSpaces(env: Env, account: string): Promise<string[]> {
 	return spaceIdsOf(answer.body).slice(0, MAX_SPACES)
 }
 
-/** The `space_id` of each entry in a `GET /v1/me` body. A body without a list is an error, not an empty scan. */
+/**
+ * The `space_id` of each space the canary owns in a `GET /v1/me` body. A space another account shared with the canary is
+ * left out: its owner chose its id and its size, and it is not the canary's storage. A body without a list is an error,
+ * not an empty scan.
+ */
 function spaceIdsOf(body: unknown): string[] {
 	const spaces =
 		typeof body === "object" && body !== null && "spaces" in body ? body.spaces : undefined
@@ -90,9 +94,9 @@ function spaceIdsOf(body: unknown): string[] {
 }
 
 function spaceIdOf(entry: unknown): string[] {
-	const id =
-		typeof entry === "object" && entry !== null && "space_id" in entry ? entry.space_id : undefined
-	return typeof id === "string" ? [id] : []
+	if (typeof entry !== "object" || entry === null) return []
+	const { space_id: id, role } = entry as Record<string, unknown>
+	return typeof id === "string" && role === "owner" ? [id] : []
 }
 
 /** The counts of every object scanned, summed. `hits` keeps the needles' order. */

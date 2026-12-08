@@ -1,10 +1,11 @@
 /**
  * What the canary's storage scan needs of a Durable Object's `ctx.storage.sql` (ADR 0003, decision 4): `exec` answers
- * a query with rows, each an object of column values. A structural type, so the scan runs over the runtime's SQL or a
- * fake of it, and has no I/O of its own.
+ * a query with a cursor over its rows, each an object of column values. A structural type, so the scan runs over the
+ * runtime's SQL or a fake of it, and has no I/O of its own. The scan walks the cursor row by row, so a large table is
+ * never held in memory at once.
  */
 export interface ScanSql {
-	exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] }
+	exec(query: string, ...bindings: unknown[]): Iterable<Record<string, unknown>>
 }
 
 /** Counts only, never a value: the tables and rows read, and for each needle how many rows hold it. */
@@ -42,16 +43,17 @@ export function scanStorage(sql: ScanSql, needles: readonly string[]): StorageSc
 
 /** The names of the tables to read, in the order `sqlite_master` lists them. */
 function tableNames(sql: ScanSql): string[] {
-	const listed = sql.exec("SELECT name FROM sqlite_master WHERE type = 'table'").toArray()
+	// Read in full before any table's cursor opens: a handful of names.
+	const listed = Array.from(sql.exec("SELECT name FROM sqlite_master WHERE type = 'table'"))
 	return listed.flatMap((row) => {
 		const name = row["name"]
 		return typeof name === "string" && !INTERNAL.test(name) ? [name] : []
 	})
 }
 
-/** Every row of a table, as an object of column values. */
-function rowsOf(sql: ScanSql, table: string): Record<string, unknown>[] {
-	return sql.exec(`SELECT * FROM ${quoted(table)}`).toArray()
+/** Every row of a table, as an object of column values, one at a time. */
+function rowsOf(sql: ScanSql, table: string): Iterable<Record<string, unknown>> {
+	return sql.exec(`SELECT * FROM ${quoted(table)}`)
 }
 
 /** A table name as a quoted SQL identifier. */
