@@ -6,10 +6,11 @@ use std::future::Future;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use rusqlite::Connection;
-use serde_json::Value;
+use chrono::{Local, NaiveDate};
+use rusqlite::{Connection, params};
+use serde_json::{Value, json};
 
-use crate::db::init_db;
+use crate::db::{init_db, post_due_recurring, recurring_posting_id, upsert_record};
 use crate::sync::adapter::commands::{self, HeldBy, KeystoreReply, Status, TurnOnReply};
 use crate::sync::adapter::keys::Blob;
 use crate::sync::adapter::relay::{
@@ -20,6 +21,7 @@ use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::engine::EngineState;
 use crate::sync::engine::test_relay::{Refusal, TestRelay};
+use crate::wallet::{reconcile_balance, slot_balance};
 
 const ORIGIN: &str = "https://relay.test";
 const TOKEN: &str = "relay-token";
@@ -489,6 +491,138 @@ fn a_push_answered_by_another_generation_is_pushed_again_and_reaches_the_other_p
         "the edit reached the other phone: {:?}",
         snapshot(&b.conn())
     );
+}
+
+/// A monthly ฿5,000 cash rent whose next posting is due on `due`.
+fn add_rent_rule(phone: &Phone, due: NaiveDate) {
+    phone
+        .conn()
+        .execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, payee_raw, tag_ids, frequency,
+                next_run_date, active, counts_as_income)
+             VALUES ('rule_rent', 'spending', 500000, 'cash', 'Landlord', '[]', 'monthly', ?1, 1, 1)",
+            params![due.to_string()],
+        )
+        .unwrap();
+}
+
+/// The phone posts the rent due today, then the person checks the cash balance at ฿10,000. Gives the posting's id.
+fn rent_then_balance_check(phone: &Phone) -> String {
+    let today = Local::now().date_naive();
+    add_rent_rule(phone, today);
+    let conn = phone.conn();
+    assert_eq!(post_due_recurring(&conn, today).unwrap(), 1, "one posting");
+    let check = serde_json::from_value(json!({
+        "accountId": "cash",
+        "actualSatang": 1_000_000,
+        "localDate": today.to_string(),
+    }))
+    .unwrap();
+    reconcile_balance(&conn, &check).unwrap();
+    recurring_posting_id("rule_rent", today)
+}
+
+/// The cash wallet's balance as the app shows it, which `wallet::counts_from` decides.
+fn cash(phone: &Phone) -> Option<i64> {
+    slot_balance(&phone.conn(), "cash", None)
+        .unwrap()
+        .balance_satang
+}
+
+fn review_flags(phone: &Phone) -> i64 {
+    phone
+        .conn()
+        .query_row(
+            "SELECT COUNT(*) FROM sync_review WHERE record_type <> 'sync.device'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+fn created_at(phone: &Phone, id: &str) -> String {
+    phone
+        .conn()
+        .query_row(
+            "SELECT created_at FROM records WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// A moment, so that what happens next is stamped a later millisecond.
+fn tick() {
+    std::thread::sleep(std::time::Duration::from_millis(5));
+}
+
+#[test]
+fn a_received_recurring_posting_stays_before_the_balance_check_that_followed_it() {
+    let (_relay, mut a, mut b) = two_phones();
+    let id = rent_then_balance_check(&a);
+    tick();
+    a.sync();
+    b.sync();
+    assert_eq!(cash(&a), Some(1_000_000), "phone A");
+    assert_eq!(cash(&b), Some(1_000_000), "phone B");
+    assert_eq!(created_at(&b, &id), created_at(&a, &id));
+}
+
+#[test]
+fn a_recurring_posting_edited_after_the_balance_check_stays_before_it_on_the_other_phone() {
+    let (_relay, mut a, mut b) = two_phones();
+    let id = rent_then_balance_check(&a);
+    tick();
+    let edit = serde_json::from_value(json!({
+        "id": id,
+        "kind": "spending",
+        "amountSatang": 500_000,
+        "localDate": Local::now().date_naive().to_string(),
+        "accountId": "cash",
+        "payeeRaw": "Landlord",
+        "note": "edited after the check",
+        "tagIds": [],
+    }))
+    .unwrap();
+    upsert_record(&a.conn(), &edit).unwrap();
+    tick();
+    a.sync();
+    b.sync();
+    let note: String = b
+        .conn()
+        .query_row(
+            "SELECT note FROM records WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(note, "edited after the check", "the edit reached B");
+    assert_eq!(cash(&a), Some(1_000_000), "phone A");
+    assert_eq!(cash(&b), Some(1_000_000), "phone B");
+}
+
+/// Both phones post the same due rule, so the two send different zero-clock `created_at` values. Neither is flagged,
+/// neither row changes, and neither phone is left with something to push.
+#[test]
+fn two_phones_that_post_the_same_rent_settle_with_no_flag_and_nothing_to_push() {
+    let (_relay, mut a, mut b) = two_phones();
+    let today = Local::now().date_naive();
+    add_rent_rule(&a, today);
+    a.sync();
+    b.sync();
+    let id = recurring_posting_id("rule_rent", today);
+    assert_eq!(post_due_recurring(&a.conn(), today).unwrap(), 1);
+    tick();
+    assert_eq!(post_due_recurring(&b.conn(), today).unwrap(), 1);
+    let own = (created_at(&a, &id), created_at(&b, &id));
+    for _ in 0..2 {
+        a.sync();
+        b.sync();
+    }
+    assert_eq!((created_at(&a, &id), created_at(&b, &id)), own);
+    assert_eq!((review_flags(&a), review_flags(&b)), (0, 0));
+    assert_eq!(dirty_records(&a), 0, "{}", dirty_keys(&a));
+    assert_eq!(dirty_records(&b), 0, "{}", dirty_keys(&b));
 }
 
 #[test]

@@ -612,10 +612,17 @@ fn listing(
 }
 
 /// A record as it is sent: a zero-clock `openjot.created_at` or `openjot.updated_at` is left out, because each phone stamps
-/// its own (`sync-mapper.md`, "Clocks on write"). The local view keeps it, so a merge keeps the row's own value.
+/// its own (`sync-mapper.md`, "Clocks on write"). The local view keeps it, so a merge keeps the row's own value. A
+/// recurring posting's `created_at` is the exception and is sent: `wallet::counts_from` orders a same-day record against a
+/// balance check by it, so a phone that receives the posting must date it as the posting phone did.
 fn sent(mut state: RecordState) -> RecordState {
+    let recurring = matches!(
+        state.fields.get("openjot.source"),
+        Some((JsonValue::Str(source), _)) if source == "recurring"
+    );
     state.fields.retain(|name, (_, clock)| {
         !(columns::is_timestamp_bookkeeping(name) && clock.as_str() == ZERO_CLOCK)
+            || (recurring && name == "openjot.created_at")
     });
     state
 }

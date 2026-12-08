@@ -89,8 +89,10 @@ must keep working unchanged, and a 1.12.0 database must keep every row and every
    floor. `store::set_floor` gives a posting the floor after its record and tags are written. A
    backfill of a row that existed before sync keeps a real tick, because that row may hold the
    person's edits. A seed value that differs between app versions ties at the zero clock: the greater value wins,
-   and the merge flags `same-clock`, except for `openjot.created_at` and `openjot.updated_at`, which are never
-   flagged (`sync-mapper.md`, "Clocks on write").
+   and the merge flags `same-clock`. `openjot.created_at` and `openjot.updated_at` are different: the greater
+   value does not win there. The row keeps its own value and nothing is flagged. Neither is sent at the zero
+   clock, except a recurring posting's `created_at`, which is sent so that a phone that does not have the
+   posting dates it as the poster did (`sync-mapper.md`, "Clocks on write").
 
 ## Consequences
 

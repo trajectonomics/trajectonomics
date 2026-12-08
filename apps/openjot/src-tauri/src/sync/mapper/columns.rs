@@ -423,7 +423,8 @@ pub fn derived_timestamp_ms(record: &RecordState, now_ms: u64) -> i64 {
 }
 
 /// True for `openjot.created_at` and `openjot.updated_at`, the timestamps each phone stamps for itself. A zero-clock value of
-/// either is never sent, and never written over a row's own value (`sync-mapper.md`, "Clocks on write").
+/// either is never written over a row's own value, and is not sent, except a recurring posting's `created_at`
+/// (`sync-mapper.md`, "Clocks on write").
 pub fn is_timestamp_bookkeeping(field: &str) -> bool {
     matches!(field, "openjot.created_at" | "openjot.updated_at")
 }
@@ -482,7 +483,7 @@ fn sql_json_or_null(value: &Value) -> JsonValue {
 /// Adds the `openjot.<column>` fields of a merged record to `writes`, for each column that is not the key,
 /// not device-local, not `owned` by a ledger field and not already set. A field naming no column stays an
 /// unknown field and is kept beside the row (`side.rs`). A zero-clock `created_at` or `updated_at` is not
-/// written: `finish_writes` gives a new row its timestamp and leaves an existing row's own.
+/// written here: `finish_writes` gives a new row its timestamp and leaves an existing row's own.
 pub fn add_openjot_writes(
     synced: &Synced,
     columns: &[ColumnMeta],
@@ -511,8 +512,9 @@ pub fn add_openjot_writes(
 
 /// Checks that a row has every column it needs. A required column with no default that nothing supplies is
 /// held, except a `*_at` timestamp. A row that exists keeps its own `created_at` and `updated_at` (`base` holds
-/// its values); otherwise the timestamp is the record's lowest non-zero clock, or `now_ms` when every clock is
-/// the zero clock (`sync-mapper.md`, "Clocks on write").
+/// its values). A new row takes the `created_at` the record holds, at any clock, the zero clock included. Otherwise
+/// the timestamp is the record's lowest non-zero clock, or `now_ms` when every clock is the zero clock
+/// (`sync-mapper.md`, "Clocks on write").
 pub fn finish_writes(
     synced: &Synced,
     columns: &[ColumnMeta],
@@ -537,7 +539,15 @@ pub fn finish_writes(
                 .and_then(|base| base.get(name))
                 .and_then(serde_sql)
                 .filter(|value| *value != Value::Null);
+            // Only a zero-clock `created_at` gets here: one at a real clock is already in `writes`.
+            let received = merged
+                .fields
+                .get("openjot.created_at")
+                .filter(|_| name == "created_at")
+                .and_then(|(value, _)| json_sql(value))
+                .filter(|value| matches!(value, Value::Text(_)));
             let value = own
+                .or(received)
                 .unwrap_or_else(|| Value::Text(timestamp_of(derived_timestamp_ms(merged, now_ms))));
             writes.put(name, value);
         } else {

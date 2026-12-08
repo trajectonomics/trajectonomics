@@ -1801,8 +1801,9 @@ fn a_tag_clash_whose_keeper_is_refused_leaves_the_loser_and_its_records_as_they_
 
 // ---------------------------------------------------------------------------------------------------------
 // 16. Zero-clock timestamps and claims (`sync-mapper.md`, "Clocks on write"): two phones that post the same due rule
-// send no timestamp and flag nothing; a ledger-only transaction lists back unchanged; a posting a phone never made is
-// dated at the apply's time; an older client's zero-clock created_at is not flagged; an empty claims list is no field.
+// each send their own created_at and flag nothing; a ledger-only transaction lists back unchanged; a posting a phone
+// never made keeps the poster's created_at; a zero-clock timestamp that wins the tie is neither flagged nor written; an
+// empty claims list is no field.
 // ---------------------------------------------------------------------------------------------------------
 
 const RENT_RULE: &str = "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, payee_raw,
@@ -1815,6 +1816,16 @@ fn post_rent(conn: &Connection) -> String {
     let due = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
     assert_eq!(post_due_recurring(conn, due).unwrap(), 1, "one posting");
     recurring_posting_id("rule_rent", due)
+}
+
+/// A record row's `created_at` and `updated_at`.
+fn stamps(conn: &Connection, id: &str) -> (String, String) {
+    conn.query_row(
+        "SELECT created_at, updated_at FROM records WHERE id = ?1",
+        params![id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .unwrap()
 }
 
 /// The record with its `openjot.*` fields taken out: what a transaction written by the CLI carries.
@@ -1836,7 +1847,7 @@ fn with_transaction(shared: Vec<RecordState>, tx: RecordState) -> Vec<RecordStat
 }
 
 #[test]
-fn two_phones_that_post_the_same_due_rule_send_no_timestamp_and_flag_nothing() {
+fn two_phones_that_post_the_same_due_rule_send_their_own_created_at_and_flag_nothing() {
     let (scratch_a, scratch_b) = (Scratch::new(), Scratch::new());
     let mut a = init_db(&scratch_a.0).expect("phone A");
     let mut b = init_db(&scratch_b.0).expect("phone B");
@@ -1851,12 +1862,30 @@ fn two_phones_that_post_the_same_due_rule_send_no_timestamp_and_flag_nothing() {
     assert_eq!((report_a.held, report_b.held), (0, 0), "no record is held");
     assert_eq!(count(&a, "sync_review"), 0, "phone A flags nothing");
     assert_eq!(count(&b, "sync_review"), 0, "phone B flags nothing");
-    let posting_a = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
-    let posting_b = one(&listed_records(&b).unwrap(), "ledger.transaction", &id);
-    assert_eq!(posting_a, posting_b, "both phones send the same posting");
-    for field in ["openjot.created_at", "openjot.updated_at"] {
-        assert!(!posting_a.fields.contains_key(field), "{field} is not sent");
-    }
+    let mut posting_a = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
+    let mut posting_b = one(&listed_records(&b).unwrap(), "ledger.transaction", &id);
+    let sent_a = posting_a
+        .fields
+        .remove("openjot.created_at")
+        .expect("A sends it");
+    let sent_b = posting_b
+        .fields
+        .remove("openjot.created_at")
+        .expect("B sends it");
+    assert_eq!(
+        sent_a,
+        (text(&stamps(&a, &id).0), super::ZERO_CLOCK.to_string())
+    );
+    assert_eq!(
+        sent_b,
+        (text(&stamps(&b, &id).0), super::ZERO_CLOCK.to_string())
+    );
+    assert_ne!(sent_a, sent_b, "each phone keeps its own created_at");
+    assert_eq!(posting_a, posting_b, "the rest of the posting is the same");
+    assert!(
+        !posting_a.fields.contains_key("openjot.updated_at"),
+        "updated_at is not sent"
+    );
 }
 
 #[test]
@@ -1876,51 +1905,52 @@ fn a_transaction_applied_with_only_ledger_fields_lists_back_with_exactly_those_f
 }
 
 #[test]
-fn a_posting_a_phone_never_generated_is_dated_at_the_apply_not_1970() {
+fn a_posting_a_phone_never_generated_keeps_the_posters_created_at() {
     let a = fresh();
     let id = post_rent(&a);
     let posting = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
     let mut b = fresh();
-    let report = apply_to(&mut b, &[posting]);
+    let report = apply_to(&mut b, std::slice::from_ref(&posting));
     assert_eq!(report.held, 0, "{:?}", held_reasons(&b));
-    let (created, updated): (String, String) = b
-        .query_row(
-            "SELECT created_at, updated_at FROM records WHERE id = ?1",
-            params![id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .unwrap();
     let now = timestamp_of(NOW as i64);
-    assert_eq!(created, now, "created_at is the apply's time");
-    assert_eq!(updated, now, "updated_at is the apply's time");
+    assert_eq!(
+        stamps(&b, &id),
+        (stamps(&a, &id).0, now.clone()),
+        "created_at is A's, updated_at is the apply's time"
+    );
+    assert_eq!(
+        one(&listed_records(&b).unwrap(), "ledger.transaction", &id),
+        posting,
+        "B sends back what it was given"
+    );
+    // A posting that carries no created_at is dated when it arrives, never 1970.
+    let mut undated = posting;
+    undated.fields.remove("openjot.created_at");
+    let mut c = fresh();
+    apply_to(&mut c, &[undated]);
+    assert_eq!(stamps(&c, &id), (now.clone(), now));
 }
 
 #[test]
-fn a_zero_clock_created_at_from_an_older_client_is_not_flagged_and_the_row_keeps_its_own() {
+fn a_zero_clock_timestamp_that_wins_the_tie_is_not_flagged_and_the_row_keeps_its_own() {
     let mut a = fresh();
     let id = post_rent(&a);
     let own = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
-    let created_before: String = a
-        .query_row(
-            "SELECT created_at FROM records WHERE id = ?1",
-            params![id],
-            |r| r.get(0),
-        )
-        .unwrap();
-    // An older client sends the same posting with its own created_at, at the zero clock, so the two values clash there.
-    let older = with_field(
-        &own,
-        "openjot.created_at",
-        text("1999-01-01T00:00:00.000Z"),
-        super::ZERO_CLOCK,
-    );
+    let before = stamps(&a, &id);
+    // The other record differs only in these two zero-clock values. Both are greater than the row's own, so the merge's
+    // tie rule would take them.
+    let later = text("2999-01-01T00:00:00.000Z");
+    let mut other = own;
+    for field in ["openjot.created_at", "openjot.updated_at"] {
+        other = with_field(&other, field, later.clone(), super::ZERO_CLOCK);
+    }
     // A flag the record already has must survive a version that changes nothing.
     a.execute(
         "INSERT INTO sync_review (record_type, record_id, reason) VALUES ('ledger.transaction', ?1, 'kept-flag')",
         params![id],
     )
     .unwrap();
-    let report = apply_to(&mut a, &[older]);
+    let report = apply_to(&mut a, &[other]);
     assert_eq!(report.held, 0, "{:?}", held_reasons(&a));
     let flags: Vec<String> = {
         let mut stmt = a.prepare("SELECT reason FROM sync_review").unwrap();
@@ -1932,17 +1962,7 @@ fn a_zero_clock_created_at_from_an_older_client_is_not_flagged_and_the_row_keeps
         vec!["kept-flag".to_string()],
         "no same-clock flag is added, and the record's own flag stays"
     );
-    let created_after: String = a
-        .query_row(
-            "SELECT created_at FROM records WHERE id = ?1",
-            params![id],
-            |r| r.get(0),
-        )
-        .unwrap();
-    assert_eq!(
-        created_after, created_before,
-        "the row keeps its own created_at"
-    );
+    assert_eq!(stamps(&a, &id), before, "the row keeps its own timestamps");
 }
 
 #[test]
@@ -1950,15 +1970,7 @@ fn an_edit_from_a_phone_that_sends_no_timestamp_leaves_the_rows_own_timestamps()
     let mut a = fresh();
     let id = post_rent(&a);
     let own = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
-    let stamps = |conn: &Connection| -> (String, String) {
-        conn.query_row(
-            "SELECT created_at, updated_at FROM records WHERE id = ?1",
-            params![id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .unwrap()
-    };
-    let before = stamps(&a);
+    let before = stamps(&a, &id);
     // Another phone edits the posting's memo at a real clock. The posting it sends has no timestamp.
     let edited = with_field(
         &own,
@@ -1974,7 +1986,7 @@ fn an_edit_from_a_phone_that_sends_no_timestamp_leaves_the_rows_own_timestamps()
         })
         .unwrap();
     assert_eq!(memo, "edited on another phone", "the edit is applied");
-    assert_eq!(stamps(&a), before, "the row keeps its own timestamps");
+    assert_eq!(stamps(&a, &id), before, "the row keeps its own timestamps");
 }
 
 #[test]

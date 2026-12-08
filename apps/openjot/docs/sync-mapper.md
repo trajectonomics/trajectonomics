@@ -160,16 +160,21 @@ row.
   `openjot.` value is sent only when it differs from its default (`is_column_default`): the column's SQL
   default, or an empty `openjot.claims` list. A zero-clock value that differs from the default, such as a
   seed's own value, is sent. The rule holds whether the value came from the row or from a shadow.
-- **`openjot.created_at` and `openjot.updated_at` are never sent at the zero clock.** Each phone stamps its
-  own, so a recurring posting that two phones make carries two different timestamps, and neither is sent. The
-  two phones send the same posting, which merges to no change. A zero-clock clash on either field is not a
-  `same-clock` flag, even when the other record comes from an older client. The local row keeps its own value
-  (the merge keeps it; the listing leaves it out), and it is never a shadow.
-- **Writing a row takes its timestamps from the apply.** A new row whose record sends no `created_at` or
-  `updated_at`, or sends one at the zero clock, takes it from the record's lowest non-zero clock, or from the
-  apply's `now_ms` when every clock is the zero clock. So a posting a phone never made is dated when it
-  arrives, never 1970. A zero-clock timestamp in the record is never written. An existing row keeps its own
-  `created_at` and `updated_at` unless the record sends a non-zero clock for them.
+- **`openjot.created_at` and `openjot.updated_at` are not sent at the zero clock, with one exception.** Each
+  phone stamps its own. A zero-clock clash on either field is not a `same-clock` flag, even when the other
+  record comes from an older client. A phone that has the row keeps its own value (the merge keeps it,
+  whichever value is greater), and it is never a shadow.
+- **The exception is a recurring posting's `openjot.created_at`, which is sent.** A recurring posting is a
+  record whose `openjot.source` is `recurring` (the `records.source` that `post_due_recurring` writes).
+  `wallet::counts_from` orders a record dated the same day as a balance check by `created_at`: without the
+  poster's value, a phone that receives the posting dates it when it arrives, counts it after the check and
+  takes the money off the wallet again. Its `updated_at` is still not sent. Two phones that post the same
+  rule each send their own `created_at`; neither row changes and nothing is flagged.
+- **A new row's timestamps.** `created_at` is the value the record holds, at any clock, the zero clock
+  included. Without one, it is the record's lowest non-zero clock, or the apply's `now_ms` when every clock
+  is the zero clock, never 1970. `updated_at` is the record's value only at a non-zero clock; otherwise it is
+  derived the same way. An existing row keeps its own `created_at` and `updated_at` unless the record sends a
+  non-zero clock for them.
 - **This also stops re-flooring.** `store::seed_row` can't re-floor a merged row, because its base no
   longer carries the zero clock.
 - **Pending pushes come from versions, not clocks.** A record with no pushed version is pending. That
