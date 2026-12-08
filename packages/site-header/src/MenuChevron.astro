@@ -1,0 +1,34 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the parts it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+import type { IconElement } from "@trajectonomics/brand/current/icons.mjs"
+import { ICONS } from "@trajectonomics/brand/current/icons.mjs"
+
+/**
+ * The disclosure chevron both header menus draw: the brand's `chevron-down`, drawn from its parsed parts
+ * at render time. `menu.css` turns it when the menu opens.
+ */
+const chevron: readonly IconElement[] = ICONS["chevron-down"]
+---
+
+<svg
+	class="header-menu-chevron"
+	aria-hidden="true"
+	focusable="false"
+	viewBox="0 0 24 24"
+	width="12"
+	height="12"
+	fill="currentColor"
+>
+	{
+		chevron.map(([tag, attrs]) =>
+			tag === "path" ? (
+				<path {...attrs} />
+			) : tag === "rect" ? (
+				<rect {...attrs} />
+			) : (
+				<polygon {...attrs} />
+			),
+		)
+	}
+</svg>

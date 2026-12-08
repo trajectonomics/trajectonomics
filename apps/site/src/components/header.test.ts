@@ -17,7 +17,7 @@ interface LinkShape {
 	readonly href: string | undefined
 }
 
-/** The header's one disclosure: the Language menu. */
+/** The header's disclosures, in document order: its two groups, then the Language menu. */
 function menus(page: ScannedPage): readonly HtmlElement[] {
 	return withAttribute(page, "data-header-menu")
 }
@@ -73,19 +73,13 @@ function headerOf(page: ScannedPage): HtmlElement {
 }
 
 /** One rendered header, so each test names the variant it judges. */
-async function renderHeader(
-	language: string,
-	dictionary: Dictionary,
-	markCurrent: boolean,
-	openjotCurrent = false,
-) {
+async function renderHeader(language: string, dictionary: Dictionary, markCurrent: boolean) {
 	return scanComponent(
 		await renderComponent(Header, {
 			language,
 			dictionary,
 			markCurrent,
 			address: "/",
-			openjotCurrent,
 		}),
 	)
 }
@@ -140,10 +134,9 @@ describe("the Header component in every Language, current or not", () => {
 
 			it(`puts the Language menu after the repository link, at the end of the bar (${variant})`, async () => {
 				const page = await renderHeader(language, dictionary, markCurrent)
-				const menu = menus(page)[0]
+				const menu = menuWith(page, `${localizedPath(language, "/")}?lang=${language}`)
 				const tools = barTools(page)
-				if (menu === undefined || tools === undefined)
-					throw new Error("the bar is missing its menu or repository")
+				if (tools === undefined) throw new Error("the bar is missing its repository")
 				expect(menu.ancestors.includes(tools.end)).toBe(true)
 				expect(page.elements.indexOf(menu)).toBeGreaterThan(page.elements.indexOf(tools.bar))
 			})
