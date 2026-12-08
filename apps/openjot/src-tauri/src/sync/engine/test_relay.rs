@@ -34,7 +34,7 @@ struct Stored {
 
 /// Why the relay refused a push. A refused push stores nothing.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub(crate) enum Refusal {
     /// The `409`: the blind ids (base64url) whose base seq is not the relay's current one.
     Stale(Vec<String>),
     /// A body that fails the wire rules, with the rule that failed.
@@ -43,7 +43,7 @@ pub(super) enum Refusal {
 
 /// The in-memory relay of one space. Cloning it is a snapshot of its storage, which a test restores later.
 #[derive(Clone, Default)]
-pub(super) struct TestRelay {
+pub(crate) struct TestRelay {
     /// The storage generation the relay answers under (`Sync-Generation`, as lowercase hex).
     generation: String,
     /// The signed log entries in order, as they were posted (each `entry`, with its signature).
@@ -61,7 +61,7 @@ pub(super) struct TestRelay {
 impl TestRelay {
     /// `POST /v1/spaces`: the space's first entry and its envelopes, checked with the log's wire rules. A relay
     /// that already holds a space refuses a second one.
-    pub(super) fn create_space(&mut self, body: &Value) -> Result<(), String> {
+    pub(crate) fn create_space(&mut self, body: &Value) -> Result<(), String> {
         if !self.entries.is_empty() {
             return Err("the space exists".to_string());
         }
@@ -74,7 +74,7 @@ impl TestRelay {
     }
 
     /// `POST /v1/spaces/{id}/log`: one more membership entry, with its envelopes. The log must replay with it.
-    pub(super) fn append_log(&mut self, body: &Value) -> Result<(), String> {
+    pub(crate) fn append_log(&mut self, body: &Value) -> Result<(), String> {
         let request =
             validate_log_append(&from_serde(body)).map_err(|failure| format!("{failure:?}"))?;
         let mut log: Vec<JsonValue> = self.entries.iter().map(from_serde).collect();
@@ -99,35 +99,35 @@ impl TestRelay {
     }
 
     /// The storage generation the relay answers under.
-    pub(super) fn generation(&self) -> String {
+    pub(crate) fn generation(&self) -> String {
         self.generation.clone()
     }
 
     /// A copy of the relay restored from a backup that is answered under `generation`: the storage is the copy's, and
     /// the generation is the new one, as a restore writes it (root ADR 0002, decision 11).
-    pub(super) fn restored_as(&self, generation: &str) -> TestRelay {
+    pub(crate) fn restored_as(&self, generation: &str) -> TestRelay {
         let mut restored = self.clone();
         restored.generation = generation.to_string();
         restored
     }
 
     /// `PUT /v1/me/keys`: the signed key bundle the relay serves from now on.
-    pub(super) fn put_bundle(&mut self, bundle: &Value) {
+    pub(crate) fn put_bundle(&mut self, bundle: &Value) {
         self.bundle = Some(bundle.clone());
     }
 
     /// The membership log the relay serves, in order.
-    pub(super) fn log(&self) -> Vec<Value> {
+    pub(crate) fn log(&self) -> Vec<Value> {
         self.entries.clone()
     }
 
     /// The key bundle the relay serves.
-    pub(super) fn bundle(&self) -> Value {
+    pub(crate) fn bundle(&self) -> Value {
         self.bundle.clone().unwrap_or(Value::Null)
     }
 
     /// The envelopes the relay holds for one recipient, one per epoch.
-    pub(super) fn envelopes_of(&self, recipient: &str) -> Vec<Envelope> {
+    pub(crate) fn envelopes_of(&self, recipient: &str) -> Vec<Envelope> {
         self.envelopes
             .iter()
             .filter(|envelope| envelope.recipient == recipient)
@@ -138,7 +138,7 @@ impl TestRelay {
     /// `POST /v1/spaces/{id}/push`: a batch, all or nothing. Every change's base seq must be the seq the relay
     /// holds for its blind id (0 for none). If any is not, the whole batch is refused as stale and nothing is
     /// stored. Otherwise each change gets the next seq, and the batch's seqs come back in order.
-    pub(super) fn push(&mut self, author: &str, body: &Value) -> Result<Vec<i64>, Refusal> {
+    pub(crate) fn push(&mut self, author: &str, body: &Value) -> Result<Vec<i64>, Refusal> {
         let request = validate_push(&from_serde(body))
             .map_err(|failure| Refusal::Malformed(format!("{failure:?}")))?;
         let stale: Vec<String> = request
@@ -172,7 +172,7 @@ impl TestRelay {
 
     /// `POST /v1/spaces/{id}/pull`: the latest change of each blind id after `cursor`, by seq, up to `limit`. The
     /// page's cursor is the seq of its last change, or the cursor asked for when it holds none.
-    pub(super) fn pull(&self, cursor: i64, limit: usize) -> Value {
+    pub(crate) fn pull(&self, cursor: i64, limit: usize) -> Value {
         validate_pull(&from_serde(&json!({ "cursor": cursor, "limit": limit })))
             .expect("the engine asks for a page the wire rules allow");
         let mut after: Vec<(&Vec<u8>, &Stored)> = self
@@ -208,8 +208,37 @@ impl TestRelay {
     }
 
     /// How many blind ids the relay holds a change for: its latest version of each.
-    pub(super) fn change_count(&self) -> usize {
+    pub(crate) fn change_count(&self) -> usize {
         self.latest.len()
+    }
+
+    /// The space's id as the relay's first entry names it, or `None` before a space is created.
+    pub(crate) fn space_id(&self) -> Option<String> {
+        self.entries
+            .first()
+            .and_then(|entry| entry["space_id"].as_str())
+            .map(str::to_string)
+    }
+
+    /// Every byte the relay stores: the log entries, the bundle, each change's ciphertext, log head and signature, and the
+    /// envelopes. A test searches it for a record's text to show that nothing readable reaches the relay.
+    pub(crate) fn stored_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for entry in &self.entries {
+            out.extend_from_slice(entry.to_string().as_bytes());
+        }
+        if let Some(bundle) = &self.bundle {
+            out.extend_from_slice(bundle.to_string().as_bytes());
+        }
+        for stored in self.latest.values() {
+            out.extend_from_slice(&stored.ciphertext);
+            out.extend_from_slice(&stored.signature);
+            out.extend_from_slice(&stored.log_head);
+        }
+        for envelope in &self.envelopes {
+            out.extend_from_slice(&envelope.sealed);
+        }
+        out
     }
 
     fn seq_of(&self, blind_id: &[u8]) -> i64 {

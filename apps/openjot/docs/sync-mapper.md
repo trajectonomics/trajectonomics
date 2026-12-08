@@ -144,7 +144,9 @@ row.
 - **Records:** each live row and tombstone, the seven virtual accounts, and each held record. A held
   record whose id has a local row (a live row or a tombstone) is sent merged with it, field by field,
   as core `merge_records` merges, so the hold's newer fields and the row's newer edits both reach the
-  list. `read_record` gives the same state for one record.
+  list. `read_record` gives the same state for one record. A tombstone is never skipped: a tombstone whose
+  legs cannot be read lists only the fields it can hold, its `openjot.*` fields and `deleted`
+  (`tombstone_fields`).
 - **Skipped:** a row whose legs cannot be written. Its `reason` is a fixed code: `unpushable-amount`
   (a magnitude over 2^53 − 1), `unpushable-currency` (no digit count), `unpushable-kind` (a kind that
   is not spending, income or transfer), `unpushable-part` (a part with no category, or of an unknown
@@ -154,13 +156,30 @@ row.
 
 - **A row the mapper writes** gets `base_hlc` = the zero clock, plus one `sync_field_clocks` row per
   supplied column at that field's clock.
-- **A column nobody supplied** keeps a deterministic default at the zero clock. A zero-clock column
-  is never emitted. A timestamp default comes from the record's lowest non-zero clock.
+- **A column nobody supplied** keeps a deterministic default at the zero clock. A zero-clock
+  `openjot.` value is sent only when it differs from its default (`is_column_default`): the column's SQL
+  default, or an empty `openjot.claims` list. A zero-clock value that differs from the default, such as a
+  seed's own value, is sent. The rule holds whether the value came from the row or from a shadow.
+- **`openjot.created_at` and `openjot.updated_at` are not sent at the zero clock, with one exception.** Each
+  phone stamps its own. A zero-clock clash on either field is not a `same-clock` flag, even when the other
+  record comes from an older client. A phone that has the row keeps its own value (the merge keeps it,
+  whichever value is greater), and it is never a shadow.
+- **The exception is a recurring posting's `openjot.created_at`, which is sent.** A recurring posting is a
+  record whose `openjot.source` is `recurring` (the `records.source` that `post_due_recurring` writes).
+  `wallet::counts_from` orders a record dated the same day as a balance check by `created_at`: without the
+  poster's value, a phone that receives the posting dates it when it arrives, counts it after the check and
+  takes the money off the wallet again. Its `updated_at` is still not sent. Two phones that post the same
+  rule each send their own `created_at`; neither row changes and nothing is flagged.
+- **A new row's timestamps.** `created_at` is the text value the record holds, at any clock, the zero clock
+  included. Without one, or when it is not text, it is the record's lowest non-zero clock, or the apply's `now_ms` when every clock
+  is the zero clock, never 1970. `updated_at` is the record's value only at a non-zero clock; otherwise it is
+  derived the same way. An existing row keeps its own `created_at` and `updated_at` unless the record sends a
+  non-zero clock for them.
 - **This also stops re-flooring.** `store::seed_row` can't re-floor a merged row, because its base no
-  longer carries this device's id.
+  longer carries the zero clock.
 - **Pending pushes come from versions, not clocks.** A record with no pushed version is pending. That
-  covers seeds and recurring postings, which carry the floor clock: two phones' floor clocks differ
-  by device id, and they converge without a flag.
+  covers seeds and recurring postings, which carry the zero clock: every phone's zero clock is the same,
+  so the same seed on two phones merges to no change and they converge without a flag.
 
 ## Three new device-only tables
 
@@ -201,6 +220,10 @@ written at once. Hint-less ones are held with `waiting_on`.
 - **A pulled `deleted: false`:** don't call `restore_row`, which makes its own tick and restores old
   values. Insert from the merged record and overwrite the clocks. `restore_row` is only for a
   person's restore.
+- **An unreadable delete:** a pulled delete for a record this phone never had, whose legs cannot be
+  read, is written as a tombstone with only the fields above. `apply` treats that tombstone as present,
+  so an older live copy of the record, applied later, stays deleted. The tombstone is listed without
+  the fields it cannot encode, so it is never skipped as `unpushable-kind`.
 - **Cascades:** cascaded row deletes (slips, debts, payments) keep their trigger ticks and are
   pushed. A tag's delete, or a tag clash that moves a tag out, cascades into `record_tags`, and the
   trigger ticks the `_tags` clock of each record that names the tag. That tick is not a change the
@@ -209,7 +232,9 @@ written at once. Hint-less ones are held with `waiting_on`.
   shadow's list without the removed tag, or with the keeper's id (`restore_tags_clocks`). The only
   change is the value. A clash re-points the records to the keeper only after the keeper row is
   written (`reroute_tags`), because `record_tags` references `tags`. A child that arrives live under a
-  deleted parent is held as `parent-deleted`.
+  deleted parent is held as `parent-deleted`. The move of a clashing tag out and the keeper's write run in
+  one savepoint (`mapper_clash`): if the keeper's write fails, the move rolls back with it, the loser keeps
+  its name, its tag and its `_tags` clocks, and the record is held with `constraint: …`.
   A person deleted while debts still use them is not deleted: they get `deleted: false` at a fresh
   tick.
 
@@ -230,6 +255,9 @@ whole and the local values are lost. Such a row was never pushed, so no other ph
   the rows can hold it, such as an unknown account or a zero leg, write it and add a `sync_review`
   row. If they can't, such as unbalanced legs, a bad type, or a CHECK or NOT NULL failure, hold it
   and flag it. Never drop it. An equal-clock conflict is flagged too.
+- **A canonical version clears `invalid`:** a successful write of a record clears its `invalid` flag, and so
+  does a canonical version that is already the local row (the unchanged skip). Other Needs review reasons
+  stay.
 
 **UNIQUE collisions** (`tags.name`, `payee_rules.pattern`, `slips.content_sha256`,
 `slips(sending_bank, trans_ref)`):

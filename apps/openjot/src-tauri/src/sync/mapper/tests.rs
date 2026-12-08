@@ -3,17 +3,18 @@
 
 use std::path::{Path, PathBuf};
 
+use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::account;
 use super::amount::{AmountError, from_decimal, to_decimal};
-use super::columns::Clocks;
+use super::columns::{Clocks, timestamp_of};
 use super::side;
 use super::{
     ApplyReport, Field, Skipped, UNPUSHABLE_AMOUNT, UNPUSHABLE_KIND, adopt_extras, apply,
     list_records, read_record, retry_held,
 };
-use crate::db::init_db;
+use crate::db::{init_db, post_due_recurring, recurring_posting_id};
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::ledger::{AccountIndex, AccountInfo};
 use crate::sync::core::ledger_account::validate_account;
@@ -1665,6 +1666,45 @@ fn a_value_with_no_canonical_form_is_skipped_and_flagged_and_the_rest_apply() {
 }
 
 #[test]
+fn a_canonical_version_applied_after_an_invalid_one_clears_the_invalid_flag() {
+    let a = sample();
+    let records = listed_records(&a).unwrap();
+    let spend = one(&records, "ledger.transaction", "rec_spend");
+    let mut b = empty();
+    apply_to(&mut b, &records);
+    let invalid_flags = |conn: &Connection| -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM sync_review WHERE record_id = 'rec_spend' AND reason = 'invalid'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+
+    // A version with a float memo arrives: it is flagged invalid, and the row stays as it was.
+    let float_memo = with_field(
+        &spend,
+        "memo",
+        JsonValue::Float(1.5),
+        &clock(9_000_000_000_000, 50),
+    );
+    apply_to(&mut b, &[float_memo]);
+    assert_eq!(invalid_flags(&b), 1, "the invalid version is flagged");
+
+    // The canonical version arrives after it. It equals the row, so nothing is written, but it is applied: the flag goes.
+    let report = apply_to(&mut b, std::slice::from_ref(&spend));
+    assert_eq!(
+        report.skipped, 1,
+        "the unchanged row is skipped: {report:?}"
+    );
+    assert_eq!(
+        invalid_flags(&b),
+        0,
+        "a canonical version applied later clears the invalid flag"
+    );
+}
+
+#[test]
 fn a_tag_clash_moves_the_records_tag_without_a_tick() {
     let mut b = sample();
     // The record names tag_z, which clashes by name with the incoming tag_a. The lower id, tag_a, keeps the name.
@@ -1697,5 +1737,277 @@ fn a_tag_clash_moves_the_records_tag_without_a_tick() {
             field(&before, "tags").1.clone()
         ),
         "the record names the keeper, and its tags clock is the one it had"
+    );
+}
+
+#[test]
+fn a_tag_clash_whose_keeper_is_refused_leaves_the_loser_and_its_records_as_they_were() {
+    let mut b = sample();
+    // The keeper's row is refused by a trigger, so the clash cannot be settled: the loser must keep its name and its
+    // record's tag, and only the keeper is held.
+    b.execute_batch(
+        "INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_z', 'Holiday', '#000000', 0, 0);
+         INSERT INTO record_tags (record_id, tag_id) VALUES ('rec_spend', 'tag_z');
+         CREATE TRIGGER refuse_keeper BEFORE INSERT ON tags WHEN NEW.id = 'tag_a'
+         BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
+    )
+    .unwrap();
+    let before = state(&b, "ledger.transaction", "rec_spend");
+    let mut incoming = one(&listed_records(&b).unwrap(), "ledger.tag", "tag_test");
+    incoming.id = "tag_a".to_string();
+    let incoming = with_field(
+        &incoming,
+        "name",
+        text("Holiday"),
+        &clock(9_000_000_000_000, 60),
+    );
+    let report = apply_to(&mut b, &[incoming]);
+    assert_eq!(
+        report.held,
+        1,
+        "only the keeper is held: {:?}",
+        held_reasons(&b)
+    );
+    let named: i64 = b
+        .query_row(
+            "SELECT COUNT(*) FROM tags WHERE id = 'tag_z' AND name = 'Holiday'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(named, 1, "the loser keeps its name");
+    let tagged: i64 = b
+        .query_row(
+            "SELECT COUNT(*) FROM record_tags WHERE record_id = 'rec_spend' AND tag_id = 'tag_z'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(tagged, 1, "the record keeps its tag");
+    let after = state(&b, "ledger.transaction", "rec_spend");
+    assert_eq!(
+        field(&after, "tags"),
+        field(&before, "tags"),
+        "its tags and their clock do not move"
+    );
+    assert!(
+        held_reasons(&b)
+            .iter()
+            .any(|reason| reason.contains("constraint")),
+        "the keeper is held for its constraint: {:?}",
+        held_reasons(&b)
+    );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// 16. Zero-clock timestamps and claims (`sync-mapper.md`, "Clocks on write"): two phones that post the same due rule
+// each send their own created_at and flag nothing; a ledger-only transaction lists back unchanged; a posting a phone
+// never made keeps the poster's created_at; a zero-clock timestamp that wins the tie is neither flagged nor written; an
+// empty claims list is no field.
+// ---------------------------------------------------------------------------------------------------------
+
+const RENT_RULE: &str = "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, payee_raw,
+    tag_ids, frequency, next_run_date, active, counts_as_income)
+    VALUES ('rule_rent', 'spending', 500000, 'cash', 'Landlord', '[]', 'monthly', '2026-11-01', 1, 1)";
+
+/// Posts the rent rule on its due day, as a phone does, and gives the posting's id.
+fn post_rent(conn: &Connection) -> String {
+    conn.execute(RENT_RULE, []).unwrap();
+    let due = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+    assert_eq!(post_due_recurring(conn, due).unwrap(), 1, "one posting");
+    recurring_posting_id("rule_rent", due)
+}
+
+/// A record row's `created_at` and `updated_at`.
+fn stamps(conn: &Connection, id: &str) -> (String, String) {
+    conn.query_row(
+        "SELECT created_at, updated_at FROM records WHERE id = ?1",
+        params![id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .unwrap()
+}
+
+/// The record with its `openjot.*` fields taken out: what a transaction written by the CLI carries.
+fn ledger_only(mut record: RecordState) -> RecordState {
+    record
+        .fields
+        .retain(|name, _| !name.starts_with("openjot."));
+    record
+}
+
+/// The records of `shared` with the transaction `rec_spend` replaced by `tx`.
+fn with_transaction(shared: Vec<RecordState>, tx: RecordState) -> Vec<RecordState> {
+    let mut records: Vec<RecordState> = shared
+        .into_iter()
+        .filter(|r| !(r.record_type == "ledger.transaction" && r.id == "rec_spend"))
+        .collect();
+    records.push(tx);
+    records
+}
+
+#[test]
+fn two_phones_that_post_the_same_due_rule_send_their_own_created_at_and_flag_nothing() {
+    let (scratch_a, scratch_b) = (Scratch::new(), Scratch::new());
+    let mut a = init_db(&scratch_a.0).expect("phone A");
+    let mut b = init_db(&scratch_b.0).expect("phone B");
+    let id = post_rent(&a);
+    // B posts a few milliseconds later, so the two phones stamp different wall clocks.
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    post_rent(&b);
+    let from_a = listed_records(&a).unwrap();
+    let from_b = listed_records(&b).unwrap();
+    let report_b = apply_to(&mut b, &from_a);
+    let report_a = apply_to(&mut a, &from_b);
+    assert_eq!((report_a.held, report_b.held), (0, 0), "no record is held");
+    assert_eq!(count(&a, "sync_review"), 0, "phone A flags nothing");
+    assert_eq!(count(&b, "sync_review"), 0, "phone B flags nothing");
+    let mut posting_a = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
+    let mut posting_b = one(&listed_records(&b).unwrap(), "ledger.transaction", &id);
+    let sent_a = posting_a
+        .fields
+        .remove("openjot.created_at")
+        .expect("A sends it");
+    let sent_b = posting_b
+        .fields
+        .remove("openjot.created_at")
+        .expect("B sends it");
+    assert_eq!(
+        sent_a,
+        (text(&stamps(&a, &id).0), super::ZERO_CLOCK.to_string())
+    );
+    assert_eq!(
+        sent_b,
+        (text(&stamps(&b, &id).0), super::ZERO_CLOCK.to_string())
+    );
+    assert_ne!(sent_a, sent_b, "each phone keeps its own created_at");
+    assert_eq!(posting_a, posting_b, "the rest of the posting is the same");
+    assert!(
+        !posting_a.fields.contains_key("openjot.updated_at"),
+        "updated_at is not sent"
+    );
+}
+
+#[test]
+fn a_transaction_applied_with_only_ledger_fields_lists_back_with_exactly_those_fields() {
+    let shared = listed_records(&sample()).unwrap();
+    let tx = ledger_only(one(&shared, "ledger.transaction", "rec_spend"));
+    let mut conn = empty();
+    let report = apply_to(&mut conn, &with_transaction(shared, tx.clone()));
+    assert_eq!(report.held, 0, "{:?}", held_reasons(&conn));
+    let listed = one(
+        &listed_records(&conn).unwrap(),
+        "ledger.transaction",
+        "rec_spend",
+    );
+    assert_eq!(listed, tx, "the phone sends back what it was given");
+    assert_eq!(count(&conn, "sync_review"), 0, "no flag");
+}
+
+#[test]
+fn a_posting_a_phone_never_generated_keeps_the_posters_created_at() {
+    let a = fresh();
+    let id = post_rent(&a);
+    let posting = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
+    let mut b = fresh();
+    let report = apply_to(&mut b, std::slice::from_ref(&posting));
+    assert_eq!(report.held, 0, "{:?}", held_reasons(&b));
+    let now = timestamp_of(NOW as i64);
+    assert_eq!(
+        stamps(&b, &id),
+        (stamps(&a, &id).0, now.clone()),
+        "created_at is A's, updated_at is the apply's time"
+    );
+    assert_eq!(
+        one(&listed_records(&b).unwrap(), "ledger.transaction", &id),
+        posting,
+        "B sends back what it was given"
+    );
+    // A posting that carries no created_at is dated when it arrives, never 1970.
+    let mut undated = posting;
+    undated.fields.remove("openjot.created_at");
+    let mut c = fresh();
+    apply_to(&mut c, &[undated]);
+    assert_eq!(stamps(&c, &id), (now.clone(), now));
+}
+
+#[test]
+fn a_zero_clock_timestamp_that_wins_the_tie_is_not_flagged_and_the_row_keeps_its_own() {
+    let mut a = fresh();
+    let id = post_rent(&a);
+    let own = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
+    let before = stamps(&a, &id);
+    // The other record differs only in these two zero-clock values. Both are greater than the row's own, so the merge's
+    // tie rule would take them.
+    let later = text("2999-01-01T00:00:00.000Z");
+    let mut other = own;
+    for field in ["openjot.created_at", "openjot.updated_at"] {
+        other = with_field(&other, field, later.clone(), super::ZERO_CLOCK);
+    }
+    // A flag the record already has must survive a version that changes nothing.
+    a.execute(
+        "INSERT INTO sync_review (record_type, record_id, reason) VALUES ('ledger.transaction', ?1, 'kept-flag')",
+        params![id],
+    )
+    .unwrap();
+    let report = apply_to(&mut a, &[other]);
+    assert_eq!(report.held, 0, "{:?}", held_reasons(&a));
+    let flags: Vec<String> = {
+        let mut stmt = a.prepare("SELECT reason FROM sync_review").unwrap();
+        let rows = stmt.query_map([], |r| r.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    assert_eq!(
+        flags,
+        vec!["kept-flag".to_string()],
+        "no same-clock flag is added, and the record's own flag stays"
+    );
+    assert_eq!(stamps(&a, &id), before, "the row keeps its own timestamps");
+}
+
+#[test]
+fn an_edit_from_a_phone_that_sends_no_timestamp_leaves_the_rows_own_timestamps() {
+    let mut a = fresh();
+    let id = post_rent(&a);
+    let own = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
+    let before = stamps(&a, &id);
+    // Another phone edits the posting's memo at a real clock. The posting it sends has no timestamp.
+    let edited = with_field(
+        &own,
+        "memo",
+        text("edited on another phone"),
+        &clock(9_000_000_000_000, 0),
+    );
+    let report = apply_to(&mut a, &[edited]);
+    assert_eq!(report.held, 0, "{:?}", held_reasons(&a));
+    let memo: String = a
+        .query_row("SELECT note FROM records WHERE id = ?1", params![id], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(memo, "edited on another phone", "the edit is applied");
+    assert_eq!(stamps(&a, &id), before, "the row keeps its own timestamps");
+}
+
+#[test]
+fn an_empty_claims_list_at_the_zero_clock_is_never_sent() {
+    let shared = listed_records(&sample()).unwrap();
+    let tx = with_field(
+        &one(&shared, "ledger.transaction", "rec_spend"),
+        "openjot.claims",
+        JsonValue::Array(Vec::new()),
+        super::ZERO_CLOCK,
+    );
+    let mut conn = empty();
+    apply_to(&mut conn, &with_transaction(shared, tx));
+    let listed = one(
+        &listed_records(&conn).unwrap(),
+        "ledger.transaction",
+        "rec_spend",
+    );
+    assert!(
+        !listed.fields.contains_key("openjot.claims"),
+        "an empty claims list is the default: {:?}",
+        listed.fields.keys().collect::<Vec<_>>()
     );
 }

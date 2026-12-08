@@ -47,6 +47,9 @@ pub fn run() {
                 chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
             });
             app.manage(DbState(Mutex::new(conn)));
+            app.manage(sync::adapter::SyncService::new(Some(
+                data_dir.join(sync::adapter::copy::FOLDER),
+            )));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -125,6 +128,13 @@ pub fn run() {
             donation_send::intake_receipts,
             donation_send::intake_receipts_status,
             donation_send::delete_intake_receipt,
+            sync::adapter::commands::sync_status,
+            sync::adapter::commands::sync_turn_on,
+            sync::adapter::commands::sync_add_phone,
+            sync::adapter::commands::sync_unlock,
+            sync::adapter::commands::sync_now,
+            sync::adapter::commands::sync_decide_hold,
+            sync::adapter::commands::sync_turn_off,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenJot Tauri application");

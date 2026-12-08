@@ -9,7 +9,7 @@ use chrono::{Datelike, Local, NaiveDate};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, params};
 
-use super::clock::{CLOCK_SQL, FLOOR_CLOCK_SQL};
+use super::clock::{CLOCK_SQL, FLOOR_CLOCK_SQL, OLD_FLOOR_CLOCK_SQL};
 use super::store::{self, field_clock, restore_row, row_state};
 use super::tables::{CHILDREN, DEVICE_ONLY, SYNCED, key_expr, quote};
 use crate::db::{
@@ -1076,14 +1076,132 @@ fn a_row_with_a_null_key_is_never_synced_and_blocks_no_write_or_start() {
 }
 
 #[test]
-fn the_floor_clock_is_below_every_real_clock_of_this_device() {
+fn the_floor_clock_is_the_zero_clock_below_every_real_clock() {
     let scratch = Scratch::new();
     let conn = init_db(&scratch.0).unwrap();
     let floor = floor_clock(&conn);
     insert_tag(&conn, "tag_a", "Alpha");
     let real = row_state(&conn, "tags", "tag_a").unwrap().unwrap().base_hlc;
+    // The same on every phone (ADR 0023, decision 6), so the same seed on two phones merges to no change.
+    assert_eq!(floor, "00000000000000000000000000000000");
     assert!(floor < real);
-    assert_eq!(&floor[16..], &real[16..]);
+    assert_ne!(
+        &real[16..],
+        "0000000000000000",
+        "a real clock carries this device's id"
+    );
+}
+
+#[test]
+fn an_install_that_wrote_the_old_floor_moves_it_to_the_zero_clock_once() {
+    let scratch = Scratch::new();
+    let conn = init_db(&scratch.0).unwrap();
+    let zero = floor_clock(&conn);
+    let device: String = conn
+        .query_row("SELECT device_id FROM sync_clock WHERE id = 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    // The floor an install wrote before the zero clock: millisecond 0, counter 0 and this device's id.
+    let old = format!("{}{device}", "0".repeat(16));
+    let (tbl, key): (String, String) = conn
+        .query_row(
+            "SELECT tbl, row_id FROM sync_rows WHERE base_hlc = ?1 LIMIT 1",
+            params![zero],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    conn.execute(
+        "UPDATE sync_rows SET base_hlc = ?3 WHERE tbl = ?1 AND row_id = ?2",
+        params![tbl, key, old],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO sync_field_clocks (tbl, row_id, field, hlc) VALUES (?1, ?2, 'name_en', ?3)",
+        params![tbl, key, old],
+    )
+    .unwrap();
+    super::store::move_old_floor(&conn).unwrap();
+    assert_eq!(
+        row_state(&conn, &tbl, &key).unwrap().unwrap().base_hlc,
+        zero
+    );
+    let field: String = conn
+        .query_row(
+            "SELECT hlc FROM sync_field_clocks WHERE tbl = ?1 AND row_id = ?2 AND field = 'name_en'",
+            params![tbl, key],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(field, zero);
+    // The first start left no row at the old floor, and a second start changes nothing.
+    let left_at_old: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_rows WHERE base_hlc = ?1",
+            params![old],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap();
+    assert_eq!(left_at_old, 0);
+    super::store::move_old_floor(&conn).unwrap();
+    assert_eq!(
+        row_state(&conn, &tbl, &key).unwrap().unwrap().base_hlc,
+        zero
+    );
+}
+
+#[test]
+fn init_db_moves_an_old_floor_when_the_database_opens() {
+    let scratch = Scratch::new();
+    let field_row: String;
+    {
+        let conn = init_db(&scratch.0).unwrap();
+        // An install from before the zero clock: every row, and one field clock, carries this device's old floor.
+        conn.execute_batch(&format!(
+            "UPDATE sync_rows SET base_hlc = {old};
+             INSERT INTO sync_field_clocks (tbl, row_id, field, hlc)
+                 SELECT tbl, row_id, 'name_en', {old} FROM sync_rows WHERE tbl = 'accounts' LIMIT 1;",
+            old = OLD_FLOOR_CLOCK_SQL
+        ))
+        .unwrap();
+        field_row = conn
+            .query_row(
+                "SELECT row_id FROM sync_field_clocks WHERE tbl = 'accounts' AND field = 'name_en'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    }
+    // Opening the database again is what moves the floor.
+    let conn = init_db(&scratch.0).unwrap();
+    let zero = floor_clock(&conn);
+    let old: String = conn
+        .query_row(&format!("SELECT {OLD_FLOOR_CLOCK_SQL}"), [], |r| r.get(0))
+        .unwrap();
+    let left: i64 = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM sync_rows WHERE base_hlc = ?1)
+                  + (SELECT COUNT(*) FROM sync_field_clocks WHERE hlc = ?1)",
+            params![old],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0, "no clock is left at this device's old floor");
+    assert_eq!(
+        row_state(&conn, "accounts", &field_row)
+            .unwrap()
+            .unwrap()
+            .base_hlc,
+        zero
+    );
+    let hlc: String = conn
+        .query_row(
+            "SELECT hlc FROM sync_field_clocks WHERE tbl = 'accounts' AND field = 'name_en' AND row_id = ?1",
+            params![field_row],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(hlc, zero, "the field clock is the zero clock");
 }
 
 #[test]

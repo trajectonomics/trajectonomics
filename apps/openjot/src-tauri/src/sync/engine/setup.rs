@@ -285,6 +285,14 @@ pub fn unlock_with_recovery(
     open_and_trust(&bundle, ark, account_id)
 }
 
+/// Opens a key bundle with the account root key the keystore holds, then verifies it as [`unlock_with_password`] does.
+/// This is how a phone that already has Sync opens its keys at start (`docs/sync-adapter.md`, "Keys"): the password and the
+/// recovery key are not asked again. An ARK that does not open the bundle is `keys-corrupt`.
+pub fn unlock_with_ark(bundle_json: &str, ark: &[u8], account_id: &str) -> SetupResult<Unlocked> {
+    let bundle = parse_bundle(bundle_json)?;
+    open_and_trust(&bundle, Zeroizing::new(ark.to_vec()), account_id)
+}
+
 /// Brings a phone into a space that already exists, using the identity it unlocked (ADR 0024, decision 7). The
 /// log is replayed. The space must be this account's own: its owner is the account, and its one member is the
 /// account under the unlocked identity's keys (rule 1), so a log a relay substitutes is `space-not-yours`. Each

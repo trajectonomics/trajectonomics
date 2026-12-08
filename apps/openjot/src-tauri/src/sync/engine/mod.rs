@@ -14,7 +14,7 @@
 //!
 //! The engine never panics on relay input. A hostile step gets a verdict, not an error.
 
-mod convert;
+pub(crate) mod convert;
 pub mod end_state;
 pub mod keyring;
 pub mod setup;
@@ -42,7 +42,7 @@ mod refusal_tests;
 #[cfg(test)]
 mod scenarios;
 #[cfg(test)]
-mod test_relay;
+pub(crate) mod test_relay;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -205,8 +205,10 @@ pub enum Request {
         entry: Value,
         envelopes: Vec<EnvelopeWire>,
     },
-    /// Fetch the membership log after entry number `after`.
-    FetchLog { after: i64 },
+    /// Fetch the whole membership log, every page from its first entry, and send it back as a `log` input. The relay
+    /// reads its `after` query as "entries with `n > after`", so the adapter always reads from the start: a request
+    /// that named a cursor would skip entries.
+    FetchLog,
 }
 
 impl Output {

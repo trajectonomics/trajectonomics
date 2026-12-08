@@ -187,7 +187,7 @@ fn a_restored_relay_makes_each_device_pull_from_zero_and_push_again_what_it_lack
     assert!(asked.iter().any(|output| matches!(
         output,
         Output::Request {
-            request: Request::FetchLog { after: 0 }
+            request: Request::FetchLog
         }
     )));
     let logged = first.run(Input::Log {
@@ -491,7 +491,7 @@ fn a_device_that_joined_later_appends_the_whole_log_after_a_restore() {
             matches!(
                 output,
                 Output::Request {
-                    request: Request::FetchLog { after: 0 }
+                    request: Request::FetchLog
                 }
             )
         })

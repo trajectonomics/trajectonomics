@@ -1,7 +1,7 @@
 //! A new storage generation (root ADR 0002, decision 11; ADR 0095 §9; the CLI's `generation.ts`). A relay
 //! restored from a backup answers under a new generation, and its cursors, seqs and log are behind this
 //! device's. The device starts again from seq 0, marks every record dirty so that each record whose version the
-//! relay lacks is pushed again after the pull and the merge, and asks for the log from 0 so the entries it
+//! relay lacks is pushed again after the pull and the merge, and asks for the whole log so the entries it
 //! holds that the relay lacks can be appended again (`steps::adopt_log`). The pull is not a first pull, so the
 //! hold applies to it. Nothing the relay lacks is ever read as deleted.
 //!
@@ -33,7 +33,7 @@ pub(super) fn generation(state: &mut EngineState, generation: Option<&str>) -> V
             restart(state, text);
             vec![
                 Output::request(Request::Pull { cursor: 0 }),
-                Output::request(Request::FetchLog { after: 0 }),
+                Output::request(Request::FetchLog),
             ]
         }
     }

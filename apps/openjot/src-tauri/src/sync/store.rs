@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter, types::Value};
 use serde_json::{Map, Value as Json};
 
-use super::clock::{self, CLOCK_SQL, FLOOR_CLOCK_SQL, NOW_MS_SQL};
+use super::clock::{self, CLOCK_SQL, FLOOR_CLOCK_SQL, NOW_MS_SQL, OLD_FLOOR_CLOCK_SQL};
 use super::tables::{CHILDREN, Child, SYNCED, Synced, key_expr, quote};
 
 const SIDE_TABLES: &str = "
@@ -277,6 +277,28 @@ pub fn set_floor(conn: &Connection, tbl: &str, key: &str) -> Result<(), String> 
         params![tbl, key],
     )
     .map_err(|e| format!("clear field clocks of {tbl} {key}: {e}"))?;
+    Ok(())
+}
+
+/// Moves the floor clock that installs wrote before the floor was the zero clock (ADR 0023, decision 6) to the zero clock: a
+/// row's base clock and a field clock that hold this device's old floor. Without it, the same seed on two phones would carry
+/// two clocks that differ only by device id, and the second phone would push its seeds back. Idempotent: once no row holds the
+/// old floor, it changes nothing.
+pub fn move_old_floor(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        &format!(
+            "UPDATE sync_rows SET base_hlc = {FLOOR_CLOCK_SQL} WHERE base_hlc = {OLD_FLOOR_CLOCK_SQL}"
+        ),
+        [],
+    )
+    .map_err(|e| format!("move the floor of the rows: {e}"))?;
+    conn.execute(
+        &format!(
+            "UPDATE sync_field_clocks SET hlc = {FLOOR_CLOCK_SQL} WHERE hlc = {OLD_FLOOR_CLOCK_SQL}"
+        ),
+        [],
+    )
+    .map_err(|e| format!("move the floor of the fields: {e}"))?;
     Ok(())
 }
 

@@ -198,6 +198,10 @@ pub const DEVICE_ONLY: &[DeviceOnly] = &[
         table: "sync_review",
         reason: "sync's own state: the Needs review flags of the records the mapper wrote or held",
     },
+    DeviceOnly {
+        table: "sync_engine",
+        reason: "sync's own state: the engine state, the signed key bundle and the relay's origin on this phone; never a secret",
+    },
 ];
 
 /// The row id text for a synced table's key: the one column's value, or a JSON array of the values.

@@ -400,7 +400,7 @@ pub fn tombstone_object(
 }
 
 /// The SQL default of a column as a tombstone value: the default expression evaluated, or NULL.
-fn default_of(conn: &Connection, column: &ColumnMeta) -> Result<Json, String> {
+pub fn default_of(conn: &Connection, column: &ColumnMeta) -> Result<Json, String> {
     let Some(default) = column.default.as_deref() else {
         return Ok(Json::Null);
     };
@@ -410,15 +410,23 @@ fn default_of(conn: &Connection, column: &ColumnMeta) -> Result<Json, String> {
     sql_serde(&value)
 }
 
-/// The lowest non-zero clock a record carries: the timestamp a missing `*_at` column takes from it.
-pub fn lowest_clock_ms(record: &RecordState) -> i64 {
+/// The timestamp a `*_at` column takes when nothing supplies it: the lowest non-zero clock the record carries, or `now_ms`
+/// when every clock is the zero clock. Never the epoch (`sync-mapper.md`, "Clocks on write").
+pub fn derived_timestamp_ms(record: &RecordState, now_ms: u64) -> i64 {
     record
         .fields
         .values()
         .map(|(_, clock)| clock.as_str())
         .filter(|clock| *clock != ZERO_CLOCK)
         .min_by(|a, b| compare_clocks(a, b))
-        .map_or(0, clock_ms)
+        .map_or(now_ms as i64, clock_ms)
+}
+
+/// True for `openjot.created_at` and `openjot.updated_at`, the timestamps each phone stamps for itself. A zero-clock value of
+/// either is never written over a row's own value, and is not sent, except a recurring posting's `created_at`
+/// (`sync-mapper.md`, "Clocks on write").
+pub fn is_timestamp_bookkeeping(field: &str) -> bool {
+    matches!(field, "openjot.created_at" | "openjot.updated_at")
 }
 
 /// The milliseconds a clock holds.
@@ -474,7 +482,8 @@ fn sql_json_or_null(value: &Value) -> JsonValue {
 
 /// Adds the `openjot.<column>` fields of a merged record to `writes`, for each column that is not the key,
 /// not device-local, not `owned` by a ledger field and not already set. A field naming no column stays an
-/// unknown field and is kept beside the row (`side.rs`).
+/// unknown field and is kept beside the row (`side.rs`). A zero-clock `created_at` or `updated_at` is not
+/// written here: `finish_writes` gives a new row its timestamp and leaves an existing row's own.
 pub fn add_openjot_writes(
     synced: &Synced,
     columns: &[ColumnMeta],
@@ -491,6 +500,7 @@ pub fn add_openjot_writes(
             || is_device_local(synced, name)
             || owned.contains(&name)
             || writes.has(name)
+            || (is_timestamp_bookkeeping(field) && clock == ZERO_CLOCK)
         {
             continue;
         }
@@ -501,12 +511,16 @@ pub fn add_openjot_writes(
 }
 
 /// Checks that a row has every column it needs. A required column with no default that nothing supplies is
-/// held, except a `*_at` timestamp, which takes the record's lowest clock (`sync-mapper.md`, "Clocks on
-/// write").
+/// held, except a `*_at` timestamp. A row that exists keeps its own `created_at` and `updated_at` (`base` holds
+/// its values). A new row takes the `created_at` the record holds, at any clock, the zero clock included. Otherwise
+/// the timestamp is the record's lowest non-zero clock, or `now_ms` when every clock is the zero clock
+/// (`sync-mapper.md`, "Clocks on write").
 pub fn finish_writes(
     synced: &Synced,
     columns: &[ColumnMeta],
     merged: &RecordState,
+    base: Option<&Map<String, Json>>,
+    now_ms: u64,
     writes: &mut Writes,
 ) -> Result<(), Hold> {
     for column in columns {
@@ -520,7 +534,22 @@ pub fn finish_writes(
             continue;
         }
         if name.ends_with("_at") {
-            writes.put(name, Value::Text(timestamp_of(lowest_clock_ms(merged))));
+            let own = base
+                .filter(|_| is_timestamp_bookkeeping(&format!("openjot.{name}")))
+                .and_then(|base| base.get(name))
+                .and_then(serde_sql)
+                .filter(|value| *value != Value::Null);
+            // Only a zero-clock `created_at` gets here: one at a real clock is already in `writes`.
+            let received = merged
+                .fields
+                .get("openjot.created_at")
+                .filter(|_| name == "created_at")
+                .and_then(|(value, _)| json_sql(value))
+                .filter(|value| matches!(value, Value::Text(_)));
+            let value = own
+                .or(received)
+                .unwrap_or_else(|| Value::Text(timestamp_of(derived_timestamp_ms(merged, now_ms))));
+            writes.put(name, value);
         } else {
             return Err(Hold::new(format!("missing:{name}")));
         }
