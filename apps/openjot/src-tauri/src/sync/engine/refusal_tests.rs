@@ -1076,9 +1076,12 @@ fn a_membership_log_held_for_a_restore_with_a_malformed_entry_is_refused_as_bad_
         generation: Some(OTHER_GENERATION.to_string()),
     });
     assert!(owner.state.log_due);
+    // The relay's log replays as far as it goes, so only the re-append's own check refuses the third
+    // entry (review of #1504).
+    let genesis = relay.log()[0].clone();
     assert_eq!(
         owner.run(Input::Log {
-            entries: json!([{}])
+            entries: json!([genesis.clone(), genesis, {}])
         }),
         vec![Output::refused(None, "bad-shape")]
     );
@@ -1369,6 +1372,24 @@ fn a_change_whose_fields_are_not_clock_pairs_is_refused_as_invalid_input() {
                 JsonValue::Str("not-a-clock".to_string()),
             ]),
         )],
+        // One field a day ahead and one whose clock is not a clock: only the clock check makes this
+        // `invalid-input` rather than `clock-ahead` (review of #1504).
+        vec![
+            (
+                "a".to_string(),
+                JsonValue::Array(vec![
+                    JsonValue::Str("v".to_string()),
+                    JsonValue::Str(clock_at(NOW_MS + 2 * DAY_MS)),
+                ]),
+            ),
+            (
+                "b".to_string(),
+                JsonValue::Array(vec![
+                    JsonValue::Str("v".to_string()),
+                    JsonValue::Str("not-a-clock".to_string()),
+                ]),
+            ),
+        ],
     ];
     let mut changes = Vec::new();
     for (index, fields) in shapes.iter().enumerate() {
@@ -1381,7 +1402,7 @@ fn a_change_whose_fields_are_not_clock_pairs_is_refused_as_invalid_input() {
     }
     let mut second = join_device(&relay, SEED + 10);
     let outputs = second.run(Input::Pull {
-        response: json!({"changes": changes, "cursor": 3, "more": false}),
+        response: json!({"changes": changes, "cursor": 4, "more": false}),
     });
     assert_eq!(
         refusals(&outputs),
@@ -1389,6 +1410,7 @@ fn a_change_whose_fields_are_not_clock_pairs_is_refused_as_invalid_input() {
             (Some(1), "invalid-input".to_string()),
             (Some(2), "invalid-input".to_string()),
             (Some(3), "invalid-input".to_string()),
+            (Some(4), "invalid-input".to_string()),
         ]
     );
     assert!(second.state.waiting.is_empty());
@@ -1546,8 +1568,10 @@ fn a_pull_at_a_time_that_is_not_whole_milliseconds_refuses_the_change() {
     let mut second = join_device(&relay, SEED + 10);
     let outputs = run_at(
         &mut second,
+        // `more: true` keeps the sync open, so the refusal can only come from checking this page, not
+        // from settling it (review of #1504).
         Input::Pull {
-            response: json!({"changes": [change], "cursor": 1, "more": false}),
+            response: json!({"changes": [change], "cursor": 1, "more": true}),
         },
         1u64 << 53,
     );
