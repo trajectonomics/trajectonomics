@@ -53,8 +53,9 @@ impl ChangeKind {
 }
 
 /// A change the open sync holds until its page with `more: false` settles it (`Candidate` in
-/// `scenario-check.ts`). Its record is decrypted and checked, so PR 4 can apply it later without a
-/// second decryption.
+/// `scenario-check.ts`). Its record is decrypted and checked. A held or quarantined change keeps
+/// only its seq for now, as the reference device does; PR 4b keeps their records, so approve,
+/// deny and the quarantine release have something to apply (OpenJot ADR 0024, decision 6).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Candidate {
     pub seq: i64,
@@ -129,10 +130,20 @@ impl EngineState {
         };
         let log_state = replay_log(&parts.log, &options)
             .map_err(|failure| format!("the log does not replay: {}", failure.problem.as_str()))?;
-        let remembered = parts.remembered.clone().unwrap_or_else(|| Remembered {
+        let replayed = Remembered {
             n: log_state.n as f64,
             head: log_state.head.clone(),
-        });
+        };
+        // The device remembers the head of the log it holds. An older head would let a later log
+        // that forks after it be adopted instead of warned, so a state that claims one is refused.
+        if parts.remembered.as_ref().is_some_and(|remembered| {
+            remembered.n != replayed.n || remembered.head != replayed.head
+        }) {
+            return Err(
+                "the remembered head is not the head of the log the state holds".to_string(),
+            );
+        }
+        let remembered = replayed;
         let known_heads = heads_of(&parts.log)?;
         for candidate in &parts.pending {
             checked_fields(&candidate.record).map_err(|error| error.message)?;

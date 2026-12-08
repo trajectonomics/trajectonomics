@@ -96,9 +96,11 @@ recovery key and an account root key (ARK), and talks to a relay it must not tru
 8. **The daily copy.** While Sync is on, the adapter writes `VACUUM INTO` a dated copy of the
    database once per local day, under the app's data directory, and keeps the newest 7. It is
    separate from Android backup (#579).
-9. **The stdio harness** is `src/bin/sync_step.rs`, behind the cargo feature `sync-harness`
-   (`required-features`), so the app's builds never compile it. It reads one JSON
-   `{state, input, env}` from stdin and writes `{state, outputs}`.
+9. **The stdio harness** is the binary `sync-step` (`src/harness/sync_step.rs`, outside `src/bin/`
+   so cargo doesn't discover it), behind the cargo feature `sync-harness` (`required-features`),
+   so the app's builds never compile it. It reads one JSON `{state, keyring, input, env}` from
+   stdin and writes `{state, keyring, outputs}`. The keyring travels in the harness's JSON only;
+   the app never serialises it.
 
 ## Consequences
 

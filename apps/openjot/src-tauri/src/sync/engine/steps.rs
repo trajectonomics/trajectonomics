@@ -161,6 +161,9 @@ pub(super) fn edit(
     value: &Value,
 ) -> Output {
     let value = from_serde(value);
+    if super::pull::too_deep(&value) {
+        return Output::refused(None, "invalid-input");
+    }
     let clock = match tick(&state.clock, now_ms as f64) {
         Ok(clock) => clock,
         Err(error) => return Output::refused(None, error.code.as_str()),

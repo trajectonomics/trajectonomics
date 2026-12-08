@@ -195,12 +195,33 @@ fn fields_of(fields: &JsonObject) -> Option<Fields> {
         let [item, JsonValue::Str(clock)] = pair.as_slice() else {
             return None;
         };
-        if !is_clock(clock) {
+        if !is_clock(clock) || too_deep(item) {
             return None;
         }
         out.insert(name.clone(), (item.clone(), clock.clone()));
     }
     Some(out)
+}
+
+/// The deepest a field's value may nest. The saved state wraps each value in a few more levels, and
+/// serde_json reads at most 128, so a deeper value would leave a state that can't be loaded again.
+/// TypeScript accepts about 15,000 levels; this refusal is tracked with the other depth limits in #1419.
+pub(super) const MAX_VALUE_DEPTH: usize = 64;
+
+/// True when `value` nests arrays or objects more than [`MAX_VALUE_DEPTH`] levels deep.
+pub(super) fn too_deep(value: &JsonValue) -> bool {
+    fn deeper(value: &JsonValue, budget: usize) -> bool {
+        let children: Box<dyn Iterator<Item = &JsonValue>> = match value {
+            JsonValue::Array(items) => Box::new(items.iter()),
+            JsonValue::Object(members) => Box::new(members.iter().map(|(_, item)| item)),
+            _ => return false,
+        };
+        match budget.checked_sub(1) {
+            None => true,
+            Some(left) => children.into_iter().any(|item| deeper(item, left)),
+        }
+    }
+    deeper(value, MAX_VALUE_DEPTH)
 }
 
 /// `create` when the device has no such record, `delete` when the change sets `deleted` true and the
@@ -240,7 +261,7 @@ fn settle_sync(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
 /// would leave its record as it is does not count, so an echo of the device's own writes never holds
 /// its author (`scenario-pull.ts`'s `isUnchanged`, pinned by `t9-own-echo-not-held`). The reference
 /// device builds the rest of its incoming list from each change's author and kind only, so it passes
-/// no `cause`; the port matches it until PR 4 passes a verified cause (#1355).
+/// no `cause`; the port matches it, and so does the CLI engine, until #1462.
 fn held_authors(state: &EngineState) -> BTreeSet<String> {
     let incoming = state
         .pending

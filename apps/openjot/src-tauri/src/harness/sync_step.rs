@@ -1,4 +1,4 @@
-//! `sync-step`: the stdio harness for the sync engine (OpenJot ADR 0024, decision 5; root ADR 0008,
+//! `sync-step`: the stdio harness for the sync engine (OpenJot ADR 0024, decision 9; root ADR 0008,
 //! decision 2). It reads one JSON object from stdin, `{state, keyring, input, env: {nowMs, random}}`,
 //! runs one `step`, and writes `{state, keyring, outputs}` to stdout as one line. The logic is in
 //! `engine::harness::run_step_json`, which the tests drive in-process. Built only with

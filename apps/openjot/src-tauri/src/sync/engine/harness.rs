@@ -1,4 +1,4 @@
-//! The stdio harness's library side (OpenJot ADR 0024, decision 5; root ADR 0008, decision 2). One JSON
+//! The stdio harness's library side (OpenJot ADR 0024, decision 9; root ADR 0008, decision 2). One JSON
 //! request in, one step run, one JSON reply out, on one line. The binary `sync-step` is a thin wrapper that
 //! reads stdin and writes stdout, so the tests drive this same function in-process.
 //!
@@ -248,5 +248,117 @@ mod tests {
         wire["knownHeads"] = json!(["00".repeat(32)]);
         let error = serde_json::from_value::<EngineState>(wire).unwrap_err();
         assert!(error.to_string().contains("knownHeads"), "{error}");
+    }
+
+    /// `depth` nested one-item arrays around a string.
+    fn nested(depth: usize) -> Value {
+        let mut value = json!("x");
+        for _ in 0..depth {
+            value = json!([value]);
+        }
+        value
+    }
+
+    #[test]
+    fn a_value_at_the_depth_cap_reloads_and_a_deeper_one_is_refused() {
+        use super::super::pull::{MAX_VALUE_DEPTH, too_deep};
+        use crate::sync::core::merge::RecordState;
+        use crate::sync::core::record_plaintext::from_serde;
+        assert!(!too_deep(&from_serde(&nested(MAX_VALUE_DEPTH))));
+        assert!(too_deep(&from_serde(&nested(MAX_VALUE_DEPTH + 1))));
+
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let (mut state, mut keys) = start_of(&scenario["start"]).unwrap();
+        let mut fields = std::collections::BTreeMap::new();
+        fields.insert(
+            "deep".to_string(),
+            (from_serde(&nested(MAX_VALUE_DEPTH)), state.clock.clone()),
+        );
+        state.put_record(RecordState {
+            record_type: "t".to_string(),
+            id: "deep".to_string(),
+            fields,
+        });
+        let text = serde_json::to_string(&state).unwrap();
+        let back: EngineState =
+            serde_json::from_str(&text).expect("a state at the cap loads again");
+        assert_eq!(back, state);
+
+        let mut random = FixedRandom::new(&[]);
+        let outputs = step(
+            &mut state,
+            &mut keys,
+            Input::Edit {
+                record_type: "t".to_string(),
+                id: "deeper".to_string(),
+                field: "deep".to_string(),
+                value: nested(MAX_VALUE_DEPTH + 1),
+            },
+            &mut Env {
+                now_ms: scenario["start"]["nowMs"].as_u64().unwrap(),
+                random: &mut random,
+            },
+        );
+        assert_eq!(
+            serde_json::to_value(&outputs).unwrap(),
+            json!([{"kind": "verdict", "verdict": "refused", "problem": "invalid-input"}])
+        );
+        assert!(
+            state.record("t", "deeper").is_none(),
+            "a refused edit changes nothing"
+        );
+    }
+
+    #[test]
+    fn a_state_remembering_a_head_other_than_its_log_is_refused() {
+        let file = read_scenario("t9-mass-delete-held.json");
+        let scenario = expanded(&file).unwrap();
+        let (state, _keys) = start_of(&scenario["start"]).unwrap();
+        let mut wire = serde_json::to_value(&state).unwrap();
+        let n = wire["remembered"]["n"].as_f64().unwrap();
+        wire["remembered"]["n"] = json!(n - 1.0);
+        assert!(serde_json::from_value::<EngineState>(wire).is_err());
+    }
+
+    #[test]
+    fn an_owners_deletion_notice_clears_records_held_pending_and_quarantined() {
+        use super::super::state::{Candidate, ChangeKind};
+        let file = read_scenario("t2-deletion-notice-from-owner.json");
+        let scenario = expanded(&file).unwrap();
+        let (mut state, mut keys) = start_of(&scenario["start"]).unwrap();
+        let record = state
+            .records
+            .first()
+            .cloned()
+            .expect("the scenario starts with records");
+        state.held.push(90);
+        state.quarantined.push(91);
+        state.pending.push(Candidate {
+            seq: 92,
+            author: "acc-bo".to_string(),
+            kind: ChangeKind::Change,
+            record,
+        });
+        let mut random = FixedRandom::new(&[]);
+        let outputs = step(
+            &mut state,
+            &mut keys,
+            Input::Deletion {
+                notice: scenario["steps"][0]["notice"].clone(),
+            },
+            &mut Env {
+                now_ms: scenario["start"]["nowMs"].as_u64().unwrap(),
+                random: &mut random,
+            },
+        );
+        assert_eq!(
+            serde_json::to_value(&outputs).unwrap(),
+            json!([{"kind": "verdict", "verdict": "applied"}])
+        );
+        assert!(state.records.is_empty());
+        assert!(state.held.is_empty());
+        assert!(state.pending.is_empty());
+        assert!(state.quarantined.is_empty());
     }
 }
