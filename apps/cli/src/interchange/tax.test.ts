@@ -4,7 +4,7 @@ import { applyScenario, resultOf, scenario } from "../scenario-test-support"
 import { ledgerHome, must, mustOpen, SCENARIO_DOCUMENT, tempHome } from "../store/testing"
 import { capture } from "../test-support"
 import { exportJsonl, importJsonl } from "./index"
-import { goldenJsonl, goldenWithoutNotes } from "./testing"
+import { goldenJsonl, goldenWithoutNotes, withoutTxTombstones } from "./testing"
 
 /** A data directory with one taxed plan, whose profile is stored, and one plan with none. */
 async function homeWithTax(): Promise<string> {
@@ -66,8 +66,8 @@ describe("a tax profile through backup and restore", () => {
 
 	it("restores a version 3 backup, which has no tax column, with every profile null", async () => {
 		const current = await goldenWithoutNotes()
-		const version3 = current
-			.replace('"schemaVersion":6', '"schemaVersion":3')
+		const version3 = withoutTxTombstones(current)
+			.replace('"schemaVersion":7', '"schemaVersion":3')
 			.replaceAll(',"tax":null,"notes":null,"main":false,"unstated":null}', "}")
 		const store = mustOpen(ledgerHome())
 		expect(must(importJsonl(version3, store))).toEqual({

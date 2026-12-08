@@ -57,6 +57,7 @@ export function transaction(id: string, date: string, memo: string | null = null
 		createdAt: `${date}T00:00:00.000Z`,
 		updatedAt: `${date}T00:00:00.000Z`,
 		correctionKind: null,
+		deletedAt: null,
 	}
 }
 

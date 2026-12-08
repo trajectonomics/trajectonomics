@@ -37,6 +37,8 @@ export function decodeRecord(
 		const refused = scenarioSiblings(row, path)
 		if (refused !== null) return refused
 	}
+	// A layout before schema 7 has no tombstone, so its transactions restore live (cli ADR-0095 §7).
+	if (type === "tx" && !("deletedAt" in row)) row["deletedAt"] = null
 	return { type, row } as Decoded
 }
 

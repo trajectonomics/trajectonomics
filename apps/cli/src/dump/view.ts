@@ -39,6 +39,8 @@ export type DumpTxRow = {
 	createdAt: string
 	updatedAt: string
 	correctionKind: TxCorrection | null
+	/** The tombstone's time, or null while the transaction is live (cli ADR-0095 §7). */
+	deletedAt: string | null
 }
 
 export type DumpPostingRow = {

@@ -15,6 +15,15 @@ export function goldenJsonl(): Promise<string> {
 /** The notes and the main mark the golden fixture's `base` carries (cli ADR-0071). */
 export const GOLDEN_NOTES = "แผนหลัก: เกษียณอายุ 55 ปี"
 
+/**
+ * The golden export as a build before schema version 7 wrote it: the transaction tombstone
+ * (cli ADR-0095) is the one column the golden gained since version 6, so each transaction line
+ * drops it.
+ */
+export function withoutTxTombstones(text: string): string {
+	return text.replace(/({"record":"tx"[^\n]*?),"deletedAt":null}/g, "$1}")
+}
+
 /** The golden export as a schema 4 build wrote it: the same rows, none with notes or a main mark. */
 export async function goldenWithoutNotes(): Promise<string> {
 	return edit(

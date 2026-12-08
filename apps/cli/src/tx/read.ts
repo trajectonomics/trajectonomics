@@ -32,7 +32,7 @@ export const readPosting: z.ZodType<ReadPosting> = z.strictObject({
 		.describe("Dimensions that do not change a balance, or null."),
 })
 
-export const readTransaction: z.ZodType<ReadTransaction> = z.strictObject({
+const transactionShape = {
 	id: z.string().describe("The transaction's UUIDv7 id."),
 	date: z.string().describe("The transaction's YYYY-MM-DD date."),
 	memo: z.string().nullable().describe("The free-text memo, or null."),
@@ -42,6 +42,23 @@ export const readTransaction: z.ZodType<ReadTransaction> = z.strictObject({
 		.nullable()
 		.describe("The external reference that ties this row to a bank row, or null."),
 	postings: z.array(readPosting).describe("The postings in the order they were written."),
+}
+
+export const readTransaction: z.ZodType<ReadTransaction> = z.strictObject(transactionShape)
+
+/** A transaction as `tx show` states it: whether a synced device deleted it (cli ADR-0095 §7). */
+export type ShownTransaction = ReadTransaction & { deletedAt: string | null }
+
+/**
+ * `tx show` also states the tombstone. The other transaction views stay as they were: a live
+ * listing never holds a tombstone.
+ */
+export const readShownTransaction: z.ZodType<ShownTransaction> = z.strictObject({
+	...transactionShape,
+	deletedAt: z
+		.string()
+		.nullable()
+		.describe("When a synced device deleted this transaction, or null while it is live."),
 })
 
 /** Every account's name by id, tombstones included, so a posting can always be named. */

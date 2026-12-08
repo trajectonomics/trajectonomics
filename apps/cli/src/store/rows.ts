@@ -47,6 +47,8 @@ export type TxRow = {
 	updatedAt: string
 	/** Set exactly when `linkedTo` is (ADR-0016); the store and the interchange both enforce it. */
 	correctionKind: TxCorrection | null
+	/** Set when a synced device deleted the transaction (cli ADR-0095 §7); its postings are kept. */
+	deletedAt: string | null
 }
 
 /** Keyed `(txId, ordinal)`; carries no sync columns (ADR-0017). `ordinal` starts at 0. */

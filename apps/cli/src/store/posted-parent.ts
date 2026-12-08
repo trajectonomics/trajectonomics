@@ -16,7 +16,13 @@ export function refusePostedParent(ctx: Ctx, parentId: string | undefined): AppE
 		)
 		.get(parentId)
 	if (!parent) return undefined
-	const posted = ctx.db.query("SELECT 1 FROM posting WHERE account_id = ?1 LIMIT 1").get(parentId)
+	// Postings of a tombstoned transaction do not count (cli ADR-0095 §6).
+	const posted = ctx.db
+		.query(
+			`SELECT 1 FROM posting p JOIN tx t ON t.id = p.tx_id
+			WHERE p.account_id = ?1 AND t.deleted_at IS NULL LIMIT 1`,
+		)
+		.get(parentId)
 	if (!posted) return undefined
 	return fail("NON_LEAF_ACCOUNT", {
 		path: "parent",

@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite"
 import { describe, expect, it } from "bun:test"
 import { join } from "node:path"
 import { PERSONAL_ENTITY_ID } from "./ids"
+import { HEAD } from "./index"
 import { fixtures } from "./open-fixtures"
 import { mustOpen, tempHome } from "./testing"
 
@@ -42,12 +43,12 @@ describe("the schema step that adds the unstated column (cli ADR-0084)", () => {
 		])
 	})
 
-	it("opens at schema version 6, with the column present", async () => {
+	it("opens at the head schema version, with the column present", async () => {
 		const home = tempHome()
 		await fixtures[5]!(home)
 		mustOpen(home).close()
 		const version = rowsOf(home, "PRAGMA user_version") as { user_version: number }[]
-		expect(version[0]?.user_version).toBe(6)
+		expect(version[0]?.user_version).toBe(HEAD)
 		const columns = rowsOf(home, "SELECT name FROM pragma_table_info('scenario')") as {
 			name: string
 		}[]
