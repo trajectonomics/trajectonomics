@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers"
-import { beginGuard, clearGuard, ensureGuardSchema, type GuardState, guardStateOf } from "../guard"
+import { beginGuard, clearGuard, type GuardState, guardStateOf } from "../guard"
 import type { Env } from "./env"
 
 /**
@@ -7,11 +7,6 @@ import type { Env } from "./env"
  * has written (relay ADR 0002, decision 10). It holds nothing else, so a restore can't reach it through the data.
  */
 export class GuardObject extends DurableObject<Env> {
-	constructor(ctx: DurableObjectState, env: Env) {
-		super(ctx, env)
-		ctx.blockConcurrencyWhile(async () => ensureGuardSchema(ctx.storage.sql))
-	}
-
 	state(): GuardState {
 		return guardStateOf(this.ctx.storage.sql)
 	}

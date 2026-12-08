@@ -1,7 +1,8 @@
 import { toHex } from "@trajectonomics/sync-core"
 import type { SqlDb } from "../../sql/db"
 import { createSqlStorage } from "../../sql/storage"
-import { tableExists } from "../object-state"
+import { ensureObjectSchema } from "../object-schema"
+import { EPOCH, SPACE_OBJECT_TABLES, tableExists, writeState } from "../object-state"
 import { finishAccountRestore, finishSpaceRestore } from "../restore"
 import { rearm } from "./alarm"
 import { type Env, workerRandom } from "./env"
@@ -32,7 +33,15 @@ export async function finishSpaceRestoreOf(
 	spaceId: string,
 ): Promise<void> {
 	const { marker, epoch } = await readGuard(env, "space", spaceId)
-	if (marker === null || !tableExists(db, "spaces")) return
+	if (marker === null) return
+	if (!tableExists(db, "spaces")) {
+		// Restored to before the space existed: keep the epoch, so a space created again stamps past the old one.
+		const transaction = <T>(fn: () => T): T => ctx.storage.transactionSync(fn)
+		ensureObjectSchema(ctx.storage.sql, transaction, SPACE_OBJECT_TABLES)
+		writeState(db, EPOCH, epoch)
+		await guardOf(env, "space", spaceId).clear()
+		return
+	}
 	ctx.storage.transactionSync(() =>
 		finishSpaceRestore(db, createSqlStorage(db), spaceId, marker, epoch, Date.now()),
 	)
