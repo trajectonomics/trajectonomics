@@ -23,8 +23,10 @@ the drill's `POST /admin/restore`.
    (no Polar reconcile). It keeps production's issuer and audience, so one platform token works on
    both and each relay's allow-list decides who gets in. Its `RELAY_ALLOWED_ACCOUNTS` lists only
    the canary (and later #1383's test accounts). The relay deploy job runs staging's migrations,
-   deploys staging and checks its `/healthz` before production's migrations and deploy, so a bad
-   migration or build stops before production. Staging never sets `RELAY_PAID_FROM`: it has no
+   deploys staging and checks its `/healthz` and an anonymous `/v1/me` (`401` only once its settings
+   parse) before production's migrations and deploy, so a bad D1 migration, build, boot or setting
+   stops before production. A Durable Object's own schema step runs only when an object is first
+   called, which the canary does on staging within five minutes. Staging never sets `RELAY_PAID_FROM`: it has no
    reconcile cron, so its billing stays off.
    - Why not the canary on production alone: the planted "relay down" failure and the quarterly
      restore drills then run where no person's data is, production's `ADMIN_TOKEN` stays unset,
@@ -32,7 +34,7 @@ the drill's `POST /admin/restore`.
    - A Custom Domain, not `workers.dev`: a Worker can `fetch()` another Worker's Custom Domain,
      but not its `workers.dev` address.
 
-2. **The canary's identity (reversible; auth ADR 0010).** A first-party confidential OAuth client
+2. **The canary's identity (reversible; auth ADR 0010, in #1466).** A first-party confidential OAuth client
    `traj-sync-canary` with only the `client_credentials` grant, authenticated by `private_key_jwt`
    (Ed25519; the public key is in the auth migration, the private key is the canary's secret
    `CANARY_CLIENT_KEY`), and one scope, `sync:canary`, allowed only on the relay resource. The
@@ -69,7 +71,8 @@ the drill's `POST /admin/restore`.
    - **Keys** come from the secret `CANARY_SEED` by HKDF-SHA256, with a label per target and a
      `CANARY_ROUND` var to start a fresh space: the account root key, the identity, and each
      target's space id, space key and index key. D1 holds no key, and losing it loses nothing.
-     Nonces come from the runtime's CSPRNG. A new round leaves the old round's space behind, and it
+     The genesis envelope's HPKE ephemeral key is drawn from the seed too (`genesis/<target>/<round>`),
+     so the genesis hash never changes; record nonces come from the runtime's CSPRNG. A new round leaves the old round's space behind, and it
      counts toward `RELAY_MAX_SPACES` (20) until someone deletes it.
    - **Alerts (reversible):** two failed runs in a row for a target send one email; the first good
      run after sends one more. Every alert is also a row in `alerts`. Mail goes through Cloudflare
@@ -96,7 +99,7 @@ the drill's `POST /admin/restore`.
      change, which only that space's change rows hold, in plain base64url. The scan must report at
      least two objects (the account and the space) and find the control; otherwise it read nothing
      that matters, and the canary alerts that the storage search is blind. (The account id would
-     not do: the `AccountObject` alone holds it, so it is found even when no space was read.)
+     not do: the `AccountObject` holds it too, so it is found even when no space was read.)
    - **Workers logs, continuously:** `relay` and `relay-staging` name `relay-canary` as a tail
      consumer. Its `tail()` searches each trace's console messages, exceptions and the unredacted
      request URL for the two markers, and keeps only a count per script. It also counts the

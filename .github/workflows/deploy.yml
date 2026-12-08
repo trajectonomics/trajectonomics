@@ -222,7 +222,12 @@ jobs:
 
       - name: Check the staging relay answers
         if: matrix.app == 'relay'
-        run: curl -fsS --retry 24 --retry-delay 10 --retry-all-errors https://sync-staging.trajectonomics.com/healthz
+        # healthz answers before the config is read; an anonymous /v1/me answers 401 only once the
+        # Worker's settings parse, so a bad staging var stops here too.
+        run: |
+          curl -fsS --max-time 10 --retry 24 --retry-delay 10 --retry-all-errors https://sync-staging.trajectonomics.com/healthz
+          status=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' https://sync-staging.trajectonomics.com/v1/me)
+          test "$status" = 401 || { echo "::error::staging /v1/me answered $status, not 401"; exit 1; }
 
       - name: Apply the relay D1 migrations
         if: matrix.app == 'relay'

@@ -17,7 +17,7 @@ export type CanaryScanResult =
 	| { readonly configured: false }
 	| {
 			readonly configured: true
-			/** The account's object and each listed space's object: one plus the spaces. */
+			/** The account's object and each owned space's object: one plus the spaces. */
 			readonly objects: number
 			readonly tables: number
 			readonly rows: number
@@ -29,7 +29,7 @@ type Totals = Omit<Extract<CanaryScanResult, { configured: true }>, "configured"
 
 /**
  * The canary's storage scan (ADR 0003, decision 4): counts each needle's rows in the canary account's object and in each
- * space its list names. It is reachable only through a service binding to this entrypoint (the canary's `RELAY` binding),
+ * space it owns (at most 50). It is reachable only through a service binding to this entrypoint (the canary's `RELAY` binding),
  * never over HTTP: the Worker's `fetch` has no route to it, and the result holds counts, never a value.
  */
 export class CanaryScan extends WorkerEntrypoint<Env> {
