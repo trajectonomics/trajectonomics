@@ -2,8 +2,9 @@
 
 The Site (`apps/site`, worker `site`), the Docs Portal (`apps/docs`, worker `docs`), the blog
 (`apps/blog`, worker `blog`), the data Worker (`apps/data`, worker `data`), the auth Worker
-(`apps/auth`, worker `auth`) and OpenJot's download and comparison Worker (`apps/openjot/site`,
-worker `moojot-site`) deploy to Cloudflare Workers from this repository's CI:
+(`apps/auth`, worker `auth`), the intake Worker (`apps/intake`, worker `intake`), the hosted sync
+relay (`apps/relay`, worker `relay`) and OpenJot's download and comparison Worker
+(`apps/openjot/site`, worker `moojot-site`) deploy to Cloudflare Workers from this repository's CI:
 `.github/workflows/deploy.yml`. Cloudflare's own Git integration (Workers Builds) is not used, so the
 whole deploy is configured and reviewed here. There is no router: every static site is served under
 `trajectonomics.com`, the Site on its apex Custom Domain (with OpenJot's page at `/openjot/`) and the
@@ -26,7 +27,7 @@ installed apps.
   `true`.
 - **Push to main.** Each app deploys when its folder changed, or a shared input did:
   `packages/brand`, `packages/site-header`, `tooling/config`, `bun.lock`, the root `package.json` or
-  `turbo.json`. The
+  `turbo.json`. The relay also deploys when `packages/sync-core` changed, because it bundles it. The
   landing site is the exception: it has no build and no workspace imports, so only
   `apps/openjot/site` counts.
 - **By hand.** From main, deploy one app or all of them:
@@ -194,6 +195,41 @@ bunx wrangler secret put NOTIFY_TO
 ```
 
 Check the Worker with `curl -s https://intake.trajectonomics.com/health`.
+
+## The relay's first deploy
+
+The hosted sync relay (`apps/relay`, relay ADR 0002) is the Worker `relay` on the Custom Domain
+`sync.trajectonomics.com`. Its first deploy from `main` creates:
+
+- the Worker `relay`, with the Custom Domain `sync.trajectonomics.com` (`routes` in
+  `apps/relay/wrangler.jsonc`);
+- the three Durable Object classes `SpaceObject`, `AccountObject` and `GuardObject`, from migration
+  `v1` (SQLite-backed);
+- the daily cron `17 3 * * *`, which runs the billing reconcile (`triggers` in the same file).
+
+D1 `traj-relay` (id `4bbd4f4c-7e1a-468d-a577-6b73dabbcd48`, the `BILLING` binding) was created on
+2026-12-08 and exists; the workflow applies `apps/relay/migrations` to it before the Worker deploys.
+
+The gate is closed on the first deploy: `RELAY_STAGE` is `allow-list` and no account is listed, so a
+signed-in caller gets `403 closed-beta` (an anonymous request gets `401` first). Billing is off too: `RELAY_PAID_FROM` is empty. The secrets
+are set by hand, never in `wrangler.jsonc`, each when its step starts:
+
+- `RELAY_ALLOWED_ACCOUNTS`, when #1386's stage 1 starts: comma-separated platform account ids.
+  ```sh
+  cd apps/relay
+  bunx wrangler secret put RELAY_ALLOWED_ACCOUNTS
+  ```
+- `POLAR_TOKEN` and `POLAR_WEBHOOK_SECRET`, at stage 3 (billing): the Polar API token and the
+  webhook's secret, put with `bunx wrangler secret put` in the same folder.
+- `ADMIN_TOKEN`, only during a restore drill, and deleted afterwards (`wrangler secret delete`);
+  see [`relay-restore.md`](relay-restore.md).
+
+Check the first deploy from a shell. The health route answers, and an anonymous request is refused:
+
+```sh
+curl -s https://sync.trajectonomics.com/healthz                              # {"ok":true}
+curl -s -o /dev/null -w '%{http_code}' https://sync.trajectonomics.com/v1/me  # 401
+```
 
 ## The OpenJot Worker's first deploy
 
