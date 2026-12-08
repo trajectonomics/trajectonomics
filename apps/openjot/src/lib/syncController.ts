@@ -3,7 +3,7 @@
 // `keystore`, and start runs through `runner`. A failure comes back as a fixed code, never as a
 // message. Only `svelte/store` and the pure modules are imported, so the unit tests load it in Node.
 
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import type { api, SyncKeystoreReply, SyncStatus, SyncTurnOnReply } from "./api.ts";
 import {
   fixedCode,
@@ -285,7 +285,8 @@ export function createSyncController(deps: SyncControllerDeps) {
         status = parseSyncStatus(await api.syncTurnOff());
       } catch (error) {
         const code = fixedCode(error);
-        record(problemStatus(code));
+        // A locked Sync stays locked: a problem may run, with keys the Keystore may not hold.
+        if (get(store).status.state !== "locked") record(problemStatus(code));
         return { ok: false, code };
       }
       keystore.clear();

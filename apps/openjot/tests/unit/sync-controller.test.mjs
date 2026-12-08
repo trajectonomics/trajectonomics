@@ -251,6 +251,10 @@ test("a failed seal whose turn-off also fails locks Sync with keys-not-saved, so
   assert.equal(afterTurnOn.status.problem, "keys-not-saved");
   assert.equal(afterTurnOn.recoveryKey, null);
   assert.equal(syncRunEnabled(afterTurnOn), false);
+  // Turn off failing again keeps it locked: a problem state could run.
+  assert.deepEqual(await turnOn.controller.turnOff(), { ok: false, code: "relay-unreachable" });
+  assert.equal(get(turnOn.controller).status.state, "locked");
+  assert.equal(syncRunEnabled(get(turnOn.controller)), false);
 
   const add = build({
     replies: { syncAddPhone: { keystoreBlob: "b2" } },
