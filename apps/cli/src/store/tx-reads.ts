@@ -2,7 +2,7 @@ import type { AppError } from "../errors"
 import { liveOnly, POSTING_COLUMNS, POSTING_ORDER, TX_COLUMNS, TX_ORDER } from "./columns"
 import type { Ctx } from "./context"
 import { read } from "./guard"
-import { parsePosting, txById } from "./tx-content"
+import { parsePosting, txByIdWithDeleted } from "./tx-content"
 import { whereOf } from "./tx-filter"
 import type { PostingRow, PostingSort, TxFilter, TxRow, TxSort } from "./types"
 
@@ -27,12 +27,9 @@ export function listTransactions(
 	)
 }
 
-/**
- * The live transaction with this id in the personal entity, or null: a tombstone is not found
- * (cli ADR-0095 §7).
- */
+/** The transaction with this id in the personal entity, tombstoned or not, or null (cli ADR-0095 §7). */
 export function getTransaction(ctx: Ctx, id: string): TxRow | null | AppError {
-	return read(ctx.db, () => txById(ctx, id))
+	return read(ctx.db, () => txByIdWithDeleted(ctx, id))
 }
 
 /** The postings of the matching transactions; a tombstoned transaction's only when asked for. */

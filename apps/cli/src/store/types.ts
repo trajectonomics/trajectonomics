@@ -116,10 +116,7 @@ export interface Store extends ScenarioStore, Planning, AccountBatch {
 	listTransactions(
 		options: { sort: TxSort; includeDeleted?: boolean } & TxFilter,
 	): TxRow[] | AppError
-	/**
-	 * The live transaction with this id in the personal entity, or null: a tombstone is not found
-	 * (cli ADR-0095 §7).
-	 */
+	/** The transaction with this id in the personal entity, tombstoned or not, or null. */
 	getTransaction(id: string): TxRow | null | AppError
 	listPostings(options: {
 		sort: PostingSort

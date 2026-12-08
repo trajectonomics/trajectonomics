@@ -25,14 +25,21 @@ export function parsePosting(row: StoredPosting): PostingRow {
 }
 
 /**
- * The live transaction with this id in the personal entity, or null: a tombstone is not found
- * (cli ADR-0095 §7).
+ * The live transaction with this id in the personal entity, or null. A tombstone is not found, so
+ * `tx void`, `tx amend` and a new link never act on a deleted transaction (cli ADR-0095 §7).
  */
 export function txById(ctx: Ctx, id: string): TxRow | null {
 	return ctx.db
 		.query<TxRow, [string, string]>(
 			`SELECT ${TX_COLUMNS} FROM tx WHERE id = ?1 AND entity_id = ?2 AND deleted_at IS NULL`,
 		)
+		.get(id, ctx.entityId)
+}
+
+/** The transaction with this id in the personal entity, tombstoned or not, or null: `tx show` reads it. */
+export function txByIdWithDeleted(ctx: Ctx, id: string): TxRow | null {
+	return ctx.db
+		.query<TxRow, [string, string]>(`SELECT ${TX_COLUMNS} FROM tx WHERE id = ?1 AND entity_id = ?2`)
 		.get(id, ctx.entityId)
 }
 

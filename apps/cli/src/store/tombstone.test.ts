@@ -56,9 +56,11 @@ describe("a tombstoned transaction is not found (cli ADR-0095 §7)", () => {
 		expect(rowsOf(store)).toEqual(before)
 	})
 
-	it("is not found to read, and is left out of the live listing", () => {
+	it("is still read by id with its tombstone, and is left out of the live listing", () => {
 		const { store, id } = tombstoned()
-		expect(store.getTransaction(id)).toBeNull()
+		const shown = must(store.getTransaction(id))
+		expect(shown?.id).toBe(id)
+		expect(shown?.deletedAt).not.toBeNull()
 		expect(must(store.listTransactions({ sort: "id" })).map((tx) => tx.id)).not.toContain(id)
 		const all = must(store.listTransactions({ sort: "id", includeDeleted: true }))
 		expect(all.map((tx) => tx.id)).toContain(id)
