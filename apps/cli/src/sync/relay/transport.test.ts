@@ -1,0 +1,96 @@
+import { describe, expect, it } from "bun:test"
+import type { SignedKeyBundle } from "@trajectonomics/sync-core"
+import { relayClient } from "./client"
+
+const ORIGIN = "https://sync.example.com"
+const TOKEN = "t".repeat(32)
+
+/** A fetch stand-in that records each call and answers with `reply`. */
+function recordingFetch(reply: () => Response) {
+	const calls: { url: string; init: RequestInit }[] = []
+	const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
+		calls.push({ url: String(url), init: init ?? {} })
+		return reply()
+	}) as unknown as typeof fetch
+	return { calls, fetcher }
+}
+
+describe("relay transport", () => {
+	it("sends the bearer token, JSON and no Origin header, and never follows a redirect", async () => {
+		const { calls, fetcher } = recordingFetch(() => Response.json({ version: 1 }))
+		await relayClient({ origin: ORIGIN, token: TOKEN, fetcher }).putKeys({} as SignedKeyBundle)
+		const [call] = calls
+		if (call === undefined) throw new Error("no request was sent")
+		const headers = new Headers(call.init.headers)
+		expect(call.url).toBe(`${ORIGIN}/v1/me/keys`)
+		expect(call.init.method).toBe("PUT")
+		expect(call.init.redirect).toBe("manual")
+		expect(headers.get("Authorization")).toBe(`Bearer ${TOKEN}`)
+		expect(headers.get("Content-Type")).toBe("application/json")
+		expect(headers.has("Origin")).toBe(false)
+	})
+
+	it("sends no Authorization header when no token is set, and no body on a GET", async () => {
+		const { calls, fetcher } = recordingFetch(() => Response.json({}))
+		await relayClient({ origin: ORIGIN, fetcher }).me()
+		const [call] = calls
+		if (call === undefined) throw new Error("no request was sent")
+		const headers = new Headers(call.init.headers)
+		expect(headers.has("Authorization")).toBe(false)
+		expect(headers.has("Content-Type")).toBe(false)
+		expect(call.init.body).toBeUndefined()
+	})
+
+	it("reports a request that outlives its timeout as sync_relay_unreachable", async () => {
+		const fetcher = ((_url: string, init?: RequestInit) =>
+			new Promise<Response>((_resolve, reject) => {
+				init?.signal?.addEventListener("abort", () => reject(new Error("aborted")))
+			})) as unknown as typeof fetch
+		const outcome = await relayClient({ origin: ORIGIN, fetcher, timeoutMs: 10 }).me()
+		expect(outcome).toEqual({ ok: false, code: "sync_relay_unreachable" })
+	})
+
+	it("reads the Sync-Generation header as lowercase hex, and drops one that is not hex", async () => {
+		const answer = (generation: string) =>
+			recordingFetch(
+				() =>
+					new Response('{"version":1}', {
+						status: 200,
+						headers: { "Sync-Generation": generation },
+					}),
+			).fetcher
+		const withHex = await relayClient({ origin: ORIGIN, fetcher: answer("ABCDEF0123") }).putKeys(
+			{} as SignedKeyBundle,
+		)
+		const notHex = await relayClient({ origin: ORIGIN, fetcher: answer("not-hex") }).putKeys(
+			{} as SignedKeyBundle,
+		)
+		expect(withHex.ok && withHex.generation).toBe("abcdef0123")
+		expect(notHex.ok && notHex.generation).toBe(null)
+	})
+
+	it("refuses a 2xx body that is not JSON as a bad-response refusal", async () => {
+		const { fetcher } = recordingFetch(
+			() => new Response("<html>a proxy page</html>", { status: 200 }),
+		)
+		const outcome = await relayClient({ origin: ORIGIN, fetcher }).me()
+		expect(outcome).toMatchObject({
+			ok: false,
+			code: "sync_relay_refused",
+			status: 200,
+			error: "bad-response",
+		})
+	})
+
+	it("names a stale push as error stale, with the stale list as its detail", async () => {
+		const { fetcher } = recordingFetch(() => Response.json({ stale: ["AAAA"] }, { status: 409 }))
+		const outcome = await relayClient({ origin: ORIGIN, fetcher }).push("0".repeat(32), [])
+		expect(outcome).toMatchObject({
+			ok: false,
+			code: "sync_relay_refused",
+			status: 409,
+			error: "stale",
+			detail: { stale: ["AAAA"] },
+		})
+	})
+})
