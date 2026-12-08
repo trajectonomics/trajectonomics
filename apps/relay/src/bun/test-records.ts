@@ -35,13 +35,14 @@ export type LogReply = {
 /** A record's type, id and fields, as a device writes it. */
 export type Plain = { readonly type: string; readonly id: string; readonly fields: JsonObject }
 
-/** One record, encrypted under the epoch-1 keys and signed by the author, as a push carries it. */
+/** One record, encrypted under the epoch's keys (epoch 1 by default) and signed by the author, as a push carries it. */
 export function changeFor(
 	space: Space,
 	signer: { readonly identity: Identity; readonly account: string },
 	record: Plain,
 	baseSeq: number,
 	random: Random,
+	epoch = 1,
 ): {
 	readonly wire: Record<string, unknown>
 	readonly ciphertext: Uint8Array
@@ -51,7 +52,7 @@ export function changeFor(
 		spaceKey: space.spaceKey,
 		indexKey: space.indexKey,
 		spaceId: space.bytes,
-		epoch: 1,
+		epoch,
 		type: record.type,
 		id: record.id,
 		fields: record.fields,
@@ -63,7 +64,7 @@ export function changeFor(
 		ed25519Seed: signer.identity.ed25519Seed,
 		spaceId: space.bytes,
 		author: signer.account,
-		epoch: 1,
+		epoch,
 		logHead,
 		blindId: sealed.blindId,
 		ciphertext: sealed.ciphertext,
@@ -72,7 +73,7 @@ export function changeFor(
 	const wire = {
 		blind_id: toBase64url(sealed.blindId),
 		base_seq: baseSeq,
-		epoch: 1,
+		epoch,
 		log_head: toBase64url(logHead),
 		ciphertext: toBase64url(sealed.ciphertext),
 		signature: toBase64url(signature),

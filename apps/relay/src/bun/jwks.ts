@@ -27,13 +27,18 @@ export type JwksSource = {
 }
 
 type Entry = { readonly set: JSONWebKeySet; readonly atMs: number }
-type IssuerState = { entry?: Entry; attemptMs?: number }
+type IssuerState = {
+	entry?: Entry
+	attemptMs?: number
+	inflight?: Promise<JwksResult> | undefined
+}
 type Fetcher = (url: string, init: { signal: AbortSignal }) => Promise<Response>
 
 /**
  * A JWKS source over an injected fetch and clock. A set lives an hour, a fetch starts at most once a
  * minute per issuer, a failed refresh falls back to the cached set while it is under a day old, and
  * no cache means unavailable (`503`). A made-up `kid` therefore cannot become a stream of fetches.
+ * Concurrent callers share the one fetch in flight.
  */
 export function createJwksSource(fetcher: Fetcher): JwksSource {
 	const states = new Map<string, IssuerState>()
@@ -43,11 +48,25 @@ export function createJwksSource(fetcher: Fetcher): JwksSource {
 			states.set(issuer, state)
 			const kept = fresh(state, nowMs)
 			if (kept !== undefined && options.refresh !== true) return kept
-			const held = throttled(state, nowMs)
-			if (held !== undefined) return held
-			return fetchInto(fetcher, issuer, state, nowMs)
+			return refetch(fetcher, issuer, state, nowMs)
 		},
 	}
+}
+
+/** Joins the fetch in flight, or starts one unless a fetch started under a minute ago answers instead. */
+function refetch(
+	fetcher: Fetcher,
+	issuer: string,
+	state: IssuerState,
+	nowMs: number,
+): Promise<JwksResult> {
+	if (state.inflight !== undefined) return state.inflight
+	const held = throttled(state, nowMs)
+	if (held !== undefined) return Promise.resolve(held)
+	state.inflight = fetchInto(fetcher, issuer, state, nowMs).finally(() => {
+		state.inflight = undefined
+	})
+	return state.inflight
 }
 
 /** Fetches a set into the issuer's state; a failed fetch falls back to the cached set, or is unavailable. */

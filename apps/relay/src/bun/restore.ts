@@ -1,59 +1,73 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync } from "node:fs"
 import type { Random } from "@trajectonomics/sync-core"
 import { markRestored } from "../core/index"
-import { releaseLock, takeLock } from "./lock"
+import { backupProblem } from "./database-check"
+import { takeLock } from "./lock"
 import { type DataPaths, dataPathsOf } from "./paths"
 import { RefusedError } from "./refused"
 import { createSqliteStorage, openDatabase, raiseWrites, writesOf } from "./sqlite"
 import { clearRestoring, markRestoring, readState, writeState } from "./state"
+import { removeDatabaseFiles, swapIn } from "./swap"
 
 export type RestoreReport = { readonly spaces: number; readonly accounts: number }
 
+type Built = { readonly report: RestoreReport; readonly writes: number }
+
 /**
- * Brings a backup back over a data directory, offline: every space and account gets a new generation,
- * and the write count never goes below the last clean stop's (root ADR 0002, decision 11). A restore
- * interrupted part way leaves `RESTORING`, which refuses a start until it is run again.
+ * Brings a backup back over a data directory, offline. The backup is proved first and the restored
+ * database is built beside the live one, so a backup that fails a check, or a failure before the swap,
+ * leaves the data as it was. The live database is kept as `relay.sqlite.before-restore`. Every space
+ * and account gets a new generation, and the write count never goes below the last clean stop's (root
+ * ADR 0002, decision 11). A restore interrupted after the swap leaves `RESTORING`, which refuses a start
+ * until it is run again.
  */
 export function restoreDataDir(dir: string, file: string, random: Random): RestoreReport {
 	if (!existsSync(file)) throw new RefusedError(`no backup at ${file}`)
 	mkdirSync(dir, { recursive: true })
 	const paths = dataPathsOf(dir)
-	takeLock(paths)
+	const lock = takeLock(paths)
 	try {
 		return restoreHeld(paths, file, random)
 	} finally {
-		releaseLock(paths)
+		lock.release()
 	}
 }
 
 function restoreHeld(paths: DataPaths, file: string, random: Random): RestoreReport {
 	const recorded = readState(paths) ?? 0
 	markRestoring(paths)
-	copyOver(paths, file)
-	const db = openDatabase(paths.database)
-	let renewed: RestoreReport & { readonly writes: number }
+	let built: Built
 	try {
-		renewed = db.transaction(() => {
+		built = buildReplacement(paths, file, recorded, random)
+		swapIn(paths)
+	} catch (error) {
+		removeDatabaseFiles(paths.replacement)
+		clearRestoring(paths)
+		throw error
+	}
+	writeState(paths, built.writes)
+	clearRestoring(paths)
+	return built.report
+}
+
+/** Proves the backup, copies it beside the live database, and renews it: new generations, the write count raised. */
+function buildReplacement(paths: DataPaths, file: string, recorded: number, random: Random): Built {
+	const problem = backupProblem(file)
+	if (problem !== undefined) throw new RefusedError(`${file} is not a usable backup: ${problem}`)
+	removeDatabaseFiles(paths.replacement)
+	copyFileSync(file, paths.replacement)
+	const db = openDatabase(paths.replacement)
+	try {
+		return db.transaction((): Built => {
 			const storage = createSqliteStorage(db)
 			markRestored(storage, random)
 			raiseWrites(db, recorded)
 			return {
-				spaces: storage.spaceIds().length,
-				accounts: storage.accountIds().length,
+				report: { spaces: storage.spaceIds().length, accounts: storage.accountIds().length },
 				writes: writesOf(db),
 			}
 		})()
 	} finally {
 		db.close()
 	}
-	writeState(paths, renewed.writes)
-	clearRestoring(paths)
-	return { spaces: renewed.spaces, accounts: renewed.accounts }
-}
-
-/** Replaces the database with the backup, and drops the write-ahead files that belonged to the old one. */
-function copyOver(paths: DataPaths, file: string): void {
-	rmSync(`${paths.database}-wal`, { force: true })
-	rmSync(`${paths.database}-shm`, { force: true })
-	copyFileSync(file, paths.database)
 }

@@ -11,6 +11,12 @@ export function jsonResponse(status: number, body: unknown): Response {
 	})
 }
 
+/** The answer to a failure no handler expected: logged in full, and the body never names the cause. */
+export function serverError(error: unknown): Response {
+	console.error("relay: a request failed", error)
+	return jsonResponse(500, { error: "internal" })
+}
+
 /**
  * Turns a request into the core's, or into the answer the adapter gives first: `413` for a body over
  * the limit (by `content-length`, or by the bytes read), and `400 bad-json` for a body that doesn't parse.

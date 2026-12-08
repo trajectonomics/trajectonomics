@@ -45,16 +45,22 @@ async function serve(env: Env): Promise<number> {
 		console.error(`relay: ${messageOf(error)}`)
 		return 1
 	}
+	const stopped = untilSignal(relay)
 	console.log(`relay listening on ${relay.url} (mode ${parsed.config.auth})`)
-	await untilSignal(relay)
-	return 0
+	return stopped
 }
 
-/** Stops cleanly on SIGINT or SIGTERM: in-flight work finishes, the database closes, and the record is written. */
-function untilSignal(relay: Relay): Promise<void> {
+/** Stops cleanly on SIGINT or SIGTERM: in-flight work finishes, the database closes, and the record is written. A stop that fails exits 1. */
+function untilSignal(relay: Relay): Promise<number> {
 	return new Promise((resolve) => {
 		const stop = () => {
-			relay.stop().then(resolve, resolve)
+			relay.stop().then(
+				() => resolve(0),
+				(error) => {
+					console.error(`relay: stop failed: ${messageOf(error)}`)
+					resolve(1)
+				},
+			)
 		}
 		process.once("SIGINT", stop)
 		process.once("SIGTERM", stop)
