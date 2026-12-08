@@ -239,12 +239,14 @@ stops if it returned `true`. Until the controller has booted, the sub-page shows
 
 - Address input: `type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"`.
   Token input: `type="password"` with the eye (`eye`, `eye-off`), same last three attributes.
-- `relayUrl(input)` in `sync.ts`: trim; add `https://` when there is no scheme; parse with `new URL`;
-  refuse a user name, password, query or fragment (`syncUrlInvalid`); drop trailing `/`.
-- `http:` is accepted only for a private host (`localhost`, `127.*`, `10.*`, `192.168.*`,
-  `172.16.*`–`172.31.*`, `100.64.*`–`100.127.*`, `[::1]`, `*.local`, `*.home.arpa`); any other
-  `http:` is `syncUrlNeedsHttps`. The records are encrypted either way; this keeps the token off the
-  open internet.
+- `relayUrl(input)` in `sync.ts`: trim; add `https://` when there is no scheme; refuse a user name,
+  password, query, fragment or a path other than `/` (`syncUrlInvalid`); drop a trailing `/`. The
+  adapter's `origin_of` applies the same rule, so an address the screen takes is never refused later.
+- `https:` takes any host. `http:` is accepted only with an explicit port, and only to a loopback host
+  (`127.0.0.1`, `localhost`, `[::1]`) or a private IPv4 literal (`10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16`). A name such as `nas.local` needs `https:`. Any other `http:` is
+  `syncUrlNeedsHttps`. The records are encrypted either way; this keeps the token off the open
+  internet (a reversible choice, #1355).
 - The token is trimmed (the relay refuses spaces in it).
 - The address (never the token) is saved in `localStorage` as `openjot_sync_relay` and prefilled, so
   a person who leaves to copy the token does not retype it.
@@ -329,7 +331,7 @@ Android killed the app, comes back to this screen. So "shown once" means "shown 
 | `relay-bad-reply` | server | `syncErrBadReply` | |
 | `account-has-sync` | password | `syncErrHasSync` | button **Add this phone** → `unlock`, address and token kept |
 | `password-weak` | password | `syncErrWeak` | |
-| `password-wrong` | password | `syncErrPasswordWrong` | |
+| `password-wrong` | password | `syncErrPassword` | |
 | `store-failed` | password | `syncErrStore` | |
 | `keys-not-saved` (the controller's own) | off | `syncErrKeys` | |
 | `demo` | password | `syncErrDemo` | |
@@ -661,7 +663,6 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 | `syncErrNoSync` | Nothing to join yet. Turn on Sync on your first phone. | ยังไม่มีข้อมูลให้เข้าร่วม ให้เปิดซิงค์ในเครื่องแรกก่อน |
 | `syncErrKeysHeld` | Your server was restored. Open Sync on a phone you already use, then try again. | เซิร์ฟเวอร์ถูกกู้คืน เปิดหน้าซิงค์ในเครื่องที่ใช้อยู่ก่อน แล้วลองใหม่ |
 | `syncErrPassword` | Wrong sync password. Check spaces and capital letters. | รหัสผ่านซิงค์ไม่ถูก ตรวจช่องว่างและตัวพิมพ์ใหญ่ |
-| `syncErrPasswordWrong` | Sync was started with a different password. Type the one you chose first. | การเปิดซิงค์ครั้งก่อนใช้รหัสผ่านอีกอัน ให้พิมพ์รหัสที่ตั้งไว้ตอนแรก |
 | `syncErrRecovery` | That key doesn't open your records. Check each group. | กุญแจนี้เปิดรายการของคุณไม่ได้ ตรวจทีละกลุ่ม |
 | `syncErrWeak` | Make it longer or harder to guess. | ทำให้ยาวขึ้นหรือเดายากขึ้น |
 | `syncErrKeys` | Couldn't keep the keys on this phone. Use Add this phone to try again. | เก็บกุญแจในเครื่องนี้ไม่ได้ ลองใหม่ด้วย "เพิ่มเครื่องนี้" |
