@@ -32,13 +32,15 @@ setup ([ADR 0019](./0019-the-site-states-the-three-setup-limits-in-its-footer.md
 - The two footer facts leave the page, and the words they stated stay where a visitor reads them. The hero's
   download status says "Download coming soon", and the FAQ's "When can I download the app?" answers "Soon."
   The FAQ's "Why Thai baht only?" says the first releases model Thailand, in Thai baht. The English and Thai
-  Dictionaries both carry these words.
-- The product footer's "Report a bug" link goes with it. The organisation footer keeps the repository's
-  GitHub link and the licence.
+  Dictionaries both carry these words. No built-file check requires them any more: `hero.test.ts` pins the
+  hero's download status, and the FAQ's answer is the Dictionary's. This replaces the three setup facts
+  [ADR 0019](./0019-the-site-states-the-three-setup-limits-in-its-footer.md) asked the footer to state.
+- The product footer's "Report a bug" link moves into the organisation footer's Open source column, beside
+  the repository, the organisation and the licence, so every page keeps a way to report a bug.
 - The Not-found page ends with the organisation footer, so a miss lists the products and the pages too.
-- The disclaimer's words do not change. No footer but OpenRetire's states it.
-- The visual baselines of the OpenRetire, Sync and Not-found pages are deleted. CI writes them again on its
-  next browser run, as [`apps/site/AGENTS.md`](../../AGENTS.md) describes.
+- The disclaimer's words do not change. No footer states it: the OpenRetire page states it once, after its
+  FAQ, and the built-file check `DISCLAIMER_NOT_RENDERED` / `DISCLAIMER_ON_OTHER_PAGE` holds every other page,
+  the Not-found page included, to none.
 - This decision amends [ADR 0004](./0004-landing-page-redesign.md),
   [ADR 0019](./0019-the-site-prints-the-release-from-a-committed-snapshot.md),
   [ADR 0019](./0019-the-site-states-the-three-setup-limits-in-its-footer.md),

@@ -4,6 +4,11 @@
  * `text-muted-foreground` Semantic Token Role, set on the element.
  */
 
+/* One line of fine print, not a section: the block keeps only a small gap above the footer. */
+.page-disclaimer-block > .section-inner {
+	padding-block: 1.5rem 2.5rem;
+}
+
 .page-disclaimer {
 	max-width: 48rem;
 	margin: 0;

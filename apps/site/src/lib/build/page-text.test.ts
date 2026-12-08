@@ -56,6 +56,20 @@ describe("the text every page renders", () => {
 		expect(failures.map((failure) => failure.code)).toEqual(["DISCLAIMER_ON_OTHER_PAGE"])
 	})
 
+	it("fails the Not-found page that states the OpenRetire disclaimer", () => {
+		const disclaimer = dictionaryFor("en").disclaimer
+		const failures = checkPageText([
+			{ path: "404.html", content: `<main><p>${disclaimer}</p></main>` },
+		])
+		expect(failures.map((failure) => failure.code)).toEqual(["DISCLAIMER_ON_OTHER_PAGE"])
+	})
+
+	it("leaves the Not-found page alone when it states no disclaimer", () => {
+		expect(
+			checkPageText([{ path: "404.html", content: "<main><h1>Not found</h1></main>" }]),
+		).toEqual([])
+	})
+
 	it("leaves the organisation home alone, which states no disclaimer", () => {
 		expect(checkPageText([home("en", orgBody())])).toEqual([])
 	})
