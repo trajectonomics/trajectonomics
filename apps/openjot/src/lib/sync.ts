@@ -1,0 +1,346 @@
+// Sync's pure rules for the screens: the status the adapter reports, the relay address, the
+// recovery-key check, what the Keystore reports, and the words for each failure code. No DOM, no
+// Svelte and no Tauri imports, so the unit tests load it in plain Node.
+
+import type { I18nKey } from "./i18n.ts";
+import type { SyncStatus } from "./api.ts";
+
+export type { SyncStatus };
+
+type SyncState = SyncStatus["state"];
+type HeldAuthor = SyncStatus["held"][number];
+
+/** The status of a phone where Sync is off, before anything has been read. */
+export function offStatus(): SyncStatus {
+  return {
+    state: "off",
+    problem: null,
+    reason: null,
+    held: [],
+    waiting: 0,
+    quarantined: 0,
+    reviewFlags: 0,
+    lastRunAt: null,
+    relayHost: null,
+    notice: null,
+    warnings: [],
+    applied: 0,
+  };
+}
+
+/** A status that says the last thing went wrong, with the fixed code of the problem. */
+export function problemStatus(code: string): SyncStatus {
+  return { ...offStatus(), state: "problem", problem: code };
+}
+
+const FIXED_CODE = /^[a-z][a-z0-9-]{0,63}$/;
+
+/**
+ * The code of a failed command. The adapter rejects with one fixed code; anything else reads as
+ * "unknown", because a message can name a record or a relay and must never reach the screen.
+ */
+export function fixedCode(error: unknown): string {
+  return typeof error === "string" && FIXED_CODE.test(error) ? error : "unknown";
+}
+
+const STATES: readonly SyncState[] = [
+  "off",
+  "locked",
+  "idle",
+  "syncing",
+  "held",
+  "problem",
+  "needs-setup",
+];
+
+/** Raised inside the parser for a reply that does not have the shape of a status. */
+class MalformedReply extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stateOf(value: unknown): SyncState {
+  const found = STATES.find((known) => known === value);
+  if (found === undefined) throw new MalformedReply();
+  return found;
+}
+
+function textOrNull(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string") return value;
+  throw new MalformedReply();
+}
+
+/** A count: a whole, non-negative number. An absent one is 0. */
+function countOf(value: unknown): number {
+  if (value === undefined) return 0;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  throw new MalformedReply();
+}
+
+/** A time in milliseconds, or null when there is none. */
+function timeOrNull(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  return countOf(value);
+}
+
+function textList(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+    return value as string[];
+  }
+  throw new MalformedReply();
+}
+
+function heldList(value: unknown): HeldAuthor[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new MalformedReply();
+  return value.map((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.author !== "string") throw new MalformedReply();
+    return { author: entry.author, count: countOf(entry.count), deleted: countOf(entry.deleted) };
+  });
+}
+
+/**
+ * The status a command answered with. Missing fields take their defaults. A reply that is not a
+ * status at all reads as a problem with the code `bad-status`, so a screen never guesses.
+ */
+export function parseSyncStatus(raw: unknown): SyncStatus {
+  if (!isRecord(raw)) return problemStatus("bad-status");
+  try {
+    return {
+      state: stateOf(raw.state),
+      problem: textOrNull(raw.problem),
+      reason: textOrNull(raw.reason),
+      held: heldList(raw.held),
+      waiting: countOf(raw.waiting),
+      quarantined: countOf(raw.quarantined),
+      reviewFlags: countOf(raw.reviewFlags),
+      lastRunAt: timeOrNull(raw.lastRunAt),
+      relayHost: textOrNull(raw.relayHost),
+      notice: textOrNull(raw.notice),
+      warnings: textList(raw.warnings),
+      applied: countOf(raw.applied),
+    };
+  } catch {
+    // The field readers throw nothing but MalformedReply, so every throw here is a malformed reply.
+    return problemStatus("bad-status");
+  }
+}
+
+/** What the Keystore holds, as its bridge reports it (`SyncKeystore.load`). */
+export type SyncKeysRead =
+  | { state: "none" }
+  | { state: "unreadable" }
+  | { state: "error" }
+  | { state: "ok"; blob: string; recoveryKey?: string };
+
+/**
+ * Reads the bridge's JSON. Anything that is not one of its answers is `error`, and an `error` keeps
+ * a locked state locked: a Keystore fault must never drop the sync state.
+ */
+export function parseSyncKeys(json: unknown): SyncKeysRead {
+  if (typeof json !== "string") return { state: "error" };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return { state: "error" };
+  }
+  if (!isRecord(raw)) return { state: "error" };
+  switch (raw.state) {
+    case "none":
+      return { state: "none" };
+    case "unreadable":
+      return { state: "unreadable" };
+    case "ok": {
+      if (typeof raw.blob !== "string" || raw.blob === "") return { state: "error" };
+      if (raw.recoveryKey === undefined || raw.recoveryKey === "") {
+        return { state: "ok", blob: raw.blob };
+      }
+      if (typeof raw.recoveryKey !== "string") return { state: "error" };
+      return { state: "ok", blob: raw.blob, recoveryKey: raw.recoveryKey };
+    }
+    default:
+      return { state: "error" };
+  }
+}
+
+/** The result of reading the relay address the person typed: its origin and path, or the word for why not. */
+export type RelayAddress =
+  | { ok: true; url: string }
+  | { ok: false; error: "syncUrlInvalid" | "syncUrlNeedsHttps" };
+
+const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+/**
+ * Whether a plain `http:` host stays on the home network: a private IPv4 address (the URL parser
+ * has already written it in dotted decimal), or a name that is local by convention. A public name
+ * is not private, whatever it looks like.
+ */
+function isPrivateHost(host: string): boolean {
+  const address = IPV4.exec(host);
+  if (address !== null) {
+    const first = Number(address[1]);
+    const second = Number(address[2]);
+    return (
+      first === 127 ||
+      first === 10 ||
+      (first === 192 && second === 168) ||
+      (first === 172 && second >= 16 && second <= 31) ||
+      (first === 100 && second >= 64 && second <= 127)
+    );
+  }
+  return (
+    host === "localhost" ||
+    host === "[::1]" ||
+    host.endsWith(".local") ||
+    host.endsWith(".home.arpa")
+  );
+}
+
+/**
+ * The relay's origin and path from what the person typed. `https://` is added when there is no
+ * scheme and a trailing slash is dropped. A user name, password, query or fragment is refused, and
+ * plain `http:` is accepted only for a private host, because the token must stay off the open net.
+ */
+export function relayUrl(input: string): RelayAddress {
+  const invalid: RelayAddress = { ok: false, error: "syncUrlInvalid" };
+  const typed = input.trim();
+  if (typed === "") return invalid;
+  let url: URL;
+  try {
+    url = new URL(SCHEME.test(typed) ? typed : `https://${typed}`);
+  } catch {
+    return invalid;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return invalid;
+  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+    return invalid;
+  }
+  if (url.protocol === "http:" && !isPrivateHost(url.hostname)) {
+    return { ok: false, error: "syncUrlNeedsHttps" };
+  }
+  const path = url.pathname.replace(/\/+$/, "");
+  return { ok: true, url: `${url.protocol}//${url.host}${path}` };
+}
+
+/** The characters a recovery key has once its spaces and dashes are taken out. */
+export const RECOVERY_KEY_CHARACTERS = 56;
+
+/** How many characters a typed recovery key has, not counting its spaces and dashes. */
+export function recoveryKeyLength(input: string): number {
+  return [...input.replace(/[\s-]/g, "")].length;
+}
+
+/** The recovery key is written in 14 groups, numbered from 0 to 13. */
+export const RECOVERY_GROUPS = 14;
+
+/**
+ * The two groups the check step asks for: different, and sorted. `random` returns a number from 0
+ * up to, but not including, 1. `Math.random` is enough: it picks what to ask and protects nothing.
+ */
+export function pickCheckGroups(random: () => number): [number, number] {
+  const first = Math.floor(random() * RECOVERY_GROUPS);
+  let second = Math.floor(random() * (RECOVERY_GROUPS - 1));
+  if (second >= first) second += 1;
+  return first < second ? [first, second] : [second, first];
+}
+
+/** A typed group read the way the key is written: surrounding spaces dropped, upper case, `O` as `0`, and `I` and `L` as `1`. */
+export function normaliseGroup(input: string): string {
+  return input.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+}
+
+/** The screen a failure is shown on: the Turn on flow, the Add flow, or the status screen's problem card. */
+export type SyncFailure = "turn-on" | "add" | "problem";
+
+/** The words for one code on one screen: their key, and whether the code is printed under them. */
+export interface SyncWord {
+  readonly key: I18nKey;
+  readonly showCode: boolean;
+}
+
+function word(key: I18nKey, showCode = false): SyncWord {
+  return { key, showCode };
+}
+
+/** A code the screen does not list reads as this: the general words, with the code under them. */
+const OTHER_WORD = word("syncErrOther", true);
+const UNTRUSTED_WORD = word("syncErrUntrusted", true);
+
+/**
+ * Every failure code the screens know, with its words on each screen.
+ * A code with no row for a screen reads as `OTHER_WORD`.
+ */
+const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>> = new Map([
+  [
+    "relay-unreachable",
+    {
+      "turn-on": word("syncErrNoServer"),
+      add: word("syncErrNoServer"),
+      problem: word("syncErrUnreachable"),
+    },
+  ],
+  [
+    "relay-unauthorized",
+    {
+      "turn-on": word("syncErrToken"),
+      add: word("syncErrToken"),
+      problem: word("syncErrTokenRun", true),
+    },
+  ],
+  [
+    "relay-bad-reply",
+    {
+      "turn-on": word("syncErrBadReply"),
+      add: word("syncErrBadReply"),
+      problem: word("syncErrBadReply", true),
+    },
+  ],
+  ["account-has-sync", { "turn-on": word("syncErrHasSync") }],
+  ["no-sync-account", { add: word("syncErrNoSync") }],
+  ["password-weak", { "turn-on": word("syncErrWeak") }],
+  [
+    "password-wrong",
+    { "turn-on": word("syncErrPassword"), add: word("syncErrPassword") },
+  ],
+  ["recovery-wrong", { add: word("syncErrRecovery") }],
+  ["keys-held", { add: word("syncErrKeysHeld") }],
+  [
+    "space-missing",
+    { add: word("syncErrSpaceGone"), problem: word("syncErrSpaceGone", true) },
+  ],
+  [
+    "space-deleted",
+    { add: word("syncErrSpaceGone"), problem: word("syncErrSpaceGone", true) },
+  ],
+  ["keys-corrupt", { add: UNTRUSTED_WORD }],
+  ["bad-log", { add: UNTRUSTED_WORD }],
+  ["space-not-yours", { add: UNTRUSTED_WORD }],
+  ["unknown-epoch", { add: UNTRUSTED_WORD }],
+  ["envelope-not-for-account", { add: UNTRUSTED_WORD }],
+  ["bad-state", { add: UNTRUSTED_WORD }],
+  [
+    "store-failed",
+    {
+      "turn-on": word("syncErrStore"),
+      add: word("syncErrStore"),
+      problem: word("syncErrStore", true),
+    },
+  ],
+  [
+    "keys-not-saved",
+    { "turn-on": word("syncErrKeys"), add: word("syncErrKeys") },
+  ],
+  ["demo", { "turn-on": word("syncErrDemo"), add: word("syncErrDemo") }],
+  ["pull-too-large", { problem: word("syncErrTooLarge", true) }],
+  ["devices-disagree", { problem: word("syncErrDisagree", true) }],
+]);
+
+/** The words for a failure code on the given screen. */
+export function syncFailureWord(code: string, failure: SyncFailure): SyncWord {
+  return FAILURE_WORDS.get(code)?.[failure] ?? OTHER_WORD;
+}

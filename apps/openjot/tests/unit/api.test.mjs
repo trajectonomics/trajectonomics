@@ -336,3 +336,38 @@ test("in a browser the same share downloads a blob through an anchor", () => {
     URL.revokeObjectURL = saved.revokeObjectURL;
   }
 });
+
+test("the sync wrappers name their command and send the arguments by name", async () => {
+  const cases = [
+    [
+      () => api.syncCheckPassword("correct horse battery"),
+      "sync_check_password",
+      { password: "correct horse battery" },
+    ],
+    [() => api.syncGeneratePassphrase(), "sync_generate_passphrase", {}],
+    [() => api.syncUnlock(""), "sync_unlock", { keystoreBlob: "" }],
+    [
+      () => api.syncTurnOn({ relayUrl: "http://10.0.2.2:8787", token: "t", password: "p" }),
+      "sync_turn_on",
+      { relayUrl: "http://10.0.2.2:8787", token: "t", password: "p" },
+    ],
+    [
+      () =>
+        api.syncAddPhone({
+          relayUrl: "https://sync.example.com",
+          token: null,
+          password: null,
+          recoveryKey: "k",
+        }),
+      "sync_add_phone",
+      { relayUrl: "https://sync.example.com", token: null, password: null, recoveryKey: "k" },
+    ],
+    [() => api.syncDecideHold(true), "sync_decide_hold", { approve: true }],
+    [() => api.syncNow(), "sync_now", {}],
+  ];
+  for (const [call, command, args] of cases) {
+    const sent = await record(call);
+    assert.equal(sent.command, command);
+    assert.deepEqual(sent.args, args, command);
+  }
+});

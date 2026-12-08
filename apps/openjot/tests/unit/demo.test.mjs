@@ -1161,3 +1161,29 @@ test("the Demo lists every photo path in use, sorted and unique", () => {
     "photos/bill_2.jpg",
   ]);
 });
+
+test("the Demo scores a Sync password by its length and draws the fixed passphrase", () => {
+  const state = demoState();
+  const now = new Date(2026, 2, 18, 12);
+  assert.deepEqual(runCommand(state, "sync_check_password", { password: "a".repeat(11) }, now), {
+    length: 11,
+    score: 1,
+    ok: false,
+  });
+  assert.deepEqual(runCommand(state, "sync_check_password", { password: "a".repeat(12) }, now), {
+    length: 12,
+    score: 4,
+    ok: true,
+  });
+  // The length counts code points, so each emoji is one character.
+  assert.deepEqual(runCommand(state, "sync_check_password", { password: "😀".repeat(12) }, now), {
+    length: 12,
+    score: 4,
+    ok: true,
+  });
+  assert.equal(
+    runCommand(state, "sync_generate_passphrase", {}, now),
+    "lantern copper unveil drizzle mosaic tadpole",
+  );
+  assert.equal(runCommand(state, "sync_status", {}, now).applied, 0);
+});

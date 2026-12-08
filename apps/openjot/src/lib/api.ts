@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { isLocalWrite, LOCAL_WRITE_EVENT } from "./syncWrites.ts";
 import type {
   Account,
   AddHoldingInput,
@@ -111,6 +112,15 @@ declare global {
       startUpdate?(): void;
       /** Installs a downloaded update. Only the Restart card calls this. */
       completeUpdate?(): void;
+      // Sync's keys in the Android Keystore. None of them throws into JavaScript.
+      /** Seals the keystore blob and the recovery key ("" for none). True when both are kept. */
+      syncSaveKeys?(blob: string, recoveryKey: string): boolean;
+      /** One JSON object: `{state}` with `none`, `unreadable` or `error`, or `ok` with `blob` and an optional `recoveryKey`. */
+      syncLoadKeys?(): string;
+      /** Removes the recovery key only. True when it is gone. */
+      syncForgetRecoveryKey?(): boolean;
+      /** Removes both values and the alias. True when they are gone. */
+      syncClearKeys?(): boolean;
     };
   }
 }
@@ -130,22 +140,50 @@ export interface ImportStatementReport {
 /** Sync's state on this phone, as `sync_status` gives it: fixed codes and counts, never a record or a secret. */
 export type SyncStatus = {
   state: "off" | "locked" | "idle" | "syncing" | "held" | "problem" | "needs-setup";
+  /** The fixed code of the problem, with `problem`; null otherwise. */
   problem: string | null;
+  /** Why setup is needed, with `needs-setup` (`restored-copy`). */
   reason: string | null;
-  held: { author: string; count: number }[];
+  /** One entry per author. `count` is every held change; `deleted` is how many of them delete their record. */
+  held: { author: string; count: number; deleted: number }[];
   waiting: number;
   quarantined: number;
+  /** Rows flagged for review that could not sync. */
   reviewFlags: number;
   lastRunAt: number | null;
   relayHost: string | null;
+  /** A fixed notice, such as `copy-failed`. */
   notice: string | null;
+  /** Fixed codes of the last run's warnings, such as `too-large`. A warning does not stop a run. */
+  warnings: string[];
+  /** Records this call wrote into the database; 0 from `sync_status`. */
+  applied: number;
 };
+
+/** How strong a Sync password is: `length` counts code points; `ok` is 12 to 1024 characters with a score of 4. */
+export type SyncPasswordCheck = { length: number; score: number; ok: boolean };
 
 /** What turning Sync on gives: the recovery key, shown once, and the keystore blob the app seals. */
 export type SyncTurnOnReply = { recoveryKey: string; keystoreBlob: string };
 
 /** What adding a phone gives: the keystore blob the app seals. */
 export type SyncKeystoreReply = { keystoreBlob: string };
+
+/**
+ * Tauri's invoke, with one addition: after a command that changes records or settings succeeds,
+ * the window gets `openjot:local-write` (syncWrites.ts), so Sync can run a few seconds later.
+ */
+async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const result = await tauriInvoke<T>(command, args);
+  if (
+    isLocalWrite(command) &&
+    typeof window !== "undefined" &&
+    typeof window.dispatchEvent === "function"
+  ) {
+    window.dispatchEvent(new Event(LOCAL_WRITE_EVENT));
+  }
+  return result;
+}
 
 export const api = {
   getHomeData: (periodOffset: number, accountIds?: string[]) =>
@@ -442,6 +480,13 @@ export const api = {
 
   /** Turns Sync off on this phone: the keys and the saved state go, and the records stay. */
   syncTurnOff: () => invoke<SyncStatus>("sync_turn_off"),
+
+  /** Scores a Sync password in Rust. The password is passed through and never logged. */
+  syncCheckPassword: (password: string) =>
+    invoke<SyncPasswordCheck>("sync_check_password", { password }),
+
+  /** Six words from the EFF list, drawn in Rust so the words never pass through JavaScript first. */
+  syncGeneratePassphrase: () => invoke<string>("sync_generate_passphrase"),
 };
 
 export function hasAndroidBridge(): boolean {
