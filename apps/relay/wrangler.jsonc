@@ -1,5 +1,5 @@
 {
-	// The hosted relay at sync.trajectonomics.com (relay ADR 0002). Nothing deploys from this PR.
+	// The hosted relay at sync.trajectonomics.com (relay ADR 0002). Deployed from main by .github/workflows/deploy.yml (docs/runbooks/deploy.md).
 	"name": "relay",
 	"main": "src/cloudflare/worker/index.ts",
 	"compatibility_date": "2026-11-01",

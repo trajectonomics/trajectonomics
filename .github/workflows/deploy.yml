@@ -2,16 +2,17 @@ name: Deploy
 
 # Deploys the Site (worker "site", apps/site), the Docs Portal (worker "docs", apps/docs), the
 # blog (worker "blog", apps/blog), the data Worker (worker "data", apps/data), the auth Worker
-# (worker "auth", apps/auth), the intake Worker (worker "intake", apps/intake) and OpenJot's
-# download and comparison Worker (worker "moojot-site", apps/openjot/site) to Cloudflare Workers
-# from main. Every static site is served under one host: the Site at trajectonomics.com (with
-# OpenJot's page at /openjot), the docs at /docs, the blog at /blog and the data site at /data. The
+# (worker "auth", apps/auth), the intake Worker (worker "intake", apps/intake), the hosted sync relay
+# (worker "relay", apps/relay) and OpenJot's download and comparison Worker (worker "moojot-site",
+# apps/openjot/site) to Cloudflare Workers from main. Every static site is served under one host:
+# the Site at trajectonomics.com (with OpenJot's page at /openjot), the docs at /docs, the blog at /blog and the data site at /data. The
 # Site owns the apex as a Custom Domain; the docs, blog and data Workers declare zone routes for
 # their paths and keep their old subdomains for redirects. The auth Worker is on its own origin on
 # purpose: platform.trajectonomics.com is a Custom Domain, so an XSS on a site sharing one host
 # cannot make credentialed requests to its endpoints. Its old host auth.trajectonomics.com stays
 # attached for older clients (auth ADR 0006). The intake Worker is on its own origin too, a Custom
-# Domain at intake.trajectonomics.com.
+# Domain at intake.trajectonomics.com. The relay Worker (apps/relay, relay ADR 0002) is a Custom
+# Domain at sync.trajectonomics.com with Durable Objects and the D1 database traj-relay.
 # The OpenJot Worker declares zone routes for its short links, API (including the tester sign-up),
 # analytics proxy and comparison page under /openjot, and keeps openjot.trajectonomics.com and
 # moojot.trajectonomics.com only to redirect (and to relay /ingest). It reads D1 openjot-testers.
@@ -27,8 +28,8 @@ name: Deploy
 #                         (the Site's build refreshes the Star snapshot first; see "Refresh the star count").
 #
 # Safety switch: nothing runs until the repository variable DEPLOYS_ENABLED is true. It needs the
-# secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit; D1: Edit for the data, auth, OpenJot and
-# intake Workers) and CLOUDFLARE_ACCOUNT_ID.
+# secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, which covers Durable Objects; D1: Edit for
+# the data, auth, OpenJot, intake and relay Workers) and CLOUDFLARE_ACCOUNT_ID.
 on:
   push:
     branches: [main]
@@ -39,7 +40,7 @@ on:
       app:
         description: Which worker to deploy.
         type: choice
-        options: [all, site, docs, blog, data, auth, intake, openjot]
+        options: [all, site, docs, blog, data, auth, intake, relay, openjot]
         default: all
 
 permissions:
@@ -73,7 +74,7 @@ jobs:
               exit 1
             fi
             case "$APP" in
-            all) apps='["site","docs","blog","data","auth","intake","openjot"]' ;;
+            all) apps='["site","docs","blog","data","auth","intake","relay","openjot"]' ;;
             *) apps="[\"$APP\"]" ;;
             esac
           else
@@ -90,9 +91,11 @@ jobs:
             # own folder is unchanged.
             site_shared=(apps/web apps/cli/src packages/core apps/openjot/src apps/openjot/static apps/openjot/docs apps/openjot/package.json apps/openjot/svelte.config.js apps/openjot/vite.config.js apps/openjot/turbo.json apps/openjot/scripts)
             apps='[]'
-            for app in site docs blog data auth intake; do
+            for app in site docs blog data auth intake relay; do
               paths=("apps/$app" "${shared[@]}")
               if [ "$app" = "site" ]; then paths+=("${site_shared[@]}"); fi
+              # The relay bundles packages/sync-core, so a change there redeploys it too.
+              if [ "$app" = "relay" ]; then paths+=(packages/sync-core); fi
               if [ -n "$(git diff --name-only "$base" "$SHA" -- "${paths[@]}")" ]; then
                 apps=$(jq -c --arg app "$app" '. + [$app]' <<<"$apps")
               fi
@@ -186,6 +189,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler d1 migrations apply traj-intake --remote
+
+      - name: Apply the relay D1 migrations
+        if: matrix.app == 'relay'
+        working-directory: apps/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler d1 migrations apply traj-relay --remote
 
       - name: Apply the OpenJot D1 migrations
         if: matrix.app == 'openjot'
