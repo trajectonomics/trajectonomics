@@ -98,5 +98,6 @@
 
 .post-fair-play a {
 	color: var(--ds-color-foreground);
+	text-decoration: underline;
 	text-underline-offset: 4px;
 }
