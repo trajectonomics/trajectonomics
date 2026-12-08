@@ -187,6 +187,8 @@ pub struct StateParts {
     /// The seqs an open sync's pages changed, each with the value it had when the sync began, so an aborted sync puts
     /// them back (F1). Empty when no sync is open.
     pub sync_seqs: BTreeMap<String, Option<i64>>,
+    /// The device's point when the open sync began, so an aborted sync puts it back. `None` when no sync is open.
+    pub sync_point: Option<i64>,
 }
 
 /// The device's state. Its records are kept sorted by type, then id, in UTF-8 order, so a record's
@@ -226,6 +228,7 @@ pub struct EngineState {
     pub sync_from: Option<i64>,
     pub push_marks: BTreeMap<RecordKey, PushMark>,
     pub sync_seqs: BTreeMap<String, Option<i64>>,
+    pub sync_point: Option<i64>,
 }
 
 impl EngineState {
@@ -362,6 +365,7 @@ impl EngineState {
             sync_from: parts.sync_from,
             push_marks: parts.push_marks,
             sync_seqs: parts.sync_seqs,
+            sync_point: parts.sync_point,
         })
     }
 
@@ -648,6 +652,8 @@ pub struct EngineStateWire {
     /// The seqs an open sync's pages changed, with the value each had when the sync began (F1). Empty when no sync is open.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sync_seqs: BTreeMap<String, Option<i64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_point: Option<i64>,
 }
 
 impl From<EngineState> for EngineStateWire {
@@ -734,6 +740,7 @@ impl From<EngineState> for EngineStateWire {
                 })
                 .collect(),
             sync_seqs: state.sync_seqs,
+            sync_point: state.sync_point,
         }
     }
 }
@@ -863,6 +870,7 @@ impl TryFrom<EngineStateWire> for EngineState {
             sync_from: wire.sync_from,
             push_marks,
             sync_seqs: wire.sync_seqs,
+            sync_point: wire.sync_point,
         })?;
         if stored_heads.is_some_and(|stored| stored != state.known_heads) {
             return Err("knownHeads are not the hashes of the log's entries".to_string());

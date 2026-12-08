@@ -9,7 +9,7 @@
 //! id, which the next push is based on. A settled sync reports the records it changed (`apply`) and asks for
 //! a push when some records still need one (`push-ready`). A page that says `more` asks for the next one.
 //! An open sync holds at most [`MAX_PENDING`] candidates; past that it ends with `pull-too-large`, applies
-//! nothing, puts back the seqs its pages booked ([`abort_too_large`]), and its cursor goes back to where it began. A change
+//! nothing, puts back the seqs and the point its pages moved ([`abort_too_large`]), and its cursor goes back to where it began. A change
 //! that would leave its record as it is is applied as it arrives and never held (see `book_candidate`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -81,6 +81,7 @@ pub(super) fn pull(
     let before = state.highest_seq;
     if state.sync_from.is_none() {
         state.sync_from = Some(before);
+        state.sync_point = Some(state.point);
         state.sync_seqs.clear();
     }
     let checked: Vec<Checked> = {
@@ -163,6 +164,7 @@ pub(super) fn pull(
     let (settled, changed) = settle(state, list, now_ms);
     state.first_pull = false;
     state.sync_from = None;
+    state.sync_point = None;
     state.sync_seqs.clear();
     state.clean_since_push = true;
     verdicts.extend(settled);
@@ -182,10 +184,11 @@ pub(super) fn pull(
 /// What its pages booked is undone (F1). Each seq it changed goes back to the value it had when the sync began, so a
 /// push is never based on a seq whose change this device never merged. The waiting and quarantined changes it booked
 /// came from changes after the cursor the sync began at, and the rewound cursor pulls those again, so they are removed.
-/// Everything else stays as the settled actions since then left it: a local edit's dirty mark, a deny's push mark, and a
-/// quarantined copy a local edit or an accepted push dropped must not come back, and a no-op's point and dirty mark are
-/// facts about the relay that the pull from the same cursor brings back anyway. The clock never moves back, and neither
-/// does the dirty-mark counter.
+/// The point goes back to its value when the sync began. The only change an open sync applies is a no-op, and a no-op
+/// moved the point to its seq, which the rewound cursor pulls again. Everything else stays as the settled actions since
+/// then left it: a local edit's dirty mark, a deny's push mark, and a quarantined copy a local edit or an accepted push
+/// dropped must not come back, and a no-op's dirty mark is a fact about the relay that the pull from the same cursor
+/// brings back anyway. The clock never moves back, and neither does the dirty-mark counter.
 fn abort_too_large(state: &mut EngineState) -> Output {
     state.pending.clear();
     if let Some(from) = state.sync_from.take() {
@@ -193,6 +196,9 @@ fn abort_too_large(state: &mut EngineState) -> Output {
         state.waiting.retain(|item| item.seq <= from);
         state.quarantined_changes.retain(|item| item.seq <= from);
         state.quarantined.retain(|seq| *seq <= from);
+    }
+    if let Some(point) = state.sync_point.take() {
+        state.point = point;
     }
     for (blind, before) in std::mem::take(&mut state.sync_seqs) {
         match before {

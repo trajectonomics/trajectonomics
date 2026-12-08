@@ -3,12 +3,14 @@
 //! counts, the recheck of quarantined and waiting changes, the pull cap, and the shapes the engine refuses. The
 //! changes come from one or two devices of one account through the in-memory relay.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 
 use super::convert::to_serde;
 use super::exchange_tests::{
-    ACCOUNT, DAY_MS, Device, NOW_MS, PASSWORD, SEED, SeededRandom, blind_of, clock_at, count,
-    create_account, edit, join_device, notes, problems, refusals, snapshot, wire_record,
+    ACCOUNT, DAY_MS, Device, MAX_ROUNDS, NOW_MS, PASSWORD, SEED, SeededRandom, blind_of, clock_at,
+    count, create_account, edit, join_device, notes, problems, refusals, snapshot, wire_record,
 };
 use super::pull::MAX_PENDING;
 use super::state::{Candidate, ChangeKind, EngineState, Waiting};
@@ -18,6 +20,7 @@ use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::change::{ChangeFields, sign_change};
 use crate::sync::core::jcs::{JsonObject, JsonValue};
+use crate::sync::core::merge::RecordState;
 use crate::sync::core::record::{RecordInput, encrypt_record};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::wire_limits::WIRE_LIMITS;
@@ -730,43 +733,173 @@ fn a_held_create_denied_on_a_device_without_the_record_becomes_a_tombstone_on_bo
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);
     first.run(Input::LocalRecords {
-        records: notes(600, "a", "start"),
+        records: notes(20, "a", "start"),
     });
     first.push_all(&mut relay);
     let mut second = join_device(&relay, SEED + 10);
     second.sync(&relay);
-    // The owner edits 600 records the second device holds, which holds the owner's changes, and creates three records
-    // the second device does not hold. A create never counts toward the hold, but the owner's changes hold its creates.
-    for n in 0..600 {
+    // The owner edits five of the twenty records the second device holds. Five changes are more than a fifth of twenty,
+    // so the owner's changes are held. The owner also creates 600 records the second device does not hold. A create never
+    // counts toward the hold, but it is held with its author's other changes, and 600 creates are above the 500 cap.
+    for n in 0..5 {
         edit(&mut first, &format!("n{n:04}"), "a", json!("first"));
     }
     first.run(Input::LocalRecords {
-        records: (600..603)
+        records: (20..620)
             .map(|n| wire_record("note", &format!("n{n:04}"), "a", json!("new")))
             .collect(),
     });
     first.push_all(&mut relay);
 
     let pulled = second.sync(&relay);
-    assert_eq!(count(&pulled, VerdictKind::Held), 603);
-    assert!(second.state.record("note", "n0600").is_none());
+    assert_eq!(count(&pulled, VerdictKind::Held), 605);
+    assert!((20..620).all(|n| second.state.record("note", &format!("n{n:04}")).is_none()));
 
-    // Denying pushes the device's own values back. The creates have none, so their records go out as tombstones.
+    // Denying pushes the device's own values back. The creates have none, so their records go out as tombstones that carry
+    // the fields the owner created them with. The five edited records go back as restores.
     second.run(Input::Deny);
-    second.push_all(&mut relay);
-    assert!(is_deleted(&second.state, "note", "n0600"));
-    assert!(is_deleted(&second.state, "note", "n0602"));
+    let denied = second.push_all(&mut relay);
+    assert_eq!(denied.sizes.iter().sum::<usize>(), 605);
+    assert!((20..620).all(|n| is_deleted(&second.state, "note", &format!("n{n:04}"))));
 
-    // The first device takes the tombstones, and its own copy of each record is deleted too. The tombstone carries no
-    // fields of its own, so the first device's copy keeps its field and pushes the merged record once; the second
-    // device then takes that version, and the two devices hold the same records.
-    first.sync(&relay);
-    assert!(is_deleted(&first.state, "note", "n0600"));
-    assert!(!is_deleted(&first.state, "note", "n0001"));
-    first.push_all(&mut relay);
-    second.sync(&relay);
-    assert!(is_deleted(&second.state, "note", "n0600"));
+    // Both devices run until neither has anything to send, as the adapter does. The tombstones carry every field the
+    // owner holds, so the owner has nothing to push back, and no denied change is held again on either device.
+    let mut held = 0;
+    for _ in 0..MAX_ROUNDS {
+        for device in [&mut first, &mut second] {
+            held += count(&device.sync(&relay), VerdictKind::Held);
+        }
+        let mut sent = 0;
+        for device in [&mut first, &mut second] {
+            let run = device.push_all(&mut relay);
+            sent += run.sizes.len();
+            held += count(&run.outputs, VerdictKind::Held);
+        }
+        if sent == 0 && first.state.dirty.is_empty() && second.state.dirty.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(held, 0, "no denied change is held again");
+    for device in [&first, &second] {
+        assert!((20..620).all(|n| is_deleted(&device.state, "note", &format!("n{n:04}"))));
+        assert!((0..5).all(|n| !is_deleted(&device.state, "note", &format!("n{n:04}"))));
+        assert_eq!(
+            note_field(&device.state, "n0000", "a"),
+            Some(json!("start"))
+        );
+    }
     assert_eq!(snapshot(&first.state), snapshot(&second.state));
+}
+
+/// Fills the device's open sync with the candidates its earlier pages would have booked: `MAX_PENDING + 1` of them, so the
+/// next page crosses the cap. Building those changes for real takes minutes in a debug build.
+fn fill_open_sync_past_the_cap(device: &mut Device) {
+    device.state.pending = (1..=MAX_PENDING as i64 + 1)
+        .map(|seq| Candidate {
+            seq,
+            author: ACCOUNT.to_string(),
+            kind: ChangeKind::Change,
+            record: RecordState {
+                record_type: "note".to_string(),
+                id: "earlier-page".to_string(),
+                fields: BTreeMap::new(),
+            },
+            blind: String::new(),
+            restore: false,
+        })
+        .collect();
+}
+
+#[test]
+fn an_aborted_sync_removes_the_quarantined_change_it_booked() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    // The owner's change carries a clock two days ahead, so a device that pulls it quarantines it.
+    run_at(
+        &mut first,
+        Input::Edit {
+            record_type: "note".to_string(),
+            id: "n0000".to_string(),
+            field: "a".to_string(),
+            value: json!("ahead"),
+        },
+        NOW_MS + 2 * DAY_MS,
+    );
+    first.push_all(&mut relay);
+
+    // Without the cap, the same page quarantines the change.
+    let mut control = join_device(&relay, SEED + 20);
+    control.sync(&relay);
+    assert_eq!(control.state.quarantined, vec![1]);
+
+    let mut second = join_device(&relay, SEED + 10);
+    fill_open_sync_past_the_cap(&mut second);
+    let outputs = second.run(Input::Pull {
+        response: relay.pull(0, WIRE_LIMITS.pull_page),
+    });
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+    assert!(
+        second.state.quarantined.is_empty() && second.state.quarantined_changes.is_empty(),
+        "the quarantined change the aborted sync booked is removed"
+    );
+    assert_eq!(second.state.highest_seq, 0, "the cursor goes back");
+}
+
+#[test]
+fn an_aborted_sync_removes_the_waiting_change_it_booked() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+
+    // A device that joined without the envelopes holds no epoch keys, so the owner's change waits for its envelope.
+    let mut control = join_without_envelopes(&relay, SEED + 20);
+    control.sync(&relay);
+    assert_eq!(control.state.waiting.len(), 1);
+
+    let mut second = join_without_envelopes(&relay, SEED + 10);
+    fill_open_sync_past_the_cap(&mut second);
+    let outputs = second.run(Input::Pull {
+        response: relay.pull(0, WIRE_LIMITS.pull_page),
+    });
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+    assert!(
+        second.state.waiting.is_empty(),
+        "the waiting change the aborted sync booked is removed"
+    );
+    assert_eq!(second.state.highest_seq, 0, "the cursor goes back");
+}
+
+#[test]
+fn a_no_op_applied_by_a_sync_that_aborts_leaves_the_point_where_the_sync_found_it() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    let point = second.state.point;
+    let cursor = second.state.highest_seq;
+
+    // The device edits its record and pushes it. The next pull brings that change back. It is a no-op on the device, so it
+    // is applied as it arrives and moves the point to its seq, and then the page crosses the cap and the sync aborts.
+    edit(&mut second, "n0000", "b", json!("second"));
+    second.push_all(&mut relay);
+    fill_open_sync_past_the_cap(&mut second);
+
+    let outputs = second.run(Input::Pull {
+        response: relay.pull(cursor, WIRE_LIMITS.pull_page),
+    });
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+    assert_eq!(
+        second.state.point, point,
+        "the aborted sync puts the point back"
+    );
+    assert_eq!(second.state.highest_seq, cursor, "the cursor goes back");
 }
 
 #[test]

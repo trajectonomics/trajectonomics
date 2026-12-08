@@ -48,6 +48,7 @@ fn restart(state: &mut EngineState, generation: &str) {
     state.seqs.clear();
     state.pending.clear();
     state.sync_from = None;
+    state.sync_point = None;
     state.sync_seqs.clear();
     state.held.clear();
     state.held_changes.clear();

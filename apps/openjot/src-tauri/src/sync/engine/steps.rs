@@ -78,14 +78,17 @@ pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output>
 /// The log entries a relay that lacks them needs again, after a new storage generation: when the relay's log is a
 /// strict prefix of the device's, each entry past it is appended in order, with the envelopes the entry carries
 /// (`Ok(Some)`). The appends stop at the first entry this device holds no envelopes for: the relay would refuse it, and
-/// every later entry depends on it (F3b). A log that is not such a prefix is `Ok(None)`, and the ordinary adoption decides it.
+/// every later entry depends on it (F3b). Once every entry is sent, the adapter is asked to fetch the log from the length
+/// the relay had, so the log it reads back can clear `log_due` when the relay shows this device's head. A stop asks for no
+/// fetch: the device waits for the envelope it lacks, and a fetch would only read the same log again. A log that is not
+/// such a prefix is `Ok(None)`, and the ordinary adoption decides it.
 fn reappend(state: &EngineState, log: &[JsonValue]) -> Result<Option<Vec<Output>>, &'static str> {
     let relay = heads_of(log).map_err(|_| "bad-shape")?;
     let ours = &state.known_heads;
     if relay.len() >= ours.len() || !ours.starts_with(&relay) {
         return Ok(None);
     }
-    let mut outputs = Vec::with_capacity(ours.len() - relay.len() + 1);
+    let mut outputs = Vec::with_capacity(ours.len() - relay.len() + 2);
     for index in relay.len()..ours.len() {
         let Some(envelopes) = appendable_envelopes(state, index) else {
             outputs.push(Output::problem("log-not-appended"));
@@ -96,6 +99,9 @@ fn reappend(state: &EngineState, log: &[JsonValue]) -> Result<Option<Vec<Output>
             envelopes,
         }));
     }
+    outputs.push(Output::request(Request::FetchLog {
+        after: relay.len() as i64,
+    }));
     outputs.push(Output::applied(None));
     Ok(Some(outputs))
 }
@@ -166,6 +172,7 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
             state.quarantined_changes.clear();
             state.waiting.clear();
             state.sync_from = None;
+            state.sync_point = None;
             state.sync_seqs.clear();
             state.dirty.clear();
             state.push_marks.clear();

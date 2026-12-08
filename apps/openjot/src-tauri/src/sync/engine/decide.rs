@@ -3,10 +3,9 @@
 //! receives the held change's clocks, sets every field the held change carries to the device's local value (a
 //! field the device lacks becomes `null`) at a fresh tick later than the held change's clock, and marks the
 //! record dirty, to be pushed again based on the held change's seq. A record the device does not hold has no value
-//! of its own to push, so it becomes a tombstone instead: `deleted` is set to `true` (F5). The push is a restore only
-//! while this account is an owner or admin at the log's head (see `push.rs`).
-
-use std::collections::BTreeMap;
+//! of its own to push, so it becomes a tombstone instead: the held change's fields at their clocks, with `deleted` set
+//! to `true` at a fresh tick (F5). Carrying the held fields is what keeps the other device from pushing them back. The
+//! push is a restore only while this account is an owner or admin at the log's head (see `push.rs`).
 
 use super::Output;
 use super::Request;
@@ -88,7 +87,8 @@ pub(super) fn deny(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
 }
 
 /// The record and the clock that denying a held change gives, computed before the state changes: the clocks of the
-/// held change are received, then each field it carries is set to the device's local value at a fresh tick.
+/// held change are received, then each field it carries is set to the device's local value at a fresh tick. A record the
+/// device does not hold is a tombstone instead, which carries the held change's fields (see the comment in the body).
 fn denied(
     state: &EngineState,
     candidate: &Candidate,
@@ -106,14 +106,15 @@ fn denied(
         .record(&candidate.record.record_type, &candidate.record.id)
         .cloned()
     else {
-        // The device holds no copy, so every field it would push would be null, and the record would be empty. It is a
-        // tombstone instead, the representation a delete has everywhere else: `deleted` is true at a fresh tick (F5).
-        clock = tick(&clock, now_ms as f64).map_err(|error| error.code.as_str().to_string())?;
+        // The device holds no copy, so it has no local values to push. The tombstone carries the held change's fields at
+        // the clocks just received, so the relay keeps every field the other device holds, and that device has nothing to
+        // push back. `deleted` is true at a fresh tick, later than every held clock (F5).
         let tombstone = RecordState {
             record_type: candidate.record.record_type.clone(),
             id: candidate.record.id.clone(),
-            fields: BTreeMap::new(),
+            fields: candidate.record.fields.clone(),
         };
+        clock = tick(&clock, now_ms as f64).map_err(|error| error.code.as_str().to_string())?;
         let tombstone = set_field(&tombstone, "deleted", JsonValue::Bool(true), &clock)
             .map_err(|error| error.code.as_str().to_string())?;
         return Ok((tombstone, clock));

@@ -82,9 +82,12 @@ recovery key and an account root key (ARK), and talks to a relay it must not tru
      release 1 the person owns their personal space. A deny by a member who is not an owner or admin
      carries no `restore` cause, so another device holds it in turn; release 1's personal space has
      only the owner, so this cannot happen there. A deny on a record the device does not hold pushes a
-     tombstone, `deleted` set to `true`, rather than a record of nulls.
+     tombstone that carries the held change's fields at their clocks, with `deleted` set to `true` at a fresh tick, so
+     the relay keeps every field the other device holds and nothing is pushed back.
    - **Open sync limits (reversible, owner to decide).** An open sync holds at most 50,000 changed
-     records; past that it ends `pull-too-large`, applies nothing, and puts back what its pages booked.
+     records; past that it ends `pull-too-large`, applies nothing, and puts back what its pages booked. A first pull, or a
+     pull after a restore, that brings more than 50,000 records that differ from the device's can never finish under this
+     cap; the owner may lift it.
      A change that would leave its record as it is is applied as it arrives and never held. A later
      change for the same blind id replaces the earlier one in the open sync, and the earlier one is
      refused as `superseded`, since the relay keeps only the latest change per blind id.
@@ -95,7 +98,8 @@ recovery key and an account root key (ARK), and talks to a relay it must not tru
      lacks, and never reads a missing record as deleted. A device appends an entry only with the
      envelopes it kept for it (the ones it wrote, or the account's envelope when it hashes to the
      entry's `envelopes_hash`, at join or on receipt); it stops at the first entry it cannot send, and
-     stays due until a log shows the relay at its head.
+     stays due until a log shows the relay at its head. Once every entry is sent, it asks the adapter to fetch the log
+     from the length the relay had, so that log can show the head.
    - **Device comparison.** The `sync.device` record carries the device's point, state hash and
      generation, and is written and compared only under root ADR 0008 decision 6's conditions.
 7. **Turning on Sync and adding a phone are pure operations in `core`**, with their randomness as an

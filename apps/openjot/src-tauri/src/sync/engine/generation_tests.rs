@@ -16,7 +16,7 @@ use super::hold_tests::note_field;
 use super::keyring::EpochKeys;
 use super::test_relay::TestRelay;
 use super::{Input, Output, Request, setup};
-use crate::sync::core::base64url::to_base64url;
+use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bytes::{Random, to_hex};
 use crate::sync::core::envelope::{key_commit, seal_envelope};
 use crate::sync::core::jcs::JsonValue;
@@ -472,6 +472,35 @@ fn a_device_that_joined_later_appends_the_whole_log_after_a_restore() {
             .all(|(_, envelopes)| envelopes.as_array().map(Vec::len) == Some(1)),
         "each entry goes with the envelope it was written with"
     );
+    // After the appends the device asks for the log back from the length the relay had, and it stays due until a log shows
+    // the relay at its head.
+    let appended_at = logged
+        .iter()
+        .rposition(|output| {
+            matches!(
+                output,
+                Output::Request {
+                    request: Request::AppendLog { .. }
+                }
+            )
+        })
+        .expect("the appends are sent");
+    let fetched_at = logged
+        .iter()
+        .position(|output| {
+            matches!(
+                output,
+                Output::Request {
+                    request: Request::FetchLog { after: 0 }
+                }
+            )
+        })
+        .expect("the device asks for the log back");
+    assert!(fetched_at > appended_at, "the fetch follows the appends");
+    assert!(
+        second.state.log_due,
+        "the device stays due until a log shows the relay at its head"
+    );
 
     // The relay takes every entry: the first starts the space, and each later one follows it.
     for (index, (entry, envelopes)) in appends.iter().enumerate() {
@@ -496,4 +525,105 @@ fn a_device_that_joined_later_appends_the_whole_log_after_a_restore() {
         }
     )));
     assert!(!second.state.log_due);
+}
+
+#[test]
+fn a_restore_appends_nothing_after_the_first_entry_the_device_holds_no_envelope_for() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    learn(&mut first, &relay);
+    first.run(Input::LocalRecords {
+        records: notes(5, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    rotate(&mut relay, &mut first);
+    let mut second = join_device(&relay, SEED + 10);
+    learn(&mut second, &relay);
+    second.sync(&relay);
+
+    // The device holds the envelopes of both entries. Without the first entry's envelope it can send neither entry: the
+    // relay would refuse the second without the first, so the appends stop at the first and send nothing after it.
+    assert!(second.state.written_envelopes.contains_key(&0));
+    assert!(second.state.written_envelopes.contains_key(&1));
+    second.state.written_envelopes.remove(&0);
+
+    let restored = TestRelay::default();
+    second.run(Input::Generation {
+        generation: Some(RESTORED.to_string()),
+    });
+    let logged = second.run(Input::Log {
+        entries: Value::Array(restored.log()),
+    });
+    assert_eq!(problems(&logged), vec!["log-not-appended".to_string()]);
+    assert!(logged.iter().all(|output| !matches!(
+        output,
+        Output::Request {
+            request: Request::AppendLog { .. }
+        }
+    )));
+    assert!(
+        second.state.log_due,
+        "the device stays due until a log shows the relay at its head"
+    );
+}
+
+#[test]
+fn a_forged_envelope_is_not_kept_for_the_entry_whose_hash_it_does_not_match() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    learn(&mut first, &relay);
+    first.run(Input::LocalRecords {
+        records: notes(5, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    rotate(&mut relay, &mut first);
+    let mut second = join_device(&relay, SEED + 10);
+    learn(&mut second, &relay);
+    second.sync(&relay);
+
+    // The envelope the device holds for epoch 2 is forged: one bit of its sealed bytes is flipped, so it no longer hashes to
+    // the `envelopes_hash` of the entry it came with. The device keeps only the envelopes it can verify.
+    let mut forged = from_base64url(
+        second
+            .state
+            .envelopes
+            .get(&2)
+            .expect("the device holds epoch 2's envelope"),
+    )
+    .expect("the envelope is base64url");
+    forged[0] ^= 1;
+    second.state.envelopes.insert(2, to_base64url(&forged));
+    second.state.written_envelopes.clear();
+    second.run(Input::Log {
+        entries: Value::Array(relay.log()),
+    });
+    assert!(
+        second.state.written_envelopes.contains_key(&0),
+        "the genuine envelope of the first entry is kept"
+    );
+    assert!(
+        !second.state.written_envelopes.contains_key(&1),
+        "the forged envelope is not kept"
+    );
+
+    // After a restore the first entry goes out with its genuine envelope, and the second entry stops the appends, so the
+    // forged envelope is never sent.
+    let restored = TestRelay::default();
+    second.run(Input::Generation {
+        generation: Some(RESTORED.to_string()),
+    });
+    let logged = second.run(Input::Log {
+        entries: Value::Array(restored.log()),
+    });
+    let numbers: Vec<Value> = logged
+        .iter()
+        .filter_map(|output| match output {
+            Output::Request {
+                request: Request::AppendLog { entry, .. },
+            } => Some(entry["n"].clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(numbers, vec![json!(0)]);
+    assert_eq!(problems(&logged), vec!["log-not-appended".to_string()]);
 }
