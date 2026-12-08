@@ -76,7 +76,7 @@ This file is generated, not edited by hand. To regenerate it after a dependency 
 release APK and run: node tools/third-party-notices.mjs --apk path/to/openjot-android-arm64.apk (see
 docs/release/android.md).
 
-Components: 548 Rust crates, 37 web packages, 102 Android/Java libraries, 2 native-library entries, 1 model, plus OpenJot itself.
+Components: 581 Rust crates, 37 web packages, 102 Android/Java libraries, 2 native-library entries, 1 model, plus OpenJot itself.
 
 ==============================================================================
 PART 1. COMPONENTS
@@ -90,12 +90,15 @@ OpenJot - 1
 OpenJot 1.12.0 - AGPL-3.0-only [L1]
 
 ------------------------------------------------------------------------------
-Rust crates (compiled into libmoojot_lib.so) - 548
+Rust crates (compiled into libmoojot_lib.so) - 581
 ------------------------------------------------------------------------------
 Tauri's Android glue library (app.tauri.*, in classes.dex) is part of the tauri crate listed here.
 
 adler2 2.0.1 - 0BSD OR MIT OR Apache-2.0 [L2, L3, L4]
+aead 0.5.2 - MIT OR Apache-2.0 [L5, L4]
+aes 0.8.4 - MIT OR Apache-2.0 [L5, L4]
 aes 0.9.4 - MIT OR Apache-2.0 [L5, L4]
+aes-gcm 0.10.3 - Apache-2.0 OR MIT [L5, L4]
 aho-corasick 1.1.5 - Unlicense OR MIT [L6, L7, L8]
 alloc-no-stdlib 2.0.4 - BSD-3-Clause [L9]
 alloc-no-stdlib 3.0.0 - BSD-3-Clause [L9]
@@ -103,6 +106,7 @@ alloc-stdlib 0.2.4 * - BSD-3-Clause [L10]
 alloc-stdlib 0.3.0 * - BSD-3-Clause [L10]
 android_system_properties 0.1.6 - MIT OR Apache-2.0 [L11, L12]
 anyhow 1.0.104 - MIT OR Apache-2.0 [L13, L4]
+argon2 0.5.3 - MIT OR Apache-2.0 [L5, L4]
 async-broadcast 0.7.2 - MIT OR Apache-2.0 [L14, L7]
 async-channel 2.5.0 - Apache-2.0 OR MIT [L5, L4]
 async-executor 1.14.1 - Apache-2.0 OR MIT [L5, L4]
@@ -120,12 +124,14 @@ autocfg 1.5.1 - Apache-2.0 OR MIT [L5, L4]
 base64 0.21.7 - MIT OR Apache-2.0 [L5, L7]
 base64 0.22.1 - MIT OR Apache-2.0 [L5, L7]
 base64 0.23.1 - MIT OR Apache-2.0 [L5, L7]
+base64ct 1.8.3 - Apache-2.0 OR MIT [L5, L4]
 bit-set 0.11.1 - Apache-2.0 OR MIT [L5, L4]
 bit-set 0.8.0 - Apache-2.0 OR MIT [L5, L4]
 bit-vec 0.10.2 - Apache-2.0 OR MIT [L5, L4]
 bit-vec 0.8.0 - Apache-2.0 OR MIT [L5, L4]
 bitflags 1.3.2 - MIT/Apache-2.0 [L5, L4]
 bitflags 2.13.2 - MIT OR Apache-2.0 [L5, L4]
+blake2 0.10.6 - MIT OR Apache-2.0 [L5, L4]
 block-buffer 0.10.4 - MIT OR Apache-2.0 [L5, L4]
 block-buffer 0.12.1 - MIT OR Apache-2.0 [L5, L4]
 block-padding 0.4.2 - MIT OR Apache-2.0 [L5, L4]
@@ -153,11 +159,15 @@ cfg-expr 0.15.8 - MIT OR Apache-2.0 [L5, L4]
 cfg-if 1.0.5 - MIT OR Apache-2.0 [L5, L4]
 cfg_aliases 0.2.2 - MIT [L17]
 chacha20 0.10.2 - MIT OR Apache-2.0 [L5, L4]
+chacha20 0.9.1 - Apache-2.0 OR MIT [L5, L4]
+chacha20poly1305 0.10.1 - Apache-2.0 OR MIT [L5, L4]
 chrono 0.4.45 - MIT OR Apache-2.0 [L22]
+cipher 0.4.4 - MIT OR Apache-2.0 [L5, L4]
 cipher 0.5.2 - MIT OR Apache-2.0 [L5, L4]
 combine 4.6.9 - MIT [L7]
 concurrent-queue 2.5.0 - Apache-2.0 OR MIT [L5, L4]
 const-oid 0.10.3 - Apache-2.0 OR MIT [L5, L4]
+const-oid 0.9.6 - Apache-2.0 OR MIT [L5, L4]
 cookie 0.18.2 - MIT OR Apache-2.0 [L23, L4]
 core-foundation 0.10.1 - MIT OR Apache-2.0 [L5, L4]
 core-foundation-sys 0.8.7 - MIT OR Apache-2.0 [L5, L4]
@@ -180,36 +190,42 @@ cssparser-macros 0.7.1 - MPL-2.0 [L27]
 csv 1.4.0 - Unlicense/MIT [L6, L7, L8]
 csv-core 0.1.13 - Unlicense/MIT [L6, L7, L8]
 ctor 1.0.14 - Apache-2.0 OR MIT [L25, L4]
+ctr 0.9.2 - MIT OR Apache-2.0 [L5, L4]
+curve25519-dalek 4.1.3 - BSD-3-Clause [L28]
+curve25519-dalek-derive 0.1.1 - MIT/Apache-2.0 [L5, L4]
 darling 0.24.1 - MIT [L17]
 darling_core 0.24.1 - MIT [L17]
 darling_macro 0.24.1 - MIT [L17]
-dbus 0.9.12 - Apache-2.0/MIT [L28, L4]
+dbus 0.9.12 - Apache-2.0/MIT [L29, L4]
+der 0.7.10 - Apache-2.0 OR MIT [L5, L4]
 deranged 0.5.9 - MIT OR Apache-2.0 [L23, L4]
 derive_more 2.1.1 - MIT [L7]
 derive_more-impl 2.1.1 - MIT [L7]
 digest 0.10.7 - MIT OR Apache-2.0 [L5, L4]
 digest 0.11.3 - MIT OR Apache-2.0 [L5, L4]
-dirs 7.0.0 - MIT OR Apache-2.0 [L29, L4]
-dirs-sys 0.5.0 - MIT OR Apache-2.0 [L29, L4]
-dispatch2 0.3.1 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L17]
+dirs 7.0.0 - MIT OR Apache-2.0 [L30, L4]
+dirs-sys 0.5.0 - MIT OR Apache-2.0 [L30, L4]
+dispatch2 0.3.1 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L17]
 displaydoc 0.2.7 - MIT OR Apache-2.0 [L5, L4]
 dlopen2 0.8.2 * - MIT [L17]
 dlopen2_derive 0.4.3 * - MIT [L17]
-dom_query 0.28.0 - MIT [L31]
-dom_query 0.29.0 - MIT [L31]
-dpi 0.1.2 - Apache-2.0 AND MIT [L25, L32]
+dom_query 0.28.0 - MIT [L32]
+dom_query 0.29.0 - MIT [L32]
+dpi 0.1.2 - Apache-2.0 AND MIT [L25, L33]
 dtoa 1.0.11 - MIT OR Apache-2.0 [L13, L4]
 dtoa-short 0.3.5 - MPL-2.0 [L27]
-dunce 1.0.5 - CC0-1.0 OR MIT-0 OR Apache-2.0 [L33]
+dunce 1.0.5 - CC0-1.0 OR MIT-0 OR Apache-2.0 [L34]
 dyn-clone 1.0.20 - MIT OR Apache-2.0 [L13, L4]
 ecb 0.2.1 - MIT OR Apache-2.0 [L5, L4]
+ed25519 2.2.3 - Apache-2.0 OR MIT [L23, L4]
+ed25519-dalek 2.2.0 - BSD-3-Clause [L10]
 either 1.19.0 - MIT OR Apache-2.0 [L5, L4]
 embed-resource 3.0.12 - MIT [L7]
 embed_plist 1.2.2 - MIT OR Apache-2.0 [L5, L17]
-encoding_rs 0.8.44 - (Apache-2.0 OR MIT) AND BSD-3-Clause [L34, L5, L4, L10]
+encoding_rs 0.8.44 - (Apache-2.0 OR MIT) AND BSD-3-Clause [L35, L5, L4, L10]
 endi 1.1.1 - MIT [L4]
-enumflags2 0.7.12 - MIT OR Apache-2.0 [L35, L4]
-enumflags2_derive 0.7.12 - MIT OR Apache-2.0 [L36, L4]
+enumflags2 0.7.12 - MIT OR Apache-2.0 [L36, L4]
+enumflags2_derive 0.7.12 - MIT OR Apache-2.0 [L37, L4]
 equivalent 1.0.3 - Apache-2.0 OR MIT [L5, L4]
 erased-serde 0.4.11 - MIT OR Apache-2.0 [L13, L4]
 errno 0.3.15 - MIT OR Apache-2.0 [L5, L4]
@@ -219,6 +235,7 @@ fallible-iterator 0.3.0 - MIT/Apache-2.0 [L25, L4]
 fallible-streaming-iterator 0.1.9 - MIT/Apache-2.0 [L25, L4]
 fastrand 2.5.0 - Apache-2.0 OR MIT [L5, L4]
 fdeflate 0.3.7 - MIT OR Apache-2.0 [L13, L17]
+fiat-crypto 0.2.9 - MIT OR Apache-2.0 OR BSD-1-Clause [L38, L39, L40, L7]
 field-offset 0.3.6 - MIT OR Apache-2.0 [L13, L17]
 find-msvc-tools 0.1.15 - MIT OR Apache-2.0 [L5, L4]
 flate2 1.1.11 - MIT OR Apache-2.0 [L5, L4]
@@ -246,9 +263,10 @@ gdkwayland-sys 0.18.2 - MIT [L4]
 gdkx11 0.18.2 - MIT [L15, L4]
 gdkx11-sys 0.18.2 - MIT [L4]
 generic-array 0.14.7 - MIT [L7]
-getrandom 0.2.17 - MIT OR Apache-2.0 [L37, L4]
-getrandom 0.3.4 - MIT OR Apache-2.0 [L37, L4]
-getrandom 0.4.3 - MIT OR Apache-2.0 [L37, L4]
+getrandom 0.2.17 - MIT OR Apache-2.0 [L41, L4]
+getrandom 0.3.4 - MIT OR Apache-2.0 [L41, L4]
+getrandom 0.4.3 - MIT OR Apache-2.0 [L41, L4]
+ghash 0.5.1 - Apache-2.0 OR MIT [L5, L4]
 gio 0.18.4 - MIT [L15, L4]
 gio-sys 0.18.1 - MIT [L4]
 glib 0.18.5 - MIT [L15, L4]
@@ -262,11 +280,14 @@ gtk3-macros 0.18.2 - MIT [L15, L4]
 hashbrown 0.12.3 - MIT OR Apache-2.0 [L5, L4]
 hashbrown 0.15.5 - MIT OR Apache-2.0 [L5, L4]
 hashbrown 0.17.1 - MIT OR Apache-2.0 [L5, L4]
-hashlink 0.10.0 - MIT OR Apache-2.0 [L5, L38]
+hashlink 0.10.0 - MIT OR Apache-2.0 [L5, L42]
 heck 0.4.1 - MIT OR Apache-2.0 [L5, L4]
 heck 0.5.0 - MIT OR Apache-2.0 [L5, L4]
 hermit-abi 0.5.3 - MIT OR Apache-2.0 [L5, L4]
 hex 0.4.3 - MIT OR Apache-2.0 [L25, L4]
+hkdf 0.12.4 - MIT OR Apache-2.0 [L5, L4]
+hmac 0.12.1 - MIT OR Apache-2.0 [L5, L4]
+hpke 0.12.0 - MIT/Apache-2.0 [L43, L7]
 html5ever 0.39.0 - MIT OR Apache-2.0 [L5, L4]
 html5ever 0.40.1 - MIT OR Apache-2.0 [L5, L4]
 http 1.5.0 - MIT OR Apache-2.0 [L23, L4]
@@ -275,26 +296,27 @@ http-body-util 0.1.5 - MIT [L4]
 httparse 1.10.1 - MIT OR Apache-2.0 [L5, L4]
 hybrid-array 0.4.15 - MIT OR Apache-2.0 [L5, L4]
 hyper 1.12.0 - MIT [L4]
-hyper-rustls 0.27.10 - Apache-2.0 OR ISC OR MIT [L5, L39, L4]
+hyper-rustls 0.27.10 - Apache-2.0 OR ISC OR MIT [L5, L44, L4]
 hyper-util 0.1.21 - MIT [L4]
 iana-time-zone 0.1.65 - MIT OR Apache-2.0 [L23, L4]
 iana-time-zone-haiku 0.1.2 - MIT OR Apache-2.0 [L23, L4]
 ico 0.6.0 - MIT [L17]
-icu_collections 2.4.0 - Unicode-3.0 [L40]
-icu_locale_core 2.4.0 - Unicode-3.0 [L40]
-icu_normalizer 2.4.0 - Unicode-3.0 [L40]
-icu_normalizer_data 2.4.0 - Unicode-3.0 [L40]
-icu_properties 2.4.0 - Unicode-3.0 [L40]
-icu_properties_data 2.4.0 - Unicode-3.0 [L40]
-icu_provider 2.4.0 - Unicode-3.0 [L40]
+icu_collections 2.4.0 - Unicode-3.0 [L45]
+icu_locale_core 2.4.0 - Unicode-3.0 [L45]
+icu_normalizer 2.4.0 - Unicode-3.0 [L45]
+icu_normalizer_data 2.4.0 - Unicode-3.0 [L45]
+icu_properties 2.4.0 - Unicode-3.0 [L45]
+icu_properties_data 2.4.0 - Unicode-3.0 [L45]
+icu_provider 2.4.0 - Unicode-3.0 [L45]
 ident_case 1.0.1 - MIT/Apache-2.0 [L17]
 idna 1.1.0 - MIT OR Apache-2.0 [L5, L4]
 idna_adapter 1.2.2 - Apache-2.0 OR MIT [L5, L4]
 indexmap 1.9.3 - Apache-2.0 OR MIT [L5, L4]
 indexmap 2.14.2 - Apache-2.0 OR MIT [L5, L4]
 infer 0.22.0 - MIT [L17]
+inout 0.1.4 - MIT OR Apache-2.0 [L5, L4]
 inout 0.2.6 - MIT OR Apache-2.0 [L5, L4]
-ipnet 2.12.2 - MIT OR Apache-2.0 [L28, L4]
+ipnet 2.12.2 - MIT OR Apache-2.0 [L29, L4]
 is-docker 0.2.0 - MIT [L17]
 is-wsl 0.4.0 - MIT [L17]
 itoa 1.0.19 - MIT OR Apache-2.0 [L13, L4]
@@ -319,15 +341,15 @@ json-patch 4.2.0 - MIT/Apache-2.0 [L25, L17]
 jsonptr 0.7.1 - MIT OR Apache-2.0 [L23, L17]
 keyboard-types 0.8.3 - MIT OR Apache-2.0 [L5, L4]
 libappindicator 0.9.0 - Apache-2.0 OR MIT [L5, L17]
-libappindicator-sys 0.9.0 * - Apache-2.0 OR MIT [L5, L41]
+libappindicator-sys 0.9.0 * - Apache-2.0 OR MIT [L5, L46]
 libc 0.2.191 - MIT OR Apache-2.0 [L13, L4]
-libdbus-sys 0.2.7 - Apache-2.0/MIT [L28, L4, L42]
-libloading 0.7.4 - ISC [L43]
+libdbus-sys 0.2.7 - Apache-2.0/MIT [L29, L4, L47]
+libloading 0.7.4 - ISC [L48]
 libredox 0.1.25 - MIT [L17]
-libsqlite3-sys 0.33.0 - MIT [L4, L44]
+libsqlite3-sys 0.33.0 - MIT [L4, L49]
 link-section 0.19.4 - Apache-2.0 OR MIT [L25, L4]
-linux-raw-sys 0.12.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L45, L5, L46, L4]
-litemap 0.8.3 - Unicode-3.0 [L40]
+linux-raw-sys 0.12.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L50, L5, L51, L4]
+litemap 0.8.3 - Unicode-3.0 [L45]
 lock_api 0.4.14 - MIT OR Apache-2.0 [L5, L4]
 log 0.4.35 - MIT OR Apache-2.0 [L5, L4]
 lopdf 0.47.0 - MIT [L17]
@@ -341,8 +363,8 @@ mime 0.3.18 - MIT OR Apache-2.0 [L5, L4]
 miniz_oxide 0.8.9 - MIT OR Zlib OR Apache-2.0 [L17, L13, L19]
 miniz_oxide 0.9.1 - MIT OR Zlib OR Apache-2.0 [L17, L13, L19]
 mio 1.2.5 - MIT [L4]
-muda 0.20.0 - Apache-2.0 OR MIT [L5, L17, L47]
-multiversion_no_op 1.0.0 - Apache-2.0 OR MIT [L48, L5, L4]
+muda 0.20.0 - Apache-2.0 OR MIT [L5, L17, L52]
+multiversion_no_op 1.0.0 - Apache-2.0 OR MIT [L53, L5, L4]
 ndk 0.9.0 * - MIT OR Apache-2.0 [L17, L5]
 ndk-context 0.1.1 * - MIT OR Apache-2.0 [L17, L5]
 ndk-sys 0.6.0+11769913 * - MIT OR Apache-2.0 [L17, L5]
@@ -350,35 +372,37 @@ new_debug_unreachable 1.0.6 - MIT [L4]
 nom 8.0.0 - MIT [L4]
 num-conv 0.2.2 - MIT OR Apache-2.0 [L13, L4]
 num-traits 0.2.19 - MIT OR Apache-2.0 [L5, L4]
-num_enum 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L49, L4]
-num_enum_derive 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L49, L4]
+num_enum 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L54, L4]
+num_enum_derive 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L54, L4]
 objc2 0.6.5 * - MIT [L17]
-objc2-app-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L50]
-objc2-cloud-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L51]
-objc2-core-data 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L52]
-objc2-core-foundation 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L53]
-objc2-core-graphics 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L54]
-objc2-core-image 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L55]
-objc2-core-location 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L56]
-objc2-core-text 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L57]
+objc2-app-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L55]
+objc2-cloud-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L56]
+objc2-core-data 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L57]
+objc2-core-foundation 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L58]
+objc2-core-graphics 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L59]
+objc2-core-image 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L60]
+objc2-core-location 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L61]
+objc2-core-text 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L62]
 objc2-encode 4.1.0 * - MIT [L17]
-objc2-exception-helper 0.1.1 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L17]
-objc2-foundation 0.3.2 * - MIT [L58]
-objc2-io-surface 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L59]
-objc2-local-authentication 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L60]
-objc2-quartz-core 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L61]
-objc2-ui-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L62]
-objc2-user-notifications 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L63]
-objc2-web-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L30, L5, L64]
+objc2-exception-helper 0.1.1 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L17]
+objc2-foundation 0.3.2 * - MIT [L63]
+objc2-io-surface 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L64]
+objc2-local-authentication 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L65]
+objc2-quartz-core 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L66]
+objc2-ui-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L67]
+objc2-user-notifications 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L68]
+objc2-web-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L69]
 once_cell 1.21.4 - MIT OR Apache-2.0 [L5, L4]
-open 5.4.5 - MIT [L65]
-option-ext 0.2.0 - MPL-2.0 [L66]
+opaque-debug 0.3.1 - MIT OR Apache-2.0 [L5, L4]
+open 5.4.5 - MIT [L70]
+option-ext 0.2.0 - MPL-2.0 [L71]
 ordered-stream 0.2.0 - MIT OR Apache-2.0 [L5, L4]
 pango 0.18.3 - MIT [L15, L4]
 pango-sys 0.18.0 - MIT [L4]
-parking 2.2.1 - Apache-2.0 OR MIT [L5, L4, L67]
+parking 2.2.1 - Apache-2.0 OR MIT [L5, L4, L72]
 parking_lot 0.12.5 - MIT OR Apache-2.0 [L5, L4]
 parking_lot_core 0.9.12 - MIT OR Apache-2.0 [L5, L4]
+password-hash 0.5.0 - MIT OR Apache-2.0 [L5, L4]
 percent-encoding 2.3.2 - MIT OR Apache-2.0 [L5, L4]
 phf 0.13.1 - MIT [L12]
 phf 0.14.0 - MIT [L12]
@@ -392,13 +416,16 @@ phf_shared 0.13.1 - MIT [L12]
 phf_shared 0.14.0 - MIT [L12]
 pin-project-lite 0.2.18 - Apache-2.0 OR MIT [L13, L4]
 piper 0.2.5 - MIT OR Apache-2.0 [L5, L4]
+pkcs8 0.10.2 - Apache-2.0 OR MIT [L5, L4]
 pkg-config 0.3.34 - MIT OR Apache-2.0 [L5, L4]
 plist 1.10.4 - MIT [L4]
 png 0.18.1 - MIT OR Apache-2.0 [L5, L4]
 polling 3.11.0 - Apache-2.0 OR MIT [L5, L4]
+poly1305 0.8.0 - Apache-2.0 OR MIT [L5, L4]
+polyval 0.6.2 - Apache-2.0 OR MIT [L5, L4]
 portable-atomic 1.15.0 - Apache-2.0 OR MIT [L13, L4]
 portable-atomic-util 0.2.8 - Apache-2.0 OR MIT [L13, L4]
-potential_utf 0.1.6 - Unicode-3.0 [L40]
+potential_utf 0.1.6 - Unicode-3.0 [L45]
 powerfmt 0.2.1 - MIT OR Apache-2.0 [L23, L4]
 precomputed-hash 0.1.1 - MIT [L17]
 proc-macro-crate 1.3.1 - MIT OR Apache-2.0 [L3, L4]
@@ -412,11 +439,12 @@ quinn 0.11.12 - MIT OR Apache-2.0 [L5, L4]
 quinn-proto 0.11.19 - MIT OR Apache-2.0 [L5, L4]
 quinn-udp 0.5.16 - MIT OR Apache-2.0 [L5, L4]
 quote 1.0.47 - MIT OR Apache-2.0 [L13, L4]
-r-efi 5.3.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L68, L5]
-r-efi 6.0.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L68, L5]
-rand 0.10.4 - MIT OR Apache-2.0 [L69, L70, L4]
-rand_core 0.10.1 - MIT OR Apache-2.0 [L71, L72, L4]
-rand_pcg 0.10.3 - MIT OR Apache-2.0 [L69, L72, L4]
+r-efi 5.3.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L73, L5]
+r-efi 6.0.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L73, L5]
+rand 0.10.4 - MIT OR Apache-2.0 [L74, L75, L4]
+rand_core 0.10.1 - MIT OR Apache-2.0 [L76, L77, L4]
+rand_core 0.6.4 - MIT OR Apache-2.0 [L74, L77, L4]
+rand_pcg 0.10.3 - MIT OR Apache-2.0 [L74, L77, L4]
 rangemap 1.8.0 - MIT/Apache-2.0 [L14, L4]
 raw-window-handle 0.6.2 - MIT OR Apache-2.0 OR Zlib [L13, L17, L19]
 rayon 1.12.0 - MIT OR Apache-2.0 [L5, L4]
@@ -427,27 +455,27 @@ ref-cast 1.0.27 - MIT OR Apache-2.0 [L13, L4]
 ref-cast-impl 1.0.27 - MIT OR Apache-2.0 [L13, L4]
 regex 1.13.2 - MIT OR Apache-2.0 [L5, L4]
 regex-automata 0.4.19 - MIT OR Apache-2.0 [L5, L4]
-regex-syntax 0.8.12 - MIT OR Apache-2.0 [L5, L4, L73]
+regex-syntax 0.8.12 - MIT OR Apache-2.0 [L5, L4, L78]
 reqwest 0.12.28 - MIT OR Apache-2.0 [L23, L4]
 reqwest 0.13.5 - MIT OR Apache-2.0 [L23, L4]
-ring 0.17.14 - Apache-2.0 AND ISC [L74, L75, L43, L5, L76, L77]
+ring 0.17.14 - Apache-2.0 AND ISC [L79, L80, L48, L5, L81, L39]
 rusqlite 0.35.0 - MIT [L4]
 rustc-hash 2.1.3 - Apache-2.0 OR MIT [L13, L4]
 rustc_version 0.4.1 - MIT OR Apache-2.0 [L5, L4]
-rustix 1.1.6 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L78, L5, L46, L4]
-rustls 0.23.46 - Apache-2.0 OR ISC OR MIT [L5, L39, L4]
+rustix 1.1.6 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L82, L5, L51, L4]
+rustls 0.23.46 - Apache-2.0 OR ISC OR MIT [L5, L44, L4]
 rustls-pki-types 1.16.0 - MIT OR Apache-2.0 [L23, L4]
-rustls-webpki 0.103.17 - ISC [L79]
+rustls-webpki 0.103.17 - ISC [L83]
 rustversion 1.0.23 - MIT OR Apache-2.0 [L13, L4]
-ryu 1.0.23 - Apache-2.0 OR BSL-1.0 [L13, L80]
+ryu 1.0.23 - Apache-2.0 OR BSL-1.0 [L13, L84]
 same-file 1.0.6 - Unlicense/MIT [L6, L7, L8]
 schemars 0.8.22 - MIT [L17]
 schemars 0.9.0 - MIT [L17]
 schemars 1.2.3 - MIT [L17]
 schemars_derive 0.8.22 - MIT [L17]
 scopeguard 1.2.0 - MIT OR Apache-2.0 [L5, L4]
-selectors 0.38.0 * - MPL-2.0 [L66]
-selectors 0.41.0 * - MPL-2.0 [L66]
+selectors 0.38.0 * - MPL-2.0 [L71]
+selectors 0.41.0 * - MPL-2.0 [L71]
 semver 1.0.28 - MIT OR Apache-2.0 [L13, L4]
 serde 1.0.229 - MIT OR Apache-2.0 [L13, L4]
 serde-untagged 0.1.9 - MIT OR Apache-2.0 [L13, L4]
@@ -457,7 +485,7 @@ serde_derive_internals 0.29.1 - MIT OR Apache-2.0 [L13, L4]
 serde_json 1.0.154 - MIT OR Apache-2.0 [L13, L4]
 serde_repr 0.1.21 - MIT OR Apache-2.0 [L13, L4]
 serde_spanned 0.6.9 - MIT OR Apache-2.0 [L25, L4]
-serde_spanned 1.1.3 - MIT OR Apache-2.0 [L28, L4]
+serde_spanned 1.1.3 - MIT OR Apache-2.0 [L29, L4]
 serde_urlencoded 0.7.1 - MIT/Apache-2.0 [L13, L4]
 serde_with 3.25.0 - MIT OR Apache-2.0 [L5, L4]
 serde_with_macros 3.25.0 - MIT OR Apache-2.0 [L5, L4]
@@ -469,17 +497,19 @@ sha2 0.10.9 - MIT OR Apache-2.0 [L5, L4]
 sha2 0.11.1 - MIT OR Apache-2.0 [L5, L4]
 shlex 2.0.1 - MIT OR Apache-2.0 [L11, L7]
 signal-hook-registry 1.4.8 - MIT OR Apache-2.0 [L5, L4]
-simd-adler32 0.3.10 - MIT [L81]
+signature 2.2.0 - Apache-2.0 OR MIT [L5, L4]
+simd-adler32 0.3.10 - MIT [L85]
 simdutf8 0.1.5 - MIT OR Apache-2.0 [L13, L17]
-siphasher 1.0.4 - MIT OR Apache-2.0 [L82, L5, L4]
+siphasher 1.0.4 - MIT OR Apache-2.0 [L86, L5, L4]
 slab 0.4.12 - MIT [L4]
 smallvec 1.16.6 - MIT OR Apache-2.0 [L5, L4]
 socket2 0.6.5 - MIT OR Apache-2.0 [L5, L4]
-softbuffer 0.4.8 - MIT OR Apache-2.0 [L28, L4]
+softbuffer 0.4.8 - MIT OR Apache-2.0 [L29, L4]
 soup3 0.5.0 - MIT [L7]
 soup3-sys 0.5.0 - MIT [L7]
+spki 0.7.3 - Apache-2.0 OR MIT [L5, L4]
 stable_deref_trait 1.2.1 - MIT OR Apache-2.0 [L5, L4]
-static_vcruntime 3.0.0 - MIT OR Apache-2.0 OR Zlib [L83, L5, L18, L19]
+static_vcruntime 3.0.0 - MIT OR Apache-2.0 OR Zlib [L87, L5, L18, L19]
 string_cache 0.11.0 - MIT OR Apache-2.0 [L5, L4]
 string_cache 0.9.0 - MIT OR Apache-2.0 [L5, L4]
 string_cache_codegen 0.11.2 - MIT OR Apache-2.0 [L5, L4]
@@ -487,23 +517,23 @@ string_cache_codegen 0.6.1 - MIT OR Apache-2.0 [L5, L4]
 stringprep 0.1.5 - MIT/Apache-2.0 [L25, L4]
 strsim 0.11.1 - MIT [L7]
 subtle 2.6.1 - BSD-3-Clause [L10]
-swift-rs 1.0.9 - MIT OR Apache-2.0 [L28, L4]
+swift-rs 1.0.9 - MIT OR Apache-2.0 [L29, L4]
 syn 1.0.109 - MIT OR Apache-2.0 [L5, L4]
 syn 2.0.119 - MIT OR Apache-2.0 [L13, L4]
 syn 3.0.10 - MIT OR Apache-2.0 [L13, L4]
 sync_wrapper 1.0.2 - Apache-2.0 [L13]
 synstructure 0.14.0 - MIT [L4]
 system-deps 6.2.2 - MIT OR Apache-2.0 [L5, L4]
-tao 0.37.3 - Apache-2.0 [L25, L84]
-tao-macros 0.1.4 - MIT OR Apache-2.0 [L5, L17, L85]
-target-lexicon 0.12.16 - Apache-2.0 WITH LLVM-exception [L46]
+tao 0.37.3 - Apache-2.0 [L25, L88]
+tao-macros 0.1.4 - MIT OR Apache-2.0 [L5, L17, L89]
+target-lexicon 0.12.16 - Apache-2.0 WITH LLVM-exception [L51]
 tauri 2.12.7 - Apache-2.0 OR MIT [L13, L17]
 tauri-build 2.7.6 - Apache-2.0 OR MIT [L13, L17]
 tauri-codegen 2.7.6 - Apache-2.0 OR MIT [L13, L17]
 tauri-macros 2.7.6 - Apache-2.0 OR MIT [L13, L17]
 tauri-plugin 2.7.4 * - Apache-2.0 OR MIT [L5, L17]
-tauri-plugin-biometric 2.5.0 - Apache-2.0 OR MIT [L86, L13, L17]
-tauri-plugin-opener 2.7.3 - Apache-2.0 OR MIT [L86, L13, L17]
+tauri-plugin-biometric 2.5.0 - Apache-2.0 OR MIT [L90, L13, L17]
+tauri-plugin-opener 2.7.3 - Apache-2.0 OR MIT [L90, L13, L17]
 tauri-runtime 2.12.4 - Apache-2.0 OR MIT [L13, L17]
 tauri-runtime-wry 2.12.5 - Apache-2.0 OR MIT [L13, L17]
 tauri-utils 2.10.4 - Apache-2.0 OR MIT [L13, L17]
@@ -517,20 +547,20 @@ thiserror-impl 2.0.21 - MIT OR Apache-2.0 [L13, L4]
 time 0.3.55 - MIT OR Apache-2.0 [L13, L4]
 time-core 0.1.9 - MIT OR Apache-2.0 [L13, L4]
 time-macros 0.2.32 - MIT OR Apache-2.0 [L13, L4]
-tinystr 0.8.5 - Unicode-3.0 [L40]
+tinystr 0.8.5 - Unicode-3.0 [L45]
 tinyvec 1.13.3 - Zlib OR Apache-2.0 OR MIT [L5, L4, L19]
 tokio 1.54.1 - MIT [L17]
 tokio-rustls 0.26.6 - MIT OR Apache-2.0 [L23, L4]
 tokio-util 0.7.20 - MIT [L17]
 toml 0.8.2 - MIT OR Apache-2.0 [L25, L4]
-toml 1.2.2+spec-1.1.0 - MIT OR Apache-2.0 [L28, L4]
+toml 1.2.2+spec-1.1.0 - MIT OR Apache-2.0 [L29, L4]
 toml_datetime 0.6.3 - MIT OR Apache-2.0 [L5, L4]
-toml_datetime 1.1.3+spec-1.1.0 - MIT OR Apache-2.0 [L28, L4]
+toml_datetime 1.1.3+spec-1.1.0 - MIT OR Apache-2.0 [L29, L4]
 toml_edit 0.19.15 - MIT OR Apache-2.0 [L25, L4]
 toml_edit 0.20.2 - MIT OR Apache-2.0 [L25, L4]
-toml_edit 0.25.20+spec-1.1.0 - MIT OR Apache-2.0 [L28, L4]
-toml_parser 1.1.6+spec-1.1.0 - MIT OR Apache-2.0 [L28, L4]
-toml_writer 1.2.0+spec-1.1.0 - MIT OR Apache-2.0 [L28, L4]
+toml_edit 0.25.20+spec-1.1.0 - MIT OR Apache-2.0 [L29, L4]
+toml_parser 1.1.6+spec-1.1.0 - MIT OR Apache-2.0 [L29, L4]
+toml_writer 1.2.0+spec-1.1.0 - MIT OR Apache-2.0 [L29, L4]
 tower 0.5.3 - MIT [L4]
 tower-http 0.6.11 - MIT [L4]
 tower-layer 0.3.3 - MIT [L4]
@@ -538,21 +568,22 @@ tower-service 0.3.3 - MIT [L4]
 tracing 0.1.44 - MIT [L4]
 tracing-attributes 0.1.31 - MIT [L4]
 tracing-core 0.1.36 - MIT [L4, L7]
-tray-icon 0.25.1 - MIT OR Apache-2.0 [L5, L17, L87]
+tray-icon 0.25.1 - MIT OR Apache-2.0 [L5, L17, L91]
 try-lock 0.2.5 - MIT [L4]
 typeid 1.0.3 - MIT OR Apache-2.0 [L13, L4]
-typenum 1.20.1 - MIT OR Apache-2.0 [L88, L23, L7]
-uds_windows 1.2.1 - MIT [L89]
-unicode-bidi 0.3.18 - MIT OR Apache-2.0 [L90, L5, L4]
-unicode-ident 1.0.27 - (MIT OR Apache-2.0) AND Unicode-3.0 [L13, L4, L91]
-unicode-normalization 0.1.26 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L91]
-unicode-properties 0.1.5 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L91]
+typenum 1.20.1 - MIT OR Apache-2.0 [L92, L23, L7]
+uds_windows 1.2.1 - MIT [L93]
+unicode-bidi 0.3.18 - MIT OR Apache-2.0 [L94, L5, L4]
+unicode-ident 1.0.27 - (MIT OR Apache-2.0) AND Unicode-3.0 [L13, L4, L95]
+unicode-normalization 0.1.26 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L95]
+unicode-properties 0.1.5 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L95]
 unicode-segmentation 1.13.3 - MIT OR Apache-2.0 [L24, L5, L4]
-untrusted 0.9.0 - ISC [L92]
+universal-hash 0.5.1 - MIT OR Apache-2.0 [L5, L4]
+untrusted 0.9.0 - ISC [L96]
 url 2.5.9 - MIT OR Apache-2.0 [L5, L4]
 urlpattern 0.6.0 - MIT [L17]
-utf8_iter 1.1.0 - Apache-2.0 OR MIT [L93, L5, L4]
-utf_types 1.0.0 - Apache-2.0 OR MIT [L94, L5, L4]
+utf8_iter 1.1.0 - Apache-2.0 OR MIT [L97, L5, L4]
+utf_types 1.0.0 - Apache-2.0 OR MIT [L98, L5, L4]
 uuid 1.29.3 - Apache-2.0 OR MIT [L5, L4]
 vcpkg 0.2.15 - MIT/Apache-2.0 [L5, L4]
 version-compare 0.2.1 - MIT [L4]
@@ -561,9 +592,9 @@ vswhom 0.1.0 - MIT [L7]
 vswhom-sys 0.1.3 - MIT [L7]
 walkdir 2.5.1 - Unlicense/MIT [L6, L7, L8]
 want 0.3.2 - MIT [L4]
-wasi 0.11.1+wasi-snapshot-preview1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L46,
+wasi 0.11.1+wasi-snapshot-preview1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L51,
     L4]
-wasip2 1.0.4+wasi-0.2.12 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L46, L4]
+wasip2 1.0.4+wasi-0.2.12 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L51, L4]
 wasm-bindgen 0.2.130 - MIT OR Apache-2.0 [L5, L4]
 wasm-bindgen-futures 0.4.80 - MIT OR Apache-2.0 [L5, L4]
 wasm-bindgen-macro 0.2.130 - MIT OR Apache-2.0 [L5, L4]
@@ -574,70 +605,72 @@ web-sys 0.3.107 - MIT OR Apache-2.0 [L5, L4]
 web-time 1.1.0 - MIT OR Apache-2.0 [L23, L17]
 web_atoms 0.2.6 - MIT OR Apache-2.0 [L5, L4]
 web_atoms 0.3.0 - MIT OR Apache-2.0 [L5, L4]
-webkit2gtk 2.0.2 - MIT [L95]
-webkit2gtk-sys 2.0.2 - MIT [L95]
-webpki-roots 1.0.12 - CDLA-Permissive-2.0 [L96]
-webview2-com 0.39.1 * - MIT [L97]
-webview2-com-macros 0.8.1 * - MIT [L98]
-webview2-com-sys 0.39.1 * - MIT [L99]
+webkit2gtk 2.0.2 - MIT [L99]
+webkit2gtk-sys 2.0.2 - MIT [L99]
+webpki-roots 1.0.12 - CDLA-Permissive-2.0 [L100]
+webview2-com 0.39.1 * - MIT [L101]
+webview2-com-macros 0.8.1 * - MIT [L102]
+webview2-com-sys 0.39.1 * - MIT [L103]
 weezl 0.2.1 - MIT OR Apache-2.0 [L5, L7]
 winapi 0.3.9 - MIT/Apache-2.0 [L25, L4]
 winapi-i686-pc-windows-gnu 0.4.0 * - MIT/Apache-2.0 [L17, L5]
 winapi-util 0.1.11 - Unlicense OR MIT [L6, L7, L8]
 winapi-x86_64-pc-windows-gnu 0.4.0 * - MIT/Apache-2.0 [L17, L5]
-window-vibrancy 0.8.1 - Apache-2.0 OR MIT [L5, L17, L100]
-windows 0.62.2 - MIT OR Apache-2.0 [L23, L89]
-windows-collections 0.3.2 - MIT OR Apache-2.0 [L23, L89]
-windows-core 0.62.2 - MIT OR Apache-2.0 [L23, L89]
-windows-future 0.3.2 - MIT OR Apache-2.0 [L23, L89]
-windows-implement 0.60.2 - MIT OR Apache-2.0 [L23, L89]
-windows-interface 0.59.3 - MIT OR Apache-2.0 [L23, L89]
-windows-link 0.2.1 - MIT OR Apache-2.0 [L23, L89]
-windows-numerics 0.3.1 - MIT OR Apache-2.0 [L23, L89]
-windows-result 0.4.1 - MIT OR Apache-2.0 [L23, L89]
-windows-strings 0.5.1 - MIT OR Apache-2.0 [L23, L89]
-windows-sys 0.45.0 - MIT OR Apache-2.0 [L23, L89]
-windows-sys 0.52.0 - MIT OR Apache-2.0 [L23, L89]
-windows-sys 0.61.2 - MIT OR Apache-2.0 [L23, L89]
-windows-targets 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows-targets 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows-threading 0.2.1 - MIT OR Apache-2.0 [L23, L89]
-windows-version 0.1.7 - MIT OR Apache-2.0 [L23, L89]
-windows_aarch64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_aarch64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_aarch64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_aarch64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_i686_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_i686_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_i686_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_i686_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_i686_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_x86_64_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_x86_64_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_x86_64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_x86_64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L89]
-windows_x86_64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L89]
-windows_x86_64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L89]
+window-vibrancy 0.8.1 - Apache-2.0 OR MIT [L5, L17, L104]
+windows 0.62.2 - MIT OR Apache-2.0 [L23, L93]
+windows-collections 0.3.2 - MIT OR Apache-2.0 [L23, L93]
+windows-core 0.62.2 - MIT OR Apache-2.0 [L23, L93]
+windows-future 0.3.2 - MIT OR Apache-2.0 [L23, L93]
+windows-implement 0.60.2 - MIT OR Apache-2.0 [L23, L93]
+windows-interface 0.59.3 - MIT OR Apache-2.0 [L23, L93]
+windows-link 0.2.1 - MIT OR Apache-2.0 [L23, L93]
+windows-numerics 0.3.1 - MIT OR Apache-2.0 [L23, L93]
+windows-result 0.4.1 - MIT OR Apache-2.0 [L23, L93]
+windows-strings 0.5.1 - MIT OR Apache-2.0 [L23, L93]
+windows-sys 0.45.0 - MIT OR Apache-2.0 [L23, L93]
+windows-sys 0.52.0 - MIT OR Apache-2.0 [L23, L93]
+windows-sys 0.61.2 - MIT OR Apache-2.0 [L23, L93]
+windows-targets 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows-targets 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows-threading 0.2.1 - MIT OR Apache-2.0 [L23, L93]
+windows-version 0.1.7 - MIT OR Apache-2.0 [L23, L93]
+windows_aarch64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_aarch64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_aarch64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_aarch64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_i686_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_i686_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_i686_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_i686_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_i686_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_x86_64_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_x86_64_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_x86_64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_x86_64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+windows_x86_64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L93]
+windows_x86_64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L93]
 winnow 0.5.40 - MIT [L4]
 winnow 1.0.5 - MIT [L4]
 winreg 0.56.0 - MIT [L4]
-wit-bindgen 0.57.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L46, L4]
-writeable 0.6.4 - Unicode-3.0 [L40]
-wry 0.57.3 - Apache-2.0 OR MIT [L5, L17, L101]
+wit-bindgen 0.57.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L51, L4]
+writeable 0.6.4 - Unicode-3.0 [L45]
+wry 0.57.3 - Apache-2.0 OR MIT [L5, L17, L105]
 x11 2.21.0 - MIT [L4]
 x11-dl 2.21.0 - MIT [L4]
-yoke 0.8.4 - Unicode-3.0 [L40]
-yoke-derive 0.8.4 - Unicode-3.0 [L40]
+x25519-dalek 2.0.1 - BSD-3-Clause [L10]
+yoke 0.8.4 - Unicode-3.0 [L45]
+yoke-derive 0.8.4 - Unicode-3.0 [L45]
 zbus 5.19.0 - MIT [L4]
 zbus_macros 5.19.0 - MIT [L4]
 zbus_names 4.3.5 - MIT [L4]
 zcheapstr 1.4.0 - MIT [L4]
-zerofrom 0.1.8 - Unicode-3.0 [L40]
-zerofrom-derive 0.1.8 - Unicode-3.0 [L40]
+zerofrom 0.1.8 - Unicode-3.0 [L45]
+zerofrom-derive 0.1.8 - Unicode-3.0 [L45]
 zeroize 1.9.2 - Apache-2.0 OR MIT [L5, L4]
-zerotrie 0.2.5 - Unicode-3.0 [L40]
-zerovec 0.11.9 - Unicode-3.0 [L40]
-zerovec-derive 0.11.7 - Unicode-3.0 [L40]
+zeroize_derive 1.5.0 - Apache-2.0 OR MIT [L5, L4]
+zerotrie 0.2.5 - Unicode-3.0 [L45]
+zerovec 0.11.9 - Unicode-3.0 [L45]
+zerovec-derive 0.11.7 - Unicode-3.0 [L45]
 zlib-rs 0.6.8 - Zlib [L19]
 zmij 1.0.23 - MIT [L4]
 zvariant 5.15.1 - MIT [L4]
@@ -653,43 +686,43 @@ Web app packages (bundled into the app's JavaScript, CSS and fonts) - 37
 Inter Variable and Azeret Mono are bundled from the workspace's private @trajectonomics/brand
 package, which ships them under the SIL Open Font License 1.1.
 
-@fontsource/noto-sans-thai 5.3.0 - OFL-1.1 [L102]
+@fontsource/noto-sans-thai 5.3.0 - OFL-1.1 [L106]
 @jridgewell/gen-mapping 0.3.13 - MIT [L4]
 @jridgewell/remapping 2.3.5 - MIT [L4]
 @jridgewell/resolve-uri 3.1.3 - MIT [L4]
 @jridgewell/sourcemap-codec 1.6.0 - MIT [L4]
 @jridgewell/trace-mapping 0.3.31 - MIT [L4]
-@posthog/browser-common 0.12.2 * - MIT [L103]
-@posthog/core 1.69.2 - MIT [L104]
-@posthog/types 1.427.0 - MIT [L104]
+@posthog/browser-common 0.12.2 * - MIT [L107]
+@posthog/core 1.69.2 - MIT [L108]
+@posthog/types 1.427.0 - MIT [L108]
 @sveltejs/acorn-typescript 1.0.13 - MIT [L17]
 @sveltejs/kit 2.70.4 - MIT [L4]
 @tauri-apps/api 2.12.5 - Apache-2.0 OR MIT [L17, L13]
-@tauri-apps/plugin-biometric 2.5.0 - MIT OR Apache-2.0 [L86]
-@tauri-apps/plugin-opener 2.7.3 - MIT OR Apache-2.0 [L86]
-@types/estree 1.0.10 - MIT [L89]
-@types/trusted-types 2.0.7 - MIT [L89]
+@tauri-apps/plugin-biometric 2.5.0 - MIT OR Apache-2.0 [L90]
+@tauri-apps/plugin-opener 2.7.3 - MIT OR Apache-2.0 [L90]
+@types/estree 1.0.10 - MIT [L93]
+@types/trusted-types 2.0.7 - MIT [L93]
 acorn 8.19.0 - MIT [L17]
-aria-query 5.3.1 - Apache-2.0 [L28]
-axobject-query 4.1.0 - Apache-2.0 [L28]
+aria-query 5.3.1 - Apache-2.0 [L29]
+axobject-query 4.1.0 - Apache-2.0 [L29]
 clsx 2.1.1 - MIT [L17]
 core-js 3.51.0 - MIT [L4]
 devalue 5.9.4 - MIT [L4]
-dompurify 3.4.18 - (MPL-2.0 OR Apache-2.0) [L5, L105, L27]
-esm-env 1.2.2 - MIT [L106]
+dompurify 3.4.18 - (MPL-2.0 OR Apache-2.0) [L5, L109, L27]
+esm-env 1.2.2 - MIT [L110]
 esrap 2.4.2 - MIT [L4]
 fflate 0.4.9 - MIT [L17]
 is-reference 3.0.3 * - MIT [L17]
 locate-character 3.0.0 * - MIT [L17]
 magic-string 0.30.21 - MIT [L4]
-posthog-js 1.453.2 - (Apache-2.0 AND MIT) [L104]
+posthog-js 1.453.2 - (Apache-2.0 AND MIT) [L108]
 preact 10.29.8 - MIT [L7]
 query-selector-shadow-dom 1.0.1 - MIT [L17]
 svelte 5.59.1 - MIT [L4]
 tailwindcss 4.3.5 - MIT [L17]
-web-vitals 6.2.1 - Apache-2.0 [L107]
+web-vitals 6.2.1 - Apache-2.0 [L111]
 zimmerframe 1.1.5 - MIT [L17]
-Azeret Mono (azeret-mono-latin-500.woff2) bundled - OFL-1.1 [L355]
+Azeret Mono (azeret-mono-latin-500.woff2) bundled - OFL-1.1 [L359]
 
 ------------------------------------------------------------------------------
 Android and Java/Kotlin libraries (classes.dex and resources) - 102
@@ -761,12 +794,12 @@ androidx.versionedparcelable:versionedparcelable 1.1.1 * - Apache-2.0 [L5]
 androidx.viewpager2:viewpager2 1.0.0 * - Apache-2.0 [L5]
 androidx.viewpager:viewpager 1.0.0 * - Apache-2.0 [L5]
 androidx.webkit:webkit 1.14.0 * - Apache-2.0 [L5]
-com.fasterxml.jackson.core:jackson-annotations 2.15.3 - Apache-2.0 [L5, L108]
-com.fasterxml.jackson.core:jackson-core 2.15.3 - Apache-2.0 [L5, L109, L110, L111]
-com.fasterxml.jackson.core:jackson-databind 2.15.3 - Apache-2.0 [L5, L108]
-com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3 * - Apache-2.0 [L112, L113, L5]
-com.google.android.datatransport:transport-api 2.2.1 * - Apache-2.0 [L114, L5]
-com.google.android.datatransport:transport-backend-cct 2.3.3 * - Apache-2.0 [L114, L5]
+com.fasterxml.jackson.core:jackson-annotations 2.15.3 - Apache-2.0 [L5, L112]
+com.fasterxml.jackson.core:jackson-core 2.15.3 - Apache-2.0 [L5, L113, L114, L115]
+com.fasterxml.jackson.core:jackson-databind 2.15.3 - Apache-2.0 [L5, L112]
+com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3 * - Apache-2.0 [L116, L117, L5]
+com.google.android.datatransport:transport-api 2.2.1 * - Apache-2.0 [L118, L5]
+com.google.android.datatransport:transport-backend-cct 2.3.3 * - Apache-2.0 [L118, L5]
 com.google.android.datatransport:transport-runtime 2.2.6 - Apache-2.0 [L5]
 com.google.android.gms:play-services-base 18.5.0 - Proprietary - Google ML Kit Terms of Service
     (https://developers.google.com/ml-kit/terms) / Android SDK License
@@ -786,16 +819,16 @@ com.google.android.gms:play-services-tasks 18.2.0 - Proprietary - Google ML Kit 
 com.google.android.material:material 1.12.0 * - Apache-2.0 [L5]
 com.google.android.odml:image 1.0.0-beta1 - Proprietary - Google ML Kit Terms of Service
     (https://developers.google.com/ml-kit/terms) / Android SDK License
-    (https://developer.android.com/studio/terms) [L130, L115, L116, L5, L118, L23]
+    (https://developer.android.com/studio/terms) [L134, L119, L120, L5, L122, L23]
 com.google.android.play:app-update 2.1.0 - Proprietary - Play Core Software Development Kit Terms of
     Service (https://developer.android.com/guide/playcore/license) [23 notices, see Part 2]
 com.google.android.play:core-common 2.0.3 - Proprietary - Play Core Software Development Kit Terms
     of Service (https://developer.android.com/guide/playcore/license) [22 notices, see Part 2]
 com.google.errorprone:error_prone_annotations 2.15.0 * - Apache-2.0 [L5]
 com.google.firebase:firebase-annotations 16.0.0 * - Apache-2.0 [L5]
-com.google.firebase:firebase-components 16.1.0 * - Apache-2.0 [L114, L5]
+com.google.firebase:firebase-components 16.1.0 * - Apache-2.0 [L118, L5]
 com.google.firebase:firebase-encoders 16.1.0 * - Apache-2.0 [L5]
-com.google.firebase:firebase-encoders-json 17.1.0 * - Apache-2.0 [L114, L5]
+com.google.firebase:firebase-encoders-json 17.1.0 * - Apache-2.0 [L118, L5]
 com.google.guava:listenablefuture 1.0 * - Apache-2.0 [L5]
 com.google.mlkit:common 18.11.0 - Proprietary - Google ML Kit Terms of Service
     (https://developers.google.com/ml-kit/terms) / Android SDK License
@@ -828,7 +861,7 @@ org.jspecify:jspecify 1.0.0 * - Apache-2.0 [L5]
 Native libraries - 2
 ------------------------------------------------------------------------------
 ONNX Runtime native libraries (libonnxruntime.so, libonnxruntime4j_jni.so) 1.22.0 * - MIT, with the
-    third-party components listed in ONNX Runtime's ThirdPartyNotices.txt [L353, L17]
+    third-party components listed in ONNX Runtime's ThirdPartyNotices.txt [L357, L17]
 SQLite (statically linked into libmoojot_lib.so through the libsqlite3-sys crate) bundled - Public
     domain (https://sqlite.org/copyright.html); the libsqlite3-sys binding is MIT and is listed under
     Rust crates
@@ -838,7 +871,7 @@ OCR model - 1
 ------------------------------------------------------------------------------
 AksonOCR-Lite Thai/English text-line recognizer (rec.onnx, rec_charset.json) Hugging Face
     Remtir/AksonOCR-Lite @ 576fa7b - Apache-2.0 (fine-tuned from PaddlePaddle PP-OCRv6_tiny_rec, also
-    Apache-2.0) [L354, L23]
+    Apache-2.0) [L358, L23]
 
 ==============================================================================
 PART 2. LICENSE TEXTS AND NOTICES
@@ -1746,7 +1779,7 @@ limitations under the License.
 ------------------------------------------------------------------------------
 L4
 ------------------------------------------------------------------------------
-Applies to (326):
+Applies to (354):
   @jridgewell/gen-mapping 0.3.13: Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
   @jridgewell/remapping 2.3.5: Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
   @jridgewell/resolve-uri 3.1.3: Copyright 2019 Justin Ridgewell <jridgewell@google.com>
@@ -1754,8 +1787,12 @@ Applies to (326):
   @jridgewell/trace-mapping 0.3.31: Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
   @sveltejs/kit 2.70.4: Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors)
   adler2 2.0.1
+  aead 0.5.2: Copyright (c) 2019 MobileCoin, LLC | Copyright (c) 2019 The RustCrypto Project Developers
+  aes 0.8.4: Copyright (c) 2018 Artyom Pavlov
   aes 0.9.4: Copyright (c) 2018 Artyom Pavlov | Copyright (c) 2018-2024 The RustCrypto Project Developers
+  aes-gcm 0.10.3: Copyright (c) 2019 The RustCrypto Project Developers
   anyhow 1.0.104
+  argon2 0.5.3: Copyright (c) 2021-2024 The RustCrypto Project Developers
   async-channel 2.5.0
   async-executor 1.14.1
   async-io 2.6.0
@@ -1769,12 +1806,14 @@ Applies to (326):
   atk-sys 0.18.2
   atomic-waker 1.1.2
   autocfg 1.5.1: Copyright (c) 2018 Josh Stone
+  base64ct 1.8.3: Copyright (c) 2014 Steve "Sc00bz" Thomas (steve at tobtu dot com) | Copyright (c) 2021-2025 The RustCrypto Project Developers
   bit-set 0.11.1: Copyright (c) 2023 The Rust Project Developers
   bit-set 0.8.0: Copyright (c) 2023 The Rust Project Developers
   bit-vec 0.10.2: Copyright (c) 2023 The Rust Project Developers
   bit-vec 0.8.0: Copyright (c) 2023 The Rust Project Developers
   bitflags 1.3.2: Copyright (c) 2014 The Rust Project Developers
   bitflags 2.13.2: Copyright (c) 2014 The Rust Project Developers
+  blake2 0.10.6: Copyright (c) 2015-2016 The blake2-rfc Developers, Cesar Barros | Copyright (c) 2017 Artyom Pavlov
   block-buffer 0.10.4: Copyright (c) 2018-2019 The RustCrypto Project Developers
   block-buffer 0.12.1: Copyright (c) 2018-2025 The RustCrypto Project Developers
   block-padding 0.4.2: Copyright (c) 2018-2025 The RustCrypto Project Developers
@@ -1792,11 +1831,15 @@ Applies to (326):
   cfg-expr 0.15.8: Copyright (c) 2019 Embark Studios
   cfg-if 1.0.5: Copyright (c) 2014 Alex Crichton
   chacha20 0.10.2: Copyright (c) 2019-2026 The RustCrypto Project Developers
+  chacha20 0.9.1: Copyright (c) 2019-2023 The RustCrypto Project Developers
+  chacha20poly1305 0.10.1: Copyright (c) 2019 The RustCrypto Project Developers
+  cipher 0.4.4: Copyright (c) 2016-2020 RustCrypto Developers
   cipher 0.5.2: Copyright (c) 2016-2025 RustCrypto Developers
   com.google.mlkit:text-recognition 16.0.1 (notice for Brotli; glslang; libdeflate; liburing; vulkan_memory_allocator; vulkan_volk): Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors. | Copyright (c) 2017-2019 Advanced Micro Devices, Inc. All rights reserved. | Copyright (c) 2018-2024 Arseny Kapoulkine | Copyright 2016 Eric Biggers | Copyright 2020 Jens Axboe | Copyright 2020 The Khronos Group Inc
   com.google.mlkit:text-recognition-bundled-common 17.0.0 (notice for Brotli; glslang; libdeflate; liburing; vulkan_memory_allocator; vulkan_volk): Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors. | Copyright (c) 2017-2019 Advanced Micro Devices, Inc. All rights reserved. | Copyright (c) 2018-2024 Arseny Kapoulkine | Copyright 2016 Eric Biggers | Copyright 2020 Jens Axboe | Copyright 2020 The Khronos Group Inc
   concurrent-queue 2.5.0
   const-oid 0.10.3: Copyright (c) 2020-2026 The RustCrypto Project Developers
+  const-oid 0.9.6: Copyright (c) 2020-2022 The RustCrypto Project Developers
   cookie 0.18.2: Copyright (c) 2014 Alex Crichton | Copyright (c) 2017 Sergio Benitez
   core-foundation 0.10.1: Copyright (c) 2012-2013 Mozilla Foundation
   core-foundation-sys 0.8.7: Copyright (c) 2012-2013 Mozilla Foundation
@@ -1810,7 +1853,10 @@ Applies to (326):
   crypto-common 0.1.7: Copyright (c) 2021 RustCrypto Developers
   crypto-common 0.2.2: Copyright (c) 2021-2026 RustCrypto Developers
   ctor 1.0.14
+  ctr 0.9.2: Copyright (c) 2018 Artyom Pavlov | Copyright (c) 2018-2022 RustCrypto Developers
+  curve25519-dalek-derive 0.1.1
   dbus 0.9.12: Copyright (c) 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors
+  der 0.7.10: Copyright (c) 2020-2023 The RustCrypto Project Developers
   deranged 0.5.9: Copyright (c) 2024 Jacob Pratt et al.
   devalue 5.9.4: Copyright (c) 2018-19 [these people](https://github.com/rich-harris/devalue/graphs/contributors)
   digest 0.10.7: Copyright (c) 2017 Artyom Pavlov
@@ -1821,6 +1867,7 @@ Applies to (326):
   dtoa 1.0.11
   dyn-clone 1.0.20
   ecb 0.2.1: Copyright (c) 2026 RustCrypto Developers
+  ed25519 2.2.3: Copyright (c) 2018-2023 RustCrypto Developers
   either 1.19.0: Copyright (c) 2015
   encoding_rs 0.8.44: Copyright Mozilla Foundation
   endi 1.1.1
@@ -1861,6 +1908,7 @@ Applies to (326):
   getrandom 0.2.17: Copyright (c) 2014 The Rust Project Developers | Copyright (c) 2018-2024 The rust-random Project Developers
   getrandom 0.3.4: Copyright (c) 2014 The Rust Project Developers | Copyright (c) 2018-2025 The rust-random Project Developers
   getrandom 0.4.3: Copyright (c) 2014 The Rust Project Developers | Copyright (c) 2018-2026 The rust-random Project Developers
+  ghash 0.5.1: Copyright (c) 2019 RustCrypto Developers
   gio 0.18.4
   gio-sys 0.18.1
   glib 0.18.5
@@ -1878,6 +1926,8 @@ Applies to (326):
   heck 0.5.0: Copyright (c) 2015 The Rust Project Developers
   hermit-abi 0.5.3
   hex 0.4.3: Copyright (c) 2013-2014 The Rust Project Developers. | Copyright (c) 2015-2020 The rust-hex Developers
+  hkdf 0.12.4: Copyright (c) 2015-2018 Vlad Filippov | Copyright (c) 2018-2021 RustCrypto Developers
+  hmac 0.12.1: Copyright (c) 2017 Artyom Pavlov
   html5ever 0.39.0: Copyright (c) 2014 The html5ever Project Developers
   html5ever 0.40.1: Copyright (c) 2014 The html5ever Project Developers
   http 1.5.0: Copyright (c) 2017 http-rs authors
@@ -1894,6 +1944,7 @@ Applies to (326):
   idna_adapter 1.2.2: Copyright (c) The rust-url developers
   indexmap 1.9.3: Copyright (c) 2016--2017
   indexmap 2.14.2: Copyright (c) 2016--2017
+  inout 0.1.4: Copyright (c) 2022 Artyom Pavlov | Copyright (c) 2022 The RustCrypto Project Developers
   inout 0.2.6: Copyright (c) 2022 Artyom Pavlov | Copyright (c) 2022-2025 The RustCrypto Project Developers
   ipnet 2.12.2: Copyright 2017 Juniper Networks, Inc.
   itoa 1.0.19
@@ -1924,19 +1975,24 @@ Applies to (326):
   num_enum 0.7.6
   num_enum_derive 0.7.6
   once_cell 1.21.4
+  opaque-debug 0.3.1: Copyright (c) 2018-2024 The RustCrypto Project Developers
   ordered-stream 0.2.0
   pango 0.18.3
   pango-sys 0.18.0
   parking 2.2.1
   parking_lot 0.12.5: Copyright (c) 2016 The Rust Project Developers
   parking_lot_core 0.9.12: Copyright (c) 2016 The Rust Project Developers
+  password-hash 0.5.0: Copyright (c) 2020-2023 RustCrypto Developers
   percent-encoding 2.3.2: Copyright (c) 2013-2025 The rust-url developers
   pin-project-lite 0.2.18
   piper 0.2.5
+  pkcs8 0.10.2: Copyright (c) 2020-2023 The RustCrypto Project Developers
   pkg-config 0.3.34: Copyright (c) 2014 Alex Crichton
   plist 1.10.4: Copyright (c) 2015 Edward Barnard
   png 0.18.1: Copyright (c) 2015 nwin
   polling 3.11.0
+  poly1305 0.8.0: Copyright (c) 2015-2019 RustCrypto Developers
+  polyval 0.6.2: Copyright (c) 2019-2023 RustCrypto Developers
   portable-atomic 1.15.0
   portable-atomic-util 0.2.8
   powerfmt 0.2.1: Copyright (c) 2023 Jacob Pratt et al.
@@ -1950,6 +2006,7 @@ Applies to (326):
   quote 1.0.47
   rand 0.10.4: Copyright (c) 2014 The Rust Project Developers | Copyright 2018 Developers of the Rand project
   rand_core 0.10.1: Copyright (c) 2018-2026 The Rand Project Developers
+  rand_core 0.6.4: Copyright (c) 2014 The Rust Project Developers | Copyright 2018 Developers of the Rand project
   rand_pcg 0.10.3: Copyright (c) 2014-2017 Melissa O'Neill and PCG Project contributors | Copyright 2018 Developers of the Rand project
   rangemap 1.8.0: Copyright 2019 Jeffrey Parsons
   rayon 1.12.0: Copyright (c) 2010 The Rust Project Developers
@@ -1987,11 +2044,13 @@ Applies to (326):
   sha2 0.10.9: Copyright (c) 2006-2009 Graydon Hoare | Copyright (c) 2009-2013 Mozilla Foundation | Copyright (c) 2016 Artyom Pavlov
   sha2 0.11.1: Copyright (c) 2006-2009 Graydon Hoare | Copyright (c) 2009-2013 Mozilla Foundation | Copyright (c) 2016 Artyom Pavlov | Copyright (c) 2016-2026 The RustCrypto Project Developers
   signal-hook-registry 1.4.8: Copyright (c) 2017 tokio-jsonrpc developers
+  signature 2.2.0: Copyright (c) 2018-2023 RustCrypto Developers
   siphasher 1.0.4
   slab 0.4.12: Copyright (c) 2019 Carl Lerche
   smallvec 1.16.6: Copyright (c) 2018 The Servo Project Developers
   socket2 0.6.5: Copyright (c) 2014 Alex Crichton
   softbuffer 0.4.8: Copyright 2022 Kirill Chibisov
+  spki 0.7.3: Copyright (c) 2021-2023 The RustCrypto Project Developers
   stable_deref_trait 1.2.1: Copyright (c) 2017 Robert Grosse
   string_cache 0.11.0: Copyright (c) 2012-2013 Mozilla Foundation
   string_cache 0.9.0: Copyright (c) 2012-2013 Mozilla Foundation
@@ -2039,6 +2098,7 @@ Applies to (326):
   unicode-normalization 0.1.26: Copyright (c) 2015 The Rust Project Developers
   unicode-properties 0.1.5: Copyright (c) 2015 The Rust Project Developers
   unicode-segmentation 1.13.3: Copyright (c) 2015 The Rust Project Developers
+  universal-hash 0.5.1: Copyright (c) 2019-2020 RustCrypto Developers
   url 2.5.9: Copyright (c) 2013-2025 The rust-url developers
   utf8_iter 1.1.0: Copyright Mozilla Foundation
   utf_types 1.0.0: Copyright Mozilla Foundation
@@ -2069,6 +2129,7 @@ Applies to (326):
   zbus_names 4.3.5: Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
   zcheapstr 1.4.0: Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
   zeroize 1.9.2: Copyright (c) 2018-2026 The RustCrypto Project Developers
+  zeroize_derive 1.5.0: Copyright (c) 2019-2026 The RustCrypto Project Developers
   zmij 1.0.23
   zvariant 5.15.1: Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
   zvariant_derive 5.15.1: Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
@@ -2101,8 +2162,11 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 L5
 ------------------------------------------------------------------------------
-Applies to (302):
+Applies to (328):
+  aead 0.5.2
+  aes 0.8.4
   aes 0.9.4
+  aes-gcm 0.10.3
   androidx.activity:activity 1.10.1: Copyright The Android Open Source Project
   androidx.activity:activity-ktx 1.10.1: Copyright The Android Open Source Project
   androidx.annotation:annotation 1.9.1: Copyright The Android Open Source Project
@@ -2167,6 +2231,7 @@ Applies to (302):
   androidx.viewpager2:viewpager2 1.0.0: Copyright The Android Open Source Project
   androidx.viewpager:viewpager 1.0.0: Copyright The Android Open Source Project
   androidx.webkit:webkit 1.14.0: Copyright The Android Open Source Project
+  argon2 0.5.3
   async-channel 2.5.0
   async-executor 1.14.1
   async-io 2.6.0
@@ -2180,12 +2245,14 @@ Applies to (302):
   base64 0.21.7
   base64 0.22.1
   base64 0.23.1
+  base64ct 1.8.3
   bit-set 0.11.1
   bit-set 0.8.0
   bit-vec 0.10.2
   bit-vec 0.8.0
   bitflags 1.3.2
   bitflags 2.13.2
+  blake2 0.10.6
   block-buffer 0.10.4
   block-buffer 0.12.1
   block-padding 0.4.2
@@ -2199,6 +2266,9 @@ Applies to (302):
   cfg-expr 0.15.8
   cfg-if 1.0.5
   chacha20 0.10.2
+  chacha20 0.9.1
+  chacha20poly1305 0.10.1
+  cipher 0.4.4
   cipher 0.5.2
   com.fasterxml.jackson.core:jackson-annotations 2.15.3
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -2230,6 +2300,7 @@ Applies to (302):
   com.google.zxing:core 3.5.3: Copyright ZXing Authors
   concurrent-queue 2.5.0
   const-oid 0.10.3
+  const-oid 0.9.6
   core-foundation 0.10.1
   core-foundation-sys 0.8.7
   core-graphics 0.25.0
@@ -2244,6 +2315,9 @@ Applies to (302):
   crossbeam-utils 0.8.23
   crypto-common 0.1.7
   crypto-common 0.2.2
+  ctr 0.9.2
+  curve25519-dalek-derive 0.1.1
+  der 0.7.10
   digest 0.10.7
   digest 0.11.3
   dispatch2 0.3.1: Copyright Mads Marquart, Mary
@@ -2263,6 +2337,7 @@ Applies to (302):
   fnv 1.0.7
   form_urlencoded 1.2.3
   futures-lite 2.6.1
+  ghash 0.5.1
   glob 0.3.4
   hashbrown 0.12.3
   hashbrown 0.15.5
@@ -2271,6 +2346,8 @@ Applies to (302):
   heck 0.4.1
   heck 0.5.0
   hermit-abi 0.5.3
+  hkdf 0.12.4
+  hmac 0.12.1
   html5ever 0.39.0
   html5ever 0.40.1
   httparse 1.10.1
@@ -2280,6 +2357,7 @@ Applies to (302):
   idna_adapter 1.2.2
   indexmap 1.9.3
   indexmap 2.14.2
+  inout 0.1.4
   inout 0.2.6
   javax.inject:javax.inject 1: Copyright the javax.inject authors
   jni 0.21.1
@@ -2318,6 +2396,7 @@ Applies to (302):
   objc2-user-notifications 0.3.2: Copyright the objc2-user-notifications authors (https://github.com/madsmtm/objc2)
   objc2-web-kit 0.3.2: Copyright the objc2-web-kit authors (https://github.com/madsmtm/objc2)
   once_cell 1.21.4
+  opaque-debug 0.3.1
   ordered-stream 0.2.0
   org.jetbrains.kotlin:kotlin-stdlib 2.2.10: Copyright Kotlin Team
   org.jetbrains.kotlinx:kotlinx-coroutines-android 1.9.0: Copyright JetBrains Team
@@ -2330,11 +2409,15 @@ Applies to (302):
   parking 2.2.1
   parking_lot 0.12.5
   parking_lot_core 0.9.12
+  password-hash 0.5.0
   percent-encoding 2.3.2
   piper 0.2.5
+  pkcs8 0.10.2
   pkg-config 0.3.34
   png 0.18.1
   polling 3.11.0
+  poly1305 0.8.0
+  polyval 0.6.2
   quinn 0.11.12
   quinn-proto 0.11.19
   quinn-udp 0.5.16
@@ -2359,9 +2442,11 @@ Applies to (302):
   sha2 0.10.9
   sha2 0.11.1
   signal-hook-registry 1.4.8
+  signature 2.2.0
   siphasher 1.0.4
   smallvec 1.16.6
   socket2 0.6.5
+  spki 0.7.3
   stable_deref_trait 1.2.1
   static_vcruntime 3.0.0
   string_cache 0.11.0
@@ -2381,6 +2466,7 @@ Applies to (302):
   unicode-normalization 0.1.26
   unicode-properties 0.1.5
   unicode-segmentation 1.13.3
+  universal-hash 0.5.1
   url 2.5.9
   utf8_iter 1.1.0
   utf_types 1.0.0
@@ -2404,6 +2490,7 @@ Applies to (302):
   wit-bindgen 0.57.1
   wry 0.57.3
   zeroize 1.9.2
+  zeroize_derive 1.5.0
 
 Apache License
                         Version 2.0, January 2004
@@ -2637,7 +2724,7 @@ You may use this code under the terms of either license.
 ------------------------------------------------------------------------------
 L7
 ------------------------------------------------------------------------------
-Applies to (49):
+Applies to (51):
   aho-corasick 1.1.5: Copyright (c) 2015 Andrew Gallant
   async-broadcast 0.7.2: Copyright (c) 2020 Yoshua Wuyts
   base64 0.21.7: Copyright (c) 2015 Alice Maz
@@ -2656,7 +2743,9 @@ Applies to (49):
   derive_more 2.1.1: Copyright (c) 2016 Jelte Fennema
   derive_more-impl 2.1.1: Copyright (c) 2016 Jelte Fennema
   embed-resource 3.0.12: Copyright (c) 2017 nabijaczleweli
+  fiat-crypto 0.2.9: Copyright (c) 2015-2020 the fiat-crypto authors (see the AUTHORS file).
   generic-array 0.14.7: Copyright (c) 2015 Bartłomiej Kamiński
+  hpke 0.12.0: Copyright (c) 2020 Michael Rosenberg
   javascriptcore-rs 1.1.2: Copyright (c) 2013-2021, The Gtk-rs Project Developers. | Copyright (c) 2021, Tauri Programme within The Commons Conservancy.
   javascriptcore-rs-sys 1.1.1: Copyright (c) 2013-2017, The Gtk-rs Project Developers.
   jiff 0.2.46: Copyright (c) 2015 Andrew Gallant
@@ -2784,13 +2873,15 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ------------------------------------------------------------------------------
 L10
 ------------------------------------------------------------------------------
-Applies to (6):
+Applies to (8):
   alloc-stdlib 0.2.4: Copyright (c) Daniel Reiter Horn | Copyright (c) Daniel Reiter Horn.
   alloc-stdlib 0.3.0: Copyright (c) Daniel Reiter Horn | Copyright (c) Daniel Reiter Horn.
   com.google.mlkit:text-recognition 16.0.1 (notice for imath; openexr): Copyright (c) Contributors to the OpenEXR Project. All rights reserved. | Copyright Contributors to the OpenEXR Project. All rights reserved.
   com.google.mlkit:text-recognition-bundled-common 17.0.0 (notice for imath; openexr): Copyright (c) Contributors to the OpenEXR Project. All rights reserved. | Copyright Contributors to the OpenEXR Project. All rights reserved.
+  ed25519-dalek 2.2.0: Copyright (c) 2017-2019 isis agora lovecruft. All rights reserved.
   encoding_rs 0.8.44: Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
   subtle 2.6.1: Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved. | Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+  x25519-dalek 2.0.1: Copyright (c) 2017-2021 isis agora lovecruft. All rights reserved. | Copyright (c) 2019-2021 DebugSteven. All rights reserved.
 
 [Copyright notice(s): see the list above for each component.]
 
@@ -4432,7 +4523,7 @@ limitations under the License.
 ------------------------------------------------------------------------------
 L23
 ------------------------------------------------------------------------------
-Applies to (69):
+Applies to (70):
   AksonOCR-Lite Thai/English text-line recognizer (rec.onnx, rec_charset.json) Hugging Face Remtir/AksonOCR-Lite @ 576fa7b: Copyright 2026 AksonOCR-Lite contributors
   com.google.android.gms:play-services-base 18.5.0 (notice for JsInterop Annotations): Copyright 2017 Google Inc.
   com.google.android.gms:play-services-basement 18.4.0 (notice for JsInterop Annotations): Copyright 2017 Google Inc.
@@ -4449,6 +4540,7 @@ Applies to (69):
   com.google.mlkit:vision-interfaces 16.3.0 (notice for JsInterop Annotations): Copyright 2017 Google Inc.
   cookie 0.18.2: Copyright 2014 Alex Chricton | Copyright 2017 Sergio Benitez
   deranged 0.5.9: Copyright 2024 Jacob Pratt et al.
+  ed25519 2.2.3: Copyright 2018-2022 RustCrypto Developers
   futures-channel 0.3.34: Copyright (c) 2016 Alex Crichton | Copyright (c) 2017 The Tokio Authors
   futures-core 0.3.34: Copyright (c) 2016 Alex Crichton | Copyright (c) 2017 The Tokio Authors
   futures-executor 0.3.34: Copyright (c) 2016 Alex Crichton | Copyright (c) 2017 The Tokio Authors
@@ -5938,6 +6030,78 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 ------------------------------------------------------------------------------
 L28
 ------------------------------------------------------------------------------
+Applies to (1):
+  curve25519-dalek 4.1.3
+
+Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
+Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+========================================================================
+
+Portions of curve25519-dalek were originally derived from Adam Langley's
+Go ed25519 implementation, found at <https://github.com/agl/ed25519/>,
+under the following licence:
+
+========================================================================
+
+Copyright (c) 2012 The Go Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------
+L29
+------------------------------------------------------------------------------
 Applies to (13):
   aria-query 5.3.1: Copyright 2020 A11yance
   axobject-query 4.1.0: Copyright 2020 A11yance
@@ -6156,7 +6320,7 @@ Apache License
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L29
+L30
 ------------------------------------------------------------------------------
 Applies to (2):
   dirs 7.0.0
@@ -6338,7 +6502,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
    of your accepting any such warranty or additional liability.
 
 ------------------------------------------------------------------------------
-L30
+L31
 ------------------------------------------------------------------------------
 Applies to (16):
   dispatch2 0.3.1
@@ -6371,7 +6535,7 @@ Permission is granted to anyone to use this software for any purpose, including 
      3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-L31
+L32
 ------------------------------------------------------------------------------
 Applies to (2):
   dom_query 0.28.0
@@ -6406,7 +6570,7 @@ derived from the "nipper" project (https://github.com/importcjj/nipper),
 developed by Chen Jiaju, licensed under the MIT License and the Apache License 2.0 (dual licensed).
 
 ------------------------------------------------------------------------------
-L32
+L33
 ------------------------------------------------------------------------------
 Applies to (1):
   dpi 0.1.2
@@ -6464,7 +6628,7 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 
 ------------------------------------------------------------------------------
-L33
+L34
 ------------------------------------------------------------------------------
 Applies to (1):
   dunce 1.0.5
@@ -6592,7 +6756,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ------------------------------------------------------------------------------
-L34
+L35
 ------------------------------------------------------------------------------
 Applies to (1):
   encoding_rs 0.8.44
@@ -6616,7 +6780,7 @@ Test code within encoding_rs is dedicated to the Public Domain when so
 designated (see the individual files for PD/CC0-dedicated sections).
 
 ------------------------------------------------------------------------------
-L35
+L36
 ------------------------------------------------------------------------------
 Applies to (1):
   enumflags2 0.7.12
@@ -6691,7 +6855,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-L36
+L37
 ------------------------------------------------------------------------------
 Applies to (1):
   enumflags2_derive 0.7.12
@@ -6766,7 +6930,74 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-L37
+L38
+------------------------------------------------------------------------------
+Applies to (1):
+  fiat-crypto 0.2.9
+
+SPDX-License-Identifier: MIT OR Apache-2.0 OR BSD-1-Clause
+
+Fiat Cryptography is licensed under the MIT License <LICENSE-MIT> or
+<http://opensource.org/licenses/MIT>, the Apache License, Version 2.0
+<LICENSE-APACHE> or <http://www.apache.org/licenses/LICENSE-2.0>, or
+the BSD 1-Clause License <LICENSE-BSD-1> or
+<https://spdx.org/licenses/BSD-1-Clause.html>, at your option.
+
+------------------------------------------------------------------------------
+L39
+------------------------------------------------------------------------------
+Applies to (2):
+  fiat-crypto 0.2.9
+  ring 0.17.14
+
+The Apache License, Version 2.0 (Apache-2.0)
+
+Copyright 2015-2020 the fiat-crypto authors (see the AUTHORS file)
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+------------------------------------------------------------------------------
+L40
+------------------------------------------------------------------------------
+Applies to (1):
+  fiat-crypto 0.2.9
+
+The BSD 1-Clause License (BSD-1-Clause)
+
+Copyright (c) 2015-2020 the fiat-crypto authors (see the AUTHORS file)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+
+THIS SOFTWARE IS PROVIDED BY the fiat-crypto authors "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL Berkeley Software Design,
+Inc. BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------
+L41
 ------------------------------------------------------------------------------
 Applies to (5):
   com.google.mlkit:text-recognition 16.0.1 (notice for Abseil; TCMalloc)
@@ -6978,7 +7209,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-L38
+L42
 ------------------------------------------------------------------------------
 Applies to (1):
   hashlink 0.10.0
@@ -7011,7 +7242,25 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L39
+L43
+------------------------------------------------------------------------------
+Applies to (1):
+  hpke 0.12.0
+
+Copyright 2020 Michael Rosenberg
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+implied. See the License for the specific language governing permissions and limitations under the
+License.
+
+------------------------------------------------------------------------------
+L44
 ------------------------------------------------------------------------------
 Applies to (2):
   hyper-rustls 0.27.10
@@ -7034,7 +7283,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L40
+L45
 ------------------------------------------------------------------------------
 Applies to (18):
   icu_collections 2.4.0
@@ -7104,7 +7353,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
 ------------------------------------------------------------------------------
-L41
+L46
 ------------------------------------------------------------------------------
 Applies to (1):
   libappindicator-sys 0.9.0
@@ -7129,7 +7378,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L42
+L47
 ------------------------------------------------------------------------------
 Applies to (1):
   libdbus-sys 0.2.7
@@ -7688,7 +7937,7 @@ library.  If this is what you want to do, use the GNU Library General
 Public License instead of this License.
 
 ------------------------------------------------------------------------------
-L43
+L48
 ------------------------------------------------------------------------------
 Applies to (2):
   libloading 0.7.4: Copyright © 2015, Simonas Kazlauskas
@@ -7708,7 +7957,7 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE US
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L44
+L49
 ------------------------------------------------------------------------------
 Applies to (1):
   libsqlite3-sys 0.33.0
@@ -7739,7 +7988,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L45
+L50
 ------------------------------------------------------------------------------
 Applies to (1):
   linux-raw-sys 0.12.1
@@ -7775,7 +8024,7 @@ is licensed under:
 at your option.
 
 ------------------------------------------------------------------------------
-L46
+L51
 ------------------------------------------------------------------------------
 Applies to (6):
   linux-raw-sys 0.12.1
@@ -8005,7 +8254,7 @@ the License, but only in their entirety and only with respect to the Combined
 Software.
 
 ------------------------------------------------------------------------------
-L47
+L52
 ------------------------------------------------------------------------------
 Applies to (1):
   muda 0.20.0
@@ -8031,7 +8280,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L48
+L53
 ------------------------------------------------------------------------------
 Applies to (1):
   multiversion_no_op 1.0.0
@@ -8053,7 +8302,7 @@ See the Licenses for the specific language governing permissions and
 limitations under the Licenses.
 
 ------------------------------------------------------------------------------
-L49
+L54
 ------------------------------------------------------------------------------
 Applies to (2):
   num_enum 0.7.6
@@ -8088,7 +8337,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L50
+L55
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-app-kit 0.3.2
@@ -8113,7 +8362,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L51
+L56
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-cloud-kit 0.3.2
@@ -8138,7 +8387,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L52
+L57
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-data 0.3.2
@@ -8163,7 +8412,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L53
+L58
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-foundation 0.3.2
@@ -8188,7 +8437,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L54
+L59
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-graphics 0.3.2
@@ -8213,7 +8462,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L55
+L60
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-image 0.3.2
@@ -8238,7 +8487,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L56
+L61
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-location 0.3.2
@@ -8263,7 +8512,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L57
+L62
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-text 0.3.2
@@ -8288,7 +8537,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L58
+L63
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-foundation 0.3.2
@@ -8313,7 +8562,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L59
+L64
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-io-surface 0.3.2
@@ -8338,7 +8587,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L60
+L65
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-local-authentication 0.3.2
@@ -8363,7 +8612,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L61
+L66
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-quartz-core 0.3.2
@@ -8388,7 +8637,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L62
+L67
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-ui-kit 0.3.2
@@ -8413,7 +8662,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L63
+L68
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-user-notifications 0.3.2
@@ -8438,7 +8687,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L64
+L69
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-web-kit 0.3.2
@@ -8463,7 +8712,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L65
+L70
 ------------------------------------------------------------------------------
 Applies to (1):
   open 5.4.5
@@ -8495,7 +8744,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L66
+L71
 ------------------------------------------------------------------------------
 Applies to (3):
   option-ext 0.2.0
@@ -8877,7 +9126,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ------------------------------------------------------------------------------
-L67
+L72
 ------------------------------------------------------------------------------
 Applies to (1):
   parking 2.2.1
@@ -8893,7 +9142,7 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 
 ------------------------------------------------------------------------------
-L68
+L73
 ------------------------------------------------------------------------------
 Applies to (2):
   r-efi 5.3.0
@@ -8919,10 +9168,11 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L69
+L74
 ------------------------------------------------------------------------------
-Applies to (2):
+Applies to (3):
   rand 0.10.4
+  rand_core 0.6.4
   rand_pcg 0.10.3
 
 Copyrights in the Rand project are retained by their contributors. No
@@ -8939,7 +9189,7 @@ The Rand project includes code from the Rust project
 published under these same licenses.
 
 ------------------------------------------------------------------------------
-L70
+L75
 ------------------------------------------------------------------------------
 Applies to (1):
   rand 0.10.4
@@ -9122,7 +9372,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-L71
+L76
 ------------------------------------------------------------------------------
 Applies to (1):
   rand_core 0.10.1
@@ -9138,10 +9388,11 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ------------------------------------------------------------------------------
-L72
+L77
 ------------------------------------------------------------------------------
-Applies to (2):
+Applies to (3):
   rand_core 0.10.1
+  rand_core 0.6.4
   rand_pcg 0.10.3
 
 Apache License
@@ -9333,7 +9584,7 @@ APPENDIX: How to apply the Apache License to your work.
    identification within third-party archives.
 
 ------------------------------------------------------------------------------
-L73
+L78
 ------------------------------------------------------------------------------
 Applies to (1):
   regex-syntax 0.8.12
@@ -9397,7 +9648,7 @@ use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L74
+L79
 ------------------------------------------------------------------------------
 Applies to (1):
   ring 0.17.14
@@ -9413,7 +9664,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 
 ------------------------------------------------------------------------------
-L75
+L80
 ------------------------------------------------------------------------------
 Applies to (1):
   ring 0.17.14
@@ -9691,7 +9942,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L76
+L81
 ------------------------------------------------------------------------------
 Applies to (1):
   ring 0.17.14
@@ -9721,29 +9972,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L77
-------------------------------------------------------------------------------
-Applies to (1):
-  ring 0.17.14
-
-The Apache License, Version 2.0 (Apache-2.0)
-
-Copyright 2015-2020 the fiat-crypto authors (see the AUTHORS file)
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-------------------------------------------------------------------------------
-L78
+L82
 ------------------------------------------------------------------------------
 Applies to (1):
   rustix 1.1.6
@@ -9779,7 +10008,7 @@ is licensed under:
 at your option.
 
 ------------------------------------------------------------------------------
-L79
+L83
 ------------------------------------------------------------------------------
 Applies to (1):
   rustls-webpki 0.103.17
@@ -9805,7 +10034,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 
 ------------------------------------------------------------------------------
-L80
+L84
 ------------------------------------------------------------------------------
 Applies to (1):
   ryu 1.0.23
@@ -9835,7 +10064,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L81
+L85
 ------------------------------------------------------------------------------
 Applies to (1):
   simd-adler32 0.3.10
@@ -9863,7 +10092,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L82
+L86
 ------------------------------------------------------------------------------
 Applies to (1):
   siphasher 1.0.4
@@ -9877,7 +10106,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 
 ------------------------------------------------------------------------------
-L83
+L87
 ------------------------------------------------------------------------------
 Applies to (1):
   static_vcruntime 3.0.0
@@ -9885,7 +10114,7 @@ Applies to (1):
 MIT OR Apache-2.0 OR Zlib
 
 ------------------------------------------------------------------------------
-L84
+L88
 ------------------------------------------------------------------------------
 Applies to (1):
   tao 0.37.3
@@ -9910,7 +10139,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L85
+L89
 ------------------------------------------------------------------------------
 Applies to (1):
   tao-macros 0.1.4
@@ -9936,7 +10165,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L86
+L90
 ------------------------------------------------------------------------------
 Applies to (4):
   @tauri-apps/plugin-biometric 2.5.0
@@ -9966,7 +10195,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L87
+L91
 ------------------------------------------------------------------------------
 Applies to (1):
   tray-icon 0.25.1
@@ -9992,7 +10221,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L88
+L92
 ------------------------------------------------------------------------------
 Applies to (1):
   typenum 1.20.1
@@ -10000,7 +10229,7 @@ Applies to (1):
 MIT OR Apache-2.0
 
 ------------------------------------------------------------------------------
-L89
+L93
 ------------------------------------------------------------------------------
 Applies to (35):
   @types/estree 1.0.10: Copyright (c) Microsoft Corporation.
@@ -10062,7 +10291,7 @@ MIT License
     SOFTWARE
 
 ------------------------------------------------------------------------------
-L90
+L94
 ------------------------------------------------------------------------------
 Applies to (1):
   unicode-bidi 0.3.18
@@ -10077,7 +10306,7 @@ carrying such notice may not be copied, modified, or distributed except
 according to those terms.
 
 ------------------------------------------------------------------------------
-L91
+L95
 ------------------------------------------------------------------------------
 Applies to (5):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C): COPYRIGHT AND PERMISSION NOTICE | Copyright © 2016-2023 Unicode, Inc.
@@ -10126,7 +10355,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L92
+L96
 ------------------------------------------------------------------------------
 Applies to (1):
   untrusted 0.9.0
@@ -10146,7 +10375,7 @@ Applies to (1):
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L93
+L97
 ------------------------------------------------------------------------------
 Applies to (1):
   utf8_iter 1.1.0
@@ -10195,7 +10424,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ------------------------------------------------------------------------------
-L94
+L98
 ------------------------------------------------------------------------------
 Applies to (1):
   utf_types 1.0.0
@@ -10222,7 +10451,7 @@ Test code is dedicated to the Public Domain when so designated (see
 the individual files for PD/CC0-dedicated sections).
 
 ------------------------------------------------------------------------------
-L95
+L99
 ------------------------------------------------------------------------------
 Applies to (2):
   webkit2gtk 2.0.2: COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER | Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com> | Copyright (c) 2017-2021, The Gtk-rs Project Developers. | Copyright (c) 2021, Tauri Programme within The Commons Conservancy
@@ -10247,7 +10476,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L96
+L100
 ------------------------------------------------------------------------------
 Applies to (1):
   webpki-roots 1.0.12
@@ -10315,7 +10544,7 @@ of Data, including for example machine learning models and models'
 insights.
 
 ------------------------------------------------------------------------------
-L97
+L101
 ------------------------------------------------------------------------------
 Applies to (1):
   webview2-com 0.39.1
@@ -10340,7 +10569,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L98
+L102
 ------------------------------------------------------------------------------
 Applies to (1):
   webview2-com-macros 0.8.1
@@ -10365,7 +10594,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L99
+L103
 ------------------------------------------------------------------------------
 Applies to (1):
   webview2-com-sys 0.39.1
@@ -10390,7 +10619,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L100
+L104
 ------------------------------------------------------------------------------
 Applies to (1):
   window-vibrancy 0.8.1
@@ -10416,7 +10645,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L101
+L105
 ------------------------------------------------------------------------------
 Applies to (1):
   wry 0.57.3
@@ -10443,7 +10672,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L102
+L106
 ------------------------------------------------------------------------------
 Applies to (1):
   @fontsource/noto-sans-thai 5.3.0
@@ -10543,7 +10772,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------------
-L103
+L107
 ------------------------------------------------------------------------------
 Applies to (1):
   @posthog/browser-common 0.12.2
@@ -10568,7 +10797,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L104
+L108
 ------------------------------------------------------------------------------
 Applies to (3):
   @posthog/core 1.69.2
@@ -10994,7 +11223,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L105
+L109
 ------------------------------------------------------------------------------
 Applies to (1):
   dompurify 3.4.18
@@ -11002,7 +11231,7 @@ Applies to (1):
 /*! @license DOMPurify VERSION | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/VERSION/LICENSE */
 
 ------------------------------------------------------------------------------
-L106
+L110
 ------------------------------------------------------------------------------
 Applies to (1):
   esm-env 1.2.2
@@ -11016,7 +11245,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L107
+L111
 ------------------------------------------------------------------------------
 Applies to (1):
   web-vitals 6.2.1
@@ -11224,7 +11453,7 @@ Apache License
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L108
+L112
 ------------------------------------------------------------------------------
 Applies to (2):
   com.fasterxml.jackson.core:jackson-annotations 2.15.3
@@ -11253,7 +11482,7 @@ in some artifacts (usually source distributions); but is always available
 from the source code management (SCM) system project uses.
 
 ------------------------------------------------------------------------------
-L109
+L113
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -11292,7 +11521,7 @@ See FastDoubleParser-NOTICE for details of other source code included in FastDou
 and the licenses and copyrights that apply to that code.
 
 ------------------------------------------------------------------------------
-L110
+L114
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -11334,7 +11563,7 @@ https://github.com/wrandelshofer/FastDoubleParser/blob/39e123b15b71f29a38a087d16
 - as is required by that license.)
 
 ------------------------------------------------------------------------------
-L111
+L115
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -11364,7 +11593,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L112
+L116
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3
@@ -11379,7 +11608,7 @@ You may obtain a copy of the License at:
 http://www.apache.org/licenses/LICENSE-2.0
 
 ------------------------------------------------------------------------------
-L113
+L117
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3
@@ -11403,7 +11632,7 @@ in some artifacts (usually source distributions); but is always available
 from the source code management (SCM) system project uses.
 
 ------------------------------------------------------------------------------
-L114
+L118
 ------------------------------------------------------------------------------
 Applies to (4):
   com.google.android.datatransport:transport-api 2.2.1
@@ -11414,7 +11643,7 @@ Applies to (4):
 {}
 
 ------------------------------------------------------------------------------
-L115
+L119
 ------------------------------------------------------------------------------
 Applies to (13):
   com.google.android.gms:play-services-base 18.5.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
@@ -11454,7 +11683,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L116
+L120
 ------------------------------------------------------------------------------
 Applies to (13):
   com.google.android.gms:play-services-base 18.5.0 (notice for Checker Framework Annotations)
@@ -11508,7 +11737,7 @@ THE SOFTWARE.
 ===========================================================================
 
 ------------------------------------------------------------------------------
-L117
+L121
 ------------------------------------------------------------------------------
 Applies to (11):
   com.google.android.gms:play-services-base 18.5.0 (notice for J2ObjC)
@@ -12973,7 +13202,7 @@ after the cause of action arose. Each party waives its rights to a jury trial
 in any resulting litigation.
 
 ------------------------------------------------------------------------------
-L118
+L122
 ------------------------------------------------------------------------------
 Applies to (13):
   com.google.android.gms:play-services-base 18.5.0 (notice for JSR 305)
@@ -13020,7 +13249,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L119
+L123
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -13241,7 +13470,7 @@ Files: kotlinc/*
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L120
+L124
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -13764,7 +13993,7 @@ necessary.  Here is a sample; alter the names:
 That's all there is to it!
 
 ------------------------------------------------------------------------------
-L121
+L125
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -13898,7 +14127,7 @@ EXHIBIT A-Netscape Public License.
     version of this file under either the NPL or the [___] License."
 
 ------------------------------------------------------------------------------
-L122
+L126
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -14426,7 +14655,7 @@ EXHIBIT A -Mozilla Public License.
     Modifications.]
 
 ------------------------------------------------------------------------------
-L123
+L127
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -14783,7 +15012,7 @@ GNU GENERAL PUBLIC LICENSE
   Public License instead of this License.
 
 ------------------------------------------------------------------------------
-L124
+L128
 ------------------------------------------------------------------------------
 Applies to (11):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -14818,7 +15047,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L125
+L129
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -14859,7 +15088,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L126
+L130
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -14907,7 +15136,7 @@ Files:
  THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L127
+L131
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -14950,7 +15179,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L128
+L132
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -15186,7 +15415,7 @@ year after the cause of action arose. Each party waives its rights to a
 jury trial in any resulting litigation.
 
 ------------------------------------------------------------------------------
-L129
+L133
 ------------------------------------------------------------------------------
 Applies to (12):
   com.google.android.gms:play-services-base 18.5.0 (notice for Kotlin)
@@ -15212,7 +15441,7 @@ software is freely granted, provided that this notice
 is preserved.
 
 ------------------------------------------------------------------------------
-L130
+L134
 ------------------------------------------------------------------------------
 Applies to (13):
   com.google.android.gms:play-services-base 18.5.0 (notice for apksig): Copyright (c) 2005-2008, The Android Open Source Project
@@ -15419,7 +15648,7 @@ Applies to (13):
    END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-L131
+L135
 ------------------------------------------------------------------------------
 Applies to (9):
   com.google.android.gms:play-services-base 18.5.0 (notice for java_annotations)
@@ -15599,7 +15828,7 @@ incurred by, or claims asserted against, such Contributor by reason of your
 accepting any such warranty or additional liability.
 
 ------------------------------------------------------------------------------
-L132
+L136
 ------------------------------------------------------------------------------
 Applies to (8):
   com.google.android.gms:play-services-mlkit-text-recognition 19.0.1 (notice for Android SDK Platforms)
@@ -15880,7 +16109,7 @@ injunctive remedies (or an equivalent type of urgent legal relief) in any jurisd
 April 10, 2009
 
 ------------------------------------------------------------------------------
-L133
+L137
 ------------------------------------------------------------------------------
 Applies to (8):
   com.google.android.gms:play-services-mlkit-text-recognition 19.0.1 (notice for JSR 330)
@@ -16096,7 +16325,7 @@ JSR-330
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L134
+L138
 ------------------------------------------------------------------------------
 Applies to (5):
   com.google.android.gms:play-services-mlkit-text-recognition 19.0.1 (notice for Kotlin)
@@ -16192,7 +16421,7 @@ to this document and has no duty or obligation with respect to this CC0 or use
 of the Work.
 
 ------------------------------------------------------------------------------
-L135
+L139
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.android.play:app-update 2.1.0 (notice for Play Core Software Development Kit)
@@ -16227,7 +16456,7 @@ Google will post notice of modifications to the terms at
 https://developer.android.com/guide/playcore. Changes will not be retroactive.
 
 ------------------------------------------------------------------------------
-L136
+L140
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.android.play:app-update 2.1.0 (notice for archive_patcher)
@@ -16460,7 +16689,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L137
+L141
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Boost)
@@ -16972,7 +17201,7 @@ modification, are permitted.
 There's ABSOLUTELY NO WARRANTY, express or implied.
 
 ------------------------------------------------------------------------------
-L138
+L142
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for BoringSSL)
@@ -17232,7 +17461,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L139
+L143
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Chrome Certificate Verifier; RE2): Copyright (c) 2009 The RE2 Authors. All rights reserved. | Copyright 2015 The Chromium Authors
@@ -17267,7 +17496,7 @@ Applies to (2):
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L140
+L144
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Darts-clone)
@@ -17286,7 +17515,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L141
+L145
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Edge TPU (0))
@@ -17689,7 +17918,7 @@ DEALINGS IN THE SOFTWARE.
  * MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
 
 ------------------------------------------------------------------------------
-L142
+L146
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Edge TPU firmware callback)
@@ -17748,7 +17977,7 @@ BY EXERCISING ANY RIGHTS TO THE WORK PROVIDED HEREIN, YOU ACCEPT AND AGREE TO BE
         d. This License constitutes the entire agreement between the parties with respect to the Work licensed herein. There are no understandings, agreements or representations with respect to the Work not specified herein. The Author shall not be bound by any additional provisions that may appear in any communication from You. This License may not be modified without the mutual written agreement of the Author and You.
 
 ------------------------------------------------------------------------------
-L143
+L147
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3)
@@ -17774,7 +18003,7 @@ This will cause a compilation error to be generated if you #include
 any code that is covered by more restrictive licences than MPL2.
 
 ------------------------------------------------------------------------------
-L144
+L148
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3)
@@ -18501,7 +18730,7 @@ Following applies to:
 Mozilla Public License Version 2.0
 
 ------------------------------------------------------------------------------
-L145
+L149
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18589,7 +18818,7 @@ Applies to (2):
 2. License Grants and Conditions
 
 ------------------------------------------------------------------------------
-L146
+L150
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18666,7 +18895,7 @@ in Section 2.1.
 3. Responsibilities
 
 ------------------------------------------------------------------------------
-L147
+L151
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18734,7 +18963,7 @@ jurisdiction.
 4. Inability to Comply Due to Statute or Regulation
 
 ------------------------------------------------------------------------------
-L148
+L152
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18753,7 +18982,7 @@ recipient of ordinary skill to be able to understand it.
 5. Termination
 
 ------------------------------------------------------------------------------
-L149
+L153
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18830,7 +19059,7 @@ prior to termination shall survive termination.
 8. Litigation
 
 ------------------------------------------------------------------------------
-L150
+L154
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18846,7 +19075,7 @@ cross-claims or counter-claims.
 9. Miscellaneous
 
 ------------------------------------------------------------------------------
-L151
+L155
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18862,7 +19091,7 @@ shall not be used to construe this License against a Contributor.
 10. Versions of the License
 
 ------------------------------------------------------------------------------
-L152
+L156
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18900,7 +19129,7 @@ notice described in Exhibit B of this License must be attached.
 Exhibit A - Source Code Form License Notice
 
 ------------------------------------------------------------------------------
-L153
+L157
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18920,7 +19149,7 @@ You may add additional accurate notices of copyright ownership.
 Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ------------------------------------------------------------------------------
-L154
+L158
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3; gRPC)
@@ -18930,7 +19159,7 @@ This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
 
 ------------------------------------------------------------------------------
-L155
+L159
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3)
@@ -19011,7 +19240,7 @@ Following applies to:
  */
 
 ------------------------------------------------------------------------------
-L156
+L160
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3)
@@ -19131,7 +19360,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L157
+L161
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3)
@@ -19345,7 +19574,7 @@ Following applies to:
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L158
+L162
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Eigen 3)
@@ -19374,7 +19603,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L159
+L163
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Halide)
@@ -19597,7 +19826,7 @@ done, however, it is the responsibility of the person who modified the routine
 to provide support.
 
 ------------------------------------------------------------------------------
-L160
+L164
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -19610,7 +19839,7 @@ terms for licensed third-party software components included within ICU
 libraries.
 
 ------------------------------------------------------------------------------
-L161
+L165
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -19652,7 +19881,7 @@ All trademarks and registered trademarks mentioned herein are the
 property of their respective owners.
 
 ------------------------------------------------------------------------------
-L162
+L166
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -19863,7 +20092,7 @@ Chinese/Japanese Word Break Dictionary Data (cjdict.txt)
  #  ---------------COPYING.ipadic-----END----------------------------------
 
 ------------------------------------------------------------------------------
-L163
+L167
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -19910,7 +20139,7 @@ Lao Word Break Dictionary Data (laodict.txt)
  #  --------------------------------------------------------------------------
 
 ------------------------------------------------------------------------------
-L164
+L168
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -19957,7 +20186,7 @@ Burmese Word Break Dictionary Data (burmesedict.txt)
  #  --------------------------------------------------------------------------
 
 ------------------------------------------------------------------------------
-L165
+L169
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -19987,7 +20216,7 @@ Database section 7.
  #    future claims in that contribution or in the TZ Database.
 
 ------------------------------------------------------------------------------
-L166
+L170
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -20008,7 +20237,7 @@ Disclaimer and license
     similar terms.
 
 ------------------------------------------------------------------------------
-L167
+L171
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C)
@@ -20044,7 +20273,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L168
+L172
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LAPACK)
@@ -20125,7 +20354,7 @@ Files: LAPACKE/*
   THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L169
+L173
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20134,7 +20363,7 @@ Applies to (2):
 Copied from llvm-project/llvm/LICENSE.TXT:
 
 ------------------------------------------------------------------------------
-L170
+L174
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM; intel_dnnl)
@@ -20143,7 +20372,7 @@ Applies to (2):
 The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:
 
 ------------------------------------------------------------------------------
-L171
+L175
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM; intel_dnnl)
@@ -20369,7 +20598,7 @@ the License, but only in their entirety and only with respect to the Combined
 Software.
 
 ------------------------------------------------------------------------------
-L172
+L176
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20378,7 +20607,7 @@ Applies to (2):
 Software from third parties included in the LLVM Project:
 
 ------------------------------------------------------------------------------
-L173
+L177
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20394,7 +20623,7 @@ mechanisms:
    file.
 
 ------------------------------------------------------------------------------
-L174
+L178
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20403,7 +20632,7 @@ Applies to (2):
 Legacy LLVM License (https://llvm.org/docs/DeveloperPolicy.html#legacy):
 
 ------------------------------------------------------------------------------
-L175
+L179
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM; SwiftShader): Copyright (c) 2003-2016 University of Illinois at Urbana-Champaign. | Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign.
@@ -20451,7 +20680,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L176
+L180
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20485,7 +20714,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L177
+L181
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20525,7 +20754,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L178
+L182
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20557,7 +20786,7 @@ to the following restrictions:
 4. This notice may not be removed or altered.
 
 ------------------------------------------------------------------------------
-L179
+L183
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20595,7 +20824,7 @@ Applies to (2):
  */
 
 ------------------------------------------------------------------------------
-L180
+L184
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20912,7 +21141,7 @@ exception to the GPL from your modified version.
                      END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-L181
+L185
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20942,7 +21171,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L182
+L186
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -20980,7 +21209,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L183
+L187
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21012,7 +21241,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L184
+L188
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21041,7 +21270,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L185
+L189
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21072,7 +21301,7 @@ ISC LICENSE
     OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L186
+L190
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21105,7 +21334,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L187
+L191
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21117,7 +21346,7 @@ Copied from llvm-project/llvm/include/llvm/Support/LICENSE.TXT:
 LLVM System Interface Library
 
 ------------------------------------------------------------------------------
-L188
+L192
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21129,7 +21358,7 @@ License and has the following additional copyright:
 Copyright (C) 2004 eXtensible Systems, Inc.
 
 ------------------------------------------------------------------------------
-L189
+L193
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21159,7 +21388,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L190
+L194
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21169,7 +21398,7 @@ Applies to (2):
 Copied from llvm-project/clang-tools-extra/clang-tidy/cert/LICENSE.TXT:
 
 ------------------------------------------------------------------------------
-L191
+L195
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21196,7 +21425,7 @@ to reproduce the title of the content being linked to, nor to reproduce any
 de Minimis description of such content.
 
 ------------------------------------------------------------------------------
-L192
+L196
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21206,7 +21435,7 @@ Applies to (2):
 Copied from llvm-project/clang-tools-extra/clang-tidy/hicpp/LICENSE.TXT:
 
 ------------------------------------------------------------------------------
-L193
+L197
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21223,7 +21452,7 @@ Please see http://www.codingstandard.com/section/conditions-of-use/ for more
 information.
 
 ------------------------------------------------------------------------------
-L194
+L198
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21264,7 +21493,7 @@ representing official policies, either expressed or implied, of
 Tobias Grosser.
 
 ------------------------------------------------------------------------------
-L195
+L199
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21396,7 +21625,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ------------------------------------------------------------------------------
-L196
+L200
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21453,7 +21682,7 @@ use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L197
+L201
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21499,7 +21728,7 @@ use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L198
+L202
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21714,7 +21943,7 @@ License: Apache 2.0
     limitations under the License.
 
 ------------------------------------------------------------------------------
-L199
+L203
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21746,7 +21975,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L200
+L204
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for LLVM)
@@ -21784,7 +22013,7 @@ License:
   */
 
 ------------------------------------------------------------------------------
-L201
+L205
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Leptonica)
@@ -21817,7 +22046,7 @@ Applies to (2):
  *====================================================================*/
 
 ------------------------------------------------------------------------------
-L202
+L206
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Libxml2)
@@ -21950,7 +22179,7 @@ http://ctrio.sourceforge.net/
 *************************************************************************
 
 ------------------------------------------------------------------------------
-L203
+L207
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Little CMS)
@@ -22077,7 +22306,7 @@ Users of this code must verify correctness for their application.
 END LICENSE_softsurfer
 
 ------------------------------------------------------------------------------
-L204
+L208
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for MediaPipe)
@@ -22303,7 +22532,7 @@ For files under tasks/cc/text/language_detector/custom_ops/utils/utf/
  */
 
 ------------------------------------------------------------------------------
-L205
+L209
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for NCurses)
@@ -22431,7 +22660,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
 THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L206
+L210
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for NVIDIA Management Library)
@@ -22471,7 +22700,7 @@ include, in the user documentation and internal comments to the code,
 the above Disclaimer and U.S. Government End Users Notice.
 
 ------------------------------------------------------------------------------
-L207
+L211
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Nano Protocol Buffers)
@@ -22512,7 +22741,7 @@ standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
 
 ------------------------------------------------------------------------------
-L208
+L212
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Ooura FFT)
@@ -22523,7 +22752,7 @@ You may use, copy, modify this code for any purpose and
 without fee. You may distribute this ORIGINAL package.
 
 ------------------------------------------------------------------------------
-L209
+L213
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22735,7 +22964,7 @@ Apache-2.0
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L210
+L214
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22774,7 +23003,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L211
+L215
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22808,7 +23037,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L212
+L216
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22846,7 +23075,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L213
+L217
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22884,7 +23113,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L214
+L218
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22933,7 +23162,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L215
+L219
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22963,7 +23192,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
 
 ------------------------------------------------------------------------------
-L216
+L220
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -22991,7 +23220,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-L217
+L221
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -23007,7 +23236,7 @@ software is freely granted, provided that this notice
 is preserved.
 
 ------------------------------------------------------------------------------
-L218
+L222
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for OpenCV)
@@ -23021,7 +23250,7 @@ software is freely granted, provided that this notice
 is preserved.
 
 ------------------------------------------------------------------------------
-L219
+L223
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for PNG)
@@ -23163,7 +23392,7 @@ this source code in a product, acknowledgment is not required but would
 be appreciated.
 
 ------------------------------------------------------------------------------
-L220
+L224
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Protocol Buffers)
@@ -23234,7 +23463,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L221
+L225
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Protocol Buffers for Java)
@@ -23274,7 +23503,7 @@ standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
 
 ------------------------------------------------------------------------------
-L222
+L226
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Skia)
@@ -23311,7 +23540,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L223
+L227
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for SwiftShader)
@@ -24314,7 +24543,7 @@ POSSIBILITY OF SUCH DAMAGE.  */
 --
 
 ------------------------------------------------------------------------------
-L224
+L228
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for TensorFlow)
@@ -24573,7 +24802,7 @@ or otherwise, the contributor releases their content to the
 license and copyright terms herein.
 
 ------------------------------------------------------------------------------
-L225
+L229
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for TensorFlow Models)
@@ -24793,7 +25022,7 @@ Are licensed as follows:
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L226
+L230
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for UTF)
@@ -24814,7 +25043,7 @@ REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
 OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
 
 ------------------------------------------------------------------------------
-L227
+L231
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -24858,7 +25087,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L228
+L232
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -24892,7 +25121,7 @@ in this Software without prior written authorization from The Open Group.
 X Window System is a trademark of The Open Group.
 
 ------------------------------------------------------------------------------
-L229
+L233
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -24941,7 +25170,7 @@ of this documentation for any purpose.
 It is provided ``as is'' without express or implied warranty.
 
 ------------------------------------------------------------------------------
-L230
+L234
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -24972,7 +25201,7 @@ other dealings in this Software without prior written authorization from the
 Free Software Foundation.
 
 ------------------------------------------------------------------------------
-L231
+L235
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25014,7 +25243,7 @@ CONTRACT, NEGLIGENCE, OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR THE PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L232
+L236
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25025,7 +25254,7 @@ This is source code modified by FUJITSU LIMITED under the Joint
 Development Agreement for the CDE/Motif PST.
 
 ------------------------------------------------------------------------------
-L233
+L237
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25056,7 +25285,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
 OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L234
+L238
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25084,7 +25313,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L235
+L239
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25117,7 +25346,7 @@ other dealings in this Software without prior written authorization
 from David E. Wexelblat.
 
 ------------------------------------------------------------------------------
-L236
+L240
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25144,7 +25373,7 @@ TORTUOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L237
+L241
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25165,7 +25394,7 @@ of the information in this document.  It is provided \`\`as-is'' without
 express or implied warranty.
 
 ------------------------------------------------------------------------------
-L238
+L242
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25196,7 +25425,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L239
+L243
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25224,7 +25453,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L240
+L244
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25253,7 +25482,7 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE
 USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L241
+L245
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25283,7 +25512,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION  WITH
 THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L242
+L246
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25315,7 +25544,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L243
+L247
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25349,7 +25578,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
 OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L244
+L248
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25377,7 +25606,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L245
+L249
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25406,7 +25635,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L246
+L250
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25435,7 +25664,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L247
+L251
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25462,7 +25691,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L248
+L252
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25492,7 +25721,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L249
+L253
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25523,7 +25752,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L250
+L254
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25551,7 +25780,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L251
+L255
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25583,7 +25812,7 @@ sale, use or other dealings in this Software without prior written
 authorization from the X Consortium and the XFree86 Project.
 
 ------------------------------------------------------------------------------
-L252
+L256
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25616,7 +25845,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L253
+L257
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25644,7 +25873,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L254
+L258
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25674,7 +25903,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L255
+L259
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25702,7 +25931,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L256
+L260
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25736,7 +25965,7 @@ dealings in this Software without prior written authorization from Holger Veit o
 Sebastien Marineau.
 
 ------------------------------------------------------------------------------
-L257
+L261
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25771,7 +26000,7 @@ IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L258
+L262
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25799,7 +26028,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
 OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L259
+L263
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25826,7 +26055,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L260
+L264
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25854,7 +26083,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L261
+L265
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25881,7 +26110,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L262
+L266
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25909,7 +26138,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L263
+L267
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for X.Org)
@@ -25938,7 +26167,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L264
+L268
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for XCB library)
@@ -25976,7 +26205,7 @@ Software without prior written authorization from the
 authors.
 
 ------------------------------------------------------------------------------
-L265
+L269
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for XNNPACK)
@@ -26015,7 +26244,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L266
+L270
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Zippy)
@@ -26435,7 +26664,7 @@ Quantitatively Predicts DNA Replication Timing in _Drosophila_”, the license i
 Attribution 4.0 International
 
 ------------------------------------------------------------------------------
-L267
+L271
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Zippy; jpegxl)
@@ -26492,7 +26721,7 @@ exhaustive, and do not form part of our licenses.
     wiki.creativecommons.org/Considerations_for_licensees
 
 ------------------------------------------------------------------------------
-L268
+L272
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Zippy; jpegxl)
@@ -26817,7 +27046,7 @@ Section 8 -- Interpretation.
      processes of any jurisdiction or authority.
 
 ------------------------------------------------------------------------------
-L269
+L273
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Zippy)
@@ -26857,7 +27086,7 @@ you are located before using this ebook.
 from https://www.gutenberg.org/policy/license.html
 
 ------------------------------------------------------------------------------
-L270
+L274
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for Zstandard)
@@ -26945,7 +27174,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L271
+L275
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for address_sorting)
@@ -26979,7 +27208,7 @@ OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L272
+L276
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for angle)
@@ -27997,7 +28226,7 @@ This special exception was added by the Free Software Foundation in version
 --
 
 ------------------------------------------------------------------------------
-L273
+L277
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for bzip2)
@@ -28046,7 +28275,7 @@ bzip2/libbzip2 version 1.0.8 of 13 July 2019
 --------------------------------------------------------------------------
 
 ------------------------------------------------------------------------------
-L274
+L278
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for c-ares)
@@ -28117,7 +28346,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L275
+L279
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for cblas)
@@ -28139,7 +28368,7 @@ modification is done, however, it is the responsibility of the person
 who modified the routine to provide support
 
 ------------------------------------------------------------------------------
-L276
+L280
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for cppitertools)
@@ -28170,7 +28399,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L277
+L281
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for cpu_features)
@@ -28407,7 +28636,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L278
+L282
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for cpuinfo; pthreadpool): Copyright (C) 2010-2012 Marat Dukhan | Copyright (C) 2012-2017 Georgia Institute of Technology | Copyright (c) 2015-2017 Georgia Institute of Technology | Copyright (c) 2017 Facebook Inc. | Copyright (c) 2017-2018 Facebook Inc. | Copyright (c) 2019 Google LLC | Copyright 2019 Google LLC
@@ -28439,7 +28668,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L279
+L283
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for cutlass)
@@ -28474,7 +28703,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L280
+L284
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for dav1d)
@@ -28583,7 +28812,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L281
+L285
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for dawn)
@@ -28617,7 +28846,7 @@ Applies to (2):
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L282
+L286
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for double-conversion; sha3): Copyright (c) 2009 The Go Authors. All rights reserved. | Copyright 2006-2011, the V8 project authors. All rights reserved.
@@ -28651,7 +28880,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L283
+L287
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for ducc)
@@ -29181,7 +29410,7 @@ Files: google/*
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L284
+L288
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for expat)
@@ -29466,7 +29695,7 @@ be used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L285
+L289
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for f2reduce)
@@ -29560,7 +29789,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L286
+L290
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for from_libaom (0))
@@ -29598,7 +29827,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L287
+L291
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for gRPC)
@@ -29635,7 +29864,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L288
+L292
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for gcc_14_1_0)
@@ -30319,7 +30548,7 @@ Public License instead of this License.  But first, please read
 <http://www.gnu.org/philosophy/why-not-lgpl.html>.
 
 ------------------------------------------------------------------------------
-L289
+L293
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for gcc_14_1_0)
@@ -30399,7 +30628,7 @@ presumption that third-party software is unaffected by the copyleft
 requirements of the license of GCC.
 
 ------------------------------------------------------------------------------
-L290
+L294
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for giflib)
@@ -30426,7 +30655,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L291
+L295
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -30454,7 +30683,7 @@ Other parts, outside of glslang proper, include:
   are external and optional; see them for their respective licenses.
 
 ------------------------------------------------------------------------------
-L292
+L296
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -30463,7 +30692,7 @@ Applies to (2):
 The core of glslang-proper, minus the preprocessor is licenced as follows:
 
 ------------------------------------------------------------------------------
-L293
+L297
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -30506,7 +30735,7 @@ Applies to (2):
 //
 
 ------------------------------------------------------------------------------
-L294
+L298
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -30523,7 +30752,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L295
+L299
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -31166,7 +31395,7 @@ This special exception was added by the Free Software Foundation in version
                      END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-L296
+L300
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -31175,7 +31404,7 @@ Applies to (2):
 ================================================================================
 
 ------------------------------------------------------------------------------
-L297
+L301
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for glslang)
@@ -31254,7 +31483,7 @@ NVIDIA HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 ------------------------------------------------------------------------------
-L298
+L302
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for hwloc)
@@ -31301,7 +31530,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L299
+L303
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31351,7 +31580,7 @@ Third party programs and their corresponding required notices and/or license
 terms are listed below.
 
 ------------------------------------------------------------------------------
-L300
+L304
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31409,7 +31638,7 @@ THE POSSIBILITY OF SUCH DAMAGE.
 一切責任を負わないものとします。
 
 ------------------------------------------------------------------------------
-L301
+L305
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31452,7 +31681,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L302
+L306
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31490,7 +31719,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L303
+L307
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31531,7 +31760,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L304
+L308
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31622,7 +31851,7 @@ with CMake under compatible licenses provide their own copyright notices
 documented in corresponding subdirectories or source files.
 
 ------------------------------------------------------------------------------
-L305
+L309
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31643,7 +31872,7 @@ CMake was initially developed by Kitware with the following sponsorship:
  * Kitware, Inc.
 
 ------------------------------------------------------------------------------
-L306
+L310
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31845,7 +32074,7 @@ limitations under the License.
    END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-L307
+L311
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31879,7 +32108,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L308
+L312
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31950,7 +32179,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L309
+L313
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for intel_dnnl)
@@ -31982,7 +32211,7 @@ IN THE SOFTWARE.
 10. LLVM (src/graph/backend/graph_compiler/core/src/util/array_ref.hpp)
 
 ------------------------------------------------------------------------------
-L310
+L314
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32022,7 +32251,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 END LICENSE
 
 ------------------------------------------------------------------------------
-L311
+L315
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32042,7 +32271,7 @@ maxst at users.sourceforge.net
 zlib license
 
 ------------------------------------------------------------------------------
-L312
+L316
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32068,7 +32297,7 @@ freely, subject to the following restrictions:
 END lib/extras/LICENSE.apngdis
 
 ------------------------------------------------------------------------------
-L313
+L317
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32079,7 +32308,7 @@ BEGIN testdata/LICENSE
 Attribution 4.0 International
 
 ------------------------------------------------------------------------------
-L314
+L318
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32109,7 +32338,7 @@ Creative Commons may be contacted at creativecommons.org.
 END testdata/LICENSE
 
 ------------------------------------------------------------------------------
-L315
+L319
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32131,7 +32360,7 @@ purpose and without fee is hereby granted.
 END testdata/external/pngsuite/PngSuite.LICENSE
 
 ------------------------------------------------------------------------------
-L316
+L320
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32258,7 +32487,7 @@ For more information, please see
 END testdata/external/raw.pixls/LICENSE.md
 
 ------------------------------------------------------------------------------
-L317
+L321
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32385,7 +32614,7 @@ For more information, please see
 END testdata/external/wesaturate/LICENSE.md
 
 ------------------------------------------------------------------------------
-L318
+L322
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for jpegxl)
@@ -32599,7 +32828,7 @@ BEGIN testdata/external/wide-gamut-tests/LICENSE
 END testdata/external/wide-gamut-tests/LICENSE
 
 ------------------------------------------------------------------------------
-L319
+L323
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for legacy_libcxx_sort)
@@ -32918,7 +33147,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L320
+L324
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libaom)
@@ -33053,7 +33282,7 @@ written by Colin Plumb in 1993, no copyright is claimed.
 This code is in the public domain; do with it what you wish.
 
 ------------------------------------------------------------------------------
-L321
+L325
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libavif)
@@ -33318,7 +33547,7 @@ Files: android_jni/gradlew*
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L322
+L326
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libexecinfo)
@@ -33351,7 +33580,7 @@ SUCH DAMAGE.
 $Id: execinfo.c,v 1.3 2004/07/19 05:21:09 sobomax Exp $
 
 ------------------------------------------------------------------------------
-L323
+L327
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libjpeg-turbo)
@@ -33505,7 +33734,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
 OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L324
+L328
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libpfm4)
@@ -33533,7 +33762,7 @@ CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFT
 OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L325
+L329
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -33572,7 +33801,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Additional IP Rights Grant (Patents)
 
 ------------------------------------------------------------------------------
-L326
+L330
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -33600,7 +33829,7 @@ for these implementations of WebM shall terminate as of the date such
 litigation is filed.
 
 ------------------------------------------------------------------------------
-L327
+L331
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -34276,7 +34505,7 @@ third-party software is unaffected by the copyleft requirements of the license
 of Autoconf.
 
 ------------------------------------------------------------------------------
-L328
+L332
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -34487,7 +34716,7 @@ Files: tools/chrome_extension/*
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L329
+L333
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -34498,7 +34727,7 @@ Files: tools/release/redist/mingw/*, tools/release/redist/msvc/*
   Freeglut Copyright
 
 ------------------------------------------------------------------------------
-L330
+L334
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -34529,7 +34758,7 @@ Freeglut code without an explicit copyright is covered by the following
   in this Software without prior written authorization from Pawel W. Olszta.
 
 ------------------------------------------------------------------------------
-L331
+L335
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libwebp)
@@ -34559,7 +34788,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L332
+L336
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for libyuv)
@@ -34596,7 +34825,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L333
+L337
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for mecab)
@@ -34633,7 +34862,7 @@ TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF TH
 ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L334
+L338
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for minizip)
@@ -34688,7 +34917,7 @@ Copyright notice:
  3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-L335
+L339
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for nanoflann)
@@ -34724,7 +34953,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L336
+L340
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for neon2sse)
@@ -34761,7 +34990,7 @@ or tort (including negligence or otherwise) arising in any way out of
 the use of this software, even if advised of the possibility of such damage.
 
 ------------------------------------------------------------------------------
-L337
+L341
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for openssh)
@@ -35297,7 +35526,7 @@ OpenSSH contains no GPL code.
 $OpenBSD: LICENCE,v 1.20 2017/04/30 23:26:16 djm Exp $
 
 ------------------------------------------------------------------------------
-L338
+L342
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for perfetto)
@@ -35537,7 +35766,7 @@ Copyright (C) 2017 The Android Open Source Project
  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L339
+L343
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for pngnq)
@@ -35594,7 +35823,7 @@ Applies to (2):
 ----------------------------------------------------------------------------
 
 ------------------------------------------------------------------------------
-L340
+L344
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for sentencepiece)
@@ -35892,7 +36121,7 @@ standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
 
 ------------------------------------------------------------------------------
-L341
+L345
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for sobol_data)
@@ -35932,7 +36161,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L342
+L346
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for spirv_headers)
@@ -36043,7 +36272,7 @@ SOFTWARE.
 ---
 
 ------------------------------------------------------------------------------
-L343
+L347
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for tf_runtime)
@@ -36304,7 +36533,7 @@ mechanisms:
    file.
 
 ------------------------------------------------------------------------------
-L344
+L348
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for tf_runtime_llvm)
@@ -36590,7 +36819,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L345
+L349
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for tiff)
@@ -36687,7 +36916,7 @@ LIABILITY, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L346
+L350
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for tz database)
@@ -36728,7 +36957,7 @@ contain material derived from BSD and use the BSD 3-clause license.
   SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L347
+L351
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for vulkan_headers)
@@ -36948,7 +37177,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L348
+L352
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for vulkan_loader)
@@ -37218,7 +37447,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L349
+L353
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for xmp_toolkit)
@@ -37257,7 +37486,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L350
+L354
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for xxhash)
@@ -37291,7 +37520,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L351
+L355
 ------------------------------------------------------------------------------
 Applies to (2):
   com.google.mlkit:text-recognition 16.0.1 (notice for zlib)
@@ -37352,7 +37581,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-L352
+L356
 ------------------------------------------------------------------------------
 Applies to (1):
   com.google.mlkit:vision-common 17.3.0 (notice for J2ObjC)
@@ -37590,7 +37819,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L353
+L357
 ------------------------------------------------------------------------------
 Applies to (1):
   ONNX Runtime native libraries (libonnxruntime.so, libonnxruntime4j_jni.so) 1.22.0 (notice for ONNX Runtime ThirdPartyNotices.txt)
@@ -43753,7 +43982,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L354
+L358
 ------------------------------------------------------------------------------
 Applies to (1):
   AksonOCR-Lite Thai/English text-line recognizer (rec.onnx, rec_charset.json) Hugging Face Remtir/AksonOCR-Lite @ 576fa7b
@@ -43786,7 +44015,7 @@ It includes or downloads the following third-party components:
      PP-OCRv6_tiny_rec (Apache License 2.0). Released under Apache License 2.0.
 
 ------------------------------------------------------------------------------
-L355
+L359
 ------------------------------------------------------------------------------
 Applies to (1):
   Azeret Mono (azeret-mono-latin-500.woff2) bundled
