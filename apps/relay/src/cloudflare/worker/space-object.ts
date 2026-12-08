@@ -11,6 +11,8 @@ import type { PlanSource } from "../plan"
 import { durableSqlDb } from "../sql"
 import { runObjectAlarm } from "./alarm"
 import { configFromEnv, type Env, relayVarsOf } from "./env"
+import { beginRestoreOf, markRestoredOf, type RestoreGate, restoringAnswer } from "./restore-gate"
+import { finishSpaceRestoreOf, nameOf } from "./restore-object"
 import { migrateSpace, runCall, type SpaceHost, storageOf } from "./run"
 import { closeEverySocket } from "./sockets"
 
@@ -26,6 +28,7 @@ export class SpaceObject extends DurableObject<Env> {
 	private readonly plans: PlanSource
 	private readonly lapses: LapseGate | undefined
 	private readonly healed = new Set<string>()
+	private readonly gate: RestoreGate = { restoring: false }
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env)
@@ -42,16 +45,29 @@ export class SpaceObject extends DurableObject<Env> {
 		this.lapses = wiring.lapses
 		ctx.blockConcurrencyWhile(async () => {
 			if (tableExists(this.db, "spaces")) migrateSpace(this.host())
+			await finishSpaceRestoreOf(ctx, env, this.db, nameOf(ctx))
 		})
+	}
+
+	/** Admin restore: records the marker and aborts, so the next construction finishes it (relay ADR 0002, decision 10). */
+	beginRestore(at: number) {
+		return beginRestoreOf(this.ctx, this.env, "space", at, this.gate)
+	}
+
+	/** The test hook: records a marker with no bookmark, and stays closed for `holdMs` before it aborts. */
+	testMarkRestored(holdMs: number) {
+		return markRestoredOf(this.ctx, this.env, "space", holdMs, this.gate)
 	}
 
 	/** Calls the core on a space, as the Worker sends it: the caller is the Worker's, and so is the space. */
 	async call(caller: string, spaceId: string, request: CoreRequest): Promise<CoreResponse> {
+		if (this.gate.restoring) return restoringAnswer()
 		return (await this.run(caller, spaceId, request)).response
 	}
 
 	/** Only the live socket reaches here: the Worker has set `x-relay-caller` on it. */
 	override async fetch(request: Request): Promise<Response> {
+		if (this.gate.restoring) return responseOf(restoringAnswer())
 		const caller = request.headers.get("x-relay-caller")
 		if (caller === null) throw new Error("a live socket came without its caller")
 		const core = await coreRequestOf(request)
@@ -75,6 +91,7 @@ export class SpaceObject extends DurableObject<Env> {
 	override webSocketMessage(_socket: WebSocket, _message: string | ArrayBuffer): void {}
 
 	override async alarm(): Promise<void> {
+		if (this.gate.restoring) return
 		await runObjectAlarm({
 			ctx: this.ctx,
 			env: this.env,

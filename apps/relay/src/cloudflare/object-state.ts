@@ -16,6 +16,8 @@ export const MEMBERSHIP_CLOCK = "membership_clock"
 export const LAPSED_SINCE = "lapsed_since"
 export const PAUSED_MS = "paused_ms"
 export const NEXT_MAINTENANCE = "next_maintenance"
+/** The space's restore count, as its guard last wrote it: the stamp's epoch (relay ADR 0002, decision 6). */
+export const EPOCH = "epoch"
 
 /** Whether a table exists. A `SpaceObject` for a space never created has none, and writes nothing. */
 export function tableExists(db: SqlDb, name: string): boolean {
@@ -40,6 +42,11 @@ export function writeState(db: SqlDb, key: string, value: number | null): void {
 		"INSERT INTO space_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
 		[key, value],
 	)
+}
+
+/** The space's stamp epoch: its restore count, or 0 before any restore. */
+export function storedEpoch(db: SqlDb): number {
+	return readState(db, EPOCH) ?? 0
 }
 
 /** Raises the space's membership clock and returns the new value: every membership effect takes one. */

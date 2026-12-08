@@ -110,7 +110,7 @@ a lapse reach the plan port.
      are recorded, the second at least 7 days before; and no emergency request is pending or recent
      (none can be until #1358). It drops the records, history, log and envelopes in one transaction,
      keeps a `lapsed` tombstone, queues `null` for every member and closes the sockets. The relay holds
-     no email addresses, so the platform sends the emails (follow-up issue); until it does, no email is
+     no email addresses, so the platform sends the emails (#1446); until it does, no email is
      recorded and no lapse deletes anything.
 
 10. **Restore (root ADR 0002 decision 11).** Backups are Durable Objects' point-in-time recovery.

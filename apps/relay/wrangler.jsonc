@@ -5,19 +5,24 @@
 	"compatibility_date": "2026-11-01",
 	"workers_dev": false,
 	"routes": [{ "pattern": "sync.trajectonomics.com", "custom_domain": true }],
+	// `ADMIN_TOKEN` is a secret, set only for a restore drill (`wrangler secret put`, then `wrangler secret delete`).
+	// `RELAY_TEST_HOOKS` is never set here: it enables the local test hook and must not reach production.
 	"durable_objects": {
 		"bindings": [
 			{ "name": "SPACES", "class_name": "SpaceObject" },
-			{ "name": "ACCOUNTS", "class_name": "AccountObject" }
+			{ "name": "ACCOUNTS", "class_name": "AccountObject" },
+			{ "name": "GUARDS", "class_name": "GuardObject" }
 		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject"] }],
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject", "GuardObject"] }
+	],
 	"d1_databases": [
-		// The real id is filled in when the database is created (`wrangler d1 create traj-relay`).
+		// Created on 2026-12-08 in the Trajectonomics account.
 		{
 			"binding": "BILLING",
 			"database_name": "traj-relay",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "4bbd4f4c-7e1a-468d-a577-6b73dabbcd48",
 			"migrations_dir": "migrations"
 		}
 	],

@@ -37,6 +37,7 @@ The sync relay (#462): a pure protocol core over a storage port, and an in-memor
 
 Follows [relay ADR 0002](docs/adr/0002-the-hosted-relay-on-durable-objects.md). The Worker is `src/cloudflare/worker/index.ts` (`wrangler.jsonc`), with `SpaceObject` and `AccountObject` as its Durable Objects. The logic lives in `src/cloudflare/*.ts` with structural types, and the Bun-testable pieces are there too; `src/cloudflare/worker/` is glue only and is type-checked by `tsconfig.worker.json`. `src/web/` holds the HTTP, JWKS, token and platform-check code both relays share.
 
+- The restore rule (relay ADR 0002, decision 10) and the drill are in [`docs/runbooks/relay-restore.md`](../../docs/runbooks/relay-restore.md). `ADMIN_TOKEN` is a secret, set only for a drill, and the test hook needs `RELAY_TEST_HOOKS=1`, which `wrangler.jsonc` never sets.
 - Nothing deploys from this package yet. `RELAY_STAGE` is `allow-list`, and `RELAY_ALLOWED_ACCOUNTS` is a secret set with `wrangler secret put RELAY_ALLOWED_ACCOUNTS`, never a `wrangler.jsonc` var.
 
 | Variable | Default | Meaning |

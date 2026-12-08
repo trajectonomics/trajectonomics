@@ -6,12 +6,14 @@ import { planRoute } from "../billing/routes"
 import { type BillingSettings, billingFrom } from "../billing/settings"
 import { polarWebhook } from "../billing/webhook"
 import type { WorkerConfig } from "../config"
+import { adminRoute } from "./admin"
 import { admit, bearerOf, refusedAuth } from "./admit"
 import { dispatch } from "./dispatch"
 import { configFromEnv, type Env, relayVarsOf } from "./env"
 import { reconcileFromEnv } from "./reconcile"
 
 export { AccountObject } from "./account-object"
+export { GuardObject } from "./guard-object"
 export { SpaceObject } from "./space-object"
 
 /** The hosted relay (relay ADR 0002): a Worker that checks the caller, and Durable Objects that hold the data. */
@@ -38,25 +40,39 @@ async function serve(request: Request, env: Env): Promise<Response> {
 	if (request.method === "GET" && url.pathname === "/healthz") {
 		return responseOf({ status: 200, body: { ok: true } })
 	}
+	const admin = await adminRoute(request, env)
+	if (admin !== undefined) return admin
+	const loaded = settingsOf(env)
+	if (loaded instanceof Response) return loaded
+	if (request.method === "POST" && url.pathname === "/v1/billing/polar") {
+		return webhook(request, env, loaded.settings)
+	}
+	return relay(request, env, loaded.config, loaded.settings)
+}
+
+/** The Worker's settings, or `500 misconfigured` with every problem logged. */
+function settingsOf(
+	env: Env,
+): { readonly config: WorkerConfig; readonly settings: BillingSettings } | Response {
 	const parsed = configFromEnv(env)
 	const billing = billingFrom(relayVarsOf(env))
-	if (!parsed.ok || !billing.ok) {
-		console.error("relay: misconfigured", [
-			...(parsed.ok ? [] : parsed.errors),
-			...(billing.ok ? [] : billing.errors),
-		])
-		return responseOf({ status: 500, body: { error: "misconfigured" } })
-	}
-	if (request.method === "POST" && url.pathname === "/v1/billing/polar") {
-		return polarWebhook({
-			request,
-			db: env.BILLING,
-			secret: env.POLAR_WEBHOOK_SECRET,
-			products: billing.settings.products,
-			now: Date.now(),
-		})
-	}
-	return relay(request, env, parsed.config, billing.settings)
+	if (parsed.ok && billing.ok) return { config: parsed.config, settings: billing.settings }
+	console.error("relay: misconfigured", [
+		...(parsed.ok ? [] : parsed.errors),
+		...(billing.ok ? [] : billing.errors),
+	])
+	return responseOf({ status: 500, body: { error: "misconfigured" } })
+}
+
+/** Polar's webhook, before any JWT: its signature is its proof (relay ADR 0002, decision 9). */
+function webhook(request: Request, env: Env, settings: BillingSettings): Promise<Response> {
+	return polarWebhook({
+		request,
+		db: env.BILLING,
+		secret: env.POLAR_WEBHOOK_SECRET,
+		products: settings.products,
+		now: Date.now(),
+	})
 }
 
 /** Checks the caller, admits the call, then serves the plan routes or routes the call to its object. */

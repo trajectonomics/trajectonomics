@@ -11,6 +11,14 @@ import { accountObjectStorage } from "../object-storage"
 import { resolvedPlan } from "../plan"
 import { durableSqlDb } from "../sql"
 import { configFromEnv, type Env, workerRandom } from "./env"
+import {
+	assertOpen,
+	beginRestoreOf,
+	markRestoredOf,
+	type RestoreGate,
+	restoringAnswer,
+} from "./restore-gate"
+import { finishAccountRestoreOf, nameOf } from "./restore-object"
 
 /**
  * One account: its key bundle, its generation and its space list, with each listed space's stamp (relay ADR 0002,
@@ -19,6 +27,7 @@ import { configFromEnv, type Env, workerRandom } from "./env"
 export class AccountObject extends DurableObject<Env> {
 	private readonly db: SqlDb = durableSqlDb(this.ctx.storage.sql)
 	private readonly config: WorkerConfig
+	private readonly gate: RestoreGate = { restoring: false }
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env)
@@ -31,11 +40,23 @@ export class AccountObject extends DurableObject<Env> {
 				(fn) => ctx.storage.transactionSync(fn),
 				ACCOUNT_OBJECT_TABLES,
 			)
+			await finishAccountRestoreOf(ctx, env, this.db, nameOf(ctx))
 		})
+	}
+
+	/** Admin restore: records the marker and aborts, so the next construction finishes it (relay ADR 0002, decision 10). */
+	beginRestore(at: number) {
+		return beginRestoreOf(this.ctx, this.env, "account", at, this.gate)
+	}
+
+	/** The test hook: records a marker with no bookmark, and stays closed for `holdMs` before it aborts. */
+	testMarkRestored(holdMs: number) {
+		return markRestoredOf(this.ctx, this.env, "account", holdMs, this.gate)
 	}
 
 	/** Runs the core on the caller's own account: `me` and `keys`. */
 	async call(caller: string, request: CoreRequest): Promise<CoreResponse> {
+		if (this.gate.restoring) return restoringAnswer()
 		const accountId = this.accountId(caller)
 		const storage = accountObjectStorage(createSqlStorage(this.db), accountId)
 		return this.ctx.storage.transactionSync(
@@ -53,6 +74,7 @@ export class AccountObject extends DurableObject<Env> {
 
 	/** Applies one membership delivery, if its stamp is newer than the one held (relay ADR 0002, decision 6). */
 	setMembership(spaceId: string, role: Role | null, epoch: number, clock: number): void {
+		assertOpen(this.gate)
 		const accountId = this.accountId(undefined)
 		this.ctx.storage.transactionSync(() => {
 			applyMembership(this.db, createSqlStorage(this.db).account(accountId), spaceId, role, {
@@ -64,6 +86,7 @@ export class AccountObject extends DurableObject<Env> {
 
 	/** How many spaces this account owns, as its list shows them: the create cap counts these. */
 	ownedCount(): number {
+		assertOpen(this.gate)
 		return countOwned(createSqlStorage(this.db).account(this.accountId(undefined)))
 	}
 
