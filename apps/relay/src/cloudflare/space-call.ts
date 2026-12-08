@@ -17,7 +17,7 @@ import {
 } from "./object-state"
 import { queueRole } from "./outbox"
 import { advancePause } from "./pause"
-import { type PlanDetail, resolvedPlan } from "./plan"
+import { type PlanDetail, resolvedOrUncovered } from "./plan"
 import { MAINTENANCE_MS } from "./space-alarm"
 import { healAfter } from "./space-heal"
 
@@ -48,7 +48,7 @@ export function runSpaceCall(input: SpaceCallInput): Outcome {
 		caller: input.caller,
 		now: input.now,
 		random: input.random,
-		plan: resolvedPlan(input.plans),
+		plan: resolvedOrUncovered(input.plans),
 		config: input.config,
 		storage: input.storage,
 	})

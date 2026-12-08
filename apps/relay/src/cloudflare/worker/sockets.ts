@@ -37,6 +37,11 @@ function broadcast(ctx: DurableObjectState, message: unknown): void {
 	}
 }
 
+/** A lapsed space's deletion closes every live socket of it (relay ADR 0002, decision 8). */
+export function closeEverySocket(ctx: DurableObjectState): void {
+	closeAll(ctx.getWebSockets())
+}
+
 function closeAll(sockets: WebSocket[]): void {
 	for (const socket of sockets) socket.close(CLOSED, "membership changed")
 }

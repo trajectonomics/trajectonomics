@@ -1,4 +1,5 @@
 import type { Random } from "@trajectonomics/sync-core"
+import type { BillingDb } from "../billing/db"
 import { type ConfigResult, configFrom } from "../config"
 import type { AccountObject } from "./account-object"
 import type { SpaceObject } from "./space-object"
@@ -9,16 +10,25 @@ export type Env = {
 	readonly ACCOUNTS: DurableObjectNamespace<AccountObject>
 	readonly REQUESTS: RateLimit
 	readonly CREATES: RateLimit
+	/** The billing D1 database (`traj-relay`, relay ADR 0002, decision 9). */
+	readonly BILLING: BillingDb
+	/** Secrets, set with `wrangler secret put`: Polar's API token and the webhook's signing secret. */
+	readonly POLAR_TOKEN?: string
+	readonly POLAR_WEBHOOK_SECRET?: string
 	readonly [variable: string]: unknown
 }
 
 /** The `RELAY_*` variables, read as text. Anything else in the environment is not a setting. */
-export function configFromEnv(env: Env): ConfigResult {
+export function relayVarsOf(env: Env): Record<string, string | undefined> {
 	const vars: Record<string, string | undefined> = {}
 	for (const [name, value] of Object.entries(env)) {
 		if (name.startsWith("RELAY_") && typeof value === "string") vars[name] = value
 	}
-	return configFrom(vars)
+	return vars
+}
+
+export function configFromEnv(env: Env): ConfigResult {
+	return configFrom(relayVarsOf(env))
 }
 
 /** The randomness the core draws from: the runtime's CSPRNG. */
