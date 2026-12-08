@@ -17,7 +17,7 @@ use crate::sync::core::change::{ChangeFields, verify_change};
 use crate::sync::core::clock::{Receive, is_clock, receive};
 use crate::sync::core::errors::SyncError;
 use crate::sync::core::hold::{Incoming, PullState, should_hold};
-use crate::sync::core::jcs::{JsonObject, JsonValue};
+use crate::sync::core::jcs::{JsonObject, JsonValue, canonicalize};
 use crate::sync::core::merge::{FieldValue, RecordState, merge_records};
 use crate::sync::core::record::{DecryptInput, decrypt_record};
 use crate::sync::core::record_plaintext::{RecordPlaintext, from_serde};
@@ -236,15 +236,16 @@ fn settle_sync(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
     verdicts
 }
 
-/// The authors whose changes the hold keeps, from the open sync (`shouldHold`). The reference device
-/// (`scenario-pull.ts`'s `settleSync`) builds its incoming list from each change's author and kind only,
-/// so it passes no `cause`, and every delete or change counts. The port matches it. `hold.rs`'s contract
-/// says a caller passes the cause, so this is a suspected reference bug, reported for the owner; no
-/// scenario has a cause on a pulled change, so no verdict depends on it yet.
+/// The authors whose changes the hold keeps, from the open sync (`shouldHold`). A candidate whose merge
+/// would leave its record as it is does not count, so an echo of the device's own writes never holds
+/// its author (`scenario-pull.ts`'s `isUnchanged`, pinned by `t9-own-echo-not-held`). The reference
+/// device builds the rest of its incoming list from each change's author and kind only, so it passes
+/// no `cause`; the port matches it until PR 4 passes a verified cause (#1355).
 fn held_authors(state: &EngineState) -> BTreeSet<String> {
     let incoming = state
         .pending
         .iter()
+        .filter(|candidate| !is_unchanged(state, candidate))
         .map(|candidate| Incoming {
             author: JsonValue::Str(candidate.author.clone()),
             kind: JsonValue::Str(candidate.kind.as_str().to_string()),
@@ -271,6 +272,37 @@ fn held_authors(state: &EngineState) -> BTreeSet<String> {
             .map(|candidate| candidate.author.clone())
             .collect(),
     }
+}
+
+/// True when merging the candidate leaves its local record with the same fields at the same clocks,
+/// compared as canonical JSON (`isUnchanged`). A new record, or one that cannot be merged or written as
+/// canonical JSON, is a change.
+fn is_unchanged(state: &EngineState, candidate: &Candidate) -> bool {
+    let Some(local) = state.record(&candidate.record.record_type, &candidate.record.id) else {
+        return false;
+    };
+    let Ok(merged) = merge_records(local, &candidate.record) else {
+        return false;
+    };
+    match (fields_text(&merged.state), fields_text(local)) {
+        (Some(merged), Some(local)) => merged == local,
+        _ => false,
+    }
+}
+
+/// A record's fields as the canonical JSON of `{name: [value, clock]}`.
+fn fields_text(record: &RecordState) -> Option<String> {
+    let members = record
+        .fields
+        .iter()
+        .map(|(name, (value, clock))| {
+            (
+                name.clone(),
+                JsonValue::Array(vec![value.clone(), JsonValue::Str(clock.clone())]),
+            )
+        })
+        .collect();
+    canonicalize(&JsonValue::Object(members)).ok()
 }
 
 /// Applies a candidate: merges it into the record it names, or inserts it, then moves the device clock
