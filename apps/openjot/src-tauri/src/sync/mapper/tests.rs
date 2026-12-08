@@ -22,6 +22,9 @@ use crate::sync::core::merge::{RecordState, values_of};
 use crate::sync::store;
 use crate::sync::tables::{CHILDREN, DEVICE_ONLY, SYNCED};
 
+/// The refusal paths: a bad peer record, a bad local row or a database fault, each with the outcome it must have.
+mod refusal_tests;
+
 const NOW: u64 = 1_800_000_000_000;
 const DEVICE: &str = "aaaaaaaaaaaaaaaa";
 
