@@ -214,7 +214,6 @@ Durable Objects, clocks or randomness.
 - The hosted adapter adds what only it needs: routing each request to the space's or the
   account's object, retrying membership effects until acknowledged, the closed-for-restore flag,
   payments and lapse, and hibernating WebSockets.
-- The auth platform's relay resource is still `https://relay.trajectonomics.com`
-  (`apps/auth/src/core/resources.ts`), while root ADR 0002 names `https://sync.trajectonomics.com`.
-  The self-hosted relay follows the ADR and takes any audience as configuration; aligning the
-  platform is #1407.
+- The auth platform's relay resource is `https://sync.trajectonomics.com`
+  (`apps/auth/src/core/resources.ts`), as root ADR 0002 names it; #1407 aligned the platform.
+  The self-hosted relay takes any audience as configuration.

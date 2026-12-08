@@ -13,7 +13,7 @@
 /** The data site's real home since data ADR 0006. */
 export const DATA_AUDIENCE = "https://trajectonomics.com/data"
 /** The relay's audience. */
-export const RELAY_AUDIENCE = "https://relay.trajectonomics.com"
+export const RELAY_AUDIENCE = "https://sync.trajectonomics.com"
 /** The account's own audience: a name and a picture, never an email. */
 export const ACCOUNT_AUDIENCE = "https://platform.trajectonomics.com/account"
 

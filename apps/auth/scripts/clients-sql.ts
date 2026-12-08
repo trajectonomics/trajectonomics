@@ -5,9 +5,9 @@ import {
 	DATA_AUDIENCE,
 	OAUTH_RESOURCES,
 	type OAuthResourceDefinition,
-	RELAY_AUDIENCE,
 } from "../src/core/resources"
 import { clientValues, quote, slug } from "./client-sql-values"
+import { RELAY_RESOURCE_0003 } from "./frozen-relay-0003"
 
 /** Deterministic seed time for `0003`, so the generated SQL is stable history. */
 export const SEEDED_AT = "2026-11-27T00:00:00.000Z"
@@ -25,12 +25,11 @@ export const CLIENTS_0003: readonly OAuthClientDefinition[] = Object.freeze(
 	),
 )
 
-/** The two audiences `0003` inserted. */
-export const RESOURCES_0003: readonly OAuthResourceDefinition[] = Object.freeze(
-	[DATA_AUDIENCE, RELAY_AUDIENCE].map((identifier) =>
-		fromManifest(OAUTH_RESOURCES, (resource) => resource.identifier, identifier, "resource"),
-	),
-)
+/** The two audiences `0003` inserted; the relay is frozen as it was written (see frozen-relay-0003). */
+export const RESOURCES_0003: readonly OAuthResourceDefinition[] = Object.freeze([
+	fromManifest(OAUTH_RESOURCES, (resource) => resource.identifier, DATA_AUDIENCE, "resource"),
+	RELAY_RESOURCE_0003,
+])
 
 /** The `0007` entries: the account audience and the OpenJot client. */
 export const CLIENTS_0007: readonly OAuthClientDefinition[] = Object.freeze([

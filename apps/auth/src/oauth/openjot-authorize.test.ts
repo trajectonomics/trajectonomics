@@ -58,7 +58,7 @@ describe("the OpenJot client", () => {
 	it("rejects a resource the client is not linked to", async () => {
 		const { auth } = testAuth()
 		const response = await auth.handler(
-			new Request(authorizeUrl({ resource: "https://relay.trajectonomics.com" })),
+			new Request(authorizeUrl({ resource: "https://sync.trajectonomics.com" })),
 		)
 
 		expect(response.status).toBe(302)
