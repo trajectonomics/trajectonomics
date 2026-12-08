@@ -70,3 +70,5 @@ and for the Thai and English copies to name each other.
   the response is never cached (`Cache-Control: no-store`).
 - Deployment: the Router must not declare `locales` on the `/` route (web-router#32), or `/th/...` cannot
   reach the Site. This record does not change the Router, and the probe cannot see it.
+
+> Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): the OpenJot page has no FAQ, so its Structured data has no `FAQPage`.

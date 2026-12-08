@@ -3,13 +3,11 @@ import type { OpenJotTesterProgressWords } from "./openjot-words"
 
 /** The English words of the OpenJot page's closed-test sign-up form (ADR 0040). */
 export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
-	testersEyebrow: "Testers wanted",
 	testersHeading: "Help OpenJot get on Google Play",
 	testerEmailLabel: "Google account email",
 	testerEmailPlaceholder: "you@gmail.com",
 	testerButton: "Join the test",
-	testerNote:
-		"We use your email only to contact you about this test. We delete it when testing ends, or sooner if you ask.",
+	testerNote: "Used only for this test, then deleted.",
 	testerPrivacyLink: "Privacy policy",
 	testerThanks: "Got it. Two steps to finish:",
 	testerError: "That didn't go through. Check the email and try again.",
@@ -17,7 +15,6 @@ export const ENGLISH_OPENJOT_TESTERS: OpenJotTestersWords = Object.freeze({
 	testerOptInLink: "2. Become a tester on Google Play",
 	testerNewTabHint: " (opens in a new tab)",
 	testerSameAccount: "Use the same Google account as on your Android phone for both.",
-	testerHeroLink: "Become a tester",
 })
 
 /** The English words of the tester goal counter in the hero's sign-up. */
@@ -25,6 +22,4 @@ export const ENGLISH_OPENJOT_TESTER_PROGRESS: OpenJotTesterProgressWords = Objec
 	testerProgressEyebrow: "Help OpenJot reach the Play Store",
 	testerProgressCount: "{current}/{goal} testers",
 	testerProgressAria: "{current} of {goal} testers",
-	testerProgressRemaining: "{remaining} more people and OpenJot can go on the Play Store.",
-	testerProgressReached: "That's {goal} testers: OpenJot can go on the Play Store.",
 })

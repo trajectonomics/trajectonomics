@@ -1,6 +1,6 @@
 /*
- * The OpenJot tester goal in the sign-up: the count on the bar and the sentence that says what is left.
- * Nothing in it is interactive; the sign-up links follow it.
+ * The OpenJot tester goal in the sign-up: the count and the bar. Nothing in it is interactive; the
+ * sign-up links follow it.
  */
 
 .openjot-tester-progress {
@@ -40,14 +40,6 @@
 	height: 100%;
 	border-radius: inherit;
 	background: var(--ds-color-accent);
-}
-
-.openjot-tester-progress-sentence {
-	margin: 0;
-	color: var(--ds-color-muted-foreground);
-	font-size: 14px;
-	line-height: 1.5;
-	text-wrap: pretty;
 }
 
 /* From 64 rem the goal counter sits beside the copy, so it takes the copy's left edge. */

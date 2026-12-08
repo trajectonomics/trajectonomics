@@ -1,0 +1,59 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see the Icon it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { openJotPrivacyPolicyUrl, openJotTermsUrl } from "../../lib/site/openjot"
+import Icon from "../icons/Icon.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+	readonly language: Language
+}
+
+const { dictionary, language } = Astro.props
+
+/** One Slab Cut icon per item, in the items' order: the slips, the sorting, the phone and the price. */
+const ITEM_ICONS = ["receipt", "tag", "smartphone", "gift"] as const
+---
+
+{/*
+	The one strip under the hero (ADR 0049): four short items, each an icon and a title, then the banking
+	apps the app reads, then one line of links. No numbers, no mascot and no sentence, so the page says
+	what the app does in as few words as it can.
+*/}
+<section class="section-surface bg-background" aria-labelledby="openjot-strip">
+	<div class="section-inner">
+		<h2 id="openjot-strip" class="sr-only">{dictionary.featuresHeading}</h2>
+		<ul class="openjot-strip-list">
+			{
+				dictionary.featureTitles.map((title, index) => {
+					const icon = ITEM_ICONS[index]
+					return (
+						<li class="openjot-strip-item">
+							{icon && (
+								<span class="openjot-strip-icon" aria-hidden="true">
+									<Icon name={icon} />
+								</span>
+							)}
+							<span class="openjot-strip-title">{title}</span>
+						</li>
+					)
+				})
+			}
+		</ul>
+		<p class="openjot-apps">
+			<span class="openjot-meta">{dictionary.supportedAppsLabel}</span>
+			{
+				dictionary.supportedApps.map((app) => (
+					<span class="openjot-app">{app}</span>
+				))
+			}
+		</p>
+		<p class="openjot-meta openjot-strip-links">
+			<a class="openjot-link" href={openJotPrivacyPolicyUrl(language)}>{dictionary.privacyPolicyLink}</a>
+			<span aria-hidden="true"> · </span>
+			<a class="openjot-link" href={openJotTermsUrl(language)}>{dictionary.termsLink}</a>
+		</p>
+	</div>
+</section>

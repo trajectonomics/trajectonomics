@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test"
-import { openJotDictionaryFor } from "../src/lib/language/openjot-dictionary"
 import { heroBoxes } from "./openjot-hero-boxes"
 import { OPENJOT_PAGES, openPage, type PageUnderTest } from "./pages"
 
@@ -17,18 +16,23 @@ async function sectionLeft(page: Page): Promise<number> {
 	})
 }
 
-/** The hero holds the one sign-up, and the closing action lands on it (ADR 0046, ADR 0040). */
-test("the sign-up is inside the hero, and the closing action lands on it", async ({ page }) => {
+/** The hero holds the one sign-up, and the #install anchor lands on it (ADR 0046, ADR 0049). */
+test("the sign-up is inside the hero, and the #install anchor lands on it", async ({ page }) => {
 	await openPage(page, ENGLISH)
 	await expect(page.locator("[data-hero] #testers")).toHaveCount(1)
 	await expect(page.locator("#testers .openjot-tester-progress")).toHaveCount(1)
 	await expect(page.locator('a[href*="openjot/download"]')).toHaveCount(0)
 	await expect(page.locator("[data-hero] .openjot-actions")).toHaveCount(0)
-	const link = page.locator('#install a[href="#testers"]')
-	await expect(link).toHaveCount(1)
-	await expect(link).toHaveText(openJotDictionaryFor("en").testerHeroLink)
-	await link.click()
+	await expect(page.locator("#install #testers")).toHaveCount(1)
+	await page.goto(`${ENGLISH.path}#install`)
+	await expect(page.locator("#install")).toHaveCount(1)
 	await expect(page.locator("#testers")).toBeInViewport()
+	// The page does not scroll sideways on the way there either.
+	const overflow = await page.evaluate(() => ({
+		client: document.documentElement.clientWidth,
+		document: document.documentElement.scrollWidth,
+	}))
+	expect(overflow.document).toBeLessThanOrEqual(overflow.client)
 })
 
 test("the copy sits beside a phone, and the sign-up's button is in the view at 1280 × 800", async ({

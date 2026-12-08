@@ -4,7 +4,6 @@ import { openJotDictionaryFor } from "../language/openjot-dictionary"
 import { OPENJOT_PATH } from "../site/openjot"
 import { type MobileApplicationNode, openJotApplication } from "./openjot-application"
 import { serializeStructuredData } from "./structured-data"
-import { type FaqPageNode, faqPageFrom } from "./structured-data-faq"
 import {
 	ORGANIZATION_ID,
 	type OrganizationNode,
@@ -25,15 +24,13 @@ export interface OpenJotWebSiteNode {
 	readonly publisher: { readonly "@id": string }
 }
 
-/** The OpenJot page's Structured data: the page, the Organization that publishes it, the app and its FAQ. */
+/**
+ * The OpenJot page's Structured data: the page, the Organization that publishes it and the app. It
+ * states no FAQPage, because the page shows no FAQ (ADR 0030, ADR 0049).
+ */
 export interface OpenJotStructuredData {
 	readonly "@context": string
-	readonly "@graph": readonly [
-		OpenJotWebSiteNode,
-		OrganizationNode,
-		MobileApplicationNode,
-		FaqPageNode,
-	]
+	readonly "@graph": readonly [OpenJotWebSiteNode, OrganizationNode, MobileApplicationNode]
 }
 
 /** The page's WebSite node: its URL in the Language, the Language it speaks and who publishes it. */
@@ -50,21 +47,14 @@ function website(language: Language): OpenJotWebSiteNode {
 	})
 }
 
-/** One Language's OpenJot page: its WebSite, the Organization, the app, and the FAQ the page shows. */
+/** One Language's OpenJot page: its WebSite, the Organization that publishes it, and the app. */
 export function openJotStructuredData(language: Language): OpenJotStructuredData {
-	const dictionary = openJotDictionaryFor(language)
 	return Object.freeze({
 		"@context": CONTEXT,
 		"@graph": Object.freeze([
 			website(language),
 			organization(),
 			openJotApplication(language),
-			faqPageFrom(
-				language,
-				localizedUrl(language, OPENJOT_PATH),
-				dictionary.faqQuestions,
-				dictionary.faqAnswers,
-			),
 		] as const),
 	})
 }

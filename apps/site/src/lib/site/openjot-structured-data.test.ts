@@ -13,7 +13,7 @@ function nodeOf(language: Language, type: string) {
 }
 
 describe("the Structured data the OpenJot page carries, in each Language", () => {
-	it("names the WebSite, the application and the FAQ at the page's URL in its own Language", () => {
+	it("names the WebSite and the application at the page's URL in its own Language", () => {
 		expect(nodeOf("en", "WebSite")).toMatchObject({
 			url: "https://trajectonomics.com/openjot/",
 			"@id": "https://trajectonomics.com/openjot/#website",
@@ -27,8 +27,16 @@ describe("the Structured data the OpenJot page carries, in each Language", () =>
 		expect(nodeOf("th", "MobileApplication")).toMatchObject({
 			url: "https://trajectonomics.com/th/openjot/",
 		})
-		expect(nodeOf("en", "FAQPage")).toMatchObject({ url: "https://trajectonomics.com/openjot/" })
-		expect(nodeOf("th", "FAQPage")).toMatchObject({ url: "https://trajectonomics.com/th/openjot/" })
+	})
+
+	it("states no FAQPage, because the page shows no FAQ (ADR 0030, ADR 0049)", () => {
+		for (const language of ["en", "th"] as const) {
+			expect(openJotStructuredData(language)["@graph"].map((node) => node["@type"])).toEqual([
+				"WebSite",
+				"Organization",
+				"MobileApplication",
+			])
+		}
 	})
 
 	it("states where the app downloads and the screenshot the page shows, in both Languages", () => {
