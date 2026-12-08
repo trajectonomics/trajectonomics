@@ -601,8 +601,8 @@ fn a_recurring_posting_edited_after_the_balance_check_stays_before_it_on_the_oth
     assert_eq!(cash(&b), Some(1_000_000), "phone B");
 }
 
-/// Both phones post the same due rule, so the two send different zero-clock `created_at` values. Neither is flagged,
-/// neither row changes, and neither phone is left with something to push.
+/// Both phones post the same due rule and stamp the same zero-clock `created_at`, the due day's start (ADR 0009). Neither
+/// is flagged, neither row changes, and neither phone is left with something to push.
 #[test]
 fn two_phones_that_post_the_same_rent_settle_with_no_flag_and_nothing_to_push() {
     let (_relay, mut a, mut b) = two_phones();
@@ -623,6 +623,72 @@ fn two_phones_that_post_the_same_rent_settle_with_no_flag_and_nothing_to_push() 
     assert_eq!((review_flags(&a), review_flags(&b)), (0, 0));
     assert_eq!(dirty_records(&a), 0, "{}", dirty_keys(&a));
     assert_eq!(dirty_records(&b), 0, "{}", dirty_keys(&b));
+}
+
+/// A balance check of the cash wallet at `actual_satang` on `day`, made now.
+fn check_cash(phone: &Phone, day: NaiveDate, actual_satang: i64) {
+    let check = serde_json::from_value(json!({
+        "accountId": "cash",
+        "actualSatang": actual_satang,
+        "localDate": day.to_string(),
+    }))
+    .unwrap();
+    reconcile_balance(&phone.conn(), &check).unwrap();
+}
+
+/// A posts the due rent, then the person checks the cash wallet at ฿10,000. B has not synced, so it posts the same rent
+/// itself, a few milliseconds later. Both phones date the posting the due day's start, so neither counts the rent against
+/// the check: both show ฿10,000, nothing is flagged, and a further run pushes nothing.
+#[test]
+fn two_phones_that_post_the_due_rent_around_a_balance_check_agree_on_the_balance() {
+    let (relay, mut a, mut b) = two_phones();
+    let today = Local::now().date_naive();
+    add_rent_rule(&a, today);
+    a.sync();
+    b.sync();
+    let id = recurring_posting_id("rule_rent", today);
+    assert_eq!(
+        post_due_recurring(&a.conn(), today).unwrap(),
+        1,
+        "A posts the rent"
+    );
+    check_cash(&a, today, 1_000_000);
+    tick();
+    assert_eq!(
+        post_due_recurring(&b.conn(), today).unwrap(),
+        1,
+        "B posts the same rent itself"
+    );
+    a.sync();
+    b.sync();
+    a.sync();
+    b.sync();
+    assert_eq!(cash(&a), Some(1_000_000), "phone A");
+    assert_eq!(cash(&b), Some(1_000_000), "phone B");
+    // Each phone's own `sync.device` row (reason `unmapped`) is not a flag on a record, and `review_flags` leaves it out.
+    assert_eq!(
+        (review_flags(&a), review_flags(&b)),
+        (0, 0),
+        "nothing is flagged"
+    );
+    let pushed = relay.lock().unwrap().log().len();
+    a.sync();
+    b.sync();
+    assert_eq!(
+        relay.lock().unwrap().log().len(),
+        pushed,
+        "a further run pushes nothing"
+    );
+    assert_eq!(
+        (dirty_records(&a), dirty_records(&b)),
+        (0, 0),
+        "nothing is left to push"
+    );
+    assert_eq!(
+        created_at(&a, &id),
+        created_at(&b, &id),
+        "both phones date the posting alike"
+    );
 }
 
 #[test]

@@ -76,7 +76,9 @@ mode is worse.
 `local_date` alone is not enough to place a record against a check made earlier that day: a
 lunch receipt and a balance check at 14:00 share a date. So a same-day record counts only when
 it was created after the check. The check's amount is assumed to include everything that
-existed when it was made.
+existed when it was made. A recurring posting is stamped the start of its due day in the phone's
+local offset (for example `2026-12-09T00:00:00+07:00`), not the time it was posted: a check made on
+that day already reflects the rent, and two phones that post the same rule stamp one value.
 
 The known limit: a same-day slip imported *after* the check counts even if the purchase
 actually happened *before* the check, because the app only has `created_at` as its knowledge

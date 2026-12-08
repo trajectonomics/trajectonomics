@@ -510,10 +510,26 @@ pub fn add_openjot_writes(
     Ok(())
 }
 
+/// How far after the apply's clock a received `created_at` may be. A recurring posting's stamp is its due day's start,
+/// which a phone with a right clock sends at most a day ahead; a later value is not believed (`sync-mapper.md`,
+/// "Clocks on write").
+const MAX_RECEIVED_CREATED_AT_AHEAD_MS: i64 = 86_400_000;
+
+/// True when a received `created_at` is an RFC 3339 timestamp at most a day after `now_ms`. Any other value is not
+/// believed, and the new row takes the derived timestamp instead.
+fn is_usable_created_at(value: &Value, now_ms: u64) -> bool {
+    let Value::Text(text) = value else {
+        return false;
+    };
+    DateTime::parse_from_rfc3339(text)
+        .is_ok_and(|at| at.timestamp_millis() - now_ms as i64 <= MAX_RECEIVED_CREATED_AT_AHEAD_MS)
+}
+
 /// Checks that a row has every column it needs. A required column with no default that nothing supplies is
 /// held, except a `*_at` timestamp. A row that exists keeps its own `created_at` and `updated_at` (`base` holds
-/// its values). A new row takes the `created_at` the record holds, at any clock, the zero clock included. Otherwise
-/// the timestamp is the record's lowest non-zero clock, or `now_ms` when every clock is the zero clock
+/// its values). A new row takes the `created_at` the record sends at the zero clock when `is_usable_created_at`
+/// accepts it, which is a recurring posting's stamp; a `created_at` at a real clock is already in `writes`.
+/// Otherwise the timestamp is the record's lowest non-zero clock, or `now_ms` when every clock is the zero clock
 /// (`sync-mapper.md`, "Clocks on write").
 pub fn finish_writes(
     synced: &Synced,
@@ -545,7 +561,7 @@ pub fn finish_writes(
                 .get("openjot.created_at")
                 .filter(|_| name == "created_at")
                 .and_then(|(value, _)| json_sql(value))
-                .filter(|value| matches!(value, Value::Text(_)));
+                .filter(|value| is_usable_created_at(value, now_ms));
             let value = own
                 .or(received)
                 .unwrap_or_else(|| Value::Text(timestamp_of(derived_timestamp_ms(merged, now_ms))));
