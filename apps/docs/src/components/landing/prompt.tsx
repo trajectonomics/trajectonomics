@@ -1,7 +1,6 @@
 import { Fragment } from "react"
 import { AGENT_START_HEADING, AGENT_START_LEAD, agentPrompt } from "../../lib/agent-start"
 import { SITE_ORIGIN } from "../../lib/site"
-import { Mascot } from "../mascot"
 import { CopyPromptButton } from "./copy"
 import { fade, rise } from "./motion"
 
@@ -31,23 +30,10 @@ function PromptText() {
 	)
 }
 
-/** The prompt a reader hands their Agent, as a panel with its own copy control and a drifting glow. */
+/** The prompt a reader hands their Agent, as a panel with its own copy control. The hero is flat (ADR 0021). */
 export function AgentPrompt() {
 	return (
 		<div {...rise(2)} className="relative isolate min-w-0">
-			{/* The Mascot peeks over the panel's top hairline, its hands on the accent line, the way the
-			    Site's robot rests on its demo window ([site ADR 0026], docs ADR 0018). It sits above the
-			    heading and button, so it never covers a word or a control. */}
-			<Mascot
-				pose="peek"
-				eager
-				className="absolute right-4 bottom-[calc(100%-6px)] z-10 w-14 sm:w-16 lg:w-24"
-			/>
-			<div
-				aria-hidden="true"
-				data-landing-glow=""
-				className="pointer-events-none absolute inset-x-0 -inset-y-8 -z-10 rounded-full bg-fd-accent/15 blur-3xl"
-			/>
 			<section
 				aria-labelledby="agent-start-heading"
 				className="flex flex-col overflow-hidden rounded-md border bg-fd-card"

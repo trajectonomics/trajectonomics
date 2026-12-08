@@ -50,3 +50,12 @@ Page. The Portal is React (Fumadocs), so the components are ported, not the Site
 - [ADR 0009](./0009-shell-spans-the-page-one-header-row-and-twentys-sidebar.md) and
   [ADR 0018](./0018-the-portal-carries-the-mascot.md) still hold for the header and the Mascot's place on
   the prompt card. The Mascot's wave pose is no longer drawn on the Landing Page.
+
+## Amendment (2026-12-09, review)
+
+- The hero is flat: the prompt card loses its drifting glow and its peeking Mascot, as the Site's hero has
+  neither. The glow also scrolled the page sideways at 360 to 1024 px.
+- The third trust fact is "Thai income tax". `traj` computes Thai tax only; the US rules live in the engine
+  package and no command reaches them.
+- The visible "Agents start at llms.txt / index.md" row leaves the landing. The page's `<link rel="alternate">`,
+  `index.md` and `llms.txt` still carry what an Agent needs.

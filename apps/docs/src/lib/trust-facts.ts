@@ -5,5 +5,5 @@
 export const TRUST_FACTS = [
 	"Data stays on your machine",
 	"Licensed AGPL-3.0-only",
-	"Thai and US tax",
+	"Thai income tax",
 ] as const

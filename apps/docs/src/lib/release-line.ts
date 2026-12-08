@@ -1,5 +1,5 @@
 /**
- * The Landing Page's release line: the newest `cli-vX.Y.Z` release this build can see. Pure: the
+ * The release line the Agents' twin of the landing states (`index.md`): the newest `cli-vX.Y.Z` release this build can see. Pure: the
  * tags come in as data, and the git read lives in `release-line-source.ts`.
  */
 

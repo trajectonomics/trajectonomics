@@ -31,16 +31,6 @@
 	}
 }
 
-@keyframes landing-drift {
-	0%,
-	100% {
-		transform: translate(0, 0) scale(1);
-	}
-	50% {
-		transform: translate(4%, -6%) scale(1.08);
-	}
-}
-
 @media (prefers-reduced-motion: no-preference) {
 	/* `--landing-order` staggers a group: each step starts 90ms after the one before it. */
 	[data-landing-rise] {
@@ -55,9 +45,5 @@
 
 	[data-landing-caret] {
 		animation: landing-blink 1.1s steps(1, end) infinite;
-	}
-
-	[data-landing-glow] {
-		animation: landing-drift 14s ease-in-out infinite;
 	}
 }
