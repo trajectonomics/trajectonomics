@@ -26,6 +26,10 @@ Point-in-time recovery keeps 30 days of history. `at` must fall inside that wind
    - an **account** takes the new generation, and it holds its keys (`keys_held: true`) when it has a bundle.
 3. The guard's marker is cleared.
 
+While a restore is under way, the object answers every call with `503 restoring`, so no device reads or writes
+the old generation. A space restored to before it existed stays in its members' account lists until each
+member's next call answers `404`.
+
 A guard that can't be read within 10 seconds makes its object refuse to serve, so a restore is never
 half applied.
 
@@ -53,8 +57,9 @@ Run this against the production Worker only with the owner's go-ahead.
    ```
 
    A `202 {"restoring":true,"epoch":n}` answer means the marker is written. `401` means the token is wrong.
-   `501 restore-unsupported` means point-in-time recovery is not available for the object, and nothing was written.
-   `400 bad-request` means the body is wrong.
+   `501 restore-unsupported` means point-in-time recovery refused the bookmark. `detail` carries Cloudflare's reason, and nothing was written.
+   `400 bad-request` means the body is wrong. With `"field": "at"`, `at` is outside the last 30 days or in the future.
+   `503 restoring` means a restore is already under way on that object.
 
 3. Check the result:
    - for a space: the next `GET /v1/spaces/<id>/log` carries a `Sync-Generation` header that is different

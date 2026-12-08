@@ -1,11 +1,11 @@
 import { responseOf } from "../../web/http"
 import { bearerOf, type TokenSubtle, tokenMatches } from "../admin-token"
+import { atOf, holdOf, jsonBodyOf, type Target, TOO_LARGE, targetOf } from "./admin-input"
 import { accountStub, type Env, spaceStub } from "./env"
+import type { RestoreAnswer } from "./restore-gate"
 
 const RESTORE = "/admin/restore"
 const TEST_MARK = "/admin/test-mark-restored"
-
-type Target = { readonly kind: "space" | "account"; readonly id: string }
 
 /**
  * The admin routes, answered before the platform check (relay ADR 0002, decision 10). They are `404` while the
@@ -40,18 +40,34 @@ async function refusalOf(
 
 /** The restore or the test hook itself, for a request that passed the checks. */
 async function answerOf(request: Request, env: Env, path: string): Promise<Response> {
-	const body: unknown = await request.json().catch(() => undefined)
+	const body = await jsonBodyOf(request)
+	if (body === TOO_LARGE) return responseOf({ status: 413, body: { error: "too-large" } })
 	const target = targetOf(body)
 	if (target === undefined) return responseOf({ status: 400, body: { error: "bad-request" } })
-	if (path === TEST_MARK) {
-		const marked = await stubOf(env, target).testMarkRestored()
-		return responseOf({ status: 202, body: { marked: true, epoch: marked.epoch } })
+	if (path === TEST_MARK) return testMarkOf(env, target, body)
+	const at = atOf(body, Date.now())
+	if (at === undefined) {
+		return responseOf({ status: 400, body: { error: "bad-request", field: "at" } })
 	}
-	const at = atOf(body)
-	if (at === undefined) return responseOf({ status: 400, body: { error: "bad-request" } })
-	const answer = await stubOf(env, target).beginRestore(at)
+	return answerResponse(await stubOf(env, target).beginRestore(at))
+}
+
+async function testMarkOf(env: Env, target: Target, body: unknown): Promise<Response> {
+	const hold = holdOf(body)
+	if (hold === undefined) {
+		return responseOf({ status: 400, body: { error: "bad-request", field: "hold_ms" } })
+	}
+	return answerResponse(await stubOf(env, target).testMarkRestored(hold))
+}
+
+/** The answer for an object's restore: `202` with the new restore count, `501` with Cloudflare's reason, or `503` when one is under way. */
+function answerResponse(answer: RestoreAnswer): Response {
+	if ("busy" in answer) return responseOf({ status: 503, body: { error: "restoring" } })
 	if ("unsupported" in answer) {
-		return responseOf({ status: 501, body: { error: "restore-unsupported" } })
+		return responseOf({
+			status: 501,
+			body: { error: "restore-unsupported", detail: answer.detail },
+		})
 	}
 	return responseOf({ status: 202, body: { restoring: true, epoch: answer.epoch } })
 }
@@ -59,21 +75,6 @@ async function answerOf(request: Request, env: Env, path: string): Promise<Respo
 /** The object a restore is for: a space by its 32-hex id, or an account by its id. */
 function stubOf(env: Env, target: Target) {
 	return target.kind === "space" ? spaceStub(env, target.id) : accountStub(env, target.id)
-}
-
-function targetOf(body: unknown): Target | undefined {
-	if (typeof body !== "object" || body === null) return undefined
-	const { kind, id } = body as Record<string, unknown>
-	if (typeof id !== "string" || id.length === 0 || id.length > 256) return undefined
-	if (kind === "space" && /^[0-9a-f]{32}$/.test(id)) return { kind, id }
-	if (kind === "account") return { kind, id }
-	return undefined
-}
-
-/** The point in time to restore to, in milliseconds since the epoch: a whole, non-negative number. */
-function atOf(body: unknown): number | undefined {
-	const at = (body as Record<string, unknown>)["at"]
-	return typeof at === "number" && Number.isSafeInteger(at) && at >= 0 ? at : undefined
 }
 
 function notFound(): Response {

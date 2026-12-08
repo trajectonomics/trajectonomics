@@ -1,18 +1,14 @@
-import { toHex } from "@trajectonomics/sync-core"
 import type { SqlDb } from "../../sql/db"
 import { createSqlStorage } from "../../sql/storage"
 import { ensureObjectSchema } from "../object-schema"
 import { EPOCH, SPACE_OBJECT_TABLES, tableExists, writeState } from "../object-state"
 import { finishAccountRestore, finishSpaceRestore } from "../restore"
 import { rearm } from "./alarm"
-import { type Env, workerRandom } from "./env"
-import { type GuardKind, guardOf, readGuard } from "./guard-client"
+import type { Env } from "./env"
+import { guardOf, readGuard } from "./guard-client"
 
 /** The WebSocket close code for a service restart: a device reconnects and sees the new generation. */
 const RESTART = 1012
-
-/** What a restore answers: the new restore count, or that point-in-time recovery is not available here. */
-export type RestoreAnswer = { readonly epoch: number } | { readonly unsupported: true }
 
 /** The object's name, which is its space or account id. */
 export function nameOf(ctx: DurableObjectState): string {
@@ -63,49 +59,7 @@ export async function finishAccountRestoreOf(
 	await guardOf(env, "account", accountId).clear()
 }
 
-/**
- * The admin restore: a bookmark for `at` is kept, then the guard records a marker with a new generation, and the object
- * aborts after it answers. Recovery that is not available (local development) writes nothing.
- */
-export async function beginRestoreOf(
-	ctx: DurableObjectState,
-	env: Env,
-	kind: GuardKind,
-	at: number,
-): Promise<RestoreAnswer> {
-	let bookmark: string
-	try {
-		bookmark = await ctx.storage.getBookmarkForTime(at)
-	} catch {
-		return { unsupported: true }
-	}
-	const epoch = await guardOf(env, kind, nameOf(ctx)).begin(toHex(workerRandom(16)))
-	await ctx.storage.onNextSessionRestoreBookmark(bookmark)
-	abortAfterAnswer(ctx)
-	return { epoch }
-}
-
-/** The test hook: the guard records a marker with a new generation, with no bookmark, and the object aborts. */
-export async function markRestoredOf(
-	ctx: DurableObjectState,
-	env: Env,
-	kind: GuardKind,
-): Promise<{ readonly epoch: number }> {
-	const epoch = await guardOf(env, kind, nameOf(ctx)).begin(toHex(workerRandom(16)))
-	abortAfterAnswer(ctx)
-	return { epoch }
-}
-
 /** Every live socket closes with 1012, so a device reconnects and sees the new generation. */
-function closeLiveSockets(ctx: DurableObjectState): void {
+export function closeLiveSockets(ctx: DurableObjectState): void {
 	for (const socket of ctx.getWebSockets()) socket.close(RESTART, "restored")
-}
-
-/**
- * Closes the live sockets with 1012 and aborts the object once the answer has gone out. The abort drops hibernated
- * sockets with an abnormal close, so the 1012 goes first; the next request constructs the object and finishes the restore.
- */
-function abortAfterAnswer(ctx: DurableObjectState): void {
-	closeLiveSockets(ctx)
-	setTimeout(() => ctx.abort("restore"), 0)
 }

@@ -17,7 +17,10 @@ import { startWranglerDev, type WranglerDev } from "./test-wrangler-dev"
 const ADMIN = "0123456789abcdef0123456789abcdef"
 const WRONG = "fedcba9876543210fedcba9876543210"
 const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
 const RESTART = 1012
+/** The test hook keeps an object closed this long after it answers, so a call in the window meets the gate. */
+const HOLD = 1500
 
 let issuer: TestIssuer | undefined
 let drill: WranglerDev | undefined
@@ -106,10 +109,17 @@ test(
 			body: { error: "unauthorized" },
 		})
 		const asked = await admin(drillUrl(), "/admin/restore", { ...body, at: Date.now() })
-		expect(asked).toEqual({ status: 501, body: { error: "restore-unsupported" } })
+		expect(asked.status).toBe(501)
+		expect(asked.body).toMatchObject({ error: "restore-unsupported" })
+		expect(typeof asked.body["detail"]).toBe("string")
 		expect((await admin(drillUrl(), "/admin/restore", { ...body, at: -1 })).status).toBe(400)
+		const old = { ...body, at: Date.now() - 31 * DAY }
+		expect(await admin(drillUrl(), "/admin/restore", old)).toEqual({
+			status: 400,
+			body: { error: "bad-request", field: "at" },
+		})
 		console.log(
-			"drill instance: no or wrong token is 401; the right token answers 501 restore-unsupported (local dev has no PITR); a negative at is 400",
+			"drill instance: no or wrong token is 401; the right token answers 501 restore-unsupported (local dev has no PITR); a negative at or one 31 days old is 400",
 		)
 	},
 	MINUTE,
@@ -134,12 +144,20 @@ test(
 		const hook = await admin(drillUrl(), "/admin/test-mark-restored", {
 			kind: "space",
 			id: space.id,
+			hold_ms: HOLD,
 		})
 		expect(hook.status).toBe(202)
-		expect(await closeCodeOf(liveB)).toBe(RESTART)
+		// The 1012 reaches the device when the object aborts, after the hold, so the window call goes first.
+		const closed = closeCodeOf(liveB)
+		const during = await a.api.call("GET", `/v1/spaces/${space.id}/log`)
+		expect(during.status).toBe(503)
+		expect(during.body).toEqual({ error: "restoring" })
+		console.log(`during the ${HOLD} ms hold: GET the log answers 503 restoring`)
+		await Bun.sleep(HOLD + 300)
+		expect(await closed).toBe(RESTART)
 
 		const after = await a.api.call("GET", `/v1/spaces/${space.id}/log`)
-		expectStatus(after, 200, "GET the log after the hook")
+		expectStatus(after, 200, "GET the log after the hold")
 		const restored = after.headers.get("sync-generation")
 		expect(restored).not.toBe(generation)
 		console.log(
@@ -160,8 +178,10 @@ test(
 		const hook = await admin(drillUrl(), "/admin/test-mark-restored", {
 			kind: "account",
 			id: person.account,
+			hold_ms: HOLD,
 		})
 		expect(hook.status).toBe(202)
+		await Bun.sleep(HOLD + 300)
 		const held = await person.api.call<{ keys: unknown; keys_held: boolean }>("GET", "/v1/me")
 		expectStatus(held, 200, "GET /v1/me after the account hook")
 		expect(held.body).toMatchObject({ keys: null, keys_held: true })

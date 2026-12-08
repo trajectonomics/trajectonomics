@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { timingSafeEqual } from "node:crypto"
 import type { TokenSubtle } from "../admin-token"
 import { adminRoute } from "./admin"
+import { atOf, RECOVERY_WINDOW_MS } from "./admin-input"
 import type { Env } from "./env"
 
 /** The gate answers before any object is reached, so a fake env with no namespaces is enough for these cases. */
@@ -65,4 +66,31 @@ test("a GET on an admin route is 405, and a missing or wrong token is 401, befor
 test("a path that is not an admin route is passed on", async () => {
 	const env = envWith({ ADMIN_TOKEN: TOKEN })
 	expect(await adminRoute(request("/v1/me"), env)).toBeUndefined()
+})
+
+test("at must be a whole number of ms in the last 30 days, up to now", () => {
+	const now = Date.UTC(2026, 11, 8)
+	const at = (value: unknown) => atOf({ at: value }, now)
+	expect(at(now - RECOVERY_WINDOW_MS - 1)).toBeUndefined()
+	expect(at(now - RECOVERY_WINDOW_MS)).toBe(now - RECOVERY_WINDOW_MS)
+	expect(at(now + 1)).toBeUndefined()
+	expect(at(now)).toBe(now)
+	expect(at(now - 1.5)).toBeUndefined()
+	expect(at("1765000000000")).toBeUndefined()
+	expect(at(undefined)).toBeUndefined()
+	console.log(
+		"admin at window: too old, future, non-integer and missing are refused; the last 30 days pass",
+	)
+})
+
+test("an admin body over 4 KiB is 413 too-large before it is parsed", async () => {
+	const env = envWith({ ADMIN_TOKEN: TOKEN })
+	const answer = await adminRoute(
+		request("/admin/restore", { headers: bearer, body: "x".repeat(4097) }),
+		env,
+		subtle,
+	)
+	expect(answer?.status).toBe(413)
+	expect(await answer?.json()).toEqual({ error: "too-large" })
+	console.log("admin body cap: a 4097-byte body answers 413 too-large")
 })
