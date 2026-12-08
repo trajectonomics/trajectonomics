@@ -794,6 +794,26 @@ pub fn remember_scanned_months(state: State<'_, DbState>, months: Vec<String>) -
     remember_scanned_month_rows(&conn, &months)
 }
 
+/// True when the import gate skips a candidate before any AksonOCR call. A non-slip (an FX
+/// exchange, a stock order, a 0.00 interest notice) is always skipped. An image with no decoded
+/// QR is skipped too when it has no slip amount, a confidence below the bar, or neither a date
+/// nor anything else a slip prints (a reference, a masked account). A list screenshot from an
+/// expense app has a total and none of those, so it is skipped. A slip whose Thai date the
+/// phone could not read still has its reference and accounts, so it is kept.
+fn is_skipped_non_slip(
+    parsed: &crate::slip_parser::ParsedSlipData,
+    parsed_qr: Option<&crate::slip_parser::ParsedQr>,
+) -> bool {
+    parsed.is_non_slip
+        || (parsed_qr.is_none() && parsed.amount_satang.unwrap_or(0) <= 0)
+        || (parsed_qr.is_none() && parsed.confidence < 0.35)
+        || (parsed_qr.is_none()
+            && parsed.occurred_date.is_none()
+            && parsed.trans_ref.is_none()
+            && parsed.sender_acct_last4.is_none()
+            && parsed.receiver_acct_last4.is_none())
+}
+
 #[tauri::command]
 pub async fn import_slip_candidates(
     state: State<'_, DbState>,
@@ -863,11 +883,8 @@ pub async fn import_slip_candidates(
         );
 
         // Skip non-slip images: FX currency exchanges, stock buy/sell orders, 0.00 interest notices,
-        // or random photos with no valid Slip QR and no clear slip amount.
-        if parsed.is_non_slip
-            || (parsed_qr.is_none() && parsed.amount_satang.unwrap_or(0) <= 0)
-            || (parsed_qr.is_none() && parsed.confidence < 0.35)
-        {
+        // or random photos with no valid Slip QR and no clear slip amount, confidence or date.
+        if is_skipped_non_slip(&parsed, parsed_qr.as_ref()) {
             report.skipped_non_slip += 1;
             continue;
         }
@@ -4583,5 +4600,62 @@ Amount:
             ]
         );
         cleanup(&path);
+    }
+
+    #[test]
+    fn an_expense_app_list_screenshot_is_skipped_by_the_gate() {
+        // Rows and a total, no date, no QR. The total passes the amount and confidence checks,
+        // so the missing date is what skips it.
+        let list = "อาหาร 120\nเดินทาง 350\nค่าเช่า 15,000\nรวม 48,250.75";
+        let parsed = parse_slip_text(list, None, &[], None);
+        assert_eq!(parsed.amount_satang, Some(4_825_075));
+        assert!(parsed.confidence >= 0.35);
+        assert_eq!(parsed.occurred_date, None);
+        assert!(is_skipped_non_slip(&parsed, None));
+    }
+
+    #[test]
+    fn a_slip_with_a_date_and_an_amount_is_not_skipped_for_want_of_a_qr() {
+        let slip = "SCB\nTransfer Successful\n21 Nov 2026 17:28\nAmount 523.00 THB\nFee 0.00";
+        let parsed = parse_slip_text(slip, None, &[], None);
+        assert!(parsed.occurred_date.is_some());
+        assert!(parsed.amount_satang.is_some());
+        assert!(!is_skipped_non_slip(&parsed, None));
+    }
+
+    #[test]
+    fn a_slip_with_no_date_but_a_reference_and_accounts_is_not_skipped() {
+        // The phone cannot read a Thai date, so a slip whose QR did not decode can lose its
+        // date. Its reference and masked accounts still mark it as a slip.
+        let slip = "SCB\nTransfer successful\nXXX-X-X1234-X\nXXX-X-X5678-X\nAmount 500.00 THB\nRef No: 2026ABC123456";
+        let parsed = parse_slip_text(slip, None, &[], None);
+        assert_eq!(parsed.occurred_date, None);
+        assert!(parsed.trans_ref.is_some() || parsed.sender_acct_last4.is_some());
+        assert!(!is_skipped_non_slip(&parsed, None));
+    }
+
+    #[test]
+    fn a_dateless_slip_is_kept_by_a_reference_alone_or_by_accounts_alone() {
+        let reference_only = parse_slip_text(
+            "SCB\nTransfer successful\nAmount 500.00 THB\nRef No: 2026ABC123456",
+            None,
+            &[],
+            None,
+        );
+        assert_eq!(reference_only.occurred_date, None);
+        assert!(reference_only.trans_ref.is_some());
+        assert!(reference_only.sender_acct_last4.is_none() && reference_only.receiver_acct_last4.is_none());
+        assert!(!is_skipped_non_slip(&reference_only, None));
+
+        let accounts_only = parse_slip_text(
+            "SCB\nTransfer successful\nXXX-X-X1234-X\nXXX-X-X5678-X\nAmount 500.00 THB",
+            None,
+            &[],
+            None,
+        );
+        assert_eq!(accounts_only.occurred_date, None);
+        assert!(accounts_only.trans_ref.is_none());
+        assert!(accounts_only.sender_acct_last4.is_some() || accounts_only.receiver_acct_last4.is_some());
+        assert!(!is_skipped_non_slip(&accounts_only, None));
     }
 }

@@ -272,7 +272,7 @@ const NON_SLIP_KEYS: &[&str] = &[
     "does not include interests",
 ];
 const SENDER_LABELS: &[&str] = &["จาก", "ผู้โอน", "from", "sender"];
-const RECEIVER_LABELS: &[&str] = &["ไปยัง", "ถึง", "ผู้รับ", "to", "receiver"];
+const RECEIVER_LABELS: &[&str] = &["ไปยัง", "ไปที่", "ถึง", "ผู้รับ", "to", "receiver"];
 const MEMO_LABELS: &[&str] = &["บันทึกช่วยจำ", "หมายเหตุ", "memo", "note"];
 const REF_LABELS: &[&str] = &[
     "เลขที่รายการ",
@@ -283,6 +283,10 @@ const REF_LABELS: &[&str] = &[
     "reference",
     "ref",
 ];
+/// Labels that end a merchant's name on a bill payment. `เลขที่อ้างอิง` (reference
+/// number) is not in `REF_LABELS`: `find_trans_ref` would start reading references
+/// from it, which changes the reference of every slip that prints it.
+const MERCHANT_END_LABELS: &[&str] = &["เลขที่อ้างอิง"];
 const NAME_REJECT: &[&str] = &[
     "ธนาคาร",
     "promptpay",
@@ -294,6 +298,7 @@ const NAME_REJECT: &[&str] = &[
     "bbl",
     "krungthai",
     "krungsri",
+    "tmbthanachart",
     "dime!",
     "oime!",
     "powered by",
@@ -323,6 +328,25 @@ const BANK_NAME_WORDS: &[&str] = &[
     "dime!",
     "oime!",
 ];
+/// Whole words that name a bank. A name line that ends in these keeps the name before
+/// them (see [`clean_name`]). They match whole words only, so a surname or a company
+/// that merely contains one (`กรุงไทยเจริญ`, `TMBAM`) is never cut.
+const BANK_WORDS: &[&str] = &[
+    "ธนาคาร",
+    "ธนาคารกรุงไทย",
+    "กรุงไทย",
+    "kbank",
+    "scb",
+    "ktb",
+    "ttb",
+    "bbl",
+    "krungthai",
+    "krungsri",
+    "tmb",
+    "tmbthanachart",
+    "dime!",
+    "oime!",
+];
 /// Merchant-QR products. The slip prints the product, then the shop's own name
 /// in parentheses: `SCB มณี SHOP (ปุ๊ เรือสำเภา)`. Matching ignores case and
 /// spaces, so `KShop` and `K SHOP` are the same product.
@@ -333,6 +357,7 @@ const MERCHANT_QR_PRODUCTS: &[&str] = &[
     "K SHOP",
     "KShop",
     "ถุงเงิน",
+    "ร้านถุงเงิน",
     "Krungthai ถุงเงิน",
     "TrueMoney Shop",
     "BBL Merchant",
@@ -416,6 +441,9 @@ const EXACT_NOISE_LINES: &[&str] = &[
     "ttb",
     "bbl",
     "krungthai",
+    "กรุงไทย",
+    "ธนาคารกรุงไทย",
+    "tmb",
     "dime!",
     "oime!",
     "fee:",
@@ -861,6 +889,11 @@ fn is_prompt_pay_pair(first: &str, second: &str) -> bool {
     plain_name_word(first) == "prompt" && plain_name_word(second) == "pay"
 }
 
+/// Punctuation, spaces and bullets at the edge of a name.
+fn is_name_edge(c: char) -> bool {
+    c.is_ascii_punctuation() || c.is_whitespace() || c == '•'
+}
+
 fn clean_name(text: &str) -> Option<String> {
     // `SCB มณี SHOP (ปุ๊ เรือสำเภา)` → the shop's own name. Done before the
     // bank-word reject, which would otherwise drop the whole line.
@@ -892,10 +925,25 @@ fn clean_name(text: &str) -> Option<String> {
         }
         break;
     }
+    // K PLUS joins the receiving bank's name onto the person's line: `Somsak K. TMBThanachart
+    // Bank` is `Somsak K.`. Only a line that ends in bank words is cut, and at least two name
+    // words must come before them. A merchant-QR product keeps its bank word (`Krungthai ถุงเงิน`).
+    if !line_matches_merchant_product(&kept.join(" "))
+        && let Some(at) = kept.iter().position(|word| is_bank_word(word))
+        && at >= 2
+        && kept[at..].iter().all(|word| is_bank_name_tail(word))
+    {
+        kept.truncate(at);
+    }
+    // A line that is only a bank's name (`TMB Thanachart Bank`) is no one's name.
+    if !line_matches_merchant_product(&kept.join(" "))
+        && kept.iter().any(|word| is_bank_word(word))
+        && kept.iter().all(|word| is_bank_name_tail(word))
+    {
+        return None;
+    }
     let joined = kept.join(" ");
-    let trimmed = joined
-        .trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace() || c == '•')
-        .trim();
+    let trimmed = joined.trim_matches(is_name_edge).trim();
     if trimmed.is_empty() || trimmed.chars().filter(|c| c.is_alphabetic()).count() < 2 {
         return None;
     }
@@ -1036,6 +1084,7 @@ fn extract_parties_positional(
         if contains_any(&lower, AMOUNT_KEYS)
             || contains_any(&lower, REF_LABELS)
             || contains_any(&lower, MEMO_LABELS)
+            || contains_any(&lower, MERCHANT_END_LABELS)
         {
             break;
         }
@@ -1059,6 +1108,7 @@ fn extract_parties_positional(
         if contains_any(&lower, AMOUNT_KEYS)
             || contains_any(&lower, REF_LABELS)
             || contains_any(&lower, MEMO_LABELS)
+            || contains_any(&lower, MERCHANT_END_LABELS)
         {
             break;
         }
@@ -1465,9 +1515,10 @@ fn token_matches(a: &str, b: &str) -> bool {
     if a == b {
         return true;
     }
-    // Handle abbreviated surname initials on K PLUS slips: e.g. "k" matches "kongdee"
-    (a.len() == 1 && b.len() >= 3 && b.starts_with(a))
-        || (b.len() == 1 && a.len() >= 3 && a.starts_with(b))
+    // Handle abbreviated surname initials on K PLUS slips: e.g. "k" matches "kongdee".
+    // Counted in characters, not bytes: a Thai initial such as "ค" is three bytes.
+    (a.chars().count() == 1 && b.chars().count() >= 3 && b.starts_with(a))
+        || (b.chars().count() == 1 && a.chars().count() >= 3 && a.starts_with(b))
 }
 
 /// True when a printed party name is one of the person's own names. `MR. Somchai J` matches
@@ -1503,7 +1554,7 @@ fn sender_matches_receiver_names(sender: Option<&str>, receiver: Option<&str>) -
     }
     let has_full_word_match = sender_tokens
         .iter()
-        .any(|t| t.len() >= 3 && recv_tokens.iter().any(|r| r == t));
+        .any(|t| t.chars().count() >= 3 && recv_tokens.iter().any(|r| r == t));
     if !has_full_word_match {
         return false;
     }
@@ -1546,6 +1597,22 @@ fn line_matches_merchant_product(line: &str) -> bool {
         let name = fold_product(product);
         !name.is_empty() && folded.contains(&name)
     })
+}
+
+/// True when a whole word is a bank's name (`KBank`, `TMBThanachart`, `กรุงไทย`).
+fn is_bank_word(word: &str) -> bool {
+    let lower = word.to_lowercase();
+    let bare = lower.trim_matches(|c: char| c.is_ascii_punctuation() && c != '!');
+    BANK_WORDS.contains(&bare) || bare.starts_with("ธนาคาร")
+}
+
+/// True when a word can follow the first bank word at the end of a line: another bank word,
+/// `Bank`, or `Thanachart` (`TMB Thanachart Bank`). `Thanachart` is not a bank word on its own,
+/// since it is also a common first name (`Thanachart S.`).
+fn is_bank_name_tail(word: &str) -> bool {
+    is_bank_word(word)
+        || word.eq_ignore_ascii_case("bank")
+        || word.eq_ignore_ascii_case("thanachart")
 }
 
 fn blocked_by_name_reject(lower: &str, original: &str) -> bool {
@@ -2674,6 +2741,63 @@ xxx-x-x5678-x
         assert!(!parsed.is_self_transfer);
     }
 
+    #[test]
+    fn a_thai_initial_matches_the_surname_it_abbreviates() {
+        // "ค" is one letter but three bytes, so an initial is counted in characters.
+        assert!(token_matches("ค", "คงดี"));
+        assert!(token_matches("คงดี", "ค"));
+        assert!(detect_self_transfer(
+            Some("นาย สมชาย ค."),
+            Some("นาย สมชาย คงดี"),
+            &[],
+        ));
+    }
+
+    #[test]
+    fn a_latin_initial_still_matches_its_surname() {
+        assert!(detect_self_transfer(
+            Some("MR. SOMCHAI K"),
+            Some("MR. SOMCHAI KONGDEE"),
+            &[],
+        ));
+    }
+
+    #[test]
+    fn a_thai_initial_does_not_match_a_different_surname() {
+        assert!(!detect_self_transfer(
+            Some("นาย สมชาย ค."),
+            Some("นาย สมชาย ใจดี"),
+            &[],
+        ));
+    }
+
+    #[test]
+    fn one_shared_thai_letter_is_not_a_shared_word() {
+        // A one-letter Thai word is three bytes. It is not a full word in common.
+        assert!(!sender_matches_receiver_names(Some("ก. ข."), Some("ก. ขาว")));
+    }
+
+    #[test]
+    fn a_surname_or_company_that_contains_a_bank_name_is_kept() {
+        assert_eq!(
+            clean_name("นาย สมชาย กรุงไทยเจริญ").as_deref(),
+            Some("นาย สมชาย กรุงไทยเจริญ")
+        );
+        assert_eq!(
+            clean_name("ร้านกรุงไทยตัวอย่าง").as_deref(),
+            Some("ร้านกรุงไทยตัวอย่าง")
+        );
+        assert_eq!(clean_name("TMBXY SUNRISE").as_deref(), Some("TMBXY SUNRISE"));
+        assert_eq!(clean_name("กรุงไทย"), None);
+        // A line that is only a bank's name is still no one's name, and a Thai bank name
+        // joined onto a person's line is cut off.
+        assert_eq!(clean_name("TMB Thanachart Bank"), None);
+        assert_eq!(
+            clean_name("Somsak K. ธนาคารกสิกรไทย").as_deref(),
+            Some("Somsak K")
+        );
+    }
+
     // --- Trans ref from text -----------------------------------------------
 
     #[test]
@@ -3137,6 +3261,74 @@ Transaction ID:
         assert_eq!(p.receiver_name.as_deref(), Some("NOODLE HOUSE"));
         assert_eq!(p.amount_satang, Some(52_300));
         assert!(!p.is_top_up);
+    }
+
+    #[test]
+    fn bangkok_bank_to_label_is_not_part_of_the_receiver_name() {
+        let text = "\
+Transfer Successful
+From
+นาย สมชาย ใจดี
+XXX-X-X1234-X
+ไปที่ สมศักดิ์ ค.
+XXX-X-X5678-X
+Amount 500.00 THB
+21 Nov 2026 17:28";
+        let p = parse(text);
+        assert_eq!(p.sender_name.as_deref(), Some("นาย สมชาย ใจดี"));
+        assert_eq!(p.receiver_name.as_deref(), Some("สมศักดิ์ ค"));
+    }
+
+    #[test]
+    fn a_bank_name_joined_onto_the_receiver_line_is_cut_off() {
+        let text = "\
+Transfer Completed
+Fee:
+18 Nov 26 1:15 PM
+MR. Somchai K
+KBank
+XXX-X-X1234-x
+Somsak K. TMBThanachart Bank
+XXX-X-X5678-X
+Amount:
+Transaction ID:
+5,000.00 Baht
+0.00 Baht";
+        let p = parse(text);
+        assert_eq!(p.receiver_name.as_deref(), Some("Somsak K"));
+        assert_eq!(
+            clean_name("Somsak K. TMB Thanachart Bank").as_deref(),
+            Some("Somsak K")
+        );
+        // A bank name with no person's name before it is still rejected, and a first name
+        // that is also a bank's name is kept.
+        assert_eq!(clean_name("TMBThanachart Bank"), None);
+        assert_eq!(
+            clean_name("Thanachart S.").as_deref(),
+            Some("Thanachart S")
+        );
+    }
+
+    #[test]
+    fn krungthai_bill_payment_names_the_payee_and_the_person_not_the_bank() {
+        let text = "\
+ชำระบิลสำเร็จ
+22 พ.ย. 69 17:28
+สมชาย ใจดี
+กรุงไทย
+XXX-X-X1234-X
+SUNRISE VALLEY COLLEGE
+เลขที่อ้างอิง: 1234567890
+จำนวนเงิน 500.00 บาท";
+        let p = parse(text);
+        assert_eq!(p.receiver_name.as_deref(), Some("SUNRISE VALLEY COLLEGE"));
+        assert_eq!(p.sender_name.as_deref(), Some("สมชาย ใจดี"));
+    }
+
+    #[test]
+    fn a_thai_shop_product_keeps_the_name_in_parentheses() {
+        let p = parse(&make_slip("ร้านถุงเงิน (สมหญิง ส.)"));
+        assert_eq!(p.receiver_name.as_deref(), Some("สมหญิง ส"));
     }
 
     #[test]
