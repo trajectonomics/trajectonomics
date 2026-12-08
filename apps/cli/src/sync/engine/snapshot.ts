@@ -1,12 +1,38 @@
-import type { Clock, LogEntry, LogState, RecordState, Remembered } from "@trajectonomics/sync-core"
-import { compareUtf8, toHex } from "@trajectonomics/sync-core"
-import { ascending, sortRecords } from "./keys"
-import type { BundleState, EngineState } from "./state"
-import type { BatchItem, Candidate, QuarantinedChange, RecordKey } from "./types"
+import type {
+	Clock,
+	LogEntry,
+	LogState,
+	PulledChange,
+	RecordState,
+	Remembered,
+} from "@trajectonomics/sync-core"
+import { compareUtf8, toBase64url } from "@trajectonomics/sync-core"
+import { sortRecords } from "./keys"
+import type { EngineState } from "./state"
+import type { BatchItem, Candidate, QuarantinedChange, RecordKey, WaitingChange } from "./types"
+
+/** A pulled change as JSON: its binary fields in unpadded base64url, as the relay sends them. */
+export type PulledJson = Omit<
+	PulledChange,
+	"blind_id" | "log_head" | "ciphertext" | "signature"
+> & {
+	readonly blind_id: string
+	readonly log_head: string
+	readonly ciphertext: string
+	readonly signature: string
+}
+
+/** A waiting change as JSON. */
+export type WaitingJson = {
+	readonly seq: number
+	readonly blind: string
+	readonly change: PulledJson
+}
 
 /**
- * Everything the engine keeps, as plain JSON. Keys, the identity's private key and the Ed25519 seed
- * are left out: a device opens its keys from the envelopes on each run (ADR-0095 §3).
+ * Everything the engine keeps, as plain JSON. Keys, the identity's private key, the Ed25519 seed and the
+ * bundle's trust anchor are left out (ADR-0095 §3): a device reads them from its keys on each run. The
+ * snapshot keeps only the newest bundle version the device has seen.
  */
 export type EngineSnapshot = {
 	readonly me: string
@@ -16,18 +42,14 @@ export type EngineSnapshot = {
 	readonly logState: LogState
 	readonly remembered: Remembered
 	readonly knownHeads: readonly string[]
-	readonly epochs: readonly number[]
 	readonly records: readonly RecordState[]
 	readonly clock: Clock
 	readonly highestSeq: number
 	readonly firstPull: boolean
-	readonly bundle: {
-		readonly accountId: string
-		readonly trustedSigningKey: string
-		readonly lastSeenVersion: number
-	} | null
+	readonly bundleVersion: number | null
 	readonly held: readonly Candidate[]
 	readonly quarantined: readonly QuarantinedChange[]
+	readonly waiting: readonly WaitingJson[]
 	readonly sync: readonly Candidate[]
 	readonly relaySeqs: Readonly<Record<string, number>>
 	readonly dirty: readonly RecordKey[]
@@ -48,7 +70,6 @@ export function snapshotOf(state: EngineState): EngineSnapshot {
 		logState: state.logState,
 		remembered: state.remembered,
 		knownHeads: [...state.knownHeads],
-		epochs: ascending([...state.keys.keys()]),
 		records: sortRecords(state.records.values()).map(({ type, id, fields }) => ({
 			type,
 			id,
@@ -57,9 +78,10 @@ export function snapshotOf(state: EngineState): EngineSnapshot {
 		clock: state.clock,
 		highestSeq: state.highestSeq,
 		firstPull: state.firstPull,
-		bundle: bundleJson(state.bundle),
+		bundleVersion: state.bundle?.lastSeenVersion ?? null,
 		held: [...state.held],
 		quarantined: [...state.quarantined],
+		waiting: state.waiting.map(waitingJson),
 		sync: [...state.sync],
 		relaySeqs: Object.fromEntries(state.relaySeqs),
 		dirty: [...state.dirty.values()].map(({ type, id }) => ({ type, id })),
@@ -71,11 +93,18 @@ export function snapshotOf(state: EngineState): EngineSnapshot {
 	}
 }
 
-function bundleJson(bundle: BundleState | undefined): EngineSnapshot["bundle"] {
-	if (bundle === undefined) return null
+/** A waiting change as JSON, its wire change's bytes in base64url. */
+export function waitingJson({ seq, blind, change }: WaitingChange): WaitingJson {
+	const { blind_id, log_head, ciphertext, signature, ...rest } = change
 	return {
-		accountId: bundle.accountId,
-		trustedSigningKey: toHex(bundle.trustedSigningKey),
-		lastSeenVersion: bundle.lastSeenVersion,
+		seq,
+		blind,
+		change: {
+			...rest,
+			blind_id: toBase64url(blind_id),
+			log_head: toBase64url(log_head),
+			ciphertext: toBase64url(ciphertext),
+			signature: toBase64url(signature),
+		},
 	}
 }

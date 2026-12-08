@@ -1,4 +1,4 @@
-import type { Clock, Random, RecordState } from "@trajectonomics/sync-core"
+import type { Clock, PulledChange, Random, RecordState } from "@trajectonomics/sync-core"
 
 /** A record's identity: its type and its id. The engine keys records by it and names them in its output. */
 export type RecordKey = { readonly type: string; readonly id: string }
@@ -14,11 +14,19 @@ export type Candidate = {
 	readonly record: RecordState
 }
 
-/** A change whose clock is too far ahead to take yet. It keeps its author and decrypted record until a recheck releases it. */
+/** A change whose clock is too far ahead to take yet. It keeps its author, blind id and decrypted record until a recheck releases it. */
 export type QuarantinedChange = {
 	readonly seq: number
 	readonly author: string
+	readonly blind: string
 	readonly record: RecordState
+}
+
+/** A pulled change refused for now as `unknown-epoch` or `not-a-writer` (ADR-0095 §8). It keeps the wire change until a recheck settles it. */
+export type WaitingChange = {
+	readonly seq: number
+	readonly blind: string
+	readonly change: PulledChange
 }
 
 /** What the engine says about one input: a verdict per change, in seq order where a pull has them. */

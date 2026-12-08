@@ -32,6 +32,7 @@ export function deletion(d: Working, notice: DeletionNotice): Verdict {
 	d.held = []
 	d.sync = []
 	d.quarantined = []
+	d.waiting = []
 	d.dirty.clear()
 	d.batch = undefined
 	return { verdict: "applied" }

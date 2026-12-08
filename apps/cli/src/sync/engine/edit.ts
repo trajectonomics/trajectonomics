@@ -6,9 +6,14 @@ import type { Deps, Verdict } from "./types"
 
 type EditInput = Extract<Input, { readonly client: "edit" }>
 
-/** A local edit: the clock ticks to `min(atMs, nowMs)`, the field takes the value at that clock, and the record is dirty. */
+/**
+ * A local edit: the clock ticks to `min(atMs, nowMs)`, the field takes the value at that clock, and the
+ * record is dirty. Every quarantined change for the record is dropped, so no recheck can release it over the edit.
+ */
 export function edit(d: Working, ctx: Deps, input: EditInput): Verdict {
 	const at = Math.min(input.atMs ?? ctx.nowMs, ctx.nowMs)
+	const key = keyOf(input.type, input.id)
+	d.quarantined = d.quarantined.filter((item) => keyOf(item.record.type, item.record.id) !== key)
 	writeField(d, at, input.type, input.id, input.field, input.value)
 	return { verdict: "applied" }
 }

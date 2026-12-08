@@ -24,10 +24,11 @@ export function pullPage(d: Working, ctx: Deps, response: unknown): Verdict[] {
 	return [...refusals, ...finishSync(d, ctx)].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
 }
 
-/** Books one checked change: its key for a restore, its quarantine or candidate, and a refusal's verdict. */
+/** Books one checked change: its key for a restore, its quarantine, wait or candidate, and a refusal's verdict. */
 function admit(d: Working, item: Checked): Verdict[] {
 	if (item.key !== undefined) d.restore?.add(item.key)
 	if (item.quarantine !== undefined) d.quarantined.push(item.quarantine)
+	if (item.waiting !== undefined) d.waiting.push(item.waiting)
 	if (item.candidate !== undefined) d.sync.push(item.candidate)
 	if (item.refused === undefined) return []
 	return [{ verdict: "refused", seq: item.seq, problem: item.refused }]

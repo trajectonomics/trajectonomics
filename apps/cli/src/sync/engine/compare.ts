@@ -31,7 +31,11 @@ export function compare(d: Working, ctx: Deps): Partial<Output> {
 }
 
 const isClean = (d: Working): boolean =>
-	d.cleanSincePush && d.dirty.size === 0 && d.held.length === 0 && d.quarantined.length === 0
+	d.cleanSincePush &&
+	d.dirty.size === 0 &&
+	d.held.length === 0 &&
+	d.waiting.length === 0 &&
+	d.quarantined.length === 0
 
 function compareWith(d: Working, deviceId: string, point: number, hash: string): Comparison {
 	const peers = [...d.records.values()].filter((record) => isPeer(d, record, deviceId, point))

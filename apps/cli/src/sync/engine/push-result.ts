@@ -5,6 +5,7 @@ import type { Verdict } from "./types"
 /**
  * The relay took the batch. Each change's seq becomes its blind id's base for the next push, and a
  * record whose fields did not change since it was sent is clean. A record edited meanwhile stays dirty.
+ * A quarantined or waiting change for a blind id just pushed is superseded at the relay, so it is dropped.
  */
 export function pushAccepted(d: Working, seqs: readonly number[]): Verdict[] {
 	const batch = d.batch
@@ -19,6 +20,9 @@ export function pushAccepted(d: Working, seqs: readonly number[]): Verdict[] {
 		const local = d.records.get(key)
 		if (local !== undefined && fieldsText(local) === item.pushed) d.dirty.delete(key)
 	})
+	const pushed = new Set(batch.map((item) => item.blind))
+	d.quarantined = d.quarantined.filter((item) => !pushed.has(item.blind))
+	d.waiting = d.waiting.filter((item) => !pushed.has(item.blind))
 	d.cleanSincePush = false
 	return []
 }

@@ -1,4 +1,4 @@
-import { compareUtf8, encryptRecord, WIRE_LIMITS } from "@trajectonomics/sync-core"
+import { compareUtf8, encryptRecord, toHex, WIRE_LIMITS } from "@trajectonomics/sync-core"
 import { keyOf } from "./keys"
 import type { Output, WireChange } from "./output"
 import {
@@ -18,9 +18,10 @@ type Sealing = { readonly items: Sealed[]; readonly review: Review[] }
 
 /**
  * Builds the push of every dirty record, in type and id order. Each is encrypted under the current
- * epoch, decrypted once to check it, and signed. A record with a held change waits, a ciphertext over
- * the wire limit is reviewed rather than pushed, and the batch stops at the relay's count or size
- * limit. A failed self-check sends nothing. The batch is kept until the relay answers.
+ * epoch, decrypted once to check it, and signed. A record with a held change waits, and so does one
+ * whose blind id has a waiting change (ADR-0095 §8). A ciphertext over the wire limit is reviewed rather
+ * than pushed, and the batch stops at the relay's count or size limit. A failed self-check sends
+ * nothing. The batch is kept until the relay answers.
  */
 export function prepare(d: Working, ctx: Deps, encrypt: Encrypt = encryptRecord): Partial<Output> {
 	const signer = d.signer
@@ -48,11 +49,13 @@ export function prepare(d: Working, ctx: Deps, encrypt: Encrypt = encryptRecord)
 function sealDirty(d: Working, ctx: Deps, sc: SealCtx): Sealing {
 	const items: Sealed[] = []
 	const review: Review[] = []
+	const waiting = new Set(d.waiting.map((item) => item.blind))
 	let bytes = 0
 	for (const key of dirtyOrder(d)) {
 		const record = d.records.get(keyOf(key.type, key.id))
 		if (record === undefined) continue
 		const sealed = sealOne(d, ctx, sc, key, record)
+		if (waiting.has(toHex(sealed.blind))) continue
 		const size = sealed.ciphertext.length
 		if (size > WIRE_LIMITS.ciphertextBytes) {
 			review.push({ ...key, problem: "too-large" })

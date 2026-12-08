@@ -1,5 +1,5 @@
 import type { Clock, LogEntry, LogState, RecordState, Remembered } from "@trajectonomics/sync-core"
-import type { BatchItem, Candidate, QuarantinedChange, RecordKey } from "./types"
+import type { BatchItem, Candidate, QuarantinedChange, RecordKey, WaitingChange } from "./types"
 
 /** One epoch's keys as bytes. They are opened from the envelopes, never snapshotted. */
 export type Keys = { readonly spaceKey: Uint8Array; readonly indexKey: Uint8Array }
@@ -36,6 +36,7 @@ export type EngineState = {
 	readonly bundle: BundleState | undefined
 	readonly held: readonly Candidate[]
 	readonly quarantined: readonly QuarantinedChange[]
+	readonly waiting: readonly WaitingChange[]
 	readonly sync: readonly Candidate[]
 	readonly relaySeqs: ReadonlyMap<string, number>
 	readonly dirty: ReadonlyMap<string, RecordKey>
@@ -65,6 +66,7 @@ export type Working = {
 	bundle: BundleState | undefined
 	held: Candidate[]
 	quarantined: QuarantinedChange[]
+	waiting: WaitingChange[]
 	sync: Candidate[]
 	relaySeqs: Map<string, number>
 	dirty: Map<string, RecordKey>
@@ -95,6 +97,7 @@ export function workingOf(state: EngineState): Working {
 		bundle: state.bundle,
 		held: [...state.held],
 		quarantined: [...state.quarantined],
+		waiting: [...state.waiting],
 		sync: [...state.sync],
 		relaySeqs: new Map(state.relaySeqs),
 		dirty: new Map(state.dirty),

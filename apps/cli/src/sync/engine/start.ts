@@ -36,6 +36,7 @@ export function startEngine(start: EngineStart): EngineState {
 					},
 		held: [...(start.held ?? [])],
 		quarantined: [...(start.quarantined ?? [])],
+		waiting: [],
 		sync: [],
 		relaySeqs: new Map(Object.entries(start.relaySeqs ?? {})),
 		dirty: new Map((start.dirty ?? []).map(dirtyEntry)),
@@ -47,19 +48,23 @@ export function startEngine(start: EngineStart): EngineState {
 	}
 }
 
-function signerOf(signer: EngineStart["signer"]): Signer | undefined {
+/** The signer a start or a snapshot's secrets name, with its seed as bytes. */
+export function signerOf(signer: EngineStart["signer"]): Signer | undefined {
 	if (signer === undefined) return undefined
 	return { accountId: signer.accountId, ed25519Seed: fromHex(signer.ed25519Seed) }
 }
 
-function keysEntry(key: KeyHex): [number, Keys] {
+/** One epoch's keys as a map entry, with the keys as bytes. */
+export function keysEntry(key: KeyHex): [number, Keys] {
 	return [key.epoch, { spaceKey: fromHex(key.spaceKey), indexKey: fromHex(key.indexKey) }]
 }
 
-function recordEntry(record: RecordState): [string, RecordState] {
+/** A record as a map entry, under its key. */
+export function recordEntry(record: RecordState): [string, RecordState] {
 	return [keyOf(record.type, record.id), record]
 }
 
-function dirtyEntry(ref: RecordKey): [string, RecordKey] {
+/** A dirty record's key as a map entry. */
+export function dirtyEntry(ref: RecordKey): [string, RecordKey] {
 	return [keyOf(ref.type, ref.id), { type: ref.type, id: ref.id }]
 }
