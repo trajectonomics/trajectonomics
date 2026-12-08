@@ -26,8 +26,11 @@ which would stop the canary.
    way to mint the canary's tokens. Better Auth 1.7.28 checks the assertion's issuer, subject,
    audience (the token endpoint or the issuer), lifetime and signature, and records each `jti` in
    `oauthClientAssertion`, so an assertion works once.
-2. **One scope, `sync:canary`, only for client credentials.** It is not a user-delegated scope, so
-   no consent page offers it and no person's grant can carry it. The relay resource allows it, and
+2. **One scope, `sync:canary`, only for client credentials.** Being outside Better Auth's
+   user-delegated scopes only stops a `client_credentials` grant from asking for `openid`,
+   `profile`, `email` or `offline_access`; it does not keep `sync:canary` from a person. What does is
+   that no client a person can use lists it: the manifest rule (`MACHINE_SCOPES`) refuses it in any
+   client that is public or holds a grant other than `client_credentials`. The relay resource allows it, and
    the canary client is linked to the relay resource alone, so its tokens carry
    `aud: "https://sync.trajectonomics.com"` and nothing else. The token hook answers
    `invalid_target` unless a `client_credentials` request names exactly one configured resource in

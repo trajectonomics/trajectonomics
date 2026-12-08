@@ -3,7 +3,7 @@ import {
 	clientCredentialsScopesOf,
 	type OAuthClientDefinition,
 } from "./clients"
-import { USER_DELEGATED_SCOPES } from "./resources"
+import { MACHINE_SCOPES, USER_DELEGATED_SCOPES } from "./resources"
 
 /** The members of a JWK that carry key material. A public key set never holds one (RFC 7517 §9.1). */
 const PRIVATE_JWK_MEMBERS: readonly string[] = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"]
@@ -15,7 +15,24 @@ const PRIVATE_JWK_MEMBERS: readonly string[] = ["d", "p", "q", "dp", "dq", "qi",
  * the client's own scopes that a person cannot delegate.
  */
 export function credentialProblemTexts(client: OAuthClientDefinition): string[] {
-	return [...keyProblemTexts(client), ...machineScopeProblemTexts(client)]
+	return [
+		...keyProblemTexts(client),
+		...machineScopeProblemTexts(client),
+		...personScopeProblemTexts(client),
+	]
+}
+
+/** A machine-only scope in a client a person can use would reach a person's grant (ADR 0010). */
+function personScopeProblemTexts(client: OAuthClientDefinition): string[] {
+	const machineOnly =
+		client.tokenEndpointAuthMethod !== "none" &&
+		client.grantTypes.every((grant) => grant === CLIENT_CREDENTIALS_GRANT)
+	if (machineOnly) return []
+	return client.scopes
+		.filter((scope) => MACHINE_SCOPES.includes(scope))
+		.map(
+			(scope) => `scope ${scope} is for machines only and needs a client_credentials-only client`,
+		)
 }
 
 function keyProblemTexts(client: OAuthClientDefinition): string[] {

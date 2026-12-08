@@ -123,6 +123,23 @@ describe("clientManifestProblems", () => {
 		})
 	})
 
+	it("rejects a machine-only scope in a client a person can use", () => {
+		const collector = clientNamed("traj-data-collector")
+		const problem =
+			"scope sync:canary is for machines only and needs a client_credentials-only client"
+		expect(
+			clientManifestProblems([
+				{ ...collector, clientId: "public-canary", scopes: [...collector.scopes, "sync:canary"] },
+			]),
+		).toContainEqual({ clientId: "public-canary", problem })
+		const canary = clientNamed("traj-sync-canary")
+		expect(
+			clientManifestProblems([
+				{ ...canary, clientId: "mixed", grantTypes: ["client_credentials", "authorization_code"] },
+			]),
+		).toContainEqual({ clientId: "mixed", problem })
+	})
+
 	it("rejects a client that names no grant, which Better Auth would read as the authorization code", () => {
 		const openjot = clientNamed("openjot")
 		expect(

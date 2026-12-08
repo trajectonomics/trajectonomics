@@ -31,7 +31,7 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
    audience and the `openjot` client, `bun run clients:canary` writes `0011_sync_canary_client.sql`
    for the `traj-sync-canary` client (ADR 0010), and the same test proves every manifest entry is
    covered by exactly one of the three files. The generator only inserts rows, so a change to a row
-   already seeded is one hand-written `update` in a new file, the only hand-written migrations:
+   already seeded is one hand-written `update` in a new file, the only hand-written `update` migrations:
    `0009_relay_audience.sql` (the relay's new identifier) and `0010_sync_canary_scope.sql` (the
    relay's `sync:canary` scope). `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
    generated the same way from the two account plugins. `0006_marketing_consent_language.sql` is the

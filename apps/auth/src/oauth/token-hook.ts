@@ -33,8 +33,6 @@ export async function checkTokenRequest(
 					: "grant_type is required",
 		})
 	}
-	// The normalized value is what both branches compare. A padded value was rejected above,
-	// so it can never skip the refresh checks the way the raw `=== "refresh_token"` test did.
 	// The library reads `resource` from the form body only, so this rule reads the body too: a value
 	// in the query string alone is no resource to the library (ADR 0010).
 	const rejection = clientCredentialsResourceRejection({
@@ -48,5 +46,7 @@ export async function checkTokenRequest(
 			error_description: "a client_credentials request must name one configured resource",
 		})
 	}
+	// The normalized value is what both branches compare. A padded value was rejected above,
+	// so it can never skip the refresh checks the way the raw `=== "refresh_token"` test did.
 	if (decision.grantType === "refresh_token") await rejectRefresh(ctx, values, options)
 }
