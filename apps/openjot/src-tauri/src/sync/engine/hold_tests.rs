@@ -1,0 +1,527 @@
+//! The person's decisions on a held sync, and the rules around them (OpenJot ADR 0024, decision 6; root ADR 0002,
+//! decisions 4 and 11): approve and deny, the restore cause the hold exempts, the `sync.*` records the hold never
+//! counts, the recheck of quarantined and waiting changes, the pull cap, and the shapes the engine refuses. The
+//! changes come from one or two devices of one account through the in-memory relay.
+
+use serde_json::{Value, json};
+
+use super::convert::to_serde;
+use super::exchange_tests::{
+    ACCOUNT, DAY_MS, Device, NOW_MS, PASSWORD, SEED, SeededRandom, blind_of, clock_at, count,
+    create_account, edit, join_device, notes, problems, refusals, snapshot, wire_record,
+};
+use super::pull::MAX_PENDING;
+use super::state::{Candidate, ChangeKind, EngineState, Waiting};
+use super::test_relay::TestRelay;
+use super::{Env, Input, Output, VerdictKind, setup, step};
+use crate::sync::core::base64url::to_base64url;
+use crate::sync::core::bytes::{from_hex, to_hex};
+use crate::sync::core::change::{ChangeFields, sign_change};
+use crate::sync::core::jcs::{JsonObject, JsonValue};
+use crate::sync::core::record::{RecordInput, encrypt_record};
+use crate::sync::core::record_plaintext::from_serde;
+
+/// Runs one input at `now_ms`, for the tests that move the device's clock.
+pub(super) fn run_at(device: &mut Device, input: Input, now_ms: u64) -> Vec<Output> {
+    let mut env = Env {
+        now_ms,
+        random: &mut device.random,
+    };
+    step(&mut device.state, &mut device.keys, input, &mut env)
+}
+
+/// A device of the account that joins without the epoch envelopes: it holds the identity but no epoch keys.
+pub(super) fn join_without_envelopes(relay: &TestRelay, seed: u64) -> Device {
+    let mut random = SeededRandom::new(seed);
+    let mut env = Env {
+        now_ms: NOW_MS,
+        random: &mut random,
+    };
+    let unlocked = setup::unlock_with_password(&relay.bundle().to_string(), PASSWORD, ACCOUNT)
+        .expect("the password opens the bundle");
+    let log: Vec<JsonValue> = relay.log().iter().map(from_serde).collect();
+    let joined = setup::join(&unlocked, ACCOUNT, &log, &[], &mut env).expect("the device joins");
+    Device::new(joined.state, joined.keyring, seed + 1)
+}
+
+/// A note's field as the JSON value the device holds, or `None` when it lacks the record or the field.
+pub(super) fn note_field(state: &EngineState, id: &str, field: &str) -> Option<Value> {
+    state
+        .record("note", id)?
+        .fields
+        .get(field)
+        .map(|(value, _)| to_serde(value))
+}
+
+/// True when the device holds `deleted: true` for the record.
+fn is_deleted(state: &EngineState, record_type: &str, id: &str) -> bool {
+    state
+        .record(record_type, id)
+        .and_then(|record| record.fields.get("deleted"))
+        .is_some_and(|(value, _)| *value == JsonValue::Bool(true))
+}
+
+#[test]
+fn approve_applies_the_held_changes_in_seq_order_and_reports_them() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    for n in 0..5 {
+        edit(&mut first, &format!("n{n:04}"), "a", json!("first"));
+    }
+    first.push_all(&mut relay);
+
+    // Five changes to twenty records are more than a fifth of them, so the second device holds all five.
+    let pulled = second.sync(&relay);
+    assert_eq!(count(&pulled, VerdictKind::Held), 5);
+    let approved = second.run(Input::Approve);
+    assert_eq!(count(&approved, VerdictKind::Applied), 5);
+    assert!(second.state.held.is_empty() && second.state.held_changes.is_empty());
+    let applied = approved
+        .iter()
+        .find_map(|output| match output {
+            Output::Apply { records } => Some(records.len()),
+            _ => None,
+        })
+        .expect("approve reports what it applied");
+    assert_eq!(applied, 5);
+    assert_eq!(
+        note_field(&second.state, "n0004", "a"),
+        Some(json!("first"))
+    );
+    assert_eq!(snapshot(&first.state), snapshot(&second.state));
+}
+
+#[test]
+fn deny_pushes_the_device_s_own_values_again_as_a_restore_and_the_other_device_takes_them() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    for n in 0..5 {
+        edit(&mut first, &format!("n{n:04}"), "a", json!("first"));
+    }
+    first.push_all(&mut relay);
+    assert_eq!(count(&second.sync(&relay), VerdictKind::Held), 5);
+
+    let denied = second.run(Input::Deny);
+    assert_eq!(refusals(&denied).len(), 5);
+    assert!(
+        refusals(&denied)
+            .iter()
+            .all(|(_, problem)| problem == "denied")
+    );
+    assert!(second.state.held.is_empty() && second.state.held_changes.is_empty());
+    assert!(
+        denied
+            .iter()
+            .any(|output| matches!(output, Output::Request { .. }))
+    );
+
+    // The device's own values go back as a restore, since this account is the owner at the log's head.
+    let run = second.push_all(&mut relay);
+    assert_eq!(run.sizes, vec![5]);
+    let body = super::exchange_tests::push_body(&run.outputs).expect("the batch is sent");
+    assert!(
+        body["changes"]
+            .as_array()
+            .expect("changes")
+            .iter()
+            .all(|change| change["cause"] == json!("restore"))
+    );
+
+    // The first device takes the restored values, and nothing about them is held.
+    let taken = first.sync(&relay);
+    assert_eq!(count(&taken, VerdictKind::Held), 0);
+    for n in 0..5 {
+        assert_eq!(
+            note_field(&first.state, &format!("n{n:04}"), "a"),
+            Some(json!("start"))
+        );
+    }
+    assert_eq!(snapshot(&first.state), snapshot(&second.state));
+}
+
+#[test]
+fn a_mass_delete_is_held_and_a_deny_restores_every_record_on_both_devices() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(600, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    for n in 0..600 {
+        edit(&mut second, &format!("n{n:04}"), "deleted", json!(true));
+    }
+    second.push_all(&mut relay);
+
+    // Six hundred deletes are more than 500 and more than a fifth of the 600 records, so the first device holds them.
+    let pulled = first.sync(&relay);
+    assert_eq!(count(&pulled, VerdictKind::Held), 600);
+    assert_eq!(first.state.held.len(), 600);
+
+    first.run(Input::Deny);
+    let run = first.push_all(&mut relay);
+    assert_eq!(run.sizes.iter().sum::<usize>(), 600);
+
+    // The second device takes the restore: a restore is exempt from the hold, so nothing is held on it either.
+    let taken = second.sync(&relay);
+    assert_eq!(count(&taken, VerdictKind::Held), 0);
+    assert!(second.state.held.is_empty());
+    for device in [&first, &second] {
+        assert!((0..600).all(|n| !is_deleted(&device.state, "note", &format!("n{n:04}"))));
+    }
+    assert_eq!(snapshot(&first.state), snapshot(&second.state));
+}
+
+#[test]
+fn a_mass_change_to_sync_records_is_never_held() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    let devices: Vec<_> = (0..600)
+        .map(|n| wire_record("sync.device", &format!("d{n:04}"), "point", json!(1)))
+        .collect();
+    first.run(Input::LocalRecords { records: devices });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    for n in 0..600 {
+        first.run(Input::Edit {
+            record_type: "sync.device".to_string(),
+            id: format!("d{n:04}"),
+            field: "deleted".to_string(),
+            value: json!(true),
+        });
+    }
+    first.push_all(&mut relay);
+
+    // The 600 deletes are sync records, which never count toward the hold (root ADR 0002, decision 4).
+    let pulled = second.sync(&relay);
+    assert_eq!(count(&pulled, VerdictKind::Held), 0);
+    assert!(second.state.held.is_empty());
+    assert!((0..600).all(|n| is_deleted(&second.state, "sync.device", &format!("d{n:04}"))));
+}
+
+#[test]
+fn a_quarantined_change_is_released_by_recheck_once_the_clock_is_within_a_day() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    let ahead = NOW_MS + 2 * DAY_MS;
+    run_at(
+        &mut second,
+        Input::Edit {
+            record_type: "note".to_string(),
+            id: "n0000".to_string(),
+            field: "a".to_string(),
+            value: json!("future"),
+        },
+        ahead,
+    );
+    second.push_all(&mut relay);
+
+    let pulled = first.sync(&relay);
+    assert_eq!(problems(&pulled), Vec::<String>::new());
+    assert_eq!(refusals(&pulled)[0].1, "clock-ahead");
+    assert_eq!(first.state.quarantined.len(), 1);
+
+    // Still two days ahead of the device's clock: the recheck keeps it.
+    run_at(&mut first, Input::Recheck, NOW_MS);
+    assert_eq!(first.state.quarantined.len(), 1);
+
+    // Once the device's clock has caught up, the recheck releases it and applies it.
+    let released = run_at(&mut first, Input::Recheck, ahead);
+    assert_eq!(count(&released, VerdictKind::Applied), 1);
+    assert!(first.state.quarantined.is_empty() && first.state.quarantined_changes.is_empty());
+    assert_eq!(
+        note_field(&first.state, "n0000", "a"),
+        Some(json!("future"))
+    );
+}
+
+#[test]
+fn a_local_edit_drops_a_quarantined_copy_before_the_recheck_can_release_it() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    let ahead = NOW_MS + 2 * DAY_MS;
+    run_at(
+        &mut second,
+        Input::Edit {
+            record_type: "note".to_string(),
+            id: "n0000".to_string(),
+            field: "a".to_string(),
+            value: json!("future"),
+        },
+        ahead,
+    );
+    second.push_all(&mut relay);
+    first.sync(&relay);
+    assert_eq!(first.state.quarantined.len(), 1);
+
+    edit(&mut first, "n0000", "a", json!("local"));
+    assert!(first.state.quarantined.is_empty());
+    let released = run_at(&mut first, Input::Recheck, ahead);
+    assert_eq!(count(&released, VerdictKind::Applied), 0);
+    assert_eq!(note_field(&first.state, "n0000", "a"), Some(json!("local")));
+}
+
+#[test]
+fn an_unknown_epoch_change_waits_and_applies_once_the_envelope_arrives() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+
+    // The third device has no epoch keys yet, so each change may be behind it: all twenty wait.
+    let mut third = join_without_envelopes(&relay, SEED + 20);
+    let pulled = third.sync(&relay);
+    assert_eq!(refusals(&pulled).len(), 20);
+    assert!(
+        refusals(&pulled)
+            .iter()
+            .all(|(_, problem)| problem == "unknown-epoch")
+    );
+    assert_eq!(third.state.waiting.len(), 20);
+    assert!(third.state.record("note", "n0000").is_none());
+
+    // Nothing is sent while the changes wait: the device has no record and no epoch key to seal one with.
+    assert!(third.push_all(&mut relay).sizes.is_empty());
+
+    let envelope = relay
+        .envelopes_of(ACCOUNT)
+        .into_iter()
+        .find(|envelope| envelope.epoch == 1)
+        .expect("the relay holds the epoch's envelope");
+    third.run(Input::Envelope {
+        epoch: json!(1),
+        envelope: json!(to_base64url(&envelope.sealed)),
+    });
+    let released = third.run(Input::Recheck);
+    assert_eq!(count(&released, VerdictKind::Applied), 20);
+    assert!(third.state.waiting.is_empty());
+    assert_eq!(note_field(&third.state, "n0000", "a"), Some(json!("start")));
+
+    // Now that the keys are here, an edit to one of the records goes out.
+    edit(&mut third, "n0000", "b", json!("third"));
+    let run = third.push_all(&mut relay);
+    assert_eq!(run.sizes, vec![1]);
+}
+
+#[test]
+fn a_record_with_a_waiting_change_is_never_pushed() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    edit(&mut second, "n0000", "b", json!("second"));
+    // A change for the record may be behind this device, so it is held back until that change resolves.
+    second.state.waiting.push(Waiting {
+        seq: 999,
+        blind: to_hex(&blind_of(&second, "n0000")),
+        change: None,
+    });
+    let run = second.push_all(&mut relay);
+    assert!(
+        run.sizes.is_empty(),
+        "the record with a waiting change is not sent"
+    );
+}
+
+#[test]
+fn a_never_member_change_is_refused_for_good_and_does_not_block_its_record_push() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+
+    // An account that is not a member of the log writes a change for a record the first device never made.
+    let head = from_hex(&first.state.log_state.head).expect("the head is hex");
+    let body = json!({"changes": [{
+        "blind_id": to_base64url(&blind_of(&first, "n0009")),
+        "base_seq": 0,
+        "epoch": 1,
+        "log_head": to_base64url(&head),
+        "ciphertext": to_base64url(&[7u8; 80]),
+        "signature": to_base64url(&[0u8; 64]),
+    }]});
+    relay
+        .push("acc-stranger", &body)
+        .expect("the relay takes the change");
+
+    let pulled = second.sync(&relay);
+    assert_eq!(refusals(&pulled)[0].1, "not-a-writer");
+    assert!(second.state.waiting.is_empty());
+
+    // The refusal is for good, so the record it names is not held back from this device's own push.
+    edit(&mut second, "n0009", "a", json!("mine"));
+    let run = second.push_all(&mut relay);
+    assert_eq!(run.sizes, vec![1]);
+}
+
+#[test]
+fn a_pull_past_the_pending_cap_ends_with_pull_too_large_and_the_cursor_stays_where_it_began() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    // Building 10,001 signed and encrypted changes takes minutes in a debug build, so the open sync is filled
+    // directly: the candidates an earlier page of the same sync would have booked. The page that comes next is a
+    // real one from the relay, and it is the one that crosses the cap.
+    let record = first
+        .state
+        .record("note", "n0000")
+        .cloned()
+        .expect("the first device holds the record");
+    second.state.pending = (1..=MAX_PENDING as i64)
+        .map(|seq| Candidate {
+            seq,
+            author: ACCOUNT.to_string(),
+            kind: ChangeKind::Change,
+            record: record.clone(),
+            blind: String::new(),
+            restore: false,
+        })
+        .collect();
+    second.state.sync_from = Some(0);
+
+    let outputs = second.sync(&relay);
+    assert_eq!(problems(&outputs), vec!["pull-too-large".to_string()]);
+    assert!(second.state.pending.is_empty(), "the open sync is dropped");
+    assert!(second.state.records.is_empty(), "nothing is applied");
+    assert_eq!(
+        second.state.highest_seq, 0,
+        "the cursor stays where the sync began"
+    );
+    assert!(second.state.sync_from.is_none());
+}
+
+#[test]
+fn a_pulled_value_nested_65_levels_deep_is_refused_as_invalid_input() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    // The account's own keys seal a record whose field nests deeper than a pull accepts. The engine's own edit would
+    // refuse it, so the change is built by hand, signed and encrypted, and pushed through the relay.
+    let mut deep = JsonValue::Int(1);
+    for _ in 0..65 {
+        deep = JsonValue::Array(vec![deep]);
+    }
+    let clock = clock_at(NOW_MS - 1_000);
+    let fields: JsonObject = vec![(
+        "deep".to_string(),
+        JsonValue::Array(vec![deep, JsonValue::Str(clock)]),
+    )];
+    let space = first.state.space_bytes();
+    let device_id = first.state.device_id.clone().expect("the device has an id");
+    let keys = first.keys.epoch(1).expect("epoch 1");
+    let encrypted = encrypt_record(
+        &RecordInput {
+            space_key: &keys.space_key,
+            index_key: &keys.index_key,
+            space_id: &space,
+            epoch: 1,
+            record_type: "note",
+            id: "deep",
+            fields: &fields,
+            device: &device_id,
+        },
+        &mut first.random,
+    )
+    .expect("the record encrypts");
+    let seed = first.keys.signing_seed().expect("the owner signs").to_vec();
+    let head = from_hex(&first.state.log_state.head).expect("the head is hex");
+    let signature = sign_change(
+        &seed,
+        &ChangeFields {
+            space_id: &space,
+            author: ACCOUNT,
+            epoch: 1,
+            log_head: &head,
+            blind_id: &encrypted.blind_id,
+            ciphertext: &encrypted.ciphertext,
+            cause: None,
+        },
+    )
+    .expect("the change signs");
+    let body = json!({"changes": [{
+        "blind_id": to_base64url(&encrypted.blind_id),
+        "base_seq": 0,
+        "epoch": 1,
+        "log_head": to_base64url(&head),
+        "ciphertext": to_base64url(&encrypted.ciphertext),
+        "signature": to_base64url(&signature),
+    }]});
+    relay
+        .push(ACCOUNT, &body)
+        .expect("the relay takes the change");
+
+    let mut second = join_device(&relay, SEED + 10);
+    let pulled = second.sync(&relay);
+    assert_eq!(
+        refusals(&pulled),
+        vec![(Some(1), "invalid-input".to_string())]
+    );
+    assert!(second.state.record("note", "deep").is_none());
+}
+
+#[test]
+fn an_engine_state_saved_before_the_new_fields_still_loads() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(2, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut value = serde_json::to_value(&first.state).expect("the state as JSON");
+    let object = value.as_object_mut().expect("an object");
+    for key in [
+        "generation",
+        "point",
+        "cleanSincePush",
+        "logDue",
+        "syncFrom",
+        "pushMarks",
+    ] {
+        object.remove(key);
+    }
+    let loaded: EngineState =
+        serde_json::from_value(value).expect("a state without the new fields loads");
+    assert!(loaded.generation.is_none());
+    assert_eq!(loaded.point, 0);
+    assert!(loaded.push_marks.is_empty());
+    assert_eq!(snapshot(&loaded), snapshot(&first.state));
+}

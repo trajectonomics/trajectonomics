@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::keyring::Keyring;
 use super::push::prepare;
 use super::setup;
-use super::state::{EngineState, EngineStateWire, RecordKey, RecordWire, Waiting};
+use super::state::{EngineState, EngineStateWire, RecordKey, RecordWire};
 use super::test_relay::{Refusal, TestRelay};
 use super::{Env, Input, Output, Request, VerdictKind, step};
 use crate::sync::core::base64url::{from_base64url, to_base64url};
@@ -28,14 +28,14 @@ use crate::sync::core::recovery_key::encode_recovery_key;
 use crate::sync::core::wire_limits::WIRE_LIMITS;
 use crate::sync::core::wire_push::validate_push;
 
-const ACCOUNT: &str = "acct-tests-1";
-const PASSWORD: &str = "a long test password";
+pub(super) const ACCOUNT: &str = "acct-tests-1";
+pub(super) const PASSWORD: &str = "a long test password";
 /// The device clock, in milliseconds. The records the tests write are stamped a second before it.
-const NOW_MS: u64 = 1_800_000_000_000;
-const SEED: u64 = 0x5EED_2026;
+pub(super) const NOW_MS: u64 = 1_800_000_000_000;
+pub(super) const SEED: u64 = 0x5EED_2026;
 /// A bound on the pages and batches one sync or push may take, so a loop that never settles fails the test.
-const MAX_ROUNDS: usize = 1_000;
-const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+pub(super) const MAX_ROUNDS: usize = 1_000;
+pub(super) const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 /// A seeded random source (SplitMix64). The same seed gives the same run, so a failing run can be replayed.
 pub(super) struct SeededRandom(u64);
@@ -75,21 +75,21 @@ impl Random for SeededRandom {
 pub(super) struct Device {
     pub(super) state: EngineState,
     pub(super) keys: Keyring,
-    random: SeededRandom,
+    pub(super) random: SeededRandom,
 }
 
 /// What a run of pushes or a round did: the size and ciphertext bytes of each batch sent, every output, and how many
 /// batches the relay refused as stale (`409`).
 #[derive(Default)]
 pub(super) struct PushRun {
-    sizes: Vec<usize>,
-    bytes: Vec<usize>,
-    outputs: Vec<Output>,
-    stale: usize,
+    pub(super) sizes: Vec<usize>,
+    pub(super) bytes: Vec<usize>,
+    pub(super) outputs: Vec<Output>,
+    pub(super) stale: usize,
 }
 
 impl Device {
-    fn new(state: EngineState, keys: Keyring, seed: u64) -> Self {
+    pub(super) fn new(state: EngineState, keys: Keyring, seed: u64) -> Self {
         Self {
             state,
             keys,
@@ -98,7 +98,7 @@ impl Device {
     }
 
     /// Runs one input and returns its outputs.
-    fn run(&mut self, input: Input) -> Vec<Output> {
+    pub(super) fn run(&mut self, input: Input) -> Vec<Output> {
         let mut env = Env {
             now_ms: NOW_MS,
             random: &mut self.random,
@@ -107,7 +107,7 @@ impl Device {
     }
 
     /// Pulls the pages the engine asks for, one at a time, until it asks for no more. Returns every output.
-    fn pull_pages(&mut self, relay: &TestRelay, first: Vec<Output>) -> Vec<Output> {
+    pub(super) fn pull_pages(&mut self, relay: &TestRelay, first: Vec<Output>) -> Vec<Output> {
         let mut all = Vec::new();
         let mut pending = first;
         for _ in 0..MAX_ROUNDS {
@@ -124,13 +124,13 @@ impl Device {
     }
 
     /// The adapter's sync: a pull from the device's cursor, then every page the engine asks for.
-    fn sync(&mut self, relay: &TestRelay) -> Vec<Output> {
+    pub(super) fn sync(&mut self, relay: &TestRelay) -> Vec<Output> {
         let first = self.run(Input::SyncNow);
         self.pull_pages(relay, first)
     }
 
     /// Delivers a push reply the relay sent this device. A stale reply is followed by the pulls the engine asks for.
-    fn answer(&mut self, relay: &TestRelay, input: Input) -> Vec<Output> {
+    pub(super) fn answer(&mut self, relay: &TestRelay, input: Input) -> Vec<Output> {
         let answered = self.run(input);
         self.pull_pages(relay, answered)
     }
@@ -138,7 +138,7 @@ impl Device {
     /// Sends every batch the device has to send, as the adapter does: `prepare-push`, the relay's answer, then
     /// `push-accepted`, or `push-stale` followed by the pull the engine asks for. It stops when a prepare has no
     /// batch left to send.
-    fn push_all(&mut self, relay: &mut TestRelay) -> PushRun {
+    pub(super) fn push_all(&mut self, relay: &mut TestRelay) -> PushRun {
         let mut run = PushRun::default();
         for _ in 0..MAX_ROUNDS {
             let outputs = self.run(Input::PreparePush);
@@ -170,7 +170,7 @@ impl Device {
 }
 
 /// The cursor of the pull the outputs ask for, if they ask for one.
-fn requested_pull(outputs: &[Output]) -> Option<i64> {
+pub(super) fn requested_pull(outputs: &[Output]) -> Option<i64> {
     outputs.iter().find_map(|output| match output {
         Output::Request {
             request: Request::Pull { cursor },
@@ -180,7 +180,7 @@ fn requested_pull(outputs: &[Output]) -> Option<i64> {
 }
 
 /// The body of the push request the outputs carry, if they carry one.
-fn push_body(outputs: &[Output]) -> Option<Value> {
+pub(super) fn push_body(outputs: &[Output]) -> Option<Value> {
     outputs.iter().find_map(|output| match output {
         Output::Request {
             request: Request::Push { body },
@@ -190,12 +190,12 @@ fn push_body(outputs: &[Output]) -> Option<Value> {
 }
 
 /// How many changes a push body carries.
-fn batch_size(body: &Value) -> usize {
+pub(super) fn batch_size(body: &Value) -> usize {
     body["changes"].as_array().map_or(0, Vec::len)
 }
 
 /// How many ciphertext bytes a push body carries.
-fn batch_bytes(body: &Value) -> usize {
+pub(super) fn batch_bytes(body: &Value) -> usize {
     body["changes"].as_array().map_or(0, |changes| {
         changes
             .iter()
@@ -208,7 +208,7 @@ fn batch_bytes(body: &Value) -> usize {
 }
 
 /// The verdicts the outputs carry, in order.
-fn verdicts(outputs: &[Output]) -> Vec<VerdictKind> {
+pub(super) fn verdicts(outputs: &[Output]) -> Vec<VerdictKind> {
     outputs
         .iter()
         .filter_map(|output| match output {
@@ -219,7 +219,7 @@ fn verdicts(outputs: &[Output]) -> Vec<VerdictKind> {
 }
 
 /// How many verdicts of one kind the outputs carry.
-fn count(outputs: &[Output], kind: VerdictKind) -> usize {
+pub(super) fn count(outputs: &[Output], kind: VerdictKind) -> usize {
     verdicts(outputs)
         .iter()
         .filter(|verdict| **verdict == kind)
@@ -227,7 +227,7 @@ fn count(outputs: &[Output], kind: VerdictKind) -> usize {
 }
 
 /// The problem codes the outputs carry, in order.
-fn problems(outputs: &[Output]) -> Vec<String> {
+pub(super) fn problems(outputs: &[Output]) -> Vec<String> {
     outputs
         .iter()
         .filter_map(|output| match output {
@@ -238,7 +238,7 @@ fn problems(outputs: &[Output]) -> Vec<String> {
 }
 
 /// The records the outputs apply, in the order they came.
-fn applied_records(outputs: &[Output]) -> Vec<RecordWire> {
+pub(super) fn applied_records(outputs: &[Output]) -> Vec<RecordWire> {
     outputs
         .iter()
         .flat_map(|output| match output {
@@ -250,7 +250,7 @@ fn applied_records(outputs: &[Output]) -> Vec<RecordWire> {
 
 /// The device's records, in type and id order, as the wire writes them. Two devices hold the same records when
 /// their snapshots are equal.
-fn snapshot(state: &EngineState) -> Vec<Value> {
+pub(super) fn snapshot(state: &EngineState) -> Vec<Value> {
     let mut records: Vec<&RecordState> = state.records.iter().collect();
     records.sort_by(|a, b| (&a.record_type, &a.id).cmp(&(&b.record_type, &b.id)));
     records
@@ -260,7 +260,7 @@ fn snapshot(state: &EngineState) -> Vec<Value> {
 }
 
 /// The clock the mapper writes for a record it read at `ms`.
-fn clock_at(ms: u64) -> String {
+pub(super) fn clock_at(ms: u64) -> String {
     format_clock(&ParsedClock {
         ms,
         counter: 0,
@@ -270,12 +270,18 @@ fn clock_at(ms: u64) -> String {
 }
 
 /// One record as the mapper hands it over: one field, stamped a second before the device's clock.
-fn wire_record(record_type: &str, id: &str, field: &str, value: Value) -> RecordWire {
+pub(super) fn wire_record(record_type: &str, id: &str, field: &str, value: Value) -> RecordWire {
     wire_record_at(record_type, id, field, value, NOW_MS - 1_000)
 }
 
 /// One record as the mapper hands it over, with its one field stamped at `ms`.
-fn wire_record_at(record_type: &str, id: &str, field: &str, value: Value, ms: u64) -> RecordWire {
+pub(super) fn wire_record_at(
+    record_type: &str,
+    id: &str,
+    field: &str,
+    value: Value,
+    ms: u64,
+) -> RecordWire {
     serde_json::from_value(json!({
         "type": record_type,
         "id": id,
@@ -285,14 +291,14 @@ fn wire_record_at(record_type: &str, id: &str, field: &str, value: Value, ms: u6
 }
 
 /// `count` notes, `n0000` to `n{count-1}`, each with one field set to `value`.
-fn notes(count: usize, field: &str, value: &str) -> Vec<RecordWire> {
+pub(super) fn notes(count: usize, field: &str, value: &str) -> Vec<RecordWire> {
     (0..count)
         .map(|n| wire_record("note", &format!("n{n:04}"), field, json!(value)))
         .collect()
 }
 
 /// A local edit, as the person makes it.
-fn edit(device: &mut Device, id: &str, field: &str, value: Value) -> Vec<Output> {
+pub(super) fn edit(device: &mut Device, id: &str, field: &str, value: Value) -> Vec<Output> {
     device.run(Input::Edit {
         record_type: "note".to_string(),
         id: id.to_string(),
@@ -302,7 +308,7 @@ fn edit(device: &mut Device, id: &str, field: &str, value: Value) -> Vec<Output>
 }
 
 /// The first device: it turns Sync on, and the relay takes the space and the key bundle.
-fn create_account(relay: &mut TestRelay, seed: u64) -> Device {
+pub(super) fn create_account(relay: &mut TestRelay, seed: u64) -> Device {
     let mut random = SeededRandom::new(seed);
     let mut env = Env {
         now_ms: NOW_MS,
@@ -318,7 +324,7 @@ fn create_account(relay: &mut TestRelay, seed: u64) -> Device {
 
 /// A second device joins the account: it unlocks the served bundle with the password, then joins the space with
 /// the relay's log and its own envelopes.
-fn join_device(relay: &TestRelay, seed: u64) -> Device {
+pub(super) fn join_device(relay: &TestRelay, seed: u64) -> Device {
     let mut random = SeededRandom::new(seed);
     let mut env = Env {
         now_ms: NOW_MS,
@@ -933,7 +939,7 @@ fn a_joining_device_opens_the_epoch_keys_that_turn_on_made() {
 }
 
 /// A change as a relay's pull page carries it, from the account that wrote it, in base64url.
-fn pulled(
+pub(super) fn pulled(
     seq: i64,
     blind: &[u8],
     epoch: i64,
@@ -953,7 +959,7 @@ fn pulled(
 }
 
 /// A change the owner signs, under `epoch`, over `blind` and `ciphertext` at `log_head`.
-fn owner_change(
+pub(super) fn owner_change(
     seed: &[u8],
     space: &[u8],
     epoch: i64,
@@ -977,7 +983,7 @@ fn owner_change(
 }
 
 /// The owner's signing seed and the head of its log, copied out so a test can sign while it drives the device.
-fn owner_seed_and_head(device: &Device) -> (Vec<u8>, Vec<u8>) {
+pub(super) fn owner_seed_and_head(device: &Device) -> (Vec<u8>, Vec<u8>) {
     let seed = device
         .keys
         .signing_seed()
@@ -988,13 +994,13 @@ fn owner_seed_and_head(device: &Device) -> (Vec<u8>, Vec<u8>) {
 }
 
 /// The blind id of a note under the device's epoch-1 index key.
-fn blind_of(device: &Device, id: &str) -> Vec<u8> {
+pub(super) fn blind_of(device: &Device, id: &str) -> Vec<u8> {
     let keys = device.keys.epoch(1).expect("the device holds epoch 1");
     blind_id(&keys.index_key, "note", id).expect("a blind id")
 }
 
 /// The refusals in the outputs, as (seq, problem), in order.
-fn refusals(outputs: &[Output]) -> Vec<(Option<i64>, String)> {
+pub(super) fn refusals(outputs: &[Output]) -> Vec<(Option<i64>, String)> {
     outputs
         .iter()
         .filter_map(|output| match output {
@@ -1010,7 +1016,7 @@ fn refusals(outputs: &[Output]) -> Vec<(Option<i64>, String)> {
 
 /// A relay that holds one space made for `account` under an identity drawn from `seed`: a log a relay could
 /// substitute for the account's own.
-fn space_made_under(account: &str, seed: u64) -> TestRelay {
+pub(super) fn space_made_under(account: &str, seed: u64) -> TestRelay {
     let mut random = SeededRandom::new(seed);
     let mut env = Env {
         now_ms: NOW_MS,
@@ -1149,13 +1155,13 @@ fn a_change_that_may_be_behind_blocks_its_record_and_a_refusal_for_good_does_not
             (Some(101), "bad-signature".to_string()),
         ]
     );
-    assert_eq!(
-        first.state.waiting,
-        vec![Waiting {
-            seq: 100,
-            blind: to_hex(&blind_of(&first, "n0000")),
-        }]
-    );
+    let waiting: Vec<(i64, String)> = first
+        .state
+        .waiting
+        .iter()
+        .map(|item| (item.seq, item.blind.clone()))
+        .collect();
+    assert_eq!(waiting, vec![(100, to_hex(&blind_of(&first, "n0000")))]);
     // n0000 is held back, so only n0001 goes out, and n0000 stays dirty.
     let body = push_body(&first.run(Input::PreparePush)).expect("n0001 is sent");
     assert_eq!(batch_size(&body), 1);

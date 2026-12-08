@@ -7,8 +7,10 @@
 //! (`packages/sync-core/scripts/vectors/scenario-device.ts`), step for step. The push side adds the
 //! records the mapper hands over (`local-records`), one batch of dirty records to send (`prepare-push`),
 //! and the relay's answers (`push-accepted`, `push-stale`). It also reports what a settled sync applied
-//! (`apply`), and asks the adapter for the requests a device sends (`request`). The setup operations
-//! (turning Sync on, unlocking, joining) are in [`setup`], outside `step`.
+//! (`apply`), and asks the adapter for the requests a device sends (`request`). The decisions on a held
+//! sync (`approve`, `deny`), the recheck of quarantined and waiting changes, a new storage generation and the
+//! device comparison are inputs too. The setup operations (turning Sync on, unlocking, joining) are in
+//! [`setup`], outside `step`.
 //!
 //! The engine never panics on relay input. A hostile step gets a verdict, not an error.
 
@@ -18,8 +20,12 @@ pub mod keyring;
 pub mod setup;
 pub mod state;
 
+mod compare;
+mod decide;
+mod generation;
 mod pull;
 mod push;
+mod recheck;
 mod steps;
 
 #[cfg(any(test, feature = "sync-harness"))]
@@ -27,6 +33,10 @@ pub mod harness;
 
 #[cfg(test)]
 mod exchange_tests;
+#[cfg(test)]
+mod generation_tests;
+#[cfg(test)]
+mod hold_tests;
 #[cfg(test)]
 mod scenarios;
 #[cfg(test)]
@@ -37,8 +47,10 @@ use serde_json::Value;
 
 pub use end_state::{EndState, end_state};
 pub use keyring::{EpochKeys, IdentityKeys, Keyring};
+use state::EnvelopeWire;
 pub use state::{
-    BundleState, Candidate, ChangeKind, EngineState, InFlight, RecordKey, RecordWire, StateParts,
+    BundleState, Candidate, ChangeKind, EngineState, InFlight, PushMark, RecordKey, RecordWire,
+    StateParts,
 };
 
 use crate::sync::core::bytes::Random;
@@ -113,6 +125,20 @@ pub enum Input {
     PushAbort,
     /// The adapter asks for a sync: a pull from the device's cursor.
     SyncNow,
+    /// The person approves the held changes: each is applied, in seq order.
+    Approve,
+    /// The person denies the held changes: the device pushes its own versions of their records again.
+    Deny,
+    /// Releases the quarantined changes whose clocks are within a day now, and checks the waiting changes again.
+    Recheck,
+    /// The device comparison (root ADR 0008, decision 6). The adapter sends it after a settled pull that
+    /// follows the device's last push.
+    Compare,
+    /// The storage generation a relay response named in its `Sync-Generation` header, or none.
+    Generation {
+        #[serde(default)]
+        generation: Option<String>,
+    },
 }
 
 /// What a step reports, in order. A verdict says what happened to one change or to the step. The other
@@ -136,6 +162,14 @@ pub enum Output {
     /// The records a settled sync changed, each once, in seq order, with the merged clocks, for the adapter
     /// to write into the database.
     Apply { records: Vec<RecordWire> },
+    /// A device comparison that ran: how many other devices agree with this one (counts only, no data), or the
+    /// reason it could not run.
+    Compared {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        matched: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skipped: Option<String>,
+    },
     /// A local record the engine would not take. It changes nothing, and the other records of its batch still apply.
     LocalRefused {
         record_type: String,
@@ -164,6 +198,13 @@ pub enum Request {
     Push { body: Value },
     /// Records are waiting to be pushed: send `prepare-push` when the adapter is ready.
     PushReady,
+    /// Append this membership entry, with the envelopes that travel with it, to `POST /v1/spaces/{id}/log`.
+    AppendLog {
+        entry: Value,
+        envelopes: Vec<EnvelopeWire>,
+    },
+    /// Fetch the membership log after entry number `after`.
+    FetchLog { after: i64 },
 }
 
 impl Output {
@@ -209,6 +250,7 @@ impl Output {
             Self::Request { .. }
             | Self::Problem { .. }
             | Self::Apply { .. }
+            | Self::Compared { .. }
             | Self::LocalRefused { .. } => None,
         }
     }
@@ -260,5 +302,10 @@ pub fn step(
         Input::SyncNow => vec![Output::request(Request::Pull {
             cursor: state.highest_seq,
         })],
+        Input::Approve => decide::approve(state, env.now_ms),
+        Input::Deny => decide::deny(state, env.now_ms),
+        Input::Recheck => recheck::recheck(state, keys, env.now_ms),
+        Input::Compare => compare::compare(state, env.now_ms),
+        Input::Generation { generation } => generation::generation(state, generation.as_deref()),
     }
 }

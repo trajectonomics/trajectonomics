@@ -8,13 +8,19 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::sync::core::base64url::to_base64url;
+use crate::sync::core::change::Cause;
+use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_envelopes::Envelope;
+use crate::sync::core::log_replay::{ReplayOptions, replay_log};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::wire_log::validate_log_append;
 use crate::sync::core::wire_pull::validate_pull;
 use crate::sync::core::wire_push::validate_push;
 
-/// A change the relay keeps for one blind id: its seq, its author, and the fields a pull sends.
+/// The generation a relay's storage starts under, as a test names it.
+const FIRST_GENERATION: &str = "0000000000000000000000000000000a";
+
+/// A change the relay keeps for one blind id: its seq, its author, its cause, and the fields a pull sends.
 #[derive(Clone, Debug)]
 struct Stored {
     seq: i64,
@@ -23,6 +29,7 @@ struct Stored {
     log_head: Vec<u8>,
     ciphertext: Vec<u8>,
     signature: Vec<u8>,
+    cause: Option<Cause>,
 }
 
 /// Why the relay refused a push. A refused push stores nothing.
@@ -34,9 +41,11 @@ pub(super) enum Refusal {
     Malformed(String),
 }
 
-/// The in-memory relay of one space.
-#[derive(Default)]
+/// The in-memory relay of one space. Cloning it is a snapshot of its storage, which a test restores later.
+#[derive(Clone, Default)]
 pub(super) struct TestRelay {
+    /// The storage generation the relay answers under (`Sync-Generation`, as lowercase hex).
+    generation: String,
     /// The signed log entries in order, as they were posted (each `entry`, with its signature).
     entries: Vec<Value>,
     /// The envelopes that came with the log's appends.
@@ -60,7 +69,46 @@ impl TestRelay {
             validate_log_append(&from_serde(body)).map_err(|failure| format!("{failure:?}"))?;
         self.entries.push(body["entry"].clone());
         self.envelopes = request.envelopes;
+        self.generation = FIRST_GENERATION.to_string();
         Ok(())
+    }
+
+    /// `POST /v1/spaces/{id}/log`: one more membership entry, with its envelopes. The log must replay with it.
+    pub(super) fn append_log(&mut self, body: &Value) -> Result<(), String> {
+        let request =
+            validate_log_append(&from_serde(body)).map_err(|failure| format!("{failure:?}"))?;
+        let mut log: Vec<JsonValue> = self.entries.iter().map(from_serde).collect();
+        log.push(from_serde(&body["entry"]));
+        let space_id = self
+            .entries
+            .first()
+            .and_then(|entry| entry["space_id"].as_str())
+            .unwrap_or_default()
+            .to_string();
+        replay_log(
+            &log,
+            &ReplayOptions {
+                space_id,
+                remembered: None,
+            },
+        )
+        .map_err(|failure| format!("{:?}", failure.problem))?;
+        self.entries.push(body["entry"].clone());
+        self.envelopes.extend(request.envelopes);
+        Ok(())
+    }
+
+    /// The storage generation the relay answers under.
+    pub(super) fn generation(&self) -> String {
+        self.generation.clone()
+    }
+
+    /// A copy of the relay restored from a backup that is answered under `generation`: the storage is the copy's, and
+    /// the generation is the new one, as a restore writes it (root ADR 0002, decision 11).
+    pub(super) fn restored_as(&self, generation: &str) -> TestRelay {
+        let mut restored = self.clone();
+        restored.generation = generation.to_string();
+        restored
     }
 
     /// `PUT /v1/me/keys`: the signed key bundle the relay serves from now on.
@@ -115,6 +163,7 @@ impl TestRelay {
                     log_head: change.log_head,
                     ciphertext: change.ciphertext,
                     signature: change.signature,
+                    cause: change.cause,
                 },
             );
         }
@@ -138,7 +187,7 @@ impl TestRelay {
         let changes: Vec<Value> = page
             .iter()
             .map(|(blind, stored)| {
-                json!({
+                let mut change = json!({
                     "seq": stored.seq,
                     "blind_id": to_base64url(blind),
                     "epoch": stored.epoch,
@@ -146,7 +195,13 @@ impl TestRelay {
                     "log_head": to_base64url(&stored.log_head),
                     "ciphertext": to_base64url(&stored.ciphertext),
                     "signature": to_base64url(&stored.signature),
-                })
+                });
+                match stored.cause {
+                    None => {}
+                    Some(Cause::Restore) => change["cause"] = json!("restore"),
+                    Some(Cause::Entry(n)) => change["cause"] = json!(n),
+                }
+                change
             })
             .collect();
         json!({ "changes": changes, "cursor": next, "more": more })

@@ -9,9 +9,11 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use super::Output;
+use super::Request;
+use super::convert::to_serde;
 use super::keyring::{EpochKeys, Keyring};
 use super::push::encodable;
-use super::state::{Candidate, EngineState, RecordKey, RecordWire, heads_of};
+use super::state::{Candidate, EngineState, RecordKey, RecordWire, envelope_wire, heads_of};
 use crate::sync::core::base64url::from_base64url;
 use crate::sync::core::bundle::{BundleExpectation, verify_key_bundle};
 use crate::sync::core::bytes::from_hex;
@@ -25,12 +27,24 @@ use crate::sync::core::merge::{RecordState, checked_fields, merge_records, set_f
 use crate::sync::core::record_plaintext::from_serde;
 
 /// Adopts a membership log when it replays and holds the head the device remembers. A log that forks
-/// from that head is a warning, and the device keeps its own; any other failure is a refusal.
+/// from that head is a warning, and the device keeps its own; any other failure is a refusal. After a new
+/// storage generation (`log_due`), a relay log that is a strict prefix of the device's gets the entries it lacks
+/// appended again, in order (root ADR 0002, decision 11).
 pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output> {
     let Value::Array(items) = entries else {
         return vec![Output::refused(None, "bad-shape")];
     };
     let log: Vec<JsonValue> = items.iter().map(from_serde).collect();
+    if state.log_due {
+        match reappend(state, &log) {
+            Ok(Some(outputs)) => {
+                state.log_due = false;
+                return outputs;
+            }
+            Ok(None) => {}
+            Err(problem) => return vec![Output::refused(None, problem)],
+        }
+    }
     let options = ReplayOptions {
         space_id: state.space_id.clone(),
         remembered: Some(state.remembered.clone()),
@@ -45,6 +59,7 @@ pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output>
                 state.log_state = log_state;
                 state.known_heads = known_heads;
                 state.log = log;
+                state.log_due = false;
                 vec![Output::applied(None)]
             }
             // A replayed log's entries are all of the right shape, so this is unreachable. It refuses
@@ -56,9 +71,35 @@ pub(super) fn adopt_log(state: &mut EngineState, entries: &Value) -> Vec<Output>
     }
 }
 
+/// The log entries a relay that lacks them needs again, after a new storage generation: when the relay's log is a
+/// strict prefix of the device's, each entry past it is appended in order, with the envelopes this device wrote it
+/// with (`Ok(Some)`). A log that is not such a prefix is `Ok(None)`, and the ordinary adoption decides it.
+fn reappend(state: &EngineState, log: &[JsonValue]) -> Result<Option<Vec<Output>>, &'static str> {
+    let relay = heads_of(log).map_err(|_| "bad-shape")?;
+    let ours = &state.known_heads;
+    if relay.len() >= ours.len() || !ours.starts_with(&relay) {
+        return Ok(None);
+    }
+    let mut outputs: Vec<Output> = (relay.len()..ours.len())
+        .map(|index| {
+            let envelopes = state
+                .written_envelopes
+                .get(&(index as i64))
+                .map(|written| written.iter().map(envelope_wire).collect())
+                .unwrap_or_default();
+            Output::request(Request::AppendLog {
+                entry: to_serde(&state.log[index]),
+                envelopes,
+            })
+        })
+        .collect();
+    outputs.push(Output::applied(None));
+    Ok(Some(outputs))
+}
+
 /// A deletion notice. The owner's, over the log's current head, clears the space's records, its held
-/// and quarantined changes, its open sync and its unpushed edits. Anything else is refused and changes
-/// nothing.
+/// and quarantined changes, its waiting changes, its open sync, its push marks and its unpushed edits. Anything
+/// else is refused and changes nothing.
 pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
     let notice = from_serde(notice);
     let options = ReplayOptions {
@@ -73,7 +114,10 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
             state.pending.clear();
             state.quarantined.clear();
             state.quarantined_changes.clear();
+            state.waiting.clear();
+            state.sync_from = None;
             state.dirty.clear();
+            state.push_marks.clear();
             Output::applied(None)
         }
         DeletionCheck::Refused { problem, .. } => Output::refused(None, problem.as_str()),
