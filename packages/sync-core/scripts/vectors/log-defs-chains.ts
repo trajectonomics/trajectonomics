@@ -1,4 +1,4 @@
-import type { LogDefs } from "./expand"
+import type { LogDefs } from "../../src/vector-inputs"
 import {
 	add,
 	buildLog,

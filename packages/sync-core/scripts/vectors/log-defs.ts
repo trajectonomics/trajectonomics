@@ -1,4 +1,4 @@
-import type { LogDefs } from "./expand"
+import type { LogDefs } from "../../src/vector-inputs"
 import { CHAIN_DEFS } from "./log-defs-chains"
 import { INVALID_DEFS } from "./log-defs-invalid"
 import { SCENARIO_DEFS } from "./log-defs-scenarios"

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
-import { expandInputs } from "./expand"
+import { expandInputs } from "../../src/vector-inputs"
 import { LOG_DEFS } from "./log-defs"
 import type { Definition } from "./scenario-definition"
 import { runScenario } from "./scenario-device"

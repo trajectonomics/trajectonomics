@@ -1,5 +1,5 @@
 import { entryHash, type JsonObject, type LogEntry, toHex } from "../../src/index"
-import { resolveLog } from "./expand"
+import { resolveLog } from "../../src/vector-inputs"
 import { FIX } from "./fixtures"
 import { fixedHex, type Inputs } from "./helpers"
 import { LOG_DEFS } from "./log-defs"

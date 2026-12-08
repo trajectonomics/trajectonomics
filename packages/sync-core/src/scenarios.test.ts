@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { expandInputs, type LogDefs } from "../scripts/vectors/expand"
 import { runScenario } from "../scripts/vectors/scenario-device"
 import type { Scenario } from "../scripts/vectors/scenario-types"
+import { expandInputs, type LogDefs } from "./vector-inputs"
 
 const vectors = fileURLToPath(new URL("../vectors/", import.meta.url))
 const scenarios = `${vectors}scenarios/`

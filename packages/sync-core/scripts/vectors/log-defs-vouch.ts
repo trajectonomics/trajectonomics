@@ -1,4 +1,4 @@
-import type { LogDefs } from "./expand"
+import type { LogDefs } from "../../src/vector-inputs"
 import { add, buildLog, keyChange, leave, rotate, setRole, tailOf, transfer } from "./log-builder"
 import { ANA, ANA_BO } from "./log-defs-chains"
 import { accountOf, publicKeysOf } from "./log-people"
