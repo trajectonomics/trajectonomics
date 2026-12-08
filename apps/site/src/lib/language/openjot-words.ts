@@ -1,14 +1,7 @@
 import type { OpenJotDictionary } from "./openjot-dictionary"
 
-/** The FAQ's words, which each Language's own file carries. */
-export type OpenJotFaqWords = Pick<
-	OpenJotDictionary,
-	"faqEyebrow" | "faqHeading" | "faqQuestions" | "faqAnswers" | "faqComparisonLink"
->
-
 /** The closed-test sign-up form's words: the form's labels and its two results. */
 export interface OpenJotTestersWords {
-	readonly testersEyebrow: string
 	readonly testersHeading: string
 	readonly testerEmailLabel: string
 	readonly testerEmailPlaceholder: string
@@ -27,29 +20,10 @@ export interface OpenJotTestersWords {
 	readonly testerNewTabHint: string
 	/** The line under the two links: both steps need the same Google account as the phone. */
 	readonly testerSameAccount: string
-	/** The hero's and the closing section's one action, which scrolls to the form. */
-	readonly testerHeroLink: string
 }
 
-/** The hero's tester goal counter: the count, the bar's words and the sentence. */
+/** The hero's tester goal counter: the count and the bar's words. */
 export type OpenJotTesterProgressWords = Pick<
 	OpenJotDictionary,
-	| "testerProgressEyebrow"
-	| "testerProgressCount"
-	| "testerProgressAria"
-	| "testerProgressRemaining"
-	| "testerProgressReached"
->
-
-/** The Privacy section's words: the ported claims, and the three links under them. */
-export type OpenJotPrivacyWords = Pick<
-	OpenJotDictionary,
-	| "privacyEyebrow"
-	| "privacyHeading"
-	| "privacyTitles"
-	| "privacyCopies"
-	| "privacyDetails"
-	| "privacyPolicyLink"
-	| "termsLink"
-	| "privacyContactLink"
+	"testerProgressEyebrow" | "testerProgressCount" | "testerProgressAria"
 >

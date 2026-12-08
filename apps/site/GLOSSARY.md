@@ -83,7 +83,7 @@ _Avoid_: Product page, main page, traj page
 **OpenJot page**:
 OpenJot's landing page on the Site, at `/openjot/` and `/th/openjot/` ([ADR 0032](docs/adr/0032-the-site-serves-openjot-at-openjot.md), [ADR 0047](docs/adr/0047-thai-pages-have-crawlable-urls.md)).
 It is built at `openjot/` and `th/openjot/`, its hero holds the
-tester sign-up (`#testers`), and its closing action goes to it too.
+tester sign-up (`#testers`), and one strip under it names what the app does ([ADR 0049](docs/adr/0049-the-openjot-page-is-one-hero-and-one-strip.md)).
 _Avoid_: App page, OpenJot site, second landing page
 
 **Platform page**:

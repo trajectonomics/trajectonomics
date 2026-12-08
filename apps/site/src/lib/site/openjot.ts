@@ -1,5 +1,5 @@
 import type { Language } from "../language/language"
-import { blogPathFor, OPENJOT_PATH, SITE_ORIGIN } from "../site"
+import { OPENJOT_PATH } from "../site"
 
 /** The Site's OpenJot address, and the app facts the page shares across Languages (ADR 0032). */
 export { OPENJOT_PATH }
@@ -55,13 +55,6 @@ export const OPENJOT_WORKER_PATHS: readonly string[] = Object.freeze([
 	`${OPENJOT_PATH}meowjot-alternative`,
 ])
 
-const OPENJOT_COMPARISON_POST_PATH = "compare/openjot-vs-meowjot/"
-
-/** The blog's OpenJot vs MeowJot comparison, in the Language the reader is on. */
-export function openJotComparisonPostUrl(language: Language): string {
-	return `${SITE_ORIGIN}${blogPathFor(language)}${OPENJOT_COMPARISON_POST_PATH}`
-}
-
 /** The app's AGPL-3.0-only licence. */
 export const OPENJOT_LICENCE_URL =
 	"https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/LICENSE"
@@ -81,6 +74,3 @@ export function openJotTermsUrl(language: Language): string {
 	const file = language === "th" ? "terms-of-service.th.md" : "terms-of-service.md"
 	return `${OPENJOT_DOCS_URL}/${file}`
 }
-
-/** Where to write about the app's privacy: the address the policy names. */
-export const OPENJOT_PRIVACY_CONTACT_URL = "mailto:privacy@trajectonomics.com"

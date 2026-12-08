@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test"
-import { openJotComparisonPostUrl } from "../site/openjot"
 import { OPENJOT_LANGUAGES, openJotBuildFile, openJotDictionaryFor } from "./openjot-dictionary"
 
 /** Every string one key carries, so a list is read like its neighbours. */
@@ -32,30 +31,26 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the six features, the apps and the four privacy claims paired", () => {
+	it("keeps the four strip items and the six banking apps, in each Language", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
-			expect({ language, apps: dictionary.supportedApps.length }).toEqual({
-				language,
-				apps: 6,
-			})
-			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 6 })
-			expect({ language, claims: dictionary.privacyTitles.length }).toEqual({
-				language,
-				claims: 4,
-			})
-			expect({ language, claimCopies: dictionary.privacyCopies.length }).toEqual({
-				language,
-				claimCopies: 4,
-			})
-			expect({ language, questions: dictionary.faqQuestions.length }).toEqual({
-				language,
-				questions: 5,
-			})
-			expect({ language, answers: dictionary.faqAnswers.length }).toEqual({
-				language,
-				answers: 5,
-			})
+			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 4 })
+			expect({ language, apps: dictionary.supportedApps.length }).toEqual({ language, apps: 6 })
 		}
+	})
+
+	it("pins the four strip titles in each Language, in the order the icons take them", () => {
+		expect(openJotDictionaryFor("en").featureTitles).toEqual([
+			"Reads slips from 20 apps",
+			"Sorts itself",
+			"Stays on your phone",
+			"Free, no ads",
+		])
+		expect(openJotDictionaryFor("th").featureTitles).toEqual([
+			"อ่านสลิปจาก 20 แอป",
+			"แยกหมวดให้เอง",
+			"อยู่ในมือถือคุณ",
+			"ฟรี ไม่มีโฆษณา",
+		])
 	})
 
 	it("keeps the title and the description short enough for a search result", () => {
@@ -71,48 +66,11 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("states no markup in any FAQ text, because the page would show the tags as text", () => {
-		for (const { dictionary } of OPENJOT_LANGUAGES) {
-			for (const text of [...dictionary.faqQuestions, ...dictionary.faqAnswers]) {
-				expect(text).not.toMatch(/[<>]/)
-			}
-		}
-	})
-
-	it("keeps the install answer plain: no file format, GitHub, OS version or fingerprint", () => {
-		for (const { dictionary, language } of OPENJOT_LANGUAGES) {
-			for (const text of [...dictionary.faqQuestions, ...dictionary.faqAnswers]) {
-				expect({
-					language,
-					text,
-					plain: !/APK|GitHub|Android 7|64-bit|64 บิต|fingerprint|ลายนิ้วมือ/i.test(text),
-				}).toEqual({
-					language,
-					text,
-					plain: true,
-				})
-			}
-		}
-	})
-
 	it("writes the root Language at openjot/, and Thai at th/openjot/", () => {
 		expect(openJotBuildFile("en")).toBe("openjot/index.html")
 		expect(openJotBuildFile("th")).toBe("th/openjot/index.html")
 		expect(openJotDictionaryFor("th").heroHeadingAccent).not.toBe(
 			openJotDictionaryFor("en").heroHeadingAccent,
 		)
-	})
-
-	it("links the comparison post under the FAQ, in the reader's Language", () => {
-		expect(openJotComparisonPostUrl("en")).toBe(
-			"https://trajectonomics.com/blog/compare/openjot-vs-meowjot/",
-		)
-		expect(openJotComparisonPostUrl("th")).toBe(
-			"https://trajectonomics.com/th/blog/compare/openjot-vs-meowjot/",
-		)
-		expect(openJotDictionaryFor("en").faqComparisonLink).toBe(
-			"Read the OpenJot vs MeowJot comparison",
-		)
-		expect(openJotDictionaryFor("th").faqComparisonLink).toBe("อ่านบทความเทียบ OpenJot กับเหมียวจด")
 	})
 })

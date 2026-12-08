@@ -23,11 +23,13 @@ const { dictionary, language } = Astro.props
 	with the mascot peeking over the frame's top edge. From 64 rem the copy and the phone share two
 	columns (ADR 0041); below it the hero stacks and centres.
 	The headline, the lede and the sign-up fit the first screen. The copy stays first in the document,
-	so a keyboard or a screen reader meets the sign-up before the app.
+	so a keyboard or a screen reader meets the sign-up before the app. The copy column carries the
+	`install` anchor, so an inbound /openjot/#install link lands on the sign-up (ADR 0049).
 */}
 <HeroStage class="openjot-hero">
 	<div class="openjot-hero-grid">
 		<div
+			id="install"
 			class="hero-rise relative mx-auto flex w-full max-w-6xl flex-col items-center justify-center px-5 pt-20 pb-4 text-center sm:px-6"
 		>
 			<h1

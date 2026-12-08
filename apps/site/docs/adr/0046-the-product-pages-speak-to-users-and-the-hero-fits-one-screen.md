@@ -30,6 +30,7 @@ neither hero fitted the first screen, and the demo under it started below the fo
 
 - **OpenJot keeps one download button and the tester sign-up.** The APK note, releases link, install
   section and screenshots section go. The FAQ keeps one plain-language answer on installing.
+> Amended 2026-12-08 ([ADR 0049](./0049-the-openjot-page-is-one-hero-and-one-strip.md)): OpenJot's FAQ and closing block are gone; the page is one hero and one strip, and `#install` sits on the hero's copy column.
 - **The hero fits one screen with its demo.** At 360×780, 390×844, 768×1024, 1280×800 and 1440×900 the
   headline, the subline, the hero's buttons and the whole demo (OpenRetire's app window, OpenJot's
   phone) are inside the first screen. From 1024 px the copy sits on the left and the demo on the right;

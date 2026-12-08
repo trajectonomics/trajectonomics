@@ -13,7 +13,7 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly heroHeadingPrefix: string
 	/** The words of the headline the accent colour highlights. */
 	readonly heroHeadingAccent: string
-	/** The paragraph under the headline: what the app does, and where the data stays. */
+	/** The one sentence under the headline: what the app does. */
 	readonly heroLede: string
 	/** The tester goal's label, the progress bar's accessible name. */
 	readonly testerProgressEyebrow: string
@@ -21,16 +21,12 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly testerProgressCount: string
 	/** The same count in words for a screen reader, with `{current}` and `{goal}` filled. */
 	readonly testerProgressAria: string
-	/** The one sentence under the bar while the goal is ahead; `{remaining}` is filled. */
-	readonly testerProgressRemaining: string
-	/** The one sentence under the bar once the goal is reached; `{goal}` is filled. */
-	readonly testerProgressReached: string
 	/** The in-app browser note above the hero: how to leave Instagram, LINE or Facebook. */
 	readonly inAppTitle: string
 	readonly inAppText: string
 	/** The Demo phone's start link: the app loads when it is clicked, like the home's live window. */
 	readonly demoStart: string
-	/** The one-line hint under the Demo phone: it is live, with sample data, and what to try. */
+	/** The one-line hint under the Demo phone: it is live, with sample data. */
 	readonly demoHint: string
 	/** The link under the Demo phone that opens the app full screen. */
 	readonly demoOpen: string
@@ -38,35 +34,18 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly demoFrameTitle: string
 	/** The Demo phone's poster: the app's home screen, for a reader who cannot see it. */
 	readonly phoneAlt: string
-	readonly featuresEyebrow: string
+	/** The strip's heading, visually hidden: it names the section for a screen reader. */
 	readonly featuresHeading: string
-	/** Six feature titles, in order; each is plain text, not a heading (ADR 0012). */
-	readonly featureTitles: readonly string[]
+	/** Four short items under the hero, in order; each is plain text, not a heading (ADR 0049). */
+	readonly featureTitles: readonly [string, string, string, string]
 	/** The line before the banking apps' names. */
 	readonly supportedAppsLabel: string
 	/** The banking apps whose slips the app reads. */
 	readonly supportedApps: readonly string[]
-	readonly privacyEyebrow: string
-	readonly privacyHeading: string
-	/** Four privacy claims' titles, in the order the page lists them. */
-	readonly privacyTitles: readonly string[]
-	/** One paragraph per claim, in the same order, one tap away: the claim's own words, never more. */
-	readonly privacyCopies: readonly string[]
-	/** The disclosure summary under every claim, which opens its paragraph. */
-	readonly privacyDetails: string
 	/** The link to the app's privacy policy. */
 	readonly privacyPolicyLink: string
 	/** The link to the app's terms of service. */
 	readonly termsLink: string
-	/** The link that writes to the privacy contact. */
-	readonly privacyContactLink: string
-	readonly faqEyebrow: string
-	readonly faqHeading: string
-	readonly faqQuestions: readonly string[]
-	readonly faqAnswers: readonly string[]
-	/** The quiet link under the questions: the OpenJot vs MeowJot comparison post. */
-	readonly faqComparisonLink: string
-	readonly closingHeading: string
 }
 
 /** The OpenJot page's build path and words for one Language. */
@@ -107,4 +86,4 @@ export function openJotAssetPath(language: Language): string {
 	return buildPath === "" ? "/openjot/" : `/${buildPath}/openjot/`
 }
 
-export type { OpenJotFaqWords, OpenJotPrivacyWords, OpenJotTestersWords } from "./openjot-words"
+export type { OpenJotTestersWords } from "./openjot-words"
