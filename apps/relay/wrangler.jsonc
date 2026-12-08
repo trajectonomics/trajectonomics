@@ -44,7 +44,58 @@
 		"RELAY_PAID_FROM": "",
 		"RELAY_POLAR_API": "https://sandbox-api.polar.sh",
 		"RELAY_POLAR_PRODUCTS": "sync-month:631bec30-b4b7-474d-a436-ca69a5197cae,sync-year:1197bc2f-7265-4cf0-aaea-c47f2f69810c,founding-month:7a9c56cd-f62e-437c-8be5-b5b4f873c92c",
-		"RELAY_CHECKOUT_SUCCESS_URL": ""
+		"RELAY_CHECKOUT_SUCCESS_URL": "",
+		// The canary's account (ADR 0003, decision 4): the only account `CanaryScan` reads. Unset or empty, `CanaryScan` reports `configured: false`.
+		"RELAY_CANARY_ACCOUNT": "traj-sync-canary"
 		// Secrets, set with `wrangler secret put`: `POLAR_TOKEN` (Polar API) and `POLAR_WEBHOOK_SECRET` (the webhook).
+	},
+	"env": {
+		"staging": {
+			// The staging relay (ADR 0003, decision 1): the same code on its own Custom Domain, with its own Durable Objects, D1 and rate limits, and no cron.
+			// Non-inheritable keys are repeated here. `RELAY_ALLOWED_ACCOUNTS` is a secret: `wrangler secret put RELAY_ALLOWED_ACCOUNTS --env staging`.
+			"name": "relay-staging",
+			"routes": [{ "pattern": "sync-staging.trajectonomics.com", "custom_domain": true }],
+			"workers_dev": false,
+			"durable_objects": {
+				"bindings": [
+					{ "name": "SPACES", "class_name": "SpaceObject" },
+					{ "name": "ACCOUNTS", "class_name": "AccountObject" },
+					{ "name": "GUARDS", "class_name": "GuardObject" }
+				]
+			},
+			"migrations": [
+				{ "tag": "v1", "new_sqlite_classes": ["SpaceObject", "AccountObject", "GuardObject"] }
+			],
+			"d1_databases": [
+				// Created on 2026-12-08 in the Trajectonomics account.
+				{
+					"binding": "BILLING",
+					"database_name": "traj-relay-staging",
+					"database_id": "5d201979-02ef-43c3-839f-bebb00579463",
+					"migrations_dir": "migrations"
+				}
+			],
+			// No cron: the Polar reconcile runs on production only.
+			"triggers": { "crons": [] },
+			"ratelimits": [
+				{ "name": "REQUESTS", "namespace_id": "11971", "simple": { "limit": 600, "period": 60 } },
+				{ "name": "CREATES", "namespace_id": "11972", "simple": { "limit": 10, "period": 60 } }
+			],
+			"vars": {
+				"RELAY_ISSUER": "https://platform.trajectonomics.com",
+				"RELAY_AUDIENCE": "https://sync.trajectonomics.com",
+				"RELAY_STAGE": "allow-list",
+				"RELAY_HISTORY_DAYS": "30",
+				"RELAY_RATE_LIMIT": "10000",
+				"RELAY_MAX_SPACE_BYTES": "268435456",
+				"RELAY_MAX_SPACES": "20",
+				"RELAY_PAID_FROM": "",
+				"RELAY_POLAR_API": "https://sandbox-api.polar.sh",
+				"RELAY_POLAR_PRODUCTS": "sync-month:631bec30-b4b7-474d-a436-ca69a5197cae,sync-year:1197bc2f-7265-4cf0-aaea-c47f2f69810c,founding-month:7a9c56cd-f62e-437c-8be5-b5b4f873c92c",
+				"RELAY_CHECKOUT_SUCCESS_URL": "",
+				// The canary's account (ADR 0003, decision 4), as production's: the only account `CanaryScan` reads.
+				"RELAY_CANARY_ACCOUNT": "traj-sync-canary"
+			}
+		}
 	}
 }

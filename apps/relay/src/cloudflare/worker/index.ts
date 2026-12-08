@@ -13,6 +13,7 @@ import { configFromEnv, type Env, relayVarsOf } from "./env"
 import { reconcileFromEnv } from "./reconcile"
 
 export { AccountObject } from "./account-object"
+export { CanaryScan } from "./canary-scan"
 export { GuardObject } from "./guard-object"
 export { SpaceObject } from "./space-object"
 

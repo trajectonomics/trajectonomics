@@ -235,6 +235,37 @@ curl -s https://sync.trajectonomics.com/healthz                              # {
 curl -s -o /dev/null -w '%{http_code}' https://sync.trajectonomics.com/v1/me  # 401
 ```
 
+## The staging relay
+
+The staging relay is the relay's own code built with `--env staging` (`env.staging` in
+`apps/relay/wrangler.jsonc`; [relay ADR 0003](../../apps/relay/docs/adr/0003-production-checks-a-staging-relay-a-canary-and-a-marker-search.md),
+decision 1): the Worker `relay-staging` on the Custom Domain `sync-staging.trajectonomics.com`, with
+its own Durable Objects, its own D1 `traj-relay-staging` (id `5d201979-02ef-43c3-839f-bebb00579463`,
+created on 2026-12-08) and its own rate limits, and no cron. The canary and the test accounts use it,
+and no person's data is on it.
+
+The relay job deploys it first. It applies `traj-relay-staging`'s migrations, deploys `relay-staging`,
+and only then deploys production. The first deploy creates the Custom Domain
+`sync-staging.trajectonomics.com`.
+
+Its allow-list is a secret of its own, set by hand once the Worker exists. Until it is set, the list is
+empty and nobody is admitted:
+
+```sh
+cd apps/relay
+bunx wrangler secret put RELAY_ALLOWED_ACCOUNTS --env staging   # the value: traj-sync-canary
+```
+
+The secret replaces the whole list. Production's `RELAY_ALLOWED_ACCOUNTS` must keep `traj-sync-canary`
+when stage 1 adds people, because the canary checks both relays.
+
+Check it from a shell, as for production: the health route answers, and an anonymous request is refused:
+
+```sh
+curl -s https://sync-staging.trajectonomics.com/healthz                              # {"ok":true}
+curl -s -o /dev/null -w '%{http_code}' https://sync-staging.trajectonomics.com/v1/me  # 401
+```
+
 ## The OpenJot Worker's first deploy
 
 The OpenJot Worker (`apps/openjot/site`, worker `moojot-site`) reads D1 `openjot-testers` through

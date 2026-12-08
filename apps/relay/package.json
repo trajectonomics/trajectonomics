@@ -20,7 +20,7 @@
 		"format": "biome check --write .",
 		"typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
 		"test": "bun test --timeout 30000 ./src",
-		"build": "wrangler deploy --dry-run --outdir .wrangler/deploy",
+		"build": "wrangler deploy --dry-run --outdir .wrangler/deploy && wrangler deploy --dry-run --env staging --outdir .wrangler/deploy-staging",
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" && bun ../../tooling/scripts/build-unless-turbo.ts"
 	},
 	"dependencies": {
