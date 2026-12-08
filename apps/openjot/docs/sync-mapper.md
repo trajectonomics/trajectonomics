@@ -215,6 +215,10 @@ written at once. Hint-less ones are held with `waiting_on`.
 
 **`apply` returns `Err` only for a database fault.** Nothing a peer sends makes it fail.
 
+**A local row that cannot be listed is overwritten.** When the local row cannot be encoded as a
+record (it is in `Listed.skipped`), `apply` treats it as absent, so a pulled version of it wins
+whole and the local values are lost. Such a row was never pushed, so no other phone has them.
+
 **Unmapped and invalid records:**
 - **Not canonical:** a value with a float, an integer outside ±(2^53 − 1), or a lone surrogate, or a
   clock out of format. Such a record can be neither held (`sync_held_records` stores canonical JSON)
