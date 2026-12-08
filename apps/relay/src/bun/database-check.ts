@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite"
-import { MIGRATIONS } from "./sqlite-schema"
+import { MIGRATIONS } from "../sql/schema"
 
 /** Why this binary can't serve or restore the database, or `undefined` when it can. Reads only. */
 export function schemaProblem(db: Database): string | undefined {

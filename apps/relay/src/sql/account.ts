@@ -1,6 +1,6 @@
-import type { Database, SQLQueryBindings } from "bun:sqlite"
 import type { Role, SignedKeyBundle } from "@trajectonomics/sync-core"
 import type { AccountRecord, AccountStore, Hex } from "../core/index"
+import type { SqlDb } from "./db"
 
 type AccountRow = {
 	readonly generation: string
@@ -9,15 +9,14 @@ type AccountRow = {
 }
 
 /** One account's generation, key bundle, restore hold and space list. */
-export function accountStore(db: Database, accountId: string): AccountStore {
+export function accountStore(db: SqlDb, accountId: string): AccountStore {
 	return {
 		get(): AccountRecord | undefined {
-			const row = db
-				.query<AccountRow, SQLQueryBindings[]>(
-					"SELECT generation, bundle, keys_held FROM accounts WHERE account_id = ? AND generation IS NOT NULL",
-				)
-				.get(accountId)
-			if (row === null) return undefined
+			const row = db.get<AccountRow>(
+				"SELECT generation, bundle, keys_held FROM accounts WHERE account_id = ? AND generation IS NOT NULL",
+				[accountId],
+			)
+			if (row === undefined) return undefined
 			const bundle = row.bundle === null ? null : (JSON.parse(row.bundle) as SignedKeyBundle)
 			return { generation: row.generation, bundle, keys_held: row.keys_held === 1 }
 		},
@@ -36,11 +35,10 @@ export function accountStore(db: Database, accountId: string): AccountStore {
 			)
 		},
 		spaces: () =>
-			db
-				.query<{ space_id: string; role: Role }, SQLQueryBindings[]>(
-					"SELECT space_id, role FROM memberships WHERE account_id = ? ORDER BY space_id",
-				)
-				.all(accountId),
+			db.all<{ space_id: string; role: Role }>(
+				"SELECT space_id, role FROM memberships WHERE account_id = ? ORDER BY space_id",
+				[accountId],
+			),
 		setMembership(spaceId: Hex, role: Role | null) {
 			if (role === null) {
 				db.run("DELETE FROM memberships WHERE account_id = ? AND space_id = ?", [

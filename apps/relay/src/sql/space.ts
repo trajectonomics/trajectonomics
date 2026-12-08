@@ -1,13 +1,13 @@
-import type { Database, SQLQueryBindings } from "bun:sqlite"
 import type { Envelope, LogEntry } from "@trajectonomics/sync-core"
 import type { Hex, SpaceMeta, SpaceStore, Tombstone } from "../core/index"
-import { changeStore } from "./sqlite-changes"
-import { historyStore } from "./sqlite-history"
-import { appendRows, logStore } from "./sqlite-log"
-import { metaOf, noticeText, type SpaceRow, type TombstoneRow, tombstoneOf } from "./sqlite-rows"
+import { changeStore } from "./changes"
+import type { SqlDb } from "./db"
+import { historyStore } from "./history"
+import { appendRows, logStore } from "./log"
+import { metaOf, noticeText, type SpaceRow, type TombstoneRow, tombstoneOf } from "./rows"
 
 /** One space's rows: its meta and tombstone, its log, its changes and history, and its rate buckets. */
-export function spaceStore(db: Database, spaceId: Hex): SpaceStore {
+export function spaceStore(db: SqlDb, spaceId: Hex): SpaceStore {
 	return {
 		...metaStore(db, spaceId),
 		...logStore(db, spaceId),
@@ -17,23 +17,20 @@ export function spaceStore(db: Database, spaceId: Hex): SpaceStore {
 }
 
 function metaStore(
-	db: Database,
+	db: SqlDb,
 	spaceId: Hex,
 ): Pick<SpaceStore, "meta" | "tombstone" | "create" | "setGeneration" | "deleteSpace"> {
 	return {
 		meta: (): SpaceMeta | undefined => {
-			const row = db
-				.query<SpaceRow, SQLQueryBindings[]>("SELECT * FROM spaces WHERE space_id = ?")
-				.get(spaceId)
-			return row === null ? undefined : metaOf(row)
+			const row = db.get<SpaceRow>("SELECT * FROM spaces WHERE space_id = ?", [spaceId])
+			return row === undefined ? undefined : metaOf(row)
 		},
 		tombstone: (): Tombstone | undefined => {
-			const row = db
-				.query<TombstoneRow, SQLQueryBindings[]>(
-					"SELECT kind, at, notice FROM tombstones WHERE space_id = ?",
-				)
-				.get(spaceId)
-			return row === null ? undefined : tombstoneOf(row)
+			const row = db.get<TombstoneRow>(
+				"SELECT kind, at, notice FROM tombstones WHERE space_id = ?",
+				[spaceId],
+			)
+			return row === undefined ? undefined : tombstoneOf(row)
 		},
 		create(meta: SpaceMeta, genesis: LogEntry, envelopes: readonly Envelope[]) {
 			db.run(
