@@ -17,16 +17,20 @@ export type Totals = {
 	mutants: number
 	skipped: number
 	differences: number
+	/** Differences per target, counted in full: the run goes on through every target. */
+	differencesByTarget: Map<string, number>
 	/** Mutants the oracle does not mirror yet, counted per target: they are not compared. */
 	unmirrored: Map<string, number>
 }
 
-/** What every mutant of a run needs: the configuration, the oracle, the totals so far and the difference cap. */
+/** The differences printed for one target: the first ones are the ones a reader needs. */
+export const MAX_DIFFERENCES_PER_TARGET = 5
+
+/** What every mutant of a run needs: the configuration, the oracle and the totals so far. */
 export type Context = {
 	readonly config: Config
 	readonly oracle: Oracle
 	readonly bin: string
-	readonly maxDifferences: number
 	readonly totals: Totals
 }
 
@@ -75,6 +79,9 @@ export async function compareMutant(context: Context, site: MutantAt): Promise<v
 	if (site.named) printNamedMutant({ ops: mutant.ops, request, ts, rust })
 	if (rust === ts) return
 	totals.differences++
+	const count = (totals.differencesByTarget.get(target.name) ?? 0) + 1
+	totals.differencesByTarget.set(target.name, count)
+	if (count > MAX_DIFFERENCES_PER_TARGET) return
 	reportDifference(
 		{
 			target: target.name,

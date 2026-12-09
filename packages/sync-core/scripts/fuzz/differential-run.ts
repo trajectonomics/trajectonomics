@@ -8,15 +8,14 @@ import type { Target } from "./target"
 import { TARGETS } from "./targets"
 import type { Vectors } from "./vectors"
 
-/** Differences after which a run stops: the first ones are the ones a reader needs, as the fuzz's are. */
-export const MAX_DIFFERENCES = 20
-
 export type Summary = {
 	readonly targets: number
 	readonly seeds: number
 	readonly mutants: number
 	readonly skipped: number
 	readonly differences: number
+	/** Differences per target that had any, counted in full, and reported by the driver. */
+	readonly differenceCounts: ReadonlyMap<string, number>
 	/** Mutants per target the oracle answers `unmirrored` for: not compared, and reported by the driver. */
 	readonly unmirrored: ReadonlyMap<string, number>
 	readonly ms: number
@@ -27,7 +26,6 @@ export type RunInput = {
 	readonly vectors: Vectors
 	readonly oracle: Oracle
 	readonly bin: string
-	readonly maxDifferences?: number
 }
 
 /** Whether a target runs under this configuration: it is the one named, and an Argon2 target needs its flag. */
@@ -48,13 +46,13 @@ export async function runDifferential(input: RunInput): Promise<Summary> {
 		mutants: 0,
 		skipped: 0,
 		differences: 0,
+		differencesByTarget: new Map(),
 		unmirrored: new Map(),
 	}
 	const context: Context = {
 		config: input.config,
 		oracle: input.oracle,
 		bin: input.bin,
-		maxDifferences: input.maxDifferences ?? MAX_DIFFERENCES,
 		totals,
 	}
 	const { config } = input
@@ -64,10 +62,14 @@ export async function runDifferential(input: RunInput): Promise<Summary> {
 		)
 	}
 	for (const target of TARGETS) {
-		if (!runnable(target, config) || totals.differences >= context.maxDifferences) continue
+		if (!runnable(target, config)) continue
 		await compareTarget(context, input.vectors, target)
 	}
-	return { ...totals, ms: performance.now() - started }
+	return {
+		...totals,
+		differenceCounts: totals.differencesByTarget,
+		ms: performance.now() - started,
+	}
 }
 
 async function compareTarget(context: Context, vectors: Vectors, target: Target): Promise<void> {
@@ -81,7 +83,6 @@ async function compareTarget(context: Context, vectors: Vectors, target: Target)
 	totals.targets++
 	totals.seeds += seeds.length
 	for (const seed of seeds) {
-		if (totals.differences >= context.maxDifferences) return
 		const budget = budgetOf(target, seeds.length, config, JSON.stringify(seed.input).length)
 		await compareSeed(context, target, seed, budget, only?.index)
 	}

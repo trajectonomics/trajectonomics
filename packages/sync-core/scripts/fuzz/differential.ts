@@ -32,6 +32,10 @@ export async function main(env: Env = process.env): Promise<number> {
 	const oracle = new StdioOracle(bin)
 	try {
 		const summary = await runDifferential({ config, vectors: loadVectors(), oracle, bin })
+		if (summary.differenceCounts.size > 0) {
+			const counts = [...summary.differenceCounts].map(([target, count]) => `${target}=${count}`)
+			console.log(`differences by target: ${counts.join(" ")}`)
+		}
 		if (summary.unmirrored.size > 0) {
 			const counts = [...summary.unmirrored].map(([target, count]) => `${target}=${count}`)
 			console.log(

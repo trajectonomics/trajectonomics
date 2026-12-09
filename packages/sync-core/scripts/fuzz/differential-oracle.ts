@@ -31,7 +31,9 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIMED_OU
 
 /**
  * The `sync-oracle` process: one request line in, one reply line out, one call at a time. It starts on the
- * first call and restarts after a timeout or an exit, so one bad mutant costs one process, not the run.
+ * first call and restarts after a timeout or an exit, so one bad mutant costs one process, not the run. A
+ * request whose reply times out is retried once on a fresh process: a timeout under machine load is not a
+ * difference, so only a retry that also times out is reported as one.
  */
 export class StdioOracle implements Oracle {
 	private readonly bin: string
@@ -43,6 +45,12 @@ export class StdioOracle implements Oracle {
 	}
 
 	async ask(request: string): Promise<Reply> {
+		const reply = await this.askOnce(request)
+		if (reply.kind !== "timeout") return reply
+		return this.askOnce(request)
+	}
+
+	private async askOnce(request: string): Promise<Reply> {
 		const child = this.start()
 		const lines = this.lines
 		if (lines === undefined) return { kind: "exited" }

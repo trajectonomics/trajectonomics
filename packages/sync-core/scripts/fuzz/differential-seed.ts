@@ -19,7 +19,6 @@ export async function compareSeed(
 	const first = onlyIndex ?? 0
 	const end = onlyIndex === undefined ? budget : onlyIndex + 1
 	for (let index = first; index < end; index++) {
-		if (context.totals.differences >= context.maxDifferences) return
 		await compareMutant(context, { target, seed, sites, index, named: onlyIndex !== undefined })
 	}
 }
