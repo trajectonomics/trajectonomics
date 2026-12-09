@@ -123,6 +123,7 @@ spell out.
    | `sync.space` | `space` | The shared space | `name` (a name, decision 3), `kind` (`household` or `summary`), and for a summary space `summaries`: the switched-on types, each once, from `openjot.month-summary` and `openretire.plan-summary` |
    | `sync.card` | The member's account id | The shared space | `name` |
    | `sync.invite` | `invite_id` | The inviter's personal space | `space_id`, `secret` (base64url), `role`, `history` (`all` or `from-now`), `expires_at` (integer ms) |
+   | `sync.joined` | The space id | The person's personal space | `genesis` (base64url of its genesis entry hash), `inviter` (the account whose `add` brought this account in, or this account for a space it created), `kind` (`household` or `summary`) |
    | `sync.ledger` | `ledger` | The person's personal space | `space_id` and `genesis` (base64url of its genesis entry hash): the household space that holds this account's ledger |
    | `openjot.month-summary` | `YYYY-MM` | A summary space | `month` (equal to the id), `currency` (ISO 4217), `income` and `spending` (amounts in that currency, ADR 0006's format), `categories`: at most 50 `[name, amount]` pairs, largest first |
    | `openretire.plan-summary` | `plan` | A summary space | `as_of` (`YYYY-MM-DD`), `currency`, `net_worth`, and optionally `stop_work` (`YYYY-MM-DD`) and `safety_net_months` (a decimal string) |
@@ -131,6 +132,14 @@ spell out.
      join writes the new member's `sync.card` from the card it checked, so a reader, who can't
      write, still has a name. A member who can write may rewrite their own card.
    - A `sync.invite` record is deleted when its invite is used, declined, cancelled or expired.
+   - **The person's spaces are the ones they confirmed.** A device syncs its personal space and each
+     space a `sync.joined` record names, and checks that space's log first: its first entry must
+     hash to `genesis`, and the `add` that names this account must be `inviter`'s (or the log's
+     `genesis` this account's own). A space that `GET /v1/me` lists without a `sync.joined` record
+     is one the person hasn't confirmed: the device that asked to join offers it for confirmation
+     (decision 2), and every other device leaves it alone. So a relay can't slip a space it made
+     onto someone's other devices. The record is written on confirmation or creation, and deleted
+     when the person leaves, is removed or the space is deleted.
    - A summary type that is not in `summaries` is never written to that space, and switching it off
      deletes the space's records of that type.
    - The apps invite a household's members as `writer` or `admin`, and a summary space's as
