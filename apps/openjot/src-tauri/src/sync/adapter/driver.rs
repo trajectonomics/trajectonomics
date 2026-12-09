@@ -17,7 +17,7 @@ use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
 use crate::sync::adapter::share::ledger::latest_add_author;
 use crate::sync::adapter::store::{self, JoinRow};
-use crate::sync::adapter::{OsRandom, Session, now_ms};
+use crate::sync::adapter::{OsRandom, RunReport, Session, now_ms};
 use crate::sync::clock::{self, CLOCK_SQL};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bundle::safety_code;
@@ -518,8 +518,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// scans' own page budget ran out before the log could be read.
     async fn pending_waiting(&mut self, join: &JoinRow) -> ScanOutcome {
         let whole = {
-            let mut budget =
-                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            let mut budget = ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
             match read_whole_log_counted(self.relay, &join.space_id, &mut budget).await {
                 Ok(whole) => whole,
                 Err(Failure::Refused(SCAN_BUDGET_SPENT)) => return ScanOutcome::BudgetSpent,
@@ -549,7 +548,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
         else {
             return ScanOutcome::NoAdd;
         };
-        if member.public_keys.x25519 != to_hex(ours.0) || member.public_keys.ed25519 != to_hex(ours.1) {
+        if member.public_keys.x25519 != to_hex(ours.0)
+            || member.public_keys.ed25519 != to_hex(ours.1)
+        {
             return ScanOutcome::NoAdd;
         }
         let inviter =
@@ -631,8 +632,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         };
         let mut random = OsRandom;
         let pulled = {
-            let mut budget =
-                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            let mut budget = ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
             pull_settled_counted(
                 self.relay,
                 &join.space_id,
@@ -1128,8 +1128,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let relay = self.relay;
         let space = self.space.clone();
         let whole = {
-            let mut budget =
-                ScanBudget::new(&mut self.pass_pages, &mut self.pages, MAX_PULL_PAGES);
+            let mut budget = ScanBudget::new(&mut self.pass_pages, &mut self.pages, MAX_PULL_PAGES);
             read_whole_log_counted(relay, &space, &mut budget).await
         };
         match whole {
@@ -1588,6 +1587,7 @@ mod tests {
             problem: None,
             notice: None,
             warnings: Vec::new(),
+            report: RunReport::default(),
             last_run_at: None,
         }
     }

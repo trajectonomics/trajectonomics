@@ -10,6 +10,7 @@
 //! `join` joins and accepts, and `commands` holds the Tauri wrappers both callers share.
 
 pub mod commands;
+pub mod duties;
 pub mod entry;
 pub mod invites;
 pub mod join;
@@ -29,7 +30,7 @@ use crate::sync::adapter::driver::code_of;
 use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay_invites::InviteRelay;
 use crate::sync::adapter::store::{self, JoinRow, SpaceRow};
-use crate::sync::adapter::{OsRandom, Session, SyncedSpace, now_ms};
+use crate::sync::adapter::{OsRandom, RunReport, Session, SyncedSpace, now_ms};
 use crate::sync::core::bytes::to_hex;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_state::{PublicKeys, member_of};
@@ -38,8 +39,8 @@ use crate::sync::engine::share::create_space::create_space as share_create_space
 use crate::sync::engine::share::members::members as share_members;
 use crate::sync::engine::{Env, Input, Keyring};
 
-pub(crate) use entry::adopt_whole_log;
 use crate::sync::store as sync_store;
+pub(crate) use entry::adopt_whole_log;
 
 pub(crate) use commands::{
     accept_command, admit_command, create_space_command, decline_command, invite_command,
@@ -541,6 +542,7 @@ mod tests {
             problem: None,
             notice: None,
             warnings: Vec::new(),
+            report: RunReport::default(),
             last_run_at: None,
         }
     }

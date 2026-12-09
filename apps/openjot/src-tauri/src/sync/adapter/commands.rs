@@ -16,7 +16,7 @@ use crate::sync::adapter::driver::{Run, code_of, read_whole_log};
 use crate::sync::adapter::keys::{Blob, rebuild_keyring};
 use crate::sync::adapter::relay::{Failure, HttpRelay, RelayPort, host_of, origin_of};
 use crate::sync::adapter::store::{self, PERSONAL, Row, SpaceRow};
-use crate::sync::adapter::{OsRandom, Session, SyncService, SyncedSpace, now_ms};
+use crate::sync::adapter::{OsRandom, RunReport, Session, SyncService, SyncedSpace, now_ms};
 use crate::sync::clock::RENEW_DEVICE_SQL;
 use crate::sync::core::jcs::{JsonValue, canonicalize};
 use crate::sync::core::log_envelopes::Envelope;
@@ -480,6 +480,7 @@ pub async fn turn_on<R: RelayPort>(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: None,
     });
     Ok(TurnOnReply {
@@ -603,6 +604,7 @@ pub async fn add_phone<R: RelayPort>(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: None,
     });
     Ok(KeystoreReply { keystore_blob })
@@ -662,6 +664,7 @@ fn open_session(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: row.last_run_at,
     })
 }
