@@ -36,11 +36,12 @@ export async function admitRequest(
 
 /**
  * The refusal for a space this device already holds as deleted by its owner, checked before the pull so a deleted
- * space makes no relay call at all from `admit`.
+ * space makes no relay call at all from `admit`. A space this device does not hold yet loads as an error here and
+ * is left to the pull, which starts it when the space is named, exactly as before.
  */
 async function deletedRefusal(session: Session, spaceId: string): Promise<AppError | undefined> {
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
-	if (isAppError(loaded)) return loaded
+	if (isAppError(loaded)) return undefined
 	return loaded.state.deleted ? fail("sync_space_deleted") : undefined
 }
 
