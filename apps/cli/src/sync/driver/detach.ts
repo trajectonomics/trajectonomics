@@ -4,7 +4,7 @@ import type { EngineState } from "../engine"
 import { listSpaces, readDevice } from "../store/tables"
 import { readRecords } from "../store/tables-records"
 import { dropSpaceRows, moveLedgerHome } from "./ledger-home"
-import { fieldOf, isGone } from "./record-values"
+import { isGone, shareValues } from "./record-values"
 import type { DepartedSpace, Session } from "./session"
 import { type Edit, editSpace, liveRecord, tombstone } from "./shared"
 import { namedSpaceIds, personalSpaceOf } from "./spaces"
@@ -60,14 +60,14 @@ function detachEdits(db: Session["db"], personal: string, spaceId: string): Edit
 		edits.push(tombstone("sync.joined", spaceId))
 	}
 	const pointer = liveRecord(db, personal, "sync.ledger", "ledger")
-	if (pointer !== undefined && fieldOf(pointer, "space_id") === spaceId) {
+	if (pointer !== undefined && shareValues(pointer)?.["space_id"] === spaceId) {
 		edits.push(tombstone("sync.ledger", "ledger"))
 	}
 	for (const record of readRecords(db, personal)) {
 		if (
 			record.type === "sync.invite" &&
 			!isGone(record) &&
-			fieldOf(record, "space_id") === spaceId
+			shareValues(record)?.["space_id"] === spaceId
 		) {
 			edits.push(tombstone("sync.invite", record.id))
 		}
