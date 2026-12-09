@@ -16,7 +16,8 @@ import type { Candidate, Deps, Verdict } from "./types"
  * was checked (rule 1). It is neither held nor applied, and it is not counted. The authors whose changes are too
  * many are then held, and each remaining candidate is applied or held in the order given. A candidate that would
  * leave its record as it is is left out of the count, and so is a `sync.*` record (root ADR 0002, decision 4), so
- * a device-comparison update beside a real change never holds its author. A candidate counts as a `restore` only
+ * a device-comparison update beside a real change never holds its author. The space's held-record count still
+ * includes its `sync.*` records, where OpenJot's leaves them out (#1593). A candidate counts as a `restore` only
  * when `checkCause` passes it, and a numeric cause is never passed, so it counts like no cause (rule 2).
  */
 export function settleList(d: Working, ctx: Deps, list: readonly Candidate[]): Verdict[] {

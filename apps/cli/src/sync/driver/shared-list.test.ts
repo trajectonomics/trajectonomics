@@ -11,6 +11,7 @@ import { must as homeMust, ledgerHome, mustOpen } from "../../store/testing"
 import type { Ledger } from "../../store/types"
 import { newPersonalSpace } from "../keys/space"
 import { cryptoRandom } from "../random"
+import { readSpace, writeSpace } from "../store/tables"
 import { logEnvelopes } from "./invited-epoch.test-support"
 import { must } from "./member-fixtures.test-support"
 import { relayPack } from "./member-relay.test-support"
@@ -186,5 +187,14 @@ describe("sync shared", () => {
 				categories: [["Food", "10.00"]],
 			},
 		])
+	}, 60_000)
+
+	test("it leaves out a space its owner deleted", async () => {
+		const { session, spaceId } = await readerSummary()
+		expect(must(await sharedOf(session))).toHaveLength(1)
+		const row = readSpace(session.db, spaceId)
+		if (row === null) throw new Error("the fixture space has no row")
+		writeSpace(session.db, { ...row, meta: { ...row.meta, deleted: true } })
+		expect(must(await sharedOf(session))).toEqual([])
 	}, 60_000)
 })

@@ -23,9 +23,9 @@ export type SharedRow = {
 
 /**
  * Every summary space shared with this account (ADR-0095 §12), in space-id order, read from this
- * device's tables only: spaces of kind `summary` this account is a member of but does not own. Each
- * summary record is read without its `deleted` field and validated; one that fails is counted in
- * `invalid` and not shown.
+ * device's tables only: spaces of kind `summary` this account is a member of but does not own, and that
+ * its owner has not deleted. Each summary record is read without its `deleted` field and validated; one
+ * that fails is counted in `invalid` and not shown.
  */
 export async function sharedOf(session: Session): Promise<SharedRow[] | AppError> {
 	if (!syncEnabled(session.db)) return fail("sync_not_set_up")
@@ -43,6 +43,7 @@ async function rowOf(session: Session, spaceId: string): Promise<SharedRow | App
 	if (held === null || held.kind !== "summary") return undefined
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return undefined
 	const mine = memberOf(loaded.state.logState, session.keys.accountId)
 	if (mine === undefined || mine.role === "owner") return undefined
 	const ownerId = loaded.state.logState.owner
