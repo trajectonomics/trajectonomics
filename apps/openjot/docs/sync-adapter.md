@@ -166,6 +166,14 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
    code.
 1. **Daily copy**, if one is due (below). A failure sets `copy-failed` in the status and the run goes
    on.
+
+   In a shared space's pass (every space but the personal one), the whole membership log is then read
+   and adopted — its generation, the `Log` input, this account's own `Envelope`s, and a `Deletion`
+   when a page carried one — exactly as a `FetchLog` answer is adopted (step 4), before the pull.
+   Without it a phone never learns of a later `add`, `remove`, `rotate` or epoch: a peer's changes under
+   a new epoch wait forever. The log pages count in the pass's page budget. An unreachable relay stops
+   the run; any other failure keeps the stored log and the pass goes on, meeting the refusal again at
+   the pull.
 2. **`recheck`**, so time that has passed releases what it can.
 3. **Local records.**
    - Lock the database, call `mapper::list_records`, and unlock.
@@ -201,7 +209,8 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
        records. When the person decides, the run first records the device's own local rows (`decide`), so a
        Deny keeps the device's own versions.
      - **A `Problem`:** the status becomes `problem(code)` and the run stops.
-5. **Push.**
+5. **Push.** Only when this account writes in the space (owner, admin or writer at the log's head):
+   the relay refuses a push from a reader, so a reader's pass pulls only — no push, settle or compare.
    - `prepare-push` gives `Request::Push { body }`. Call `relay.push`.
    - On success, send `push-accepted` with the seqs.
    - On a `409`, send `push-stale`, run the pull the engine asks for, and prepare again. Allow at most
@@ -229,6 +238,14 @@ pass. Only the ledger
 space gets the mapper's `local-records` and `apply`: another space's records stay in its engine state only,
 because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
 pushed (step 6's trigger) is per space.
+
+**Step E2c-1 (#1357), five fixes.** (1) The relay's push `422` rejections (`cause-refused`,
+`wrong-epoch`, with their change index) and a `409` naming `not-head` on a log append reach the adapter
+instead of folding into `relay-refused`. (2) `sync_admit` retries its append only on `not-head`.
+(3) `sync_spaces.resign_json` keeps the owed re-sign list, and `put_space` is an upsert that preserves
+it. (4) The engine drafts a membership entry (`draft_entry`: its re-sign targets, its refusals mapped
+through `entry_code`) and says who writes (`writes_in`). (5) Each shared space's pass reads the whole
+log before its pull, and a reader's pass pulls only.
 
 **Pending joins.** At the start of the per-space part, at most three `sync_joins` rows are scanned, oldest first
 (a join already learned about is never dropped by age, so the person can still accept
@@ -309,7 +326,7 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_invite { spaceId, role?, history? }` | `share::invite` with the session's relay origin, `create_invite` on the relay, and the `sync.invite` record written into the personal space. Answers `{link, inviteId, role, history, expiresAt}` (the expiry the relay kept). |
 | `sync_join_space { link, myName }` | `share::join_request` (a link to another relay is `relay-mismatch`, before anything is sent), `post_join`, then the pending join is remembered in `sync_joins`. Answers `{spaceId, status: "pending", safetyCode}`. |
 | `sync_requests` | For each space this account administers: `list_invites`, then `share::check_requests` against the personal space's own records; a `cleared` request is deleted on the relay (`delete_join`) so the invite can take another. Answers each request with its `status` (`ready` with the invitee's name, safety code, account, role and history; `unknown`, `expired` or `cleared`). |
-| `sync_admit { inviteId, code }` | Re-lists and re-checks as `sync_requests` does, then `share::admit` (a wrong code is `code-mismatch`, before any append). The `add` is appended with `append_log`; on a `409` (which `relay.rs` maps outside a push to `relay-refused`) the log is re-read, adopted, and the entry written once more. Then the new member's `sync.card` is written into the space, the `sync.invite` record is deleted, and the invite is deleted on the relay (a `404` there is fine). With `history: from-now`, the space's own records this phone holds (its `sync.space` and every `sync.card`) are rewritten with the same values at fresh ticks in the same batch, sealed under the new epoch the `add` started, so the new member can read the space's name and the other members' names (ADR 0004, decision 4). |
+| `sync_admit { inviteId, code }` | Re-lists and re-checks as `sync_requests` does, then `share::admit` (a wrong code is `code-mismatch`, before any append). The `add` is appended with `append_log`; on a `409` naming `not-head` (which `relay.rs` maps outside a push to `Refused("not-head")`) the log is re-read, adopted, and the entry written once more. Then the new member's `sync.card` is written into the space, the `sync.invite` record is deleted, and the invite is deleted on the relay (a `404` there is fine). With `history: from-now`, the space's own records this phone holds (its `sync.space` and every `sync.card`) are rewritten with the same values at fresh ticks in the same batch, sealed under the new epoch the `add` started, so the new member can read the space's name and the other members' names (ADR 0004, decision 4). |
 | `sync_decline { inviteId }` | `delete_invite` on the relay (a `404` still declines locally) and the `sync.invite` record deleted. |
 | `sync_accept { spaceId, code }` | Reads the space's whole log and this account's envelopes, then `share::accept` once with the remembered join. The space's kind is read from its `sync.space` record, pulled read-only into a throwaway clone of the accepted state, so the kept state still pulls and applies those records in its first run. Each step then checks its own end state, so a retry resumes a failed attempt: the space is kept (an existing row is reused, not overwritten), `sync.joined` goes into the personal space only if it has none yet, and the pending join is dropped last. For a household this account can write, the ledger must be empty (`join-needs-empty-ledger`, and nothing is kept) and must not already be in another household (`already-in-household`, refused before any relay call when the join's learned role says so); then the ledger moves (only if it is not there yet) and `sync.ledger` is written (only if the pointer does not already name the space). Answers `{spaceId, kind, role, ledger}`. |
 | `sync_members { spaceId }` | `share::members` over the space's log roles and `sync.card` records: each member's account id, role, name, safety code and whether it is this account. |
