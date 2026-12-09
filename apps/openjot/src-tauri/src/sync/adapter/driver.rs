@@ -261,6 +261,21 @@ pub fn stop_of(failure: Failure) -> Stop {
     Stop::Problem(code_of(&failure).to_string())
 }
 
+/// True when a problem code is a relay's refusal of a space call — `403` unauthorized, `404` space-missing,
+/// `410` space-deleted, or `relay-refused` / `relay-bad-reply` for any other refusal — as opposed to an
+/// unreachable relay, a store failure, or an engine problem. A ledger space refused this way is unreadable,
+/// not a reason to stop the run before the personal space (ADR 0010, decision 7).
+fn relay_refused(code: &str) -> bool {
+    matches!(
+        code,
+        "relay-unauthorized"
+            | "space-missing"
+            | "space-deleted"
+            | "relay-refused"
+            | "relay-bad-reply"
+    )
+}
+
 /// One run of the sync: the session it works on, the relay it talks to, the database and the folder of daily copies.
 pub struct Run<'a, R: RelayPort> {
     db: &'a Mutex<Connection>,
@@ -358,7 +373,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// finally every other accepted space, by space id. Before the passes, the pending joins are looked at. A
     /// pointer the run cannot read does not stop it (see `handle_ledger_pointer`); when the pointer switches the
     /// ledger, the new ledger space syncs on the next run, not again in this one. A problem in one space's pass
-    /// ends the run: a relay or a store problem would meet the next space too.
+    /// ends the run: a relay or a store problem would meet the next space too — except the ledger space's own
+    /// pass being refused by the relay, which warns `ledger-space-unreadable`, leaves the ledger and the pointer
+    /// as they are, and goes on to the personal pass, the pointer and the other spaces (ADR 0010, decision 7,
+    /// until removal is handled). An unreachable relay and store failures still end the run, as does any problem
+    /// in another space's pass.
     async fn sync_spaces(&mut self) -> Result<(), Stop> {
         self.scan_pending_joins().await;
         let ledger = self.session.ledger_space.clone();
@@ -366,7 +385,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let mut done: BTreeSet<String> = BTreeSet::new();
         if self.session.spaces.contains_key(&ledger) {
             self.space = ledger.clone();
-            self.sync_pass().await?;
+            match self.sync_pass().await {
+                Ok(()) => {}
+                Err(Stop::Problem(code)) if relay_refused(&code) => {
+                    self.warn("ledger-space-unreadable");
+                }
+                Err(stop) => return Err(stop),
+            }
             done.insert(ledger.clone());
         }
         if personal != ledger && self.session.spaces.contains_key(&personal) {

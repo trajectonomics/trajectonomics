@@ -220,7 +220,12 @@ device that just created a household pushes the household's records before the `
 (ADR 0010, decision 7) — then the personal space when it differs from the ledger space, then the pointer is
 followed with what the personal pass brought (below), and finally every other accepted space, by space id: each
 space a `sync.joined` record in the personal space names that this phone holds a `sync_spaces` row for. When the
-pointer switches the ledger, the new ledger space syncs on the next run, not again in this one. Only the ledger
+pointer switches the ledger, the new ledger space syncs on the next run, not again in this one. If the ledger
+space's own pass is refused by the relay (`403`, `404`, `410` or another refusal, as after this member was
+removed), the run warns `ledger-space-unreadable`, leaves the ledger and the pointer as they are, and goes on
+to the personal pass, the pointer and the other spaces — a stopgap until removal is handled (ADR 0010,
+decision 7); an unreachable relay and store failures still end the run, as does any problem in another space's
+pass. Only the ledger
 space gets the mapper's `local-records` and `apply`: another space's records stay in its engine state only,
 because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
 pushed (step 6's trigger) is per space.

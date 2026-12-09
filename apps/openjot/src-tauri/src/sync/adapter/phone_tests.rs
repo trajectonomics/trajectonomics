@@ -121,6 +121,8 @@ struct NetInner {
     unreadable: std::collections::BTreeSet<String>,
     /// Spaces whose invite listing fails.
     fail_list_invites: std::collections::BTreeSet<String>,
+    /// Spaces whose pull answers with the given failure, as a relay refusing this member would.
+    fail_pull: std::collections::BTreeMap<String, Failure>,
     /// Whether clearing a join request fails.
     fail_delete_join: bool,
 }
@@ -269,6 +271,19 @@ impl Net {
         let mut inner = self.inner.lock().unwrap();
         let request = inner.spaces.get_mut(space).unwrap().invites.get_mut(invite_id).unwrap().request.as_mut().expect("a waiting request");
         request.mac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string();
+    }
+
+    /// Makes one space's pull answer with `failure` (or answer normally again with `None`).
+    fn set_pull_failure(&self, space: &str, failure: Option<Failure>) {
+        let mut inner = self.inner.lock().unwrap();
+        match failure {
+            Some(failure) => {
+                inner.fail_pull.insert(space.to_string(), failure);
+            }
+            None => {
+                inner.fail_pull.remove(space);
+            }
+        }
     }
 
     /// Makes one space's log read answer `403` (or readable again).
@@ -487,6 +502,9 @@ impl RelayPort for Port {
         self.note("pull");
         let mut inner = self.inner.lock().unwrap();
         inner.pull_log.push(space.to_string());
+        if let Some(failure) = inner.fail_pull.get(space) {
+            return Err(failure.clone());
+        }
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
         Self::require_member(&inner, space, &self.account)?;
         let page = state.relay.pull(cursor, limit);
@@ -2267,6 +2285,63 @@ fn the_pending_join_scans_stop_at_their_own_page_budget_and_the_passes_still_run
         net.read_logs(),
         vec![endless, second, third],
         "the remaining joins were scanned on the next run"
+    );
+}
+
+#[test]
+fn a_refused_ledger_pass_warns_and_the_run_still_pulls_the_personal_space() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+    ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    ok0(&net, &b, "sync");
+    assert_eq!(snapshot(&b), snapshot(&a), "B settled in the household");
+    let personal_id = ok0(&net, &b, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+
+    // The ledger space's pull is refused — 403 unauthorized, then 410 deleted, as after this member was
+    // removed. Each run warns, still pulls the personal space, and leaves the ledger where it is.
+    for failure in [Failure::Unauthorized, Failure::SpaceDeleted] {
+        net.set_pull_failure(&household_id, Some(failure));
+        net.clear_pulls();
+        let synced = ok0(&net, &b, "sync");
+        let status = &synced["status"];
+        assert_ne!(status["state"], "problem", "{status}");
+        assert!(
+            status["warnings"]
+                .as_array()
+                .expect("warnings")
+                .iter()
+                .any(|warning| warning == "ledger-space-unreadable"),
+            "the warning: {status}"
+        );
+        assert!(
+            net.pulls().contains(&personal_id),
+            "the personal pass still pulled: {:?}",
+            net.pulls()
+        );
+        let ledger: String = conn
+            .query_row("SELECT ledger_space FROM sync_engine WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(ledger, household_id, "the ledger stayed in the household");
+    }
+    net.set_pull_failure(&household_id, None);
+    assert_eq!(
+        snapshot(&b),
+        snapshot(&a),
+        "B's ledger tables are unchanged throughout"
     );
 }
 
