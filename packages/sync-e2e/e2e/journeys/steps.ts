@@ -11,7 +11,7 @@ import { booksSql, sqlText } from "./books"
 export const RECORD_ID = "rec_spend"
 
 /** A recovery key as `sync/core/recovery_key.rs` writes it: 56 Crockford base32 characters in 14 groups of four. */
-const RECOVERY_KEY = /^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){13}$/
+export const RECOVERY_KEY: RegExp = /^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){13}$/
 
 /**
  * A field's clock is milliseconds, then a counter (`apps/openjot/src-tauri/src/sync/clock.rs`). Over a second apart, an
@@ -22,8 +22,13 @@ const LATER_MS = 1100
 /** What the seed wrote: the note and the amount the search must not find outside a phone. */
 export type Seeded = { readonly note: string; readonly amount: number }
 
-/** The two phones every journey starts from. */
-export type Pair = { readonly a: PhoneSetup; readonly b: PhoneSetup; readonly seeded: Seeded }
+/** The two phones every journey starts from, and the recovery key A was shown when Sync was turned on. */
+export type Pair = {
+	readonly a: PhoneSetup
+	readonly b: PhoneSetup
+	readonly seeded: Seeded
+	readonly recoveryKey: string
+}
 
 /** A nine-digit amount in minor units, so its minor units are searched as well as its decimal text. */
 export function nineDigits(): number {
@@ -57,7 +62,7 @@ export async function twoPhones(world: World): Promise<Pair> {
 	await b.phone.addPhone(b.relayUrl, world.token, { password: world.password })
 	expectNoProblem(await b.phone.sync(), "B")
 	expectSame(a, b)
-	return { a, b, seeded }
+	return { a, b, seeded, recoveryKey: key }
 }
 
 /** Fails when a run ends with a problem, naming the problem's fixed code. */
