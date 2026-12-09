@@ -1,8 +1,9 @@
 import { databaseHaystacks, emptyProblems, haystacksOf } from "./haystacks"
+import type { Issuer } from "./issuer"
 import type { Phone } from "./phone"
 import { findLeaks, type Needle } from "./privacy"
 import type { RecordingProxy } from "./proxy"
-import type { BunRelay } from "./relay-bun"
+import type { Relay } from "./relay"
 import type { Sink } from "./sink"
 import { removeTempDirs, tempDirs } from "./temp"
 
@@ -16,7 +17,8 @@ export type PhoneSetup = {
 
 /** Everything a world holds, and what its privacy search reads or must stop. */
 export type WorldState = {
-	readonly relay: BunRelay
+	readonly relay: Relay
+	readonly issuer: Issuer | undefined
 	readonly sink: Sink
 	readonly phones: PhoneSetup[]
 	readonly needles: Needle[]
@@ -74,6 +76,7 @@ function controlProblems(state: WorldState): string[] {
 
 async function closeWorld(state: WorldState): Promise<void> {
 	await Promise.allSettled([...state.phones.map((setup) => setup.proxy.stop()), state.relay.stop()])
+	state.issuer?.stop()
 	state.sink.stop()
 	if (state.keep) {
 		console.error(

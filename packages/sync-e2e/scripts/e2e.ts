@@ -11,7 +11,7 @@ import { join, resolve } from "node:path"
 const PACKAGE = resolve(import.meta.dir, "..")
 const REPO = resolve(PACKAGE, "..", "..")
 const APP = join(REPO, "apps", "openjot", "src-tauri")
-const RELAYS = ["sqlite"]
+const RELAYS = ["sqlite", "durable"]
 const JOURNEY_TIMEOUT_MS = "600000"
 
 /** The relay to run: `--relay <kind>`, and `sqlite` when none is given. Undefined for an unknown kind. */
@@ -83,11 +83,21 @@ async function phoneBinary(): Promise<{ readonly path: string } | { readonly exi
 	return { path: join(targetDir, "debug", "sync-phone") }
 }
 
+/** The test files each relay kind runs, beside the sink canary every run starts with. */
+function testFiles(relay: string): string[] {
+	if (relay === "durable") return ["e2e/sink.test.ts", "e2e/durable.test.ts"]
+	return ["e2e/sink.test.ts", "e2e/sqlite.test.ts", "e2e/sqlite-platform.test.ts"]
+}
+
 async function main(): Promise<number> {
 	const relay = relayOf(process.argv.slice(2))
 	if (relay === undefined) {
 		console.error(`usage: bun run e2e [--relay ${RELAYS.join(" | ")}]`)
 		return 2
+	}
+	if (relay === "durable" && Bun.which("node") === null) {
+		console.error("the durable relay runs `wrangler dev` under Node, and `node` is not on PATH")
+		return 1
 	}
 	const core = await buildSyncCore()
 	if (core !== 0) return core
@@ -98,14 +108,7 @@ async function main(): Promise<number> {
 		return 1
 	}
 	return run(
-		[
-			process.execPath,
-			"test",
-			"--timeout",
-			JOURNEY_TIMEOUT_MS,
-			"e2e/sink.test.ts",
-			`e2e/${relay}.test.ts`,
-		],
+		[process.execPath, "test", "--timeout", JOURNEY_TIMEOUT_MS, ...testFiles(relay)],
 		PACKAGE,
 		envWith({ SYNC_PHONE_BIN: phone.path }),
 	)

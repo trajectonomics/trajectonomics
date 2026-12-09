@@ -1,18 +1,16 @@
 import { existsSync } from "node:fs"
 import { finishWorld, type PhoneSetup, type WorldState } from "./finish"
+import { type Issuer, startIssuer } from "./issuer"
 import { Phone } from "./phone"
 import { amountNeedles, type Needle } from "./privacy"
 import { startProxy } from "./proxy"
 import { randomHex, randomPassphrase, randomTag } from "./random"
-import { type BunRelay, type BunRelayOptions, startBunRelay } from "./relay-bun"
+import type { Relay, RelayKind } from "./relay"
+import { AUDIENCE, startRelayOf } from "./relay-start"
 import { startSink } from "./sink"
 import { makeTempDir, removeTempDirs } from "./temp"
 
-/**
- * The relays a world can run. `sqlite` is the self-hosted relay. The Durable Object relay is a
- * later kind: it joins this union and `startRelayOf`, and nothing else changes.
- */
-export type RelayKind = "sqlite"
+export type { RelayKind }
 
 export type WorldOptions = { readonly relayKind: RelayKind; readonly phoneBin: string }
 
@@ -20,10 +18,12 @@ export type WorldOptions = { readonly relayKind: RelayKind; readonly phoneBin: s
 export type World = {
 	/** The relay's bearer token. Registered as a needle. */
 	readonly token: string
+	/** The account the token names, in platform mode. */
+	readonly account: string
 	/** The sync password. Registered as a needle. */
 	readonly password: string
 	/** The relay this world runs, for a journey that backs it up, stops it, restores it or restarts it. */
-	readonly relay: BunRelay
+	readonly relay: Relay
 	/** A new phone directory behind its own recording proxy. */
 	phone(name: string): PhoneSetup
 	/** A memo with a random tag and a space, registered as a needle. */
@@ -39,13 +39,18 @@ export type World = {
 /** Starts one journey's world. The relay, the sink and the scratch are all removed by `finish`. */
 export async function createWorld(options: WorldOptions): Promise<World> {
 	if (!existsSync(options.phoneBin)) throw new Error(`sync-phone is not at ${options.phoneBin}`)
-	const token = randomHex(32)
+	const account = `acct-${randomTag(12)}`
 	const password = randomPassphrase(6)
 	const sink = startSink()
+	let issuer: Issuer | undefined
 	try {
-		const relay = await startRelayOf(options.relayKind, { dataDir: makeTempDir("relay"), token })
+		issuer = options.relayKind === "sqlite" ? undefined : await startIssuer()
+		const token =
+			issuer === undefined ? randomHex(32) : await issuer.sign(account, { audience: AUDIENCE })
+		const relay = await startRelayOf(options.relayKind, { token, issuer, account })
 		const state: WorldState = {
 			relay,
+			issuer,
 			sink,
 			phones: [],
 			needles: [
@@ -55,26 +60,27 @@ export async function createWorld(options: WorldOptions): Promise<World> {
 			memos: [],
 			keep: process.env["SYNC_E2E_KEEP"] === "1",
 		}
-		return worldOf(state, options.phoneBin, token, password)
+		return worldOf(state, options.phoneBin, token, account, password)
 	} catch (error) {
+		issuer?.stop()
 		sink.stop()
 		removeTempDirs()
 		throw error
 	}
 }
 
-function startRelayOf(kind: RelayKind, options: BunRelayOptions): Promise<BunRelay> {
-	switch (kind) {
-		case "sqlite":
-			return startBunRelay(options)
-	}
-}
-
-function worldOf(state: WorldState, phoneBin: string, token: string, password: string): World {
+function worldOf(
+	state: WorldState,
+	phoneBin: string,
+	token: string,
+	account: string,
+	password: string,
+): World {
 	let memoCount = 0
 	let amountCount = 0
 	return {
 		token,
+		account,
 		password,
 		relay: state.relay,
 		phone: (name) => {
