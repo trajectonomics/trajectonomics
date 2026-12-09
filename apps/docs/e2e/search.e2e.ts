@@ -90,6 +90,8 @@ for (const width of TEST_WIDTHS_PX) {
 	})
 }
 
+// Table cells were already light on the accent fill, so contrast alone cannot fail here; the row's
+// ground and ring are what pin the fix to table rows too.
 test("a highlighted table row of search results reads at 4.5:1", async ({ page }) => {
 	await page.goto(tabUrl(operatorTab))
 	await openSearch(page)
@@ -104,6 +106,8 @@ test("a highlighted table row of search results reads at 4.5:1", async ({ page }
 	expect(row, "the search for balance returns a table row").not.toBe(-1)
 	for (let step = 0; step < row; step += 1) await page.keyboard.press("ArrowDown")
 	await expect(results.nth(row)).toHaveAttribute("aria-selected", "true")
+	await expect(results.nth(row)).toHaveCSS("background-color", "rgb(243, 238, 227)")
+	await expect(results.nth(row)).toHaveCSS("outline-style", "solid")
 	expect(
 		await dialogContrastViolations(page, row + 1),
 		"the highlighted table row passes colour contrast",
