@@ -83,6 +83,22 @@ describe("eviction", () => {
 		expect(sim.acked.some((a) => a.local === true && a.device === 0)).toBe(true)
 	})
 
+	test("a copy dropped while its account is a member at the relay head is retaken empty", () => {
+		const sim = aSim(SEED)
+		sim.net.faults = false
+		const victim = withLog(sim, 1)
+		startTick(sim)
+		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "dropped"]])
+		const wrapper = sim.devices[1]
+		if (wrapper === undefined) throw new Error("no device 1")
+		sim.evicted(wrapper, 0)
+		expect(sim.evictions).toBe(1)
+		const copy = victim.device.spaces.get(0)
+		expect(copy).toBeDefined()
+		expect(copy?.log).toEqual([])
+		expect(copy?.records.size).toBe(0)
+	})
+
 	test("a demoted device's unpushed edit is not expected once settled", () => {
 		const sim = demotedRun(true)
 		finalChecks(sim)

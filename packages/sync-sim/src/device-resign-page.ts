@@ -12,7 +12,7 @@ import { dropFirstResign, firstResign, restartResignAfterLog } from "./device-re
 import type { Candidate } from "./device-resign-seal"
 import type { Device, DeviceSpace } from "./device-types"
 import type { Reply } from "./relay"
-import type { Sim } from "./sim-types"
+import { addFailure, type Sim } from "./sim-types"
 
 /**
  * One page of the scan: its candidates (rows by a target, signed at a head the device holds before
@@ -57,7 +57,14 @@ function candidatesOf(
 		const headN = headNOf(space, change.log_head)
 		if (headN < 0 || headN >= entry) continue
 		const keys = keysFor(sim, space, change.epoch)
-		if (keys === undefined) continue
+		if (keys === undefined) {
+			addFailure(
+				sim,
+				"missing-key",
+				`re-sign space ${space.index} epoch ${change.epoch} author ${change.author}`,
+			)
+			continue
+		}
 		const plain = decryptRecord({
 			...keys,
 			epoch: change.epoch,

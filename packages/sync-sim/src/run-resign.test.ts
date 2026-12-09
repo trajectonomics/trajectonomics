@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Event } from "./events"
 import { runTrace } from "./run"
-import { buildWorld, startingRole } from "./world"
 
 /**
  * One timeline on three writers of space 0: account 1 writes a record, the owner removes it,
@@ -50,38 +49,17 @@ function timeline(): Event[] {
 	]
 }
 
-/** A seed whose space 0 starts with accounts 1 and 2 both writing, as the timeline needs. */
-function candidate(seed: number): boolean {
-	const world = buildWorld(seed)
-	const space = world.spaces[0]
-	if (space === undefined || world.accounts.length < 3) return false
-	const writes = (account: number) => {
-		const role = startingRole(space, account)
-		return role === "admin" || role === "writer"
-	}
-	return writes(1) && writes(2)
-}
-
-/** Whether a replayed timeline appended a remove, a set-role and a key-change, re-signed, and passed. */
-function qualifies(result: ReturnType<typeof runTrace>): boolean {
-	const appended = result.stats.appended
-	return (
-		result.ok &&
-		(appended["remove"] ?? 0) >= 1 &&
-		(appended["set-role"] ?? 0) >= 1 &&
-		(appended["key-change"] ?? 0) >= 1 &&
-		result.stats.resigned >= 1
-	)
-}
-
 describe("a run with a remove, a demotion and a key-change", () => {
+	// Seed 3 pinned: its space 0 starts with accounts 1 and 2 both writing, as the timeline
+	// needs, and the replay appends all three ops and re-signs. A regression fails here
+	// deterministically instead of being searched past.
 	test("the trace appends all three, re-signs, and passes every check", () => {
-		let found: number | undefined
-		for (let seed = 1; seed <= 300 && found === undefined; seed++) {
-			if (candidate(seed) && qualifies(runTrace({ seed, ticks: 200, events: timeline() }))) {
-				found = seed
-			}
-		}
-		expect(found).toBeDefined()
+		const result = runTrace({ seed: 3, ticks: 200, events: timeline() })
+		expect(result.ok).toBe(true)
+		expect(result.failures).toEqual([])
+		expect(result.stats.appended["remove"] ?? 0).toBeGreaterThanOrEqual(1)
+		expect(result.stats.appended["set-role"] ?? 0).toBeGreaterThanOrEqual(1)
+		expect(result.stats.appended["key-change"] ?? 0).toBeGreaterThanOrEqual(1)
+		expect(result.stats.resigned).toBeGreaterThanOrEqual(1)
 	}, 120_000)
 })

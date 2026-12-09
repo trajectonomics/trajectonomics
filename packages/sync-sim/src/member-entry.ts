@@ -47,6 +47,7 @@ export function buildMemberEntry(
 		state,
 		draft.plan.startsEpoch,
 		event.op === "add" && body["history"] === "all",
+		event.op === "key-change",
 	)
 	if (missing !== undefined) {
 		addFailure(sim, "missing-key", `device ${device.index} space ${space.index} epoch ${missing}`)

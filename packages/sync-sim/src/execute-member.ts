@@ -9,8 +9,5 @@ import { targetOf } from "./target"
 export function executeMember(sim: Sim, event: EventOf<"member">): void {
 	const device = targetOf(sim, event.device, event.space)
 	if (device === undefined) return
-	if (event.op === "key-change" && event.target !== undefined && event.generation !== undefined) {
-		sim.keyGenerations[event.target] = event.generation
-	}
 	device.member(sim, event)
 }

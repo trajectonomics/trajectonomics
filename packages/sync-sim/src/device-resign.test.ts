@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { StoredChange } from "@trajectonomics/relay/core"
 import { canonicalize, type JsonValue } from "@trajectonomics/sync-core"
+import { cloneDevice } from "./device-clone"
 import { editLocal } from "./device-edit"
 import { memberOf } from "./device-member"
 import { startPush } from "./device-push"
@@ -127,6 +128,46 @@ describe("the re-sign scan", () => {
 		const entry = owner.space.log.length - 1
 		expect(rowOf(sim, "n-1").row.cause).toBe(entry)
 		expect(sim.failures).toEqual([])
+	})
+
+	test("a demotion that takes writing away re-signs the demoted member's rows, as they stood", () => {
+		const sim = aSim(SEED)
+		sim.net.faults = false
+		const victim = withLog(sim, 1)
+		const owner = withLog(sim, 0)
+		startTick(sim)
+		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
+		startPush(sim, victim.device, victim.space, sim.tick)
+		drain(sim, 1)
+		const before = rowOf(sim, "n-1")
+		expect(memberOf(sim, owner.device, ev(0, { op: "set-role", target: 1, role: "reader" }))).toBe(
+			true,
+		)
+		drain(sim, 0)
+		const entry = owner.space.log.find((candidate) => candidate.kind === "set-role")?.n
+		const after = rowOf(sim, "n-1")
+		expect(after.row.author).toBe("acc-0")
+		expect(after.row.cause).toBe(entry)
+		expect(after.fields).toBe(before.fields)
+		expect(sim.failures).toEqual([])
+	})
+
+	test("a clone carries an owed re-sign", () => {
+		const sim = aSim(SEED)
+		sim.net.faults = false
+		const victim = withLog(sim, 1)
+		const owner = withLog(sim, 0)
+		startTick(sim)
+		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
+		startPush(sim, victim.device, victim.space, sim.tick)
+		drain(sim, 1)
+		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
+		for (let step = 0; step < 120 && owner.space.resign.length === 0; step++) startTick(sim)
+		const clone = cloneDevice(owner.device, 90)
+		const copy = clone.spaces.get(0)
+		expect(copy?.resign).toHaveLength(1)
+		expect(copy?.resign[0]?.targets).toEqual(["acc-1"])
+		expect(copy?.resign[0]?.entry).toBe(owner.space.resign[0]?.entry)
 	})
 
 	test("after a key-change, the member re-signs its own rows signed under the new generation", () => {

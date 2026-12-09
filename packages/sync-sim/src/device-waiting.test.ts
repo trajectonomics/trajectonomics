@@ -125,4 +125,19 @@ describe("waiting changes", () => {
 		finalChecks(sim)
 		expect(sim.failures.map((failure) => failure.kind)).toContain("waiting-left")
 	})
+
+	test("a waiting change the relay has since replaced is not waiting-left once settled", () => {
+		const sim = aSim(SEED)
+		const pushed = pushRecord(sim, "n-9", 0)
+		expect(pushed.reply.status).toBe(200)
+		const space = withLog(sim, 0)
+		const change = signedChange(sim, 0, 0, {
+			type: "note",
+			id: "n-9",
+			fields: { body: ["hello", AT(BASE_MS + 60_000)] },
+		})
+		space.waiting.set(change.blind, { ...change.parsed, seq: 0 })
+		finalChecks(sim)
+		expect(sim.failures.map((failure) => failure.kind)).not.toContain("waiting-left")
+	})
 })

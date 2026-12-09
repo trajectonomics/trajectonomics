@@ -1,4 +1,5 @@
 import { type LogEntry, type LogState, memberOf, resignTargets } from "@trajectonomics/sync-core"
+import { raiseGeneration } from "./account-keys"
 import { logStateOf } from "./device-log"
 import { startLogRead } from "./device-logread"
 import { finishResignPage } from "./device-resign-page"
@@ -12,7 +13,9 @@ import { accountOf, type Sim } from "./sim-types"
 
 /**
  * What an accepted `remove`, or a `set-role` that takes writing away, obliges its author to
- * re-sign: the targets sync-core's `resignTargets` names from the state before the entry.
+ * re-sign: the targets sync-core's `resignTargets` names from the state before the entry. A
+ * `rotate` owes nothing here: it re-signs only leavers, and the sim never draws `leave`, so its
+ * pending-rotation set is always empty.
  */
 export function oweForAppend(space: DeviceSpace, entry: LogEntry, stateBefore: LogState): void {
 	if (entry.kind !== "remove" && entry.kind !== "set-role") return
@@ -33,6 +36,7 @@ export function noteKeyChanges(
 	entries: readonly LogEntry[],
 	stateBefore: LogState | undefined,
 ): void {
+	for (const entry of entries) raiseGeneration(sim, entry)
 	const mine = accountOf(sim, device).id
 	const before =
 		stateBefore === undefined ? undefined : memberOf(stateBefore, mine)?.public_keys.ed25519
@@ -88,6 +92,15 @@ export function stepResign(sim: Sim, device: Device, space: DeviceSpace): void {
 	pruneKeyResigns(sim, device, space)
 	const owed = firstResign(space)
 	if (owed === undefined) return
+	// A push still marked in flight here was never answered (dropped, timed out, crashed, or
+	// discarded while offline: nothing else clears `outstanding` mid-push), so its page is
+	// unconfirmed. Restart the scan from 0 rather than continuing past it: pages the relay did
+	// accept are excluded again by the scan's own filters, as on a 409.
+	if (owed.phase === "push") {
+		owed.cursor = 0
+		owed.more = false
+		owed.phase = "pull"
+	}
 	if (owed.waitingLog && !space.needsLog) {
 		owed.waitingLog = false
 		owed.cursor = 0

@@ -1,6 +1,7 @@
 import {
 	currentKeyOf,
 	ed25519PublicKey,
+	type LogEntry,
 	type LogState,
 	toHex,
 	x25519PublicKey,
@@ -60,4 +61,28 @@ export function signingKeysOf(
 		if (keys.publicKeys.ed25519 === listedHex) return keys
 	}
 	return undefined
+}
+
+/**
+ * Raises the target's newest generation to the generation a `key-change` entry carries, matched
+ * against the keys derived from the seed. Called when a device reads the entry (its own append's
+ * answer, or a log read) and not before the append is attempted, so a refused draft or a lost
+ * head race (409) leaves no phantom generation, while an append the relay accepted whose answer
+ * was lost still raises it here, before any device signs under the listed key. Monotone.
+ */
+export function raiseGeneration(sim: Sim, entry: LogEntry): void {
+	if (entry.kind !== "key-change") return
+	const accountId = entry.body["account_id"]
+	const target = sim.world.accounts.find((account) => account.id === accountId)
+	const keys = entry.body["public_keys"] as
+		| { readonly x25519?: string; readonly ed25519?: string }
+		| undefined
+	if (target === undefined || keys?.ed25519 === undefined) return
+	for (let generation = 0; generation <= 512; generation++) {
+		const derived = keysAtGeneration(sim.seed, target, generation)
+		if (derived.publicKeys.ed25519 === keys.ed25519 && derived.publicKeys.x25519 === keys.x25519) {
+			sim.keyGenerations[target.index] = Math.max(sim.keyGenerations[target.index] ?? 0, generation)
+			return
+		}
+	}
 }

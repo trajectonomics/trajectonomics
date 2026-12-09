@@ -17,6 +17,7 @@ type Totals = {
 	ties: number
 	restores: number
 	resigned: number
+	evictions: number
 	readonly appended: Record<string, number>
 }
 
@@ -31,6 +32,7 @@ describe("the pull request budget", () => {
 			ties: 0,
 			restores: 0,
 			resigned: 0,
+			evictions: 0,
 			appended: {},
 		}
 		const failing: string[] = []
@@ -50,6 +52,7 @@ describe("the pull request budget", () => {
 		).toEqual([])
 		expect(totals.restores).toBeGreaterThanOrEqual(10)
 		expect(totals.resigned).toBeGreaterThanOrEqual(20)
+		expect(totals.evictions).toBeGreaterThanOrEqual(10)
 		for (const op of ["add", "set-role", "rotate", "remove", "key-change"]) {
 			expect(totals.appended[op] ?? 0).toBeGreaterThanOrEqual(10)
 		}
@@ -71,6 +74,7 @@ function add(totals: Totals, result: RunResult): void {
 	totals.ties += result.stats.realTies
 	totals.restores += result.stats.restores
 	totals.resigned += result.stats.resigned
+	totals.evictions += result.stats.evictions
 	for (const [kind, count] of Object.entries(result.stats.appended)) {
 		totals.appended[kind] = (totals.appended[kind] ?? 0) + count
 	}
