@@ -1,5 +1,8 @@
 /** The shapes the auth endpoints return, as the islands read them. No behaviour lives here. */
 
+/** The Sync panel's answer; its types live beside the pure rules that build them. */
+export type { SyncAnswer, SyncMember, SyncRole, SyncSpace } from "../core/sync-spaces"
+
 export type SessionUser = {
 	readonly id: string
 	readonly name: string

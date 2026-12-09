@@ -78,9 +78,8 @@
 	color: var(--ds-color-accent);
 }
 
-/* A state, not a control: the pill says something has not arrived yet, on the Sync card and on a
-   sign-in button whose channel is not set up. */
-.sync-badge,
+/* A state, not a control: the pill says something has not arrived yet, on a sign-in button whose
+   channel is not set up. */
 .badge-soon {
 	display: inline-block;
 	padding: var(--ds-space-1) var(--ds-space-3);

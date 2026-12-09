@@ -17,6 +17,7 @@ import LoadFailure from "./LoadFailure.svelte"
 import Loading from "./Loading.svelte"
 import Passkeys from "./Passkeys.svelte"
 import SignInMethods from "./SignInMethods.svelte"
+import SyncPanel from "./SyncPanel.svelte"
 
 let { language }: { language: Language } = $props()
 const words = $derived(dictionaryFor(language))
@@ -157,11 +158,8 @@ function reload(): void {
 			</p>
 		</section>
 		<section class="account-section" id="sync" tabindex="-1" aria-labelledby="sync-heading">
-			<div class="section-head">
-				<h2 class="section-title" id="sync-heading">{words.accountSync}</h2>
-				<span class="sync-badge">{words.accountSyncSoon}</span>
-			</div>
-			<p class="muted">{words.accountSyncNote}</p>
+			<h2 class="section-title" id="sync-heading">{words.accountSync}</h2>
+			<SyncPanel {language} userId={user.id} />
 		</section>
 		<DownloadData {language} />
 		<div class="account-section">

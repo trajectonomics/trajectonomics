@@ -38,8 +38,19 @@ export interface AccountWords {
 	readonly accountAiUsage: string
 	readonly accountAiUsageLink: string
 	readonly accountSync: string
-	readonly accountSyncSoon: string
 	readonly accountSyncNote: string
+	readonly syncEmpty: string
+	readonly syncUnavailable: string
+	readonly syncUnreadable: string
+	readonly syncDeleted: string
+	readonly syncYou: string
+	readonly syncYourRole: string
+	readonly syncMembers: string
+	readonly syncRoleOwner: string
+	readonly syncRoleAdmin: string
+	readonly syncRoleWriter: string
+	readonly syncRoleReader: string
+	readonly syncRoleEmergency: string
 	readonly accountDownload: string
 	readonly accountDownloadButton: string
 	readonly accountDownloadError: string
