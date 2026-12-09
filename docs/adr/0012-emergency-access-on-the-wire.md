@@ -60,7 +60,7 @@ fields.
    |---|---|---|
    | `PUT /v1/spaces/{id}/emergency/{contact_id}` `{wait_days}` | Space owner | Sets `wait_days` (integer `1..30`) for a current `emergency` member (`400` out of range, `404` if not an `emergency` member). Answers `{contact_id, wait_days}` |
    | `GET /v1/spaces/{id}/emergency` | Space owner or current `emergency` member | For owner: `{contacts: [{contact_id, wait_days, status, requested_at, release_at, decided_at}]}`. For an `emergency` member: `{contact_id, wait_days, status, requested_at, release_at, decided_at}` for themselves only |
-   | `POST /v1/spaces/{id}/emergency/request` | Current `emergency` member | Starts or returns a release request. If already released (`status = "released"` or `status = "pending"` with `now >= release_at`), answers `{status: "released", ...}`. If already `pending` and `now < release_at`, answers the existing request idempotently without re-emailing. Otherwise (`none` or `denied`) creates `pending` with `requested_at = now`, `release_at = now + wait_days * 86_400_000`, queues the `"emergency-request"` email effect for the space owner unless `status` was `"denied"` within the last 24 hours (`now - decided_at < 86_400_000`, email cooldown **(reversible)**), and answers `200 {status: "pending", requested_at, release_at, wait_days}` |
+   | `POST /v1/spaces/{id}/emergency/request` | Current `emergency` member | Starts or returns a release request. If already released (`status = "released"` or `status = "pending"` with `now >= release_at`), answers `{status: "released", ...}`. If already `pending` and `now < release_at`, answers the existing request idempotently without re-emailing. Otherwise (`none` or `denied`) creates `pending` with `requested_at = now`, `release_at = now + wait_days * 86_400_000`, queues the `"emergency-request"` email effect for the space owner (every new `pending` request notifies the owner, so a denied contact can never re-request silently), and answers `200 {status: "pending", requested_at, release_at, wait_days}` |
    | `POST /v1/spaces/{id}/emergency/{contact_id}/decide` `{decision: "deny" \| "allow"}` | Space owner | Acts on a `pending` request (`404` when none is pending; `409 already-released` if `now >= release_at` when denying). `"deny"` sets `status = "denied"`, `decided_at = now` and releases nothing (the contact may ask again later). `"allow"` sets `status = "released"`, `decided_at = now` and releases at once |
 
    - **Release rule:** an `emergency` member is released at time `now` if and only if their space
@@ -222,12 +222,18 @@ fields.
        `replayedState.members.get(accountId).public_keys.ed25519 === currentEd25519`, AND at least
        one entry in the log (`genesis` itself, or a later entry such as `rotate`) was signed by
        `currentEd25519`. A forged `genesis + key-change` without an entry signed by `currentEd25519`
-       is rejected.
+       is rejected. **In-progress rotation exception:** when the unlocked bundle carries
+       `previousEncryptedIdentity`, the device decrypts `(oldX25519, oldEd25519)` under the new ARK
+       and accepts a log whose current owner key is either `oldEd25519` (with an entry signed by
+       `oldEd25519`) or `newEd25519` (with an entry signed by `newEd25519`), then resumes at step 4.
      - **Existing devices of the owner:** when an existing device with pinned `oldEd25519` pulls
        its personal space log and replays a valid `key-change` for `owner` signed by `oldEd25519`
        chaining from its remembered `log_head`, it advances its `trustedSigningKey` to
        `newPublicKeys.ed25519`, verifies the newer bundle from `GET /v1/me` under that key, and
-       prompts the owner to unlock with the new sync password or recovery key.
+       prompts the owner to unlock with the new sync password or recovery key. If the newer bundle
+       carries `previousEncryptedIdentity` (rotation paused before `key-change`), unlocking it
+       decrypts `oldEd25519`, checks that it matches the device's pinned `trustedSigningKey`, and
+       resumes at step 4.
    - **Non-owned space key-change requests (ADR 0004, decision 9):**
      - Uses a dedicated label `"trajectonomics sync v1 key change request"` (no bundle wraps or
        encrypted identity are ever sent to other members). Signed bytes:
