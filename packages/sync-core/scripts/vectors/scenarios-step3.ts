@@ -2,6 +2,7 @@ import type { Definition } from "./scenario-definition"
 import { exemptionScenarios } from "./scenarios-step3-firstpull"
 import { recheckScenarios } from "./scenarios-step3-recheck"
 import { supersedeScenarios } from "./scenarios-step3-supersede"
+import { waitingSupersedeScenarios } from "./scenarios-step3-supersede-waiting"
 
 /**
  * The hostile-relay rows of step 3 (#1554): supersede on a pull, and what a recheck verdicts and keeps.
@@ -9,5 +10,10 @@ import { supersedeScenarios } from "./scenarios-step3-supersede"
  * (see `packages/sync-core/README.md`, "Engine rules no scenario pins").
  */
 export async function stepThreeScenarios(): Promise<Definition[]> {
-	return [...supersedeScenarios(), ...(await recheckScenarios()), ...exemptionScenarios()]
+	return [
+		...supersedeScenarios(),
+		...waitingSupersedeScenarios(),
+		...(await recheckScenarios()),
+		...exemptionScenarios(),
+	]
 }

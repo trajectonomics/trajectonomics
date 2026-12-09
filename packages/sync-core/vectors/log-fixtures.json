@@ -354,6 +354,14 @@
       "entries": [
         {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":1,"prev_hash":"dc7b0fa2f7f266f855152eca4bca016581a0c1c42c1cab2ef3bebe73886b5580","author":"acc-ana","kind":"add","body":{"account_id":"acc-mcp","public_keys":{"x25519":"d246e9fea79274392f734009717b728d729c7165e5e16c36b29519cad6555e64","ed25519":"c30caaf1384308fa7748af9ea7afe6038db262e83724ab6e055eec6273f58fa5"},"role":"reader","history":"all"},"epoch":1,"envelopes_hash":"4934edbba36d239d89af36559ef5de67a8fdda3b4a051e596a017e5494d47b71","signature":"578f13892e219563b4d928fca2a873b567bb129af9ca229ec2bdcf0023c3330909d263aeb7569b14a478a7c5a16aa0366435977645f77f8dc33204ab2015f503"}
       ]
+    },
+    "scenario-dee-reader": {
+      "from": "cause",
+      "take": 5
+    },
+    "scenario-dee-writer": {
+      "from": "cause",
+      "take": 6
     }
   }
 }

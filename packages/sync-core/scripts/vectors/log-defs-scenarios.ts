@@ -30,4 +30,6 @@ export const SCENARIO_DEFS: LogDefs = {
 		from: "ana",
 		entries: tailOf(ANA, [add("ana", "mcp", "reader", "all", 1)]),
 	},
+	"scenario-dee-reader": { from: "cause", take: 5 },
+	"scenario-dee-writer": { from: "cause", take: 6 },
 }

@@ -1,0 +1,219 @@
+{
+  "id": "t3-waiting-change-superseded",
+  "threat": "T3",
+  "description": "A member who reads at this device's current head sends two changes naming a log head the device has never seen, where that head has made her a writer, so the device refuses both as not-a-writer but keeps them waiting (step 0). The relay then holds a newer change for the first record from the space owner, naming the head this device knows, and the device applies it (step 1): that change supersedes the waiting one for the same blind id, so the waiting copy is dropped with no verdict. When the log that makes her a writer arrives (step 2) and a recheck runs (step 3), only the second record's waiting change is released and applied. Without supersede, the first record's waiting change would also apply at the recheck, and because its clock is later it would overwrite the newer change the device already applied, leaving the device holding a version the relay no longer holds.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "scenario-dee-reader"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0UFF7py1NZqb0QX-JZIMRw",
+            "epoch": 1,
+            "author": "acc-dee",
+            "log_head": "BJ4QRzgo1DB1kAljOZ5IWw_ntXKOl3qq5fAg-mQFd14",
+            "ciphertext": "AbUUuqBhhg6xhFgFh_dLZ3OzWnDZ2gYLzMBsK_tkt9leZilh1mEOJVJ4Pab4gcVVHqWF6kVe9DEW2Dkb1_59gRUY5Z-zDkayas75uQNqmeBpcXlrVQcHMsR8THPbAvecOLK4JIqlYF4IVMbQ94ROuP9SzgYao2qTsrTSRjhbmLmXIf7ZxLibUDdEn4SuYeqLCakCLH9puF_70A2SaoWv_FCsmRy2GZCZog2DIEGEtjXvHrPFKOLEX4XF_ZbrWnHpNp13G-g7_iemw96k-MaGbTFglXsKRlJnytz-MQI",
+            "signature": "o_zhZeiWfh7q-5gI4ZcjGbfWXnFVMs-86rLm1eAJ64seVnpOJ0iGJ0zzhAtuIbMkw1dMBYcmpHKmgh3o1STPDA"
+          },
+          {
+            "seq": 6,
+            "blind_id": "sa1gna36awd2tSVf4W7byQ",
+            "epoch": 1,
+            "author": "acc-dee",
+            "log_head": "BJ4QRzgo1DB1kAljOZ5IWw_ntXKOl3qq5fAg-mQFd14",
+            "ciphertext": "AQ7rN21u8Gt8dbEfuP84cRQaJlYu4afKdUx-ay55DJcBSCZmI72kLYTGx2_Bd_NULxxRj2lEuUC76FsMpv67k9FM8yaw2SYwinxqO7CDDUaqO0JdODKej4Rqt2njetibWrrG6f9wLLg5rNSFQv33EqTYk9epvJx2ip7Y6LQn819wm2LEwivWqzFKW0GNIyvMniSGJIHi4PAOXJGv44rQ6iRqzoTAT-IarxWgxfWP2OlUGCsJnpe4i5MiHsTaiPM8pQIFovodfqQ5LnWDxPug34CrqEoUMjrGsRf3bX4",
+            "signature": "vHvWObDLIz1CSbwnQpEsCpZLpPp3469YPnCbvS8UUdzCmGoU19k7Hiljun2wMs98rC1yuJyyw-jLUBrO4jbIAA"
+          }
+        ],
+        "cursor": 6,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 7,
+            "blind_id": "0UFF7py1NZqb0QX-JZIMRw",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "--jC7I5OMVswq_Vji7NuLwe6EjyXRA0XmCxha-QMziU",
+            "ciphertext": "AczG54G5qf--ibkIk-iFEXYgh7dmpBEVkGr-1zfYcRQlyWls9ccMyeyb5ZPl59UsGl5iMfKtEjT4ChgCrDASi2ERiILRNNvQc_APKsyrOjnpASjJS7HjGXYyOqvuHRWbp4yPTCOcYEbAL9EqEoLaOk3zb1PFuewzzx9-Z6eWwZHVVMP9E-TKj6bQVrI6_gbiDOW26KSv-0a9IHqxbJKhiSmA5DvbECxjdl4BlFbZ9GtpIHgJICG72Tdfne5l03kUakL48iyZ5Qc49KXKDGue0yr4Fir5BRsgwjTdtg",
+            "signature": "nLbK1G2NymIXLdvwyERsi7Mo56vaBL_6j8jTzYRKNl3a6U-GCY3X9aEtrMs5qezq89pzSZSvQ26hfCp2yxE0AQ"
+          }
+        ],
+        "cursor": 7,
+        "more": false
+      }
+    },
+    {
+      "relay": "log",
+      "entries": {
+        "log": "scenario-dee-writer"
+      }
+    },
+    {
+      "client": "recheck"
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "refused",
+          "seq": 5,
+          "problem": "not-a-writer"
+        },
+        {
+          "verdict": "refused",
+          "seq": 6,
+          "problem": "not-a-writer"
+        }
+      ],
+      [
+        {
+          "verdict": "applied",
+          "seq": 7
+        }
+      ],
+      [
+        {
+          "verdict": "applied"
+        }
+      ],
+      [
+        {
+          "verdict": "applied",
+          "seq": 6
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t8",
+          "fields": {
+            "amount": [
+              800,
+              "01a252f2e5e00000882dc4a020fb8eb0"
+            ],
+            "memo": [
+              "parked",
+              "01a252f2e5e00000882dc4a020fb8eb0"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t9",
+          "fields": {
+            "amount": [
+              950,
+              "01a252f2bed0000000000000000000a1"
+            ],
+            "memo": [
+              "newer",
+              "01a252f2bed0000000000000000000a1"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "waiting": [],
+      "pending": [],
+      "highestSeq": 7,
+      "log": {
+        "n": 5,
+        "head": "049e10473828d43075900963399e485b0fe7b5728e977aaae5f020fa6405775e"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2e5e0000000000000000000a1",
+      "stateHash": "4a0aa72b3a991ce2eafdba9de43205bf46e567b1f8a12f56edd9920731ca630e"
+    }
+  }
+}
