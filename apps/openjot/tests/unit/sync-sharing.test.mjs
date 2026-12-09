@@ -1,4 +1,4 @@
-// The pure rules the Sync sharing screens read (src/lib/syncSharing.ts, docs/sync-screens.md section 13):
+// The pure rules the Sync sharing screens read (src/lib/syncSharing.ts, docs/sync-screens.md section 14):
 // who may do what in a space, how the spaces list groups, how a safety code reads and is typed, and
 // which words a failed sharing command gets.
 import { test } from "node:test";

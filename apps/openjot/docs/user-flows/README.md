@@ -11,7 +11,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 | [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, credit cards, net worth, and the monthly update session | 40 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
 | [debts.md](debts.md) | Owed and owing, paybacks, people | 33 |
-| [settings.md](settings.md) | Welcome tour, Info and settings, account, Sync, backup and export, feedback, slip donation | 50 |
+| [settings.md](settings.md) | Welcome tour, Info and settings, account, Sync, backup and export, feedback, slip donation | 60 |
 | [journeys.md](journeys.md) | Seven real-life journeys across apps (J1 to J7), step by step | 7 |
 
 ## How taps are counted

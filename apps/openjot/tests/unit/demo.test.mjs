@@ -1198,7 +1198,7 @@ test("every Sync command that needs a relay or a Keystore rejects with the strin
     "sync_now",
     "sync_decide_hold",
     "sync_turn_off",
-    // A change to a space needs the relay too (docs/sync-screens.md, section 13).
+    // A change to a space needs the relay too (docs/sync-screens.md, section 14).
     "sync_space_create",
     "sync_invite",
     "sync_join_space",

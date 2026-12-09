@@ -1,4 +1,4 @@
-// The rules the Sync sharing screens read (docs/sync-screens.md, section 13): who may do what in a
+// The rules the Sync sharing screens read (docs/sync-screens.md, section 14): who may do what in a
 // space (the rules the log enforces, ADR 0004), how the spaces list groups, how a safety code reads
 // and is typed, and which words a failed sharing command gets. Data in, data out: no I/O, no clock,
 // so the rules are tested in plain Node.

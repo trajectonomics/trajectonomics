@@ -911,7 +911,7 @@ const en = {
   syncErrOther: "Sync stopped. Your records are safe on this phone.",
   syncErrCode: "Code: {code}",
 
-  // Sharing: the words of the Sync sharing screens (docs/sync-screens.md, section 13).
+  // Sharing: the words of the Sync sharing screens (docs/sync-screens.md, section 14).
   shareTitle: "Sharing",
   shareCreate: "Create a space",
   shareJoin: "Join with a link",
@@ -1916,7 +1916,7 @@ const th: Record<I18nKey, string> = {
   syncErrOther: "ซิงค์หยุดทำงาน รายการในเครื่องนี้ยังปลอดภัย",
   syncErrCode: "รหัส: {code}",
 
-  // Sharing: the words of the Sync sharing screens (docs/sync-screens.md, section 13).
+  // Sharing: the words of the Sync sharing screens (docs/sync-screens.md, section 14).
   shareTitle: "การแชร์",
   shareCreate: "สร้างพื้นที่ใหม่",
   shareJoin: "เข้าร่วมด้วยลิงก์",

@@ -1017,3 +1017,52 @@ screenshots, the compare output, and the grep output (not the token or recovery 
 
 `bun run check`, `bun run test:coverage`, `bun run test:screenshots` and `cargo test --lib` pass
 before the proof.
+
+## 14. The sharing screens
+
+Sharing (#1357) is the household and summary spaces, their members, the join requests and the summaries other people share. It sits under the Sync status, on the same sub-page.
+
+### Where it shows
+
+- `SyncSharing.svelte` renders under the status section, in the status branch of `SyncView.svelte` only (idle, syncing and problem). The off, setup, locked, held and deleted screens do not change.
+- It renders nothing until `hasSharing` (`syncSharing.ts`) is true: a household, an owned summary, a pending join, or a summary shared with this account. A phone with only its personal space keeps its status screen as it was, pixel for pixel, so the Sync scenes in `tests/screenshots` stay as they are.
+- **Open decision (owner):** because of that gate, a phone with only the personal space has no entry point, so the first space cannot be created from the screens. The fix needs an entry point that the Sync scenes can absorb, or new baselines the owner approves. Nothing regenerated the baselines for this change.
+
+### Who may do what (`syncSharing.ts`)
+
+These follow the rules the log enforces (ADR 0004, `core/log_plan.rs`).
+
+| Action | Owner | Admin | Writer or reader |
+|---|---|---|---|
+| Invite | admin, writer or reader | writer or reader | none |
+| Remove | anyone but the owner | a writer or a reader | none |
+| Change a role | admin, writer or reader; never the owner's own role | a writer or a reader; never an admin | none |
+| Leave | no (hand over first) | yes | yes |
+| Choose summaries | the owner of a summary space | no | no |
+| Check join requests | yes, for a space it keeps | yes, for a space it keeps | no |
+
+### Safety codes
+
+- A safety code is five groups of eight digits (`core/bundle.rs`). The screens show it in groups of four, and compare the digits a person types with the requester's code (`codeMatches`). Admit stays disabled until they match. Accept needs all 40 digits. The code goes to the adapter in its own form (`canonicalCode`).
+
+### Removing a member
+
+- `sync_remove` with `dryRun: true` posts nothing. It lists the records the re-sign would vouch for, with the skipped and unreadable counts. The screen shows the count and the second tap runs the real remove. The dry run has no date window: the backend gives a count, not a range of days.
+
+### Words and failures
+
+- Every sharing word is a `share*` key in `i18n.ts`, in English and Thai. A failed sharing command reads through `sharingErrorWord`, which maps the fixed codes the adapter returns. A code the screens do not list reads as `shareErrOther`, with the code printed under it.
+
+### Summary toggles are not shown yet
+
+- `SpaceView` does not carry a space's summary types, so the screen cannot show the current choice, and a toggle that showed a guess could switch a summary off by mistake. `SyncMembers` takes the types as a `summaries` prop and shows a note until they are passed. The fix is a `summaries` field on `SpaceView`, read from the `sync.space` record, and on its TypeScript type. That change touches `src-tauri/`, so it is outside this one.
+
+### Demo and fixture
+
+- Sync is off in the Demo, so no sharing screen shows there. The Demo answers the reads with empty lists and the changes with the fixed code `demo`. The screenshot fixture does the same (`tests/screenshots/fixture.mjs`).
+
+### Tests
+
+- `tests/unit/sync-sharing.test.mjs` covers every role matrix, the grouping, the gate, the codes and the words in both languages. `syncSharing.ts` has 100% line coverage.
+- `tests/unit/api.test.mjs` checks each of the 14 wrappers' command name and argument keys against `src-tauri/src/sync/adapter/share/commands.rs`.
+- `tests/unit/demo.test.mjs` checks that the change commands reject with `demo` and that the reads are empty.

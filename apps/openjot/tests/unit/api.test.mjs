@@ -364,7 +364,7 @@ test("the sync wrappers name their command and send the arguments by name", asyn
     ],
     [() => api.syncDecideHold(true), "sync_decide_hold", { approve: true }],
     [() => api.syncNow(), "sync_now", {}],
-    // The sharing wrappers (docs/sync-screens.md, section 13): the names and the argument keys the Rust side takes.
+    // The sharing wrappers (docs/sync-screens.md, section 14): the names and the argument keys the Rust side takes.
     [() => api.syncSpaces(), "sync_spaces", {}],
     [() => api.syncRequests(), "sync_requests", {}],
     [() => api.syncShared(), "sync_shared", {}],

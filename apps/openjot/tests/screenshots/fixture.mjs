@@ -1110,7 +1110,7 @@ function pageFixture(config) {
       return { length, score: length >= 12 ? 4 : 1, ok: length >= 12 };
     },
     sync_generate_passphrase: () => "lantern copper unveil drizzle mosaic tadpole",
-    // Sharing (docs/sync-screens.md, section 13): nothing is shared in the fixture, so the sharing section stays hidden
+    // Sharing (docs/sync-screens.md, section 14): nothing is shared in the fixture, so the sharing section stays hidden
     // and the Sync screens keep their pixels. A change to a space answers the fixed code the Demo gives.
     sync_spaces: () => [],
     sync_requests: () => [],
