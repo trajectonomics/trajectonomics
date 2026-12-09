@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs"
 import { basename } from "node:path"
+import { cliHaystacks } from "./cli-haystacks"
 import type { PhoneSetup, WorldState } from "./finish"
 import { filesUnder, type Haystack } from "./privacy"
+import type { RecordingProxy } from "./proxy"
 
 /** Everything the privacy search reads: the relay's storage, backups and logs, each phone's stderr and proxy, and the sink. */
 export function haystacksOf(state: WorldState): Haystack[] {
@@ -16,8 +18,9 @@ export function haystacksOf(state: WorldState): Haystack[] {
 		{ label: "relay logs", bytes: Buffer.from(state.relay.logs()) },
 		...state.phones.flatMap((setup) => [
 			{ label: `phone ${setup.name} stderr`, bytes: Buffer.from(setup.phone.log()) },
-			...proxyHaystacks(setup),
+			...proxyHaystacks(setup.name, setup.proxy),
 		]),
+		...state.clis.flatMap((setup) => cliHaystacks(setup)),
 		...state.sink
 			.records()
 			.map((bytes, index): Haystack => ({ label: `sink connection ${index + 1}`, bytes })),
@@ -28,9 +31,9 @@ export function haystacksOf(state: WorldState): Haystack[] {
  * Each exchange a proxy recorded, both ways: the request line and headers, the bodies, and the reply's status line and
  * headers. `Authorization` is left out of the request's headers, because it holds the token by design.
  */
-function proxyHaystacks(setup: PhoneSetup): Haystack[] {
-	return setup.proxy.records().flatMap((exchange, index) => {
-		const label = `proxy ${setup.name} exchange ${index + 1}`
+export function proxyHaystacks(name: string, proxy: RecordingProxy): Haystack[] {
+	return proxy.records().flatMap((exchange, index) => {
+		const label = `proxy ${name} exchange ${index + 1}`
 		return [
 			{ label: `${label} request head`, bytes: exchange.requestHead },
 			{ label: `${label} request`, bytes: exchange.requestBody },
@@ -59,12 +62,16 @@ export function emptyProblems(state: WorldState): string[] {
 	)
 	if (stored === 0) problems.push("relay storage is empty, so the search read nothing there")
 	if (state.relay.logs().length === 0) problems.push("relay logs are empty")
-	for (const setup of state.phones) {
-		const carried = setup.proxy
+	const devices = [
+		...state.phones.map((setup) => ({ name: setup.name, proxy: setup.proxy })),
+		...state.clis.map((setup) => ({ name: setup.name, proxy: setup.proxy })),
+	]
+	for (const device of devices) {
+		const carried = device.proxy
 			.records()
 			.some((exchange) => exchange.requestBody.length > 0 || exchange.responseBody.length > 0)
 		if (!carried)
-			problems.push(`proxy ${setup.name} carried no body, so the phone never reached the relay`)
+			problems.push(`proxy ${device.name} carried no body, so the device never reached the relay`)
 	}
 	return problems
 }
