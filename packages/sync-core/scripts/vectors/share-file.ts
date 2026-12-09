@@ -1,6 +1,6 @@
 import type { JsonObject, JsonValue } from "../../src/index"
 import type { Inputs, VectorCase, VectorFile } from "./helpers"
-import { runCase } from "./ops"
+import { casesOf, runCase } from "./ops"
 import type { Expected, Row } from "./share-fixtures"
 import { INVITE_ROWS } from "./share-invite"
 import { JOINED_ROWS } from "./share-joined"
@@ -63,6 +63,16 @@ function stripUndefined(values: Record<string, unknown>): JsonObject {
 export async function shareFile(): Promise<VectorFile> {
 	return {
 		note: "Sharing records (ADR 0010, decision 6). A record's values have exactly the fields its type names, each of its type, and the rules that tie a field to its id or to another field: dates are real calendar dates, amounts parse in their currency's minor units, and a category list is at most 50 largest-first pairs with names once each. A valid record gives ok; a refused one gives each problem, in the order the checks run.",
-		cases: await shareCases(),
+		cases: [
+			...(await shareCases()),
+			...(await casesOf([
+				[
+					"a type with a lone surrogate is refused, not a problem list",
+					"share-record",
+					{ type: "sync.\ud800", id: "space", values: {} },
+					"The type decodes as text before the check runs: a lone surrogate is invalid-input, so there is no problem list.",
+				],
+			])),
+		],
 	}
 }
