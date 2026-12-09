@@ -36,6 +36,10 @@ describe("account root key and identity keys", () => {
 		expect(codeOf(() => openIdentity({ ark: rnd(8)(32), encryptedIdentity: sealed }))).toBe(
 			"authentication-failed",
 		)
+		// Hex from a relay is lowercase only (ADR 0011, decision 4): the same bytes in uppercase are refused.
+		expect(codeOf(() => openIdentity({ ark, encryptedIdentity: sealed.toUpperCase() }))).toBe(
+			"bad-character",
+		)
 		expect(codeOf(() => sealIdentity({ ark: new Uint8Array(31), identity, random: rnd(9) }))).toBe(
 			"invalid-input",
 		)

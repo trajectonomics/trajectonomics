@@ -1,4 +1,4 @@
-import type { WireFailure } from "@trajectonomics/sync-core"
+import { readJson, SyncError, type WireFailure } from "@trajectonomics/sync-core"
 import type { RelayRefused, RelayReply, Sent } from "./transport"
 
 /** A decoder's result: the decoded value, or the problem a body has. */
@@ -41,11 +41,13 @@ export function decodedOf<T>(
 		: { problem: { code: result.code, field: result.field } }
 }
 
+// A body the reading rule refuses (ADR 0011) is not JSON to this client.
 function parsedOf(text: string): unknown {
 	try {
-		return JSON.parse(text) as unknown
-	} catch {
-		return undefined
+		return readJson(text)
+	} catch (error) {
+		if (error instanceof SyncError) return undefined
+		throw error
 	}
 }
 

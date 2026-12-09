@@ -82,6 +82,30 @@ describe("relay transport", () => {
 		})
 	})
 
+	it("refuses a 2xx body nested past 64 levels as a bad-response refusal, as it refuses one that is not JSON", async () => {
+		const deep = `${"[".repeat(65)}${"]".repeat(65)}`
+		const { fetcher } = recordingFetch(() => new Response(deep, { status: 200 }))
+		const outcome = await relayClient({ origin: ORIGIN, fetcher }).me()
+		expect(outcome).toMatchObject({
+			ok: false,
+			code: "sync_relay_refused",
+			status: 200,
+			error: "bad-response",
+		})
+	})
+
+	it("refuses a 2xx body with a lone surrogate escape as a bad-response refusal, as it refuses one that is not JSON", async () => {
+		const lone = '{"name":"\\ud800"}'
+		const { fetcher } = recordingFetch(() => new Response(lone, { status: 200 }))
+		const outcome = await relayClient({ origin: ORIGIN, fetcher }).me()
+		expect(outcome).toMatchObject({
+			ok: false,
+			code: "sync_relay_refused",
+			status: 200,
+			error: "bad-response",
+		})
+	})
+
 	it("names a stale push as error stale, with the stale list as its detail", async () => {
 		const { fetcher } = recordingFetch(() => Response.json({ stale: ["AAAA"] }, { status: 409 }))
 		const outcome = await relayClient({ origin: ORIGIN, fetcher }).push("0".repeat(32), [])

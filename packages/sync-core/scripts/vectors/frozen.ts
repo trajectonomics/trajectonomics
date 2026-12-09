@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { isWellFormed } from "../../src/bytes"
-import { canonicalize, type JsonObject, type JsonValue, sha256, toHex } from "../../src/index"
+import { type JsonObject, type JsonValue, sha256, toHex } from "../../src/index"
+import { canonicalUnbounded } from "./canonical-unbounded"
 
 /** For each vector file, each frozen name mapped to the SHA-256 of its JCS bytes. */
 export type Frozen = Record<string, Record<string, string>>
@@ -64,9 +65,12 @@ function jcsSafe(value: JsonValue): JsonValue {
 	return value
 }
 
-/** The SHA-256 of one entry's canonical JSON, as hex. */
+/**
+ * The SHA-256 of one entry's canonical JSON, as hex. The text has no depth limit here: a case's outputs can nest
+ * 64 levels (json.json), and `canonicalUnbounded` writes the same text `canonicalize` writes for every value below it.
+ */
 export function digest(value: JsonValue): string {
-	return toHex(sha256(new TextEncoder().encode(canonicalize(jcsSafe(value)))))
+	return toHex(sha256(new TextEncoder().encode(canonicalUnbounded(jcsSafe(value)))))
 }
 
 /** Every vector file's named entries, each hashed over its canonical JSON. */

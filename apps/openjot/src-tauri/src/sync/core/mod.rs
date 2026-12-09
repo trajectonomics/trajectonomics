@@ -25,6 +25,7 @@ pub mod hold;
 pub mod hpke;
 pub mod identity;
 pub mod jcs;
+pub mod json_read;
 pub mod labels;
 pub mod ledger;
 pub mod ledger_account;

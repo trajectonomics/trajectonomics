@@ -31,7 +31,8 @@ export {
 	openIdentity,
 	sealIdentity,
 } from "./identity"
-export { canonicalize, type JsonObject, type JsonValue } from "./jcs"
+export { canonicalize, type JsonObject, type JsonValue, MAX_JSON_DEPTH } from "./jcs"
+export { readJson } from "./json-read"
 export { LABELS, type LabelName } from "./labels"
 export { compareUtf8 } from "./order"
 export {
@@ -78,13 +79,10 @@ export {
 	type LogItem,
 	resolveLog,
 } from "./vector-inputs"
+export type { EmergencyWrap, PasswordWrap, RecoveryWrap, Wrap } from "./wrap-types"
 export {
-	type EmergencyWrap,
-	type PasswordWrap,
-	type RecoveryWrap,
 	unwrapArkWithEmergencyKit,
 	unwrapArkWithRecoveryKey,
-	type Wrap,
 	wrapArkWithEmergencyKit,
 	wrapArkWithRecoveryKey,
 } from "./wraps"

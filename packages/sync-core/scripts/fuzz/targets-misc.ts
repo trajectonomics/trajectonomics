@@ -90,7 +90,18 @@ const shouldHold: Target = {
 		holdSized(input) ? runCase("should-hold", input) : { error: "invalid-input" },
 }
 
+/** The one JSON reading rule (ADR 0011, decision 1): every relay body and record plaintext is read through it. */
+const jsonRead: Target = {
+	name: "json-read",
+	op: "json-read",
+	spec: { params: ["text"], leaves: { text: "text" }, free: [""] },
+	candidates: (v) =>
+		v.cases("json.json", "json-read").map((c) => ({ name: c.name, input: c.inputs })),
+	refused: refusedByError,
+}
+
 export const MISC_TARGETS: Target[] = [
+	jsonRead,
 	clockParse,
 	clockReceive,
 	mergeRecords,
