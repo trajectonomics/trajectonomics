@@ -1,17 +1,16 @@
 //! The recheck input (ADR 0095 §8; OpenJot ADR 0024, decision 6). It is the only input that releases a
 //! quarantined change or checks a waiting one again, so a page never releases one by itself. A quarantined
 //! change is released once the device accepts its clocks; a waiting change gets the full check again: a pass is
-//! a candidate, a refusal for good leaves with its verdict, and one still waiting stays. The candidates are then
-//! settled as one sync: the hold applies, and so do the merge and the clock receive.
+//! a candidate, a refusal for good leaves with its verdict, one whose clock is now too far ahead is
+//! quarantined with no verdict, and one still waiting stays. The candidates are then settled as one sync: the
+//! hold applies, and so do the merge and the clock receive.
 
 use serde_json::{Value, json};
 
 use super::Output;
 use super::Request;
 use super::keyring::Keyring;
-use super::pull::{
-    CLOCK_AHEAD, Checked, applied_records, check_one, kind_of, quarantine, settle, waits,
-};
+use super::pull::{Checked, applied_records, check_one, kind_of, quarantine, settle, waits};
 use super::state::{Candidate, EngineState};
 use crate::sync::core::clock::{Receive, receive};
 use crate::sync::core::record_plaintext::from_serde;
@@ -67,9 +66,10 @@ fn accepts_all(state: &EngineState, item: &Candidate, now_ms: u64) -> bool {
     })
 }
 
-/// Checks each waiting change again. One that passes is a candidate, one whose clock is now too far ahead is
-/// quarantined (with a refusal, as a pull gives it), one refused for good leaves with its verdict, and the rest
-/// stay waiting. A waiting entry saved without its change has no way to be checked, so it stays waiting until a
+/// Checks each waiting change again. A recheck gives a verdict only to a change that leaves the parked state
+/// for good: one that passes is a candidate, one refused for good leaves with its verdict, and one whose clock
+/// is now too far ahead is quarantined with no verdict, as the CLI's `bookRechecked` does. The rest stay
+/// waiting. A waiting entry saved without its change has no way to be checked, so it stays waiting until a
 /// newer change for its blind id supersedes it.
 fn recheck_waiting(
     state: &mut EngineState,
@@ -98,7 +98,6 @@ fn recheck_waiting(
                 }
             }
             Checked::Quarantined(candidate) => {
-                verdicts.push(Output::refused(Some(candidate.seq), CLOCK_AHEAD));
                 quarantine(state, candidate);
             }
             Checked::Candidate(candidate) => candidates.push(candidate),

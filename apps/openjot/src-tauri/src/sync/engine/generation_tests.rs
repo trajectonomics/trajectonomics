@@ -627,3 +627,58 @@ fn a_forged_envelope_is_not_kept_for_the_entry_whose_hash_it_does_not_match() {
     assert_eq!(numbers, vec![json!(0)]);
     assert_eq!(problems(&logged), vec!["log-not-appended".to_string()]);
 }
+
+/// A new generation drops the push-side state (`generation.rs` `restart`, #1554 item 5b): the seqs the
+/// relay holds go, every push mark loses its base seq, the batch in flight is forgotten, and a finished
+/// sync no longer counts as clean since the last push. Scenarios have no push steps, so this pins each
+/// field the restart drops; removing any one line there fails the matching assert here.
+#[test]
+fn a_new_generation_drops_the_push_side_state() {
+    use super::state::{InFlight, PushMark, RecordKey};
+
+    let mut relay = TestRelay::default();
+    let mut device = create_account(&mut relay, SEED);
+    learn(&mut device, &relay);
+    let key = RecordKey {
+        record_type: "note".to_string(),
+        id: "n0000".to_string(),
+    };
+    device.state.seqs.insert("00".repeat(16), 7);
+    device.state.push_marks.insert(
+        key.clone(),
+        PushMark {
+            base_seq: Some(7),
+            restore: true,
+        },
+    );
+    device.state.in_flight.push(InFlight {
+        blind_id: "00".repeat(16),
+        key: key.clone(),
+        version: 1,
+    });
+    device.state.clean_since_push = true;
+
+    device.run(Input::Generation {
+        generation: Some(RESTORED.to_string()),
+    });
+
+    assert!(device.state.seqs.is_empty(), "the relay seqs are cleared");
+    assert_eq!(
+        device.state.push_marks.len(),
+        1,
+        "the push mark itself is kept"
+    );
+    assert!(
+        device
+            .state
+            .push_marks
+            .values()
+            .all(|mark| mark.base_seq.is_none()),
+        "every push mark's base seq is dropped"
+    );
+    assert!(device.state.in_flight.is_empty(), "the batch in flight is cleared");
+    assert!(
+        !device.state.clean_since_push,
+        "a finished sync no longer counts as clean since the last push"
+    );
+}
