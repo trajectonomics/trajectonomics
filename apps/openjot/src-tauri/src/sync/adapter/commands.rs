@@ -413,9 +413,11 @@ pub async fn turn_on<R: RelayPort>(
         .map_err(|failure| code_of(&failure))?;
     // The relay refuses only a reused space id, and on the hosted relay `me.spaces` can lag a create. So the account is read
     // back after the create: a bundle that is no longer the one this call put means another phone set the account up at the
-    // same time, and this phone saves nothing.
-    let after = relay.me().await.map_err(|failure| code_of(&failure))?.body;
-    if !holds_bundle(after.keys.as_ref(), &turn.bundle) {
+    // same time, and this phone saves nothing. A read-back that fails proves nothing either way, and the keys and the space
+    // are already on the relay, so the turn-on goes on and the person sees the recovery key.
+    if let Ok(after) = relay.me().await
+        && !holds_bundle(after.body.keys.as_ref(), &turn.bundle)
+    {
         return Err(ACCOUNT_HAS_SYNC);
     }
     let bundle_json = serde_json::to_string(&turn.bundle).map_err(|_| STORE_FAILED)?;

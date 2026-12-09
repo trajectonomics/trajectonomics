@@ -105,6 +105,8 @@ struct Port {
     /// When set, the next `POST /v1/spaces` first puts this bundle on the relay: another phone's turn-on that lands between
     /// this call's `PUT /v1/me/keys` and its create.
     replace_bundle_on_create: Mutex<Option<Value>>,
+    /// When set, a successful `POST /v1/spaces` makes the next `GET /v1/me` fail with this: the turn-on's read-back is lost.
+    me_failure_after_create: Mutex<Option<Failure>>,
 }
 
 impl Port {
@@ -169,6 +171,9 @@ impl RelayPort for Port {
         }
         self.with(|relay| relay.create_space(body))
             .map_err(|_| Failure::Refused("relay-refused"))?;
+        if let Some(failure) = self.me_failure_after_create.lock().unwrap().take() {
+            *self.me_failure.lock().unwrap() = Some(failure);
+        }
         Ok(Reply {
             body: (),
             generation: self.generation_now(),
@@ -292,6 +297,7 @@ impl Phone {
                 create_space_failure: Mutex::new(None),
                 me_failure: Mutex::new(None),
                 replace_bundle_on_create: Mutex::new(None),
+                me_failure_after_create: Mutex::new(None),
             },
         }
     }
@@ -1789,6 +1795,30 @@ fn a_turn_on_that_finds_another_bundle_after_its_create_saves_nothing() {
     assert!(
         store::load(&a.conn()).unwrap().is_none(),
         "the phone saves no sync_engine row"
+    );
+}
+
+/// A read-back that cannot reach the relay proves nothing, and the keys and the space are already there: the turn-on goes on,
+/// saves its row and gives the recovery key, so the person is never left with a set-up account whose key they never saw.
+#[test]
+fn a_turn_on_whose_read_back_fails_still_saves_and_gives_the_recovery_key() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    *a.port.me_failure_after_create.lock().unwrap() = Some(Failure::Unreachable);
+    let reply = block_on(commands::turn_on(
+        &a.db,
+        &mut a.slot,
+        &a.port,
+        ORIGIN,
+        Some(TOKEN),
+        PASSWORD,
+    ))
+    .expect("the turn-on succeeds although its read-back failed");
+    assert!(!reply.recovery_key.is_empty());
+    assert!(a.slot.is_some(), "the phone keeps its session");
+    assert!(
+        store::load(&a.conn()).unwrap().is_some(),
+        "the phone saves its sync_engine row"
     );
 }
 

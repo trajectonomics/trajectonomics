@@ -319,8 +319,10 @@ Each decision is in the code, and the test that holds it is named where one does
   shown) and a new space. The bundle is one version newer, so the relay takes it. A `stale-version` on that put means
   another device moved the account: `account-has-sync`. (`a_partial_turn_on_resumes_with_the_same_password_and_a_phone_added_with_the_new_key_syncs`.)
 - **Turn-on read-back.** After `create_space`, the turn-on reads `me` again. A bundle other than the one this turn-on put
-  means another phone set the account up first, so this phone saves nothing and gives `account-has-sync`. The read-back
-  narrows the race between two phones; it does not close it (see Deferred). (`a_turn_on_that_finds_another_bundle_after_its_create_saves_nothing`,
+  means another phone set the account up first, so this phone saves nothing and gives `account-has-sync`. A read-back
+  that fails proves nothing, and the keys and the space are already on the relay, so the turn-on goes on, saves and
+  gives the recovery key (`a_turn_on_whose_read_back_fails_still_saves_and_gives_the_recovery_key`); the two-phone check
+  is then skipped. The read-back narrows the race between two phones; it does not close it (see Deferred). (`a_turn_on_that_finds_another_bundle_after_its_create_saves_nothing`,
   and its resumed form `a_resumed_turn_on_that_finds_another_bundle_after_its_create_saves_nothing`.)
 - **Key derivation and secrets.** Argon2id runs in `spawn_blocking` for `turn_on`, the resume and both unlocks, so no
   runtime thread waits on it. The password, the recovery key and the token are wrapped in `Zeroizing` as the command
@@ -371,11 +373,9 @@ Each decision is in the code, and the test that holds it is named where one does
 - **The relay creates the space and its reply is lost.** The phone then saves nothing. A later turn-on is refused
   `account-has-sync` only once `me.spaces` lists the space, and Add this phone works, but the person never saw the
   recovery key. Release 1 has no command to make a new one. On the hosted relay `me.spaces` can lag the create, so a
-  quick retry can still make a second space (the lagging item below).
+  quick retry can still make a second space.
 - **Two phones that set up at once.** The read-back after `create_space` narrows the race between two phones setting up
   at the same moment, but does not close it: both may create a space before either re-reads `me`.
-- **A lagging `me.spaces`.** The hosted relay's `me.spaces` can lag a create, so a lost reply plus a quick retry can
-  still make a second space.
 - **`move_old_floor` runs two UPDATE scans on every start.** It scans `sync_rows` and `sync_field_clocks` with no
   index on the clock it matches. Measured on a scratch database of 10,000 tags (10,140 `sync_rows`, no field clocks),
   one call took 5.5 to 6.2 ms in a debug build, over three calls. The code is unchanged.
