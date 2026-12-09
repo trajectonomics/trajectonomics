@@ -1,4 +1,5 @@
-import { errorOr, refusedWhen, type Target } from "./target"
+import { isWellFormed } from "../../src/bytes"
+import { type Answer, errorOr, type Inputs, refusedWhen, type Target } from "./target"
 import { entryLeaves, entryOptional } from "./targets-shared"
 
 const ENTRIES = "entries[*]"
@@ -27,6 +28,24 @@ const replay: Target = {
 	costly: true,
 }
 
+/**
+ * The decode rule settled on #1419: cause-check answers invalid-input exactly when its pusher or previous author is
+ * not well-formed text, as Rust's decode refuses it. Any other invalid-input, or a check that runs on ill-formed text,
+ * is a finding.
+ */
+function causeInvariant(input: Inputs, answer: Answer): string | undefined {
+	const illFormed = ["pusher", "previousAuthor"].some((name) => {
+		const value = input[name]
+		return typeof value === "string" && !isWellFormed(value)
+	})
+	const refusedAsInput = answer["error"] === "invalid-input"
+	if (illFormed && !refusedAsInput)
+		return "a pusher or previous author with a lone surrogate is invalid-input"
+	if (!illFormed && refusedAsInput)
+		return "invalid-input only for a pusher or previous author with a lone surrogate"
+	return undefined
+}
+
 const cause: Target = {
 	name: "cause-check",
 	op: "cause-check",
@@ -45,7 +64,10 @@ const cause: Target = {
 	},
 	candidates: (v) =>
 		v.cases("cause.json", "cause-check").map((c) => ({ name: c.name, input: c.inputs })),
-	refused: refusedWhen("valid", false),
+	// A pusher or previous author that is not well-formed text is refused as invalid-input (#1419); the invariant
+	// holds that refusal to exactly those inputs.
+	refused: (answer) => answer["valid"] === false || answer["error"] === "invalid-input",
+	invariant: causeInvariant,
 	costly: true,
 }
 

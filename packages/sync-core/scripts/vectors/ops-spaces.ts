@@ -15,7 +15,7 @@ import {
 	type WireResult,
 } from "../../src/index"
 import type { Handler, Inputs } from "./helpers"
-import { str } from "./helpers"
+import { text } from "./helpers"
 
 const entriesOf = (inputs: Inputs): LogEntry[] => inputs["entries"] as LogEntry[]
 
@@ -61,8 +61,8 @@ function validityOf(inputs: Inputs): JsonObject {
 	const replay = replayLog(entries, { spaceId: entries[0]?.space_id ?? "" })
 	if (!replay.ok) return { error: replay.problem }
 	const claim = {
-		author: str(inputs, "author"),
-		logHead: str(inputs, "logHead"),
+		author: text(inputs, "author"),
+		logHead: text(inputs, "logHead"),
 		verified: inputs["verified"] === true,
 	}
 	const knownHeads = entries.map((entry) => toHex(entryHash(entry)))
@@ -89,8 +89,8 @@ export const SPACE_OPS: Record<string, Handler> = {
 		valid: checkCause(
 			{
 				cause: inputs["cause"] as number | "restore",
-				pusher: str(inputs, "pusher"),
-				previousAuthor: str(inputs, "previousAuthor"),
+				pusher: text(inputs, "pusher"),
+				previousAuthor: text(inputs, "previousAuthor"),
 				previousHeadN: inputs["previousHeadN"] as number,
 				newHeadN: inputs["newHeadN"] as number,
 			},

@@ -10,6 +10,8 @@ import {
 	utf8,
 } from "../../src/index"
 
+export { stateOf, text } from "./decode"
+
 export type Inputs = Record<string, unknown>
 export type Handler = (inputs: Inputs) => Promise<JsonObject> | JsonObject
 export type VectorCase = {

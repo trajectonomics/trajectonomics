@@ -682,6 +682,30 @@
       }
     },
     {
+      "name": "a password wrap with a fractional memory parameter is refused before any derivation",
+      "op": "password-open",
+      "inputs": {
+        "wrap": {
+          "kind": "password",
+          "argon2": {
+            "m": 65536,
+            "t": 3,
+            "p": 1
+          },
+          "salt": "bc21d02238cfc3abf36725af379da850",
+          "sealed": "018e5710c874af276e689d3a25c74fb87b6a3bf502d53a1a9140155044ef45ca9b5192878668dfa08a7cd62793f4ae8d90f0767ab692ae28040dd23d204aca323dd76ba3c45dd72963"
+        },
+        "password": "correct horse battery staple",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "m": 1.5,
+        "t": 3,
+        "p": 1
+      },
+      "outputs": {
+        "error": "argon2-params"
+      }
+    },
+    {
       "name": "a bundle whose signature is uppercase hex is not valid",
       "op": "bundle-verify",
       "inputs": {
