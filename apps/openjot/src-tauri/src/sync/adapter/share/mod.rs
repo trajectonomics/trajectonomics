@@ -466,6 +466,7 @@ pub fn spaces_list(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::adapter::RunReport;
     use crate::sync::adapter::store::{PERSONAL, Row};
 
     #[test]
