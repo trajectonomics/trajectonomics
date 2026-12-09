@@ -18,7 +18,7 @@ use tauri::async_runtime::block_on;
 use zeroize::Zeroizing;
 
 use crate::commands::delete_record_in_db;
-use crate::db::{RecordInput, init_db, post_due_recurring, upsert_record};
+use crate::db::{RecordInput, init_db, post_due_recurring, save_typed_record};
 use crate::sync::adapter::commands::{
     self, Status, add_phone_command, run_command, turn_on_command,
 };
@@ -306,7 +306,7 @@ fn execute<R: RelayPort>(
         }
         Request::UpsertRecord(record) => {
             let conn = db.lock().map_err(|_| STORE_FAILED)?;
-            let saved = upsert_record(&conn, &record).map_err(|_| RECORD_FAILED)?;
+            let saved = save_typed_record(&conn, &record).map_err(|_| RECORD_FAILED)?;
             vec![("id", json!(saved.id))]
         }
         Request::DeleteRecord(id) => {

@@ -610,15 +610,11 @@ fn a_record_is_upserted_and_deleted_and_recurring_rent_posts_once_a_day() {
     assert_eq!(reply(&again), json!({"ok": true, "posted": 0}));
 }
 
-#[test]
-fn a_held_batch_waits_for_the_decision_and_a_deny_clears_it() {
-    let root = Root::new();
-    let net = Net::new();
+/// Two phones where B holds A's batch: every one of fifty tags renamed on A, more than a fifth of what B holds, from one author.
+fn held_on_b(net: &Net, root: &Root) -> (PathBuf, PathBuf) {
     let (a, b) = (root.phone("a"), root.phone("b"));
-    turn_on_with_books(&net, &a);
-    join_by_password(&net, &b);
-
-    // Every one of fifty tags is renamed on A: more than a fifth of what B holds, from one author.
+    turn_on_with_books(net, &a);
+    join_by_password(net, &b);
     let fifty_tags: String = (0..50)
         .map(|i| {
             format!("INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_h{i:02}', 'Holiday {i}', '#777777', 0, 0);\n")
@@ -646,6 +642,14 @@ fn a_held_batch_waits_for_the_decision_and_a_deny_clears_it() {
         held["status"]["held"],
         json!([{"author": ACCOUNT, "count": 50, "deleted": 0}])
     );
+    (a, b)
+}
+
+#[test]
+fn a_held_batch_waits_for_the_decision_and_a_deny_clears_it() {
+    let root = Root::new();
+    let net = Net::new();
+    let (_a, b) = held_on_b(&net, &root);
 
     let denied = net.command(&b, "decide", &input(json!({"approve": false})));
     assert_eq!(denied.exit, 0, "{}", denied.stderr);
@@ -656,6 +660,43 @@ fn a_held_batch_waits_for_the_decision_and_a_deny_clears_it() {
         read(&b, "SELECT name FROM tags WHERE id = 'tag_h00'"),
         vec!["Holiday 0".to_string()],
         "B keeps its own version"
+    );
+}
+
+#[test]
+fn an_approved_held_batch_takes_the_other_phones_changes() {
+    let root = Root::new();
+    let net = Net::new();
+    let (a, b) = held_on_b(&net, &root);
+
+    let approved = net.command(&b, "decide", &input(json!({"approve": true})));
+    assert_eq!(approved.exit, 0, "{}", approved.stderr);
+    let after = reply(&approved);
+    assert_eq!(after["status"]["state"], "idle", "{after}");
+    assert_eq!(after["status"]["held"], json!([]));
+    assert_eq!(
+        read(&b, "SELECT name FROM tags WHERE id = 'tag_h00'"),
+        vec!["Renamed tag_h00".to_string()],
+        "B takes A's version"
+    );
+    assert_eq!(snapshot(&b), snapshot(&a), "the phones agree");
+}
+
+#[test]
+fn a_failing_command_gives_its_fixed_code_and_never_its_text() {
+    let root = Root::new();
+    let net = Net::new();
+    let a = root.phone("a");
+    let failed = net.command(
+        &a,
+        "sql",
+        &input(json!({"sql": format!("INSERT INTO no_such_table (note) VALUES ('{MEMO}')")})),
+    );
+    assert_eq!(failed.exit, 1, "{}", failed.stderr);
+    assert_eq!(reply(&failed), json!({"ok": false, "error": "sql-failed"}));
+    assert!(
+        !failed.stdout.contains(MEMO) && !failed.stderr.contains(MEMO),
+        "the SQL's text stays out of the reply and the log"
     );
 }
 

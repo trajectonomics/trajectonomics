@@ -298,7 +298,9 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 - **Start of every command.** The database is opened, then the keys are unlocked as the app's boot does (`sync_unlock`,
   `docs/sync-screens.md` section 6). A `keystore` that is there opens them. A missing one takes the restored-copy path, as a
   database copied from another phone does. A `keystore` that is there but cannot be read stops the command with
-  `keystore-unreadable`, and the state is kept.
+  `keystore-unreadable`, and the state is kept: the app's keystore `error` state, not its `unreadable` one, which drops the
+  state. Unlike the app's boot step 2, the phone does not clear a `keystore` it finds while Sync is `off`; only `turn-off`
+  removes it.
 - **stdout** is exactly one JSON line. Exit 0 is `{"ok":true, ...}`. Exit 1 is `{"ok":false,"error":"<code>"}`, where the code is
   the adapter's own (`password-wrong`, `password-weak`, `bad-relay-url`, `account-has-sync`, `relay-unreachable`, ...) or one of
   the headless phone's: `sql-failed`, `record-failed`, `delete-failed`, `post-failed`, `store-failed`, `keystore-failed`,
@@ -315,7 +317,7 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 | `status` | `{}` | `{"ok":true,"status"}`. `status_of`. |
 | `turn-off` | `{}` | `{"ok":true}`. `turn_off`, then `keystore` is removed. |
 | `sql` | `{"sql"}` | `{"ok":true}`. `execute_batch` on the phone's connection, so the sync triggers fire as they do for any write. |
-| `upsert-record` | a `RecordInput` | `{"ok":true,"id"}`. `db::upsert_record`, the engine's own write. The record sheet's save (`save_record`) goes through `save_typed_record`, which also replaces a card's placeholder; the phone does not. |
+| `upsert-record` | a `RecordInput` | `{"ok":true,"id"}`. `db::save_typed_record`, the record sheet's save (`save_record`). |
 | `delete-record` | `{"id"}` | `{"ok":true}`. `commands::delete_record_in_db`. |
 | `post-recurring` | `{"today":"YYYY-MM-DD"}` | `{"ok":true,"posted"}`. `db::post_due_recurring`. |
 | `device-id` | `{}` | `{"ok":true,"deviceId"}`: the open session's device id, or else the stored state's. `null` when neither has one, which is a restored copy until it is added back. |
@@ -323,9 +325,9 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 The `token` of `turn-on` and `add-phone` must be given as a key, and its value is text, `null` or `""` (no token). `password`
 and `recoveryKey` may be absent or `null`.
 
-`sync`, `decide`, `turn-on` and `add-phone` call the functions the Tauri commands call: `commands::run_command`,
-`turn_on_command` and `add_phone_command`. Those commands are the same ones `sync_now`, `sync_decide_hold`, `sync_turn_on` and
-`sync_add_phone` wrap, so a change to one reaches the other. The relay each command reaches is built from the origin and the
+`sync`, `decide`, `turn-on` and `add-phone` call `commands::run_command`, `turn_on_command` and `add_phone_command`.
+`sync_now`, `sync_decide_hold`, `sync_turn_on` and `sync_add_phone` wrap the same functions, so a change to one reaches the
+other. The relay each command reaches is built from the origin and the
 token, as `HttpRelay::new` builds it in the app; the binary passes `HttpRelay::new`, and the tests pass an in-memory relay.
 
 `cargo test --lib sync::adapter::phone` runs the phone's flows in-process over `TestRelay`: two phones over one relay, the

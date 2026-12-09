@@ -10,8 +10,9 @@ name = "moojot_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# The stdio harness for the sync engine (ADR 0024, decision 9), which the simulator drives. Off by
-# default, so the app's builds never compile it or the secrets' JSON form.
+# The sync test harnesses: `sync-step`, the stdio harness for the engine that the simulator drives
+# (ADR 0024, decision 9), and `sync-phone`, the headless phone the end-to-end journeys drive (#1383).
+# Off by default, so the app's builds never compile them or the secrets' JSON form.
 sync-harness = []
 
 [[bin]]

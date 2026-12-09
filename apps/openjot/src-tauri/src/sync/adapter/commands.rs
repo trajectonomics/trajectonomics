@@ -639,8 +639,8 @@ fn given(text: Option<String>) -> Option<Zeroizing<String>> {
     text.map(Zeroizing::new).filter(|text| !text.is_empty())
 }
 
-/// Turns Sync on through the relay `relay_of` builds for the origin and the token: `HttpRelay::new` in the app, a test relay in
-/// the tests and in the headless phone. `sync_turn_on` and `sync-phone turn-on` both call it, so the two cannot drift.
+/// Turns Sync on through the relay `relay_of` builds for the origin and the token: `HttpRelay::new` in the app and in
+/// `sync-phone`, a test relay in the tests. `sync_turn_on` and `sync-phone turn-on` both call it, so the two cannot drift.
 pub(crate) async fn turn_on_command<R: RelayPort>(
     db: &Mutex<Connection>,
     service: &SyncService,
