@@ -16,6 +16,7 @@ pub mod password;
 pub mod phone;
 pub mod relay;
 pub mod relay_invites;
+pub mod share_commands;
 pub mod store;
 
 #[cfg(test)]
@@ -62,6 +63,10 @@ pub struct Session {
     pub token: Option<Zeroizing<String>>,
     /// The space the ledger syncs with. Its records are the ones the mapper maps to OpenJot's tables (ADR 0010, decision 7).
     pub ledger_space: String,
+    /// The account's personal space: the one `sync_turn_on` makes, which holds the account's `sync.joined`,
+    /// `sync.invite` and `sync.ledger` records. It is the `personal` row of `sync_spaces`, kept here so a run and the
+    /// sharing commands never have to guess it (a joined space's state looks much the same).
+    pub personal_space: String,
     /// Each space this phone syncs, by space id.
     pub spaces: BTreeMap<String, SyncedSpace>,
     /// The fixed code of the last run's problem, or `None` when the last run finished.
@@ -82,10 +87,41 @@ pub struct SyncedSpace {
 }
 
 impl Session {
-    /// The spaces one run syncs, in order. The ledger space is the only one: another space's records have no mapper yet
-    /// (ADR 0010, decisions 7 and 8).
+    /// The spaces one run syncs, in order (ADR 0010, decisions 6 and 7): the personal space first, then the ledger
+    /// space when it is a different space, then every space a `sync.joined` record in the personal space names that
+    /// this phone has a `sync_spaces` row for (that is, accepted here), by space id. A space named only by a pending
+    /// join (`sync_joins`) is never listed: a run never syncs a pending space.
     pub fn spaces_to_sync(&self) -> Vec<String> {
-        vec![self.ledger_space.clone()]
+        let mut spaces = vec![self.personal_space.clone()];
+        if self.ledger_space != self.personal_space && self.spaces.contains_key(&self.ledger_space) {
+            spaces.push(self.ledger_space.clone());
+        }
+        let mut joined: Vec<String> = Vec::new();
+        if let Some(personal) = self.space(&self.personal_space) {
+            for record in &personal.state.records {
+                if record.record_type != "sync.joined" {
+                    continue;
+                }
+                if matches!(
+                    record.fields.get("deleted"),
+                    Some((crate::sync::core::jcs::JsonValue::Bool(true), _))
+                ) {
+                    continue;
+                }
+                if self.spaces.contains_key(&record.id) && !spaces.contains(&record.id) {
+                    joined.push(record.id.clone());
+                }
+            }
+        }
+        joined.sort();
+        joined.dedup();
+        spaces.extend(joined);
+        spaces
+    }
+
+    /// The personal space's state and keys.
+    pub fn personal(&self) -> Option<&SyncedSpace> {
+        self.space(&self.personal_space)
     }
 
     /// The space's state and keys, or `None` when the phone holds no such space.

@@ -5,7 +5,7 @@
 //! the run reports that its session must be dropped. No database lock is held across a relay call. Each space the session
 //! holds has its own engine state and keys; the run syncs them in turn, and only the ledger space's records reach the mapper.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -13,16 +13,27 @@ use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use crate::sync::adapter::copy;
+use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
-use crate::sync::adapter::store;
-use crate::sync::adapter::{OsRandom, Session, now_ms};
+use crate::sync::adapter::share_commands::{self, is_deleted_record};
+use crate::sync::adapter::store::{self, JoinRow};
+use crate::sync::adapter::{OsRandom, Session, SyncedSpace, now_ms};
 use crate::sync::clock::{self, CLOCK_SQL};
 use crate::sync::core::base64url::to_base64url;
+use crate::sync::core::bundle::safety_code;
+use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::log_body::body_text;
+use crate::sync::core::log_replay::{ReplayOptions, replay_log};
+use crate::sync::core::log_rules::Kind;
+use crate::sync::core::log_shape::entry_shape;
+use crate::sync::core::log_state::{PublicKeys, member_of};
 use crate::sync::core::merge::RecordState;
 use crate::sync::engine::convert::to_serde;
+use crate::sync::engine::share::accept::accept as share_accept;
+use crate::sync::engine::share::join_request::PendingJoin;
 use crate::sync::engine::state::EnvelopeWire;
-use crate::sync::engine::{EngineState, Env, Input, Output, RecordWire, Request, step};
+use crate::sync::engine::{EngineState, Env, Input, Keyring, Output, RecordWire, Request, step};
 use crate::sync::mapper::{self, side};
 use crate::sync::tables::SYNCED;
 
@@ -113,6 +124,71 @@ pub fn code_of(failure: &Failure) -> &'static str {
     }
 }
 
+/// Pulls a space's changes into a state that is not a run's — the accepted state of `sync_accept`, or a pending
+/// join's ephemeral one — until the engine asks for no more pages, and gives the records the pulls settled, in seq
+/// order. A failed pull ends the walk quietly: the caller decides what an incomplete read means (a kind not yet
+/// readable, a card name left `null`). Up to `MAX_PULL_PAGES` pages, as a run sends.
+pub(crate) async fn pull_settled<R: RelayPort>(
+    relay: &R,
+    space: &str,
+    state: &mut EngineState,
+    keyring: &mut Keyring,
+    random: &mut OsRandom,
+) -> Vec<RecordState> {
+    let mut collected: Vec<RecordState> = Vec::new();
+    for _ in 0..MAX_PULL_PAGES {
+        let cursor = {
+            let mut env = Env {
+                now_ms: now_ms(),
+                random,
+            };
+            let outputs = step(state, keyring, Input::SyncNow, &mut env);
+            outputs.iter().find_map(|output| match output {
+                Output::Request {
+                    request: Request::Pull { cursor },
+                } => Some(*cursor),
+                _ => None,
+            })
+        };
+        let Some(cursor) = cursor else {
+            break;
+        };
+        let Ok(reply) = relay.pull(space, cursor, PULL_LIMIT).await else {
+            break;
+        };
+        let outputs = {
+            let mut env = Env {
+                now_ms: now_ms(),
+                random,
+            };
+            step(
+                state,
+                keyring,
+                Input::Pull {
+                    response: to_serde(&reply.body),
+                },
+                &mut env,
+            )
+        };
+        let mut again = false;
+        for output in outputs {
+            match output {
+                Output::Apply { records } => {
+                    collected.extend(records.into_iter().map(|wire| wire.into_record()));
+                }
+                Output::Request {
+                    request: Request::Pull { .. },
+                } => again = true,
+                _ => {}
+            }
+        }
+        if !again {
+            break;
+        }
+    }
+    collected
+}
+
 /// The problem a failed relay call is, as a run stops with it.
 pub fn stop_of(failure: Failure) -> Stop {
     Stop::Problem(code_of(&failure).to_string())
@@ -193,14 +269,410 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.sync_spaces().await
     }
 
-    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order. A problem in one space
+    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order (the personal
+    /// space first). Before the passes, the pending joins are looked at, and a `sync.ledger` pointer another phone
+    /// of this account wrote is followed. After the passes the pointer is looked at again, because pulling the
+    /// personal space in this run may have brought it: a switch starts another round of passes, and the new ledger
+    /// space passes again as the ledger even when it already passed as an ordinary space. A problem in one space
     /// ends the run: a relay or a store problem would meet the next space too.
     async fn sync_spaces(&mut self) -> Result<(), Stop> {
-        for space in self.session.spaces_to_sync() {
-            self.space = space;
-            self.sync_pass().await?;
+        self.scan_pending_joins().await;
+        self.handle_ledger_pointer().await?;
+        let mut done: BTreeSet<String> = BTreeSet::new();
+        loop {
+            let todo: Vec<String> = self
+                .session
+                .spaces_to_sync()
+                .into_iter()
+                .filter(|space| !done.contains(space))
+                .collect();
+            if todo.is_empty() {
+                break;
+            }
+            for space in todo {
+                self.space = space.clone();
+                self.sync_pass().await?;
+                done.insert(space);
+            }
+            if self.handle_ledger_pointer().await? {
+                done.remove(&self.session.ledger_space.clone());
+                continue;
+            }
+            break;
         }
         Ok(())
+    }
+
+    /// Follows the personal space's `sync.ledger` pointer when it names another space (another phone of this
+    /// account moved the ledger, ADR 0010, decision 7). With a `sync_spaces` row for it, the ledger switches there.
+    /// Without one, the space is treated like a join this account was added to: its log is read and this account's
+    /// envelopes opened through `share::accept`'s checks with the pointer's genesis, the inviter being the author of
+    /// the `add` naming this account (the code those checks compare is the inviter's own, read from the log: the
+    /// person already confirmed on the phone that wrote the pointer). If the checks pass, the row is kept and the
+    /// ledger switches; if they refuse, the ledger stays and the run's problem is `space-untrusted`. Gives whether
+    /// the ledger switched.
+    async fn handle_ledger_pointer(&mut self) -> Result<bool, Stop> {
+        let personal_id = self.session.personal_space.clone();
+        let Some(record) = self
+            .session
+            .space(&personal_id)
+            .and_then(|space| space.state.record("sync.ledger", "ledger"))
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        if is_deleted_record(&record) {
+            return Ok(false);
+        }
+        let text = |field: &str| match record.fields.get(field) {
+            Some((JsonValue::Str(text), _)) => Some(text.clone()),
+            _ => None,
+        };
+        let (Some(space_id), Some(genesis)) = (text("space_id"), text("genesis")) else {
+            return Ok(false);
+        };
+        if space_id == self.session.ledger_space {
+            return Ok(false);
+        }
+        if self.session.spaces.contains_key(&space_id) {
+            share_commands::switch_ledger(self.db, self.session, &space_id)
+                .map_err(|_| store_failed())?;
+            return Ok(true);
+        }
+        if space_id == personal_id {
+            return Ok(false);
+        }
+        let untrusted = || Stop::Problem("space-untrusted".to_string());
+        let whole = match read_whole_log(self.relay, &space_id).await {
+            Ok(whole) => whole,
+            Err(Failure::Unreachable) => return Err(stop_of(Failure::Unreachable)),
+            Err(_) => return Err(untrusted()),
+        };
+        let account = self.session.account_id.clone();
+        let replayed = replay_log(
+            &whole.entries,
+            &ReplayOptions {
+                space_id: space_id.clone(),
+                remembered: None,
+            },
+        )
+        .map_err(|_| untrusted())?;
+        let identity = self
+            .session
+            .personal()
+            .and_then(|space| identity_of(&space.keyring))
+            .ok_or_else(untrusted)?;
+        let envelopes: Vec<crate::sync::core::log_envelopes::Envelope> = whole
+            .envelopes
+            .iter()
+            .filter(|envelope| envelope.recipient == account)
+            .map(|envelope| crate::sync::core::log_envelopes::Envelope {
+                recipient: envelope.recipient.clone(),
+                epoch: envelope.epoch,
+                sealed: envelope.sealed.clone(),
+            })
+            .collect();
+        // An account an `add` brought in goes through `share::accept` itself. The account that created the space
+        // has no such `add` — its genesis is its entry — and `accept` refuses it for exactly that, so that case
+        // repeats accept's checks here: the pointer's genesis hashes the log's first entry, the replay holds this
+        // account under its own keys vouched by itself, and every epoch's envelope opens. Nothing is kept unless
+        // all of it checks.
+        let (state, keyring) = match latest_add_author(&whole.entries, &account) {
+            Some(inviter) => {
+                let inviter_member =
+                    member_of(&replayed, &inviter).ok_or_else(untrusted)?;
+                let code = safety_code(
+                    &from_hex(&inviter_member.public_keys.x25519).map_err(|_| untrusted())?,
+                    &from_hex(&inviter_member.public_keys.ed25519).map_err(|_| untrusted())?,
+                )
+                .map_err(|_| untrusted())?;
+                let join = PendingJoin {
+                    space_id: space_id.clone(),
+                    invite_id: String::new(),
+                    genesis,
+                    inviter,
+                    requested_at: 0,
+                };
+                let accepted = {
+                    let mut random = OsRandom;
+                    let mut env = Env {
+                        now_ms: now_ms(),
+                        random: &mut random,
+                    };
+                    share_accept(
+                        &whole.entries,
+                        &envelopes,
+                        &join,
+                        &identity,
+                        &account,
+                        &code,
+                        None,
+                        &mut env,
+                    )
+                    .map_err(|_| untrusted())?
+                };
+                (accepted.state, accepted.keyring)
+            }
+            None => {
+                let genesis_entry = whole
+                    .entries
+                    .first()
+                    .and_then(entry_shape)
+                    .ok_or_else(untrusted)?;
+                if genesis_entry.author != account {
+                    return Err(untrusted());
+                }
+                let hash = crate::sync::core::log_entry::entry_hash(&genesis_entry)
+                    .map_err(|_| untrusted())?;
+                if to_base64url(&hash) != genesis {
+                    return Err(untrusted());
+                }
+                let member = member_of(&replayed, &account).ok_or_else(untrusted)?;
+                let ours = PublicKeys {
+                    x25519: to_hex(&identity.x25519_public),
+                    ed25519: to_hex(&identity.ed25519_public),
+                };
+                if member.public_keys != ours || member.vouched_by != account {
+                    return Err(untrusted());
+                }
+                let space_bytes = from_hex(&space_id).map_err(|_| untrusted())?;
+                let mut keyring = Keyring::of_identity(&identity);
+                let mut own: std::collections::BTreeMap<i64, String> =
+                    std::collections::BTreeMap::new();
+                for envelope in &envelopes {
+                    let commitment = replayed
+                        .commitments
+                        .iter()
+                        .find(|item| item.epoch == envelope.epoch)
+                        .ok_or_else(untrusted)?;
+                    let expected =
+                        from_hex(&commitment.key_commit).map_err(|_| untrusted())?;
+                    let opened = crate::sync::core::envelope::open_envelope(
+                        keyring.x25519_private(),
+                        &account,
+                        &space_bytes,
+                        envelope.epoch,
+                        &envelope.sealed,
+                        &expected,
+                    )
+                    .map_err(|_| untrusted())?;
+                    keyring.set_epoch(
+                        envelope.epoch,
+                        crate::sync::engine::EpochKeys {
+                            space_key: opened.space_key,
+                            index_key: opened.index_key,
+                        },
+                    );
+                    own.insert(envelope.epoch, to_base64url(&envelope.sealed));
+                }
+                if (1..=replayed.epoch).any(|epoch| keyring.epoch(epoch).is_none()) {
+                    return Err(untrusted());
+                }
+                let mut random = OsRandom;
+                let device_bytes = crate::sync::core::bytes::Random::bytes(&mut random, 8);
+                if device_bytes.len() != 8 {
+                    return Err(untrusted());
+                }
+                let device = to_hex(&device_bytes);
+                let clock = crate::sync::core::clock::format_clock(
+                    &crate::sync::core::clock::ParsedClock {
+                        ms: 0,
+                        counter: 0,
+                        device: device.clone(),
+                    },
+                )
+                .map_err(|_| untrusted())?;
+                let mut state = EngineState::from_parts(crate::sync::engine::StateParts {
+                    me: account.clone(),
+                    space_id: space_id.clone(),
+                    log: whole.entries.clone(),
+                    remembered: None,
+                    records: Vec::new(),
+                    clock,
+                    highest_seq: 0,
+                    first_pull: true,
+                    bundle: None,
+                    envelopes: own,
+                    device_id: Some(device),
+                    ..crate::sync::engine::StateParts::default()
+                })
+                .map_err(|_| untrusted())?;
+                // Adopting the log through the engine keeps this account's verified envelopes, as `accept` does.
+                {
+                    let mut env = Env {
+                        now_ms: now_ms(),
+                        random: &mut random,
+                    };
+                    let entries =
+                        serde_json::Value::Array(whole.entries.iter().map(to_serde).collect());
+                    step(&mut state, &mut keyring, Input::Log { entries }, &mut env);
+                }
+                (state, keyring)
+            }
+        };
+        {
+            let saved = serde_json::to_string(&state).map_err(|_| store_failed())?;
+            let conn = self.db.lock().map_err(|_| store_failed())?;
+            store::put_space(
+                &conn,
+                &store::SpaceRow {
+                    space_id: space_id.clone(),
+                    kind: "household".to_string(),
+                    engine_json: Some(saved),
+                },
+            )
+            .map_err(|_| store_failed())?;
+        }
+        self.session.spaces.insert(
+            space_id.clone(),
+            SyncedSpace { state, keyring },
+        );
+        share_commands::switch_ledger(self.db, self.session, &space_id)
+            .map_err(|_| store_failed())?;
+        Ok(true)
+    }
+
+    /// Looks at each pending join (`sync_joins`): reads the space's whole log, and when an `add` naming this account
+    /// with this account's keys is there, stores what the confirmation screen shows (`inviterName`,
+    /// `inviterSafetyCode`, `role`) in `waiting_json`. The inviter's card name is read through an ephemeral accept
+    /// and pull when that checks out, else it stays `null`. A run never syncs a pending space and never trusts it
+    /// before `sync_accept`: nothing here is kept, written to the space, or switched. Best effort per join: a space
+    /// the relay will not show (declined, or not yet admitted) keeps what it had, and never fails the run.
+    async fn scan_pending_joins(&mut self) {
+        let joins = {
+            let Ok(conn) = self.db.lock() else {
+                return;
+            };
+            store::load_joins(&conn).unwrap_or_default()
+        };
+        for mut join in joins {
+            if self.session.spaces.contains_key(&join.space_id) {
+                continue;
+            }
+            let Some(waiting) = self.pending_waiting(&join).await else {
+                continue;
+            };
+            join.waiting_json = Some(waiting);
+            if let Ok(conn) = self.db.lock() {
+                let _ = store::put_join(&conn, &join);
+            }
+        }
+    }
+
+    /// What a run learns about one pending join, as `waiting_json` text, or `None` while this account's `add` is
+    /// not (yet) in the space's log under this account's keys.
+    async fn pending_waiting(&mut self, join: &JoinRow) -> Option<String> {
+        let whole = read_whole_log(self.relay, &join.space_id).await.ok()?;
+        let replayed = replay_log(
+            &whole.entries,
+            &ReplayOptions {
+                space_id: join.space_id.clone(),
+                remembered: None,
+            },
+        )
+        .ok()?;
+        let account = self.session.account_id.clone();
+        let member = member_of(&replayed, &account)?.clone();
+        let ours = self
+            .session
+            .personal()
+            .and_then(|space| space.keyring.identity_public())?;
+        if member.public_keys.x25519 != to_hex(ours.0) || member.public_keys.ed25519 != to_hex(ours.1) {
+            return None;
+        }
+        let inviter =
+            latest_add_author(&whole.entries, &account).unwrap_or_else(|| account.clone());
+        let safety = member_of(&replayed, &inviter).and_then(|inviter_member| {
+            safety_code(
+                &from_hex(&inviter_member.public_keys.x25519).ok()?,
+                &from_hex(&inviter_member.public_keys.ed25519).ok()?,
+            )
+            .ok()
+        });
+        let name = match (&join.genesis, &safety) {
+            (Some(genesis), Some(code)) => {
+                self.pending_inviter_name(join, &whole, genesis, &inviter, code)
+                    .await
+            }
+            _ => None,
+        };
+        Some(
+            serde_json::json!({
+                "inviterName": name,
+                "inviterSafetyCode": safety,
+                "role": member.role.as_str(),
+            })
+            .to_string(),
+        )
+    }
+
+    /// The inviter's card name for a pending join, read through an ephemeral accept (whose code is the inviter's
+    /// own, from the log) and pull. `None` when either does not check out: the name is a claim the person compares
+    /// with the safety code, never a trust decision.
+    async fn pending_inviter_name(
+        &mut self,
+        join: &JoinRow,
+        whole: &WholeLog,
+        genesis: &str,
+        inviter: &str,
+        code: &str,
+    ) -> Option<String> {
+        let account = self.session.account_id.clone();
+        let identity = self
+            .session
+            .personal()
+            .and_then(|space| identity_of(&space.keyring))?;
+        let envelopes: Vec<crate::sync::core::log_envelopes::Envelope> = whole
+            .envelopes
+            .iter()
+            .filter(|envelope| envelope.recipient == account)
+            .map(|envelope| crate::sync::core::log_envelopes::Envelope {
+                recipient: envelope.recipient.clone(),
+                epoch: envelope.epoch,
+                sealed: envelope.sealed.clone(),
+            })
+            .collect();
+        let pending = PendingJoin {
+            space_id: join.space_id.clone(),
+            invite_id: join.invite_id.clone().unwrap_or_default(),
+            genesis: genesis.to_string(),
+            inviter: inviter.to_string(),
+            requested_at: join.requested_at.unwrap_or(0),
+        };
+        let mut accepted = {
+            let mut random = OsRandom;
+            let mut env = Env {
+                now_ms: now_ms(),
+                random: &mut random,
+            };
+            share_accept(
+                &whole.entries,
+                &envelopes,
+                &pending,
+                &identity,
+                &account,
+                code,
+                None,
+                &mut env,
+            )
+            .ok()?
+        };
+        let mut random = OsRandom;
+        let pulled = pull_settled(
+            self.relay,
+            &join.space_id,
+            &mut accepted.state,
+            &mut accepted.keyring,
+            &mut random,
+        )
+        .await;
+        pulled
+            .iter()
+            .find(|record| record.record_type == "sync.card" && record.id == inviter)
+            .and_then(|record| match record.fields.get("name") {
+                Some((JsonValue::Str(name), _)) => Some(name.clone()),
+                _ => None,
+            })
     }
 
     /// The account step, the first thing every run does (`docs/sync-adapter.md`, "The account step"). It reads `GET /v1/me`.
@@ -244,6 +716,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// The daily copy, the recheck, the local records, a pull, a push, and, after a push, a settled pull and the device
     /// comparison.
     async fn sync_pass(&mut self) -> Result<(), Stop> {
+        // Whether this pass pushed is per space: the settle-and-compare step follows only this space's push.
+        self.pushed = false;
         // A batch an earlier run sent and never settled (the app was killed during the push) is unknown here. Its records
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
@@ -691,10 +1165,23 @@ impl<'a, R: RelayPort> Run<'a, R> {
     }
 }
 
+/// The author of the latest `add` entry naming `account_id`: who vouched this account into the space, as the log
+/// itself tells it. `None` when no `add` names the account (a genesis member, or not a member).
+fn latest_add_author(entries: &[JsonValue], account_id: &str) -> Option<String> {
+    entries.iter().rev().find_map(|raw| {
+        let entry = entry_shape(raw)?;
+        if entry.kind == Kind::Add && body_text(&entry.body, "account_id") == account_id {
+            Some(entry.author.clone())
+        } else {
+            None
+        }
+    })
+}
+
 /// Writes what a step settled, and the state of the space it ran on, in one `IMMEDIATE` transaction. Gives the records the
-/// mapper wrote, which the run counts as applied once the commit has gone through. Only the ledger space is `mapped`: a step
-/// on any other space that settles records, or flags them, fails the commit, since the mapper cannot take them, and the run
-/// stops with `store-failed` rather than drop them.
+/// mapper wrote, which the run counts as applied once the commit has gone through. Only the ledger space is `mapped`:
+/// another space's settled records stay in its engine state only, since they have no table yet (ADR 0010, decisions 7
+/// and 8), so they are not applied, flagged or counted here — but the state that holds them is still saved.
 fn commit(
     db: &Mutex<Connection>,
     space: &str,
@@ -704,12 +1191,6 @@ fn commit(
     saved: &str,
     now: u64,
 ) -> Result<usize, String> {
-    let settles = outputs
-        .iter()
-        .any(|output| matches!(output, Output::Apply { .. } | Output::LocalRefused { .. }));
-    if !mapped && (settles || !flags.is_empty()) {
-        return Err(format!("the space {space} has no mapper"));
-    }
     let mut conn = db
         .lock()
         .map_err(|_| "the database lock is poisoned".to_string())?;
@@ -717,6 +1198,12 @@ fn commit(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| format!("begin the commit: {e}"))?;
     let mut written = 0;
+    if !mapped {
+        // Another space's records have no mapper yet: they stay in the engine state saved below.
+        store::save_state(&tx, space, saved)?;
+        tx.commit().map_err(|e| format!("commit: {e}"))?;
+        return Ok(0);
+    }
     for output in outputs {
         match output {
             Output::Apply { records } => {
@@ -1068,6 +1555,7 @@ mod tests {
             origin: "https://relay.test".to_string(),
             token: None,
             ledger_space: ledger.clone(),
+            personal_space: ledger.clone(),
             spaces: BTreeMap::from([(
                 ledger,
                 SyncedSpace {

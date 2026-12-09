@@ -12,7 +12,14 @@ use serde_json::{Value, json};
 use crate::db::recurring_posting_id;
 use crate::sync::adapter::phone::{DATABASE, KEYSTORE, Outcome, run};
 use crate::sync::adapter::relay::{Failure, LogEnvelope, LogPage, Me, RelayPort, Reply};
+use crate::sync::adapter::relay_invites::{CreatedInvite, InviteRelay};
 use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::log_replay::{ReplayOptions, replay_log};
+use crate::sync::core::log_rules::Role;
+use crate::sync::core::log_state::member_of;
+use crate::sync::core::wire_invite::InviteListing;
+use crate::sync::core::wire_invite_fields::InviteRole;
+use crate::sync::core::wire_join::{JoinRequest, PendingRequest, validate_join_request};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::engine::test_relay::{Refusal, TestRelay};
 
@@ -76,33 +83,109 @@ impl Drop for Root {
     }
 }
 
+/// One space on the shared relay: its `TestRelay` storage and its open invites (ADR 0010, decision 4).
+#[derive(Default)]
+struct SpaceState {
+    relay: TestRelay,
+    invites: std::collections::BTreeMap<String, StoredInvite>,
+}
+
+/// One invite the relay registered, with the join request sent for it when one waits.
+struct StoredInvite {
+    invite_id: String,
+    role: String,
+    expires_at: i64,
+    created_by: String,
+    request: Option<JoinRequest>,
+    received_at: i64,
+}
+
+/// Everything the shared relay holds: which account each token reaches (a test registers its phones' tokens before
+/// their first command; an unregistered token reaches `ACCOUNT`, as the first phones did), each account's key
+/// bundle, and each space by id in creation order.
+#[derive(Default)]
+struct NetInner {
+    accounts: std::collections::BTreeMap<String, String>,
+    bundles: std::collections::BTreeMap<String, Value>,
+    spaces: std::collections::BTreeMap<String, SpaceState>,
+    order: Vec<String>,
+}
+
+impl NetInner {
+    /// The replayed log state of a space, for the membership and role checks the relay routes make.
+    fn log_state(&self, space: &str) -> Option<crate::sync::core::log_state::LogState> {
+        let state = self.spaces.get(space)?;
+        let entries: Vec<JsonValue> = state.relay.log().iter().map(from_serde).collect();
+        replay_log(
+            &entries,
+            &ReplayOptions {
+                space_id: space.to_string(),
+                remembered: None,
+            },
+        )
+        .ok()
+    }
+
+    /// This account's role in a space, or `None` when it is not a member (or the space is not there).
+    fn role_of(&self, space: &str, account: &str) -> Option<Role> {
+        self.log_state(space)
+            .and_then(|state| member_of(&state, account).map(|member| member.role))
+    }
+
+    fn generation_of(&self, space: &str) -> Option<String> {
+        let generation = self.spaces.get(space)?.relay.generation();
+        (!generation.is_empty()).then_some(generation)
+    }
+}
+
 /// The shared in-memory relay, the calls the phones made to it in order, and the origin and token each phone reached it with.
 #[derive(Clone)]
 struct Net {
-    relay: Arc<Mutex<TestRelay>>,
+    inner: Arc<Mutex<NetInner>>,
     calls: Arc<Mutex<Vec<&'static str>>>,
     reached: Arc<Mutex<Vec<(String, Option<String>)>>>,
 }
 
 impl Net {
     fn new() -> Self {
+        Net::with_accounts(&[])
+    }
+
+    /// A relay whose phones reach the account named for each token (each test account its own token).
+    fn with_accounts(accounts: &[(&str, &str)]) -> Self {
         Net {
-            relay: Arc::new(Mutex::new(TestRelay::default())),
+            inner: Arc::new(Mutex::new(NetInner {
+                accounts: accounts
+                    .iter()
+                    .map(|(token, account)| (token.to_string(), account.to_string()))
+                    .collect(),
+                ..NetInner::default()
+            })),
             calls: Arc::new(Mutex::new(Vec::new())),
             reached: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
-    /// Runs one command on the phone in `dir`. Every phone reaches the one shared relay.
+    /// Runs one command on the phone in `dir`. Every phone reaches the one shared relay, as the account its token
+    /// names (an unregistered token, the account the first phones used).
     fn command(&self, dir: &Path, command: &str, stdin: &str) -> Outcome {
         run(dir, command, stdin, |origin: &str, token: Option<&str>| {
             self.reached
                 .lock()
                 .unwrap()
                 .push((origin.to_string(), token.map(str::to_string)));
+            let account = self
+                .inner
+                .lock()
+                .unwrap()
+                .accounts
+                .get(token.unwrap_or_default())
+                .cloned()
+                .unwrap_or_else(|| ACCOUNT.to_string());
             Ok(Port {
-                relay: Arc::clone(&self.relay),
+                inner: Arc::clone(&self.inner),
                 calls: Arc::clone(&self.calls),
+                account,
             })
         })
     }
@@ -111,13 +194,26 @@ impl Net {
     fn calls(&self) -> usize {
         self.calls.lock().unwrap().len()
     }
+
+    /// Every byte the relay stores, across its spaces.
+    fn stored_bytes(&self) -> Vec<u8> {
+        let inner = self.inner.lock().unwrap();
+        let mut out = Vec::new();
+        for state in inner.spaces.values() {
+            out.extend_from_slice(&state.relay.stored_bytes());
+        }
+        out
+    }
 }
 
-/// One phone's port onto the shared relay: the account's calls over `TestRelay`, as `adapter/tests.rs`'s `Port` makes them,
-/// without its failure injection.
+/// One phone's port onto the shared relay, as one account: the space calls over the space's `TestRelay` and the
+/// invite routes over its invites (ADR 0010, decision 4), with the relay's own membership answers — a non-member
+/// gets `space-missing` everywhere but the join route, an invite is used once, and an `add` drops the account's
+/// invites.
 struct Port {
-    relay: Arc<Mutex<TestRelay>>,
+    inner: Arc<Mutex<NetInner>>,
     calls: Arc<Mutex<Vec<&'static str>>>,
+    account: String,
 }
 
 impl Port {
@@ -125,29 +221,42 @@ impl Port {
         self.calls.lock().unwrap().push(call);
     }
 
-    fn with<T>(&self, call: impl FnOnce(&mut TestRelay) -> T) -> T {
-        call(&mut *self.relay.lock().unwrap())
+    /// The caller must be a member of the space: what every space route but the join route answers otherwise.
+    fn require_member(inner: &NetInner, space: &str, account: &str) -> Result<(), Failure> {
+        match inner.role_of(space, account) {
+            Some(_) => Ok(()),
+            None => Err(Failure::SpaceMissing),
+        }
     }
 
-    fn generation_now(&self) -> Option<String> {
-        let generation = self.with(|relay| relay.generation());
-        (!generation.is_empty()).then_some(generation)
+    /// The caller must administer the space: owner or admin, the invite routes' rule.
+    fn require_admin(inner: &NetInner, space: &str, account: &str) -> Result<Role, Failure> {
+        match inner.role_of(space, account) {
+            None => Err(Failure::SpaceMissing),
+            Some(role @ (Role::Owner | Role::Admin)) => Ok(role),
+            Some(_) => Err(Failure::Refused("not-allowed")),
+        }
     }
+}
+
+fn generation(inner: &NetInner, space: &str) -> Option<String> {
+    inner.generation_of(space)
 }
 
 impl RelayPort for Port {
     async fn me(&self) -> Result<Reply<Me>, Failure> {
         self.note("me");
-        let (keys, spaces) = self.with(|relay| {
-            let bundle = relay.bundle();
-            (
-                (!bundle.is_null()).then_some(bundle),
-                relay.space_id().into_iter().collect::<Vec<String>>(),
-            )
-        });
+        let inner = self.inner.lock().unwrap();
+        let keys = inner.bundles.get(&self.account).cloned();
+        let spaces = inner
+            .order
+            .iter()
+            .filter(|id| inner.role_of(id, &self.account).is_some())
+            .cloned()
+            .collect();
         Ok(Reply {
             body: Me {
-                account_id: ACCOUNT.to_string(),
+                account_id: self.account.clone(),
                 keys,
                 keys_held: false,
                 spaces,
@@ -158,27 +267,57 @@ impl RelayPort for Port {
 
     async fn put_keys(&self, bundle: &Value) -> Result<Reply<()>, Failure> {
         self.note("put_keys");
-        self.with(|relay| relay.put_bundle(bundle));
+        self.inner
+            .lock()
+            .unwrap()
+            .bundles
+            .insert(self.account.clone(), bundle.clone());
         Ok(Reply {
             body: (),
-            generation: self.generation_now(),
+            generation: None,
         })
     }
 
     async fn create_space(&self, body: &Value) -> Result<Reply<()>, Failure> {
         self.note("create_space");
-        self.with(|relay| relay.create_space(body))
+        let space_id = body["entry"]["space_id"]
+            .as_str()
+            .ok_or(Failure::Refused("relay-refused"))?
+            .to_string();
+        let mut inner = self.inner.lock().unwrap();
+        if inner.spaces.contains_key(&space_id) {
+            return Err(Failure::Refused("relay-refused"));
+        }
+        let mut relay = TestRelay::default();
+        relay
+            .create_space(body)
             .map_err(|_| Failure::Refused("relay-refused"))?;
+        inner.order.push(space_id.clone());
+        let generation = {
+            let first = relay.generation();
+            (!first.is_empty()).then_some(first)
+        };
+        inner.spaces.insert(
+            space_id,
+            SpaceState {
+                relay,
+                invites: Default::default(),
+            },
+        );
         Ok(Reply {
             body: (),
-            generation: self.generation_now(),
+            generation,
         })
     }
 
-    async fn read_log(&self, _space: &str, after: Option<i64>) -> Result<Reply<LogPage>, Failure> {
+    async fn read_log(&self, space: &str, after: Option<i64>) -> Result<Reply<LogPage>, Failure> {
         self.note("read_log");
-        let (log, envelopes) = self.with(|relay| (relay.log(), relay.envelopes_of(ACCOUNT)));
-        let entries: Vec<JsonValue> = log
+        let inner = self.inner.lock().unwrap();
+        let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
+        Self::require_member(&inner, space, &self.account)?;
+        let entries: Vec<JsonValue> = state
+            .relay
+            .log()
             .iter()
             .map(from_serde)
             .filter(|entry| {
@@ -189,7 +328,9 @@ impl RelayPort for Port {
                 after.is_none_or(|from| n > from)
             })
             .collect();
-        let envelopes = envelopes
+        let envelopes = state
+            .relay
+            .all_envelopes()
             .into_iter()
             .map(|envelope| LogEnvelope {
                 recipient: envelope.recipient,
@@ -204,44 +345,268 @@ impl RelayPort for Port {
                 more: false,
                 notice: None,
             },
-            generation: self.generation_now(),
+            generation: generation(&inner, space),
         })
     }
 
-    async fn append_log(&self, _space: &str, body: &Value) -> Result<Reply<()>, Failure> {
+    async fn append_log(&self, space: &str, body: &Value) -> Result<Reply<()>, Failure> {
         self.note("append_log");
-        self.with(|relay| relay.append_log(body))
+        let mut inner = self.inner.lock().unwrap();
+        Self::require_member(&inner, space, &self.account)?;
+        let generation = generation(&inner, space);
+        let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
+        state
+            .relay
+            .append_log(body)
             .map_err(|_| Failure::Refused("relay-refused"))?;
+        // An invite is used once: an `add` drops every invite whose request names the added account.
+        let entry = &body["entry"];
+        if entry["kind"] == "add"
+            && let Some(added) = entry["body"]["account_id"].as_str()
+        {
+            state.invites.retain(|_, invite| {
+                invite
+                    .request
+                    .as_ref()
+                    .is_none_or(|request| request.account_id != added)
+            });
+        }
         Ok(Reply {
             body: (),
-            generation: self.generation_now(),
+            generation,
         })
     }
 
     async fn pull(
         &self,
-        _space: &str,
+        space: &str,
         cursor: i64,
         limit: usize,
     ) -> Result<Reply<JsonValue>, Failure> {
         self.note("pull");
-        let page = self.with(|relay| relay.pull(cursor, limit));
+        let inner = self.inner.lock().unwrap();
+        let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
+        Self::require_member(&inner, space, &self.account)?;
+        let page = state.relay.pull(cursor, limit);
         Ok(Reply {
             body: from_serde(&page),
-            generation: self.generation_now(),
+            generation: generation(&inner, space),
         })
     }
 
-    async fn push(&self, _space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+    async fn push(&self, space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
         self.note("push");
-        match self.with(|relay| relay.push(ACCOUNT, body)) {
+        let mut inner = self.inner.lock().unwrap();
+        Self::require_member(&inner, space, &self.account)?;
+        let generation = generation(&inner, space);
+        let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
+        match state.relay.push(&self.account.clone(), body) {
             Ok(seqs) => Ok(Reply {
                 body: seqs,
-                generation: self.generation_now(),
+                generation,
             }),
             Err(Refusal::Stale(ids)) => Err(Failure::Stale(ids)),
             Err(Refusal::Malformed(_)) => Err(Failure::Refused("relay-refused")),
         }
+    }
+}
+
+impl InviteRelay for Port {
+    async fn create_invite(
+        &self,
+        space: &str,
+        body: &Value,
+    ) -> Result<Reply<CreatedInvite>, Failure> {
+        self.note("create_invite");
+        let invite_id = body["invite_id"]
+            .as_str()
+            .ok_or(Failure::Refused("relay-refused"))?
+            .to_string();
+        let role = body["role"]
+            .as_str()
+            .ok_or(Failure::Refused("relay-refused"))?
+            .to_string();
+        let expires_at = body["expires_at"]
+            .as_i64()
+            .ok_or(Failure::Refused("relay-refused"))?;
+        let mut inner = self.inner.lock().unwrap();
+        let caller = Self::require_admin(&inner, space, &self.account)?;
+        if role == "admin" && caller != Role::Owner {
+            return Err(Failure::Refused("not-allowed"));
+        }
+        let now = crate::sync::adapter::now_ms() as i64;
+        if expires_at <= now {
+            return Err(Failure::Refused("relay-refused"));
+        }
+        let kept = expires_at.min(now + 7 * 24 * 60 * 60 * 1000);
+        let generation = generation(&inner, space);
+        let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
+        if state.invites.contains_key(&invite_id) {
+            return Err(Failure::Refused("invite-exists"));
+        }
+        let open = state
+            .invites
+            .values()
+            .filter(|invite| invite.expires_at > now)
+            .count();
+        if open >= 20 {
+            return Err(Failure::Refused("too-many-invites"));
+        }
+        state.invites.insert(
+            invite_id.clone(),
+            StoredInvite {
+                invite_id: invite_id.clone(),
+                role,
+                expires_at: kept,
+                created_by: self.account.clone(),
+                request: None,
+                received_at: 0,
+            },
+        );
+        Ok(Reply {
+            body: CreatedInvite {
+                invite_id,
+                expires_at: kept,
+            },
+            generation,
+        })
+    }
+
+    async fn list_invites(&self, space: &str) -> Result<Reply<Vec<InviteListing>>, Failure> {
+        self.note("list_invites");
+        let inner = self.inner.lock().unwrap();
+        Self::require_admin(&inner, space, &self.account)?;
+        let now = crate::sync::adapter::now_ms() as i64;
+        let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
+        let listing = state
+            .invites
+            .values()
+            .filter(|invite| invite.expires_at > now)
+            .map(|invite| InviteListing {
+                invite_id: invite.invite_id.clone(),
+                role: InviteRole::parse(&invite.role).unwrap_or(InviteRole::Reader),
+                expires_at: invite.expires_at,
+                created_by: invite.created_by.clone(),
+                request: invite.request.as_ref().map(|request| PendingRequest {
+                    request: request.clone(),
+                    received_at: invite.received_at,
+                }),
+            })
+            .collect();
+        Ok(Reply {
+            body: listing,
+            generation: generation(&inner, space),
+        })
+    }
+
+    async fn delete_invite(
+        &self,
+        space: &str,
+        invite_id: &str,
+    ) -> Result<Reply<()>, Failure> {
+        self.note("delete_invite");
+        let mut inner = self.inner.lock().unwrap();
+        Self::require_admin(&inner, space, &self.account)?;
+        let generation = generation(&inner, space);
+        let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
+        if state.invites.remove(invite_id).is_none() {
+            return Err(Failure::Refused("invite-missing"));
+        }
+        Ok(Reply {
+            body: (),
+            generation,
+        })
+    }
+
+    async fn post_join(
+        &self,
+        space: &str,
+        invite_id: &str,
+        body: &Value,
+    ) -> Result<Reply<()>, Failure> {
+        self.note("post_join");
+        let request = validate_join_request(Some(&from_serde(body)))
+            .map_err(|_| Failure::Refused("relay-refused"))?;
+        if request.account_id != self.account {
+            return Err(Failure::Refused("account-not-caller"));
+        }
+        let mut inner = self.inner.lock().unwrap();
+        if inner.role_of(space, &self.account).is_some() {
+            return Err(Failure::Refused("already-member"));
+        }
+        let now = crate::sync::adapter::now_ms() as i64;
+        let generation = generation(&inner, space);
+        let state = inner
+            .spaces
+            .get_mut(space)
+            .ok_or(Failure::Refused("invite-missing"))?;
+        let invite = state
+            .invites
+            .get_mut(invite_id)
+            .ok_or(Failure::Refused("invite-missing"))?;
+        if invite.expires_at <= now {
+            return Err(Failure::Refused("invite-missing"));
+        }
+        if let Some(existing) = &invite.request {
+            // The same caller sending the same body again answers as the first did; any other second request is used.
+            if *existing == request {
+                return Ok(Reply {
+                    body: (),
+                    generation,
+                });
+            }
+            return Err(Failure::Refused("invite-used"));
+        }
+        invite.request = Some(request);
+        invite.received_at = now.max(1);
+        Ok(Reply {
+            body: (),
+            generation,
+        })
+    }
+
+    async fn get_join(
+        &self,
+        space: &str,
+        invite_id: &str,
+    ) -> Result<Reply<()>, Failure> {
+        self.note("get_join");
+        let inner = self.inner.lock().unwrap();
+        let generation = generation(&inner, space);
+        let state = inner.spaces.get(space).ok_or(Failure::Refused("invite-missing"))?;
+        let invite = state
+            .invites
+            .get(invite_id)
+            .ok_or(Failure::Refused("invite-missing"))?;
+        match &invite.request {
+            Some(request) if request.account_id == self.account => Ok(Reply {
+                body: (),
+                generation,
+            }),
+            _ => Err(Failure::Refused("invite-missing")),
+        }
+    }
+
+    async fn delete_join(
+        &self,
+        space: &str,
+        invite_id: &str,
+    ) -> Result<Reply<()>, Failure> {
+        self.note("delete_join");
+        let mut inner = self.inner.lock().unwrap();
+        Self::require_admin(&inner, space, &self.account)?;
+        let generation = generation(&inner, space);
+        let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
+        let invite = state
+            .invites
+            .get_mut(invite_id)
+            .ok_or(Failure::Refused("invite-missing"))?;
+        invite.request = None;
+        invite.received_at = 0;
+        Ok(Reply {
+            body: (),
+            generation,
+        })
     }
 }
 
@@ -407,7 +772,7 @@ fn two_phones_share_their_records_through_one_relay() {
     assert_eq!(snapshot(&a), snapshot(&b));
 
     // The relay holds the memo only as ciphertext, and every phone reached it at the origin and with the token it was given.
-    let stored = net.relay.lock().unwrap().stored_bytes();
+    let stored = net.stored_bytes();
     assert!(!contains(&stored, MEMO), "the relay holds the memo as text");
     let reached = net.reached.lock().unwrap().clone();
     assert!(
@@ -799,4 +1164,402 @@ fn an_unreadable_keystore_stops_the_command_and_keeps_the_state() {
         "idle",
         "the state was kept"
     );
+}
+// ---------------------------------------------------------------------------------------------
+// Sharing (ADR 0010): three accounts in process, each with its own phone directory and token.
+
+const TOKEN_A: &str = "token-a";
+const TOKEN_B: &str = "token-b";
+const TOKEN_C: &str = "token-c";
+
+/// The shared relay with one registered account per token, as the phones' `relayUrl` and token name them.
+fn share_net() -> Net {
+    Net::with_accounts(&[
+        (TOKEN_A, "acct-a"),
+        (TOKEN_B, "acct-b"),
+        (TOKEN_C, "acct-c"),
+    ])
+}
+
+/// Runs a command that must succeed, and gives its reply object.
+fn ok(net: &Net, dir: &Path, command: &str, stdin: &Value) -> Value {
+    let outcome = net.command(dir, command, &input(stdin.clone()));
+    assert_eq!(outcome.exit, 0, "{command}: {}", outcome.stderr);
+    reply(&outcome)
+}
+
+/// Runs a command that must succeed with no stdin, and gives its reply object.
+fn ok0(net: &Net, dir: &Path, command: &str) -> Value {
+    let outcome = net.command(dir, command, "");
+    assert_eq!(outcome.exit, 0, "{command}: {}", outcome.stderr);
+    reply(&outcome)
+}
+
+/// Runs a command that must fail with the fixed code.
+fn fails(net: &Net, dir: &Path, command: &str, stdin: &Value, code: &str) {
+    let outcome = net.command(dir, command, &input(stdin.clone()));
+    assert_eq!(outcome.exit, 1, "{command}: {}", outcome.stderr);
+    assert_eq!(
+        reply(&outcome),
+        json!({"ok": false, "error": code}),
+        "{command}"
+    );
+}
+
+/// Turns Sync on for one account, with the password every test account shares.
+fn turn_on_account(net: &Net, dir: &Path, token: &str) {
+    ok(
+        net,
+        dir,
+        "turn-on",
+        &json!({"relayUrl": ORIGIN, "token": token, "password": PASSWORD}),
+    );
+}
+
+/// Writes SQL into a phone, as `phone_tests`' books do.
+fn sql(net: &Net, dir: &Path, text: &str) {
+    ok(net, dir, "sql", &json!({"sql": text}));
+}
+
+/// The safety code `account` shows in a space's members, read on the phone asking.
+fn member_code(net: &Net, dir: &Path, space_id: &str, account: &str) -> String {
+    let members = ok(net, dir, "members", &json!({"spaceId": space_id}));
+    members["members"]
+        .as_array()
+        .expect("a members list")
+        .iter()
+        .find(|member| member["accountId"] == account)
+        .unwrap_or_else(|| panic!("{account} is a member"))
+        ["safetyCode"]
+        .as_str()
+        .expect("a safety code")
+        .to_string()
+}
+
+/// One space's view in a phone's `spaces` list.
+fn space_view(net: &Net, dir: &Path, space_id: &str) -> Value {
+    let spaces = ok0(net, dir, "spaces");
+    spaces["spaces"]
+        .as_array()
+        .expect("a spaces list")
+        .iter()
+        .find(|space| space["spaceId"] == space_id)
+        .unwrap_or_else(|| panic!("space {space_id} is listed"))
+        .clone()
+}
+
+/// A household with A's books in it, a writer invite sent, and B's join request waiting on A's phone. Gives the two
+/// phone directories, the household id, the invite id, the link, B's safety code (which A types to admit) and A's
+/// safety code in the household (which B types to accept).
+fn household_before_admit(root: &Root, net: &Net) -> (PathBuf, PathBuf, String, String, String, String, String) {
+    let (a, b) = (root.phone("a"), root.phone("b"));
+    turn_on_account(net, &a, TOKEN_A);
+    sql(net, &a, &format!("{BOOKS}{}", padding()));
+    ok0(net, &a, "sync");
+    let created = ok(
+        net,
+        &a,
+        "space-create",
+        &json!({"kind": "household", "name": "Household", "myName": "Ana A"}),
+    );
+    let household_id = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(net, &a, "sync");
+    let invited = ok(
+        net,
+        &a,
+        "invite",
+        &json!({"spaceId": household_id, "role": "writer"}),
+    );
+    let invite_id = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link = invited["link"].as_str().expect("a link").to_string();
+    turn_on_account(net, &b, TOKEN_B);
+    let joined = ok(
+        net,
+        &b,
+        "join-space",
+        &json!({"link": link, "myName": "Bo B"}),
+    );
+    let b_safety = joined["safetyCode"]
+        .as_str()
+        .expect("a safety code")
+        .to_string();
+    let a_code = member_code(net, &a, &household_id, "acct-a");
+    (a, b, household_id, invite_id, link, b_safety, a_code)
+}
+
+/// A runs `requests` (B's request checks out, with B's name and code) and admits B with B's code.
+fn admit_b(net: &Net, a: &Path, invite_id: &str, b_safety: &str) {
+    let requests = ok0(net, a, "requests");
+    let ready = requests["requests"]
+        .as_array()
+        .expect("a requests list")
+        .iter()
+        .find(|request| request["inviteId"] == invite_id)
+        .expect("B's request waits")
+        .clone();
+    assert_eq!(ready["status"], "ready");
+    assert_eq!(ready["name"], "Bo B");
+    assert_eq!(ready["safetyCode"], b_safety);
+    assert_eq!(ready["accountId"], "acct-b");
+    ok(
+        net,
+        a,
+        "admit",
+        &json!({"inviteId": invite_id, "code": b_safety}),
+    );
+}
+
+#[test]
+fn three_accounts_share_a_household_ledger() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+
+    // B's run learns who added it (the inviter's card name, safety code and the role) without syncing the space.
+    ok0(&net, &b, "sync");
+    let waiting = space_view(&net, &b, &household_id);
+    assert_eq!(waiting["kind"], Value::Null, "not readable before the accept");
+    assert_eq!(waiting["ledger"], false);
+    assert_eq!(waiting["waiting"]["inviterName"], "Ana A");
+    assert_eq!(waiting["waiting"]["inviterSafetyCode"], a_code);
+    assert_eq!(waiting["waiting"]["role"], "writer");
+
+    let accepted = ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    assert_eq!(accepted["kind"], "household");
+    assert_eq!(accepted["role"], "writer");
+    assert_eq!(accepted["ledger"], true);
+    ok0(&net, &b, "sync");
+    assert_eq!(snapshot(&b), snapshot(&a), "B's ledger tables are A's");
+    assert!(
+        snapshot(&b).contains(&format!("record|rec_spend|{MEMO}|98765")),
+        "A's spending record came over"
+    );
+
+    // B writes a record in the household; A's next run has it.
+    sql(
+        &net,
+        &b,
+        "INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+            payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+          VALUES ('rec_b1', 'spending', 1234, 'THB', '2026-01-03', '09:15', 'bank_test', 'cat_test', 'Bakery', 'bakery',
+            'bought on B', 'manual', 'ok', 1, 1, '2026-01-03T02:15:00.000Z', '2026-01-03T02:15:00.000Z');",
+    );
+    ok0(&net, &b, "sync");
+    ok0(&net, &a, "sync");
+    assert!(
+        snapshot(&a).contains(&"record|rec_b1|bought on B|1234".to_string()),
+        "B's record reached A: {:?}",
+        snapshot(&a)
+    );
+
+    // Both phones list the same two members, with names and roles. B syncs once more to pull the card A wrote
+    // for it at the admit (A pushed it on the sync that brought B's record).
+    ok0(&net, &b, "sync");
+    for (dir, you) in [(&a, "acct-a"), (&b, "acct-b")] {
+        let members = ok(&net, dir, "members", &json!({"spaceId": household_id}));
+        let list = members["members"].as_array().expect("a members list");
+        assert_eq!(list.len(), 2, "two members");
+        let ana = list
+            .iter()
+            .find(|member| member["accountId"] == "acct-a")
+            .expect("Ana");
+        assert_eq!(ana["name"], "Ana A");
+        assert_eq!(ana["role"], "owner");
+        assert_eq!(ana["you"], you == "acct-a");
+        let bo = list
+            .iter()
+            .find(|member| member["accountId"] == "acct-b")
+            .expect("Bo");
+        assert_eq!(bo["name"], "Bo B");
+        assert_eq!(bo["role"], "writer");
+        assert_eq!(bo["you"], you == "acct-b");
+    }
+
+    let b_household = space_view(&net, &b, &household_id);
+    assert_eq!(b_household["kind"], "household");
+    assert_eq!(b_household["name"], "Household");
+    assert_eq!(b_household["ledger"], true);
+}
+
+#[test]
+fn a_summary_space_accepted_as_a_reader_moves_no_ledger() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, c) = (root.phone("a"), root.phone("c"));
+    turn_on_account(&net, &a, TOKEN_A);
+    let created = ok(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "summary", "name": "Summary A", "myName": "Ana A"}),
+    );
+    let space_id = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(&net, &a, "sync");
+    let invited = ok(&net, &a, "invite", &json!({"spaceId": space_id}));
+    assert_eq!(invited["role"], "reader", "a summary invite defaults to reader");
+    let invite_id = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link = invited["link"].as_str().expect("a link").to_string();
+
+    turn_on_account(&net, &c, TOKEN_C);
+    let before = snapshot(&c);
+    let joined = ok(
+        &net,
+        &c,
+        "join-space",
+        &json!({"link": link, "myName": "Cid C"}),
+    );
+    let c_safety = joined["safetyCode"]
+        .as_str()
+        .expect("a safety code")
+        .to_string();
+    let a_code = member_code(&net, &a, &space_id, "acct-a");
+    ok(
+        &net,
+        &a,
+        "admit",
+        &json!({"inviteId": invite_id, "code": c_safety}),
+    );
+    let accepted = ok(
+        &net,
+        &c,
+        "accept",
+        &json!({"spaceId": space_id, "code": a_code}),
+    );
+    assert_eq!(accepted["kind"], "summary");
+    assert_eq!(accepted["role"], "reader");
+    assert_eq!(accepted["ledger"], false, "a reader's ledger stays put");
+    ok0(&net, &c, "sync");
+    assert_eq!(snapshot(&c), before, "C's own tables are unchanged");
+    let view = space_view(&net, &c, &space_id);
+    assert_eq!(view["kind"], "summary");
+    assert_eq!(view["ledger"], false);
+}
+
+#[test]
+fn sharing_refusals_name_their_codes() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+
+    // A link to another relay is refused before anything is sent.
+    let c = root.phone("c");
+    turn_on_account(&net, &c, TOKEN_C);
+    let other_relay = link.replace("relay.test", "other.example");
+    let calls_before = net.calls();
+    fails(
+        &net,
+        &c,
+        "join-space",
+        &json!({"link": other_relay, "myName": "Cid C"}),
+        "relay-mismatch",
+    );
+    assert_eq!(net.calls(), calls_before, "nothing reached the relay");
+
+    // A wrong code refuses the admit, and nothing is appended.
+    fails(
+        &net,
+        &a,
+        "admit",
+        &json!({"inviteId": invite_id, "code": "0000 0000 0000"}),
+        "code-mismatch",
+    );
+
+    admit_b(&net, &a, &invite_id, &b_safety);
+
+    // A wrong code refuses the accept.
+    fails(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": "0000 0000 0000"}),
+        "code-mismatch",
+    );
+
+    // Accepting into a household with a non-empty ledger is refused, and keeps nothing.
+    sql(&net, &c, &format!("{BOOKS}{}", padding()));
+    let invited = ok(
+        &net,
+        &a,
+        "invite",
+        &json!({"spaceId": household_id, "role": "writer"}),
+    );
+    let invite2 = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link2 = invited["link"].as_str().expect("a link").to_string();
+    let joined = ok(
+        &net,
+        &c,
+        "join-space",
+        &json!({"link": link2, "myName": "Cid C"}),
+    );
+    let c_safety = joined["safetyCode"]
+        .as_str()
+        .expect("a safety code")
+        .to_string();
+    ok(
+        &net,
+        &a,
+        "admit",
+        &json!({"inviteId": invite2, "code": c_safety}),
+    );
+    let c_before = snapshot(&c);
+    fails(
+        &net,
+        &c,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+        "join-needs-empty-ledger",
+    );
+    assert_eq!(snapshot(&c), c_before, "C's tables are as they were");
+    let view = space_view(&net, &c, &household_id);
+    assert_eq!(view["ledger"], false, "nothing was kept as the ledger space");
+    assert_eq!(view["kind"], Value::Null, "no space row was kept");
+
+    // A second household is refused while the ledger is in one.
+    fails(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "household", "name": "Second", "myName": "Ana A"}),
+        "already-in-household",
+    );
+}
+
+#[test]
+fn a_second_phone_of_the_creator_switches_its_ledger_by_the_pointer() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+    ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    ok0(&net, &b, "sync");
+    assert_eq!(snapshot(&b), snapshot(&a));
+
+    // A's second phone joins the account's personal space, as "add this phone" does, and its first run follows
+    // the `sync.ledger` pointer another phone of the account wrote.
+    let a2 = root.phone("a2");
+    ok(
+        &net,
+        &a2,
+        "add-phone",
+        &json!({"relayUrl": ORIGIN, "token": TOKEN_A, "password": PASSWORD}),
+    );
+    ok0(&net, &a2, "sync");
+    let view = space_view(&net, &a2, &household_id);
+    assert_eq!(view["ledger"], true, "the second phone's ledger is in the household");
+    assert_eq!(view["kind"], "household");
+    assert_eq!(snapshot(&a2), snapshot(&a), "the second phone has the same rows");
 }

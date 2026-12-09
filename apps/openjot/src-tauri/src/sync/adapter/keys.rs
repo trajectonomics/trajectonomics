@@ -98,6 +98,19 @@ pub fn is_device_id(text: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
+/// The account identity a keyring holds, rebuilt for the sharing operations that take one (`share::create_space`,
+/// `share::accept`): the X25519 private key and the identity's public halves and signing seed, which the keyring
+/// already keeps. `None` when the keyring holds no identity (a keyring made only to open envelopes).
+pub fn identity_of(keyring: &Keyring) -> Option<Identity> {
+    let (x25519_public, ed25519_public) = keyring.identity_public()?;
+    Some(Identity {
+        x25519_private: Zeroizing::new(keyring.x25519_private().to_vec()),
+        x25519_public: x25519_public.to_vec(),
+        ed25519_seed: Zeroizing::new(keyring.signing_seed()?.to_vec()),
+        ed25519_public: ed25519_public.to_vec(),
+    })
+}
+
 /// Rebuilds the keyring of a phone whose state was saved: the identity's keys, and each epoch's keys, opened from the
 /// envelope the state keeps for it against the commitment the log signed. Nothing else is stored, so nothing else is read.
 pub fn rebuild_keyring(identity: &Identity, state: &EngineState) -> Result<Keyring, &'static str> {
