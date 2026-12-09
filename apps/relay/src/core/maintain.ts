@@ -21,6 +21,7 @@ export function maintain(
 	for (const spaceId of storage.spaceIds()) {
 		const store = storage.space(spaceId)
 		store.prune({ historyBefore, rateBeforeMinute })
+		store.dropExpiredInvites(now)
 		const tombstone = store.tombstone()
 		if (
 			tombstone?.kind === "deleted" &&
