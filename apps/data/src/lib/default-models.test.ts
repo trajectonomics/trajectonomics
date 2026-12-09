@@ -28,7 +28,7 @@ describe("defaultModels", () => {
 			row("claude", "claude-sonnet-5-5", 900),
 			row("claude", "claude-haiku-5-5", 50),
 		])
-		expect(selected).toEqual(new Set(["gemini-4-neon", "claude-opus-5-5"]))
+		expect(selected).toEqual(new Set(["antigravity:gemini-4-neon", "claude:claude-opus-5-5"]))
 	})
 
 	test("adds nothing for a headline model the rows never name", () => {
@@ -40,7 +40,7 @@ describe("defaultModels", () => {
 			row("mistral", "mistral-small", 120),
 			row("mistral", "mistral-large", 500),
 		])
-		expect(selected).toEqual(new Set(["mistral-large"]))
+		expect(selected).toEqual(new Set(["mistral:mistral-large"]))
 	})
 
 	test("pools a plan's effort variants before picking its largest model", () => {
@@ -49,7 +49,7 @@ describe("defaultModels", () => {
 			row("mistral", "claude-opus-5-5-medium", 40),
 			row("mistral", "claude-sonnet-5-5", 50),
 		])
-		expect(selected).toEqual(new Set(["claude-opus-5-5"]))
+		expect(selected).toEqual(new Set(["mistral:claude-opus-5-5"]))
 	})
 
 	test("keeps the pick deterministic on a token tie", () => {
@@ -57,7 +57,7 @@ describe("defaultModels", () => {
 			row("mistral", "mistral-small", 100),
 			row("mistral", "mistral-large", 100),
 		])
-		expect(selected).toEqual(new Set(["mistral-large"]))
+		expect(selected).toEqual(new Set(["mistral:mistral-large"]))
 	})
 
 	test("is empty without rows", () => {
@@ -101,7 +101,7 @@ describe("defaultModels", () => {
 			[row("meta", "muse-ember-1.0", 100), row("meta", "muse-spark-1.3", 50)],
 			[peak],
 		)
-		expect(selected).toEqual(new Set(["muse-spark-1.3"]))
+		expect(selected).toEqual(new Set(["meta:muse-spark-1.3"]))
 	})
 
 	test("gives a barless plan nothing when the peaks are known", () => {
@@ -159,6 +159,6 @@ describe("defaultModels", () => {
 			[row("claude", "claude-opus-5-5", 10), row("claude", "claude-sonnet-5-5", 900)],
 			[peak],
 		)
-		expect(selected).toEqual(new Set(["claude-opus-5-5"]))
+		expect(selected).toEqual(new Set(["claude:claude-opus-5-5"]))
 	})
 })

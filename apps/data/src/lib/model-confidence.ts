@@ -57,11 +57,11 @@ export function modelEntries(
 	return entries
 }
 
-/** The pooled model keys with a high-confidence estimate in some plan. */
+/** The plan-scoped keys (`plan:model`) with a high-confidence estimate. */
 export function highConfidenceModels(plans: readonly PlanPeak[]): ReadonlySet<string> {
 	const keys = new Set<string>()
-	for (const { model, entry } of modelEntries(plans).values()) {
-		if (isHighConfidence(entry)) keys.add(model)
+	for (const { plan, model, entry } of modelEntries(plans).values()) {
+		if (isHighConfidence(entry)) keys.add(`${plan}:${model}`)
 	}
 	return keys
 }
@@ -128,9 +128,11 @@ export function barModels(plans: readonly PlanPeak[]): ReadonlyMap<string, Reado
 	return byPlan
 }
 
-/** Every pooled model key with a solo-bar estimate in some plan. */
+/** Every plan-scoped key (`plan:model`) with a solo-bar estimate in its plan. */
 export function barModelKeys(plans: readonly PlanPeak[]): ReadonlySet<string> {
 	const keys = new Set<string>()
-	for (const models of barModels(plans).values()) for (const model of models) keys.add(model)
+	for (const [plan, models] of barModels(plans)) {
+		for (const model of models) keys.add(`${plan}:${model}`)
+	}
 	return keys
 }

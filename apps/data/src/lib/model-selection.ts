@@ -1,6 +1,7 @@
 import { limitModelKey } from "../core/limit-model-key"
 import { defaultModels } from "./default-models"
 import { barModels, highConfidenceSelection } from "./model-confidence"
+import { expandModelKey, scopedModelKey } from "./model-filter"
 import type { PresetName } from "./plan-selection"
 import type { PlanPeak, UsageRow } from "./types"
 
@@ -10,10 +11,10 @@ import type { PlanPeak, UsageRow } from "./types"
  */
 export const ALL_MODELS: unique symbol = Symbol("all models")
 
-/** The models a person chose: null is the Default set, ALL_MODELS every model, a set its own ids. */
+/** The models a person chose: null is Default, ALL_MODELS every model, a set its plan-scoped keys. */
 export type ModelChoice = ReadonlySet<string> | null | typeof ALL_MODELS
 
-/** The models a filter shows: the ids to show, or null for every model. */
+/** The models a filter shows: the plan-scoped keys to show, or null for every model. */
 export type ModelSelection = ReadonlySet<string> | null
 
 function decodeEntry(entry: string): string {
@@ -58,13 +59,16 @@ export function modelsToSearch(search: string, selection: ModelChoice): string {
 	return next === "" ? "" : `?${next}`
 }
 
-/** Every pooled model key the usage rows name: effort variants count once, under their pooled key. */
+/**
+ * Every plan-scoped key (`plan:model`) the usage rows name: effort variants count once per plan,
+ * under their pooled key.
+ */
 export function knownModels(rows: readonly UsageRow[]): ReadonlySet<string> {
-	return new Set(rows.map((row) => limitModelKey(row.model)))
+	return new Set(rows.map((row) => scopedModelKey(row.plan, row.model)))
 }
 
 /**
- * The models the Models menu lists: per plan, the pooled keys the rows name that also have a
+ * The models the Models menu lists: per plan, the scoped keys the rows name that also have a
  * solo-bar estimate in that plan, so the filter matches the bars the Limits chart can draw and
  * the menu count. A model we used but never measured alone (Sonnet and Haiku so far) has no bar
  * to filter and stays out. Without peaks, or before any plan has a bar, the rows' models stand
@@ -78,11 +82,11 @@ export function menuModels(
 	if (plans === undefined || plans.length === 0) return known
 	const bars = barModels(plans)
 	if (bars.size === 0) return known
-	const listed = new Set<string>()
-	for (const row of rows) {
-		const key = limitModelKey(row.model)
-		if (bars.get(row.plan)?.has(key) === true) listed.add(key)
-	}
+	const listed = new Set(
+		rows
+			.filter((row) => bars.get(row.plan)?.has(limitModelKey(row.model)) === true)
+			.map((row) => scopedModelKey(row.plan, row.model)),
+	)
 	return listed.size === 0 ? known : listed
 }
 
@@ -96,15 +100,15 @@ export function knownModelSelection(
 	known: ReadonlySet<string>,
 ): ModelChoice {
 	if (selection === null || selection === ALL_MODELS || selection.size === 0) return selection
-	// An older address may name a raw effort id; it pools to its model's key.
-	const next = new Set([...selection].map((id) => limitModelKey(id)).filter((id) => known.has(id)))
+	const next = new Set<string>()
+	for (const id of selection) for (const key of expandModelKey(id, known)) next.add(key)
 	return next.size === 0 ? null : next
 }
 
 /**
  * The concrete filter a choice asks for. Default reads each plan's headline models off the rows
  * (giving way to a plan's firmest model when the headline is rough), All is every model, and an
- * explicit selection is its own pooled keys.
+ * explicit selection is its own plan-scoped keys.
  */
 export function resolvedModels(
 	choice: ModelChoice,

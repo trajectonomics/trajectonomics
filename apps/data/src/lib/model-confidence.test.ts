@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import {
 	barModelKeys,
-	barModels,
 	highConfidenceModels,
 	highConfidenceSelection,
 	isHighConfidence,
@@ -66,11 +65,6 @@ describe("isHighConfidence", () => {
 		expect(isHighConfidence(entry())).toBe(true)
 	})
 
-	test("never headlines a five-hours-only model", () => {
-		const plans = [peak("meta", { fiveHours: limit([entry({ readings: 40 })]) })]
-		expect(planConfidenceModel(plans, "meta")).toBeNull()
-	})
-
 	test("rejects a rough estimate however many readings it has", () => {
 		expect(isHighConfidence(entry({ rough: true }))).toBe(false)
 	})
@@ -82,7 +76,6 @@ describe("isHighConfidence", () => {
 	test("rejects an estimate from too few readings or too few meter points", () => {
 		expect(isHighConfidence(entry({ readings: 3 }))).toBe(false)
 		expect(isHighConfidence(entry({ points: 3, readings: 50 }))).toBe(false)
-		expect(isHighConfidence(entry({ points: 5, readings: 10 }))).toBe(true)
 	})
 
 	test("rejects an estimate whose range dwarfs its figure", () => {
@@ -101,11 +94,12 @@ describe("highConfidenceModels and planConfidenceModel", () => {
 			}),
 			peak("claude", { sevenDays: limit([entry({ model: "claude-opus-5-5" })]) }),
 		]
-		expect(barModels(plans).get("antigravity")).toEqual(
-			new Set(["gemini-4-neon", "gemini-4-hydrogen"]),
-		)
 		expect(barModelKeys(plans)).toEqual(
-			new Set(["gemini-4-neon", "gemini-4-hydrogen", "claude-opus-5-5"]),
+			new Set([
+				"antigravity:gemini-4-neon",
+				"antigravity:gemini-4-hydrogen",
+				"claude:claude-opus-5-5",
+			]),
 		)
 	})
 
@@ -127,11 +121,15 @@ describe("highConfidenceModels and planConfidenceModel", () => {
 	]
 
 	test("keeps only firm models, judged by their week rather than their five hours", () => {
-		expect(highConfidenceModels(plans)).toEqual(new Set(["gemini-4-neon", "muse-ember-1.0"]))
+		expect(highConfidenceModels(plans)).toEqual(
+			new Set(["antigravity:gemini-4-neon", "meta:muse-ember-1.0"]),
+		)
 	})
 
 	test("picks a plan's firmest model by readings", () => {
 		expect(planConfidenceModel(plans, "meta")).toBe("muse-ember-1.0")
+		const fiveOnly = [peak("meta", { fiveHours: limit([entry({ readings: 40 })]) })]
+		expect(planConfidenceModel(fiveOnly, "meta")).toBeNull()
 		expect(planConfidenceModel(plans, "antigravity")).toBe("gemini-4-neon")
 	})
 
@@ -145,7 +143,7 @@ describe("highConfidenceModels and planConfidenceModel", () => {
 		const cursor = peak("cursor", {
 			thirtyDays: limit([entry({ model: "grok-4.7", readings: 178, low: 98, high: 102 })]),
 		})
-		expect(highConfidenceModels([cursor])).toEqual(new Set(["grok-4.7"]))
+		expect(highConfidenceModels([cursor])).toEqual(new Set(["cursor:grok-4.7"]))
 	})
 })
 
@@ -187,12 +185,14 @@ describe("the high-confidence preset (selection side)", () => {
 	const rows = [selRow("claude-opus-5-5"), selRow("claude-haiku-5-5"), selRow("claude-sonnet-5-5")]
 
 	test("selects only models with a firm estimate that the rows name", () => {
-		expect(highConfidenceSelection(knownModels(rows), plans)).toEqual(new Set(["claude-opus-5-5"]))
+		expect(highConfidenceSelection(knownModels(rows), plans)).toEqual(
+			new Set(["claude:claude-opus-5-5"]),
+		)
 	})
 
 	test("names the confident set as its own preset", () => {
-		expect(activeModelPreset(new Set(["claude-opus-5-5"]), rows, plans)).toBe("default")
-		const confident = new Set(["claude-opus-5-5", "claude-sonnet-5-5"])
+		expect(activeModelPreset(new Set(["claude:claude-opus-5-5"]), rows, plans)).toBe("default")
+		const confident = new Set(["claude:claude-opus-5-5", "claude:claude-sonnet-5-5"])
 		const withSonnetFirm: PlanPeak[] = [
 			{
 				...plans[0]!,

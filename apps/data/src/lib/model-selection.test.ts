@@ -78,21 +78,29 @@ describe("modelsToSearch", () => {
 describe("known models", () => {
 	const known = knownModels([row("a"), row("b", "cursor"), row("a", "cursor")])
 
-	test("collects every pooled model key the rows name, efforts merged", () => {
-		expect(known).toEqual(new Set(["a", "b"]))
+	test("collects every plan-scoped key the rows name, efforts merged per plan", () => {
+		expect(known).toEqual(new Set(["claude:a", "cursor:b", "cursor:a"]))
 		expect(
-			knownModels([row("gemini-4-neon-high"), row("gemini-4-neon-medium"), row("gemini-4-neon")]),
-		).toEqual(new Set(["gemini-4-neon"]))
+			knownModels([
+				row("gemini-4-neon-high", "antigravity"),
+				row("gemini-4-neon-medium", "antigravity"),
+				row("gemini-4-neon", "antigravity"),
+			]),
+		).toEqual(new Set(["antigravity:gemini-4-neon"]))
 	})
 
 	test("pools an older address's raw effort id to its model key", () => {
 		expect(
-			knownModelSelection(new Set(["gemini-4-neon-high"]), new Set(["gemini-4-neon"])),
-		).toEqual(new Set(["gemini-4-neon"]))
+			knownModelSelection(new Set(["gemini-4-neon-high"]), new Set(["antigravity:gemini-4-neon"])),
+		).toEqual(new Set(["antigravity:gemini-4-neon"]))
+	})
+
+	test("expands a bare older id to every plan that names the model", () => {
+		expect(knownModelSelection(new Set(["a"]), known)).toEqual(new Set(["claude:a", "cursor:a"]))
 	})
 
 	test("drops unknown ids and falls back to Default when none is known", () => {
-		expect(knownModelSelection(new Set(["a", "gone"]), known)).toEqual(new Set(["a"]))
+		expect(knownModelSelection(new Set(["claude:a", "gone"]), known)).toEqual(new Set(["claude:a"]))
 		expect(knownModelSelection(new Set(["gone"]), known)).toBeNull()
 	})
 
@@ -107,12 +115,12 @@ describe("resolvedModels", () => {
 	const rows = [row("claude-opus-5-5", "claude", 10), row("claude-sonnet-5-5", "claude", 90)]
 
 	test("resolves Default to the plan's headline models", () => {
-		expect(resolvedModels(null, rows)).toEqual(new Set(["claude-opus-5-5"]))
+		expect(resolvedModels(null, rows)).toEqual(new Set(["claude:claude-opus-5-5"]))
 	})
 
 	test("resolves all to every model and keeps an explicit selection", () => {
 		expect(resolvedModels(ALL_MODELS, rows)).toBeNull()
-		const chosen = new Set(["claude-sonnet-5-5"])
+		const chosen = new Set(["claude:claude-sonnet-5-5"])
 		expect(resolvedModels(chosen, rows)).toBe(chosen)
 	})
 })
@@ -124,12 +132,14 @@ describe("activeModelPreset", () => {
 		expect(activeModelPreset(null, rows)).toBe("default")
 		expect(activeModelPreset(ALL_MODELS, rows)).toBe("all")
 		expect(activeModelPreset(new Set(), rows)).toBe("none")
-		expect(activeModelPreset(new Set(["claude-opus-5-5"]), rows)).toBe("default")
+		expect(activeModelPreset(new Set(["claude:claude-opus-5-5"]), rows)).toBe("default")
 	})
 
 	test("names all for every known model and nothing for a custom pick", () => {
-		expect(activeModelPreset(new Set(["claude-opus-5-5", "claude-sonnet-5-5"]), rows)).toBe("all")
-		expect(activeModelPreset(new Set(["claude-sonnet-5-5"]), rows)).toBeNull()
+		expect(
+			activeModelPreset(new Set(["claude:claude-opus-5-5", "claude:claude-sonnet-5-5"]), rows),
+		).toBe("all")
+		expect(activeModelPreset(new Set(["claude:claude-sonnet-5-5"]), rows)).toBeNull()
 	})
 })
 
@@ -144,8 +154,12 @@ describe("filterRowsByModels", () => {
 		expect(filterRowsByModels(rows, new Set())).toEqual([])
 	})
 
-	test("keeps only the chosen model's rows, from every plan", () => {
-		expect(filterRowsByModels(rows, new Set(["a"]))).toEqual([row("a"), row("a", "cursor")])
+	test("keeps only the chosen scoped model's rows, from its plan only", () => {
+		expect(filterRowsByModels(rows, new Set(["claude:a"]))).toEqual([row("a")])
+		expect(filterRowsByModels(rows, new Set(["claude:a", "cursor:a"]))).toEqual([
+			row("a"),
+			row("a", "cursor"),
+		])
 	})
 
 	test("keeps every effort variant of a chosen pooled model", () => {
@@ -154,7 +168,7 @@ describe("filterRowsByModels", () => {
 			row("gemini-4-neon-medium"),
 			row("gemini-4-hydrogen"),
 		]
-		expect(filterRowsByModels(effortRows, new Set(["gemini-4-neon"]))).toEqual([
+		expect(filterRowsByModels(effortRows, new Set(["claude:gemini-4-neon"]))).toEqual([
 			row("gemini-4-neon-high"),
 			row("gemini-4-neon-medium"),
 		])

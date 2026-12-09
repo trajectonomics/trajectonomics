@@ -1,5 +1,6 @@
 import type { FilterGroup } from "./filter-summary"
 import { barModels, isRoughModel } from "./model-confidence"
+import { scopedModelKey } from "./model-filter"
 import { modelName } from "./model-name"
 import { planModels } from "./plan-models"
 import type { SelectorGroup } from "./selector-options"
@@ -24,7 +25,7 @@ export function modelOptionGroups(
 			(entry) => bars === null || bars.get(group.plan)?.has(entry.model) === true,
 		)
 		const options = entries.map((entry) => ({
-			key: entry.model,
+			key: scopedModelKey(group.plan, entry.model),
 			label: modelName(entry.model),
 			...(plans !== undefined && isRoughModel(plans, group.plan, entry.model)
 				? { rough: true }

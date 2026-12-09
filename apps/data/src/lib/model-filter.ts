@@ -3,11 +3,22 @@ import type { ModelSelection } from "./model-selection"
 import type { PlanBar } from "./plan-bars"
 import type { UsageRow } from "./types"
 
+/** The selection key for one pooled model on one plan: `plan:model`, as the tier selector scopes its keys. */
+export function scopedModelKey(plan: string, model: string): string {
+	return `${plan}:${limitModelKey(model)}`
+}
+
+/** The pooled model part of a scoped key, or the whole key when it is not scoped. */
+export function pooledKeyOf(key: string): string {
+	const colon = key.indexOf(":")
+	return colon === -1 ? key : key.slice(colon + 1)
+}
+
 /**
- * The pooled limit model keys each plan's selected rows answer to: for every plan, the keys of
- * the rows whose pooled model the filter selects. Selection keys are pooled and global, so
- * ticking `claude-opus-5-5` matches that key's rows in every plan; the per-plan map then scopes
- * each bar to its own plan's keys. All (`null`) gives every plan's keys; None gives none.
+ * The pooled limit model keys each plan's selected rows answer to: for every plan, the pooled
+ * keys of its rows whose plan-scoped selection key (`claude:claude-opus-5-5`) the filter holds,
+ * so ticking Opus under Claude never answers to Antigravity's Opus rows. All (`null`) gives
+ * every plan's keys; None gives none.
  */
 export function planModelKeys(
 	rows: readonly UsageRow[],
@@ -15,7 +26,7 @@ export function planModelKeys(
 ): ReadonlyMap<string, ReadonlySet<string>> {
 	const keys = new Map<string, Set<string>>()
 	for (const row of rows) {
-		if (selection !== null && !selection.has(limitModelKey(row.model))) continue
+		if (selection !== null && !selection.has(scopedModelKey(row.plan, row.model))) continue
 		const planKeys = keys.get(row.plan) ?? new Set<string>()
 		planKeys.add(limitModelKey(row.model))
 		keys.set(row.plan, planKeys)
@@ -26,8 +37,9 @@ export function planModelKeys(
 /**
  * Whether a Limits bar answers to the model filter, matched inside the bar's own plan. A model bar
  * needs its pooled key among that plan's ticked keys; a mixed bar stays when any model behind it
- * is, and a bar with an empty mix stays when the plan has any ticked model at all. Both sides
- * speak pooled keys (`gemini-4-neon`), so they meet through `planModelKeys` and `limitModelKey`.
+ * is, and a bar with an empty mix stays when the plan has any ticked model at all. Selection
+ * keys are plan-scoped pooled keys (`antigravity:gemini-4-neon`); bars pool per plan, so both
+ * sides meet through `planModelKeys` and `limitModelKey`.
  */
 export function modelVisible(
 	selection: ModelSelection,
@@ -42,12 +54,26 @@ export function modelVisible(
 	return bar.mix.some((entry) => planKeys.has(limitModelKey(entry.model)))
 }
 
-/** The usage rows for the chosen pooled models, which the Cache section totals from scratch. */
+/**
+ * The usage rows for the chosen plan-scoped models. Kept for callers that filter rows directly;
+ * the Overview's Cache section no longer consumes the Models filter.
+ */
 export function filterRowsByModels(
 	rows: readonly UsageRow[],
 	selection: ModelSelection,
 ): UsageRow[] {
 	if (selection === null) return [...rows]
 	if (selection.size === 0) return []
-	return rows.filter((row) => selection.has(limitModelKey(row.model)))
+	return rows.filter((row) => selection.has(scopedModelKey(row.plan, row.model)))
+}
+
+/**
+ * The scoped keys in `known` an address entry answers to: itself when known, else every scoped
+ * key whose pooled model matches the entry's pooled model, so a bare or raw-effort id from an
+ * older address expands to the plans that name that model.
+ */
+export function expandModelKey(id: string, known: ReadonlySet<string>): string[] {
+	if (known.has(id)) return [id]
+	const pooled = limitModelKey(pooledKeyOf(id))
+	return [...known].filter((candidate) => pooledKeyOf(candidate) === pooled)
 }

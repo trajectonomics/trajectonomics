@@ -5,6 +5,7 @@ import {
 	modelEntries,
 	planConfidenceModel,
 } from "./model-confidence"
+import { scopedModelKey } from "./model-filter"
 import type { PlanPeak, UsageRow } from "./types"
 
 /**
@@ -76,9 +77,9 @@ function headlineKeys(
 }
 
 /**
- * The pooled model keys the Default model filter selects: each plan's headline model with its
- * effort variants merged into one key, so `gemini-4-neon-high` and `gemini-4-neon-medium` count
- * once as `gemini-4-neon`. A headline pick whose estimate is rough or unbounded gives way to the
+ * The plan-scoped keys (`plan:model`) the Default model filter selects: each plan's headline
+ * model with its effort variants merged into one key, so `gemini-4-neon-high` and
+ * `gemini-4-neon-medium` count once as `antigravity:gemini-4-neon`. A headline pick whose estimate is rough or unbounded gives way to the
  * plan's firmest measured model when the peaks are known. A plan with no headline pick
  * contributes its most-used pooled model.
  */
@@ -87,14 +88,20 @@ function headlineKeys(
  * model must have a bar, so the default never ticks a model the menu does not list.
  */
 function addFallback(
+	plan: string,
 	pools: ReadonlyMap<string, ModelPool>,
 	plans: readonly PlanPeak[] | undefined,
 	chosen: Set<string>,
 ): void {
 	const largest = largestModel(pools)
 	if (largest === null) return
-	if (plans !== undefined && plans.length > 0 && !barModelKeys(plans).has(largest)) return
-	chosen.add(largest)
+	if (
+		plans !== undefined &&
+		plans.length > 0 &&
+		!barModelKeys(plans).has(scopedModelKey(plan, largest))
+	)
+		return
+	chosen.add(scopedModelKey(plan, largest))
 }
 
 export function defaultModels(
@@ -104,9 +111,9 @@ export function defaultModels(
 	const chosen = new Set<string>()
 	for (const [plan, pools] of poolsByPlan(rows)) {
 		if (TOP_MODELS[plan] !== undefined) {
-			for (const key of headlineKeys(plan, pools, plans)) chosen.add(key)
+			for (const key of headlineKeys(plan, pools, plans)) chosen.add(scopedModelKey(plan, key))
 		} else {
-			addFallback(pools, plans, chosen)
+			addFallback(plan, pools, plans, chosen)
 		}
 	}
 	return chosen

@@ -41,8 +41,8 @@ describe("modelOptionGroups", () => {
 		expect(result.map((group) => group.plan)).toEqual(["claude"])
 		expect(result[0]?.planName).toBe("Claude")
 		expect(result[0]?.options).toEqual([
-			{ key: "claude-haiku-5-5", label: "Haiku 5.5" },
-			{ key: "claude-opus-5-5", label: "Opus 5.5" },
+			{ key: "claude:claude-haiku-5-5", label: "Haiku 5.5" },
+			{ key: "claude:claude-opus-5-5", label: "Opus 5.5" },
 		])
 	})
 
@@ -85,7 +85,7 @@ describe("modelOptionGroups", () => {
 			groups,
 			[peak],
 		)
-		expect(result[0]?.options).toEqual([{ key: "claude-opus-5-5", label: "Opus 5.5" }])
+		expect(result[0]?.options).toEqual([{ key: "claude:claude-opus-5-5", label: "Opus 5.5" }])
 	})
 
 	test("keeps the plans in selector order and skips a plan with no rows", () => {
