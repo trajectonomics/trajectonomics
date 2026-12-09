@@ -16,7 +16,10 @@ use crate::sync::adapter::driver::{Run, code_of, read_whole_log};
 use crate::sync::adapter::keys::{Blob, rebuild_keyring};
 use crate::sync::adapter::relay::{Failure, HttpRelay, RelayPort, host_of, origin_of};
 use crate::sync::adapter::store::{self, PERSONAL, Row, SpaceRow};
-use crate::sync::adapter::{OsRandom, Session, SyncService, SyncedSpace, now_ms};
+use crate::sync::adapter::{
+    Departed, OsRandom, Resigned, Rotated, RunReport, Session, SummaryWrite, SyncService,
+    SyncedSpace, now_ms,
+};
 use crate::sync::clock::RENEW_DEVICE_SQL;
 use crate::sync::core::jcs::{JsonValue, canonicalize};
 use crate::sync::core::log_envelopes::Envelope;
@@ -65,6 +68,20 @@ pub struct Status {
     pub warnings: Vec<String>,
     /// The records the call wrote into the database. A run reports the records it wrote; the other calls write none, so 0.
     pub applied: usize,
+    /// The spaces the last run detached this device from. Always present; empty before any run.
+    pub departed: Vec<Departed>,
+    /// The duties the last run performed. Always present; empty before any run.
+    pub duties: Duties,
+}
+
+/// The duties a run performed, as [`Status`] reports them: the rotates posted, the owed re-signs
+/// finished, and the month summaries written.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Duties {
+    pub rotated: Vec<Rotated>,
+    pub resigned: Vec<Resigned>,
+    pub summaries: Vec<SummaryWrite>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -307,6 +324,8 @@ pub fn status_of(
         notice: None,
         warnings: Vec::new(),
         applied: 0,
+        departed: Vec::new(),
+        duties: Duties::default(),
     };
     let Some(row) = row else {
         return Ok(status);
@@ -347,6 +366,12 @@ pub fn status_of(
         return Ok(status);
     };
     status.warnings = session.warnings.clone();
+    status.departed = session.report.departed.clone();
+    status.duties = Duties {
+        rotated: session.report.rotated.clone(),
+        resigned: session.report.resigned.clone(),
+        summaries: session.report.summaries.clone(),
+    };
     status.state = if session.problem.is_some() {
         "problem"
     } else if ledger.state.held.is_empty() {
@@ -522,6 +547,7 @@ pub async fn turn_on<R: RelayPort>(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: None,
     });
     Ok(TurnOnReply {
@@ -645,6 +671,7 @@ pub async fn add_phone<R: RelayPort>(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: None,
     });
     Ok(KeystoreReply { keystore_blob })
@@ -704,6 +731,7 @@ fn open_session(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: row.last_run_at,
     })
 }
@@ -740,6 +768,29 @@ pub async fn run_decide<R: RelayPort>(
         lost: run.lost(),
         applied: run.applied(),
     }
+}
+
+/// One run inside a membership command (section 6): a run of [`run_sync`] that gives an error when the
+/// run lost its state (`store-failed`; the caller settles the slot, dropping the session, as
+/// `finish_run` does) or when the session has a problem after the run (that code, and a membership
+/// command posts nothing). A membership command's second run does not use this: its problem does not
+/// fail the command, because the entry stands.
+pub async fn run_inside<R: RelayPort>(
+    db: &Mutex<Connection>,
+    copies: Option<&Path>,
+    session: &mut Session,
+    relay: &R,
+) -> Result<(), &'static str> {
+    let outcome = run_sync(db, copies, session, relay).await;
+    if outcome.lost {
+        return Err(STORE_FAILED);
+    }
+    if let Some(problem) = &session.problem {
+        // The problem is a fixed code the session owns as a `String`; this command's errors are
+        // `&'static str` codes, so the one small code string is leaked for the reply's lifetime.
+        return Err(Box::leak(problem.clone().into_boxed_str()));
+    }
+    Ok(())
 }
 
 /// Settles a run's session and gives the status the run leaves. The records the run wrote are its `applied` count.

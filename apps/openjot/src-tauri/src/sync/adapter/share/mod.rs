@@ -10,20 +10,24 @@
 //! `join` joins and accepts, and `commands` holds the Tauri wrappers both callers share.
 
 pub mod commands;
+pub mod duties;
+pub mod entry;
 pub mod invites;
 pub mod join;
 pub mod ledger;
+pub mod members;
 pub mod owed;
 pub mod records;
+pub mod resign;
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::sync::adapter::driver::{WholeLog, code_of};
+use crate::sync::adapter::driver::code_of;
 use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay_invites::InviteRelay;
 use crate::sync::adapter::store::{self, JoinRow, SpaceRow};
@@ -31,18 +35,19 @@ use crate::sync::adapter::{OsRandom, Session, SyncedSpace, now_ms};
 use crate::sync::core::bytes::to_hex;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_state::{PublicKeys, member_of};
-use crate::sync::engine::convert::to_serde;
 use crate::sync::engine::share::ShareRecord;
 use crate::sync::engine::share::create_space::create_space as share_create_space;
 use crate::sync::engine::share::members::members as share_members;
-use crate::sync::engine::{Env, Input, Keyring, step};
-use crate::sync::store as sync_store;
+use crate::sync::engine::{Env, Input, Keyring};
+
+pub(crate) use entry::adopt_whole_log;
 
 pub(crate) use commands::{
     accept_command, admit_command, create_space_command, decline_command, invite_command,
-    join_space_command, requests_command,
+    join_space_command, remove_command, requests_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
+pub use members::{RemoveOutcome, remove};
 pub use join::{accept, join_space};
 pub use ledger::{ledger_is_empty, switch_ledger};
 pub use records::{delete_share_record, write_share_records};
@@ -57,6 +62,9 @@ const BAD_ROLE: &str = "bad-role";
 const BAD_HISTORY: &str = "bad-history";
 const BAD_RECORD: &str = "bad-record";
 const NOT_SET_UP: &str = "not-set-up";
+const PERSONAL_SPACE: &str = "personal-space";
+const MEMBER_UNKNOWN: &str = "member-unknown";
+const REMOVE_SELF: &str = "remove-self";
 const ALREADY_IN_HOUSEHOLD: &str = "already-in-household";
 const JOIN_NEEDS_EMPTY_LEDGER: &str = "join-needs-empty-ledger";
 
@@ -171,52 +179,6 @@ fn keep_space(
         .spaces
         .insert(space_id.to_string(), SyncedSpace { state, keyring });
     Ok(())
-}
-
-/// Adopts a whole log into a space's state in memory and saves it (the admit retry after a `409`: the local log is
-/// behind the relay's, so the entry is written again over the fresh head).
-fn adopt_whole_log(
-    db: &Mutex<Connection>,
-    session: &mut Session,
-    space_id: &str,
-    whole: &WholeLog,
-) -> Result<(), &'static str> {
-    let account = session.account_id.clone();
-    let saved = {
-        let space = session.space_mut(space_id).ok_or(SPACE_UNKNOWN)?;
-        let mut random = OsRandom;
-        let mut env = Env {
-            now_ms: now_ms(),
-            random: &mut random,
-        };
-        let entries = Value::Array(whole.entries.iter().map(to_serde).collect());
-        step(
-            &mut space.state,
-            &mut space.keyring,
-            Input::Log { entries },
-            &mut env,
-        );
-        for envelope in whole
-            .envelopes
-            .iter()
-            .filter(|envelope| envelope.recipient == account)
-        {
-            step(
-                &mut space.state,
-                &mut space.keyring,
-                Input::Envelope {
-                    epoch: json!(envelope.epoch),
-                    envelope: json!(crate::sync::core::base64url::to_base64url(&envelope.sealed)),
-                },
-                &mut env,
-            );
-        }
-        serde_json::to_string(&space.state).map_err(|_| STORE_FAILED)?
-    };
-    let conn = db.lock().map_err(|_| STORE_FAILED)?;
-    let tx = conn.unchecked_transaction().map_err(|_| STORE_FAILED)?;
-    store::save_state(&tx, space_id, &saved).map_err(|_| STORE_FAILED)?;
-    tx.commit().map_err(|_| STORE_FAILED)
 }
 
 /// What creating a space answers.
@@ -504,6 +466,7 @@ pub fn spaces_list(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::adapter::RunReport;
     use crate::sync::adapter::store::{PERSONAL, Row};
 
     #[test]
@@ -530,9 +493,9 @@ mod tests {
 
     /// A database with the adapter's tables and one device row naming `ledger`, and the sync side tables.
     fn memory_with_ledger(ledger: &str) -> Mutex<Connection> {
-        let mut conn = Connection::open_in_memory().unwrap();
+        let conn = Connection::open_in_memory().unwrap();
         store::create_table(&conn).unwrap();
-        sync_store::install(&conn).unwrap();
+        crate::sync::store::install(&conn).unwrap();
         store::put(
             &conn,
             &Row {
@@ -584,6 +547,7 @@ mod tests {
             problem: None,
             notice: None,
             warnings: Vec::new(),
+            report: RunReport::default(),
             last_run_at: None,
         }
     }

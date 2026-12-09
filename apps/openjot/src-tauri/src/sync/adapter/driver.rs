@@ -17,7 +17,7 @@ use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
 use crate::sync::adapter::share::ledger::latest_add_author;
 use crate::sync::adapter::store::{self, JoinRow};
-use crate::sync::adapter::{OsRandom, Session, now_ms};
+use crate::sync::adapter::{OsRandom, RunReport, Session, now_ms};
 use crate::sync::clock::{self, CLOCK_SQL};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bundle::safety_code;
@@ -374,6 +374,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// warnings, so a run that stops at the account step does not show the last run's.
     pub async fn sync(&mut self) -> Result<(), Stop> {
         self.session.warnings.clear();
+        self.session.report = RunReport::default();
         // Every space the session holds is deleted: there is nothing to sync, so the run makes no relay call at all
         // (not even the account step).
         if self.session.spaces_to_sync().is_empty() {
@@ -407,7 +408,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 Ok(()) => {}
                 Err(_) if self.space_deleted() => {}
                 Err(Stop::Problem(code)) if relay_refused(&code) => {
-                    self.warn("ledger-space-unreadable");
+                    self.session.warn("ledger-space-unreadable");
                 }
                 Err(stop) => return Err(stop),
             }
@@ -450,7 +451,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         {
             Ok(_) => Ok(()),
             Err(Stop::Problem(code)) if code == "space-untrusted" => {
-                self.warn("ledger-space-unreadable");
+                self.session.warn("ledger-space-unreadable");
                 Ok(())
             }
             Err(stop) => Err(stop),
@@ -723,12 +724,29 @@ impl<'a, R: RelayPort> Run<'a, R> {
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
         self.daily_copy();
-        self.log_step().await?;
+        let log_fresh = self.log_step().await?;
         let outputs = self.step(Input::Recheck)?;
         self.drain(outputs).await?;
         self.record_local().await?;
         let outputs = self.step(Input::SyncNow)?;
         self.drain(outputs).await?;
+        // The duties of a shared space (step 6): the owed re-signs run after the pull. When one pushed
+        // anything, one more pull books the new seqs; the re-signed changes merge unchanged.
+        if self.space != self.session.personal_space {
+            let space = self.space.clone();
+            let pushed = crate::sync::adapter::share::duties::run_duties(
+                self.db,
+                self.relay,
+                self.session,
+                &space,
+                log_fresh,
+            )
+            .await?;
+            if pushed {
+                let outputs = self.step(Input::SyncNow)?;
+                self.drain(outputs).await?;
+            }
+        }
         // A reader never pushes: the relay refuses a push from anyone who does not write in the space, so a
         // reader's pass pulls only, with no push, settle or compare.
         let can_write = self
@@ -813,7 +831,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let mut kept = Vec::with_capacity(outputs.len());
         for output in outputs {
             match output {
-                Output::Problem { code } if sends || code == "too-large" => self.warn(&code),
+                Output::Problem { code } if sends || code == "too-large" => {
+                    self.session.warn(&code)
+                }
                 other => kept.push(other),
             }
         }
@@ -827,19 +847,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
             .is_none_or(|space| space.state.dirty.is_empty())
     }
 
-    /// Adds a warning to the session's status, once.
-    fn warn(&mut self, code: &str) {
-        if !self.session.warnings.iter().any(|known| known == code) {
-            self.session.warnings.push(code.to_string());
-        }
-    }
-
     /// The person's decision on a held sync, then a sync. The local rows are read first, so the decision is made on the
     /// person's newest edits: a deny pushes the device's own versions, and an edit made since the last run must be among them.
     /// The decision is applied to the engine and the rows before the account step, so an account step that fails (an offline
     /// phone) keeps it: the run's problem is the network part's, and the next run pushes or settles what the decision left.
     pub async fn decide(&mut self, approve: bool) -> Result<(), Stop> {
         self.session.warnings.clear();
+        self.session.report = RunReport::default();
         // A deleted space offers no decision: the status shows `deleted` above `held`, and no run may start for it.
         if self.session.spaces_to_sync().is_empty() {
             return Ok(());
@@ -1207,9 +1221,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// forever). Only a shared space has a log step: the personal space is this account's own. The pages read
     /// count in the pass's page budget. An unreachable relay stops the run; any other failure keeps the stored
     /// log and the pass goes on, meeting the refusal again at the pull as it does today.
-    async fn log_step(&mut self) -> Result<(), Stop> {
+    async fn log_step(&mut self) -> Result<bool, Stop> {
         if self.space == self.session.personal_space {
-            return Ok(());
+            return Ok(true);
         }
         let relay = self.relay;
         let space = self.space.clone();
@@ -1224,10 +1238,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 if self.space_deleted() {
                     return Err(Stop::Quiet);
                 }
-                self.drain(outputs).await
+                self.drain(outputs).await?;
+                Ok(true)
             }
             Err(Failure::Unreachable) => Err(self.fail(Failure::Unreachable).await),
-            Err(_) => Ok(()),
+            Err(_) => Ok(false),
         }
     }
 
@@ -1680,6 +1695,7 @@ mod tests {
             problem: None,
             notice: None,
             warnings: Vec::new(),
+            report: RunReport::default(),
             last_run_at: None,
         }
     }

@@ -6,7 +6,7 @@ use tauri::State;
 use super::*;
 use crate::db::DbState;
 use crate::sync::adapter::SyncService;
-use crate::sync::adapter::relay::HttpRelay;
+use crate::sync::adapter::relay::{HttpRelay, RelayPort};
 use crate::sync::adapter::relay_invites::InviteRelay;
 
 /// `sync_space_create` through the relay `relay_of` builds.
@@ -128,6 +128,42 @@ pub(crate) async fn accept_command<R: InviteRelay>(
     accept(db, session, &relay, &space_id, &code).await
 }
 
+/// `sync_remove` through the relay `relay_of` builds. A run inside the remove that lost its state
+/// settles the slot (the session is dropped, as a lost `sync_now` drops it) before the error goes back.
+pub(crate) async fn remove_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    space_id: String,
+    account_id: String,
+    dry_run: bool,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<RemoveOutcome, &'static str> {
+    let mut slot = service.session.lock().await;
+    let result = {
+        let session = slot.as_mut().ok_or(NO_SYNC_ACCOUNT)?;
+        let relay = relay_of(
+            &session.origin,
+            session.token.as_ref().map(|token| token.as_str()),
+        )?;
+        remove(
+            db,
+            service.copies.as_deref(),
+            session,
+            &relay,
+            &space_id,
+            &account_id,
+            dry_run,
+        )
+        .await
+    };
+    if result == Err(STORE_FAILED)
+        && let Ok(mut lost) = service.lost.lock()
+    {
+        crate::sync::adapter::commands::settle_run(&mut slot, &mut lost, true);
+    }
+    result
+}
+
 fn str_error(code: &'static str) -> String {
     code.to_string()
 }
@@ -239,6 +275,27 @@ pub async fn sync_accept(
     accept_command(&db.0, &service, space_id, code, HttpRelay::new)
         .await
         .map_err(str_error)
+}
+
+/// Removes a member from a space, re-signing their records (`sync_remove`).
+#[tauri::command]
+pub async fn sync_remove(
+    db: State<'_, DbState>,
+    service: State<'_, SyncService>,
+    space_id: String,
+    account_id: String,
+    dry_run: Option<bool>,
+) -> Result<RemoveOutcome, String> {
+    remove_command(
+        &db.0,
+        &service,
+        space_id,
+        account_id,
+        dry_run.unwrap_or(false),
+        HttpRelay::new,
+    )
+    .await
+    .map_err(str_error)
 }
 
 /// The members of a space (`sync_members`).

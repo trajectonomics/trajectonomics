@@ -109,6 +109,11 @@ enum Request {
     Members {
         space_id: String,
     },
+    Remove {
+        space_id: String,
+        account_id: String,
+        dry_run: bool,
+    },
 }
 
 /// Runs one command on the phone in `dir`, with `stdin` as its input: `sync-phone <dir> <command>`. `relay_of` builds the relay
@@ -271,6 +276,19 @@ fn parse(command: &str, stdin: &str) -> Result<Request, String> {
         "members" => Ok(Request::Members {
             space_id: text(&object(stdin)?, "spaceId")?,
         }),
+        "remove" => {
+            let input = object(stdin)?;
+            let dry_run = match input.get("dryRun") {
+                None | Some(Value::Null) => false,
+                Some(Value::Bool(flag)) => *flag,
+                Some(_) => return Err("dryRun is not true or false".to_string()),
+            };
+            Ok(Request::Remove {
+                space_id: text(&input, "spaceId")?,
+                account_id: text(&input, "accountId")?,
+                dry_run,
+            })
+        }
         _ => Err("unknown command".to_string()),
     }
 }
@@ -511,6 +529,38 @@ fn execute<R: InviteRelay>(
             let session = slot.as_ref().ok_or("no-sync-account")?;
             let list = share_commands::members(session, &space_id)?;
             vec![value_field("members", &list)?]
+        }
+        Request::Remove {
+            space_id,
+            account_id,
+            dry_run,
+        } => {
+            let reply = block_on(share_commands::remove_command(
+                &db,
+                &service,
+                space_id,
+                account_id,
+                dry_run,
+                relay_of,
+            ))?;
+            match reply {
+                share_commands::RemoveOutcome::Real(reply) => vec![
+                    ("spaceId", json!(reply.space_id)),
+                    ("accountId", json!(reply.account_id)),
+                    ("name", json!(reply.name)),
+                    ("n", json!(reply.n)),
+                    ("epoch", json!(reply.epoch)),
+                    value_field("resign", &reply.resign)?,
+                ],
+                share_commands::RemoveOutcome::Dry(reply) => vec![
+                    ("spaceId", json!(reply.space_id)),
+                    ("accountId", json!(reply.account_id)),
+                    ("dryRun", json!(true)),
+                    value_field("records", &reply.records)?,
+                    ("skipped", json!(reply.skipped)),
+                    ("unreadable", json!(reply.unreadable)),
+                ],
+            }
         }
     };
     Ok(fields)

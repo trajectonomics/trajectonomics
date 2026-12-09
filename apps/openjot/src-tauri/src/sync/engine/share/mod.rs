@@ -16,6 +16,7 @@ pub mod invite;
 pub mod join_request;
 pub mod members;
 pub mod new_space;
+pub mod resign;
 
 #[cfg(test)]
 mod accept_tests;
@@ -25,6 +26,8 @@ mod create_tests;
 mod invite_tests;
 #[cfg(test)]
 mod member_tests;
+#[cfg(test)]
+mod resign_tests;
 #[cfg(test)]
 mod request_tests;
 #[cfg(test)]

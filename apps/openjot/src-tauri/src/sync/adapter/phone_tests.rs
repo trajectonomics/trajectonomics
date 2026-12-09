@@ -138,6 +138,11 @@ struct NetInner {
     fail_delete_join: bool,
     /// A space's next appends that answer `not-head` regardless, for the count left.
     not_head_forced: std::collections::BTreeMap<String, usize>,
+    /// A space's next appends that store the entry and then answer unreachable, for the count left:
+    /// the lost reply, where the entry may have landed.
+    lost_append_replies: std::collections::BTreeMap<String, usize>,
+    /// A space's next appends that answer unreachable without storing anything, for the count left.
+    unreachable_appends: std::collections::BTreeMap<String, usize>,
 }
 
 impl NetInner {
@@ -365,6 +370,26 @@ impl Net {
             .insert(space.to_string(), times);
     }
 
+    /// Forces the next `times` appends to one space to store their entry and then answer
+    /// `Unreachable`, as a reply lost after the log took the entry would.
+    fn set_lost_append_reply(&self, space: &str, times: usize) {
+        self.inner
+            .lock()
+            .unwrap()
+            .lost_append_replies
+            .insert(space.to_string(), times);
+    }
+
+    /// Forces the next `times` appends to one space to answer `Unreachable` storing nothing, as a
+    /// reply lost before the log took the entry would.
+    fn set_unreachable_append(&self, space: &str, times: usize) {
+        self.inner
+            .lock()
+            .unwrap()
+            .unreachable_appends
+            .insert(space.to_string(), times);
+    }
+
     /// Makes one space's log read fail as unreachable (or reachable again).
     fn set_log_down(&self, space: &str, down: bool) {
         let mut inner = self.inner.lock().unwrap();
@@ -584,6 +609,27 @@ impl RelayPort for Port {
         if forced {
             return Err(Failure::Refused("not-head"));
         }
+        let unreachable = {
+            let left = inner.unreachable_appends.entry(space.to_string()).or_insert(0);
+            if *left > 0 {
+                *left -= 1;
+                true
+            } else {
+                false
+            }
+        };
+        if unreachable {
+            return Err(Failure::Unreachable);
+        }
+        let lost_reply = {
+            let left = inner.lost_append_replies.entry(space.to_string()).or_insert(0);
+            if *left > 0 {
+                *left -= 1;
+                true
+            } else {
+                false
+            }
+        };
         let head_n = inner.log_state(space).map(|state| state.n + 1);
         if let (Some(want), Some(got)) = (head_n, body["entry"]["n"].as_i64())
             && got != want
@@ -607,6 +653,9 @@ impl RelayPort for Port {
                     .as_ref()
                     .is_none_or(|request| request.account_id != added)
             });
+        }
+        if lost_reply {
+            return Err(Failure::Unreachable);
         }
         Ok(Reply {
             body: (),
