@@ -67,7 +67,9 @@ describe("schema", () => {
 			"sync remove",
 			"sync requests",
 			"sync set-role",
+			"sync shared",
 			"sync space create",
+			"sync space summaries",
 			"sync spaces",
 			"sync status",
 			"telemetry off",
@@ -85,9 +87,8 @@ describe("schema", () => {
 		expect(codes).toEqual([...codes].sort())
 		expect(codes).toEqual(Object.keys(registry).sort())
 		// The store's codes are listed although no shipped command raises them yet.
-		for (const code of ["database_busy", "external_ref_conflict", "UNBALANCED_TRANSACTION"]) {
+		for (const code of ["database_busy", "external_ref_conflict", "UNBALANCED_TRANSACTION"])
 			expect(codes).toContain(code)
-		}
 		for (const entry of data.errors) {
 			expect(entry.exitCode).toBe(registry[entry.code as ErrorCode].exit)
 			expect(entry.retryable).toBe(RETRYABLE_CODES.includes(entry.code as ErrorCode))

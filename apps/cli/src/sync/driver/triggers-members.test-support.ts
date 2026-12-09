@@ -7,6 +7,7 @@ import { removeMember } from "./member-remove"
 import { setRoleMember } from "./member-role"
 import { householdWithUnvouchedMember } from "./member-role-fixtures.test-support"
 import { resignEntry } from "./resign"
+import { setSpaceSummaries } from "./space-summaries"
 import { personalSpaceOf } from "./spaces"
 import { device, type Probe } from "./triggers-shared.test-support"
 
@@ -17,6 +18,7 @@ export type MembersRaised =
 	| "sync_resign_refused"
 	| "sync_owner_cannot_leave"
 	| "sync_keys_not_vouched"
+	| "sync_not_a_summary_space"
 
 /** One real trigger for each membership code. */
 export function membersTriggers(probed: Probe): Record<MembersRaised, () => Promise<Captured>> {
@@ -42,6 +44,11 @@ export function membersTriggers(probed: Probe): Record<MembersRaised, () => Prom
 			const pack = relayPack()
 			const { session, spaceId } = await householdWithBob(pack)
 			return leaveSpace(session, spaceId)
+		}),
+		sync_not_a_summary_space: probed(async () => {
+			const pack = relayPack()
+			const { session, spaceId } = await householdWithBob(pack)
+			return setSpaceSummaries(session, { spaceId, summaries: [], none: true })
 		}),
 		sync_resign_refused: probed(async () => {
 			const pack = relayPack()

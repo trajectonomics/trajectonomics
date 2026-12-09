@@ -52,6 +52,7 @@ export const push: Leaf = defineCommand({
 				duties: {
 					resigned: pushed.duties.resigned.map((duty) => ({ ...duty })),
 					rotated: pushed.duties.rotated.map((duty) => ({ ...duty })),
+					summaries: pushed.duties.summaries.map((duty) => ({ ...duty })),
 				},
 				...cycleFields(pushed.cycle, deleted),
 			})

@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite"
 import type { Random } from "@trajectonomics/sync-core"
-import type { Clock } from "../../store/types"
+import type { AppError } from "../../errors"
+import type { Clock, Ledger } from "../../store/types"
 import type { Deps } from "../engine"
 import type { KeysFile } from "../keys/keys-file"
 import type { RelayClient } from "../relay/client"
@@ -18,6 +19,8 @@ export type Session = {
 	readonly now: () => number
 	readonly random: Random
 	readonly hooks?: { readonly beforeCommit?: () => void | Promise<void> }
+	/** The ledger as the store reads it now, for the plan-summary duty; absent in tests that do not set it. */
+	readonly readLedger?: () => Ledger | AppError
 }
 
 /** What a command provides before this device's keys are known: the database, the relay and the clock. */

@@ -124,7 +124,7 @@ describe("the re-sign duty, through the driver", () => {
 		const { session, spaceId } = await householdWithBob(pack)
 		addResignOwed(session.db, spaceId, { n: 99, cutoff: 0 })
 		const duties = must(await runDuties(session))
-		expect(duties).toEqual({ rotated: [], resigned: [] })
+		expect(duties).toEqual({ rotated: [], resigned: [], summaries: [] })
 		expect(readResignOwed(session.db, spaceId)).toEqual([])
 	}, 60_000)
 

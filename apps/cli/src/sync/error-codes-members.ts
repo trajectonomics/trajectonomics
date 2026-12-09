@@ -22,6 +22,10 @@ export const membersErrorCodes = {
 		message:
 			"The owner has not vouched for that member's keys, so the member cannot become an admin.",
 	},
+	sync_not_a_summary_space: {
+		exit: 2,
+		message: "That space is a household space: only a summary space holds summaries.",
+	},
 	sync_resign_refused: {
 		exit: 3,
 		message:
