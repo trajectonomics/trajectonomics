@@ -10,6 +10,8 @@ pub mod copy;
 pub mod driver;
 pub mod json;
 pub mod keys;
+pub mod passphrase;
+pub mod password;
 pub mod relay;
 pub mod store;
 

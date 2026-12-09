@@ -135,6 +135,8 @@ pub fn run() {
             sync::adapter::commands::sync_now,
             sync::adapter::commands::sync_decide_hold,
             sync::adapter::commands::sync_turn_off,
+            sync::adapter::password::sync_check_password,
+            sync::adapter::passphrase::sync_generate_passphrase,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenJot Tauri application");
