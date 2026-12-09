@@ -18,6 +18,7 @@
 		"packages/site-header",
 		"packages/sync-core",
 		"packages/sync-sim",
+		"packages/sync-e2e",
 		"apps/cli",
 		"apps/site",
 		"apps/docs",
