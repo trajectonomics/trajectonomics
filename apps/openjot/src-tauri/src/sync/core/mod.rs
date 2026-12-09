@@ -99,5 +99,9 @@ pub use wire_pull::{PullRequest, validate_pull};
 pub use wire_pull_response::{PullResponse, PulledChange, validate_pull_response};
 pub use wire_push::{PushAccepted, PushChange, PushRequest, PushStale, validate_push};
 
-#[cfg(test)]
-pub(crate) mod vectors;
+// The vector harness (the tests that replay `packages/sync-core/vectors/`) and the differential's oracle
+// (`sync-oracle`, which answers through `oracle::answer`). The app's own builds never compile either.
+#[cfg(any(test, feature = "sync-harness"))]
+pub mod oracle;
+#[cfg(any(test, feature = "sync-harness"))]
+pub mod vectors;
