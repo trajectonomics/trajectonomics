@@ -4,7 +4,8 @@
 //!
 //! [`run_case`] mirrors `runCase(op, inputs)` in `packages/sync-core/scripts/vectors/ops.ts`: an op
 //! that fails with a `SyncError` returns `{error: code}`, as the TypeScript op does. The guard test
-//! fails on any op in a top-level vector file that [`HANDLED_OPS`] does not list.
+//! fails on any op in a top-level vector file that neither [`HANDLED_OPS`] nor [`PENDING_OPS`] lists;
+//! a pending op's cases are read and skipped until its mirror lands.
 //!
 //! Two things differ from a plain `serde_json` read. A vector may hold a lone surrogate (`jcs.json`
 //! and `wire.json` do), which `serde_json` refuses, so this module has its own reader, and a value
@@ -2153,9 +2154,17 @@ fn case_text<'a>(case: &'a JsonValue, name: &str) -> &'a str {
     }
 }
 
-/// Runs every case of one file and checks each against its committed outputs. The inputs are expanded
-/// first, because the outputs were computed on the expanded inputs. It returns how many cases ran.
+/// Runs every case of one file and checks each against its committed outputs, with [`PENDING_OPS`]
+/// as the pending list. It returns how many cases ran.
 fn check_file(name: &str) -> usize {
+    check_file_with_pending(name, PENDING_OPS).0
+}
+
+/// [`check_file`] with the pending list named, so a test can reach the pending path while
+/// [`PENDING_OPS`] is empty. A pending op's cases are read and skipped, not run, and counted: the
+/// pair returned is `(ran, skipped as pending)`. The inputs are expanded first, because the outputs
+/// were computed on the expanded inputs.
+fn check_file_with_pending(name: &str, pending: &[&str]) -> (usize, usize) {
     let file = load(name);
     assert!(
         file.get("cases").is_some(),
@@ -2164,9 +2173,14 @@ fn check_file(name: &str) -> usize {
     let defs = log_defs();
     let cases = cases_of(&file);
     let mut ran = 0;
+    let mut skipped = 0;
     for case in &cases {
         let op = case_text(case, "op");
         let case_name = case_text(case, "name");
+        if pending.contains(&op) {
+            skipped += 1;
+            continue;
+        }
         let inputs = expand_inputs(
             input(case, "inputs").unwrap_or_else(|_| panic!("a vector case has inputs")),
             &defs,
@@ -2181,8 +2195,8 @@ fn check_file(name: &str) -> usize {
         );
         ran += 1;
     }
-    eprintln!("{name}: {ran} cases ran and matched");
-    ran
+    eprintln!("{name}: {ran} cases ran and matched, {skipped} pending skipped");
+    (ran, skipped)
 }
 
 /// One vector file's test. A fixture file has no cases and is only read. Every other file holds cases,
@@ -2196,8 +2210,11 @@ fn run_file(name: &str) {
         eprintln!("{name}: a fixture, with no cases");
         return;
     }
-    let ran = check_file(name);
-    assert!(ran > 0, "{name} holds cases, and none of them ran");
+    let (ran, skipped) = check_file_with_pending(name, PENDING_OPS);
+    assert!(
+        ran + skipped > 0,
+        "{name} holds cases, and none of them ran or was skipped as pending"
+    );
 }
 
 /// Every top-level vector file, in name order, read in place. `scenarios/` is a directory, so it
@@ -2220,9 +2237,16 @@ fn top_level_files() -> Vec<(String, JsonValue)> {
         .collect()
 }
 
-/// The ops a vector file names that neither list covers, and the files that have no `cases` and
-/// are not fixtures.
+/// The ops a vector file names that neither [`HANDLED_OPS`] nor [`PENDING_OPS`] covers, and the
+/// files that have no `cases` and are not fixtures.
 fn unlisted_ops(files: &[(String, JsonValue)]) -> Vec<String> {
+    unlisted_ops_with_pending(files, PENDING_OPS)
+}
+
+/// [`unlisted_ops`] with the pending list named, so a test can reach the pending path while
+/// [`PENDING_OPS`] is empty. An op in the pending list is listed, so its cases are read and skipped
+/// (see [`check_file_with_pending`]) until its mirror lands in [`HANDLED_OPS`].
+fn unlisted_ops_with_pending(files: &[(String, JsonValue)], pending: &[&str]) -> Vec<String> {
     let mut unlisted = Vec::new();
     for (name, file) in files {
         if file.get("cases").is_none() {
@@ -2235,7 +2259,7 @@ fn unlisted_ops(files: &[(String, JsonValue)]) -> Vec<String> {
         }
         for case in cases_of(file) {
             let op = case_text(case, "op");
-            if !HANDLED_OPS.contains(&op) {
+            if !HANDLED_OPS.contains(&op) && !pending.contains(&op) {
                 unlisted.push(format!("{name}: `{op}` in `{}`", case_text(case, "name")));
             }
         }
@@ -2556,3 +2580,175 @@ fn expansion_resolves_logs_entries_patches_and_runs_as_the_reference_does() {
         show(&expanded)
     );
 }
+
+#[test]
+fn the_input_helpers_refuse_a_missing_or_wrongly_typed_input_as_invalid_input() {
+    let empty = parse("{}").unwrap();
+    assert_eq!(
+        input(&empty, "absent").unwrap_err().code,
+        SyncErrorCode::InvalidInput
+    );
+    let given = parse(r#"{"n":1,"s":"text","f":1.5}"#).unwrap();
+    assert_eq!(input(&given, "n").unwrap(), &JsonValue::Int(1));
+    assert_eq!(text(&given, "s").unwrap(), "text");
+    assert_eq!(
+        text(&given, "n").unwrap_err().code,
+        SyncErrorCode::InvalidInput,
+        "a number is not text"
+    );
+    assert_eq!(
+        int(&given, "f").unwrap_err().code,
+        SyncErrorCode::InvalidInput,
+        "a float is not an integer"
+    );
+    assert_eq!(int(&given, "n").unwrap(), 1);
+    let ill_formed = parse(r#"{"s":"\ud800"}"#).unwrap();
+    assert!(
+        matches!(ill_formed.get("s"), Some(JsonValue::IllFormed(_))),
+        "the fixture holds a lone surrogate"
+    );
+    assert_eq!(
+        text(&ill_formed, "s").unwrap_err().code,
+        SyncErrorCode::InvalidInput,
+        "a lone surrogate is not text a UTF-8 op can read"
+    );
+}
+
+#[test]
+fn text_units_reads_each_lone_surrogate_as_one_replacement_character() {
+    let ill_formed = parse(r#"{"s":"a\ud800b\udc00"}"#).unwrap();
+    assert_eq!(
+        text_units(&ill_formed, "s").unwrap().as_ref(),
+        "a\u{fffd}b\u{fffd}",
+        "one U+FFFD per lone-surrogate code unit, as TypeScript reads the length"
+    );
+    let text = parse(r#"{"s":"plain"}"#).unwrap();
+    assert_eq!(text_units(&text, "s").unwrap().as_ref(), "plain");
+    assert_eq!(
+        text_units(&text, "absent").unwrap_err().code,
+        SyncErrorCode::InvalidInput
+    );
+}
+
+#[test]
+fn params_refuse_a_float_as_argon2_params_and_a_non_number_as_invalid_input() {
+    let integers = parse(r#"{"m":8192,"t":3,"p":2}"#).unwrap();
+    assert_eq!(
+        params(&integers).unwrap(),
+        Argon2Params {
+            m: 8192,
+            t: 3,
+            p: 2
+        }
+    );
+    let float = parse(r#"{"m":1.5,"t":1,"p":1}"#).unwrap();
+    assert_eq!(
+        params(&float).unwrap_err().code,
+        SyncErrorCode::Argon2Params
+    );
+    let word = parse(r#"{"m":"8192","t":1,"p":1}"#).unwrap();
+    assert_eq!(
+        params(&word).unwrap_err().code,
+        SyncErrorCode::InvalidInput
+    );
+}
+
+#[test]
+fn members_refuses_a_non_object_as_invalid_input() {
+    let fields = parse(r#"{"a":1}"#).unwrap();
+    assert_eq!(members(&fields).unwrap().len(), 1);
+    for given in [r#"[1]"#, r#""text""#, "null"] {
+        let value = parse(given).unwrap();
+        assert_eq!(
+            members(&value).unwrap_err().code,
+            SyncErrorCode::InvalidInput,
+            "{given}"
+        );
+    }
+}
+
+#[test]
+fn every_handled_op_refuses_empty_inputs_without_panicking() {
+    // The wire validators among the handled ops answer their verdict shape instead of `{error}`:
+    // with no top-level field they report `missing-field` under `valid` (the wire ops) or `ok`
+    // (the invite ops), which is the answer their TypeScript validators give.
+    const VERDICT_OPS: &[&str] = &[
+        "wire-push",
+        "wire-pull",
+        "wire-pull-response",
+        "wire-log-append",
+        "wire-invite-create",
+        "wire-join-request",
+        "wire-invites-response",
+        "wire-join-status",
+    ];
+    let empty = parse("{}").unwrap();
+    for op in HANDLED_OPS {
+        let answer = run_case(op, &empty);
+        if VERDICT_OPS.contains(op) {
+            let refusal = answer.get("valid").or_else(|| answer.get("ok"));
+            assert_eq!(
+                refusal,
+                Some(&JsonValue::Bool(false)),
+                "{op} on empty inputs: {}",
+                show(&answer)
+            );
+            assert_eq!(
+                answer.get("code"),
+                Some(&JsonValue::Str("missing-field".to_string())),
+                "{op} on empty inputs: {}",
+                show(&answer)
+            );
+            continue;
+        }
+        let JsonValue::Object(members) = &answer else {
+            panic!("{op} on empty inputs answers {}", show(&answer));
+        };
+        assert_eq!(members.len(), 1, "{op} on empty inputs: {}", show(&answer));
+        assert!(
+            matches!(answer.get("error"), Some(JsonValue::Str(code)) if !code.is_empty()),
+            "{op} on empty inputs is not an error answer: {}",
+            show(&answer)
+        );
+    }
+}
+
+#[test]
+fn a_pending_op_is_listed_and_an_unknown_op_is_still_reported() {
+    let case = |name: &str, op: &str| {
+        object(vec![
+            ("name", JsonValue::Str(name.to_string())),
+            ("op", JsonValue::Str(op.to_string())),
+        ])
+    };
+    let file = JsonValue::Object(vec![(
+        "cases".to_string(),
+        JsonValue::Array(vec![
+            case("a pending case", "pending-op"),
+            case("a made-up case", "fake-op"),
+        ]),
+    )]);
+    let files = [("fake.json".to_string(), file)];
+    let unlisted = unlisted_ops_with_pending(&files, &["pending-op"]);
+    assert_eq!(unlisted.len(), 1, "{unlisted:?}");
+    assert!(unlisted[0].contains("fake-op"), "{unlisted:?}");
+    assert!(
+        !unlisted.iter().any(|entry| entry.contains("pending-op")),
+        "the pending op's cases are read and skipped, not reported: {unlisted:?}"
+    );
+    // With the real pending list (empty today) the same file reports both.
+    let unlisted = unlisted_ops(&files);
+    assert_eq!(unlisted.len(), 2, "{unlisted:?}");
+}
+
+#[test]
+fn the_replay_skips_and_counts_a_pending_ops_cases() {
+    // `labels.json` holds only `label` cases.
+    let (ran, skipped) = check_file_with_pending("labels.json", &["label"]);
+    assert_eq!(ran, 0, "no pending case ran");
+    assert!(skipped > 0, "the pending cases were counted, not lost");
+    let (ran_as_handled, skipped_as_handled) = check_file_with_pending("labels.json", PENDING_OPS);
+    assert_eq!(skipped_as_handled, 0);
+    assert_eq!(ran_as_handled, skipped);
+}
+
