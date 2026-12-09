@@ -364,6 +364,53 @@ test("the sync wrappers name their command and send the arguments by name", asyn
     ],
     [() => api.syncDecideHold(true), "sync_decide_hold", { approve: true }],
     [() => api.syncNow(), "sync_now", {}],
+    // The sharing wrappers (docs/sync-screens.md, section 14): the names and the argument keys the Rust side takes.
+    [() => api.syncSpaces(), "sync_spaces", {}],
+    [() => api.syncRequests(), "sync_requests", {}],
+    [() => api.syncShared(), "sync_shared", {}],
+    [
+      () => api.syncSpaceCreate({ kind: "household", name: "Home", myName: "Ann", summaries: null }),
+      "sync_space_create",
+      { kind: "household", name: "Home", myName: "Ann", summaries: null },
+    ],
+    [
+      () => api.syncInvite({ spaceId: "s1", role: "writer", history: "from-now" }),
+      "sync_invite",
+      { spaceId: "s1", role: "writer", history: "from-now" },
+    ],
+    [
+      () => api.syncJoinSpace({ link: "https://relay.test/join", myName: "Ben" }),
+      "sync_join_space",
+      { link: "https://relay.test/join", myName: "Ben" },
+    ],
+    [
+      () => api.syncAdmit({ inviteId: "i1", code: "01234567 12345678" }),
+      "sync_admit",
+      { inviteId: "i1", code: "01234567 12345678" },
+    ],
+    [() => api.syncDecline({ inviteId: "i1" }), "sync_decline", { inviteId: "i1" }],
+    [
+      () => api.syncAccept({ spaceId: "s1", code: "01234567 12345678" }),
+      "sync_accept",
+      { spaceId: "s1", code: "01234567 12345678" },
+    ],
+    [() => api.syncMembers({ spaceId: "s1" }), "sync_members", { spaceId: "s1" }],
+    [
+      () => api.syncRemove({ spaceId: "s1", accountId: "acct_b", dryRun: true }),
+      "sync_remove",
+      { spaceId: "s1", accountId: "acct_b", dryRun: true },
+    ],
+    [() => api.syncLeave({ spaceId: "s1" }), "sync_leave", { spaceId: "s1" }],
+    [
+      () => api.syncSetRole({ spaceId: "s1", accountId: "acct_b", role: "reader" }),
+      "sync_set_role",
+      { spaceId: "s1", accountId: "acct_b", role: "reader" },
+    ],
+    [
+      () => api.syncSummaries({ spaceId: "s1", summaries: ["openjot.month-summary"] }),
+      "sync_summaries",
+      { spaceId: "s1", summaries: ["openjot.month-summary"] },
+    ],
   ];
   for (const [call, command, args] of cases) {
     const sent = await record(call);

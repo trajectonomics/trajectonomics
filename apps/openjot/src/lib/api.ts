@@ -171,6 +171,186 @@ export type SyncTurnOnReply = { recoveryKey: string; keystoreBlob: string };
 /** What adding a phone gives: the keystore blob the app seals. */
 export type SyncKeystoreReply = { keystoreBlob: string };
 
+/** A space's kind, as its `sync.space` record names it. */
+export type SyncSpaceKind = "household" | "summary";
+
+/** This account's role in a space (`Role::as_str`, ADR 0004). */
+export type SyncRole = "owner" | "admin" | "writer" | "reader" | "emergency";
+
+/** A role an invite or a role change may grant: never `owner`, and not `emergency` yet. */
+export type SyncGrantRole = "admin" | "writer" | "reader";
+
+/** The history an invite brings in: every epoch so far, or only what is written from now on. */
+export type SyncHistory = "all" | "from-now";
+
+/**
+ * One space in the spaces list (`sync_spaces`). The personal space has no `sync.space` record, so its `kind` and
+ * `name` are null, as they are for a space whose record is not readable yet. `waiting` holds a join not yet accepted.
+ */
+export interface SyncSpace {
+  spaceId: string;
+  kind: SyncSpaceKind | null;
+  name: string | null;
+  role: SyncRole | null;
+  members: number;
+  ledger: boolean;
+  waiting: unknown;
+}
+
+export interface SyncCreateReply {
+  spaceId: string;
+  kind: SyncSpaceKind;
+  name: string;
+}
+
+/** The link carries the invite's secret: it is shown once and never logged. */
+export interface SyncInviteReply {
+  link: string;
+  inviteId: string;
+  role: SyncGrantRole;
+  history: SyncHistory;
+  expiresAt: number;
+}
+
+export interface SyncJoinReply {
+  spaceId: string;
+  status: "pending";
+  safetyCode: string;
+}
+
+/** One checked join request. Only a `ready` request carries the requester's name, account and code. */
+export interface SyncRequestView {
+  inviteId: string;
+  spaceId: string;
+  status: "ready" | "unknown" | "expired" | "cleared";
+  accountId?: string;
+  name?: string;
+  safetyCode?: string;
+  role?: SyncRole;
+  history?: SyncHistory;
+}
+
+export interface SyncAdmitReply {
+  spaceId: string;
+  inviteId: string;
+  accountId: string;
+}
+
+export interface SyncDeclineReply {
+  inviteId: string;
+  spaceId: string;
+  deleted: boolean;
+}
+
+export interface SyncAcceptReply {
+  spaceId: string;
+  kind: SyncSpaceKind;
+  role: SyncRole;
+  ledger: boolean;
+}
+
+/** One member of a space (`sync_members`). `you` marks this account's own row. */
+export interface SyncMember {
+  accountId: string;
+  role: SyncRole;
+  name: string | null;
+  safetyCode: string;
+  you: boolean;
+}
+
+/** What one entry's re-sign did: how many it re-signed, skipped as pending, and found unreadable. */
+export interface SyncResign {
+  entry: number;
+  resigned: number;
+  skipped: number;
+  unreadable: number;
+}
+
+export interface SyncRemoveReply {
+  spaceId: string;
+  accountId: string;
+  name: string | null;
+  n: number;
+  epoch: number;
+  resign: SyncResign | null;
+}
+
+/** One record a dry-run remove would re-sign. */
+export interface SyncDryRecord {
+  type: string;
+  id: string;
+  deleted: boolean;
+}
+
+/** What a dry-run remove answers: nothing is posted, and the records it would re-sign are listed. */
+export interface SyncRemoveDryReply {
+  spaceId: string;
+  accountId: string;
+  dryRun: true;
+  records: SyncDryRecord[];
+  skipped: number;
+  unreadable: number;
+}
+
+export type SyncRemoveOutcome = SyncRemoveReply | SyncRemoveDryReply;
+
+export interface SyncLeaveReply {
+  spaceId: string;
+  kind: SyncSpaceKind;
+  n: number;
+  ledgerMoved: boolean;
+}
+
+export interface SyncSetRoleReply {
+  spaceId: string;
+  accountId: string;
+  from: SyncRole;
+  to: SyncRole;
+  n: number;
+  newEpoch: boolean;
+  resign: SyncResign | null;
+}
+
+export interface SyncSummariesReply {
+  spaceId: string;
+  summaries: string[];
+  deleted: number;
+}
+
+/** The net worth a shared plan summary gives as of a day. The amounts are text, as the relay's record holds them. */
+export interface SyncSharedPlan {
+  asOf: string;
+  currency: string;
+  netWorth: string;
+  stopWork: string | null;
+  safetyNetMonths: string | null;
+}
+
+export interface SyncSharedCategory {
+  name: string;
+  amount: string;
+}
+
+/** One shared month: its totals in its currency, and its categories largest first. */
+export interface SyncSharedMonth {
+  month: string;
+  currency: string;
+  income: string;
+  spending: string;
+  categories: SyncSharedCategory[];
+}
+
+/** One summary space this account reads (`sync_shared`). Its months are newest first. */
+export interface SyncSharedSpace {
+  spaceId: string;
+  name: string;
+  owner: { accountId: string; name: string | null };
+  role: SyncRole;
+  plan: SyncSharedPlan | null;
+  months: SyncSharedMonth[];
+  invalid: number;
+}
+
 /**
  * Tauri's invoke, with one addition: after a command that changes records or settings succeeds,
  * the window gets `openjot:local-write` (syncWrites.ts), so Sync can run a few seconds later.
@@ -489,6 +669,58 @@ export const api = {
 
   /** Six words from the EFF list, drawn in Rust so the words never pass through JavaScript first. */
   syncGeneratePassphrase: () => invoke<string>("sync_generate_passphrase"),
+
+  /** Creates a household or summary space, and this account's name in it (`sync_space_create`). */
+  syncSpaceCreate: (input: {
+    kind: SyncSpaceKind;
+    name: string;
+    myName: string;
+    summaries: string[] | null;
+  }) => invoke<SyncCreateReply>("sync_space_create", input),
+
+  /** The spaces this phone knows, with the pending joins it has not accepted (`sync_spaces`). */
+  syncSpaces: () => invoke<SyncSpace[]>("sync_spaces"),
+
+  /** Invites someone to a space with a role and a history (`sync_invite`). The reply's link is secret. */
+  syncInvite: (input: { spaceId: string; role: SyncGrantRole | null; history: SyncHistory | null }) =>
+    invoke<SyncInviteReply>("sync_invite", input),
+
+  /** Sends a join request for the invite a link names, and gives the code to share with the inviter (`sync_join_space`). */
+  syncJoinSpace: (input: { link: string; myName: string }) =>
+    invoke<SyncJoinReply>("sync_join_space", input),
+
+  /** The join requests the open invites have, checked with the relay (`sync_requests`). */
+  syncRequests: () => invoke<SyncRequestView[]>("sync_requests"),
+
+  /** Admits a join request whose code the person typed in (`sync_admit`). */
+  syncAdmit: (input: { inviteId: string; code: string }) => invoke<SyncAdmitReply>("sync_admit", input),
+
+  /** Declines a join request, or cancels an invite (`sync_decline`). */
+  syncDecline: (input: { inviteId: string }) => invoke<SyncDeclineReply>("sync_decline", input),
+
+  /** Accepts a join once the inviter's code is typed in (`sync_accept`). */
+  syncAccept: (input: { spaceId: string; code: string }) => invoke<SyncAcceptReply>("sync_accept", input),
+
+  /** The members of a space (`sync_members`). */
+  syncMembers: (input: { spaceId: string }) => invoke<SyncMember[]>("sync_members", input),
+
+  /** Removes a member and re-signs their records. A dry run posts nothing and lists the records it would re-sign (`sync_remove`). */
+  syncRemove: (input: { spaceId: string; accountId: string; dryRun: boolean }) =>
+    invoke<SyncRemoveOutcome>("sync_remove", input),
+
+  /** Leaves a space, detaching it from this phone (`sync_leave`). */
+  syncLeave: (input: { spaceId: string }) => invoke<SyncLeaveReply>("sync_leave", input),
+
+  /** Changes a member's role in a space (`sync_set_role`). */
+  syncSetRole: (input: { spaceId: string; accountId: string; role: SyncGrantRole }) =>
+    invoke<SyncSetRoleReply>("sync_set_role", input),
+
+  /** Switches the summary types a summary space shares on and off (`sync_summaries`). */
+  syncSummaries: (input: { spaceId: string; summaries: string[] }) =>
+    invoke<SyncSummariesReply>("sync_summaries", input),
+
+  /** The summary spaces shared with this account, read from the session with no relay call (`sync_shared`). */
+  syncShared: () => invoke<SyncSharedSpace[]>("sync_shared"),
 };
 
 export function hasAndroidBridge(): boolean {

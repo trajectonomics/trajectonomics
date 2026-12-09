@@ -1110,6 +1110,42 @@ function pageFixture(config) {
       return { length, score: length >= 12 ? 4 : 1, ok: length >= 12 };
     },
     sync_generate_passphrase: () => "lantern copper unveil drizzle mosaic tadpole",
+    // Sharing (docs/sync-screens.md, section 14): nothing is shared in the fixture, so the sharing section stays hidden
+    // and the Sync screens keep their pixels. A change to a space answers the fixed code the Demo gives.
+    sync_spaces: () => [],
+    sync_requests: () => [],
+    sync_shared: () => [],
+    sync_members: () => [],
+    sync_space_create: () => {
+      throw "demo";
+    },
+    sync_invite: () => {
+      throw "demo";
+    },
+    sync_join_space: () => {
+      throw "demo";
+    },
+    sync_admit: () => {
+      throw "demo";
+    },
+    sync_decline: () => {
+      throw "demo";
+    },
+    sync_accept: () => {
+      throw "demo";
+    },
+    sync_remove: () => {
+      throw "demo";
+    },
+    sync_leave: () => {
+      throw "demo";
+    },
+    sync_set_role: () => {
+      throw "demo";
+    },
+    sync_summaries: () => {
+      throw "demo";
+    },
     // Sharing misfiled slips (#1195): the fixture has nothing to share and no picture.
     donation_candidates: () => ({ items: [], skipped: 0 }),
     donation_image: () => {

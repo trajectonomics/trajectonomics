@@ -167,6 +167,20 @@ export const HANDLED_COMMANDS: readonly string[] = Object.freeze([
   "sync_turn_off",
   "sync_check_password",
   "sync_generate_passphrase",
+  "sync_space_create",
+  "sync_spaces",
+  "sync_invite",
+  "sync_join_space",
+  "sync_requests",
+  "sync_admit",
+  "sync_decline",
+  "sync_accept",
+  "sync_members",
+  "sync_remove",
+  "sync_leave",
+  "sync_set_role",
+  "sync_summaries",
+  "sync_shared",
 ]);
 
 /** The Tauri plugin commands the Demo answers besides the app's own (see install.ts). */
@@ -1636,6 +1650,24 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
     }
     case "sync_generate_passphrase":
       return "lantern copper unveil drizzle mosaic tadpole";
+    case "sync_spaces":
+    case "sync_requests":
+    case "sync_shared":
+    case "sync_members":
+      // Sync is off in the Demo, so nothing is shared and every list is empty.
+      return [];
+    case "sync_space_create":
+    case "sync_invite":
+    case "sync_join_space":
+    case "sync_admit":
+    case "sync_decline":
+    case "sync_accept":
+    case "sync_remove":
+    case "sync_leave":
+    case "sync_set_role":
+    case "sync_summaries":
+      // A change to a space needs a relay, which the Demo never reaches, so it gives the same fixed code as the other Sync writes.
+      throw "demo";
     case "send_feedback": {
       // The Demo never talks to the intake Worker; a receipt good for 180 days stands in.
       const expires = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 180, 12);
