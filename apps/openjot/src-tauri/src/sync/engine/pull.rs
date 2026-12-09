@@ -234,7 +234,10 @@ fn book_candidate(
     verdicts: &mut Vec<Output>,
 ) {
     let blind = candidate.blind.clone();
-    if is_unchanged(state, &candidate) {
+    // A no-op without a numeric cause never changes `origins`, so applying it immediately cannot affect `held_authors`.
+    // A no-op with a numeric cause may move `origins` when `check_cause` accepts it, so it settles with `pending`
+    // after `held_authors` has read the pre-sync origins.
+    if is_unchanged(state, &candidate) && !matches!(candidate.cause, Some(Cause::Entry(_))) {
         if let Some(position) = slots.remove(&blind) {
             dead.insert(position);
             verdicts.push(Output::refused(
@@ -684,8 +687,12 @@ pub(super) fn apply(
             let key = RecordKey::of(&record);
             let before = state.record(&key.record_type, &key.id).cloned();
             let relay_holds_it = record.fields == candidate.record.fields;
+            let changed_fields = before.as_ref() != Some(&record);
+            let moves_origin = changed_fields
+                || (matches!(candidate.cause, Some(Cause::Entry(_)))
+                    && cause_of(state, candidate).is_some());
             state.put_record(record.clone());
-            if let Some(head_n) = candidate.head_n {
+            if moves_origin && let Some(head_n) = candidate.head_n {
                 state.origins.insert(
                     key.clone(),
                     RecordOrigin {

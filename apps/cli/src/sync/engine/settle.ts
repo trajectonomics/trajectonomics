@@ -5,8 +5,8 @@ import {
 	memberOf,
 	shouldHold,
 } from "@trajectonomics/sync-core"
-import { applyRecord, isUnchanged } from "./apply"
-import { isSyncType, keyOf } from "./keys"
+import { applyRecord, isUnchanged, validNumericCause } from "./apply"
+import { isSyncType } from "./keys"
 import type { Working } from "./state"
 import type { Candidate, Deps, Verdict } from "./types"
 
@@ -42,7 +42,8 @@ export function writesNow(d: Working, author: string): boolean {
 }
 
 /** The candidate as the hold reads it. Its cause is passed on only when `checkCause` passes it (rule 2). */
-function holdEntry(d: Working, { author, kind, cause, headN, record }: Candidate): Incoming {
+function holdEntry(d: Working, candidate: Candidate): Incoming {
+	const { author, kind, cause } = candidate
 	if (cause === "restore") {
 		const restore = checkCause(
 			{ cause, pusher: author, previousAuthor: author, previousHeadN: 0, newHeadN: 0 },
@@ -50,23 +51,8 @@ function holdEntry(d: Working, { author, kind, cause, headN, record }: Candidate
 		)
 		return restore ? { author, kind, cause: "restore" } : { author, kind }
 	}
-	if (typeof cause === "number" && headN !== undefined) {
-		const previous = d.origins.get(keyOf(record.type, record.id))
-		if (
-			previous !== undefined &&
-			checkCause(
-				{
-					cause,
-					pusher: author,
-					previousAuthor: previous.author,
-					previousHeadN: previous.headN,
-					newHeadN: headN,
-				},
-				d.entries,
-			)
-		) {
-			return { author, kind, cause }
-		}
+	if (typeof cause === "number" && validNumericCause(d, candidate)) {
+		return { author, kind, cause }
 	}
 	return { author, kind }
 }

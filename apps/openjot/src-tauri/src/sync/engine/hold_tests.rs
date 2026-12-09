@@ -19,7 +19,7 @@ use super::{Env, Input, Output, VerdictKind, setup, step};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::change::{Cause, ChangeFields, sign_change};
-use crate::sync::core::jcs::{JsonObject, JsonValue};
+use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_rules::Role;
 use crate::sync::core::merge::RecordState;
 use crate::sync::core::record::{EncryptedRecord, blind_id, record_aad, record_key};

@@ -48,7 +48,8 @@ export function writesNow(device: Device, author: string): boolean {
  * The candidate as the hold reads it. Its cause is passed on only when `checkCause` passes it (rule 2): a `restore`
  * against the device's log, or a numeric cause against the record's last applied origin (its author and head `n`).
  */
-function holdEntry(device: Device, { author, kind, cause, headN, record }: Candidate): Incoming {
+function holdEntry(device: Device, candidate: Candidate): Incoming {
+	const { author, kind, cause } = candidate
 	if (cause === "restore") {
 		const restore = checkCause(
 			{ cause, pusher: author, previousAuthor: author, previousHeadN: 0, newHeadN: 0 },
@@ -56,25 +57,27 @@ function holdEntry(device: Device, { author, kind, cause, headN, record }: Candi
 		)
 		return restore ? { author, kind, cause: "restore" } : { author, kind }
 	}
-	if (typeof cause === "number" && headN !== undefined) {
-		const previous = device.origins.get(keyOf(record.type, record.id))
-		if (
-			previous !== undefined &&
-			checkCause(
-				{
-					cause,
-					pusher: author,
-					previousAuthor: previous.author,
-					previousHeadN: previous.headN,
-					newHeadN: headN,
-				},
-				device.entries,
-			)
-		) {
-			return { author, kind, cause }
-		}
+	if (typeof cause === "number" && validNumericCause(device, candidate)) {
+		return { author, kind, cause }
 	}
 	return { author, kind }
+}
+
+/** True when a candidate carries a numeric cause that `checkCause` accepts against the record's last applied origin. */
+function validNumericCause(device: Device, { author, cause, headN, record }: Candidate): boolean {
+	if (typeof cause !== "number" || headN === undefined) return false
+	const previous = device.origins.get(keyOf(record.type, record.id))
+	if (previous === undefined) return false
+	return checkCause(
+		{
+			cause,
+			pusher: author,
+			previousAuthor: previous.author,
+			previousHeadN: previous.headN,
+			newHeadN: headN,
+		},
+		device.entries,
+	)
 }
 
 function refuse(candidate: Candidate): Verdict {
@@ -100,14 +103,26 @@ function isUnchanged(device: Device, { record }: Candidate): boolean {
 	return text(merged.fields) === text(local.fields)
 }
 
-/** Merges a candidate into the record it names, or inserts it, records its origin, then moves the device clock past its fields. */
-export function applyRecord(device: Device, { record, author, headN }: Candidate): void {
+/**
+ * Merges a candidate into the record it names, or inserts it, updates its origin when the merge changed the
+ * record (or carried a verified numeric re-sign cause), then moves the device clock past its fields.
+ */
+export function applyRecord(device: Device, candidate: Candidate): void {
+	const { record, author, headN } = candidate
 	const key = keyOf(record.type, record.id)
 	const local: RecordState | undefined = device.records.get(key)
-	device.records.set(key, local === undefined ? record : mergeRecords(local, record).state)
-	if (headN !== undefined) device.origins.set(key, { author, headN })
+	const next = local === undefined ? record : mergeRecords(local, record).state
+	const changed = local === undefined || fieldsText(next.fields) !== fieldsText(local.fields)
+	device.records.set(key, next)
+	if (headN !== undefined && (changed || validNumericCause(device, candidate))) {
+		device.origins.set(key, { author, headN })
+	}
 	for (const [, clock] of Object.values(record.fields)) {
 		const moved = receive(device.clock, clock, device.nowMs)
 		if (moved.accepted) device.clock = moved.local
 	}
+}
+
+function fieldsText(fields: RecordState["fields"]): string {
+	return canonicalize(fields as unknown as JsonValue)
 }

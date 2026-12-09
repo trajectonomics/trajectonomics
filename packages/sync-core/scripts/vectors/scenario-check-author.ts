@@ -11,8 +11,8 @@ import {
 } from "../../src/index"
 import type { Device, Keys } from "./scenario-state"
 
-export /** The refusal for a change whose author is not a writer, or whose signature does not verify under its key. */
-function authorProblem(device: Device, change: PulledChange): string | undefined {
+/** The refusal for a change whose author is not a writer, or whose signature does not verify under its key. */
+export function authorProblem(device: Device, change: PulledChange): string | undefined {
 	const { author } = change
 	const key = currentKeyOf(device.logState, author)
 	const verified =
