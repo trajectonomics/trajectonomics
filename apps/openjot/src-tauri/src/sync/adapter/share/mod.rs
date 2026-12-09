@@ -16,6 +16,7 @@ pub mod join;
 pub mod ledger;
 pub mod owed;
 pub mod records;
+pub mod resign;
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
