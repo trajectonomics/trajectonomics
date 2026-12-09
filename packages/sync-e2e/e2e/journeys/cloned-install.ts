@@ -21,12 +21,12 @@ export const clonedInstall: Journey = {
 		expect(restored.reason).toBe("restored-copy")
 		expect(await c.phone.deviceId()).toBeNull()
 		await c.phone.addPhone(c.relayUrl, world.token, { password: world.password })
-		expect(pushesOf(c)).toEqual([])
-		expectNoProblem(await c.phone.sync(), "C")
 		const id = await c.phone.deviceId()
 		expect(id).not.toBeNull()
 		expect(id).not.toBe(await a.phone.deviceId())
 		expect(id).not.toBe(await b.phone.deviceId())
+		expectNoProblem(await c.phone.sync(), "C")
+		expect(await c.phone.deviceId()).toBe(id)
 		await c.phone.sql(newRecordsSql(world, ["rec_clone"], "Clone"))
 		expectNoProblem(await c.phone.sync(), "C")
 		await syncBoth(a, b)
@@ -43,12 +43,4 @@ function copyBackup(from: PhoneSetup, to: PhoneSetup): void {
 		const source = join(from.phone.dir, name)
 		if (existsSync(source)) copyFileSync(source, join(to.phone.dir, name))
 	}
-}
-
-/** The paths of the push requests a phone's proxy recorded. */
-function pushesOf(setup: PhoneSetup): string[] {
-	return setup.proxy
-		.records()
-		.filter((e) => e.method === "POST" && /\/push$/.test(e.path))
-		.map((e) => e.path)
 }

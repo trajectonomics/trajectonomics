@@ -18,7 +18,7 @@ const ADDED = Array.from(
 export type Massed = Pair & { readonly deleted: readonly string[]; readonly held: SyncStatus }
 
 /**
- * A adds twenty records and syncs, then deletes every record it holds and syncs. B's pull of those deletes is
+ * A adds sixty records and syncs, then deletes every record it holds and syncs. B's pull of those deletes is
  * held: they are more than a fifth of what B holds, from one author (root ADR 0002, decision 4). B still holds
  * every record when it is held.
  */
