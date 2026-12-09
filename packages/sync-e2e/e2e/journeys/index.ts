@@ -7,6 +7,8 @@ import { massDeleteHeldThenApproved } from "./mass-delete-held-then-approved"
 import { massDeleteHeldThenDenied } from "./mass-delete-held-then-denied"
 import { offlineEditsConverge } from "./offline-edits-converge"
 import { oneSpaceRestore } from "./one-space-restore"
+import { openjotEditShowsInOpenretireBalance } from "./openjot-edit-shows-in-openretire-balance"
+import { openjotSplitBalancesInTrialBalance } from "./openjot-split-balances-in-trial-balance"
 import { recoveryKeyAndSecondPhone } from "./recovery-key-and-second-phone"
 import { relayRestore } from "./relay-restore"
 
@@ -18,11 +20,10 @@ import { relayRestore } from "./relay-restore"
  * `recurring-rent-posted-once` (in this folder) is left out until #1544: the rent is posted once, but the two phones keep
  * different `updated_at` values, which the oracle rightly reports.
  *
- * `openjot-edit-shows-in-openretire-balance` and `openjot-split-balances-in-trial-balance` (in this folder) are left out:
- * joining the CLI holds OpenJot's default spending category `cat_other_spend` ("Other") for review with
- * `account_name_taken`, because the income category `cat_other_in` is also named "Other" and CLI account names are
- * unique however typed (`apply-account-checks.ts`). Every other record joins cleanly; the journeys assert an empty
- * review, so they stay out until the mapper disambiguates the two names.
+ * `openjot-default-books-join-openretire` (in this folder) is left out until #1558: a phone with OpenJot's
+ * default categories, both named "Other", joins from OpenRetire, but `sync join` holds `cat_other_spend` for
+ * review with `account_name_taken`, because CLI account names are unique across types. `openjotAndCli` renames
+ * `cat_other_in` to "Other income" by default, as a workaround, so the journeys above run around it.
  */
 export const journeys: readonly Journey[] = [
 	recoveryKeyAndSecondPhone,
@@ -35,4 +36,6 @@ export const journeys: readonly Journey[] = [
 	clonedInstall,
 	relayRestore,
 	oneSpaceRestore,
+	openjotEditShowsInOpenretireBalance,
+	openjotSplitBalancesInTrialBalance,
 ]

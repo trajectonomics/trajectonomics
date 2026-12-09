@@ -82,12 +82,18 @@ export function balanceOf(rows: readonly BalanceRow[], accountId: string): strin
 /**
  * Phone A seeds, turns Sync on and syncs, as in `twoPhones`; then CLI C inits an empty ledger and
  * joins with the password and token, pulling A's books in. Both must show a clean sync state.
+ * `renameOtherIncome` (default true) renames A's default income category before it first syncs.
  */
 export async function openjotAndCli(
 	world: World,
+	options: { readonly renameOtherIncome?: boolean } = {},
 ): Promise<{ readonly a: PhoneSetup; readonly c: CliSetup; readonly seeded: Seeded }> {
 	const a = world.phone("a")
 	const seeded = await seedBooks(a, world)
+	if (options.renameOtherIncome ?? true) {
+		// Works around #1558 (account names are unique across types in OpenRetire); remove when it is fixed.
+		await a.phone.sql("UPDATE categories SET name_en = 'Other income' WHERE id = 'cat_other_in';")
+	}
 	const key = await a.phone.turnOn(a.relayUrl, world.token, world.password)
 	expect(key).toMatch(RECOVERY_KEY)
 	world.secret("recovery key", key)
