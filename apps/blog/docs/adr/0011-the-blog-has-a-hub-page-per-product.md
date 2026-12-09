@@ -1,4 +1,4 @@
-# ADR 0010: The blog has a hub page per product
+# ADR 0011: The blog has a hub page per product
 
 ## Status
 

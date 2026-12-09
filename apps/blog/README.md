@@ -8,7 +8,7 @@ script answers the old blog host with a permanent redirect to the new address
 
 **Status:** the Shell, the front page (with Post Type, Post Language and Product filters), the Post
 page, English and Thai Language Trees, a hub page per Product (`/blog/openjot/`,
-[ADR 0010](./docs/adr/0010-the-blog-has-a-hub-page-per-product.md)), permanent redirects for moved
+[ADR 0011](./docs/adr/0011-the-blog-has-a-hub-page-per-product.md)), permanent redirects for moved
 Posts, and the first Posts.
 The compare template and the first Compare Page (`traj` vs vanilla agents) follow.
 
