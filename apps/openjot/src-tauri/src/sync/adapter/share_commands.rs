@@ -944,13 +944,15 @@ pub async fn decline<R: InviteRelay>(
     })
 }
 
-/// Accepts a join the person confirmed (`sync_accept`): the space's whole log is read, `share::accept` checks it
-/// against the remembered join and the typed code, and its state and keyring are kept as a `sync_spaces` row. The
-/// space's kind is read from its `sync.space` record, pulled read-only into the accepted state (nothing is kept when
-/// the accept refuses). Joining a household with a writing role moves the ledger here, which needs an empty ledger
-/// (`join-needs-empty-ledger`, and nothing is kept) and writes `sync.ledger` last. A writing role when the ledger
-/// is already in another household is `already-in-household`, refused before any relay call when the join's learned
-/// role already says so.
+/// Accepts a join the person confirmed (`sync_accept`): the space's whole log is read, `share::accept` runs once
+/// to check it against the remembered join and the typed code, and its state and keyring are kept as a
+/// `sync_spaces` row. The space's kind is read from its `sync.space` record, pulled read-only into a throwaway
+/// clone (nothing is kept when the accept refuses). Joining a household with a writing role moves the ledger here,
+/// which needs an empty ledger (`join-needs-empty-ledger`, and nothing is kept) and writes `sync.ledger`. A
+/// writing role when the ledger is already in another household is `already-in-household`, refused before any
+/// relay call when the join's learned role already says so. The steps after the checks each look at their own end
+/// state — keep the space, write `sync.joined`, switch the ledger and write the pointer, drop the join last — so
+/// a failure partway leaves a retry of this command that finishes the rest instead of stranding the join.
 pub async fn accept<R: InviteRelay>(
     db: &Mutex<Connection>,
     session: &mut Session,
@@ -998,67 +1000,8 @@ pub async fn accept<R: InviteRelay>(
         })
         .collect();
     let identity = session_identity(session)?;
-    let mut probe = {
-        let mut random = OsRandom;
-        let mut env = Env {
-            now_ms: now_ms(),
-            random: &mut random,
-        };
-        share_accept(
-            &whole.entries,
-            &envelopes,
-            &join,
-            &identity,
-            &account,
-            code,
-            None,
-            &mut env,
-        )
-        .map_err(|error| error.code)?
-    };
-    let role_text = probe.role.as_str().to_string();
-    let writes = probe.writes;
-    // The kind names the space in its `sync.space` record, which only a pull brings. Pull read-only into the
-    // accepted state (kept only if the accept below stands): a kind no record gives is the household `accept`
-    // defaults to, and any other spelling is `bad-kind`.
-    let pulled = {
-        let mut random = OsRandom;
-        pull_settled(
-            relay,
-            space_id,
-            &mut probe.state,
-            &mut probe.keyring,
-            &mut random,
-        )
-        .await
-    };
-    let kind_text = match pulled
-        .iter()
-        .find(|record| record.record_type == "sync.space" && record.id == "space")
-        .and_then(|record| record_text(record, "kind"))
-    {
-        None => "household".to_string(),
-        Some(kind @ ("household" | "summary")) => kind.to_string(),
-        Some(_) => return Err("bad-kind"),
-    };
-    if kind_text == "household"
-        && writes
-        && session.ledger_space != session.personal_space
-        && session.ledger_space != space_id
-    {
-        return Err(ALREADY_IN_HOUSEHOLD);
-    }
-    if kind_text == "household" && writes {
-        let empty = {
-            let conn = db.lock().map_err(|_| STORE_FAILED)?;
-            ledger_is_empty(&conn).map_err(|_| STORE_FAILED)?
-        };
-        if !empty {
-            return Err(JOIN_NEEDS_EMPTY_LEDGER);
-        }
-    }
-    // The probe's pull moved its cursor past the records it read without applying them to the tables, so the
-    // state that is kept is a fresh accept: its first run pulls those records and applies them, in step.
+    // `share::accept` runs once: it checks the log and the typed code, and its state is the one kept below. A
+    // retry after a failure halfway reuses the space that attempt kept instead of overwriting it (step 1 below).
     let accepted = {
         let mut random = OsRandom;
         let mut env = Env {
@@ -1077,27 +1020,116 @@ pub async fn accept<R: InviteRelay>(
         )
         .map_err(|error| error.code)?
     };
-    let joined = joined_record(space_id, &join.genesis, &join.inviter, &kind_text)?;
+    let role_text = accepted.role.as_str().to_string();
+    let writes = accepted.writes;
     let personal = session.personal_space.clone();
-    keep_space(
-        db,
-        session,
-        space_id,
-        &kind_text,
-        accepted.state,
-        accepted.keyring,
-    )?;
-    write_share_records(db, session, &personal, &[joined], now_ms())?;
+    // The kind names the space in its `sync.space` record, which only a pull brings. On a first attempt the kind
+    // is pulled read-only into a throwaway clone of the accepted state (its cursor must not move past records the
+    // kept state still has to pull and apply): a kind no record gives is the household `accept` defaults to, and
+    // any other spelling is `bad-kind`. A space an earlier attempt already kept names its kind in its row.
+    let kept = session.spaces.contains_key(space_id);
+    let kind_text = if kept {
+        let conn = db.lock().map_err(|_| STORE_FAILED)?;
+        let row = store::load_space(&conn, space_id).map_err(|_| STORE_FAILED)?;
+        row.map(|row| row.kind).unwrap_or_else(|| "household".to_string())
+    } else {
+        let mut probe_state = accepted.state.clone();
+        let mut probe_keyring = Keyring::of_identity(&identity);
+        for epoch in accepted.keyring.epochs() {
+            if let Some(keys) = accepted.keyring.epoch(epoch) {
+                probe_keyring.set_epoch(
+                    epoch,
+                    crate::sync::engine::EpochKeys {
+                        space_key: keys.space_key.clone(),
+                        index_key: keys.index_key.clone(),
+                    },
+                );
+            }
+        }
+        let mut random = OsRandom;
+        let pulled = pull_settled(
+            relay,
+            space_id,
+            &mut probe_state,
+            &mut probe_keyring,
+            &mut random,
+        )
+        .await;
+        match pulled
+            .iter()
+            .find(|record| record.record_type == "sync.space" && record.id == "space")
+            .and_then(|record| record_text(record, "kind"))
+        {
+            None => "household".to_string(),
+            Some(kind @ ("household" | "summary")) => kind.to_string(),
+            Some(_) => return Err("bad-kind"),
+        }
+    };
+    if kind_text == "household"
+        && writes
+        && session.ledger_space != session.personal_space
+        && session.ledger_space != space_id
+    {
+        return Err(ALREADY_IN_HOUSEHOLD);
+    }
+    // The empty-ledger rule guards the move itself: a retry whose ledger already switched asks nothing of it.
+    if kind_text == "household" && writes && session.ledger_space != space_id {
+        let empty = {
+            let conn = db.lock().map_err(|_| STORE_FAILED)?;
+            ledger_is_empty(&conn).map_err(|_| STORE_FAILED)?
+        };
+        if !empty {
+            return Err(JOIN_NEEDS_EMPTY_LEDGER);
+        }
+    }
+    // Each step checks its own end state, so a failure after any step leaves a retry that finishes the rest:
+    // 1. Keep the space (a retry reuses the row an earlier attempt kept, and does not overwrite its state).
+    if !kept {
+        keep_space(
+            db,
+            session,
+            space_id,
+            &kind_text,
+            accepted.state,
+            accepted.keyring,
+        )?;
+    }
+    // 2. `sync.joined` in the personal space, only if the personal space has none for this space yet.
+    let has_joined = session
+        .personal()
+        .and_then(|space| space.state.record("sync.joined", space_id))
+        .is_some_and(|record| !is_deleted_record(record));
+    if !has_joined {
+        let joined = joined_record(space_id, &join.genesis, &join.inviter, &kind_text)?;
+        write_share_records(db, session, &personal, &[joined], now_ms())?;
+    }
+    // 3. A household this account writes moves the ledger: switch only if it is not this space yet, then write
+    // the pointer only if the personal space's pointer does not already name this space.
+    let mut ledger = false;
+    if kind_text == "household" && writes {
+        if session.ledger_space != space_id {
+            switch_ledger(db, session, space_id)?;
+        }
+        let pointed = session
+            .personal()
+            .and_then(|space| space.state.record("sync.ledger", "ledger"))
+            .is_some_and(|record| {
+                !is_deleted_record(record)
+                    && matches!(
+                        record.fields.get("space_id"),
+                        Some((JsonValue::Str(named), _)) if named == space_id
+                    )
+            });
+        if !pointed {
+            let pointer = ledger_record(space_id, &join.genesis)?;
+            write_share_records(db, session, &personal, &[pointer], now_ms())?;
+        }
+        ledger = true;
+    }
+    // 4. The join row goes last: until here a failure leaves the retry this function can resume from.
     {
         let conn = db.lock().map_err(|_| STORE_FAILED)?;
         store::drop_join(&conn, space_id).map_err(|_| STORE_FAILED)?;
-    }
-    let mut ledger = false;
-    if kind_text == "household" && writes {
-        switch_ledger(db, session, space_id)?;
-        let pointer = ledger_record(space_id, &join.genesis)?;
-        write_share_records(db, session, &personal, &[pointer], now_ms())?;
-        ledger = true;
     }
     Ok(AcceptReply {
         space_id: space_id.to_string(),

@@ -1796,3 +1796,97 @@ fn accept_refuses_a_second_household_before_any_relay_call() {
         "no sync.joined was written"
     );
 }
+
+#[test]
+fn accept_resumes_after_a_failure_halfway() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+
+    // The ledger switch fails after the space is kept and `sync.joined` written: the join row must survive for
+    // the retry, instead of stranding a join whose space was never finished.
+    sql(
+        &net,
+        &b,
+        "CREATE TRIGGER block_switch BEFORE UPDATE OF ledger_space ON sync_engine
+         BEGIN SELECT RAISE(ABORT, 'blocked'); END;",
+    );
+    fails(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+        "store-failed",
+    );
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+    let kept: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_spaces WHERE space_id = ?1",
+            [&household_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 1, "the space was kept before the failure");
+    let joins: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [&household_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(joins, 1, "the join row survived the failure");
+
+    sql(&net, &b, "DROP TRIGGER block_switch;");
+    let accepted = ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    assert_eq!(accepted["ledger"], true);
+    let ledger: String = conn
+        .query_row("SELECT ledger_space FROM sync_engine WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(ledger, household_id, "the retry moved the ledger");
+    let joins: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [&household_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(joins, 0, "the retry dropped the join row last");
+
+    let personal_id = ok0(&net, &b, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+    let engine_json: String = conn
+        .query_row(
+            "SELECT engine_json FROM sync_spaces WHERE space_id = ?1",
+            [&personal_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let personal: crate::sync::engine::EngineState = serde_json::from_str(&engine_json).unwrap();
+    let joined_count = personal
+        .records
+        .iter()
+        .filter(|record| record.record_type == "sync.joined" && record.id == household_id)
+        .count();
+    assert_eq!(joined_count, 1, "sync.joined was written once across both attempts");
+    let pointer = personal
+        .record("sync.ledger", "ledger")
+        .expect("the pointer was written");
+    assert!(matches!(
+        pointer.fields.get("space_id"),
+        Some((JsonValue::Str(named), _)) if named == &household_id
+    ));
+
+    ok0(&net, &b, "sync");
+    assert_eq!(snapshot(&b), snapshot(&a), "B's ledger tables are A's");
+}
