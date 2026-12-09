@@ -1,7 +1,7 @@
 /**
- * The Theme this cream demo ships. Production, preview and development paint dark
- * ([ADR 0043](../../../docs/adr/0043-the-site-ships-the-dark-theme-only.md)); this throwaway
- * build paints the warm light Theme instead, so the built-file guard accepts light pages.
+ * The Theme the Site ships: the warm cream light Theme, in production, preview and development alike
+ * ([ADR 0048](../../../docs/adr/0048-the-site-ships-a-warm-cream-light-theme.md), which supersedes
+ * ADR 0043). The built-file guard accepts only pages that name it.
  */
 export const SITE_THEME = "light"
 

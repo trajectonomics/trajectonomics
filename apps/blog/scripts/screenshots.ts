@@ -7,7 +7,7 @@ import { BLOG_BASE } from "../src/lib/site"
 /** The built assets root the Worker serves. */
 const BUILD_ROOT = resolve(import.meta.dir, "..", "dist")
 
-/** Where the committed screenshots live: one dark set, the Theme every build ships. */
+/** Where the committed screenshots live: one light set, the Theme every build ships. */
 const OUTPUT_ROOT = resolve(import.meta.dir, "..", "docs", "screenshots")
 
 /** The pages a Surface ticket shows, by file-name stem, at their public paths under the blog's base. */
@@ -25,10 +25,10 @@ const PAGES = Object.freeze([
 const WIDTHS = Object.freeze([1280, 2000, 390])
 
 /**
- * The one device scheme the evidence is captured under. Every build ships the dark Theme to every
- * device (Site ADR 0043), so one dark pass is the whole look.
+ * The one device scheme the evidence is captured under. Every build ships the light Theme to every
+ * device (Site ADR 0048), so one light pass is the whole look.
  */
-const SCHEME = "dark"
+const SCHEME = "light"
 
 /**
  * Answers a request the way Workers Static Assets does for this build under `assets.base_path`:
