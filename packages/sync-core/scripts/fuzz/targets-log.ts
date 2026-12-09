@@ -45,7 +45,9 @@ const cause: Target = {
 	},
 	candidates: (v) =>
 		v.cases("cause.json", "cause-check").map((c) => ({ name: c.name, input: c.inputs })),
-	refused: refusedWhen("valid", false),
+	// A pusher or previous author that is not well-formed text is refused as invalid-input, as Rust's decode
+	// refuses it (#1419); any other refusal is a failed check.
+	refused: (answer) => answer["valid"] === false || answer["error"] === "invalid-input",
 	costly: true,
 }
 
