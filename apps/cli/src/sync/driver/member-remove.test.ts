@@ -1,93 +1,21 @@
 import { describe, expect, test } from "bun:test"
-import {
-	authorEntry,
-	type LogEntry,
-	makeIdentity,
-	replayLog,
-	toHex,
-} from "@trajectonomics/sync-core"
 import { isAppError } from "../../errors"
-import { newPersonalSpace } from "../keys/space"
-import { cryptoRandom } from "../random"
 import { readResignOwed } from "../store/resign-owed"
-import { logEnvelopes } from "./invited-epoch.test-support"
 import { loadSpace } from "./load"
+import { adminSpace } from "./member-admin-fixtures.test-support"
 import { bobChangeOf, epochOneOf, householdWithBob, must } from "./member-fixtures.test-support"
 import { relayPack } from "./member-relay.test-support"
 import { removeMember } from "./member-remove"
 import { emptyRelay } from "./relay-stubs-testing"
-import { depsOf, type Session } from "./session"
-import { freshHome, GENERATION, makeKeys, sessionOn } from "./session-testing"
-import { ownedRelay, reply } from "./share-fixtures.test-support"
-import { publicKeysHexOf } from "./shared"
+import { depsOf } from "./session"
+import { freshHome, makeKeys, sessionOn } from "./session-testing"
+import { ownedRelay } from "./share-fixtures.test-support"
 import { personalSpaceOf } from "./spaces"
-import { startSpace } from "./start-space"
 import { device, NOW } from "./triggers-shared.test-support"
 
 /** The refusal code a driver call gave, or undefined when it succeeded. */
 function codeOf(outcome: unknown): string | undefined {
 	return isAppError(outcome) ? outcome.body.code : undefined
-}
-
-/** A space `local` holds as an admin (not its owner), with `cy` an admin too, stood up from `inviter`'s log. */
-async function adminSpace(): Promise<{ readonly session: Session; readonly spaceId: string }> {
-	const inviter = makeIdentity(cryptoRandom)
-	const made = await newPersonalSpace({
-		accountId: "inviter",
-		identity: inviter,
-		random: cryptoRandom,
-	})
-	const entries: LogEntry[] = [made.genesis]
-	const envelopes = [...logEnvelopes(0, made.envelopes)]
-	const epochKeys = new Map([[1, { spaceKey: made.spaceKey, indexKey: made.indexKey }]])
-	const cy = makeIdentity(cryptoRandom)
-	const pack = relayPack({
-		readLog: async (id, after) =>
-			reply(
-				id === made.spaceId
-					? {
-							entries: entries.filter((entry) => after === undefined || entry.n > after),
-							envelopes,
-							more: false,
-						}
-					: { entries: [], envelopes: [], more: false },
-			),
-	})
-	const session = await device(pack.relay)
-	pack.spaceId = made.spaceId
-	const addAdmin = async (
-		accountId: string,
-		publicKeys: { readonly x25519: string; readonly ed25519: string },
-	): Promise<void> => {
-		const replayed = replayLog(entries, { spaceId: made.spaceId })
-		if (!replayed.ok) throw new Error("the fixture log does not replay")
-		const added = await authorEntry({
-			state: replayed.state,
-			author: { accountId: "inviter", signingSeed: inviter.ed25519Seed },
-			kind: "add",
-			body: {
-				account_id: accountId,
-				public_keys: publicKeys,
-				role: "admin",
-				history: "all",
-			},
-			epochKeys,
-			random: cryptoRandom,
-		})
-		if (!added.ok) throw new Error("the fixture add was refused")
-		entries.push(added.entry)
-		envelopes.push(...logEnvelopes(added.entry.n, added.envelopes))
-	}
-	await addAdmin("local", publicKeysHexOf(session.keys))
-	await addAdmin("cy", { x25519: toHex(cy.x25519Public), ed25519: toHex(cy.ed25519Public) })
-	const started = await startSpace(session, made.spaceId, "household", {
-		entries,
-		envelopes,
-		generation: GENERATION,
-	})
-	if (started !== undefined)
-		throw new Error(`the fixture space did not start: ${started.body.code}`)
-	return { session, spaceId: made.spaceId }
 }
 
 describe("sync remove refusals", () => {

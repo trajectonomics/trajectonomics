@@ -32,6 +32,8 @@ export const decline: Leaf = defineCommand({
 		"sync_busy",
 		"sync_push_conflict",
 		"sync_resign_refused",
+		"sync_missing_epoch_key",
+		"sync_entry_refused",
 		"sync_copy_failed",
 		"sync_self_check_failed",
 		"sync_not_set_up",

@@ -55,6 +55,12 @@ export async function validityFile(): Promise<VectorFile> {
 				{ ...base, author: "acc-dee", logHead: headAt(13), verified: false },
 				"dee writes, but the signature does not verify. valid false, no warnings.",
 			],
+			[
+				"an author with a lone surrogate is refused, not a failed check",
+				"validity-check",
+				{ ...base, author: "acc-\ud800", logHead: headAt(13), verified: true },
+				"The log replays, then the author decodes as text: a lone surrogate is invalid-input, so the check never runs and the answer is an error, not valid false.",
+			],
 		]),
 	}
 }

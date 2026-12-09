@@ -106,6 +106,9 @@ Status mapping:
 |---|---|
 | 2xx | the decoded reply |
 | 409 on push | `stale(ids)`, then the engine's `push-stale` |
+| 409 on any other route with the error `not-head` | `not-head`: admit's and the entry append's retry cue; as a run's problem it is `relay-refused` |
+| 422 on push with the error `rejected` and the problem `cause-refused` or `wrong-epoch` | `rejected(problem, index)`, which the re-sign reads; as a run's problem it is `relay-refused` |
+| any other 409 or 422 | `relay-refused` |
 | 401, 403 | `relay-unauthorized` |
 | 409 on `PUT /v1/me/keys` with the error `stale-version` | `stale-version`: the account step takes it as done, and a turn-on or resume takes it as `account-has-sync` |
 | 404 on a space | `space-missing` |
@@ -166,6 +169,14 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
    code.
 1. **Daily copy**, if one is due (below). A failure sets `copy-failed` in the status and the run goes
    on.
+
+   In a shared space's pass (every space but the personal one), the whole membership log is then read
+   and adopted — its generation, the `Log` input, this account's own `Envelope`s, and a `Deletion`
+   when a page carried one — exactly as a `FetchLog` answer is adopted (step 4), before the pull.
+   Without it a phone never learns of a later `add`, `remove`, `rotate` or epoch: a peer's changes under
+   a new epoch wait forever. The log pages count in the pass's page budget. An unreachable relay stops
+   the run; any other failure keeps the stored log and the pass goes on, meeting the refusal again at
+   the pull.
 2. **`recheck`**, so time that has passed releases what it can.
 3. **Local records.**
    - Lock the database, call `mapper::list_records`, and unlock.
@@ -201,7 +212,8 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
        records. When the person decides, the run first records the device's own local rows (`decide`), so a
        Deny keeps the device's own versions.
      - **A `Problem`:** the status becomes `problem(code)` and the run stops.
-5. **Push.**
+5. **Push.** Only when this account writes in the space (owner, admin or writer at the log's head):
+   the relay refuses a push from a reader, so a reader's pass pulls only — no push, settle or compare.
    - `prepare-push` gives `Request::Push { body }`. Call `relay.push`.
    - On success, send `push-accepted` with the seqs.
    - On a `409`, send `push-stale`, run the pull the engine asks for, and prepare again. Allow at most
@@ -229,6 +241,14 @@ pass. Only the ledger
 space gets the mapper's `local-records` and `apply`: another space's records stay in its engine state only,
 because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
 pushed (step 6's trigger) is per space.
+
+**Step E2c-1 (#1357), five fixes.** (1) The relay's push `422` rejections (`cause-refused`,
+`wrong-epoch`, with their change index) and a `409` naming `not-head` on a log append reach the adapter
+instead of folding into `relay-refused`. (2) `sync_admit` retries its append only on `not-head`.
+(3) `sync_spaces.resign_json` keeps the owed re-sign list, and `put_space` is an upsert that preserves
+it. (4) The engine drafts a membership entry (`draft_entry`: its re-sign targets, its refusals mapped
+through `entry_code`) and says who writes (`writes_in`). (5) Each shared space's pass reads the whole
+log before its pull, and a reader's pass pulls only.
 
 **Pending joins.** At the start of the per-space part, at most three `sync_joins` rows are scanned, oldest first
 (a join already learned about is never dropped by age, so the person can still accept
@@ -309,7 +329,7 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_invite { spaceId, role?, history? }` | `share::invite` with the session's relay origin, `create_invite` on the relay, and the `sync.invite` record written into the personal space. Answers `{link, inviteId, role, history, expiresAt}` (the expiry the relay kept). |
 | `sync_join_space { link, myName }` | `share::join_request` (a link to another relay is `relay-mismatch`, before anything is sent), `post_join`, then the pending join is remembered in `sync_joins`. Answers `{spaceId, status: "pending", safetyCode}`. |
 | `sync_requests` | For each space this account administers: `list_invites`, then `share::check_requests` against the personal space's own records; a `cleared` request is deleted on the relay (`delete_join`) so the invite can take another. Answers each request with its `status` (`ready` with the invitee's name, safety code, account, role and history; `unknown`, `expired` or `cleared`). |
-| `sync_admit { inviteId, code }` | Re-lists and re-checks as `sync_requests` does, then `share::admit` (a wrong code is `code-mismatch`, before any append). The `add` is appended with `append_log`; on a `409` (which `relay.rs` maps outside a push to `relay-refused`) the log is re-read, adopted, and the entry written once more. Then the new member's `sync.card` is written into the space, the `sync.invite` record is deleted, and the invite is deleted on the relay (a `404` there is fine). With `history: from-now`, the space's own records this phone holds (its `sync.space` and every `sync.card`) are rewritten with the same values at fresh ticks in the same batch, sealed under the new epoch the `add` started, so the new member can read the space's name and the other members' names (ADR 0004, decision 4). |
+| `sync_admit { inviteId, code }` | Re-lists and re-checks as `sync_requests` does, then `share::admit` (a wrong code is `code-mismatch`, before any append). The `add` is appended with `append_log`; on a `409` naming `not-head` (which `relay.rs` maps outside a push to `Refused("not-head")`) the log is re-read, adopted, and the entry written once more. Then the new member's `sync.card` is written into the space, the `sync.invite` record is deleted, and the invite is deleted on the relay (a `404` there is fine). With `history: from-now`, the space's own records this phone holds (its `sync.space` and every `sync.card`) are rewritten with the same values at fresh ticks in the same batch, sealed under the new epoch the `add` started, so the new member can read the space's name and the other members' names (ADR 0004, decision 4). |
 | `sync_decline { inviteId }` | `delete_invite` on the relay (a `404` still declines locally) and the `sync.invite` record deleted. |
 | `sync_accept { spaceId, code }` | Reads the space's whole log and this account's envelopes, then `share::accept` once with the remembered join. The space's kind is read from its `sync.space` record, pulled read-only into a throwaway clone of the accepted state, so the kept state still pulls and applies those records in its first run. Each step then checks its own end state, so a retry resumes a failed attempt: the space is kept (an existing row is reused, not overwritten), `sync.joined` goes into the personal space only if it has none yet, and the pending join is dropped last. For a household this account can write, the ledger must be empty (`join-needs-empty-ledger`, and nothing is kept) and must not already be in another household (`already-in-household`, refused before any relay call when the join's learned role says so); then the ledger moves (only if it is not there yet) and `sync.ledger` is written (only if the pointer does not already name the space). Answers `{spaceId, kind, role, ledger}`. |
 | `sync_members { spaceId }` | `share::members` over the space's log roles and `sync.card` records: each member's account id, role, name, safety code and whether it is this account. |
@@ -557,8 +577,7 @@ Each decision is in the code, and the test that holds it is named where one does
 - **Sharing commands.** Each is an async function over `RelayPort + InviteRelay` in `share/`, called by
   its Tauri command and its `sync-phone` command alike. A command with no session open is `no-sync-account`; a
   space this phone holds no row for is `space-unknown`; an `accept` with no remembered join is `join-missing`. The
-  admit retry treats `relay-refused` from `append_log` as the `409` cue, because `relay.rs` maps a non-push `409`
-  there. `sync_spaces` lists the personal space with null kind and name (it has no `sync.space` record) and one
+  admit retry takes only `not-head` from `append_log` as its cue, and tries once more after re-reading the log. `sync_spaces` lists the personal space with null kind and name (it has no `sync.space` record) and one
   member (itself). (`three_accounts_share_a_household_ledger`, `a_summary_space_accepted_as_a_reader_moves_no_ledger`,
   `sharing_refusals_name_their_codes`.)
 - **The creator's second phone.** `share::accept` refuses an account no `add` names, so the phone of the household's

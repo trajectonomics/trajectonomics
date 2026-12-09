@@ -10,17 +10,24 @@ import { replayMemo } from "./memo"
 import { addFailure, type Sim } from "./sim-types"
 import { hexOf } from "./wire"
 
-/** The space and epoch keys a device holds for an epoch (ADR 0003). */
+/**
+ * The space and epoch keys a copy holds for an epoch (ADR 0003), or `undefined` when it holds no
+ * envelope for that epoch: a device's keys come from its envelopes only. The key bytes themselves are
+ * the keyring's, rebuilt from the seed, as a device rebuilds them from the envelope it opened.
+ */
 export function keysFor(
 	sim: Sim,
-	space: number,
+	space: DeviceSpace,
 	epoch: number,
-): { readonly spaceId: Uint8Array; readonly indexKey: Uint8Array; readonly spaceKey: Uint8Array } {
+):
+	| { readonly spaceId: Uint8Array; readonly indexKey: Uint8Array; readonly spaceKey: Uint8Array }
+	| undefined {
+	if (!space.epochs.has(epoch)) return undefined
 	const ring = sim.world.keyring
 	return {
-		spaceId: ring.spaceId(space),
-		indexKey: ring.indexKey(space),
-		spaceKey: ring.spaceKey(space, epoch),
+		spaceId: ring.spaceId(space.index),
+		indexKey: ring.indexKey(space.index),
+		spaceKey: ring.spaceKey(space.index, epoch),
 	}
 }
 
@@ -49,7 +56,7 @@ export function logStateOf(sim: Sim, space: DeviceSpace): LogState | undefined {
 		)
 		return undefined
 	}
-	if (!keysMatch(sim, space.index, result.state)) return undefined
+	if (!keysMatch(sim, space, result.state)) return undefined
 	space.remembered = { n: result.state.n, head: result.state.head }
 	space.replayed = { length: space.log.length, state: result.state }
 	return result.state
@@ -63,13 +70,14 @@ function remembersHead(space: DeviceSpace): boolean {
 	return entry !== undefined && toHex(entryHash(entry)) === remembered.head
 }
 
-/** Each epoch's key must match the commitment the log signs for it (ADR 0004). */
-function keysMatch(sim: Sim, space: number, state: LogState): boolean {
+/** Each held epoch's key must match the commitment the log signs for it (ADR 0004); unheld epochs are not checked. */
+function keysMatch(sim: Sim, space: DeviceSpace, state: LogState): boolean {
 	for (const commitment of state.commitments) {
 		const keys = keysFor(sim, space, commitment.epoch)
+		if (keys === undefined) continue
 		const commit = toHex(keyCommit({ ...keys, epoch: commitment.epoch }))
 		if (commit !== commitment.key_commit) {
-			addFailure(sim, "bad-key-commit", `space ${space} epoch ${commitment.epoch}`)
+			addFailure(sim, "bad-key-commit", `space ${space.index} epoch ${commitment.epoch}`)
 			return false
 		}
 	}

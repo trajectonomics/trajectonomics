@@ -11,6 +11,14 @@ import { logStateOf } from "./device-log"
 import { administers, roleIn, writes } from "./roles"
 import { accountOf, type Sim } from "./sim-types"
 
+/** The record of one hold, one per author per page (ADR 0008: every hold is reported). */
+export type Report = {
+	readonly tick: number
+	readonly space: number
+	readonly author: string
+	readonly count: number
+}
+
 /**
  * The person's answer to the oldest held pull on a device (ADR 0002, decision 4). An approve applies
  * it. A deny re-stamps the device's own version of each record with fresh clocks, so it beats the

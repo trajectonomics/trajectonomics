@@ -45,4 +45,11 @@ export const INVITE_ROWS_12: readonly Row[] = [
 		`&a=${INVITER}&r=${encodeURIComponent("https://relay.example.org:65536")}`,
 		"A port is at most 65535.",
 	),
+	[
+		"invite link: refuse a lone surrogate before the fragment",
+		"invite-link-parse",
+		{ text: `x\ud800${BASE}&a=${INVITER}` },
+		{ error: "invalid-input" },
+		"The link text decodes as a whole before the fragment is read: a lone surrogate anywhere is invalid-input.",
+	],
 ]

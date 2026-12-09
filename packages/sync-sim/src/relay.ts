@@ -1,6 +1,6 @@
 import type { SpaceStore, Storage, StoredChange } from "@trajectonomics/relay/core"
 import { createMemoryStorage } from "@trajectonomics/relay/memory"
-import type { Random } from "@trajectonomics/sync-core"
+import type { LogEntry, Random } from "@trajectonomics/sync-core"
 import { SALT } from "./constants"
 import { randomFrom, stream } from "./random"
 import { handleRelay } from "./relay-answer"
@@ -52,6 +52,8 @@ export function createRelay(input: {
 	readonly marker: string
 	readonly bug?: Bug
 	readonly onAccept: (space: number, change: StoredChange) => void
+	/** Called for every entry appended after setup (counts and joins); setup itself is not reported. */
+	readonly onAppend?: (space: number, entry: LogEntry) => void
 }): Relay {
 	const hexes = input.world.spaces.map((space) => space.spaceId)
 	const leaks: string[] = []
@@ -74,6 +76,7 @@ export function createRelay(input: {
 		random: randomFrom(stream(input.seed, SALT.relay)),
 	}
 	relay.generations.push(...setUpSpaces((request) => handleRelay(relay, request, 0), input.world))
+	if (input.onAppend !== undefined) watch.onAppend = input.onAppend
 	return relay
 }
 

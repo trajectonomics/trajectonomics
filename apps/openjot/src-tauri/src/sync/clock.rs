@@ -172,6 +172,7 @@ fn check_millis(now_ms: u64) -> Result<(), ClockError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::core::jcs::{JsonValue, canonicalize};
 
     const VECTORS: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -180,13 +181,21 @@ mod tests {
 
     fn cases(op: &str) -> Vec<serde_json::Value> {
         let text = std::fs::read_to_string(VECTORS).expect("read the shared vectors");
-        let all: serde_json::Value = serde_json::from_str(&text).expect("parse the shared vectors");
-        all["cases"]
-            .as_array()
-            .expect("cases")
+        // The harness parser, not serde_json: a shared case may hold a lone surrogate, which serde_json refuses.
+        let all = crate::sync::core::vectors::parse(&text).expect("parse the shared vectors");
+        let Some(JsonValue::Array(cases)) = all.get("cases") else {
+            panic!("cases")
+        };
+        cases
             .iter()
-            .filter(|c| c["op"] == op)
-            .cloned()
+            .filter(|c| matches!(c.get("op"), Some(JsonValue::Str(found)) if found == op))
+            .map(|case| {
+                // Canonicalize with the crate's JCS, then read it back as serde. A clock case holds
+                // no ill-formed text and no float, so canonicalizing it cannot refuse.
+                let canonical =
+                    canonicalize(case).expect("a clock case holds no ill-formed text");
+                serde_json::from_str(&canonical).expect("canonical JSON parses")
+            })
             .collect()
     }
 

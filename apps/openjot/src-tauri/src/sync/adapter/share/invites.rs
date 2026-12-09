@@ -320,8 +320,9 @@ pub async fn admit<R: InviteRelay>(
                 INVITE_MISSING
             }
         })?;
-    // The relay answers a `409` on a log append as `relay-refused` (`relay.rs`'s mapping outside a push), so that
-    // refusal from `append_log` is the retry's cue: adopt the relay's log, then write the entry again over its head.
+    // The relay answers a `409` naming `not-head` on a log append as `Refused("not-head")` (`relay.rs`'s mapping
+    // outside a push), which is the retry's cue: adopt the relay's log, then write the entry again over its head.
+    // Any other refusal, `relay-refused` included, is not retried.
     let mut admission = None;
     for attempt in 0..2 {
         let made = {
@@ -346,7 +347,7 @@ pub async fn admit<R: InviteRelay>(
                 admission = Some(made);
                 break;
             }
-            Err(Failure::Refused("relay-refused")) if attempt == 0 => {
+            Err(Failure::Refused("not-head")) if attempt == 0 => {
                 let whole = read_whole_log(relay, &space_id)
                     .await
                     .map_err(|failure| code_of(&failure))?;

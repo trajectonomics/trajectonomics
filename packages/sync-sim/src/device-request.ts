@@ -1,3 +1,4 @@
+import type { Envelope, LogEntry } from "@trajectonomics/sync-core"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
 import { send } from "./network"
 import type { Request } from "./relay"
@@ -13,6 +14,9 @@ export type Call = {
 	readonly body?: unknown
 	readonly keys: readonly string[]
 	readonly snapshot: ReadonlyMap<string, string>
+	/** The entry and envelopes an `append` sends, kept for the answer that accepts them. */
+	readonly entry?: LogEntry
+	readonly envelopes?: readonly Envelope[]
 }
 
 /**
@@ -36,6 +40,8 @@ export function sendRequest(
 		keys: call.keys,
 		snapshot: call.snapshot,
 		epoch: sim.epoch,
+		...(call.entry === undefined ? {} : { entry: call.entry }),
+		...(call.envelopes === undefined ? {} : { envelopes: call.envelopes }),
 	}
 	const message: Request = {
 		id,

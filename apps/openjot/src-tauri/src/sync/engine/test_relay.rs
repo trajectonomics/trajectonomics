@@ -143,15 +143,26 @@ impl TestRelay {
     /// `POST /v1/spaces/{id}/push`: a batch, all or nothing. Every change's base seq must be the seq the relay
     /// holds for its blind id (0 for none). If any is not, the whole batch is refused as stale and nothing is
     /// stored. Otherwise each change gets the next seq, and the batch's seqs come back in order.
+    /// The blind ids a push body would find stale (a `base_seq` that is not the stored seq), in request
+    /// order; empty for a malformed body, which `push` itself refuses.
+    pub(crate) fn stale_ids(&self, body: &Value) -> Vec<String> {
+        validate_push(&from_serde(body)).map_or_else(
+            |_| Vec::new(),
+            |request| {
+                request
+                    .changes
+                    .iter()
+                    .filter(|change| self.seq_of(&change.blind_id) != change.base_seq)
+                    .map(|change| to_base64url(&change.blind_id))
+                    .collect()
+            },
+        )
+    }
+
     pub(crate) fn push(&mut self, author: &str, body: &Value) -> Result<Vec<i64>, Refusal> {
         let request = validate_push(&from_serde(body))
             .map_err(|failure| Refusal::Malformed(format!("{failure:?}")))?;
-        let stale: Vec<String> = request
-            .changes
-            .iter()
-            .filter(|change| self.seq_of(&change.blind_id) != change.base_seq)
-            .map(|change| to_base64url(&change.blind_id))
-            .collect();
+        let stale = self.stale_ids(body);
         if !stale.is_empty() {
             return Err(Refusal::Stale(stale));
         }
@@ -248,5 +259,12 @@ impl TestRelay {
 
     fn seq_of(&self, blind_id: &[u8]) -> i64 {
         self.latest.get(blind_id).map_or(0, |stored| stored.seq)
+    }
+
+    /// The current change for one blind id: its author and its log head, as the cause check reads them.
+    pub(crate) fn current(&self, blind_id: &[u8]) -> Option<(String, Vec<u8>)> {
+        self.latest
+            .get(blind_id)
+            .map(|stored| (stored.author.clone(), stored.log_head.clone()))
     }
 }

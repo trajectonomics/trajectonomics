@@ -10,6 +10,8 @@ pub mod accept;
 pub mod admit;
 pub mod check_requests;
 pub mod create_space;
+pub mod depart;
+pub mod entry;
 pub mod invite;
 pub mod join_request;
 pub mod members;
@@ -21,6 +23,8 @@ mod accept_tests;
 mod create_tests;
 #[cfg(test)]
 mod invite_tests;
+#[cfg(test)]
+mod member_tests;
 #[cfg(test)]
 mod request_tests;
 #[cfg(test)]

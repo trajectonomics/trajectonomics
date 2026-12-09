@@ -41,6 +41,12 @@ pub enum Failure {
     SpaceDeleted,
     /// 409 on a push: the blind ids (base64url) the relay refused as stale.
     Stale(Vec<String>),
+    /// A 422 on a push whose body is `{error:"rejected", problem, index?}` with `problem` one of
+    /// `cause-refused` or `wrong-epoch`: the relay's per-change refusal, with the change's index.
+    Rejected {
+        problem: &'static str,
+        index: Option<usize>,
+    },
     /// No connection, a timeout, or a 5xx.
     Unreachable,
     /// A reply the protocol does not allow, or a request the relay refused, with a fixed code.
@@ -200,7 +206,9 @@ fn read_ok(answer: &Answer, in_space: bool, push: bool) -> Result<JsonValue, Fai
     Err(failure_of(answer.status, &answer.bytes, in_space, push))
 }
 
-/// The failure a non-2xx status gives. A 409 on a push names the stale blind ids; any other 409 is a refusal.
+/// The failure a non-2xx status gives. A 409 on a push names the stale blind ids; a 409 naming
+/// `not-head` on any other route is the log-behind refusal; a 422 on a push that names a per-change
+/// `rejected` problem reaches the adapter as [`Failure::Rejected`].
 pub(super) fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) -> Failure {
     match status {
         401 | 403 => Failure::Unauthorized,
@@ -209,9 +217,34 @@ pub(super) fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) 
         409 if push => stale_of(bytes),
         // A key bundle the relay already holds is at least as new as the one sent (ADR 0002, decision 11).
         409 if error_word_is(bytes, "stale-version") => Failure::Refused("stale-version"),
+        409 if error_word_is(bytes, "not-head") => Failure::Refused("not-head"),
+        422 if push => rejected_of(bytes),
         500..=599 => Failure::Unreachable,
         _ => Failure::Refused("relay-refused"),
     }
+}
+
+/// The per-change refusal a push's 422 names: `{error:"rejected", problem, index?}` with `problem`
+/// `cause-refused` or `wrong-epoch`. Every other 422 stays the ordinary `relay-refused`. The problem
+/// word is kept only as one of those two fixed codes, never as the relay's text.
+fn rejected_of(bytes: &[u8]) -> Failure {
+    let Ok(body) = read_relay_json(bytes) else {
+        return Failure::Refused("relay-refused");
+    };
+    if !matches!(body.get("error"), Some(JsonValue::Str(word)) if word == "rejected") {
+        return Failure::Refused("relay-refused");
+    }
+    let problem = match body.get("problem") {
+        Some(JsonValue::Str(word)) if word == "cause-refused" => "cause-refused",
+        Some(JsonValue::Str(word)) if word == "wrong-epoch" => "wrong-epoch",
+        _ => return Failure::Refused("relay-refused"),
+    };
+    let index = match body.get("index") {
+        None => None,
+        Some(JsonValue::Int(number)) if *number >= 0 => Some(*number as usize),
+        _ => return Failure::Refused("relay-refused"),
+    };
+    Failure::Rejected { problem, index }
 }
 
 /// True when a reply's body names this error word. The word is compared and never kept: the failure it gives carries a
@@ -857,6 +890,90 @@ mod tests {
             failure_of(409, b"{\"stale\":[1]}", true, true),
             Failure::Refused("relay-bad-reply")
         );
+    }
+
+    #[test]
+    fn a_not_head_conflict_on_a_log_append_is_the_not_head_refusal_not_a_push_stale() {
+        assert_eq!(
+            failure_of(
+                409,
+                br#"{"error":"not-head","n":2,"head":"abab"}"#,
+                true,
+                false
+            ),
+            Failure::Refused("not-head")
+        );
+        // On a push a 409 is still the stale answer, never `not-head`.
+        assert_eq!(
+            failure_of(409, br#"{"error":"not-head"}"#, true, true),
+            Failure::Refused("relay-bad-reply")
+        );
+    }
+
+    #[test]
+    fn a_push_rejected_with_a_cause_or_wrong_epoch_reaches_the_adapter_with_its_index() {
+        assert_eq!(
+            failure_of(
+                422,
+                br#"{"error":"rejected","problem":"cause-refused","index":3}"#,
+                true,
+                true
+            ),
+            Failure::Rejected {
+                problem: "cause-refused",
+                index: Some(3)
+            }
+        );
+        assert_eq!(
+            failure_of(
+                422,
+                br#"{"error":"rejected","problem":"wrong-epoch","index":0}"#,
+                true,
+                true
+            ),
+            Failure::Rejected {
+                problem: "wrong-epoch",
+                index: Some(0)
+            }
+        );
+        assert_eq!(
+            failure_of(
+                422,
+                br#"{"error":"rejected","problem":"wrong-epoch"}"#,
+                true,
+                true
+            ),
+            Failure::Rejected {
+                problem: "wrong-epoch",
+                index: None
+            }
+        );
+    }
+
+    #[test]
+    fn every_other_unprocessable_answer_stays_the_ordinary_relay_refused() {
+        for bytes in [
+            br#"{"error":"rejected","problem":"unknown-head","index":1}"#.as_slice(),
+            br#"{"error":"rejected","index":1}"#.as_slice(),
+            br#"{"error":"rejected","problem":"cause-refused","index":-1}"#.as_slice(),
+            br#"{"error":"rejected","problem":"cause-refused","index":"x"}"#.as_slice(),
+            br#"{"error":"bad-request"}"#.as_slice(),
+            br#"not json"#.as_slice(),
+        ] {
+            assert_eq!(
+                failure_of(422, bytes, true, true),
+                Failure::Refused("relay-refused"),
+                "{}",
+                String::from_utf8_lossy(bytes)
+            );
+            // Off a push a 422 is never a per-change rejection.
+            assert_eq!(
+                failure_of(422, bytes, true, false),
+                Failure::Refused("relay-refused"),
+                "{}",
+                String::from_utf8_lossy(bytes)
+            );
+        }
     }
 
     #[test]

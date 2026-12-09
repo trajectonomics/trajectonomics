@@ -28,6 +28,7 @@ use crate::sync::core::log_state::member_of;
 use crate::sync::core::merge::RecordState;
 use crate::sync::engine::convert::to_serde;
 use crate::sync::engine::share::accept::accept as share_accept;
+use crate::sync::engine::share::depart::writes_in;
 use crate::sync::engine::share::join_request::PendingJoin;
 use crate::sync::engine::state::EnvelopeWire;
 use crate::sync::engine::{EngineState, Env, Input, Keyring, Output, RecordWire, Request, step};
@@ -168,6 +169,10 @@ pub fn code_of(failure: &Failure) -> &'static str {
         Failure::SpaceDeleted => "space-deleted",
         Failure::Unreachable => "relay-unreachable",
         Failure::Stale(_) => "relay-bad-reply",
+        Failure::Rejected { .. } => "relay-refused",
+        // `not-head` is a retry cue that admit and the entry append read from the `Failure` itself; as a
+        // run's problem it stays `relay-refused`, which a ledger pass tolerates as before.
+        Failure::Refused("not-head") => "relay-refused",
         Failure::Refused(code) => code,
     }
 }
@@ -718,14 +723,23 @@ impl<'a, R: RelayPort> Run<'a, R> {
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
         self.daily_copy();
+        self.log_step().await?;
         let outputs = self.step(Input::Recheck)?;
         self.drain(outputs).await?;
         self.record_local().await?;
         let outputs = self.step(Input::SyncNow)?;
         self.drain(outputs).await?;
-        self.push_phase().await?;
-        if self.pushed {
-            self.settle_and_compare().await?;
+        // A reader never pushes: the relay refuses a push from anyone who does not write in the space, so a
+        // reader's pass pulls only, with no push, settle or compare.
+        let can_write = self
+            .session
+            .space(&self.space)
+            .is_some_and(|space| writes_in(&space.state));
+        if can_write {
+            self.push_phase().await?;
+            if self.pushed {
+                self.settle_and_compare().await?;
+            }
         }
         Ok(())
     }
@@ -1188,6 +1202,32 @@ impl<'a, R: RelayPort> Run<'a, R> {
         }
     }
 
+    /// The log step of a shared space's pass: read the whole log and adopt it, so the pass learns of a later
+    /// `add`, `remove`, `rotate` or epoch a peer wrote before it pulls (without it, a peer's new epoch waits
+    /// forever). Only a shared space has a log step: the personal space is this account's own. The pages read
+    /// count in the pass's page budget. An unreachable relay stops the run; any other failure keeps the stored
+    /// log and the pass goes on, meeting the refusal again at the pull as it does today.
+    async fn log_step(&mut self) -> Result<(), Stop> {
+        if self.space == self.session.personal_space {
+            return Ok(());
+        }
+        let relay = self.relay;
+        let space = self.space.clone();
+        let whole = {
+            let mut budget =
+                ScanBudget::new(&mut self.pass_pages, &mut self.pages, MAX_PULL_PAGES);
+            read_whole_log_counted(relay, &space, &mut budget).await
+        };
+        match whole {
+            Ok(whole) => {
+                let outputs = self.adopt_reply(whole)?;
+                self.drain(outputs).await
+            }
+            Err(Failure::Unreachable) => Err(self.fail(Failure::Unreachable)),
+            Err(_) => Ok(()),
+        }
+    }
+
     async fn fetch_log(&mut self) -> Result<Vec<Output>, Stop> {
         let relay = self.relay;
         let space = self.space.clone();
@@ -1195,6 +1235,17 @@ impl<'a, R: RelayPort> Run<'a, R> {
             Ok(whole) => whole,
             Err(failure) => return Err(self.fail(failure).await),
         };
+        let outputs = self.adopt_reply(whole)?;
+        if self.appends_open {
+            self.appends_open = false;
+            self.append_rounds += 1;
+        }
+        Ok(outputs)
+    }
+
+    /// Adopts a whole log read: its generation, the `Log` input, this account's own `Envelope`s, and a
+    /// `Deletion` when the log page carried a notice. Shared by the `FetchLog` answer and the log step.
+    fn adopt_reply(&mut self, whole: WholeLog) -> Result<Vec<Output>, Stop> {
         if self.changed(whole.generation.as_deref()) {
             return self.restart(whole.generation);
         }
@@ -1216,10 +1267,6 @@ impl<'a, R: RelayPort> Run<'a, R> {
             outputs.extend(self.step(Input::Deletion {
                 notice: to_serde(notice),
             })?);
-        }
-        if self.appends_open {
-            self.appends_open = false;
-            self.append_rounds += 1;
         }
         Ok(outputs)
     }
@@ -1326,6 +1373,20 @@ mod tests {
     use crate::sync::core::record_plaintext::from_serde;
     use crate::sync::engine::setup;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn a_not_head_is_relay_refused_as_a_run_problem_so_a_ledger_pass_tolerates_it() {
+        let code = code_of(&Failure::Refused("not-head"));
+        assert_eq!(code, "relay-refused");
+        assert!(relay_refused(code));
+        assert_eq!(
+            code_of(&Failure::Rejected {
+                problem: "cause-refused",
+                index: Some(0),
+            }),
+            "relay-refused"
+        );
+    }
 
     /// A relay that takes every append and never shows it: the log it serves stays as it was.
     struct Behind {

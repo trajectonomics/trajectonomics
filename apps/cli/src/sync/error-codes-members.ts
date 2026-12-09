@@ -12,6 +12,16 @@ export const membersErrorCodes = {
 		exit: 2,
 		message: "The personal space is this account's own: no one can be removed from it or leave it.",
 	},
+	sync_owner_cannot_leave: {
+		exit: 2,
+		message:
+			"The owner cannot leave a space: ownership must pass to another member first, which this CLI cannot do yet.",
+	},
+	sync_keys_not_vouched: {
+		exit: 3,
+		message:
+			"The owner has not vouched for that member's keys, so the member cannot become an admin.",
+	},
 	sync_resign_refused: {
 		exit: 3,
 		message:

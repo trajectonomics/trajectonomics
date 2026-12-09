@@ -3,11 +3,10 @@ import { type AppError, fail, isAppError } from "../../errors"
 import type { Output, WireChange } from "../engine"
 import { keyOf } from "../store/mapping"
 import { pullCycle } from "./cycle"
-import { runDuties } from "./duties"
+import { type Duties, runDuties } from "./duties"
 import { type Feed, feed, newFeed } from "./feed"
 import { type Loaded, loadSpace } from "./load"
 import { after, answer, type Review, type Step } from "./push-answer"
-import type { ResignedDuty } from "./resign"
 import { type CycleSummary, depsOf, type Session } from "./session"
 import { spacesToSync } from "./spaces"
 import { clearStaleTooLarge } from "./too-large"
@@ -19,7 +18,7 @@ export const PUSH_ROUNDS: number = 3
 export type PushSummary = {
 	readonly pushed: number
 	readonly rounds: number
-	readonly duties: readonly ResignedDuty[]
+	readonly duties: Duties
 	readonly cycle: CycleSummary
 }
 
@@ -43,7 +42,7 @@ export async function pushLeaf(session: Session): Promise<PushSummary | AppError
 	if (isAppError(first)) return first
 	const duties = await runDuties(session)
 	if (isAppError(duties)) return duties
-	if (duties.some((duty) => duty.resigned > 0)) {
+	if (duties.resigned.some((duty) => duty.resigned > 0) || duties.rotated.length > 0) {
 		const again = await pullCycle(session)
 		if (isAppError(again)) return again
 	}

@@ -41,10 +41,29 @@ export function finalChecks(sim: Sim): FinalReport {
 			if (problem !== undefined)
 				addFailure(sim, "ledger-unbalanced", `space ${spec.index} ${view.label}: ${problem}`)
 		}
+		checkMembershipCopies(sim, spec.index)
 	}
 	for (const device of sim.devices) device.checkHolds(sim)
 	checkRestoresMissed(sim)
 	return { hashes, convergent, excluded }
+}
+
+/**
+ * Once settled, a device holds a copy of a space exactly when its account is a member at the
+ * relay's head: a member with no copy was never joined (`not-joined`), and a copy held by a
+ * non-member was never evicted (`not-evicted`).
+ */
+function checkMembershipCopies(sim: Sim, space: number): void {
+	const head = storeOf(sim.relay, space).meta()?.state
+	if (head === undefined) return
+	for (const device of sim.devices) {
+		const member = roleIn(head, accountOf(sim, device).id) !== undefined
+		if (member && !device.has(space)) {
+			addFailure(sim, "not-joined", `device ${device.index} space ${space}`)
+		} else if (!member && device.has(space)) {
+			addFailure(sim, "not-evicted", `device ${device.index} space ${space}`)
+		}
+	}
 }
 
 /** The relay's current rows, decrypted by the checker, then every convergent member device (ADR 0008). */

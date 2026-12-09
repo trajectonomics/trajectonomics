@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { renderResult } from "../../render"
 import type { CycleSummary } from "../driver/session"
-import { cycleFields, pullOutput, pushOutput } from "./cycle"
+import { cycleFields, pullOutput } from "./cycle"
+import { pushOutput } from "./cycle-push"
 import { deletedBlocks, deletedSpaceLine, disagreeBlocks } from "./render"
 
 /** A cycle summary with nothing pulled or written. */
@@ -13,6 +14,7 @@ function summaryOf(): CycleSummary {
 		written: [],
 		review: [],
 		comparison: null,
+		departed: [],
 	}
 }
 
@@ -44,7 +46,7 @@ describe("the deleted-space line", () => {
 		expect(fields.deleted_spaces).toEqual(["space-1"])
 		expect(() => pullOutput.parse({ ...fields, disagree: [] })).not.toThrow()
 		expect(() =>
-			pushOutput.parse({ pushed: 0, rounds: 0, duties: { resigned: [] }, ...fields }),
+			pushOutput.parse({ pushed: 0, rounds: 0, duties: { rotated: [], resigned: [] }, ...fields }),
 		).not.toThrow()
 	})
 })
