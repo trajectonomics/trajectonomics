@@ -20,6 +20,8 @@ import { rollbackScenarios } from "./scenarios-rollback"
 import { splitScenarios } from "./scenarios-split"
 import { stepTwoScenarios } from "./scenarios-step2"
 import { stepThreeScenarios } from "./scenarios-step3"
+import { approveScenarios } from "./scenarios-step3-approve"
+import { demotedAdminScenarios } from "./scenarios-step3-demoted"
 import { UNTESTED, UNTESTED_NOTE } from "./scenarios-untested"
 import { writerScenarios } from "./scenarios-writers"
 
@@ -42,6 +44,8 @@ async function definitions(): Promise<Definition[]> {
 		...clockScenarios(),
 		...(await stepTwoScenarios()),
 		...(await stepThreeScenarios()),
+		...approveScenarios(),
+		...demotedAdminScenarios(),
 	]
 }
 

@@ -2,6 +2,7 @@ import { tick } from "../../src/clock"
 import { checkDeletionNotice, type DeletionNotice } from "../../src/deletion"
 import { replayLog } from "../../src/index"
 import { type RecordState, setField } from "../../src/merge"
+import { approve } from "./scenario-approve"
 import { endStateOf } from "./scenario-end-state"
 import { pull } from "./scenario-pull"
 import { recheck } from "./scenario-recheck"
@@ -58,6 +59,8 @@ function clientStep(device: Device, step: Extract<Step, { readonly client: strin
 			return [edit(device, step)]
 		case "recheck":
 			return recheck(device)
+		case "approve":
+			return approve(device)
 		case "time":
 			return clockStep(device, step.nowMs)
 	}

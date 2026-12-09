@@ -1,12 +1,87 @@
 import { describe, expect, test } from "bun:test"
-import type { RecordState } from "@trajectonomics/sync-core"
-import { signedChange } from "./signed"
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import {
+	concat,
+	encryptRecord,
+	fromHex,
+	type JsonObject,
+	type LogDefs,
+	type RecordState,
+	resolveLog,
+	sha256,
+	signChange,
+	toBase64url,
+	u32be,
+	utf8,
+} from "@trajectonomics/sync-core"
+import { keysOf, type PullWire, signedChange } from "./signed"
 import { startEngine } from "./start"
-import { FUTURE_CLOCK, LATER, NOW_MS, pageOf, run } from "./support"
+import { counterRandom, FUTURE_CLOCK, LATER, NOW_MS, pageOf, run } from "./support"
 import { baseStart } from "./vector-start.test-helper"
 
 const TXN_T1 = JSON.stringify(["transaction", "t1"])
 const DAY_MS = 86_400_000
+const BO = "acc-bo"
+const BO_DEVICE = "00000000000000b0"
+
+/** Bo's Ed25519 seed, derived as Ana's is in `support.ts`: the vector generator's `fixed(label, 32)`. */
+const boSeed = (): Uint8Array => sha256(concat(utf8("log identity seed bo"), u32be(0))).slice(0, 32)
+
+/** A pulled change as Bo signs it, at epoch 1: the held change of the approve test below. */
+function signedAsBo(input: {
+	readonly seq: number
+	readonly record: RecordState
+	readonly start: ReturnType<typeof baseStart>
+	readonly logHead: string
+}): PullWire {
+	const { spaceKey, indexKey } = keysOf(input.start)
+	const spaceId = fromHex(input.start.spaceId)
+	const sealed = encryptRecord({
+		spaceKey,
+		indexKey,
+		spaceId,
+		epoch: 1,
+		type: input.record.type,
+		id: input.record.id,
+		fields: input.record.fields as unknown as JsonObject,
+		device: BO_DEVICE,
+		random: counterRandom,
+	})
+	const logHead = fromHex(input.logHead)
+	const signature = signChange({
+		ed25519Seed: boSeed(),
+		spaceId,
+		author: BO,
+		epoch: 1,
+		logHead,
+		blindId: sealed.blindId,
+		ciphertext: sealed.ciphertext,
+		cause: undefined,
+	})
+	return {
+		seq: input.seq,
+		blind_id: toBase64url(sealed.blindId),
+		epoch: 1,
+		author: BO,
+		log_head: toBase64url(logHead),
+		ciphertext: toBase64url(sealed.ciphertext),
+		signature: toBase64url(signature),
+	}
+}
+
+/** The vectors' log that removes Bo, expanded over `log-fixtures.json`. */
+function removedLog(): unknown {
+	const vectors = fileURLToPath(
+		new URL("../../../../../packages/sync-core/vectors/", import.meta.url),
+	)
+	const logs = (
+		JSON.parse(readFileSync(`${vectors}log-fixtures.json`, "utf8")) as {
+			logs: LogDefs
+		}
+	).logs
+	return resolveLog(logs, "scenario-bo-removed")
+}
 
 describe("quarantine and recheck", () => {
 	test("a quarantined change waits for a recheck, and a recheck releases it once the clock catches up", async () => {
@@ -54,5 +129,26 @@ describe("approve", () => {
 		expect(approved.held.length).toBe(0)
 		expect(approved.records.get(TXN_T1)?.fields["memo"]?.[0]).toBe("changed")
 		expect(out.changed.map((record) => record.id)).toEqual(["t1"])
+	})
+
+	test("approve refuses a held change whose author no longer writes at the current head", async () => {
+		const base = baseStart()
+		const state = startEngine(base)
+		const memo: RecordState = {
+			type: "transaction",
+			id: "t1",
+			fields: { memo: ["bo changed", LATER] },
+		}
+		const wire = signedAsBo({ seq: 5, record: memo, start: base, logHead: state.logState.head })
+		const [held, page] = await run(state, { relay: "pull", response: pageOf([wire]) })
+		expect(page.verdicts).toEqual([{ verdict: "held", seq: 5 }])
+		expect(held.held.map((item) => item.seq)).toEqual([5])
+		const [removed, adopted] = await run(held, { relay: "log", entries: removedLog() })
+		expect(adopted.verdicts).toEqual([{ verdict: "applied" }])
+		const [approved, out] = await run(removed, { client: "approve" })
+		expect(out.verdicts).toEqual([{ verdict: "refused", seq: 5, problem: "not-a-writer" }])
+		expect(approved.held).toEqual([])
+		expect(approved.records.get(TXN_T1)?.fields["memo"]?.[0]).toBe("rice")
+		expect(out.changed).toEqual([])
 	})
 })

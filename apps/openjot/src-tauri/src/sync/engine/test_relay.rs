@@ -126,6 +126,11 @@ impl TestRelay {
         self.bundle.clone().unwrap_or(Value::Null)
     }
 
+    /// Every envelope the relay holds, for every recipient (a log page carries them all; the device picks its own).
+    pub(crate) fn all_envelopes(&self) -> Vec<Envelope> {
+        self.envelopes.clone()
+    }
+
     /// The envelopes the relay holds for one recipient, one per epoch.
     pub(crate) fn envelopes_of(&self, recipient: &str) -> Vec<Envelope> {
         self.envelopes

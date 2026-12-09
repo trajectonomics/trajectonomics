@@ -206,6 +206,10 @@ pub const DEVICE_ONLY: &[DeviceOnly] = &[
         table: "sync_spaces",
         reason: "sync's own state: each space's engine state on this phone; never a secret",
     },
+    DeviceOnly {
+        table: "sync_joins",
+        reason: "sync's own state: each join this phone has sent and not yet accepted, with what a run learned about it; never a secret",
+    },
 ];
 
 /// The row id text for a synced table's key: the one column's value, or a JSON array of the values.

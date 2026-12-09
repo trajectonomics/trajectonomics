@@ -104,6 +104,48 @@ fn approve_applies_the_held_changes_in_seq_order_and_reports_them() {
 }
 
 #[test]
+fn approve_refuses_a_held_change_whose_author_no_longer_writes_at_the_current_head() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(20, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut second = join_device(&relay, SEED + 10);
+    second.sync(&relay);
+    for n in 0..5 {
+        edit(&mut first, &format!("n{n:04}"), "a", json!("first"));
+    }
+    first.push_all(&mut relay);
+
+    // Five changes to twenty records are held on the second device, as in the approve test above.
+    let pulled = second.sync(&relay);
+    assert_eq!(count(&pulled, VerdictKind::Held), 5);
+
+    // The log head the device holds now no longer lets the held changes' author write: the owner's role
+    // there is a reader, as a log adopted since the hold could leave it.
+    for member in &mut second.state.log_state.members {
+        if member.account_id == ACCOUNT {
+            member.role = Role::Reader;
+        }
+    }
+
+    let approved = second.run(Input::Approve);
+    assert_eq!(count(&approved, VerdictKind::Applied), 0);
+    assert_eq!(refusals(&approved).len(), 5);
+    assert!(
+        refusals(&approved)
+            .iter()
+            .all(|(_, problem)| problem == "not-a-writer")
+    );
+    assert!(second.state.held.is_empty() && second.state.held_changes.is_empty());
+    assert_eq!(
+        note_field(&second.state, "n0000", "a"),
+        Some(json!("start"))
+    );
+}
+
+#[test]
 fn deny_pushes_the_device_s_own_values_again_as_a_restore_and_the_other_device_takes_them() {
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);

@@ -85,7 +85,7 @@ export function settleCandidates(device: Device, list: readonly Candidate[]): Ve
 }
 
 /** True when the author holds a writing role at the device's current log head (rule 1). */
-function writesNow(device: Device, author: string): boolean {
+export function writesNow(device: Device, author: string): boolean {
 	const role = memberOf(device.logState, author)?.role
 	return role !== undefined && canWrite(role)
 }
@@ -107,7 +107,7 @@ function refuse(candidate: Candidate): Verdict {
 
 function settle(device: Device, candidate: Candidate, held: ReadonlySet<string>): Verdict {
 	if (held.has(candidate.author)) {
-		device.held.push(candidate.seq)
+		device.held.push(candidate)
 		return { verdict: "held", seq: candidate.seq }
 	}
 	applyRecord(device, candidate)
@@ -125,7 +125,7 @@ function isUnchanged(device: Device, { record }: Candidate): boolean {
 }
 
 /** Merges a candidate into the record it names, or inserts it, then moves the device clock past its fields. */
-function applyRecord(device: Device, { record }: Candidate): void {
+export function applyRecord(device: Device, { record }: Candidate): void {
 	const key = keyOf(record.type, record.id)
 	const local: RecordState | undefined = device.records.get(key)
 	device.records.set(key, local === undefined ? record : mergeRecords(local, record).state)

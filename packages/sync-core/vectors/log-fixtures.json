@@ -362,6 +362,12 @@
     "scenario-dee-writer": {
       "from": "cause",
       "take": 6
+    },
+    "scenario-al-demoted": {
+      "from": "ana-al",
+      "entries": [
+        {"space_id":"d217bfb964594d4ba7ec4c4332e6e8ee","n":2,"prev_hash":"2a841a4857b83970f5db906070ccdc514571afa5d6429c0e1bdb76254b87c0b7","author":"acc-ana","kind":"set-role","body":{"account_id":"acc-al","role":"writer"},"epoch":2,"key_commit":"01f9912975544b2203afa40486451085a1f1861a667d75c767f3cc522e19a2b7","envelopes_hash":"4f898bac4407c913a9c15eb9705dcec1d21fd9289e28572095d94bc8e0cc4395","signature":"e13152854d646ff64acc0d33f03230328b1a67113378270684c86183d6033f4b9b78988fd6e26ddf243c24c60af071f4ba213396c24f817142992830fa211c09"}
+      ]
     }
   }
 }
