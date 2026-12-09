@@ -1,3 +1,4 @@
+import { memberOf } from "@trajectonomics/sync-core"
 import { type AppError, fail, isAppError } from "../../errors"
 import type { Output, WireChange } from "../engine"
 import { keyOf } from "../store/mapping"
@@ -63,6 +64,8 @@ async function roundsInEverySpace(session: Session, counts: Counts): Promise<App
 async function pushRound(session: Session, spaceId: string, counts: Counts): Promise<Step> {
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	// A reader may not push (relay ADR 0001, decision 4), so its device record stays local and the space is done.
+	if (memberOf(loaded.state.logState, session.keys.accountId)?.role === "reader") return "done"
 	const f = newFeed(loaded.state, depsOf(session))
 	const prepared = await feed(f, { client: "prepare-push" })
 	if (prepared.problem !== undefined) return problemFailure(prepared.problem)

@@ -9,6 +9,7 @@ import { schemaV4 } from "./schema-v4"
 import { schemaV5 } from "./schema-v5"
 import { schemaV6 } from "./schema-v6"
 import { schemaV7 } from "./schema-v7"
+import { schemaV8 } from "./schema-v8"
 
 /**
  * One builder per schema version below head, each producing what that version left on disk.
@@ -93,6 +94,14 @@ export const fixtures: Record<number, (home: string) => Promise<void>> = {
 		schemaV6(db)
 		schemaV7(db)
 		db.run("PRAGMA user_version = 7")
+		db.close()
+	},
+	// Version 8 keys the sync tables by space (cli ADR-0095 §3): version 7, then that step; a ledger that never turned sync on has them empty.
+	8: async (home) => {
+		await fixtures[7]?.(home)
+		const db = new Database(join(home, "traj.db"))
+		schemaV8(db)
+		db.run("PRAGMA user_version = 8")
 		db.close()
 	},
 }

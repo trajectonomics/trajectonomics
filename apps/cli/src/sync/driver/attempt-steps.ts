@@ -56,11 +56,12 @@ export async function approveAll(parts: readonly Part[]): Promise<void> {
 
 /**
  * Every record stored for review is written again, so the Store's checks retry it (ADR-0095 §6). Each one joins the changed
- * records, so the write knows what to apply.
+ * records, so the write knows what to apply. With `all`, every record of the space joins them (see `AttemptOptions`).
  */
-export function addReviewed(f: Feed, previous: Previous): void {
+export function addReviewed(f: Feed, previous: Previous, all = false): void {
 	for (const record of previous.stored.values()) {
-		if (record.review === null || record.type.startsWith("sync.")) continue
+		if (record.type.startsWith("sync.")) continue
+		if (!all && record.review === null) continue
 		f.changed.set(keyOf(record.type, record.id), { type: record.type, id: record.id })
 	}
 }
