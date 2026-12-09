@@ -450,7 +450,7 @@ fn is_blind_hex(text: &str) -> bool {
 }
 
 /// A storage generation as hex: 16 random bytes, in lowercase (root ADR 0002, decision 11).
-pub(super) fn is_generation_hex(text: &str) -> bool {
+pub(crate) fn is_generation_hex(text: &str) -> bool {
     text.len() == 32 && is_lower_hex(text)
 }
 

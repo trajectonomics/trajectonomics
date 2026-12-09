@@ -1,6 +1,9 @@
 import type { Envelope } from "@trajectonomics/sync-core"
 import { emptySpace } from "./device"
+import { logStateOf } from "./device-log"
 import { sendRequest } from "./device-request"
+import { noteKeyChanges } from "./device-resign"
+import { oweForAppend } from "./device-resign-owe"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
 import type { EventOf } from "./events"
 import { buildMemberEntry } from "./member-entry"
@@ -43,9 +46,11 @@ function wireEnvelope(envelope: Envelope): Record<string, unknown> {
 }
 
 /**
- * The answer to an append. A 200 joins the entry to the device's log, and it holds the epochs of
- * the envelopes addressed to its own account. A 409 (`not-head`) drops the event and sets
- * `needsLog`, counted as `membersLost`. Any other status throws.
+ * The answer to an append. A 200 joins the entry to the device's log, holds the epochs of the
+ * envelopes addressed to its own account, and owes the re-sign the entry calls for. A 409
+ * (`not-head`) drops the event and sets `needsLog`, counted as `membersLost`. Any other status
+ * throws. An accepted append moves the run's epoch, so every device pulls again: a removed
+ * member's pull is refused, and its log read evicts it.
  */
 export function finishAppend(
 	sim: Sim,
@@ -64,11 +69,15 @@ export function finishAppend(
 	}
 	const entry = outstanding.entry
 	if (entry === undefined) throw new Error("an append was answered without its entry")
+	const before = logStateOf(sim, space)
 	space.log.push(entry)
 	const mine = accountOf(sim, device).id
 	for (const envelope of outstanding.envelopes ?? []) {
 		if (envelope.recipient === mine) space.epochs.add(envelope.epoch)
 	}
+	if (before !== undefined) oweForAppend(space, entry, before)
+	noteKeyChanges(sim, device, space, [entry], before)
+	sim.epoch += 1
 }
 
 /**

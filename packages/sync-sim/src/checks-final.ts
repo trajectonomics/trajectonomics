@@ -2,6 +2,7 @@ import { stateHash, toHex } from "@trajectonomics/sync-core"
 import { unbalancedTransaction } from "./checks-ledger"
 import { checkOracle, type View } from "./checks-oracle"
 import { checkRestoresMissed } from "./checks-restore-match"
+import { checkWaitingLeft } from "./checks-waiting"
 import { storeOf } from "./relay"
 import { decodeChange } from "./relay-decode"
 import { roleIn, writes } from "./roles"
@@ -42,6 +43,7 @@ export function finalChecks(sim: Sim): FinalReport {
 				addFailure(sim, "ledger-unbalanced", `space ${spec.index} ${view.label}: ${problem}`)
 		}
 		checkMembershipCopies(sim, spec.index)
+		checkWaitingLeft(sim, spec.index)
 	}
 	for (const device of sim.devices) device.checkHolds(sim)
 	checkRestoresMissed(sim)

@@ -1,6 +1,8 @@
 import type { LogEntry } from "@trajectonomics/sync-core"
+import { logStateOf } from "./device-log"
 import { sendRequest } from "./device-request"
 import type { Device, DeviceSpace } from "./device-types"
+import { roleIn } from "./roles"
 import { accountOf, addFailure, type Sim } from "./sim-types"
 
 /**
@@ -31,6 +33,22 @@ export function refuseStaleLog(sim: Sim, device: Device, space: DeviceSpace): vo
 	space.refusedAt = space.log.length
 	space.refusedHead = undefined
 	startLogRead(sim, device, space, sim.tick)
+}
+
+/**
+ * A completed log read whose head no longer lists the device's account evicts the copy: whatever
+ * started the read (a 403 refusal, an unknown head, a first sync), the device is no longer a
+ * member at that head, so it drops the space whole. True when it evicted.
+ */
+export function evictIfRemoved(sim: Sim, device: Device, space: DeviceSpace): boolean {
+	if (space.log.length === 0) return false
+	const state = logStateOf(sim, space)
+	if (state === undefined) return false
+	if (roleIn(state, accountOf(sim, device).id) !== undefined) return false
+	const wrapper = sim.devices[device.index]
+	if (wrapper === undefined) return false
+	sim.evicted(wrapper, space.index)
+	return true
 }
 
 /** Appends each entry past the copy's last one. The cursor is not moved by a log read. */

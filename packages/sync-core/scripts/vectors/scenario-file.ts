@@ -22,6 +22,7 @@ import { stepTwoScenarios } from "./scenarios-step2"
 import { stepThreeScenarios } from "./scenarios-step3"
 import { approveScenarios } from "./scenarios-step3-approve"
 import { demotedAdminScenarios } from "./scenarios-step3-demoted"
+import { generationScenarios } from "./scenarios-step3-generation"
 import { UNTESTED, UNTESTED_NOTE } from "./scenarios-untested"
 import { writerScenarios } from "./scenarios-writers"
 
@@ -43,6 +44,7 @@ async function definitions(): Promise<Definition[]> {
 		...echoScenarios(),
 		...clockScenarios(),
 		...(await stepTwoScenarios()),
+		...generationScenarios(),
 		...(await stepThreeScenarios()),
 		...approveScenarios(),
 		...demotedAdminScenarios(),

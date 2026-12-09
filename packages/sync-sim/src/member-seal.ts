@@ -13,9 +13,9 @@ import type { Sim } from "./sim-types"
 /**
  * The envelopes an entry carries, as sync-core's `sealAll` shapes them: an entry that starts an
  * epoch carries one at the new epoch for every member of the planned state; otherwise an `add`
- * with history all carries one for the new member at each existing epoch; otherwise none. The
- * sealed bytes are model bytes (`SALT.member`): the relay checks their length and hash, never
- * what they seal.
+ * with history all carries one for the new member at each existing epoch; a `key-change` carries
+ * one that re-seals the current epoch to its target; otherwise none. The sealed bytes are model
+ * bytes (`SALT.member`): the relay checks their length and hash, never what they seal.
  */
 export function envelopesFor(
 	sim: Sim,
@@ -33,6 +33,10 @@ export function envelopesFor(
 		return [...plan.state.members]
 			.sort((a, b) => compareUtf8(a.account_id, b.account_id))
 			.map((member) => envelopeFor(sim, space, n, member.account_id, epoch))
+	}
+	if (event.op === "key-change") {
+		const known = event.target === undefined ? undefined : sim.world.accounts[event.target]
+		return known === undefined ? [] : [envelopeFor(sim, space, n, known.id, currentEpoch)]
 	}
 	if (event.op !== "add" || event.target === undefined) return []
 	const target = sim.world.accounts[event.target]

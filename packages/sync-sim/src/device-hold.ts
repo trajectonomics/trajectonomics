@@ -20,10 +20,13 @@ export type Report = {
 }
 
 /**
- * The person's answer to the oldest held pull on a device (ADR 0002, decision 4). An approve applies
- * it. A deny re-stamps the device's own version of each record with fresh clocks, so it beats the
- * held one, and marks it dirty to push. A restore is marked only for an owner or admin: anyone else's
- * push goes without a cause. A reader cannot push, so a reader's answer is always an approve.
+ * The person's answer to the oldest held pull on a device (ADR 0002, decision 4). An approve takes
+ * the held changes in `seq` order against the log the device holds now: a change whose author still
+ * writes at that head is applied, and any other is refused (`not-a-writer`, counted) and neither
+ * applied nor re-stamped. A deny re-stamps the device's own version of each record with fresh
+ * clocks, so it beats the held one, and marks it dirty to push. A restore is marked only for an
+ * owner or admin: anyone else's push goes without a cause. A reader cannot push, so a reader's
+ * answer is always an approve, and it re-checks authors like any other.
  */
 export function decide(sim: Sim, device: Device, approve: boolean, tickNow: number): boolean {
 	const found = oldestHeld(device)
@@ -33,11 +36,22 @@ export function decide(sim: Sim, device: Device, approve: boolean, tickNow: numb
 	const state = logStateOf(sim, space)
 	const role = state === undefined ? undefined : roleIn(state, accountOf(sim, device).id)
 	if (approve || !writes(role)) {
-		for (const change of pull.changes) applyOne(device, space, change)
+		approveInOrder(sim, device, space, pull)
 		return true
 	}
 	for (const change of pull.changes) denyOne(device, space, change, tickNow, administers(role))
 	return true
+}
+
+/** An approve's `seq`-order pass: apply each change whose author writes at the current head, refuse the rest. */
+function approveInOrder(sim: Sim, device: Device, space: DeviceSpace, pull: HeldPull): void {
+	const state = logStateOf(sim, space)
+	const ordered = [...pull.changes].sort((a, b) => a.seq - b.seq)
+	for (const change of ordered) {
+		const role = state === undefined ? undefined : roleIn(state, change.author)
+		if (writes(role)) applyOne(device, space, change)
+		else sim.approveRefused += 1
+	}
 }
 
 function oldestHeld(device: Device): [DeviceSpace, HeldPull] | undefined {

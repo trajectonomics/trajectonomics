@@ -19,6 +19,7 @@ use crate::sync::core::wire_pull::validate_pull;
 use crate::sync::core::wire_pull_response::validate_pull_response;
 use crate::sync::core::wire_push::validate_push;
 use crate::sync::engine::convert::to_serde;
+use crate::sync::engine::state::is_generation_hex;
 
 /// How long one request may take before the relay is unreachable.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -181,8 +182,7 @@ impl HttpRelay {
         let generation = response
             .headers()
             .get("sync-generation")
-            .and_then(|value| value.to_str().ok())
-            .and_then(generation_of);
+            .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| Failure::Unreachable)? {
             if bytes.len() + chunk.len() > crate::sync::adapter::json::MAX_BODY_BYTES {
@@ -198,9 +198,16 @@ impl HttpRelay {
     }
 }
 
-/// The reply of a 2xx answer, read by `json.rs`, or the failure its status gives.
+/// The reply of a 2xx answer, read by `json.rs`, or the failure its status gives. A 2xx whose present
+/// generation is malformed is refused as a whole with `bad-generation`, before its body is read; a non-2xx
+/// answer is read by its status alone, and its generation is ignored.
 fn read_ok(answer: &Answer, in_space: bool, push: bool) -> Result<JsonValue, Failure> {
     if (200..=299).contains(&answer.status) {
+        if let Some(generation) = &answer.generation
+            && !is_generation_hex(generation)
+        {
+            return Err(Failure::Refused("bad-generation"));
+        }
         return read_relay_json(&answer.bytes).map_err(Failure::Refused);
     }
     Err(failure_of(answer.status, &answer.bytes, in_space, push))
@@ -270,12 +277,6 @@ fn stale_of(bytes: &[u8]) -> Failure {
         }
     }
     Failure::Stale(ids)
-}
-
-/// A relay's generation as lowercase hex, or `None` when the header is absent or not hex.
-fn generation_of(text: &str) -> Option<String> {
-    (!text.is_empty() && text.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .then(|| text.to_ascii_lowercase())
 }
 
 /// One lowercase hex digit, as the relay writes them.
@@ -984,10 +985,35 @@ mod tests {
     }
 
     #[test]
-    fn a_generation_header_is_lowercase_hex_or_nothing() {
-        assert_eq!(generation_of("ABCD"), Some("abcd".to_string()));
-        assert_eq!(generation_of("xyz"), None);
-        assert_eq!(generation_of(""), None);
+    fn a_two_xx_answer_with_a_malformed_generation_is_refused_as_bad_generation() {
+        let uppercase = Answer {
+            status: 200,
+            generation: Some("AB".repeat(16)),
+            bytes: br#"{"version":1}"#.to_vec(),
+        };
+        assert_eq!(
+            read_ok(&uppercase, false, false),
+            Err(Failure::Refused("bad-generation"))
+        );
+        let well_formed = Answer {
+            status: 200,
+            generation: Some("ab".repeat(16)),
+            bytes: br#"{"version":1}"#.to_vec(),
+        };
+        assert!(read_ok(&well_formed, false, false).is_ok());
+        // A non-2xx answer is read by its status alone: its generation is ignored.
+        let refused = Answer {
+            status: 503,
+            generation: Some("AB".repeat(16)),
+            bytes: Vec::new(),
+        };
+        assert_eq!(read_ok(&refused, false, false), Err(Failure::Unreachable));
+        let absent = Answer {
+            status: 200,
+            generation: None,
+            bytes: br#"{"version":1}"#.to_vec(),
+        };
+        assert!(read_ok(&absent, false, false).is_ok());
     }
 
     #[test]

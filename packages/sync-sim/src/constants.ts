@@ -32,6 +32,8 @@ export const SALT = {
 	relay: 12,
 	/** Membership entries' model envelope bytes (`member-entry.ts`). */
 	member: 13,
+	/** An account's later key generations (`keys.ts`): generation 0 is its setup keys. */
+	accountKey: 14,
 } as const
 
 /** The text every edit writes, so the relay's stored bytes can be scanned for plain text (ADR 0008). */

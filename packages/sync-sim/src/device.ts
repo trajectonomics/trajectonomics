@@ -10,9 +10,9 @@ import type { Bug } from "./types"
 import type { DeviceSpec, World } from "./world"
 import { startingRole } from "./world"
 
+export type { Decoded } from "./device-decode"
 export type { Report } from "./device-hold"
 export {
-	type Decoded,
 	type Device,
 	type DeviceSpace,
 	type HeldChange,
@@ -51,6 +51,7 @@ export function emptySpace(index: number, spaceId: string): DeviceSpace {
 		waiting: new Map(),
 		quarantine: [],
 		restore: undefined,
+		resign: [],
 		held: [],
 		reports: [],
 	}
@@ -77,6 +78,7 @@ export function createDevice(world: World, spec: DeviceSpec, bug: Bug | undefine
 		restoredReports: [],
 		sequence: 0,
 		holdsDetected: 0,
+		holdReports: 0,
 		silentApplies: 0,
 		quarantines: 0,
 		merge: bug === "tie" && spec.index === 0 ? tieBrokenMerge : mergeRecords,

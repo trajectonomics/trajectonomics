@@ -1,4 +1,5 @@
 import { readJson, SyncError, type WireFailure } from "@trajectonomics/sync-core"
+import { isGeneration } from "../engine/generation"
 import type { RelayRefused, RelayReply, Sent } from "./transport"
 
 /** A decoder's result: the decoded value, or the problem a body has. */
@@ -11,12 +12,17 @@ export function refused(status: number, error: string | null, detail: unknown): 
 
 /**
  * The client's reply to an answered request: the decoded body on a 2xx, a refusal otherwise. A 2xx whose
- * body is not JSON, or does not decode, is a refusal with `error` `bad-response`.
+ * body is not JSON, or does not decode, is a refusal with `error` `bad-response`. A 2xx whose present
+ * `Sync-Generation` header is malformed is refused as a whole with `bad-generation`, before its body is
+ * read. A non-2xx answer is read by its status alone: its header is ignored.
  */
 export function replyOf<T>(sent: Sent, decode: (json: unknown) => Decoded<T>): RelayReply<T> {
 	const json = parsedOf(sent.text)
 	if (sent.status < 200 || sent.status > 299) {
 		return refused(sent.status, errorOf(json), json ?? null)
+	}
+	if (sent.generation !== null && !isGeneration(sent.generation)) {
+		return refused(sent.status, "bad-generation", null)
 	}
 	if (json === undefined) return refused(sent.status, "bad-response", null)
 	const decoded = decode(json)

@@ -8,8 +8,9 @@ import {
 	type RecordState,
 } from "@trajectonomics/sync-core"
 import type { Prepared } from "./device-admit"
+import type { Decoded } from "./device-decode"
 import { headNOf } from "./device-log"
-import type { Decoded, Device, DeviceSpace } from "./device-types"
+import type { Device, DeviceSpace } from "./device-types"
 import { causeMemo } from "./memo"
 import type { Sim } from "./sim-types"
 
@@ -23,7 +24,6 @@ export function classify(
 ): Prepared {
 	device.clock = clock
 	const headN = headNOf(space, item.change.log_head)
-	const previous = space.authorOf.get(item.key)
 	const local = space.records.get(item.key)
 	const kind =
 		local === undefined
@@ -38,7 +38,7 @@ export function classify(
 		headN,
 		incoming: item.incoming,
 		kind,
-		cause: verifiedCause(sim, space, item.change, headN, previous),
+		cause: verifiedCause(sim, space, item.change),
 		noop: local !== undefined && unchanged(device, local, item.incoming),
 	}
 }
@@ -52,31 +52,25 @@ function unchanged(device: Device, local: RecordState, incoming: RecordState): b
 	)
 }
 
+/**
+ * The cause a change carries into the hold decision. A numeric cause (a re-sign) is never honoured
+ * at the device: it carries no exemption here, as in the engines since #1550, until #1553 lands the
+ * device-side handling. A `restore` counts only when `checkCause` passes it.
+ */
 function verifiedCause(
 	sim: Sim,
 	space: DeviceSpace,
 	change: PulledChange,
-	headN: number,
-	previous: { readonly author: string; readonly headN: number } | undefined,
 ): number | "restore" | undefined {
-	if (change.cause === undefined) return undefined
-	const claim: CauseClaim =
-		change.cause === "restore"
-			? {
-					cause: "restore",
-					pusher: change.author,
-					previousAuthor: "",
-					previousHeadN: -1,
-					newHeadN: 0,
-				}
-			: {
-					cause: change.cause,
-					pusher: change.author,
-					previousAuthor: previous?.author ?? "",
-					previousHeadN: previous?.headN ?? -1,
-					newHeadN: headN,
-				}
-	return causeMemo(sim.memo, claim, space.log) ? change.cause : undefined
+	if (change.cause === undefined || typeof change.cause === "number") return undefined
+	const claim: CauseClaim = {
+		cause: "restore",
+		pusher: change.author,
+		previousAuthor: "",
+		previousHeadN: -1,
+		newHeadN: 0,
+	}
+	return causeMemo(sim.memo, claim, space.log) ? "restore" : undefined
 }
 
 const isDeleted = (state: RecordState): boolean => state.fields["deleted"]?.[0] === true

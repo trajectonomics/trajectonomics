@@ -338,6 +338,7 @@ Android killed the app, comes back to this screen. So "shown once" means "shown 
 | `relay-unreachable` | server | `syncErrNoServer` | |
 | `relay-unauthorized` | server | `syncErrToken` | |
 | `relay-bad-reply` | server | `syncErrBadReply` | |
+| `bad-generation` | server | `syncErrBadGeneration` | |
 | `account-has-sync` | password | `syncErrHasSync` | button **Add this phone** → `unlock`, address and token kept |
 | `password-weak` | password | `syncErrWeak` | |
 | `password-wrong` | password | `syncErrPassword` | |
@@ -383,7 +384,7 @@ Step 1 is the Server step. Step 2:
 
 | Code | Screen | Words |
 |---|---|---|
-| `relay-unreachable`, `relay-unauthorized`, `relay-bad-reply`, `bad-relay-url` | server | as for Turn on |
+| `relay-unreachable`, `relay-unauthorized`, `relay-bad-reply`, `bad-generation`, `bad-relay-url` | server | as for Turn on |
 | `no-sync-account` | unlock | `syncErrNoSync` |
 | `password-wrong` | unlock | `syncErrPassword` |
 | `recovery-wrong` | unlock | `syncErrRecovery` |
@@ -469,6 +470,7 @@ run, because the run holds the service's lock.
 | `relay-unreachable` | `syncErrUnreachable` | no |
 | `relay-unauthorized` | `syncErrTokenRun` | yes |
 | `relay-bad-reply` | `syncErrBadReply` | yes |
+| `bad-generation` | `syncErrBadGeneration` | yes |
 | `space-missing`, `space-deleted` | `syncErrSpaceGone` | yes |
 | `store-failed` | `syncErrStore` | yes |
 | `pull-too-large` | `syncErrTooLarge` | yes |

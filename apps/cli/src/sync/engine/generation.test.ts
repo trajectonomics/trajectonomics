@@ -55,8 +55,8 @@ describe("a new generation drops the push-side state", () => {
 	})
 
 	test("after a new generation, the next finished sync marks dirty every record the relay did not return", async () => {
-		const start = { ...baseStart(), generation: "aa", lastAppliedSeq: 4 }
-		const restored = await run(startEngine(start), { relay: "generation", generation: "bb" })
+		const start = { ...baseStart(), generation: GEN_A, lastAppliedSeq: 4 }
+		const restored = await run(startEngine(start), { relay: "generation", generation: GEN_B })
 		expect(restored[0].highestSeq).toBe(0)
 		expect(restored[0].lastAppliedSeq).toBe(0)
 		const [after, out] = await run(restored[0], { relay: "pull", response: pageOf([], false, 0) })
@@ -85,5 +85,27 @@ describe("a new generation drops the push-side state", () => {
 		expect(pulled.cleanSincePush).toBe(true)
 		const [restarted] = await run(pulled, { relay: "generation", generation: GEN_B })
 		expect(restarted.cleanSincePush).toBe(false)
+	})
+})
+
+describe("a malformed generation", () => {
+	test("is refused, and the recorded one is unchanged", async () => {
+		const recorded = "aa".repeat(16)
+		const start = { ...baseStart(), generation: recorded, lastAppliedSeq: 4 }
+		for (const malformed of [
+			recorded.toUpperCase(),
+			"bb".repeat(16).slice(0, 31),
+			"g".repeat(32),
+			`${"bb".repeat(16)}0`,
+			"",
+		]) {
+			const [after, out] = await run(startEngine(start), {
+				relay: "generation",
+				generation: malformed,
+			})
+			expect(out.verdicts).toEqual([{ verdict: "refused", problem: "bad-generation" }])
+			expect(after.generation).toBe(recorded)
+			expect(after.highestSeq).toBe(4)
+		}
 	})
 })

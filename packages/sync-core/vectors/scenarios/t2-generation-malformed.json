@@ -1,0 +1,216 @@
+{
+  "id": "t2-generation-malformed",
+  "threat": "T2",
+  "description": "The relay answers under a generation the device cannot read, so each malformed generation is refused as bad-generation and changes nothing (steps 1-6: an uppercase hex generation, a short one, one that is not hex at all, a 33-character one, one with a trailing newline, and an empty one). The first well-formed generation is recorded (step 0). An honest pull still applies under it (step 7), and naming that same generation again does nothing (step 8): if any malformed generation had been recorded instead, that step would restart the device from seq 0 and the end state's highestSeq would be 0, not 5.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "generation",
+      "generation": "d413bb0c6dd550fbfa1a81535d7b646d"
+    },
+    {
+      "relay": "generation",
+      "generation": "6CEBACEC4B442878F77CE3B4B19AEDBE"
+    },
+    {
+      "relay": "generation",
+      "generation": "6cebacec4b442878f77ce3b4b19aedb"
+    },
+    {
+      "relay": "generation",
+      "generation": "gggggggggggggggggggggggggggggggg"
+    },
+    {
+      "relay": "generation",
+      "generation": "6cebacec4b442878f77ce3b4b19aedbe0"
+    },
+    {
+      "relay": "generation",
+      "generation": "6cebacec4b442878f77ce3b4b19aedbe\n"
+    },
+    {
+      "relay": "generation",
+      "generation": ""
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AQrclUgrAHSY9a5PM2inZqyiyvSAoVo8QOCLNyA6vHUkjXH83UAMZevUhwtK8CnuNC6Y587uYbtzVIDpgBmmyvRwaMgBas5E5f7Lvv3X5stmlcD8RdOYyGXRwi9QR0IeXZsvdUjN028uLgqz9QMDB-8HdPJq78COa8j8yreOFcWSFr9Sybkkf8tXbGGxbZX5qMXaJSFW1q8ZzgaVH6v82zt3RNxyzQh7a7QDJa_Rmc1B4LSZznuFR9mzX-b-Nibe9wwpP2xlqaHBRVDQU15aJUWvy0RvCyWH3obKyr0",
+            "signature": "CUIhJMFpVN_5vZ2GVGiNXQ35C6M7ZXAUQvbEfEPwNd5T7dNHHdB8_KJHCXJ3LW6FI7NEwlJ0r1AtlwGHkb0wDA"
+          }
+        ],
+        "cursor": 5,
+        "more": false
+      }
+    },
+    {
+      "relay": "generation",
+      "generation": "d413bb0c6dd550fbfa1a81535d7b646d"
+    }
+  ],
+  "expect": {
+    "steps": [
+      [],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-generation"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-generation"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-generation"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-generation"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-generation"
+        }
+      ],
+      [
+        {
+          "verdict": "refused",
+          "problem": "bad-generation"
+        }
+      ],
+      [
+        {
+          "verdict": "applied",
+          "seq": 5
+        }
+      ],
+      []
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "waiting": [],
+      "pending": [],
+      "highestSeq": 5,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1",
+      "stateHash": "35f4ff5931e822a63077d395f4397cd813bf888c7dfd3af959ec1e3fa130d0a4"
+    }
+  }
+}

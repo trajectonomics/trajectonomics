@@ -11,6 +11,8 @@ export type SpaceCopy = {
 	readonly records: readonly RecordState[]
 	readonly dirty: number
 	readonly state: LogState | undefined
+	/** The waiting changes it holds, by blind id (hex) and `seq`: a re-sign must have superseded them. */
+	readonly waiting: readonly { readonly blind: string; readonly seq: number }[]
 }
 
 /** What a finished restore hands the checker: the re-stamped states, one per record it restored. */
@@ -65,6 +67,10 @@ export interface SimDevice {
 	epochsOf(space: number): readonly number[]
 	/** Whether the device owes a restore in a space. */
 	owesRestore(space: number): boolean
+	/** Whether the device owes a re-sign in a space. */
+	owesResign(space: number): boolean
+	/** Drops the device's copy of a space whole (eviction after learning it is no longer a member). */
+	evict(space: number): void
 	/** The reports of the restores this device has finished, clearing them as it hands them over. */
 	takeRestored(): readonly RestoredReport[]
 	/** Whether a request is in flight. */

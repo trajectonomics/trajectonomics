@@ -4,15 +4,16 @@ import {
 	envelopesHash,
 	type JsonObject,
 	type LogEntry,
-	type LogState,
 	signEntry,
 	toHex,
 	type UnsignedEntry,
 } from "@trajectonomics/sync-core"
+import { keysAtGeneration, signingKeysOf } from "./account-keys"
 import { logStateOf } from "./device-log"
 import type { Device, DeviceSpace } from "./device-types"
 import type { EventOf } from "./events"
 import type { Account } from "./identities"
+import { missingEpoch } from "./member-missing"
 import { envelopesFor, keyCommitHex } from "./member-seal"
 import { accountOf, addFailure, type Sim } from "./sim-types"
 
@@ -26,7 +27,7 @@ export type BuiltEntry = {
  * Builds the next membership entry from a device's own head: sync-core's `checkDraft` plans it (a
  * refused draft is a no-op), a needed epoch the device does not hold is `missing-key` (no entry),
  * the epoch and envelopes follow that plan as `sealAll` shapes them (`member-seal.ts`), and the
- * device signs it with its account's Ed25519 key.
+ * device signs it with the generation its log head lists for its account.
  */
 export function buildMemberEntry(
 	sim: Sim,
@@ -46,12 +47,15 @@ export function buildMemberEntry(
 		state,
 		draft.plan.startsEpoch,
 		event.op === "add" && body["history"] === "all",
+		event.op === "key-change",
 	)
 	if (missing !== undefined) {
 		addFailure(sim, "missing-key", `device ${device.index} space ${space.index} epoch ${missing}`)
 		return undefined
 	}
 	const plan = draft.plan
+	const signing = signingKeysOf(sim, author, state)
+	if (signing === undefined) return undefined
 	const epoch = state.epoch + (plan.startsEpoch ? 1 : 0)
 	const n = state.n + 1
 	const envelopes = envelopesFor(sim, event, space.index, n, state.epoch, epoch, plan)
@@ -66,40 +70,33 @@ export function buildMemberEntry(
 		...(plan.startsEpoch ? { key_commit: keyCommitHex(sim, space.index, epoch) } : {}),
 		...(plan.envelopes ? { envelopes_hash: toHex(envelopesHash(envelopes)) } : {}),
 	}
-	return { entry: signEntry({ entry: unsigned, ed25519Seed: author.ed25519 }), envelopes }
+	return { entry: signEntry({ entry: unsigned, ed25519Seed: signing.ed25519 }), envelopes }
 }
 
 /**
- * The first epoch the device does not hold that authoring needs, as sync-core's `authorEntry`
- * refuses without the keys `heldFor` needs. Only an entry that seals needs keys: one that starts an
- * epoch needs the current epoch, and an `add` with history all every epoch in `1..state.epoch`. Any
- * other entry (a grant, say) needs none, so a device without the newest envelope still authors it.
+ * The body of an entry: a `remove` names its account; a `key-change` names its account and its
+ * keys at the event's generation; an `add` carries the target's keys at its newest generation; a
+ * `set-role` its account and role; a `rotate` nothing.
  */
-function missingEpoch(
-	space: DeviceSpace,
-	state: LogState,
-	startsEpoch: boolean,
-	addsAll: boolean,
-): number | undefined {
-	if (!startsEpoch && !addsAll) return undefined
-	const first = addsAll ? 1 : state.epoch
-	for (let epoch = first; epoch <= state.epoch; epoch++) {
-		if (!space.epochs.has(epoch)) return epoch
-	}
-	return undefined
-}
-
-/** The body of an `add`, `set-role` or `rotate`; `remove` and `key-change` are not drawn yet. */
 function bodyOf(sim: Sim, event: EventOf<"member">): JsonObject | undefined {
 	if (event.op === "rotate") return {}
-	if (event.op === "remove" || event.op === "key-change") return undefined
 	const target: Account | undefined =
 		event.target === undefined ? undefined : sim.world.accounts[event.target]
-	if (target === undefined || event.role === undefined) return undefined
-	if (event.op === "add") {
+	if (target === undefined) return undefined
+	if (event.op === "remove") return { account_id: target.id }
+	if (event.op === "key-change") {
+		const generation = event.generation ?? (sim.keyGenerations[target.index] ?? 0) + 1
 		return {
 			account_id: target.id,
-			public_keys: target.publicKeys,
+			public_keys: keysAtGeneration(sim.seed, target, generation).publicKeys,
+		}
+	}
+	if (event.role === undefined) return undefined
+	if (event.op === "add") {
+		const generation = sim.keyGenerations[target.index] ?? 0
+		return {
+			account_id: target.id,
+			public_keys: keysAtGeneration(sim.seed, target, generation).publicKeys,
 			role: event.role,
 			history: "all",
 		}
