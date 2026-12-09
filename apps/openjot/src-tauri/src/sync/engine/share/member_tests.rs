@@ -1,12 +1,12 @@
-//! `draft_entry` and `writes_in` (`entry.rs`, `depart.rs`): who a drafted entry makes the writer
-//! re-sign for, and which roles may write in a space.
+//! `draft_entry`, `writes_in`, `departure_of` and `needs_rotate` (`entry.rs`, `depart.rs`): who a drafted entry makes the writer
+//! re-sign for, which roles may write in a space, why a device has left a space, and who owes the rotate a leave leaves behind.
 
 use super::ShareRecord;
 use super::accept::accept;
 use super::admit::admit;
 use super::check_requests::{ReadyRequest, RequestVerdict, check_requests};
 use super::create_space::{CreatedSpace, create_space};
-use super::depart::writes_in;
+use super::depart::{departure_of, needs_rotate, writes_in};
 use super::entry::{draft_entry, entry_code};
 use super::invite::{INVITE_LIFETIME_MS, invite};
 use super::join_request::{JoinStart, join_request};
@@ -398,5 +398,161 @@ fn a_refused_draft_maps_forbidden_and_an_unknown_member_to_the_sharing_codes() {
         .err(),
         Some("member-unknown"),
         "removing a non-member names no member"
+    );
+}
+
+/// A space id no household in these tests has: the personal space a device under test would have, for the departure checks.
+const OTHER_PERSONAL: &str = "space-personal-elsewhere";
+
+#[test]
+fn the_personal_space_and_an_active_member_never_depart() {
+    let s = scenario();
+    let household = s.state.space_id.clone();
+    assert_eq!(
+        departure_of(&s.state, &household),
+        None,
+        "the household is the personal space here, which never departs"
+    );
+    assert_eq!(
+        departure_of(&s.state, OTHER_PERSONAL),
+        None,
+        "an owner still at the head does not depart"
+    );
+}
+
+#[test]
+fn a_member_the_log_removes_departs_as_removed() {
+    let s = scenario();
+    let mut rng = SeededRandom::new(301);
+    let removed = draft_entry(
+        &s.state,
+        &s.ana_keyring,
+        ANA,
+        Kind::Remove,
+        &account_body(BO),
+        &mut env(&mut rng),
+    )
+    .expect("the owner removes the writer");
+    let mut log = s.log.clone();
+    log.push(from_serde(&removed.body["entry"]));
+    let as_bo = view(BO, &s.state.space_id, log, s.state.records.clone());
+    assert_eq!(departure_of(&as_bo, OTHER_PERSONAL), Some("removed"));
+}
+
+#[test]
+fn a_member_who_leaves_departs_as_left() {
+    let s = scenario();
+    let mut rng = SeededRandom::new(302);
+    let left = draft_entry(
+        &s.state,
+        &s.bo_keyring,
+        BO,
+        Kind::Leave,
+        &body(vec![]),
+        &mut env(&mut rng),
+    )
+    .expect("the writer leaves");
+    let mut log = s.log.clone();
+    log.push(from_serde(&left.body["entry"]));
+    let as_bo = view(BO, &s.state.space_id, log, s.state.records.clone());
+    assert_eq!(departure_of(&as_bo, OTHER_PERSONAL), Some("left"));
+}
+
+#[test]
+fn an_account_added_back_departs_again_only_when_removed_again() {
+    let s = scenario();
+    let mut rng = SeededRandom::new(304);
+    let left = draft_entry(
+        &s.state,
+        &s.bo_keyring,
+        BO,
+        Kind::Leave,
+        &body(vec![]),
+        &mut env(&mut rng),
+    )
+    .expect("the writer leaves");
+    let mut log = s.log.clone();
+    log.push(from_serde(&left.body["entry"]));
+    // The household again, from the same genesis: the same space id and the same owner keys as `scenario`.
+    let mut created = create_space(
+        ANA,
+        &identity(1),
+        "household",
+        "Home",
+        "Ana",
+        None,
+        &mut env(&mut SeededRandom::new(101)),
+    )
+    .expect("A makes the household again");
+    hold_records(&mut created);
+    assert_eq!(created.space_id, s.state.space_id, "the same genesis");
+    let mut personal = personal_state(102);
+    admit_invitee(
+        &created,
+        &mut personal,
+        &mut SeededRandom::new(305),
+        &mut SeededRandom::new(306),
+        InviteRole::Writer,
+        BO,
+        2,
+        "Bo",
+        &mut log,
+    );
+    let records = s.state.records.clone();
+    let back = view(BO, &s.state.space_id, log.clone(), records.clone());
+    assert_eq!(
+        departure_of(&back, OTHER_PERSONAL),
+        None,
+        "added back, the account is a member again"
+    );
+    let mut rng = SeededRandom::new(307);
+    let removed = draft_entry(
+        &view(ANA, &s.state.space_id, log.clone(), records.clone()),
+        &created.keyring,
+        ANA,
+        Kind::Remove,
+        &account_body(BO),
+        &mut env(&mut rng),
+    )
+    .expect("the owner removes the writer again");
+    log.push(from_serde(&removed.body["entry"]));
+    let gone_again = view(BO, &s.state.space_id, log, records);
+    assert_eq!(
+        departure_of(&gone_again, OTHER_PERSONAL),
+        Some("removed"),
+        "the last departure decides the reason, so a second removal reads as removed"
+    );
+}
+
+#[test]
+fn an_administrator_owes_the_rotate_while_a_leaver_waits_and_a_writer_does_not() {
+    let s = scenario();
+    assert!(
+        !needs_rotate(&s.state),
+        "an empty rotation_pending owes nothing"
+    );
+    let mut rng = SeededRandom::new(303);
+    let left = draft_entry(
+        &s.state,
+        &s.cy_keyring,
+        CY,
+        Kind::Leave,
+        &body(vec![]),
+        &mut env(&mut rng),
+    )
+    .expect("the reader leaves");
+    let mut log = s.log.clone();
+    log.push(from_serde(&left.body["entry"]));
+    let records = s.state.records.clone();
+    let as_owner = view(ANA, &s.state.space_id, log.clone(), records.clone());
+    assert_eq!(as_owner.log_state.rotation_pending, vec![CY.to_string()]);
+    assert!(
+        needs_rotate(&as_owner),
+        "the owner administers while a leaver waits"
+    );
+    let as_writer = view(BO, &s.state.space_id, log, records);
+    assert!(
+        !needs_rotate(&as_writer),
+        "a writer administers nothing, so owes no rotate"
     );
 }
