@@ -62,13 +62,14 @@ test("consent history shows the first answer and gains a row when the switch sav
 	await expect(rows.first()).toContainText("On this page")
 })
 
-test("Sync has its address and badge, and AI usage links to the data site", async ({ page }) => {
+test("Sync has its address and panel, and AI usage links to the data site", async ({ page }) => {
 	await signUp(page)
 	await answerConsent(page)
 	await page.goto("/account/")
 	const sync = page.locator("#sync")
-	await expect(sync).toContainText("Coming soon")
-	await expect(sync).toContainText("Records stay on each phone until Sync arrives.")
+	// The local Worker has no sync relay bound, so the panel says sync cannot be reached yet.
+	await expect(sync).toContainText("Sync can't be reached right now.")
+	await expect(sync).toContainText("this server sees only account IDs and roles.")
 	await expect(page.getByRole("link", { name: "See yours on the data site" })).toHaveAttribute(
 		"href",
 		"https://trajectonomics.com/data/me",

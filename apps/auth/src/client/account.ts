@@ -1,5 +1,10 @@
-import type { ConsentHistory, GrantList, Passkey, SignInMethod } from "../lib/api-types"
+import type { ConsentHistory, GrantList, Passkey, SignInMethod, SyncAnswer } from "../lib/api-types"
 import { request } from "./auth"
+
+/** The Sync panel's read: the relay's spaces for the signed-in person, or `available: false`. */
+export async function fetchSyncSpaces(): Promise<SyncAnswer> {
+	return request<SyncAnswer>("/account/sync")
+}
 
 export async function listGrants(): Promise<GrantList> {
 	return request<GrantList>("/oauth2/grants")

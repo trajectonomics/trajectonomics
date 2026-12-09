@@ -56,7 +56,12 @@
 	],
 	// Optional at runtime: a deployment without the data service queues every notice and retries it
 	// with the hourly cron below. The data Worker's endpoint arrives with #601.
-	"services": [{ "binding": "DATA", "service": "data" }],
+	// The sync relay answers the Account page's Sync panel (ADR 0008 §7). Optional at runtime: without
+	// it the panel reports sync unavailable and nothing else changes.
+	"services": [
+		{ "binding": "DATA", "service": "data" },
+		{ "binding": "RELAY", "service": "relay" }
+	],
 	// Cloudflare Email Service, bound locally too: `wrangler dev --local` and `test:e2e` run offline
 	// with a simulated binding, and missing marketing secrets answer 503 (ADR 0009).
 	"send_email": [{ "name": "EMAIL" }],

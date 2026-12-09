@@ -1,0 +1,63 @@
+/* The Sync panel (ADR 0008 §7): each space is a bordered row, and its members a short list under it. */
+
+.sync-panel,
+.sync-list,
+.sync-members,
+.sync-unavailable {
+	display: grid;
+	gap: var(--ds-space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sync-members {
+	gap: var(--ds-space-2);
+}
+
+.sync-space {
+	display: grid;
+	gap: var(--ds-space-2);
+	padding: var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+}
+
+.sync-space-head,
+.sync-member {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.sync-id {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.sync-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ds-space-2);
+}
+
+.sync-label {
+	margin: 0;
+	font-size: var(--ds-font-size-sm);
+	color: var(--ds-color-muted-foreground);
+}
+
+/* A role or a state, written as a word in a pill, so the word carries the meaning, not the colour. */
+.sync-pill {
+	display: inline-block;
+	max-width: 100%;
+	padding: var(--ds-space-1) var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: 999px;
+	background: var(--ds-color-secondary);
+	color: var(--ds-color-secondary-foreground);
+	font-size: var(--ds-font-size-sm);
+	line-height: 1.4;
+}

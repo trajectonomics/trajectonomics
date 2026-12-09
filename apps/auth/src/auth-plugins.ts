@@ -1,6 +1,6 @@
 import { oauthDeviceAuthorization, oauthProvider } from "@better-auth/oauth-provider"
 import { passkey } from "@better-auth/passkey"
-import type { D1Database } from "@cloudflare/workers-types"
+import type { D1Database, Fetcher } from "@cloudflare/workers-types"
 import type { BetterAuthOptions } from "better-auth"
 import { jwt } from "better-auth/plugins"
 import { genericOAuth, line } from "better-auth/plugins/generic-oauth"
@@ -34,6 +34,8 @@ export function buildPlugins(input: {
 	requiresMarketingConsent: (userId: string) => Promise<boolean>
 	/** Legacy token issuers still accepted while the old host drains (ADR 0006). */
 	legacyIssuers?: string | undefined
+	/** The sync relay's binding, which the Sync panel reads through (ADR 0008 §7). */
+	relay?: Fetcher | undefined
 }): NonNullable<BetterAuthOptions["plugins"]> {
 	const plugins: NonNullable<BetterAuthOptions["plugins"]> = [
 		jwt(jwtPluginOptions({ baseURL: input.baseURL })),
@@ -76,7 +78,7 @@ export function buildPlugins(input: {
 		// built address, so the person never goes through a redirect.
 		oauthDeviceAuthorization({ verificationUri: "/device/" }),
 		grantManagement({ database: input.database }),
-		accountApi({ baseURL: input.baseURL, legacyIssuers: input.legacyIssuers }),
+		accountApi({ baseURL: input.baseURL, legacyIssuers: input.legacyIssuers, relay: input.relay }),
 		marketingConsent({ db: input.database }),
 		marketingSend(),
 		pendingDeletion(),
