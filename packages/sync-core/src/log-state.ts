@@ -11,6 +11,12 @@ export type Member = {
 	readonly public_keys: PublicKeys
 	/** The author of the `add` or `key-change` that last set these keys; the owner at genesis (ADR 0004, decision 2). */
 	readonly vouchedBy: string
+	/**
+	 * The first epoch this member is entitled to: 1 for genesis and for an `add` with history all, the
+	 * epoch the `add` starts for an `add` with history from-now (ADR 0012, decision 1). A `key-change`
+	 * re-seals epochs from here to the current one, and no earlier.
+	 */
+	readonly fromEpoch: number
 }
 
 export type Commitment = { readonly epoch: number; readonly key_commit: string }

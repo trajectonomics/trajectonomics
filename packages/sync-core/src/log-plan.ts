@@ -26,6 +26,7 @@ export function planGenesis(entry: LogEntry): Outcome {
 		role: "owner",
 		public_keys: keys,
 		vouchedBy: accountId,
+		fromEpoch: 1,
 	}
 	const state: LogState = {
 		space_id: entry.space_id,
@@ -71,11 +72,13 @@ function planAdd(state: LogState, entry: Draft, role: Role): Outcome {
 	if (!isAdministrator(role) || (ownerOnly(granted) && role !== "owner")) return "forbidden"
 	const accountId = bodyText(entry.body, "account_id")
 	if (memberOf(state, accountId) !== undefined) return "bad-target"
+	const fromNow = entry.body["history"] === "from-now"
 	const member: Member = {
 		account_id: accountId,
 		role: granted,
 		public_keys: bodyKeys(entry.body),
 		vouchedBy: entry.author,
+		fromEpoch: fromNow ? state.epoch + 1 : 1,
 	}
 	return {
 		state: withoutLeft(withMembers(state, [...state.members, member]), accountId),

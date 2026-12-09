@@ -4,7 +4,7 @@ import { bodyKeys, bodyText } from "./log-body"
 import type { Envelope } from "./log-envelopes"
 import type { Kind } from "./log-rules"
 import { byAccount, type EpochKeys, heldEpochs, sealTo } from "./log-seal"
-import type { LogState, Plan } from "./log-state"
+import { type LogState, memberOf, type Plan } from "./log-state"
 
 const KEY_BYTES = 32
 
@@ -55,6 +55,21 @@ export async function sealAll(input: {
 			)
 		}
 		return { envelopes, newEpoch: { epoch: input.epoch, keys } }
+	}
+	if (input.kind === "key-change") {
+		// ADR 0012, decision 5: the epochs from the target's fromEpoch to the current one, ascending, to its new key.
+		const target = memberOf(input.plan.state, bodyText(input.body, "account_id"))
+		if (target === undefined) throw new Error("a key-change names a member of its plan's state")
+		const recipient = { accountId: target.account_id, x25519: target.public_keys.x25519 }
+		const epochs: Array<readonly [number, EpochKeys]> = [
+			...input.held.past,
+			[input.epoch, input.held.current],
+		]
+		const envelopes: Envelope[] = []
+		for (const [epoch, keys] of epochs) {
+			envelopes.push(await sealTo({ random: input.random, spaceId, epoch, keys, recipient }))
+		}
+		return { envelopes }
 	}
 	if (input.kind !== "add" || input.body["history"] !== "all") return { envelopes: [] }
 	const recipient = {
