@@ -146,6 +146,8 @@ pub struct StateParts {
     pub clock: String,
     pub highest_seq: i64,
     pub first_pull: bool,
+    /// True once the owner's deletion notice has ended the space.
+    pub deleted: bool,
     pub bundle: Option<BundleState>,
     pub held: Vec<i64>,
     pub quarantined: Vec<i64>,
@@ -207,6 +209,8 @@ pub struct EngineState {
     pub clock: String,
     pub highest_seq: i64,
     pub first_pull: bool,
+    /// True once the owner's deletion notice has ended the space.
+    pub deleted: bool,
     pub bundle: Option<BundleState>,
     pub held: Vec<i64>,
     pub quarantined: Vec<i64>,
@@ -344,6 +348,7 @@ impl EngineState {
             clock: parts.clock,
             highest_seq: parts.highest_seq,
             first_pull: parts.first_pull,
+            deleted: parts.deleted,
             bundle: parts.bundle,
             held: parts.held,
             quarantined: parts.quarantined,
@@ -611,6 +616,9 @@ pub struct EngineStateWire {
     pub clock: String,
     pub highest_seq: i64,
     pub first_pull: bool,
+    /// True once the owner's deletion notice has ended the space. A state saved before it existed has `false`.
+    #[serde(default)]
+    pub deleted: bool,
     pub bundle: Option<BundleWire>,
     pub held: Vec<i64>,
     pub quarantined: Vec<i64>,
@@ -671,6 +679,7 @@ impl From<EngineState> for EngineStateWire {
             clock: state.clock,
             highest_seq: state.highest_seq,
             first_pull: state.first_pull,
+            deleted: state.deleted,
             bundle: state.bundle.map(|bundle| BundleWire {
                 account_id: bundle.account_id,
                 trusted_signing_key: to_hex(&bundle.trusted_signing_key),
@@ -834,6 +843,7 @@ impl TryFrom<EngineStateWire> for EngineState {
             clock: wire.clock,
             highest_seq: wire.highest_seq,
             first_pull: wire.first_pull,
+            deleted: wire.deleted,
             bundle,
             held: wire.held,
             quarantined: wire.quarantined,

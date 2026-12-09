@@ -19,6 +19,7 @@ export async function runScenario(scenario: Scenario): Promise<Outcome> {
 }
 
 async function runStep(device: Device, step: Step): Promise<Verdict[]> {
+	if (device.deleted) return deletedStep(device, step)
 	if ("client" in step) return clientStep(device, step)
 	switch (step.relay) {
 		case "pull":
@@ -38,6 +39,17 @@ async function runStep(device: Device, step: Step): Promise<Verdict[]> {
 		case "generation":
 			return generationStep(device, step.generation)
 	}
+}
+
+/**
+ * After the owner's notice, every relay input is warned `space-deleted` and changes nothing, a local
+ * edit is refused, and a recheck gives no verdict. A `time` step is the runner's environment.
+ */
+function deletedStep(device: Device, step: Step): Verdict[] {
+	if (!("client" in step)) return [{ verdict: "warned", problem: "space-deleted" }]
+	if (step.client === "time") return clockStep(device, step.nowMs)
+	if (step.client === "edit") return [{ verdict: "refused", problem: "space-deleted" }]
+	return []
 }
 
 function clientStep(device: Device, step: Extract<Step, { readonly client: string }>): Verdict[] {
@@ -81,6 +93,7 @@ function deletion(device: Device, notice: DeletionNotice): Verdict {
 	device.sync.length = 0
 	device.quarantined.length = 0
 	device.waiting.length = 0
+	device.deleted = true
 	return { verdict: "applied" }
 }
 

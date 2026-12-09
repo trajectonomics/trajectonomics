@@ -37,6 +37,7 @@ export function startFromSnapshot(snapshot: EngineSnapshot, secrets: EngineSecre
 		clock: snapshot.clock,
 		highestSeq: snapshot.highestSeq,
 		firstPull: snapshot.firstPull,
+		deleted: snapshot.deleted ?? false,
 		bundle: bundleOf(snapshot.bundleVersion, secrets.bundle),
 		held: [...snapshot.held],
 		quarantined: [...snapshot.quarantined],

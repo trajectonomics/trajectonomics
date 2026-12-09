@@ -31,6 +31,8 @@ export type SpaceMeta = {
 	highestSeq: number
 	log: { n: number; head: string }
 	firstPull: boolean
+	/** True once the owner's deletion notice has ended the space. Absent in a row saved before it existed. */
+	deleted?: boolean
 	lastAppliedSeq: number
 	cleanSincePush: boolean
 	comparison: JsonObject | null

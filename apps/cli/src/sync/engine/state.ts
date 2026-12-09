@@ -33,6 +33,8 @@ export type EngineState = {
 	readonly clock: Clock
 	readonly highestSeq: number
 	readonly firstPull: boolean
+	/** True once the owner's deletion notice has been accepted: the space has ended. */
+	readonly deleted: boolean
 	readonly bundle: BundleState | undefined
 	readonly held: readonly Candidate[]
 	readonly quarantined: readonly QuarantinedChange[]
@@ -63,6 +65,7 @@ export type Working = {
 	clock: Clock
 	highestSeq: number
 	firstPull: boolean
+	deleted: boolean
 	bundle: BundleState | undefined
 	held: Candidate[]
 	quarantined: QuarantinedChange[]
@@ -94,6 +97,7 @@ export function workingOf(state: EngineState): Working {
 		clock: state.clock,
 		highestSeq: state.highestSeq,
 		firstPull: state.firstPull,
+		deleted: state.deleted,
 		bundle: state.bundle,
 		held: [...state.held],
 		quarantined: [...state.quarantined],

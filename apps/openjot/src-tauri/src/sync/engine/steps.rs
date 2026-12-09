@@ -152,8 +152,8 @@ pub(super) fn keep_verified_envelopes(state: &mut EngineState) {
 }
 
 /// A deletion notice. The owner's, over the log's current head, clears the space's records, its held
-/// and quarantined changes, its waiting changes, its open sync, its push marks and its unpushed edits. Anything
-/// else is refused and changes nothing.
+/// and quarantined changes, its waiting changes, its open sync, its push marks, its batch in flight and
+/// its unpushed edits. Anything else is refused and changes nothing.
 pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
     let notice = from_serde(notice);
     let options = ReplayOptions {
@@ -174,6 +174,8 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
             state.sync_seqs.clear();
             state.dirty.clear();
             state.push_marks.clear();
+            state.in_flight.clear();
+            state.deleted = true;
             Output::applied(None)
         }
         DeletionCheck::Refused { problem, .. } => Output::refused(None, problem.as_str()),

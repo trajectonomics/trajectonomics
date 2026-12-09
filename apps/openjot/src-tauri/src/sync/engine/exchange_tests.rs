@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::keyring::Keyring;
 use super::push::prepare;
 use super::setup;
-use super::state::{EngineState, EngineStateWire, RecordKey, RecordWire};
+use super::state::{EngineState, EngineStateWire, InFlight, RecordKey, RecordWire};
 use super::test_relay::{Refusal, TestRelay};
 use super::{Env, Input, Output, Request, VerdictKind, step};
 use crate::sync::core::base64url::{from_base64url, to_base64url};
@@ -406,6 +406,12 @@ fn a_deletion_notice_from_the_owner_clears_the_records_and_the_unsent_edits() {
     let mut second = join_device(&relay, SEED + 10);
     second.sync(&relay);
     edit(&mut second, "n0000", "title", json!("unsent"));
+    second.state.in_flight.push(InFlight {
+        blind_id: to_hex(&[3u8; 16]),
+        key: RecordKey::new("note", "n0000"),
+        version: 1,
+    });
+    assert_eq!(second.state.in_flight.len(), 1);
 
     let space = first.state.space_bytes();
     let head = from_hex(&first.state.log_state.head).expect("the head is hex");
@@ -423,6 +429,10 @@ fn a_deletion_notice_from_the_owner_clears_the_records_and_the_unsent_edits() {
     assert_eq!(verdicts(&outputs), vec![VerdictKind::Applied]);
     assert!(second.state.records.is_empty());
     assert!(second.state.dirty.is_empty());
+    assert!(
+        second.state.in_flight.is_empty(),
+        "the batch in flight is dropped with the space"
+    );
     assert!(second.push_all(&mut relay).sizes.is_empty());
 }
 
