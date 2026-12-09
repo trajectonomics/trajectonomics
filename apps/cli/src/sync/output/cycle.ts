@@ -21,6 +21,7 @@ export type CycleOutput = {
 	written: Ref[]
 	review: ReviewRef[]
 	comparison: Comparison | null
+	deleted_spaces: string[]
 }
 
 /** `sync pull`: the cycle, and the devices whose comparison disagreed. */
@@ -72,12 +73,23 @@ const cycleShape = {
 	comparison: comparisonSchema
 		.nullable()
 		.describe("This device's comparison with the others, or null when there was none."),
+	deleted_spaces: z
+		.array(z.string())
+		.describe(
+			"The spaces their owner deleted that no earlier pull or push had reported. Only sync pull and sync push report them; other commands give an empty list.",
+		),
 }
 
 export const cycleOutput: z.ZodType<CycleOutput> = z.strictObject(cycleShape)
 
-/** The cycle summary as plain data: the shape `cycleOutput` states, with no read-only arrays left in it. */
-export function cycleFields(cycle: CycleSummary): CycleOutput {
+/**
+ * The cycle summary as plain data: the shape `cycleOutput` states, with no read-only arrays left in it. Only a
+ * reporting pull or push passes the untold deleted spaces it marked told; every other cycle reports none.
+ */
+export function cycleFields(
+	cycle: CycleSummary,
+	deletedSpaces: readonly string[] = [],
+): CycleOutput {
 	return {
 		attempts: cycle.attempts,
 		pulled: cycle.pulled,
@@ -88,6 +100,7 @@ export function cycleFields(cycle: CycleSummary): CycleOutput {
 			cycle.comparison === null
 				? null
 				: { agree: cycle.comparison.agree, disagree: [...cycle.comparison.disagree] },
+		deleted_spaces: [...deletedSpaces],
 	}
 }
 

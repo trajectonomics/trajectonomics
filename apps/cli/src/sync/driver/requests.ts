@@ -1,6 +1,7 @@
 import type { InviteRole } from "@trajectonomics/sync-core"
 import { type AppError, isAppError } from "../../errors"
 import { relayError } from "../relay/failure"
+import { readSpace } from "../store/tables"
 import { type Checked, checkListed, spaceNameOf } from "./invite-records"
 import type { Session } from "./session"
 
@@ -36,6 +37,8 @@ export async function listRequests(
 	const rows: RequestRow[] = []
 	for (const space of me.body.spaces) {
 		if (space.role !== "owner" && space.role !== "admin") continue
+		// A space its owner deleted makes no relay call from this command either.
+		if (readSpace(session.db, space.space_id)?.meta.deleted === true) continue
 		const found = await requestsIn(session, space.space_id)
 		if (isAppError(found)) return found
 		rows.push(...found)

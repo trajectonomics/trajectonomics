@@ -80,6 +80,7 @@ async function preflight(
 	const row = readSpace(session.db, spaceId)
 	if (row === null) return fail("sync_no_such_space")
 	if (row.kind === "personal") return fail("sync_personal_space")
+	if (row.meta.deleted === true) return fail("sync_space_deleted")
 	if (accountId === session.keys.accountId) {
 		return fail("invalid_input", { path: "member", message: "use sync leave" })
 	}
