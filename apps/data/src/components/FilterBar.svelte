@@ -27,18 +27,21 @@ let {
 	selection,
 	modelSelection,
 	modelPreset,
+	confidentModels,
 	count,
 	onplans,
 	onmodels,
 }: {
 	groups: SelectorGroup[]
 	modelGroups: FilterGroup[]
-	/** Every model in the usage rows, once each, including any no menu group lists. */
+	/** Every pooled model key in the usage rows, once each, including any no menu group lists. */
 	modelIds: readonly string[]
 	selection: Selection
-	/** The resolved model filter the chart uses: the ids to show, or null for every model. */
+	/** The resolved model filter the chart uses: the pooled keys to show, or null for every model. */
 	modelSelection: ModelSelection
 	modelPreset: PresetName | null
+	/** The pooled keys with a high-confidence estimate, for the Models menu's preset. */
+	confidentModels: ReadonlySet<string>
 	count: string
 	onplans: (selection: Selection) => void
 	onmodels: (selection: ModelChoice) => void
@@ -159,6 +162,7 @@ function togglePlan(plan: string): void {
 		ondefault={() => onmodels(null)}
 		onall={() => onmodels(ALL_MODELS)}
 		onnone={() => onmodels(new Set())}
+		onconfident={() => onmodels(new Set(confidentModels))}
 	>
 		{#snippet children(query)}
 			<FilterGroups

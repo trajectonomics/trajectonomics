@@ -3,7 +3,7 @@ import { ALL, isSelected, type PresetName, type Selection } from "./plan-selecti
 import type { SelectorGroup } from "./selector-options"
 
 /** A grouped list of checkboxes the filter menus draw. */
-export type FilterOption = { key: string; label: string; est?: boolean }
+export type FilterOption = { key: string; label: string; est?: boolean; rough?: boolean }
 export type FilterGroup = { plan: string; planName: string; options: FilterOption[] }
 
 /** Whether an option's name answers a search, case-insensitively. */
@@ -19,6 +19,7 @@ export function filterLabel(
 	allLabel = "All",
 ): string {
 	if (preset === "default") return "Default"
+	if (preset === "confident") return "High confidence"
 	if (preset === "all") return allLabel
 	if (selected === null) return "All"
 	if (selected === 0) return "None"

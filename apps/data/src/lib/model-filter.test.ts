@@ -26,9 +26,9 @@ describe("planModelKeys", () => {
 	]
 
 	test("pools each plan's selected rows under their limit keys", () => {
-		const keys = planModelKeys(rows, new Set(["claude-opus-5-5-high"]))
+		const keys = planModelKeys(rows, new Set(["claude-opus-5-5"]))
 		expect(keys.get("antigravity")).toEqual(new Set(["claude-opus-5-5"]))
-		expect(keys.has("claude")).toBe(false)
+		expect(keys.get("claude")).toEqual(new Set(["claude-opus-5-5"]))
 	})
 
 	test("gives every plan's keys for all and no plan for none", () => {
@@ -80,9 +80,9 @@ describe("modelVisible", () => {
 			model: "gemini-4-neon",
 			mix: [{ model: "gemini-4-neon", share: 1 }],
 		}
-		const medium = new Set(["gemini-4-neon-medium"])
-		expect(modelVisible(medium, neon, planModelKeys(neonRows, medium))).toBe(true)
-		const hydrogen = new Set(["gemini-4-hydrogen-high"])
+		const pooled = new Set(["gemini-4-neon"])
+		expect(modelVisible(pooled, neon, planModelKeys(neonRows, pooled))).toBe(true)
+		const hydrogen = new Set(["gemini-4-hydrogen"])
 		expect(modelVisible(hydrogen, neon, planModelKeys(neonRows, hydrogen))).toBe(false)
 	})
 
@@ -92,21 +92,21 @@ describe("modelVisible", () => {
 		expect(modelVisible(new Set(["a"]), withoutMix, keysFor(new Set(["a"])))).toBe(true)
 	})
 
-	test("matches a ticked model inside its own plan only", () => {
-		const shared = [row("claude-opus-5-5-high", "antigravity"), row("claude-opus-5-5", "claude")]
-		const bar = (plan: string) => ({
+	test("matches a ticked pooled model only where its rows pool to it", () => {
+		const shared = [
+			row("claude-opus-5-5-high", "antigravity"),
+			row("claude-opus-5-5", "claude"),
+			row("gemini-4-neon-medium", "antigravity"),
+		]
+		const bar = (plan: string, model: string) => ({
 			plan,
-			model: "claude-opus-5-5",
-			mix: [{ model: "claude-opus-5-5", share: 1 }],
+			model,
+			mix: [{ model, share: 1 }],
 		})
-		const antigravityOnly = new Set(["claude-opus-5-5-high"])
-		const antigravityKeys = planModelKeys(shared, antigravityOnly)
-		expect(modelVisible(antigravityOnly, bar("antigravity"), antigravityKeys)).toBe(true)
-		expect(modelVisible(antigravityOnly, bar("claude"), antigravityKeys)).toBe(false)
-
-		const claudeOnly = new Set(["claude-opus-5-5"])
-		const claudeKeys = planModelKeys(shared, claudeOnly)
-		expect(modelVisible(claudeOnly, bar("claude"), claudeKeys)).toBe(true)
-		expect(modelVisible(claudeOnly, bar("antigravity"), claudeKeys)).toBe(false)
+		const neonOnly = new Set(["gemini-4-neon"])
+		const neonKeys = planModelKeys(shared, neonOnly)
+		expect(modelVisible(neonOnly, bar("antigravity", "gemini-4-neon"), neonKeys)).toBe(true)
+		expect(modelVisible(neonOnly, bar("claude", "claude-opus-5-5"), neonKeys)).toBe(false)
+		expect(modelVisible(neonOnly, bar("antigravity", "claude-opus-5-5"), neonKeys)).toBe(false)
 	})
 })

@@ -1,8 +1,8 @@
 import { limitModelKey } from "../core/limit-model-key"
 import { defaultModels } from "./default-models"
-import type { PlanBar } from "./plan-bars"
+import { highConfidenceSelection } from "./model-confidence"
 import type { PresetName } from "./plan-selection"
-import type { UsageRow } from "./types"
+import type { PlanPeak, UsageRow } from "./types"
 
 /**
  * Every model, including ones the loaded rows never name. The tier selector's `ALL` cannot stand
@@ -58,9 +58,9 @@ export function modelsToSearch(search: string, selection: ModelChoice): string {
 	return next === "" ? "" : `?${next}`
 }
 
-/** Every model id the usage rows name. */
+/** Every pooled model key the usage rows name: effort variants count once, under their pooled key. */
 export function knownModels(rows: readonly UsageRow[]): ReadonlySet<string> {
-	return new Set(rows.map((row) => row.model))
+	return new Set(rows.map((row) => limitModelKey(row.model)))
 }
 
 /**
@@ -73,81 +73,47 @@ export function knownModelSelection(
 	known: ReadonlySet<string>,
 ): ModelChoice {
 	if (selection === null || selection === ALL_MODELS || selection.size === 0) return selection
-	const next = new Set([...selection].filter((id) => known.has(id)))
+	// An older address may name a raw effort id; it pools to its model's key.
+	const next = new Set([...selection].map((id) => limitModelKey(id)).filter((id) => known.has(id)))
 	return next.size === 0 ? null : next
 }
 
 /**
- * The concrete filter a choice asks for. Default reads each plan's headline models off the rows,
- * All is every model, and an explicit selection is its own ids.
+ * The concrete filter a choice asks for. Default reads each plan's headline models off the rows
+ * (giving way to a plan's firmest model when the headline is rough), All is every model, and an
+ * explicit selection is its own pooled keys.
  */
-export function resolvedModels(choice: ModelChoice, rows: readonly UsageRow[]): ModelSelection {
+export function resolvedModels(
+	choice: ModelChoice,
+	rows: readonly UsageRow[],
+	plans?: readonly PlanPeak[],
+): ModelSelection {
 	if (choice === ALL_MODELS) return null
-	if (choice === null) return defaultModels(rows)
+	if (choice === null) return defaultModels(rows, plans)
 	return choice
 }
 
 /**
- * Which preset a model choice shows: the default set, every model, nothing, or none for a custom
- * pick. Default is named before all, so the default stays named when it happens to be every model.
+ * Which preset a model choice shows: the default set, the high-confidence set, every model,
+ * nothing, or none for a custom pick. Default is named before all, so the default stays named
+ * when it happens to be every model.
  */
 export function activeModelPreset(
 	choice: ModelChoice,
 	rows: readonly UsageRow[],
+	plans?: readonly PlanPeak[],
 ): PresetName | null {
 	if (choice === ALL_MODELS) return "all"
 	if (choice === null) return "default"
 	if (choice.size === 0) return "none"
-	if (sameSelection(choice, defaultModels(rows))) return "default"
+	if (sameSelection(choice, defaultModels(rows, plans))) return "default"
+	if (
+		plans !== undefined &&
+		sameSelection(choice, highConfidenceSelection(knownModels(rows), plans))
+	) {
+		return "confident"
+	}
 	return sameSelection(choice, knownModels(rows)) ? "all" : null
 }
 
-/**
- * The pooled limit model keys each plan's selected rows answer to: for every plan, the keys of the
- * rows whose raw model id the filter selects. A model id belongs to its own plan, so ticking
- * Antigravity's `claude-opus-5-5-high` never draws Claude's `claude-opus-5-5` bar even though both
- * rows pool to the same key. All (`null`) gives every plan's keys; None (`new Set()`) gives none.
- */
-export function planModelKeys(
-	rows: readonly UsageRow[],
-	selection: ModelSelection,
-): ReadonlyMap<string, ReadonlySet<string>> {
-	const keys = new Map<string, Set<string>>()
-	for (const row of rows) {
-		if (selection !== null && !selection.has(row.model)) continue
-		const planKeys = keys.get(row.plan) ?? new Set<string>()
-		planKeys.add(limitModelKey(row.model))
-		keys.set(row.plan, planKeys)
-	}
-	return keys
-}
-
-/**
- * Whether a Limits bar answers to the model filter, matched inside the bar's own plan. A model bar
- * needs its pooled key among that plan's ticked keys; a mixed bar stays when any model behind it
- * is, and a bar with an empty mix stays when the plan has any ticked model at all. The filter names
- * the usage rows' raw ids (`gemini-4-neon-medium`) while a limit pools effort variants under one
- * key (`gemini-4-neon`), so both sides meet through `planModelKeys` and `limitModelKey`.
- */
-export function modelVisible(
-	selection: ModelSelection,
-	bar: Pick<PlanBar, "plan" | "model" | "mix">,
-	keys: ReadonlyMap<string, ReadonlySet<string>>,
-): boolean {
-	if (selection === null) return true
-	const planKeys = keys.get(bar.plan)
-	if (planKeys === undefined) return false
-	if (bar.model !== null) return planKeys.has(bar.model)
-	if (bar.mix.length === 0) return planKeys.size > 0
-	return bar.mix.some((entry) => planKeys.has(limitModelKey(entry.model)))
-}
-
-/** The usage rows for the chosen models, which the Cache section totals from scratch. */
-export function filterRowsByModels(
-	rows: readonly UsageRow[],
-	selection: ModelSelection,
-): UsageRow[] {
-	if (selection === null) return [...rows]
-	if (selection.size === 0) return []
-	return rows.filter((row) => selection.has(row.model))
-}
+export { filterRowsByModels, modelVisible, planModelKeys } from "./model-filter"

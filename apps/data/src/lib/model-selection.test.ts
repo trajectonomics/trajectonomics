@@ -78,8 +78,17 @@ describe("modelsToSearch", () => {
 describe("known models", () => {
 	const known = knownModels([row("a"), row("b", "cursor"), row("a", "cursor")])
 
-	test("collects every model id the rows name", () => {
+	test("collects every pooled model key the rows name, efforts merged", () => {
 		expect(known).toEqual(new Set(["a", "b"]))
+		expect(
+			knownModels([row("gemini-4-neon-high"), row("gemini-4-neon-medium"), row("gemini-4-neon")]),
+		).toEqual(new Set(["gemini-4-neon"]))
+	})
+
+	test("pools an older address's raw effort id to its model key", () => {
+		expect(
+			knownModelSelection(new Set(["gemini-4-neon-high"]), new Set(["gemini-4-neon"])),
+		).toEqual(new Set(["gemini-4-neon"]))
 	})
 
 	test("drops unknown ids and falls back to Default when none is known", () => {
@@ -137,5 +146,17 @@ describe("filterRowsByModels", () => {
 
 	test("keeps only the chosen model's rows, from every plan", () => {
 		expect(filterRowsByModels(rows, new Set(["a"]))).toEqual([row("a"), row("a", "cursor")])
+	})
+
+	test("keeps every effort variant of a chosen pooled model", () => {
+		const effortRows = [
+			row("gemini-4-neon-high"),
+			row("gemini-4-neon-medium"),
+			row("gemini-4-hydrogen"),
+		]
+		expect(filterRowsByModels(effortRows, new Set(["gemini-4-neon"]))).toEqual([
+			row("gemini-4-neon-high"),
+			row("gemini-4-neon-medium"),
+		])
 	})
 })

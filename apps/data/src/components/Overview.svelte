@@ -6,6 +6,7 @@ import { OverviewState } from "../client/overview.svelte"
 import { cacheRateRows } from "../lib/cache-rate"
 import { daysFromCollection } from "../lib/collecting"
 import { barCountText } from "../lib/filter-summary"
+import { highConfidenceSelection } from "../lib/model-confidence"
 import { modelOptionGroups } from "../lib/model-options"
 import {
 	activeModelPreset,
@@ -25,6 +26,7 @@ import { cachePoints, valuePoints } from "../lib/value-points"
 import { weeklyFigures } from "../lib/weekly"
 import FilterBar from "./FilterBar.svelte"
 import FreshnessLine from "./FreshnessLine.svelte"
+import InfoTip from "./InfoTip.svelte"
 import PlanSection from "./PlanSection.svelte"
 import SectionNav from "./SectionNav.svelte"
 import TokensSection from "./TokensSection.svelte"
@@ -78,10 +80,11 @@ const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
 const modelIds = $derived(knownModels(usageRows))
 const modelChoice = $derived(knownModelSelection(filters.models, modelIds))
-const shownModels = $derived(resolvedModels(modelChoice, usageRows))
-const modelPreset = $derived(activeModelPreset(modelChoice, usageRows))
+const shownModels = $derived(resolvedModels(modelChoice, usageRows, peaks))
+const modelPreset = $derived(activeModelPreset(modelChoice, usageRows, peaks))
+const confidentModels = $derived(highConfidenceSelection(modelIds, peaks))
 const modelRows = $derived(filterRowsByModels(usageRows, shownModels))
-const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups))
+const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups, peaks))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
 const valueDots = $derived(valuePoints(visibleWeek, usageRows))
 const visibleTotals = $derived(
@@ -95,8 +98,17 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 
 <section class="overview" aria-labelledby="overview-title">
 	<header class="masthead">
-		<p class="meta-label">Measured by us</p>
-		<h1 id="overview-title" class="masthead-title">Trajectonomics Data</h1>
+		<div class="masthead-badge-row">
+			<h1 id="overview-title" class="measured-badge">Measured by Trajectonomics</h1>
+			<InfoTip label="About this data">
+				<p><strong>My real daily usage, not a lab benchmark.</strong></p>
+				<p>
+					Every number here comes from my real coding sessions across these subscriptions.
+					Limits defaults to what you can get using <strong>one model alone</strong>; switch to
+					<strong>My real mix</strong> to see my actual mixed-model quota.
+				</p>
+			</InfoTip>
+		</div>
 	</header>
 
 	<FreshnessLine
@@ -106,15 +118,6 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 		methodVersion={overview.usage?.methodVersion ?? null}
 		liveHref={DATA_PATH}
 	/>
-
-	<aside class="usage-disclaimer" aria-label="About this data">
-		<p class="usage-disclaimer-title">My real daily usage, not a lab benchmark.</p>
-		<p class="usage-disclaimer-body">
-			Every number here comes from my real coding sessions across these subscriptions. Limits
-			defaults to what you can get using <strong>one model alone</strong>; switch to
-			<strong>My real mix</strong> to see my actual mixed-model quota.
-		</p>
-	</aside>
 
 	{#if overview.status === "loading"}
 		<div class="state-panel" role="status">
@@ -142,6 +145,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 						selection={shown}
 						modelSelection={shownModels}
 						{modelPreset}
+						{confidentModels}
 						count={barCountText(filters.barCount.visible, filters.barCount.total)}
 						onplans={filters.setPlans}
 						onmodels={filters.setModels}

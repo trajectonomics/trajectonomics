@@ -81,7 +81,7 @@ function chooseBucket(bucket: BucketKind): void {
 
 <section class="overview log-page" aria-labelledby="log-title">
 	<header class="masthead masthead-lite">
-		<p class="meta-label">Measured by us</p>
+		<p class="meta-label">Measured by Trajectonomics</p>
 		<h1 id="log-title" class="masthead-title">Log</h1>
 	</header>
 

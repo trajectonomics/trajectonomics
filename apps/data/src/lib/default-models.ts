@@ -1,17 +1,37 @@
 import { limitModelKey } from "../core/limit-model-key"
-import type { UsageRow } from "./types"
+import { isHighConfidence, modelEntries, planConfidenceModel } from "./model-confidence"
+import type { PlanPeak, UsageRow } from "./types"
 
-/** The owner's pick of each plan's headline model(s), as limit model keys (effort variants pooled). */
+/**
+ * The owner's pick of each plan's headline model(s), as pooled limit model keys (effort variants
+ * merged). Meta's pick is Ember 1.0, its only firmly measured Muse estimate: on 2026-12-09
+ * Wonder had two rough readings and no upper bound, Spark two rough readings, and Ember 1.1
+ * three, while Ember 1.0 had forty readings inside a 4% range.
+ */
 export const TOP_MODELS: Readonly<Record<string, readonly string[]>> = Object.freeze({
 	claude: ["claude-opus-5-5"],
 	antigravity: ["gemini-4-neon"],
 	cursor: ["grok-4.7"],
-	meta: ["muse-wonder-1.0"],
+	meta: ["muse-ember-1.0"],
 	"opencode-go": ["deepseek-v4.1-flash"],
 })
 
-/** One pooled model's weight in a plan: the tokens of every raw id, and the ids themselves. */
-type ModelPool = { tokens: number; ids: Set<string> }
+/** One pooled model's weight in a plan: its uncached tokens over the rows. */
+type ModelPool = { tokens: number }
+
+/** A plan's pooled models by their uncached tokens. */
+function poolsByPlan(rows: readonly UsageRow[]): Map<string, Map<string, ModelPool>> {
+	const plans = new Map<string, Map<string, ModelPool>>()
+	for (const row of rows) {
+		const pools = plans.get(row.plan) ?? new Map<string, ModelPool>()
+		const key = limitModelKey(row.model)
+		const pool = pools.get(key) ?? { tokens: 0 }
+		pool.tokens += row.tokensTotal - (row.cacheRead ?? 0)
+		pools.set(key, pool)
+		plans.set(row.plan, pools)
+	}
+	return plans
+}
 
 /** The pooled model a plan without a headline pick contributes: the most tokens, then the key. */
 function largestModel(pools: ReadonlyMap<string, ModelPool>): string | null {
@@ -28,50 +48,47 @@ function largestModel(pools: ReadonlyMap<string, ModelPool>): string | null {
 	return best?.model ?? null
 }
 
-/** Every row that pools to one of its plan's headline models. */
-function addHeadlines(rows: readonly UsageRow[], chosen: Set<string>): void {
-	for (const row of rows) {
-		const top = TOP_MODELS[row.plan]
-		if (top?.includes(limitModelKey(row.model))) chosen.add(row.model)
-	}
-}
-
-/** Adds every raw id of a plan's most-used pooled model. */
-function addLargest(pools: ReadonlyMap<string, ModelPool>, chosen: Set<string>): void {
-	const model = largestModel(pools)
-	const pool = model === null ? undefined : pools.get(model)
-	for (const id of pool?.ids ?? []) chosen.add(id)
+/**
+ * A plan's headline keys present in its rows, or its firmest measured model when none of them is
+ * high-confidence. The confidence pick must itself appear in the rows, so the default never names
+ * a model the page has no usage for.
+ */
+function headlineKeys(
+	plan: string,
+	pools: ReadonlyMap<string, ModelPool>,
+	plans: readonly PlanPeak[] | undefined,
+): string[] {
+	const present = (TOP_MODELS[plan] ?? []).filter((key) => pools.has(key))
+	if (plans === undefined || present.length === 0) return present
+	const entries = modelEntries(plans)
+	const firm = present.some((key) => {
+		const found = entries.get(`${plan}:${key}`)
+		return found !== undefined && isHighConfidence(found.entry)
+	})
+	if (firm) return present
+	const pick = planConfidenceModel(plans, plan)
+	return pick !== null && pools.has(pick) ? [pick] : present
 }
 
 /**
- * Each plan without a headline pick gives every raw id pooling to the model it used the most tokens
- * on, so its effort variants are one model, not one model each.
+ * The pooled model keys the Default model filter selects: each plan's headline model with its
+ * effort variants merged into one key, so `gemini-4-neon-high` and `gemini-4-neon-medium` count
+ * once as `gemini-4-neon`. A headline pick whose estimate is rough or unbounded gives way to the
+ * plan's firmest measured model when the peaks are known. A plan with no headline pick
+ * contributes its most-used pooled model.
  */
-function addFallbacks(rows: readonly UsageRow[], chosen: Set<string>): void {
-	const plans = new Map<string, Map<string, ModelPool>>()
-	for (const row of rows) {
-		if (TOP_MODELS[row.plan] !== undefined) continue
-		const pools = plans.get(row.plan) ?? new Map<string, ModelPool>()
-		const key = limitModelKey(row.model)
-		const pool = pools.get(key) ?? { tokens: 0, ids: new Set<string>() }
-		pool.tokens += row.tokensTotal
-		pool.ids.add(row.model)
-		pools.set(key, pool)
-		plans.set(row.plan, pools)
-	}
-	for (const pools of plans.values()) addLargest(pools, chosen)
-}
-
-/**
- * The raw model ids the Default model filter selects: every row whose pooled limit key is one of
- * its plan's headline models, so an effort variant (`gemini-4-neon-high`) counts as its pooled
- * model. A plan with no headline pick contributes every raw id pooling to its most-used model
- * key — the one with the most tokens, then the smaller key. A headline model the rows never name
- * adds nothing.
- */
-export function defaultModels(rows: readonly UsageRow[]): ReadonlySet<string> {
+export function defaultModels(
+	rows: readonly UsageRow[],
+	plans?: readonly PlanPeak[],
+): ReadonlySet<string> {
 	const chosen = new Set<string>()
-	addHeadlines(rows, chosen)
-	addFallbacks(rows, chosen)
+	for (const [plan, pools] of poolsByPlan(rows)) {
+		if (TOP_MODELS[plan] !== undefined) {
+			for (const key of headlineKeys(plan, pools, plans)) chosen.add(key)
+		} else {
+			const largest = largestModel(pools)
+			if (largest !== null) chosen.add(largest)
+		}
+	}
 	return chosen
 }
