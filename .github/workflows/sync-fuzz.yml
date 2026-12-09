@@ -155,8 +155,8 @@ jobs:
         # A hang fails this step, so the failure steps below still run; the job's own limit is 120.
         timeout-minutes: 100
         working-directory: packages/sync-core
-        # Scale 1 is the default budget. The targets without Argon2 take about 19 CPU-minutes at scale 1 on
-        # prameubuntu (116 CPU-seconds at scale 0.1, #1419 PR 3), which leaves room under the 100-minute limit on
+        # Scale 1 is the default budget. The targets without Argon2 take about 16 CPU-minutes at scale 1 on
+        # prameubuntu (measured 16.1 on 2026-12-08, #1419 PR 3), which leaves room under the 100-minute limit on
         # a slower runner. The Argon2 targets stay out (SYNC_FUZZ_ARGON2 is unset): they take about 160
         # CPU-minutes at scale 1, and password-open's answers differ from the oracle's.
         env:
