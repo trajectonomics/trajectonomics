@@ -78,6 +78,13 @@ What kind of Post it is, in the front page's order: `compare`, `release`, `guide
 One of our products a Post is about (`traj` or `openjot`); empty for general posts. Every
 Translation of a Post carries the same `products` list.
 
+## Hub
+
+The page one **Product**'s Posts are gathered on, at `/blog/<product>/` in each Language Tree
+(`/th/blog/<product>/` in Thai). It lists every Post about the Product that is written in the tree's
+Language, grouped by **Post Type**, and states the FAQ the page shows ([ADR 0011](docs/adr/0011-the-blog-has-a-hub-page-per-product.md)).
+The Products with a hub are `HUB_PRODUCTS` in `src/lib/hubs.ts`.
+
 ## Compare Page
 
 A structured template for a `compare` Post: two **Subjects** set against each other in a spec table

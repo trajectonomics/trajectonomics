@@ -94,6 +94,8 @@ A delegate on a linked machine (`delegate_task` with `target.environmentId`) can
 
 A delegate's completion notice is final only when it carries the brief's report: the commit, the diff stat and each check's output. A notice that says it is still waiting on a run ("the browser spec is running, I'll continue once it reports") means the delegate is still at work. Leave its worktree and processes alone until its final report arrives. On 2026-12-05 the lead took such a notice for the end of #1154's delegate. It killed the delegate's Playwright run and started its own in the same worktree, and the two runs collided on ports and on `test-results/`.
 
+A Muse delegate (provider `muse`) cannot see a long command through. Its shell moves a command that outlasts the foreground wait (about five minutes) into the background, the turn ends, and the command dies with it, so the delegate's report never comes. On 2026-12-09 both builder rounds of #1549 lost their Durable Object suite that way, each nine journeys in. A Muse brief keeps every command short (one journey with `-t`, the unit tests, lint), and the lead runs the full suites itself while it validates. For a Muse delegate this overrides the paragraph above: its notice that a suite "is still running" means the suite is already gone. Check with `pgrep -af 'bun test|wrangler|workerd'`, then run the suite yourself under rule 9's memory cap.
+
 ### Haiku on OpenCode implements (from 2026-12-07, until the owner says otherwise)
 
 On 2026-12-07 the owner moved OpenCode work from `opencode-go/deepseek-v4.1-flash` to `anthropic/claude-haiku-5-5` at variant `high`, because the OpenCode Go allowance was nearly used up. Do not send work to DeepSeek on OpenCode. Muse is not used.

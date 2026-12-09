@@ -5,10 +5,13 @@ import { postPagePath, readPosts, shownTranslation } from "../content/read-posts
 import Layout from "../layouts/Layout.astro"
 import { dictionaryFor } from "../lib/dictionary"
 import { filterGroups, filterValues } from "../lib/filters"
+import { hubView } from "../lib/hub-view"
+import { HUB_PRODUCTS } from "../lib/hubs"
 import { LANGUAGES, type Language, perLanguage, ROOT_LANGUAGE, treePath } from "../lib/languages"
 import { BLOG_PATH } from "../lib/site"
 import CoverImage from "./CoverImage.astro"
 import FilterBar from "./FilterBar.astro"
+import PostCard from "./PostCard.astro"
 import PostMeta from "./PostMeta.astro"
 
 interface Props {
@@ -25,6 +28,8 @@ const entries = (await readPosts()).map((post) => {
 })
 const groups = filterGroups(entries.map((entry) => entry.post))
 const [featured, ...rest] = entries
+// The front page links each product's hub from its heading row, beside the filter bar.
+const hubs = HUB_PRODUCTS.map((product) => hubView(product, language))
 const languagePaths = perLanguage((tree) => treePath(tree, BLOG_PATH))
 const alternates = [
 	...LANGUAGES.map((tree) => ({ hreflang: tree, path: languagePaths[tree] })),
@@ -45,6 +50,9 @@ const alternates = [
 	<section class="posts" aria-labelledby="front-title">
 		<header class="front-head">
 			<h1 id="front-title" class="front-title">{words.frontHeading}</h1>
+			{hubs.map((hub) => (
+				<a class="text-link front-hub-link" href={hub.path}>{hub.linkLabel}</a>
+			))}
 		</header>
 		<FilterBar groups={groups} language={language} />
 		{
@@ -82,15 +90,13 @@ const alternates = [
 							data-language={entry.post.languages.join(" ")}
 							data-product={filterValues(entry.post).product.join(" ")}
 						>
-							<a class="post-card" href={entry.path}>
-								<CoverImage cover={entry.translation.cover} lazy={true} />
-								<div class="post-card-body">
-									<PostMeta post={entry.post} translation={entry.translation} language={language} />
-									<h2 class="post-card-title" lang={entry.translation.language}>
-										{entry.translation.entry.data.title}
-									</h2>
-								</div>
-							</a>
+							<PostCard
+								post={entry.post}
+								translation={entry.translation}
+								path={entry.path}
+								language={language}
+								lazy={true}
+							/>
 						</li>
 					))}
 				</ul>

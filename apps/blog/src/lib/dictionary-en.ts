@@ -17,7 +17,8 @@ export const EN: Dictionary = Object.freeze({
 		"Comparisons, releases, guides, essays and news from Trajectonomics — makers of OpenRetire and OpenJot.",
 	frontHeading: "All posts",
 	noPosts: "No posts yet.",
-	postTitleSuffix: "Trajectonomics Blog",
+	postTitleSuffix: "Trajectonomics",
+	breadcrumbLabel: "Breadcrumb",
 	typeLabels: Object.freeze({
 		compare: "Compare",
 		release: "Release",

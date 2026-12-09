@@ -20,13 +20,16 @@ export type Candidate = {
 	readonly author: string
 	readonly kind: Kind
 	readonly record: RecordState
+	/** The change's cause as the wire named it. Settling passes it on to the hold only when `checkCause` does (rule 2). */
+	readonly cause?: number | "restore" | undefined
 }
 
-/** A change whose clock is too far ahead. It keeps its seq, author and decrypted record until a recheck releases it. */
+/** A change whose clock is too far ahead. It keeps its seq, author, cause and decrypted record until a recheck releases it. */
 export type Quarantined = {
 	readonly seq: number
 	readonly author: string
 	readonly record: RecordState
+	readonly cause?: number | "restore" | undefined
 }
 
 /** A refusal that may clear (ADR-0095 §8). It keeps the change until a recheck checks it again. */

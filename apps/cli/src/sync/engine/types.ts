@@ -6,20 +6,26 @@ export type RecordKey = { readonly type: string; readonly id: string }
 /** A change's kind against the record it names: a new record, a change, or a delete. */
 export type Kind = "create" | "change" | "delete"
 
-/** A change the device has accepted for settling, or holds back for approval: its relay `seq`, author, kind and record. */
+/**
+ * A change the device has accepted for settling, or holds back for approval: its relay `seq`, author, kind and
+ * record. Its `cause` is the wire's, when the change named one; settling passes it on to the hold only when
+ * `checkCause` does. A key is left out, never set to `undefined`, because a stored change is canonical JSON.
+ */
 export type Candidate = {
 	readonly seq: number
 	readonly author: string
 	readonly kind: Kind
 	readonly record: RecordState
+	readonly cause?: number | "restore"
 }
 
-/** A change whose clock is too far ahead to take yet. It keeps its author, blind id and decrypted record until a recheck releases it. */
+/** A change whose clock is too far ahead to take yet. It keeps its author, blind id, cause and decrypted record until a recheck releases it. */
 export type QuarantinedChange = {
 	readonly seq: number
 	readonly author: string
 	readonly blind: string
 	readonly record: RecordState
+	readonly cause?: number | "restore"
 }
 
 /** A pulled change refused for now as `unknown-epoch` or `not-a-writer` (ADR-0095 §8). It keeps the wire change until a recheck settles it. */

@@ -1,14 +1,16 @@
 import type { APIRoute } from "astro"
 import { postPagePath, readPosts } from "../content/read-posts"
+import { HUB_PRODUCTS, hubAlternates, hubPath, hubPostsOf, newestEditOf } from "../lib/hubs"
 import { chooseTranslation, LANGUAGES, ROOT_LANGUAGE, treePath } from "../lib/languages"
 import { lastModifiedOf } from "../lib/posts"
 import { BLOG_PATH, SITE_ORIGIN } from "../lib/site"
 import { type SitemapEntry, sitemapXml } from "../lib/sitemap"
 
 /**
- * Every tree's front page, and every Post in each Language it is written in. A page that falls
- * back to another Translation is not listed: its canonical is the native page. Each address
- * states its last edit, and a front page states the newest edit of the Posts it lists.
+ * Every tree's front page, each product's hub in each Language, and every Post in each Language it
+ * is written in. A page that falls back to another Translation is not listed: its canonical is the
+ * native page. Each address states its last edit, and a front page or a hub states the newest edit
+ * of the Posts it lists.
  */
 export const GET: APIRoute = async () => {
 	const posts = await readPosts()
@@ -26,6 +28,13 @@ export const GET: APIRoute = async () => {
 		lastModified: newest,
 		alternates: frontAlternates,
 	}))
+	const hubs: SitemapEntry[] = HUB_PRODUCTS.flatMap((product) =>
+		LANGUAGES.map((language) => ({
+			path: hubPath(product, language),
+			lastModified: newestEditOf(hubPostsOf(posts, product, language)),
+			alternates: hubAlternates(product),
+		})),
+	)
 	const postEntries: SitemapEntry[] = posts.flatMap((post) => {
 		const alternates = [
 			...post.languages.map((language) => ({
@@ -43,7 +52,7 @@ export const GET: APIRoute = async () => {
 			alternates,
 		}))
 	})
-	return new Response(sitemapXml(SITE_ORIGIN, [...fronts, ...postEntries]), {
+	return new Response(sitemapXml(SITE_ORIGIN, [...fronts, ...hubs, ...postEntries]), {
 		headers: { "content-type": "application/xml; charset=utf-8" },
 	})
 }

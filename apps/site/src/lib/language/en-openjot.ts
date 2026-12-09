@@ -29,6 +29,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	privacyPolicyLink: "Privacy policy",
 	termsLink: "Terms of service",
+	guidesLink: "OpenJot guides",
 	...ENGLISH_OPENJOT_TESTERS,
 	...ENGLISH_OPENJOT_TESTER_PROGRESS,
 })

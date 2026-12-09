@@ -15,6 +15,7 @@ pub mod password;
 #[cfg(any(test, feature = "sync-harness"))]
 pub mod phone;
 pub mod relay;
+pub mod relay_invites;
 pub mod store;
 
 #[cfg(test)]

@@ -1,6 +1,12 @@
 import { receive } from "../../src/clock"
-import { shouldHold } from "../../src/hold"
-import { type PulledChange, validatePullResponse } from "../../src/index"
+import { type Incoming, shouldHold } from "../../src/hold"
+import {
+	canWrite,
+	checkCause,
+	memberOf,
+	type PulledChange,
+	validatePullResponse,
+} from "../../src/index"
 import { canonicalize, type JsonValue } from "../../src/jcs"
 import { mergeRecords, type RecordState } from "../../src/merge"
 import { checkOne, MAX_WAITING, waits } from "./scenario-check"
@@ -48,19 +54,47 @@ function settleSync(device: Device): Verdict[] {
 }
 
 /**
- * Settles candidates as one sync: holds the authors whose changes in it are too many, then applies or
- * holds each candidate in the order given. A candidate that would leave its record as it is is left out of
- * the count (ADR-0095 §8), so an echo of the device's own writes never holds its author. A first pull holds
- * nothing. The caller decides whether the first-pull exemption is spent.
+ * Settles candidates as one sync. Rule 1: a candidate whose author holds no writing role at the device's
+ * current log head is refused for good, as `not-a-writer`, because a log adopted mid-sync may have removed the
+ * author since its change was checked. It is not held, not applied and not counted. The authors whose changes
+ * in the sync are too many are then held, and each remaining candidate is applied or held in the order given.
+ * A candidate that would leave its record as it is is left out of the count (ADR-0095 §8), so an echo of the
+ * device's own writes never holds its author. A first pull holds nothing. Rule 2: a candidate counts as a
+ * `restore` only when `checkCause` passes it, and a numeric cause is never passed, so it counts like no cause.
+ * The caller decides whether the first-pull exemption is spent.
  */
 export function settleCandidates(device: Device, list: readonly Candidate[]): Verdict[] {
 	const incoming = list
+		.filter((candidate) => writesNow(device, candidate.author))
 		.filter((candidate) => !isUnchanged(device, candidate))
-		.map(({ author, kind }) => ({ author, kind }))
+		.map((candidate) => holdEntry(device, candidate))
 	const held = new Set(
 		shouldHold({ heldRecordCount: device.records.size, incoming, firstPull: device.firstPull }),
 	)
-	return list.map((candidate) => settle(device, candidate, held))
+	return list.map((candidate) =>
+		writesNow(device, candidate.author) ? settle(device, candidate, held) : refuse(candidate),
+	)
+}
+
+/** True when the author holds a writing role at the device's current log head (rule 1). */
+function writesNow(device: Device, author: string): boolean {
+	const role = memberOf(device.logState, author)?.role
+	return role !== undefined && canWrite(role)
+}
+
+/** The candidate as the hold reads it. Its cause is passed on only as `"restore"`, and only when `checkCause` passes it (rule 2). */
+function holdEntry(device: Device, { author, kind, cause }: Candidate): Incoming {
+	const restore =
+		cause === "restore" &&
+		checkCause(
+			{ cause, pusher: author, previousAuthor: author, previousHeadN: 0, newHeadN: 0 },
+			device.entries,
+		)
+	return restore ? { author, kind, cause: "restore" } : { author, kind }
+}
+
+function refuse(candidate: Candidate): Verdict {
+	return { verdict: "refused", seq: candidate.seq, problem: "not-a-writer" }
 }
 
 function settle(device: Device, candidate: Candidate, held: ReadonlySet<string>): Verdict {

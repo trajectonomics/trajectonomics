@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { LLMS_TITLE, type LlmsPost, llmsTxt } from "./llms-txt"
+import { LLMS_TITLE, type LlmsPage, llmsTxt } from "./llms-txt"
 import { DOCS_URL, SITE_HOME_URL, SOURCE_URL } from "./site"
 
-const POSTS: readonly LlmsPost[] = [
+const POSTS: readonly LlmsPage[] = [
 	{
 		title: "Newer guide",
 		url: "https://trajectonomics.com/blog/guides/newer/",
@@ -15,16 +15,34 @@ const POSTS: readonly LlmsPost[] = [
 	},
 ]
 
+const GUIDES: readonly LlmsPage[] = [
+	{
+		title: "OpenJot guides",
+		url: "https://trajectonomics.com/blog/openjot/",
+		description: "Guides for OpenJot, the free Android app.",
+	},
+]
+
 const SUMMARY = "Comparisons, guides and news about traj."
 
 describe("the llms.txt the blog serves", () => {
-	const text = llmsTxt({ summary: SUMMARY, posts: POSTS })
+	const text = llmsTxt({ summary: SUMMARY, guides: GUIDES, posts: POSTS })
 	const lines = text.split("\n")
 
 	test("opens with the blog's title and then the one-line summary", () => {
 		expect(lines[0]).toBe(`# ${LLMS_TITLE}`)
 		expect(LLMS_TITLE).toBe("Trajectonomics Blog")
 		expect(lines[2]).toBe(`> ${SUMMARY}`)
+	})
+
+	test("lists each product guide, as a link to its hub, under Product guides before the Posts", () => {
+		const start = lines.indexOf("## Product guides")
+		expect(start).toBeGreaterThan(0)
+		expect(lines.slice(start + 2, start + 4)).toEqual([
+			"- [OpenJot guides](https://trajectonomics.com/blog/openjot/): Guides for OpenJot, the free Android app.",
+			"",
+		])
+		expect(start).toBeLessThan(lines.indexOf("## Posts"))
 	})
 
 	test("lists each Post as a link to its canonical URL, followed by its description", () => {
@@ -57,11 +75,20 @@ describe("the llms.txt the blog serves", () => {
 	test("ends with one newline and states no section the shape does not name", () => {
 		expect(text.endsWith("\n")).toBe(true)
 		expect(text.endsWith("\n\n")).toBe(false)
-		expect(lines.filter((line) => line.startsWith("## "))).toEqual(["## Posts", "## Elsewhere"])
+		expect(lines.filter((line) => line.startsWith("## "))).toEqual([
+			"## Product guides",
+			"## Posts",
+			"## Elsewhere",
+		])
 	})
 
 	test("still writes the shape when the blog has no English Post yet", () => {
-		const empty = llmsTxt({ summary: SUMMARY, posts: [] })
+		const empty = llmsTxt({ summary: SUMMARY, guides: GUIDES, posts: [] })
 		expect(empty).toContain("## Posts\n\n## Elsewhere")
+	})
+
+	test("still writes the shape when no product has a guide", () => {
+		const bare = llmsTxt({ summary: SUMMARY, guides: [], posts: POSTS })
+		expect(bare).toContain("## Product guides\n\n## Posts")
 	})
 })

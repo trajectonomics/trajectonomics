@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { fromHex, signDeletionNotice } from "@trajectonomics/sync-core"
 import { isAppError } from "../../errors"
 import { snapshotOf, startFromSnapshot } from "../engine"
+import type { Candidate } from "../engine/types"
 import { readDevice, readSpace } from "../store/tables"
 import { feed, newFeed } from "./feed"
 import { type Loaded, loadEngine, secretsOf } from "./load"
@@ -46,6 +47,21 @@ describe("persist round trip", () => {
 		if (isAppError(again)) throw new Error(JSON.stringify(again.body))
 		expect(snapshotOf(again.state)).toEqual(snapshotOf(f.state))
 		expect(snapshotOf(again.state).dirty).toEqual([{ type: "ledger.account", id: "acc-1" }])
+	})
+
+	test("a held change keeps its cause in the store, and loads back with it", async () => {
+		const { session, loaded } = await deviceAndLoad()
+		const held: Candidate = {
+			seq: 5,
+			author: "acc-bo",
+			kind: "change",
+			record: { type: "transaction", id: "t1", fields: { memo: ["restored", loaded.state.clock] } },
+			cause: "restore",
+		}
+		await saveEngine(session.db, { ...loaded.state, held: [held] }, loaded, {})
+		const again = await loadEngine(session.db, session.keys, depsOf(session))
+		if (isAppError(again)) throw new Error(JSON.stringify(again.body))
+		expect(again.state.held).toEqual([held])
 	})
 
 	test("an accepted owner's deletion notice survives a persist and a read back", async () => {
