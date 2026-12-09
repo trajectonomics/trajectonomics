@@ -11,7 +11,7 @@ export async function jsonFile(): Promise<VectorFile> {
 	const cases = await casesOf([
 		["a repeated member name keeps its last value", "json-read", { text: '{"a":1,"a":2}' }],
 		[
-			"a repeated name inside a nested object keeps its last value at its first place",
+			"a repeated name inside a nested object keeps its last value",
 			"json-read",
 			{ text: '{"x":{"b":1,"a":2,"b":3}}' },
 		],

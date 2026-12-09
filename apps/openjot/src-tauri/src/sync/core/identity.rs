@@ -108,6 +108,11 @@ mod tests {
             open_identity(&[0x53u8; 32], &sealed).unwrap_err().code,
             SyncErrorCode::AuthenticationFailed
         );
+        // Hex from a relay is lowercase only (root ADR 0011, decision 4): the same bytes in uppercase are refused.
+        assert_eq!(
+            open_identity(&ark, &sealed.to_uppercase()).unwrap_err().code,
+            SyncErrorCode::BadCharacter
+        );
         assert_eq!(
             open_identity(&[0x51u8; 31], &sealed).unwrap_err().code,
             SyncErrorCode::InvalidInput

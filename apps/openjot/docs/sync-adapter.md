@@ -52,8 +52,8 @@ way (#1419).
 - **Numbers as JavaScript reads them.** A number reads as the nearest double, so `-0` reads as `0`. A whole
   number within ±(2^53 − 1) is `Int`; any other number is `Float`, which the core refuses later. A number too
   large for a double is refused.
-- **Repeated keys.** A key keeps the place of its first occurrence and the value of its last, as a JavaScript
-  object does.
+- **Repeated keys.** A repeated key keeps the value of its last occurrence, as `JSON.parse` does. Member order
+  carries no meaning: JCS sorts members, and every reader looks a member up by name.
 - **Limits.** The body is at most 8 MiB. Arrays and objects nest at most 64 levels, the outermost being level 1,
   and a container at level 65 is refused even when it is empty. The engine's `MAX_VALUE_DEPTH` is 3 levels
   less, so a field value nests at most 61 (ADR 0011, decision 2).

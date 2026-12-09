@@ -34,8 +34,8 @@ this ADR, each side followed its own parser:
    `core::json_read::read_json(text)` implement it, and the `json-read` vector op pins it
    (`packages/sync-core/vectors/json.json`). A text that breaks a rule is refused as a whole, with
    `invalid-input`.
-   - **A repeated member name** keeps its last value, at the place of its first occurrence, as
-     `JSON.parse` does. Nothing a client signs or encrypts is the text it read: a signature covers
+   - **A repeated member name** keeps its last value, as `JSON.parse` does. Member order carries
+     no meaning: JCS sorts members, and every reader looks a member up by name. Nothing a client signs or encrypts is the text it read: a signature covers
      bytes rebuilt from the parsed value (JCS, or a fixed binary layout), so a repeated name can't
      change what was signed. A record plaintext with a repeated name is not canonical, so decision 3
      refuses it.
@@ -67,7 +67,8 @@ this ADR, each side followed its own parser:
    uppercase digit, just as a bad hex digit is refused. This was already the rule for log entries,
    notices and wire fields (`hexOfLength`). It now also covers the key bundle's
    `publicKeys.x25519` and `signature`, each wrap's `sealed` and `salt`, and `encryptedIdentity`.
-   `fromHex` still reads either case, for trusted local input only: the vectors and a device's own
+   The invite code that #1526 added (ADR 0010) still reads its hex with `fromHex`; #1357 moves it
+   to this rule. `fromHex` still reads either case, for trusted local input only: the vectors and a device's own
    keys. Every client writes lowercase hex, so no stored bundle changes.
 
 5. **Each rule is a vector both clients replay.** `json.json` holds the `json-read` cases. `jcs.json`

@@ -14,7 +14,7 @@
       }
     },
     {
-      "name": "a repeated name inside a nested object keeps its last value at its first place",
+      "name": "a repeated name inside a nested object keeps its last value",
       "op": "json-read",
       "inputs": {
         "text": "{\"x\":{\"b\":1,\"a\":2,\"b\":3}}"
