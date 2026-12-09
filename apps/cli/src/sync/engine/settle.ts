@@ -6,6 +6,7 @@ import {
 	shouldHold,
 } from "@trajectonomics/sync-core"
 import { applyRecord, isUnchanged } from "./apply"
+import { isSyncType } from "./keys"
 import type { Working } from "./state"
 import type { Candidate, Deps, Verdict } from "./types"
 
@@ -14,13 +15,15 @@ import type { Candidate, Deps, Verdict } from "./types"
  * head is refused for good as `not-a-writer`: a log adopted mid-sync may have removed the author since the change
  * was checked (rule 1). It is neither held nor applied, and it is not counted. The authors whose changes are too
  * many are then held, and each remaining candidate is applied or held in the order given. A candidate that would
- * leave its record as it is is left out of the count. A candidate counts as a `restore` only when `checkCause`
- * passes it, and a numeric cause is never passed, so it counts like no cause (rule 2).
+ * leave its record as it is is left out of the count, and so is a `sync.*` record (root ADR 0002, decision 4), so
+ * a device-comparison update beside a real change never holds its author. A candidate counts as a `restore` only
+ * when `checkCause` passes it, and a numeric cause is never passed, so it counts like no cause (rule 2).
  */
 export function settleList(d: Working, ctx: Deps, list: readonly Candidate[]): Verdict[] {
 	const incoming = list
 		.filter((candidate) => writesNow(d, candidate.author))
 		.filter((candidate) => !isUnchanged(d, candidate))
+		.filter((candidate) => !isSyncType(candidate.record.type))
 		.map((candidate) => holdEntry(d, candidate))
 	const held = new Set(
 		shouldHold({ heldRecordCount: d.records.size, incoming, firstPull: d.firstPull }),
