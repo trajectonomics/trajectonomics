@@ -41,9 +41,13 @@ fields.
      with `role: "emergency"` using the contact's public keys from the owner's personal space log
      and seals epoch 1 to them.
    - **Personal space with other members:** clients (`setup.rs` in OpenJot, `join-checks.ts` in
-     CLI) accept a personal space whose membership log includes other members (such as an
-     `emergency` contact or a kit holder added as `reader`), as long as `state.owner === accountId`
-     and the owner's key check passes (decision 5).
+     CLI) accept a personal space whose membership log includes other members only when:
+     1. `state.owner === accountId` and the owner's key check passes (decision 5);
+     2. every other member in the log has role `"emergency"` or `"reader"` (never `"admin"` or
+        `"writer"`); and
+     3. after decrypting, the space contains **no** `sync.space` record (household and summary
+        spaces always hold `sync.space`, per ADR 0010 decision 6), checked before writing any
+        ledger data.
 
 2. **Emergency contact policy and waiting period on the relay.**
    - Emergency request state and waiting periods live **under each space** (`/v1/spaces/{id}/emergency/…`)
@@ -163,15 +167,24 @@ fields.
        X25519 key. A `from-now` member never receives earlier epochs on `key-change`.
      - For the owner's own `key-change`, the entry is signed by the **old** Ed25519 key (ADR 0004,
        decision 9).
-   - **Crash-safe rotation sequence on the owner's device:**
-     1. Draw a fresh 32-byte ARK and fresh `(newX25519, newEd25519)` identity keys; build
-        `newBundle` (`version = oldVersion + 1`, password wrap, new recovery key wrap, **no**
-        `emergency` wraps, signed with `newEd25519`).
-     2. **Durably stage** `pending_rotation` on disk (`oldKeys`, `newKeys`, `newBundle`, list of
-        owned `space_ids`) and show the new recovery key to the owner before mutating any remote
-        log. If the app crashes or loses network at any point, restart detects `pending_rotation`
-        and resumes idempotently.
-     3. For each owned space (skipping any step already committed in the space's log):
+   - **Crash-safe and device-loss-safe rotation sequence on the owner's device:**
+     1. Draw a fresh 32-byte ARK, fresh `(newX25519, newEd25519)` identity keys, and a fresh
+        32-byte `newRecoveryKey`; build `newBundle` (`version = oldVersion + 1`, password wrap,
+        new recovery key wrap, **no** `emergency` wraps, signed with `newEd25519`).
+     2. Show `newRecoveryKey` to the owner and confirm they saved it, and **durably stage**
+        `pending_rotation` on disk (`oldKeys`, `newKeys`, `newRecoveryKey`, `newBundle`, list of
+        owned `space_ids` with the personal space first) before any remote write.
+     3. **Upload `newBundle` to the relay first (`PUT /v1/me/keys`)** so `newKeys` are durably
+        recoverable on the relay before any space log is mutated (if this device is lost mid-flight,
+        no space can be permanently locked to a key nobody holds). When `PUT /v1/me/keys` receives a
+        higher `version` whose `publicKeys.ed25519` differs from the stored bundle's `ed25519`, the
+        relay clears `kit_used = null` (while keeping `last_kit_used_at` for decision 6's 30-day
+        lapse window), drops all kit registrations and invalidates all active kit sessions.
+        Uploading a bundle with the same `ed25519` key does **not** clear `kit_used`.
+     4. For each owned space, **personal space first** (resuming idempotently from `pending_rotation`
+        on crash/restart, and aborting if the personal space's current log key is neither
+        `oldEd25519` nor `newEd25519`, which prevents two devices rotating to different keys at
+        once):
         - Optionally `remove` the kit holder if the owner chose to.
         - If the owner's current log key is still `oldEd25519`, append `key-change` (signed with
           `oldEd25519`) setting `newPublicKeys` and re-sealing epochs `1..state.epoch` to
@@ -181,15 +194,17 @@ fields.
         - Re-sign the latest change of every record the owner authored in that space under the new
           epoch and `newEd25519` with **`cause = kcN`** (the `key-change` entry's `n`, which
           `cause.ts` accepts for the author's own records).
-     4. For each non-owned space where the person is `admin`, `writer`, `reader`, or `emergency`,
-        post `POST /v1/spaces/{id}/key-change-request` `{bundle: newBundle}` (below) so that
-        space's owner/admin can approve the new key.
-     5. Upload `newBundle` via `PUT /v1/me/keys`. When `PUT /v1/me/keys` receives a higher `version`
-        whose `publicKeys.ed25519` differs from the stored bundle's `ed25519`, the relay clears
-        `kit_used = null`, drops all kit registrations and invalidates all active kit sessions.
-        Uploading a bundle with the same `ed25519` key does **not** clear `kit_used`.
+     5. For each non-owned space where the person is `admin`, `writer`, `reader`, or `emergency`,
+        post `POST /v1/spaces/{id}/key-change-request` (below) so that space's owner/admin can
+        approve the new key. Retain `oldX25519` locally until all non-owned spaces approve the new
+        key so existing envelopes there remain readable in the meantime.
      6. Commit `newKeys` as active locally and delete `pending_rotation`.
    - **New devices joining & other devices updating pinned signing key after rotation:**
+     - **Envelope deduplication after `key-change`:** `GET /v1/spaces/{id}/log` serves only the
+       newest envelope (highest `n`) per `(recipient, epoch)`, so old envelopes sealed to a rotated
+       X25519 key are not served once replaced. As defence in depth, clients (`setup.rs` and CLI
+       `envelopeStep`) also skip an envelope that fails decryption when a newer envelope for the
+       same `(recipient, epoch)` succeeds.
      - **New device (`join-checks.ts` / `setup.rs`):** verifies that `replayedState.owner === accountId`,
        `replayedState.members.get(accountId).public_keys.ed25519 === currentEd25519`, AND at least
        one entry in the log (`genesis` itself, or a later entry such as `rotate`) was signed by
@@ -201,17 +216,21 @@ fields.
        `newPublicKeys.ed25519`, verifies the newer bundle from `GET /v1/me` under that key, and
        prompts the owner to unlock with the new sync password or recovery key.
    - **Non-owned space key-change requests (ADR 0004, decision 9):**
+     - Uses a dedicated label `"trajectonomics sync v1 key change request"` (no bundle wraps or
+       encrypted identity are ever sent to other members). Signed bytes:
+       `utf8("trajectonomics sync v1 key change request") ‖ space_id(16) ‖ u16be(account_id) ‖ x25519(32) ‖ ed25519(32)`,
+       signed with the member's **new** Ed25519 key.
 
    | Call | Who | Does |
    |---|---|---|
-   | `POST /v1/spaces/{id}/key-change-request` `{bundle}` | Any current member (`admin`, `writer`, `reader`, `emergency`) | Verifies `bundle` is a valid `SignedKeyBundle` for `caller` whose `publicKeys.ed25519` differs from the member's current log key, and stores `{account_id: caller, bundle, requested_at: now}`. Answers `200 {status: "pending"}` |
-   | `GET /v1/spaces/{id}/key-change-requests` | Space owner or admin | Lists pending requests: `{requests: [{account_id, bundle, requested_at}]}` |
+   | `POST /v1/spaces/{id}/key-change-request` `{public_keys: {x25519, ed25519}, signature}` | Any current member (`admin`, `writer`, `reader`, `emergency`) | Verifies strict Ed25519 `signature` under `public_keys.ed25519` over the signed bytes above, checks that `public_keys.ed25519` differs from the member's current log key, and stores `{account_id: caller, public_keys, signature, requested_at: now}`. Answers `200 {status: "pending"}` |
+   | `GET /v1/spaces/{id}/key-change-requests` | Space owner or admin | Lists pending requests: `{requests: [{account_id, public_keys, signature, requested_at}]}` |
    | `DELETE /v1/spaces/{id}/key-change-requests/{account_id}` | Space owner or admin | Dismisses a pending request (`{deleted: true}`) |
 
-   - An owner/admin's device verifies the bundle, displays `"<name>'s safety code changed"` with
-     the new safety code for confirmation, and on approval writes `key-change` (which also clears
-     the pending request on the relay). The member's own device then sees the `key-change` and
-     re-signs their authored records with `cause = key-change entry n`.
+   - An owner/admin's device verifies the request signature, displays `"<name>'s safety code changed"`
+     with the new safety code for confirmation, and on approval writes `key-change` (which also
+     clears the pending request on the relay). The member's own device then sees the `key-change`
+     and re-signs their authored records with `cause = key-change entry n`.
 
 6. **Lapsed-plan rules (ADR 0002, decision 10).**
    - During a plan lapse, `lapse.ts` allows:
@@ -219,8 +238,15 @@ fields.
        `POST /v1/spaces/{id}/emergency/{contact_id}/decide`;
      - `POST /v1/emergency/kit/challenge` and `POST /v1/emergency/kit/redeem`;
      - kit-session `POST /v1/spaces/{id}/log` (`add` or `set-role` to `reader` for the kit holder).
-   - `SpaceObject`'s lapse deletion gate delays deletion while any `emergency` request is pending
-     or was released within the last 30 days, or while the owner's `kit_used` is active.
+   - `SpaceObject`'s lapse deletion gate matches ADR 0002 decision 10 and delays deletion while:
+     - any `emergency` request is `pending` with `now < release_at`; OR
+     - any `emergency` request was `released` or `denied` within the last 30 days
+       (`now - event_at < 30 * 86_400_000`); OR
+     - a kit was used for the space's owner within the last 30 days
+       (`now - last_kit_used_at < 30 * 86_400_000`).
+   - When `AccountObject` records a kit redemption, it persists `last_kit_used_at = now` (retained
+     across rotation) and fans it out via its outbox to each owned `SpaceObject`, which stores
+     `last_kit_used_at` on `space_state` so `SpaceObject` never calls `AccountObject` directly.
 
 7. **Two transactional emails from `apps/auth` via service binding.**
    - `apps/relay/wrangler.jsonc` adds an optional service binding `AUTH` (`service: "auth"`).
