@@ -2,9 +2,10 @@ import { createAuth } from "./auth"
 import { buildLineProvider } from "./auth-providers"
 import { legacyHostRedirect } from "./core/host"
 import { languagePageRedirect, type PageLanguageRedirect } from "./core/language-page"
-import { authHandlerPath, isAuthEndpointPath } from "./core/route"
+import { authHandlerPath, isAuthEndpointPath, isEmergencyEmailRoute } from "./core/route"
 import { withSecurityHeaders } from "./core/security-headers"
 import { signInPageAttributes } from "./core/sign-in-page"
+import { handleEmergencyEmail } from "./emergency-email"
 import type { Env } from "./env"
 import { handleMarketingSend } from "./marketing/send"
 import { handleMarketingUnsubscribe } from "./marketing/unsubscribe"
@@ -18,10 +19,6 @@ const NO_STORE = "no-store"
 
 /** The two sign-in pages whose methods depend on the visitor and on the app asking. */
 const SIGN_IN_PAGE_PATHS: readonly string[] = Object.freeze(["/sign-in/", "/th/sign-in/"])
-
-/** The marketing endpoints, dispatched before Better Auth so they never reach its session rules. */
-const MARKETING_SEND_PATH = "/api/marketing/send"
-const MARKETING_UNSUBSCRIBE_PATH = "/api/marketing/unsubscribe"
 
 /**
  * The hosts the platform lived on before platform.trajectonomics.com. They keep answering the API,
@@ -107,10 +104,13 @@ export default {
 				new Response(null, { status: legacy.status, headers: { Location: legacy.location } }),
 			)
 		}
-		if (url.pathname === MARKETING_SEND_PATH) {
+		if (isEmergencyEmailRoute(url))
+			return withSecurityHeaders(await handleEmergencyEmail(request, env))
+		// The marketing endpoints are dispatched before Better Auth so they never reach its session rules.
+		if (url.pathname === "/api/marketing/send") {
 			return withSecurityHeaders(await handleMarketingSend(request, env))
 		}
-		if (url.pathname === MARKETING_UNSUBSCRIBE_PATH) {
+		if (url.pathname === "/api/marketing/unsubscribe") {
 			return withSecurityHeaders(await handleMarketingUnsubscribe(request, env))
 		}
 		if (isAuthEndpointPath(url.pathname)) {

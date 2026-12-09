@@ -11,13 +11,17 @@ export function emailAddressOf(value: string): string | EmailAddress {
 	return name === "" ? email : { name, email }
 }
 
-/** Error code or name without ever logging the recipient's email address. */
-export function logSendFailure(updateId: string, userId: string, error: unknown): void {
-	let code = "unknown_error"
+/** The error code or name a failed send carries, never its message, which may name the recipient. */
+export function sendErrorCode(error: unknown): string {
 	if (typeof error === "object" && error !== null) {
 		const record = error as { code?: unknown; name?: unknown }
-		if (typeof record.code === "string" && record.code !== "") code = record.code
-		else if (typeof record.name === "string" && record.name !== "") code = record.name
+		if (typeof record.code === "string" && record.code !== "") return record.code
+		if (typeof record.name === "string" && record.name !== "") return record.name
 	}
-	console.warn("marketing send failed", updateId, userId, code)
+	return "unknown_error"
+}
+
+/** Error code or name without ever logging the recipient's email address. */
+export function logSendFailure(updateId: string, userId: string, error: unknown): void {
+	console.warn("marketing send failed", updateId, userId, sendErrorCode(error))
 }
