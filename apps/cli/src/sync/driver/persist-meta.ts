@@ -5,7 +5,8 @@ import { type DeviceMeta, readDevice, type SpaceMeta } from "../store/tables"
 
 /**
  * The space's own fields after a write. `comparison` is the write's device comparison, or undefined to keep the stored one;
- * `gone` is kept from the stored row (a deletion notice is written by its own step).
+ * `gone` and `deletedTold` are kept from the stored row (a deletion notice is written by its own step, and only a
+ * reporting pull or push marks a deletion told).
  */
 export function spaceMetaOf(
 	state: EngineState,
@@ -20,6 +21,7 @@ export function spaceMetaOf(
 		log: { n: state.remembered.n, head: state.remembered.head },
 		firstPull: state.firstPull,
 		deleted: state.deleted,
+		deletedTold: previous?.deletedTold ?? false,
 		lastAppliedSeq: state.lastAppliedSeq,
 		cleanSincePush: state.cleanSincePush,
 		comparison: comparison === undefined ? (previous?.comparison ?? null) : comparison,

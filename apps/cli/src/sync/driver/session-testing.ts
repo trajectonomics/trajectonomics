@@ -59,7 +59,6 @@ export function sessionOn(
 		relay,
 		now: nowMs,
 		random: cryptoRandom,
-		deletedSpaces: new Set(),
 	}
 }
 

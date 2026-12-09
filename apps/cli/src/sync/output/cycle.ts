@@ -63,14 +63,20 @@ const cycleShape = {
 	deleted_spaces: z
 		.array(z.string())
 		.describe(
-			"The spaces whose deletion by the owner this run accepted. Empty on every later run.",
+			"The deleted spaces this run reports because no earlier pull or push had reported them. Empty once reported.",
 		),
 }
 
 export const cycleOutput: z.ZodType<CycleOutput> = z.strictObject(cycleShape)
 
-/** The cycle summary as plain data: the shape `cycleOutput` states, with no read-only arrays left in it. */
-export function cycleFields(cycle: CycleSummary): CycleOutput {
+/**
+ * The cycle summary as plain data: the shape `cycleOutput` states, with no read-only arrays left in it. Only a
+ * reporting pull or push passes the untold deleted spaces it marked told; every other cycle reports none.
+ */
+export function cycleFields(
+	cycle: CycleSummary,
+	deletedSpaces: readonly string[] = [],
+): CycleOutput {
 	return {
 		attempts: cycle.attempts,
 		pulled: cycle.pulled,
@@ -81,7 +87,7 @@ export function cycleFields(cycle: CycleSummary): CycleOutput {
 			cycle.comparison === null
 				? null
 				: { agree: cycle.comparison.agree, disagree: [...cycle.comparison.disagree] },
-		deleted_spaces: [...cycle.deletedSpaces],
+		deleted_spaces: [...deletedSpaces],
 	}
 }
 

@@ -1,15 +1,19 @@
 import { describe, expect, test } from "bun:test"
 import { isAppError } from "../../errors"
 import { must } from "../../store/testing"
+import { writeJoin } from "../store/joins"
 import { readSpace, writeSpace } from "../store/tables"
+import { acceptSpace } from "./accept"
 import { admitRequest } from "./admit"
 import { pullCycle } from "./cycle"
 import { declineRequest } from "./decline"
+import { reportUntoldDeleted } from "./deleted-told"
 import { inviteTo } from "./invite-create"
-import { stubRelay } from "./relay-stubs-testing"
+import { pushLeaf } from "./push"
+import { emptyRelay, stubRelay } from "./relay-stubs-testing"
 import { listRequests } from "./requests"
 import type { Session } from "./session"
-import { GENERATION } from "./session-testing"
+import { GENERATION, otherWriterAddsAccount } from "./session-testing"
 import { ownedRelay, reply } from "./share-fixtures.test-support"
 import { liveRecord } from "./shared"
 import { createSpace } from "./space-create"
@@ -38,7 +42,7 @@ describe("a stored-deleted space on the sharing paths", () => {
 		const session = await device(ownedRelay())
 		const plan = await summary(session)
 		storedDeleted(session, plan.spaceId)
-		const silent: Session = { ...session, relay: stubRelay({}), deletedSpaces: new Set() }
+		const silent: Session = { ...session, relay: stubRelay({}) }
 		expect(codeOf(await inviteTo(silent, { spaceId: plan.spaceId }))).toBe("sync_space_deleted")
 	})
 
@@ -47,7 +51,7 @@ describe("a stored-deleted space on the sharing paths", () => {
 		const plan = await summary(session)
 		const invite = must(await inviteTo(session, { spaceId: plan.spaceId }))
 		storedDeleted(session, plan.spaceId)
-		const silent: Session = { ...session, relay: stubRelay({}), deletedSpaces: new Set() }
+		const silent: Session = { ...session, relay: stubRelay({}) }
 		const refused = await admitRequest(silent, { inviteId: invite.inviteId, code: "0" })
 		expect(codeOf(refused)).toBe("sync_space_deleted")
 	})
@@ -64,7 +68,7 @@ describe("a stored-deleted space on the sharing paths", () => {
 				return { ok: false, code: "sync_relay_unreachable" }
 			},
 		})
-		const declining: Session = { ...session, relay, deletedSpaces: new Set() }
+		const declining: Session = { ...session, relay }
 		expect(must(await declineRequest(declining, { inviteId: invite.inviteId }))).toEqual({
 			spaceId: plan.spaceId,
 			inviteId: invite.inviteId,
@@ -99,7 +103,7 @@ describe("a stored-deleted space on the sharing paths", () => {
 				return reply({ invites: [] })
 			},
 		})
-		const listing: Session = { ...session, relay, deletedSpaces: new Set() }
+		const listing: Session = { ...session, relay }
 		expect(must(await listRequests(listing)).requests).toEqual([])
 		expect(calls).toEqual([live.spaceId])
 	})
@@ -132,14 +136,49 @@ describe("a stored-deleted space on the sharing paths", () => {
 					: reply({ changes: [], cursor: 0, more: false })
 			},
 		})
-		const pulling: Session = { ...session, relay, deletedSpaces: new Set() }
-		const cycle = must(await pullCycle(pulling))
-		expect(cycle.deletedSpaces).toEqual([])
+		const pulling: Session = { ...session, relay }
+		must(await pullCycle(pulling))
+		expect(must(await reportUntoldDeleted(pulling))).toEqual([plan.spaceId])
+		expect(must(await reportUntoldDeleted(pulling))).toEqual([])
 		const personal = personalSpaceOf(session.db)
 		if (personal === null) throw new Error("the fixture has no personal space")
 		expect(calls).toContain(`readLog:${personal}`)
 		expect(calls).toContain(`pull:${personal}`)
 		expect(calls.some((call) => call.endsWith(plan.spaceId))).toBe(false)
 		expect(readSpace(session.db, plan.spaceId)?.meta.deleted).toBe(true)
+	})
+
+	test("accept refuses a space already stored as deleted, before any relay call", async () => {
+		const session = await device(ownedRelay())
+		const plan = await summary(session)
+		const invite = must(await inviteTo(session, { spaceId: plan.spaceId }))
+		storedDeleted(session, plan.spaceId)
+		writeJoin(session.db, {
+			spaceId: plan.spaceId,
+			inviteId: invite.inviteId,
+			genesis: "genesis",
+			inviter: "inviter",
+			requestedAt: 0,
+		})
+		const silent: Session = { ...session, relay: stubRelay({}) }
+		expect(codeOf(await acceptSpace(silent, { spaceId: plan.spaceId, code: "0" }))).toBe(
+			"sync_space_deleted",
+		)
+	})
+
+	test("a push that fails after the deletion was committed marks nothing told; the next pull tells it once", async () => {
+		const session = await device(ownedRelay())
+		const plan = await summary(session)
+		storedDeleted(session, plan.spaceId)
+		otherWriterAddsAccount(session.home, "Savings")
+		const failing: Session = { ...session, relay: emptyRelay() }
+		expect(codeOf(await pushLeaf(failing))).toBe("sync_relay_unreachable")
+		expect(readSpace(session.db, plan.spaceId)?.meta.deleted).toBe(true)
+		expect(readSpace(session.db, plan.spaceId)?.meta.deletedTold).toBe(false)
+		must(await pullCycle(failing))
+		expect(must(await reportUntoldDeleted(failing))).toEqual([plan.spaceId])
+		expect(readSpace(session.db, plan.spaceId)?.meta.deletedTold).toBe(true)
+		must(await pullCycle(failing))
+		expect(must(await reportUntoldDeleted(failing))).toEqual([])
 	})
 })

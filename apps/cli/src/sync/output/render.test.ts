@@ -4,8 +4,8 @@ import type { CycleSummary } from "../driver/session"
 import { cycleFields, pullOutput, pushOutput } from "./cycle"
 import { deletedBlocks, deletedSpaceLine, disagreeBlocks } from "./render"
 
-/** A cycle summary with the given spaces deleted this run. */
-function summaryOf(deletedSpaces: readonly string[]): CycleSummary {
+/** A cycle summary with nothing pulled or written. */
+function summaryOf(): CycleSummary {
 	return {
 		attempts: 1,
 		pulled: 0,
@@ -13,13 +13,12 @@ function summaryOf(deletedSpaces: readonly string[]): CycleSummary {
 		written: [],
 		review: [],
 		comparison: null,
-		deletedSpaces,
 	}
 }
 
 /** The human render `sync pull` gives a cycle: its fields, then its blocks. */
 function pullHuman(deletedSpaces: readonly string[]): string {
-	const data = { ...cycleFields(summaryOf(deletedSpaces)), disagree: [] }
+	const data = { ...cycleFields(summaryOf(), deletedSpaces), disagree: [] }
 	return renderResult(data, "human", {
 		blocks: (shown) => [...disagreeBlocks(shown), ...deletedBlocks(shown)],
 	})
@@ -41,7 +40,7 @@ describe("the deleted-space line", () => {
 	})
 
 	test("the pull and push outputs carry deleted_spaces", () => {
-		const fields = cycleFields(summaryOf(["space-1"]))
+		const fields = cycleFields(summaryOf(), ["space-1"])
 		expect(fields.deleted_spaces).toEqual(["space-1"])
 		expect(() => pullOutput.parse({ ...fields, disagree: [] })).not.toThrow()
 		expect(() => pushOutput.parse({ pushed: 0, rounds: 0, ...fields })).not.toThrow()

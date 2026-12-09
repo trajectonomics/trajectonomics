@@ -34,8 +34,7 @@ export function reviewOf(result: ApplyResult): Map<string, string[] | null> {
 
 /**
  * What a committed write reports: the changes pulled from every space, the verdicts of every space, the records the ledger
- * wrote and kept, the ledger's device comparison, and the spaces this write found deleted that were not already deleted
- * when they were loaded.
+ * wrote and kept, and the ledger's device comparison.
  */
 export function summaryOf(
 	attempt: Attempt,
@@ -48,9 +47,6 @@ export function summaryOf(
 		written: ledger.written.map(refOf),
 		review: [...ledger.review].map(([key, codes]) => ({ ...refOf(key), codes })),
 		comparison: comparison ?? null,
-		deletedSpaces: attempt.spaces
-			.filter((space) => !space.loaded.state.deleted && space.feed.state.deleted)
-			.map((space) => space.loaded.state.spaceId),
 	}
 }
 

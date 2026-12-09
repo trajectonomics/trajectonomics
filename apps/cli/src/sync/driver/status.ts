@@ -19,6 +19,7 @@ export type SyncStatus =
 			readonly generation: string | null
 			readonly highestSeq: number
 			readonly deleted: boolean
+			readonly deletedTold: boolean
 			readonly unpushed: { readonly count: number; readonly records: readonly RecordRef[] }
 			readonly held: { readonly count: number; readonly records: readonly RecordRef[] }
 			readonly quarantined: { readonly count: number; readonly records: readonly RecordRef[] }
@@ -53,6 +54,7 @@ export function syncStatus(home: string, db: Database): SyncStatus | AppError {
 		generation: row.meta.generation,
 		highestSeq: row.meta.highestSeq,
 		deleted: row.meta.deleted === true,
+		deletedTold: row.meta.deletedTold === true,
 		unpushed: refsOf(records.filter((record) => record.dirty)),
 		held: { count: held.length, records: held.map(heldRef) },
 		quarantined: { count: quarantined.length, records: quarantined.map(quarantinedRef) },

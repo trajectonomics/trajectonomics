@@ -30,7 +30,6 @@ export function driverTriggers(probed: Probe): Record<DriverRaised, () => Promis
 			const session = {
 				...fresh(emptyRelay()),
 				keys: await makeKeys("local"),
-				deletedSpaces: new Set<string>(),
 			}
 			return pullCycle(session)
 		}),

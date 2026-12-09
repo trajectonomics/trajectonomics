@@ -7,6 +7,7 @@ import type { RelayClient } from "../relay/client"
 import type { TestRelay } from "../relay/test-relay"
 import { readSpace } from "../store/tables"
 import { pullCycle } from "./cycle"
+import { reportUntoldDeleted } from "./deleted-told"
 import { initSync } from "./init"
 import { loadEngine } from "./load"
 import { ambientOf, PASSWORD, startRelayClient } from "./relay-testing"
@@ -58,12 +59,12 @@ describe("the owner deletes the space", () => {
 				body: JSON.stringify({ notice }),
 			})
 			expect(deleted.status).toBe(200)
-			const cycle = must(await pullCycle(session))
-			expect(cycle.deletedSpaces).toEqual([loaded.state.spaceId])
+			must(await pullCycle(session))
+			expect(must(await reportUntoldDeleted(session))).toEqual([loaded.state.spaceId])
 			expect(readSpace(session.db, loaded.state.spaceId)?.meta.deleted).toBe(true)
 			await relay.stop()
-			const again = must(await pullCycle(session))
-			expect(again.deletedSpaces).toEqual([])
+			must(await pullCycle(session))
+			expect(must(await reportUntoldDeleted(session))).toEqual([])
 		},
 		TIMEOUT_MS,
 	)
