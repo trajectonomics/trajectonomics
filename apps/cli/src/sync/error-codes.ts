@@ -1,3 +1,4 @@
+import { membersErrorCodes } from "./error-codes-members"
 import { sharingErrorCodes } from "./error-codes-share"
 
 /**
@@ -87,10 +88,13 @@ export const coreErrorCodes = {
 	},
 } as const
 
-/** Every code the sync modules raise: the core registry above, and the sharing codes. */
-export const syncErrorCodes: typeof coreErrorCodes & typeof sharingErrorCodes = {
+/** Every code the sync modules raise: the core registry above, the sharing codes and the membership codes. */
+export const syncErrorCodes: typeof coreErrorCodes &
+	typeof sharingErrorCodes &
+	typeof membersErrorCodes = {
 	...coreErrorCodes,
 	...sharingErrorCodes,
+	...membersErrorCodes,
 }
 
 /** Every code the sync modules raise. The store never raises them, so its contract test excludes them. */
