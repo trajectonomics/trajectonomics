@@ -78,6 +78,8 @@ export function raiseGeneration(sim: Sim, entry: LogEntry): void {
 		| { readonly x25519?: string; readonly ed25519?: string }
 		| undefined
 	if (target === undefined || keys?.ed25519 === undefined) return
+	// Sim-built entries always match at their generation, which tick counts keep far below this
+	// bound; past it the raise is a no-op and sealing later fails loudly for want of the key.
 	for (let generation = 0; generation <= 512; generation++) {
 		const derived = keysAtGeneration(sim.seed, target, generation)
 		if (derived.publicKeys.ed25519 === keys.ed25519 && derived.publicKeys.x25519 === keys.x25519) {

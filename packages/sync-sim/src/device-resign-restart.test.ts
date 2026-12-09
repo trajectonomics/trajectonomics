@@ -3,6 +3,7 @@ import type { StoredChange } from "@trajectonomics/relay/core"
 import { editLocal } from "./device-edit"
 import { memberOf } from "./device-member"
 import { startPush } from "./device-push"
+import { finishResignPage } from "./device-resign-page"
 import { finishResignPush } from "./device-resign-push"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
 import type { EventOf } from "./events"
@@ -131,6 +132,50 @@ describe("the re-sign scan's lost and refused answers", () => {
 		const entry = owner.space.log.find((candidate) => candidate.kind === "remove")?.n
 		expect(rowOf(sim, "n-1").cause).toBe(entry)
 		expect(sim.failures).toEqual([])
+	})
+
+	test("a candidate at an epoch the device does not hold is missing-key, not skipped silently", () => {
+		const sim = aSim(SEED)
+		sim.net.faults = false
+		const victim = withLog(sim, 1)
+		const owner = withLog(sim, 0)
+		startTick(sim)
+		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
+		startPush(sim, victim.device, victim.space, sim.tick)
+		drain(sim, 1)
+		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
+		for (let step = 0; step < 120 && owner.space.resign.length === 0; step++) startTick(sim)
+		owner.space.epochs.delete(1)
+		drain(sim, 0)
+		expect(sim.failures.map((failure) => failure.kind)).toContain("missing-key")
+		expect(rowOf(sim, "n-1").author).toBe("acc-1")
+	})
+
+	test("a 403 to a scan pull reads the log and restarts the scan, owed re-sign kept", () => {
+		const sim = aSim(SEED)
+		sim.net.faults = false
+		const victim = withLog(sim, 1)
+		const owner = withLog(sim, 0)
+		startTick(sim)
+		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
+		startPush(sim, victim.device, victim.space, sim.tick)
+		drain(sim, 1)
+		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
+		for (let step = 0; step < 120 && owner.device.outstanding?.op !== "resign"; step++) {
+			startTick(sim)
+		}
+		const sent = owner.device.outstanding
+		if (sent === undefined) throw new Error("the scan pull was not sent")
+		finishResignPage(sim, owner.device, owner.space, {
+			id: sent.id,
+			status: 403,
+			body: { problem: "not-a-member" },
+			generation: null,
+		})
+		const owed = owner.space.resign[0]
+		expect(owed?.cursor).toBe(0)
+		expect(owed?.waitingLog).toBe(true)
+		expect(owner.space.needsLog).toBe(true)
 	})
 
 	test("a 403 to the push drops the owed re-sign and reads the log", () => {
