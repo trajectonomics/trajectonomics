@@ -29,13 +29,15 @@ fn drop_item(db: &Mutex<Connection>, space: &str, n: i64) -> Result<(), Stop> {
 }
 
 /// Runs a non-personal space's duties after its pull, over one relay and session: the owed re-signs in
-/// ascending `n`, each dropped when it finishes or no longer runs. Gives whether anything was pushed,
-/// so the run sends one more pull to book the re-signed seqs.
+/// ascending `n`, each dropped when it finishes or no longer runs (provided `log_fresh` is true; a
+/// stale local log never drops an owed item and warns `resign-incomplete` instead). Gives whether
+/// anything was pushed, so the run sends one more pull to book the re-signed seqs.
 pub async fn run_duties<R: RelayPort>(
     db: &Mutex<Connection>,
     relay: &R,
     session: &mut Session,
     space: &str,
+    log_fresh: bool,
 ) -> Result<bool, Stop> {
     // Duty 1, the rotate owed after a leave (E2c-3), runs here, before the re-signs. Not in this step.
     let mut pushed = false;
@@ -49,7 +51,11 @@ pub async fn run_duties<R: RelayPort>(
             .space(space)
             .is_some_and(|synced| owed_runs(&synced.state, &me, item.n));
         if !runs {
-            drop_item(db, space, item.n)?;
+            if log_fresh {
+                drop_item(db, space, item.n)?;
+            } else {
+                session.warn("resign-incomplete");
+            }
             continue;
         }
         match resign_entry(db, session, relay, space, item).await {

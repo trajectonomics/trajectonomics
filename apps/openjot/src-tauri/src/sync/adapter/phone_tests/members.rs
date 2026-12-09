@@ -305,15 +305,35 @@ fn remove_resigns_and_a_new_phone_of_the_remover_holds_the_records() {
         "the remove re-signed at least B's record: {removed}"
     );
 
-    // The relay's current author for B's blind id is now A.
-    let current = {
+    // The relay's current change for B's blind id is now authored by A at the new epoch with cause = n.
+    let (current, stored) = {
         let inner = net.inner.lock().unwrap();
-        inner.spaces[&household_id].relay.current(&bob_blind)
+        let relay = &inner.spaces[&household_id].relay;
+        let current = relay.current(&bob_blind);
+        let pulled = relay.pull(0, 1000);
+        let stored = pulled["changes"]
+            .as_array()
+            .and_then(|changes| {
+                changes
+                    .iter()
+                    .find(|change| change["blind_id"] == new_blinds[0].as_str())
+                    .cloned()
+            });
+        (current, stored)
     };
     assert_eq!(
         current.map(|(author, _head)| author),
         Some("acct-a".to_string()),
         "B's blind id is re-signed by A"
+    );
+    let stored = stored.expect("B's re-signed change is present on the relay");
+    assert_eq!(
+        stored["epoch"], removed["epoch"],
+        "the re-signed change carries the new epoch: {stored}"
+    );
+    assert_eq!(
+        stored["cause"], removed["n"],
+        "the re-signed change cites the remove entry as its cause: {stored}"
     );
 
     // A new phone of the remover's account holds B's records, re-signed.
@@ -413,6 +433,23 @@ fn a_lost_append_reply_keeps_the_item_until_a_run_drops_it() {
             owed_json(&a, &household_id)
         );
 
+        // A refused log read leaves the local log stale: the owed item must NOT be dropped on
+        // `entry-missing`, and the run warns `resign-incomplete` until the log can be read.
+        net.set_unreadable(&household_id, true);
+        let stale = ok0(&net, &a, "sync");
+        assert!(
+            stale["status"]["warnings"]
+                .as_array()
+                .is_some_and(|w| w.iter().any(|code| code == "resign-incomplete")),
+            "a stale log keeps the owed item and warns resign-incomplete: {stale}"
+        );
+        assert!(
+            owed_json(&a, &household_id).contains(&format!("\"n\":{next_n}")),
+            "the owed item stays on a stale log: {}",
+            owed_json(&a, &household_id)
+        );
+        net.set_unreadable(&household_id, false);
+
         let synced = ok0(&net, &a, "sync");
         let resigned = synced["status"]["duties"]["resigned"]
             .as_array()
@@ -456,6 +493,23 @@ fn a_lost_append_reply_keeps_the_item_until_a_run_drops_it() {
             "the item is kept after the unreachable append: {}",
             owed_json(&a, &household_id)
         );
+
+        // A refused log read leaves the local log stale: the owed item must NOT be dropped on
+        // `entry-missing`, and the run warns `resign-incomplete` until the log can be read.
+        net.set_unreadable(&household_id, true);
+        let stale = ok0(&net, &a, "sync");
+        assert!(
+            stale["status"]["warnings"]
+                .as_array()
+                .is_some_and(|w| w.iter().any(|code| code == "resign-incomplete")),
+            "a stale log keeps the owed item and warns resign-incomplete: {stale}"
+        );
+        assert!(
+            owed_json(&a, &household_id).contains(&format!("\"n\":{next_n}")),
+            "the owed item stays on a stale log: {}",
+            owed_json(&a, &household_id)
+        );
+        net.set_unreadable(&household_id, false);
 
         let synced = ok0(&net, &a, "sync");
         assert_eq!(

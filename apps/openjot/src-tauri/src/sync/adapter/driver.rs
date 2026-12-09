@@ -519,7 +519,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// scans' own page budget ran out before the log could be read.
     async fn pending_waiting(&mut self, join: &JoinRow) -> ScanOutcome {
         let whole = {
-            let mut budget = ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            let mut budget =
+                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
             match read_whole_log_counted(self.relay, &join.space_id, &mut budget).await {
                 Ok(whole) => whole,
                 Err(Failure::Refused(SCAN_BUDGET_SPENT)) => return ScanOutcome::BudgetSpent,
@@ -549,9 +550,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         else {
             return ScanOutcome::NoAdd;
         };
-        if member.public_keys.x25519 != to_hex(ours.0)
-            || member.public_keys.ed25519 != to_hex(ours.1)
-        {
+        if member.public_keys.x25519 != to_hex(ours.0) || member.public_keys.ed25519 != to_hex(ours.1) {
             return ScanOutcome::NoAdd;
         }
         let inviter =
@@ -633,7 +632,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
         };
         let mut random = OsRandom;
         let pulled = {
-            let mut budget = ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            let mut budget =
+                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
             pull_settled_counted(
                 self.relay,
                 &join.space_id,
@@ -700,7 +700,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
         self.daily_copy();
-        self.log_step().await?;
+        let log_fresh = self.log_step().await?;
         let outputs = self.step(Input::Recheck)?;
         self.drain(outputs).await?;
         self.record_local().await?;
@@ -715,6 +715,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 self.relay,
                 self.session,
                 &space,
+                log_fresh,
             )
             .await?;
             if pushed {
@@ -1134,23 +1135,25 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// forever). Only a shared space has a log step: the personal space is this account's own. The pages read
     /// count in the pass's page budget. An unreachable relay stops the run; any other failure keeps the stored
     /// log and the pass goes on, meeting the refusal again at the pull as it does today.
-    async fn log_step(&mut self) -> Result<(), Stop> {
+    async fn log_step(&mut self) -> Result<bool, Stop> {
         if self.space == self.session.personal_space {
-            return Ok(());
+            return Ok(true);
         }
         let relay = self.relay;
         let space = self.space.clone();
         let whole = {
-            let mut budget = ScanBudget::new(&mut self.pass_pages, &mut self.pages, MAX_PULL_PAGES);
+            let mut budget =
+                ScanBudget::new(&mut self.pass_pages, &mut self.pages, MAX_PULL_PAGES);
             read_whole_log_counted(relay, &space, &mut budget).await
         };
         match whole {
             Ok(whole) => {
                 let outputs = self.adopt_reply(whole)?;
-                self.drain(outputs).await
+                self.drain(outputs).await?;
+                Ok(true)
             }
             Err(Failure::Unreachable) => Err(self.fail(Failure::Unreachable)),
-            Err(_) => Ok(()),
+            Err(_) => Ok(false),
         }
     }
 
