@@ -335,6 +335,67 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
   OpenJot does. The first generation a device sees is only recorded. The vector
   `t2-relay-restored-from-backup` pins each of these (#1428).
 
+### 10. Membership changes and the re-sign
+
+`sync remove --space <id> --member <account>` posts the space's `remove` entry and then re-signs the removed
+member's changes, so the space stays readable without them (root ADR 0004, decision 3; root ADR 0002, decision 4;
+root ADR 0010, decision 5). `sync leave` is a follow-up. One helper, `appendEntry`, writes every log entry: it
+pulls, drafts the entry against the replayed state (`checkDraft`), authors it (`authorEntry`), posts it, pulls
+again, and keeps the entry's envelopes with its log row. A `409 not-head` pulls and drafts once more; a second
+`409` is `sync_busy`. The `add` an admit writes keeps its own path for now. A refused draft maps to the leaf's
+code: `forbidden` to `sync_not_allowed`, `bad-target` and `unknown-author` to `sync_no_such_member`, a missing
+epoch key to `sync_missing_epoch_key`, and anything else to `sync_entry_refused` naming the problem.
+
+**Learning who wrote what (D1).** The relay's pull returns only the *current* change of each blind id, so the
+re-sign scans the space from `seq` 0 with `relay.pull(S, cursor, PULL_LIMIT)` until `more` is false, keeping a
+map from blind id to change (a later page replaces an earlier one) and only the changes a target authored
+(`resignTargets` of the entry). No schema column is added.
+
+**Vouching only for the past (D2).** A re-sign vouches only for what was on the relay before its entry: changes
+whose `seq` is above a cutoff are skipped. The cutoff is the space's `highestSeq` from the pull made just before
+the entry was authored.
+
+**The duty is a local list (D3).** `SpaceMeta.resign: {n, cutoff}[]` lives in the existing `sync_state.meta`
+JSON, read as `[]` when absent; there is no migration and the schema stays at 9. It is written *before* the
+entry is posted, so a crash after the post still owes the re-sign, and dropped when the re-sign is done or the
+entry never landed. An engine save carries the list from the stored row. `sync push` runs the duties after its
+first pull cycle (one more pull cycle when one wrote) and reports them under `duties.resigned`, always present;
+`sync remove` pushes, posts, and pushes again so its duty runs in the same command.
+
+**Checked like any change (D4).** Each candidate must pass the checks this device runs on any change: the
+target's signature under their last key before the entry (`verifyChange`; leavers' keys come from replaying
+genesis and applying entries one by one, recording members at each step, since a leaver is absent from the
+state the entry leaves), a `log_head` this device knows whose index is `< n`, the keys for its epoch, and
+decryption. A change whose `seq` is in `sync_pending` (held, quarantined or waiting) is skipped. Anything else
+that fails is unreadable, and the re-sign goes on without it.
+
+**Re-encrypted as it is (D5).** The decrypted plaintext's `type`, `id`, `fields` (clocks unchanged) and
+`device` go into `encryptRecord` under the current epoch; a blind id that differs from the scanned change's is
+unreadable. The change is signed at the current head with `cause` the entry's `n` and `base_seq` the scanned
+change's `seq`, self-checked by decrypting and comparing canonically as a push does, and pushed in batches at
+`WIRE_LIMITS.pushChanges` changes and `WIRE_LIMITS.pushBytes` bytes. Tombstones re-sign as they are. A batch
+answered `409 stale` rescans what is left, a `422 wrong-epoch` pulls and reloads the space, and other refusals
+stop with `sync_resign_refused` where the relay's `422` cannot be acted on; at most three retry rounds run in
+all. A `422 cause-refused {index}` drops that change and resends the batch without it, unless this account no
+longer administers the space at the head, when the re-sign ends with the rest counted unreadable. A re-sign is
+idempotent: a re-signed blind's author is now this account, so a rerun's scan drops it.
+
+**Edge cases.**
+
+- A `409 not-head` during a remove drops the owed item, pulls and checks again (the member may already be
+  gone: `sync_no_such_member`), and posts once more; a second `409` is `sync_busy` with nothing owed.
+- A re-sign larger than one push goes in batches; after a crash only what is left is pushed.
+- The remover holds one of the target's changes in `sync_pending`: it is skipped and counted.
+- An admin who joined `from-now` and lacks an older epoch's key: those changes are unreadable.
+- A target change above the cutoff is not re-signed.
+- The writer is demoted or removed before the re-sign finishes: `cause-refused` ends it, the item is dropped,
+  and the rest counts unreadable.
+- A relay that forges a target's change: `verifyChange` fails, so it is unreadable.
+
+**Dry run (D16).** `sync remove --dry-run` runs the scan and classification with the member as the only target,
+`n` the next entry number and the cutoff the current `highestSeq`, and lists (by type, then id) what the
+re-sign would vouch for, with the skipped and unreadable counts. It writes nothing.
+
 ## Considered options
 
 - **Hooks in every write path** would stamp each edit at the moment it is made. Rejected: every

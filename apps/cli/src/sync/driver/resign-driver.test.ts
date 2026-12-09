@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test"
+import { isAppError } from "../../errors"
+import { addResignOwed, readResignOwed } from "../store/resign-owed"
+import { runDuties } from "./duties"
+import { bobChangeOf, epochOneOf, householdWithBob, must } from "./member-fixtures.test-support"
+import { type RelayPack, relayPack } from "./member-relay.test-support"
+import { type Removed, removeMember } from "./member-remove"
+import { pushLeaf } from "./push"
+import { resignEntry } from "./resign"
+import { editSpace } from "./shared"
+
+/** How many changes carrying a cause the pack's relay has accepted, across every batch. */
+function causeAccepted(pack: RelayPack): number {
+	return pack.accepted.filter((batch) => batch[0]?.cause !== undefined).flat().length
+}
+
+type Fixture = Awaited<ReturnType<typeof householdWithBob>>
+
+/** Seeds `count` of bob's changes on the pack's relay, at the head he was added under; returns the last `seq`. */
+async function seedBob(pack: RelayPack, fixture: Fixture, count: number): Promise<number> {
+	const { keys, head } = await epochOneOf(fixture.session, fixture.spaceId)
+	let last = 0
+	for (let index = 0; index < count; index++) {
+		last = bobChangeOf({
+			pack,
+			spaceId: fixture.spaceId,
+			keys,
+			head,
+			bob: fixture.bob,
+			id: `r${index}`,
+		}).seq
+	}
+	return last
+}
+
+describe("the re-sign duty, through the driver", () => {
+	test("a stopped-then-resumed re-sign pushes only the rest", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		const cutoff = await seedBob(pack, fixture, 501)
+		pack.mode.failCauseAfterFirstBatch = true
+		const stopped = await removeMember(fixture.session, {
+			spaceId: fixture.spaceId,
+			accountId: "bob",
+		})
+		expect(isAppError(stopped)).toBe(true)
+		expect(causeAccepted(pack)).toBe(500)
+		const owed = readResignOwed(fixture.session.db, fixture.spaceId)
+		expect(owed).toHaveLength(1)
+		expect(owed[0]).toMatchObject({ n: 2 })
+		expect(owed[0]?.cutoff).toBeGreaterThanOrEqual(cutoff)
+		pack.mode.failCauseAfterFirstBatch = false
+		const resumed = must(await pushLeaf(fixture.session))
+		expect(resumed.duties).toEqual([
+			{ spaceId: fixture.spaceId, entry: 2, resigned: 1, skipped: 0, unreadable: 0 },
+		])
+		expect(causeAccepted(pack)).toBe(501)
+		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toEqual([])
+	}, 120_000)
+
+	test("a rerun pushes nothing", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		await seedBob(pack, fixture, 2)
+		const removed = must(
+			await removeMember(fixture.session, { spaceId: fixture.spaceId, accountId: "bob" }),
+		) as Removed
+		expect(removed.resign).toEqual({ entry: 2, resigned: 2, skipped: 0, unreadable: 0 })
+		const before = causeAccepted(pack)
+		const again = must(await resignEntry(fixture.session, fixture.spaceId, { n: 2, cutoff: 2 }))
+		expect(again).toEqual({ entry: 2, resigned: 0, skipped: 0, unreadable: 0 })
+		expect(causeAccepted(pack)).toBe(before)
+	}, 60_000)
+
+	test("a 409 on the first batch rescans and succeeds", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		await seedBob(pack, fixture, 2)
+		pack.mode.staleFirst = true
+		const removed = must(
+			await removeMember(fixture.session, { spaceId: fixture.spaceId, accountId: "bob" }),
+		) as Removed
+		expect(removed.resign.resigned).toBe(2)
+		expect(causeAccepted(pack)).toBe(2)
+	}, 60_000)
+
+	test("cause-refused drops that change and re-signs the rest", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		await seedBob(pack, fixture, 2)
+		pack.mode.causeRefusedFirst = true
+		const removed = must(
+			await removeMember(fixture.session, { spaceId: fixture.spaceId, accountId: "bob" }),
+		) as Removed
+		expect(removed.resign).toEqual({ entry: 2, resigned: 1, skipped: 0, unreadable: 1 })
+	}, 60_000)
+
+	test("an item whose post never landed is dropped", async () => {
+		const pack = relayPack()
+		const { session, spaceId } = await householdWithBob(pack)
+		addResignOwed(session.db, spaceId, { n: 99, cutoff: 0 })
+		const duties = must(await runDuties(session))
+		expect(duties).toEqual([])
+		expect(readResignOwed(session.db, spaceId)).toEqual([])
+	})
+
+	test("a persist keeps resign across an engine save", async () => {
+		const pack = relayPack()
+		const { session, spaceId } = await householdWithBob(pack)
+		addResignOwed(session.db, spaceId, { n: 7, cutoff: 3 })
+		const written = await editSpace(session, spaceId, [
+			{ type: "sync.card", id: session.keys.accountId, field: "name", value: "Ann" },
+		])
+		expect(written).toBeUndefined()
+		expect(readResignOwed(session.db, spaceId)).toEqual([{ n: 7, cutoff: 3 }])
+	})
+})
