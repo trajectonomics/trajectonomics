@@ -70,6 +70,7 @@ sync's own state.
 | `sync_engine` | Sync's own state on this phone, one row: the signed key bundle, the relay's origin, the account id, the last run's time and the space the ledger syncs with (`ledger_space`). Each space's engine state is in `sync_spaces`. It never holds a secret: the account root key and the relay's token live only in the keystore blob ([sync-adapter.md](sync-adapter.md), "What is stored"). |
 | `sync_spaces` | One row per space this phone syncs (root ADR 0010): the space id, its kind (`personal`, `household` or `summary`) and that space's engine state. `sync_engine.ledger_space` names the one whose records map to OpenJot's tables. It holds no secret either. |
 | `sync_field_clocks` | Sync's own state: the clock of each field edited after its row's base. |
+| `sync_joins` | One row per join this phone sent and has not accepted (root ADR 0010): the space, invite, genesis, inviter, the name sent and when, and what a run learned about the waiting join (`waiting_json`). It holds no secret. |
 
 ## Adding a table
 

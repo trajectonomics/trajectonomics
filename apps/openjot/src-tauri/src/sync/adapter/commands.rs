@@ -474,7 +474,8 @@ pub async fn turn_on<R: RelayPort>(
         account_id: me.account_id,
         origin: origin.to_string(),
         token: token.map(|text| Zeroizing::new(text.to_string())),
-        ledger_space: ledger,
+        ledger_space: ledger.clone(),
+        personal_space: ledger,
         spaces,
         problem: None,
         notice: None,
@@ -596,7 +597,8 @@ pub async fn add_phone<R: RelayPort>(
         account_id: me.account_id,
         origin: origin.to_string(),
         token: token.map(|text| Zeroizing::new(text.to_string())),
-        ledger_space: ledger,
+        ledger_space: ledger.clone(),
+        personal_space: ledger,
         spaces,
         problem: None,
         notice: None,
@@ -608,8 +610,8 @@ pub async fn add_phone<R: RelayPort>(
 
 /// Opens the keys every saved space needs, from the keystore blob (`sync_unlock`). Each space's keyring is rebuilt from the
 /// account's identity and the epoch envelopes its state keeps. A blob that does not open, a bundle the blob's ARK does not
-/// open, a state that does not read, a state that does not name the space its row names, a device id the blob and a state do
-/// not share, or a ledger with no state, is the restored-copy case, and the caller drops the states. A space whose state was
+/// open, a state that does not read, a state that does not name the space its row names, a device id the blob and the
+/// personal space's state do not share, or a ledger with no state, is the restored-copy case, and the caller drops the states. A space whose state was
 /// dropped is not opened.
 fn open_session(
     row: &Row,
@@ -627,8 +629,11 @@ fn open_session(
             continue;
         };
         let state: EngineState = serde_json::from_str(state_json).map_err(|_| RESTORED_COPY)?;
+        // The blob's device id is the personal space's: each space's clock carries its own device id (a created or
+        // joined space draws a fresh one), so only the personal row's state must name the blob's device.
         if state.space_id != saved.space_id
-            || state.device_id.as_deref() != Some(blob.device_id.as_str())
+            || (saved.kind == PERSONAL
+                && state.device_id.as_deref() != Some(blob.device_id.as_str()))
         {
             return Err(RESTORED_COPY);
         }
@@ -639,11 +644,20 @@ fn open_session(
     if !opened.contains_key(&ledger) {
         return Err(RESTORED_COPY);
     }
+    // The personal space is the `personal` row: the ledger may have moved to a household (ADR 0010, decision 7), so
+    // it cannot be read off `ledger_space`.
+    let personal = spaces
+        .iter()
+        .find(|saved| saved.kind == PERSONAL)
+        .map(|saved| saved.space_id.clone())
+        .filter(|id| opened.contains_key(id))
+        .ok_or(RESTORED_COPY)?;
     Ok(Session {
         account_id: row.account_id.clone(),
         origin: row.relay_url.clone(),
         token: blob.token.clone(),
         ledger_space: ledger,
+        personal_space: personal,
         spaces: opened,
         problem: None,
         notice: None,

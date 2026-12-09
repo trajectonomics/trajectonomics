@@ -22,7 +22,8 @@ use crate::db::{RecordInput, init_db, post_due_recurring, save_typed_record};
 use crate::sync::adapter::commands::{
     self, Status, add_phone_command, run_command, turn_on_command,
 };
-use crate::sync::adapter::relay::RelayPort;
+use crate::sync::adapter::relay_invites::InviteRelay;
+use crate::sync::adapter::share as share_commands;
 use crate::sync::adapter::store;
 use crate::sync::adapter::{Session, SyncService, copy};
 use crate::sync::engine::EngineState;
@@ -77,11 +78,42 @@ enum Request {
     DeleteRecord(String),
     PostRecurring(NaiveDate),
     DeviceId,
+    SpaceCreate {
+        kind: String,
+        name: String,
+        my_name: String,
+        summaries: Option<Vec<String>>,
+    },
+    Spaces,
+    Invite {
+        space_id: String,
+        role: Option<String>,
+        history: Option<String>,
+    },
+    JoinSpace {
+        link: String,
+        my_name: String,
+    },
+    Requests,
+    Admit {
+        invite_id: String,
+        code: String,
+    },
+    Decline {
+        invite_id: String,
+    },
+    Accept {
+        space_id: String,
+        code: String,
+    },
+    Members {
+        space_id: String,
+    },
 }
 
 /// Runs one command on the phone in `dir`, with `stdin` as its input: `sync-phone <dir> <command>`. `relay_of` builds the relay
 /// for an origin and a token: `HttpRelay::new` in the binary, an in-memory relay in the tests.
-pub fn run<R: RelayPort>(
+pub fn run<R: InviteRelay>(
     dir: &Path,
     command: &str,
     stdin: &str,
@@ -187,6 +219,58 @@ fn parse(command: &str, stdin: &str) -> Result<Request, String> {
             object(stdin)?;
             Ok(Request::DeviceId)
         }
+        "space-create" => {
+            let input = object(stdin)?;
+            Ok(Request::SpaceCreate {
+                kind: text(&input, "kind")?,
+                name: text(&input, "name")?,
+                my_name: text(&input, "myName")?,
+                summaries: summaries(&input)?,
+            })
+        }
+        "spaces" => {
+            object(stdin)?;
+            Ok(Request::Spaces)
+        }
+        "invite" => {
+            let input = object(stdin)?;
+            Ok(Request::Invite {
+                space_id: text(&input, "spaceId")?,
+                role: text_or_null(&input, "role")?,
+                history: text_or_null(&input, "history")?,
+            })
+        }
+        "join-space" => {
+            let input = object(stdin)?;
+            Ok(Request::JoinSpace {
+                link: text(&input, "link")?,
+                my_name: text(&input, "myName")?,
+            })
+        }
+        "requests" => {
+            object(stdin)?;
+            Ok(Request::Requests)
+        }
+        "admit" => {
+            let input = object(stdin)?;
+            Ok(Request::Admit {
+                invite_id: text(&input, "inviteId")?,
+                code: text(&input, "code")?,
+            })
+        }
+        "decline" => Ok(Request::Decline {
+            invite_id: text(&object(stdin)?, "inviteId")?,
+        }),
+        "accept" => {
+            let input = object(stdin)?;
+            Ok(Request::Accept {
+                space_id: text(&input, "spaceId")?,
+                code: text(&input, "code")?,
+            })
+        }
+        "members" => Ok(Request::Members {
+            space_id: text(&object(stdin)?, "spaceId")?,
+        }),
         _ => Err("unknown command".to_string()),
     }
 }
@@ -220,6 +304,24 @@ fn text_or_null(input: &Map<String, Value>, key: &str) -> Result<Option<String>,
     }
 }
 
+/// A summary space's switched-on types: absent or `null` for the default, else a list of texts.
+fn summaries(input: &Map<String, Value>) -> Result<Option<Vec<String>>, String> {
+    match input.get("summaries") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Array(items)) => {
+            let mut names = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    Value::String(text) => names.push(text.clone()),
+                    _ => return Err("summaries is not a list of text".to_string()),
+                }
+            }
+            Ok(Some(names))
+        }
+        Some(_) => Err("summaries is not a list of text".to_string()),
+    }
+}
+
 /// The relay's token: its key must be there, and its value is text or `null`. An empty text is no token, as the screens send it.
 fn token(input: &Map<String, Value>) -> Result<Option<String>, String> {
     if !input.contains_key("token") {
@@ -229,7 +331,7 @@ fn token(input: &Map<String, Value>) -> Result<Option<String>, String> {
 }
 
 /// Opens the phone, unlocks it as the app's boot does, and runs the command. Its fields are the reply's, after `ok`.
-fn execute<R: RelayPort>(
+fn execute<R: InviteRelay>(
     dir: &Path,
     request: Request,
     relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
@@ -323,8 +425,101 @@ fn execute<R: RelayPort>(
             let slot = block_on(service.session.lock());
             vec![("deviceId", json!(device_id(&db, &slot)?))]
         }
+        Request::SpaceCreate {
+            kind,
+            name,
+            my_name,
+            summaries,
+        } => {
+            let reply = block_on(share_commands::create_space_command(
+                &db, &service, kind, name, my_name, summaries, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("kind", json!(reply.kind)),
+                ("name", json!(reply.name)),
+            ]
+        }
+        Request::Spaces => {
+            let slot = block_on(service.session.lock());
+            let list = share_commands::spaces_list(&db, slot.as_ref())?;
+            vec![value_field("spaces", &list)?]
+        }
+        Request::Invite {
+            space_id,
+            role,
+            history,
+        } => {
+            let reply = block_on(share_commands::invite_command(
+                &db, &service, space_id, role, history, relay_of,
+            ))?;
+            vec![
+                ("link", json!(reply.link)),
+                ("inviteId", json!(reply.invite_id)),
+                ("role", json!(reply.role)),
+                ("history", json!(reply.history)),
+                ("expiresAt", json!(reply.expires_at)),
+            ]
+        }
+        Request::JoinSpace { link, my_name } => {
+            let reply = block_on(share_commands::join_space_command(
+                &db, &service, link, my_name, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("status", json!(reply.status)),
+                ("safetyCode", json!(reply.safety_code)),
+            ]
+        }
+        Request::Requests => {
+            let list = block_on(share_commands::requests_command(&db, &service, relay_of))?;
+            vec![value_field("requests", &list)?]
+        }
+        Request::Admit { invite_id, code } => {
+            let reply = block_on(share_commands::admit_command(
+                &db, &service, invite_id, code, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("inviteId", json!(reply.invite_id)),
+                ("accountId", json!(reply.account_id)),
+            ]
+        }
+        Request::Decline { invite_id } => {
+            let reply = block_on(share_commands::decline_command(
+                &db, &service, invite_id, relay_of,
+            ))?;
+            vec![
+                ("inviteId", json!(reply.invite_id)),
+                ("spaceId", json!(reply.space_id)),
+                ("deleted", json!(reply.deleted)),
+            ]
+        }
+        Request::Accept { space_id, code } => {
+            let reply = block_on(share_commands::accept_command(
+                &db, &service, space_id, code, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("kind", json!(reply.kind)),
+                ("role", json!(reply.role)),
+                ("ledger", json!(reply.ledger)),
+            ]
+        }
+        Request::Members { space_id } => {
+            let slot = block_on(service.session.lock());
+            let session = slot.as_ref().ok_or("no-sync-account")?;
+            let list = share_commands::members(session, &space_id)?;
+            vec![value_field("members", &list)?]
+        }
     };
     Ok(fields)
+}
+
+/// One reply field of a list: the list as its serde JSON.
+fn value_field<T: serde::Serialize>(name: &'static str, value: &T) -> Result<(&'static str, Value), String> {
+    let value = serde_json::to_value(value).map_err(|_| STORE_FAILED.to_string())?;
+    Ok((name, value))
 }
 
 /// The `status` field of a reply: the status as its serde JSON.
