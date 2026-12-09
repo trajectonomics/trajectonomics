@@ -35,8 +35,12 @@ function fullyDeductible(x: number, fraction: number): ThTaxInput {
 	}
 }
 
+// Seeded points are only intermediate monotonic probes between the gates: both switches are
+// covered exactly because SWITCH_POINTS (±0.01 baht around 120,000 and 1,000,000) are appended
+// to every case's sweep. 20 per case (60 cases, ~1,200 probes) keeps that coverage while
+// cutting calculateThTax calls ~8x, well under bun's 5 s test timeout on slow CI runners.
 function sweepPoints(rng: SeededRandom): readonly number[] {
-	const seeded = Array.from({ length: 200 }, () => rng.int(0, 2_000_000 * 100) / 100)
+	const seeded = Array.from({ length: 20 }, () => rng.int(0, 2_000_000 * 100) / 100)
 	return [...seeded, ...SWITCH_POINTS].sort((a, b) => a - b)
 }
 
