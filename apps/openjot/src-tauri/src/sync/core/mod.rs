@@ -29,6 +29,7 @@ pub mod invite_binding;
 pub mod invite_card;
 pub mod invite_link;
 pub mod jcs;
+pub mod json_read;
 pub mod labels;
 pub mod ledger;
 pub mod ledger_account;

@@ -5,6 +5,9 @@
 //! nothing: writing one needs the identity-key rotation that ADR 0010 defers (decision 9).
 
 use std::collections::BTreeMap;
+use std::fmt;
+
+use zeroize::Zeroizing;
 
 use super::bytes::{Random, from_hex, to_hex};
 use super::envelope::key_commit;
@@ -20,11 +23,20 @@ use super::log_rules::Kind;
 use super::log_seal::EpochKeys;
 use super::log_state::{Draft, LogState, Plan, ReplayProblem};
 
-/// Who writes an entry: the account id that signs it, and the Ed25519 seed of its identity key.
-#[derive(Clone, Debug)]
+/// Who writes an entry: the account id that signs it, and the Ed25519 seed of its identity key. The seed is wiped
+/// when the value is dropped, and its `Debug` never prints it.
+#[derive(Clone)]
 pub struct Author {
     pub account_id: String,
-    pub signing_seed: Vec<u8>,
+    pub signing_seed: Zeroizing<Vec<u8>>,
+}
+
+impl fmt::Debug for Author {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Author")
+            .field("account_id", &self.account_id)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What an author is asked to write: the state it extends, the author, the kind and body, the epoch keys the
@@ -206,7 +218,7 @@ mod tests {
     fn a_key_change_is_forbidden_and_draws_no_random_bytes() {
         let author = Author {
             account_id: "acc-ana".to_string(),
-            signing_seed: vec![7; 32],
+            signing_seed: Zeroizing::new(vec![7; 32]),
         };
         let body: JsonObject = Vec::new();
         let epoch_keys = BTreeMap::new();

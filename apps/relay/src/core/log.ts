@@ -11,6 +11,7 @@ import { allEntries } from "./entries"
 import type { SpaceView } from "./gate"
 import { logRefused } from "./lapse"
 import { roleEffects } from "./membership"
+import type { SpaceStore } from "./ports"
 import {
 	badRequest,
 	type CoreRequest,
@@ -40,12 +41,19 @@ export function appendEntry(view: SpaceView, request: CoreRequest, deps: Deps): 
 		(envelope) => memberOf(replay.state, envelope.recipient) !== undefined,
 	)
 	store.appendLog(entry, kept, replay.state)
+	if (entry.kind === "add") useUpInvites(store, entry)
 	for (const accountId of leftBy(state, replay.state)) store.dropEnvelopes(accountId)
 	const effects: Effect[] = [
 		...roleEffects(meta.space_id, state.members, replay.state.members),
 		{ kind: "log", space_id: meta.space_id, n: entry.n },
 	]
 	return outcomeOf(reply(200, { n: entry.n, head: replay.state.head }), effects)
+}
+
+/** An `add` uses up the invites its account asked with: each goes with its join request (root ADR 0010, decision 4). */
+function useUpInvites(store: SpaceStore, entry: LogEntry): void {
+	const accountId = entry.body["account_id"]
+	if (typeof accountId === "string") store.dropInvitesOf(accountId)
 }
 
 /** The accounts an entry takes off the list: in the old members and not in the new (`remove`, `leave`). */

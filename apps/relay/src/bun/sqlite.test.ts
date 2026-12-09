@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { storageContract } from "../core/storage-contract"
+import { MIGRATIONS } from "../sql/schema"
 import { createSqliteStorage, openDatabase, writesOf } from "./sqlite"
 import { makeTempDir, removeTempDirs } from "./test-temp"
 
@@ -19,6 +20,6 @@ test("reopening a database keeps its rows and its write count, and does not migr
 	expect(writesOf(second)).toBe(7)
 	expect(
 		second.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version,
-	).toBe(1)
+	).toBe(MIGRATIONS.length)
 	second.close()
 })

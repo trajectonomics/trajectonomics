@@ -26,8 +26,8 @@ pub const CARD_MAX_BYTES: usize = INVITE_CARD_BYTES;
 const KEY_BYTES: usize = 32;
 
 /// A fresh invite secret, drawn from the caller's randomness (`makeInviteSecret`, ADR 0010, decision 1).
-pub fn make_invite_secret(random: &mut dyn Random) -> Result<Vec<u8>, SyncError> {
-    draw_bytes(random, INVITE_SECRET_BYTES)
+pub fn make_invite_secret(random: &mut dyn Random) -> Result<Zeroizing<Vec<u8>>, SyncError> {
+    draw_bytes(random, INVITE_SECRET_BYTES).map(Zeroizing::new)
 }
 
 /// The invite id a secret registers: SHA-256 over the invite id label and the secret, first 16 bytes
@@ -35,7 +35,7 @@ pub fn make_invite_secret(random: &mut dyn Random) -> Result<Vec<u8>, SyncError>
 pub fn invite_id_of(secret: &[u8]) -> Result<Vec<u8>, SyncError> {
     expect_length("invite secret", secret, INVITE_SECRET_BYTES)?;
     let label = utf8(INVITE_ID);
-    let digest = sha256(&concat(&[label.as_slice(), secret]));
+    let digest = sha256(&Zeroizing::new(concat(&[label.as_slice(), secret])));
     Ok(digest[..INVITE_ID_BYTES].to_vec())
 }
 

@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::errors::{SyncError, SyncErrorCode};
 use super::jcs::{JsonObject, JsonValue, MAX_SAFE_INTEGER, canonicalize, number, object};
+use super::json_read::read_json;
 
 /// The members of a record's plaintext, in the order JCS sorts them.
 const MEMBERS: [&str; 5] = ["device", "fields", "id", "type", "v"];
@@ -36,18 +37,18 @@ impl RecordPlaintext {
     }
 }
 
-/// Parses a decrypted record, refusing anything `encryptRecord` could not have written.
+/// Parses a decrypted record, refusing anything `encryptRecord` could not have written (ADR 0003, decision 4).
 ///
-/// Nesting: serde_json refuses a document nested deeper than 128 levels, where the TypeScript
-/// parser accepts about 15,000. A record that deep is refused here as `invalid-plaintext`; the
-/// difference is tracked as #1419. The build enables serde_json's `raw_value` feature, so an object
-/// key `$serde_json::private::RawValue` is read specially and such a record is refused here too,
-/// where TypeScript accepts it. Both differences only ever refuse, and #1419 tracks this one too.
+/// The text is read under the one JSON reading rule (ADR 0011, decision 1). A text that rule refuses, such as one
+/// nested past 64 levels, is `invalid-plaintext` here too (decision 3). Canonicalising the record must then give back
+/// the same bytes, which refuses a float, a number outside the safe integers, `-0`, a repeated member name, extra
+/// whitespace and unsorted keys.
 pub fn parse_record(bytes: &[u8]) -> Result<RecordPlaintext, SyncError> {
     let text = std::str::from_utf8(bytes)
         .map_err(|_| invalid_plaintext("the record plaintext is not UTF-8"))?;
-    let value: Value = serde_json::from_str(text)
-        .map_err(|_| invalid_plaintext("the record plaintext is not JSON"))?;
+    let value = read_json(text).map_err(|_| {
+        invalid_plaintext("the record plaintext is not JSON the reading rule accepts")
+    })?;
     let record = record_shape(&value)?;
     match canonicalize(&record.to_json()) {
         Ok(canonical) if canonical == text => Ok(record),
@@ -57,26 +58,23 @@ pub fn parse_record(bytes: &[u8]) -> Result<RecordPlaintext, SyncError> {
     }
 }
 
-fn record_shape(value: &Value) -> Result<RecordPlaintext, SyncError> {
+fn record_shape(value: &JsonValue) -> Result<RecordPlaintext, SyncError> {
     const SHAPE: &str = "the record plaintext does not have the record's five members";
-    let Value::Object(map) = value else {
+    let JsonValue::Object(members) = value else {
         return Err(invalid_plaintext(SHAPE));
     };
-    if map.len() != MEMBERS.len() || !MEMBERS.iter().all(|name| map.contains_key(*name)) {
+    if members.len() != MEMBERS.len() || !MEMBERS.iter().all(|name| value.get(name).is_some()) {
         return Err(invalid_plaintext(SHAPE));
     }
-    if map.get("v").and_then(Value::as_i64) != Some(1) {
+    if value.get("v") != Some(&JsonValue::Int(1)) {
         return Err(invalid_plaintext(SHAPE));
     }
-    let text_member = |name: &str| match map.get(name) {
-        Some(Value::String(text)) => Ok(text.clone()),
+    let text_member = |name: &str| match value.get(name) {
+        Some(JsonValue::Str(text)) => Ok(text.clone()),
         _ => Err(invalid_plaintext(SHAPE)),
     };
-    let fields = match map.get("fields") {
-        Some(Value::Object(fields)) => fields
-            .iter()
-            .map(|(name, value)| (name.clone(), from_serde(value)))
-            .collect(),
+    let fields = match value.get("fields") {
+        Some(JsonValue::Object(fields)) => fields.clone(),
         _ => return Err(invalid_plaintext(SHAPE)),
     };
     Ok(RecordPlaintext {
@@ -216,12 +214,31 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_document_nested_past_serde_json_s_limit_as_invalid_plaintext() {
+    fn refuses_a_document_nested_past_the_reading_limit_as_invalid_plaintext() {
         let depth = 200;
         let nested = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
         let text = canonical(&format!(r#"{{"deep":{nested}}}"#));
         assert_eq!(
             parse_record(text.as_bytes()).unwrap_err().code,
+            SyncErrorCode::InvalidPlaintext
+        );
+    }
+
+    #[test]
+    fn accepts_a_field_value_nested_61_levels_and_the_raw_value_member_name() {
+        let nested = format!("{}{}", "[".repeat(61), "]".repeat(61));
+        let deep = canonical(&format!(r#"{{"deep":[{nested},1]}}"#));
+        assert!(parse_record(deep.as_bytes()).is_ok());
+        let raw = canonical(r#"{"note":[{"$serde_json::private::RawValue":"x"},1]}"#);
+        assert!(parse_record(raw.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn refuses_a_field_value_nested_62_levels_as_invalid_plaintext() {
+        let nested = format!("{}{}", "[".repeat(62), "]".repeat(62));
+        let deep = canonical(&format!(r#"{{"deep":[{nested},1]}}"#));
+        assert_eq!(
+            parse_record(deep.as_bytes()).unwrap_err().code,
             SyncErrorCode::InvalidPlaintext
         );
     }

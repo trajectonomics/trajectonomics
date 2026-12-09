@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite"
 import { afterAll, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { MIGRATIONS } from "../sql/schema"
 import { backupDataDir } from "./backup"
 import { configFrom } from "./config"
 import { startRelay } from "./server"
@@ -37,8 +38,8 @@ test("a backup of a served database is a copy at the same schema, and the live f
 	try {
 		const file = join(makeTempDir(), "backup.sqlite")
 		backupDataDir(dir, file)
-		expect(userVersionOf(file)).toBe(1)
-		expect(userVersionOf(join(dir, "relay.sqlite"))).toBe(1)
+		expect(userVersionOf(file)).toBe(MIGRATIONS.length)
+		expect(userVersionOf(join(dir, "relay.sqlite"))).toBe(MIGRATIONS.length)
 	} finally {
 		await relay.stop()
 	}

@@ -3,6 +3,10 @@
 //! when the relay is not the default. The fragment never reaches a server, and a parser refuses every
 //! link a device would not write, so a hostile link is one more `invalid-input`.
 
+use std::fmt;
+
+use zeroize::Zeroizing;
+
 use super::base64url::{from_base64url, to_base64url};
 use super::bytes::expect_length;
 use super::errors::{SyncError, SyncErrorCode};
@@ -23,13 +27,25 @@ const LINK_KEYS: [&str; 5] = ["s", "g", "a", "k", "r"];
 
 /// An invite link as a device reads it: the space, its genesis hash, the inviter, the secret and the relay,
 /// when the link names one.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The secret is wiped when the value is dropped, and `Debug` never prints it.
+#[derive(Clone, PartialEq, Eq)]
 pub struct InviteLink {
     pub space_id: String,
     pub genesis_hash: Vec<u8>,
     pub inviter: String,
-    pub secret: Vec<u8>,
+    pub secret: Zeroizing<Vec<u8>>,
     pub relay: Option<String>,
+}
+
+impl fmt::Debug for InviteLink {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InviteLink")
+            .field("space_id", &self.space_id)
+            .field("genesis_hash", &self.genesis_hash)
+            .field("inviter", &self.inviter)
+            .field("relay", &self.relay)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Writes an invite link (`formatInviteLink`, ADR 0010, decision 2): `s`, `g`, `a` and `k` in that order,
@@ -87,7 +103,7 @@ pub fn parse_invite_link(text: &str) -> Result<InviteLink, SyncError> {
     if !is_account_id(&inviter) {
         return Err(refuse("a is an account id"));
     }
-    let secret = key_of(required(&fields, "k")?, "k")?;
+    let secret = Zeroizing::new(key_of(required(&fields, "k")?, "k")?);
     let relay = match value_of(&fields, "r") {
         None => None,
         Some(named) => {
@@ -245,7 +261,7 @@ mod tests {
         assert_eq!(parsed.space_id, SPACE);
         assert_eq!(parsed.genesis_hash, bytes(GENESIS));
         assert_eq!(parsed.inviter, "acc-ana");
-        assert_eq!(parsed.secret, bytes(SECRET));
+        assert_eq!(*parsed.secret, bytes(SECRET));
         assert_eq!(parsed.relay, None);
         let fragment_only = parse_invite_link(&LINK[LINK.find('#').unwrap() + 1..]).unwrap();
         assert_eq!(fragment_only, parsed);

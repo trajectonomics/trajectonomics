@@ -61,4 +61,5 @@ A bad value answers `500 {error: "misconfigured"}` and logs every problem.
 - The pure rules have their own tests beside them: the stamp rule (`stamp.ts`), the outbox and its backoff (`outbox.ts`), the pause clock (`pause.ts`), the plan map (`plan.ts`), config parsing (`config.ts`) and the account's stamped membership (`account-membership.ts`).
 - Billing (relay ADR 0002, decisions 8 and 9; `src/cloudflare/billing/`, D1 `traj-relay`) is off until `RELAY_PAID_FROM` (ISO date or ms) is set. Vars: `RELAY_POLAR_API`, `RELAY_POLAR_PRODUCTS` (`<plan>-<month|year>:<product id>`), `RELAY_CHECKOUT_SUCCESS_URL`; secrets `POLAR_TOKEN`, `POLAR_WEBHOOK_SECRET`. `RELAY_TEST_HOOKS=1` (tests only) turns off the 60 s plan cache.
 - Routes: `POST /v1/billing/polar` (before auth, signed); `GET /v1/plan`; `PUT` and `DELETE /v1/plan/seats/{account}`; `POST /v1/plan/checkout`. The cron `17 3 * * *` runs the Polar reconcile.
+- The invite calls (root ADR 0010, decision 4) are space calls under `/v1/spaces/{id}/invites`, routed to the space's object like the rest. The join calls are the only space calls a non-member may make, and `invite_id` is 32 lowercase hex.
 
