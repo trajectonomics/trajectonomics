@@ -12,7 +12,7 @@ import {
 	activeModelPreset,
 	filterRowsByModels,
 	knownModelSelection,
-	knownModels,
+	menuModels,
 	resolvedModels,
 } from "../lib/model-selection"
 import { planBars } from "../lib/plan-bars"
@@ -78,7 +78,7 @@ const monthBars = $derived(
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
-const modelIds = $derived(knownModels(usageRows))
+const modelIds = $derived(menuModels(usageRows, peaks))
 const modelChoice = $derived(knownModelSelection(filters.models, modelIds))
 const shownModels = $derived(resolvedModels(modelChoice, usageRows, peaks))
 const modelPreset = $derived(activeModelPreset(modelChoice, usageRows, peaks))

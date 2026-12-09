@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
+	barModelKeys,
+	barModels,
 	highConfidenceModels,
 	highConfidenceSelection,
 	isHighConfidence,
@@ -86,6 +88,24 @@ describe("isHighConfidence", () => {
 })
 
 describe("highConfidenceModels and planConfidenceModel", () => {
+	test("lists the models with a solo bar per plan", () => {
+		const plans = [
+			peak("antigravity", {
+				sevenDays: limit([
+					entry({ model: "gemini-4-neon" }),
+					entry({ model: "gemini-4-hydrogen" }),
+				]),
+			}),
+			peak("claude", { sevenDays: limit([entry({ model: "claude-opus-5-5" })]) }),
+		]
+		expect(barModels(plans).get("antigravity")).toEqual(
+			new Set(["gemini-4-neon", "gemini-4-hydrogen"]),
+		)
+		expect(barModelKeys(plans)).toEqual(
+			new Set(["gemini-4-neon", "gemini-4-hydrogen", "claude-opus-5-5"]),
+		)
+	})
+
 	const plans = [
 		peak("antigravity", {
 			sevenDays: limit([

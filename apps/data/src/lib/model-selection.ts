@@ -1,6 +1,6 @@
 import { limitModelKey } from "../core/limit-model-key"
 import { defaultModels } from "./default-models"
-import { highConfidenceSelection } from "./model-confidence"
+import { barModelKeys, highConfidenceSelection } from "./model-confidence"
 import type { PresetName } from "./plan-selection"
 import type { PlanPeak, UsageRow } from "./types"
 
@@ -64,6 +64,22 @@ export function knownModels(rows: readonly UsageRow[]): ReadonlySet<string> {
 }
 
 /**
+ * The models the Models menu lists: pooled keys with a solo-bar estimate, so the filter matches
+ * the bars the Limits chart can draw. A model we used but never measured alone (Sonnet and Haiku
+ * so far) has no bar to filter and stays out. Without peaks the rows' models stand in, so the
+ * menu never empties while they load.
+ */
+export function menuModels(
+	rows: readonly UsageRow[],
+	plans?: readonly PlanPeak[],
+): ReadonlySet<string> {
+	const known = knownModels(rows)
+	if (plans === undefined || plans.length === 0) return known
+	const bars = barModelKeys(plans)
+	return new Set([...known].filter((key) => bars.has(key)))
+}
+
+/**
  * The choice narrowed to models we have seen, keeping the Default and all sentinels. A non-empty
  * selection with no known id falls back to Default, so a stale address filter never empties the
  * page.
@@ -109,11 +125,11 @@ export function activeModelPreset(
 	if (sameSelection(choice, defaultModels(rows, plans))) return "default"
 	if (
 		plans !== undefined &&
-		sameSelection(choice, highConfidenceSelection(knownModels(rows), plans))
+		sameSelection(choice, highConfidenceSelection(menuModels(rows, plans), plans))
 	) {
 		return "confident"
 	}
-	return sameSelection(choice, knownModels(rows)) ? "all" : null
+	return sameSelection(choice, menuModels(rows, plans)) ? "all" : null
 }
 
 export { filterRowsByModels, modelVisible, planModelKeys } from "./model-filter"

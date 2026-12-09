@@ -1,7 +1,8 @@
+import { limitModelKey } from "../core/limit-model-key"
 import { comparePlans, planName } from "./plans"
 import type { UsageRow } from "./types"
 
-/** One plan and model's totals over the window. */
+/** One plan and pooled model's totals over the window: effort variants count once. */
 export type TableRow = {
 	plan: string
 	planName: string
@@ -34,7 +35,7 @@ function sumNullable(values: readonly (number | null)[]): number | null {
 export function usageTable(rows: readonly UsageRow[]): TableRow[] {
 	const groups = new Map<string, UsageRow[]>()
 	for (const row of rows) {
-		const key = `${row.plan}\u0000${row.model}`
+		const key = `${row.plan}\u0000${limitModelKey(row.model)}`
 		const group = groups.get(key) ?? []
 		group.push(row)
 		groups.set(key, group)
@@ -45,7 +46,7 @@ export function usageTable(rows: readonly UsageRow[]): TableRow[] {
 			return {
 				plan: first.plan,
 				planName: planName(first.plan),
-				model: first.model,
+				model: limitModelKey(first.model),
 				tokensIn: sumNullable(group.map((row) => row.tokensIn)),
 				tokensOut: sumNullable(group.map((row) => row.tokensOut)),
 				cacheRead: sumNullable(group.map((row) => row.cacheRead)),

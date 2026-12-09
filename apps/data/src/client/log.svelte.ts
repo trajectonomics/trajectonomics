@@ -1,3 +1,4 @@
+import { withoutFreeModels } from "../lib/free-models"
 import type { HourlyPayload } from "../lib/hourly-types"
 import {
 	type BucketKind,
@@ -36,7 +37,7 @@ export class LogState {
 		try {
 			const result = await loadLog(window, asOf, this.bucket)
 			if (run !== this.#run) return
-			this.usage = result.usage
+			this.usage = { ...result.usage, rows: withoutFreeModels(result.usage.rows) }
 			this.health = result.health
 			this.hourly = result.hourly
 			this.status = "ready"

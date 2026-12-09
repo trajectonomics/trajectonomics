@@ -1,3 +1,4 @@
+import { withoutFreeModels } from "../lib/free-models"
 import type { Health, PeaksPayload, UsagePayload } from "../lib/types"
 import { type DayWindow, lastDays, utcDay } from "../lib/window"
 import { loadOverview } from "./api"
@@ -27,7 +28,7 @@ export class OverviewState {
 		try {
 			const result = await loadOverview(window, asOf)
 			if (run !== this.#run) return
-			this.usage = result.usage
+			this.usage = { ...result.usage, rows: withoutFreeModels(result.usage.rows) }
 			this.health = result.health
 			this.peaks = result.peaks
 			this.days = lastDays(result.usage.asOf)

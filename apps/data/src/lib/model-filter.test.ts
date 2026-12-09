@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { type ModelSelection, modelVisible, planModelKeys } from "./model-selection"
-import type { UsageRow } from "./types"
+import { type ModelSelection, menuModels, modelVisible, planModelKeys } from "./model-selection"
+import type { ModelLimit, PlanPeak, UsageRow } from "./types"
 
 function row(model: string, plan = "claude", tokensTotal = 30): UsageRow {
 	return {
@@ -108,5 +108,59 @@ describe("modelVisible", () => {
 		expect(modelVisible(neonOnly, bar("antigravity", "gemini-4-neon"), neonKeys)).toBe(true)
 		expect(modelVisible(neonOnly, bar("claude", "claude-opus-5-5"), neonKeys)).toBe(false)
 		expect(modelVisible(neonOnly, bar("antigravity", "claude-opus-5-5"), neonKeys)).toBe(false)
+	})
+})
+
+describe("menuModels", () => {
+	const entry = (model: string): ModelLimit => ({
+		model,
+		tokens: 100,
+		low: 90,
+		high: 110,
+		processed: { value: 100, low: 90, high: 110 },
+		usd: null,
+		points: 5,
+		readings: 50,
+		rough: false,
+	})
+	const plans: PlanPeak[] = [
+		{
+			plan: "claude",
+			tier: "Max",
+			fiveHours: null,
+			sevenDays: null,
+			thirtyDays: null,
+			limits: {
+				fiveHours: null,
+				sevenDays: {
+					tokens: 100,
+					low: 90,
+					high: 110,
+					points: 5,
+					readings: 50,
+					rough: false,
+					byModel: [entry("claude-opus-5-5"), entry("gemini-4-neon")],
+				},
+				thirtyDays: null,
+			},
+			measured: [],
+		},
+	]
+	const rows = [
+		row("claude-opus-5-5"),
+		row("claude-sonnet-5-5"),
+		row("gemini-4-neon-high", "antigravity"),
+		row("gemini-4-neon-medium", "antigravity"),
+	]
+
+	test("keeps only models with a solo bar, efforts pooled", () => {
+		expect(menuModels(rows, plans)).toEqual(new Set(["claude-opus-5-5", "gemini-4-neon"]))
+	})
+
+	test("falls back to every pooled model without peaks", () => {
+		expect(menuModels(rows)).toEqual(
+			new Set(["claude-opus-5-5", "claude-sonnet-5-5", "gemini-4-neon"]),
+		)
+		expect(menuModels(rows, [])).toEqual(menuModels(rows))
 	})
 })

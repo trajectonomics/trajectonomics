@@ -91,3 +91,21 @@ export function highConfidenceSelection(
 ): ReadonlySet<string> {
 	return new Set([...highConfidenceModels(plans)].filter((key) => known.has(key)))
 }
+
+/** The pooled models with a solo-bar estimate, per plan: the models the Limits chart can draw. */
+export function barModels(plans: readonly PlanPeak[]): ReadonlyMap<string, ReadonlySet<string>> {
+	const byPlan = new Map<string, Set<string>>()
+	for (const { plan, model } of modelEntries(plans).values()) {
+		const keys = byPlan.get(plan) ?? new Set<string>()
+		keys.add(model)
+		byPlan.set(plan, keys)
+	}
+	return byPlan
+}
+
+/** Every pooled model key with a solo-bar estimate in some plan. */
+export function barModelKeys(plans: readonly PlanPeak[]): ReadonlySet<string> {
+	const keys = new Set<string>()
+	for (const models of barModels(plans).values()) for (const model of models) keys.add(model)
+	return keys
+}
