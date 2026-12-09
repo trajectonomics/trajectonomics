@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { buildArtifact } from "../compiled-artifact-test-support"
 import { makeTempDir } from "../temp-dir"
@@ -92,4 +92,22 @@ export async function exportOf(rig: Rig, env: Env, name: string): Promise<string
 	const dir = join(makeTempDir("traj-share-export-"), name)
 	okOut(await traj(rig, env, ["export", "--out", dir]), `export ${name}`)
 	return readFileSync(join(dir, "traj.jsonl"), "utf8")
+}
+
+/**
+ * How often each needle's UTF-8 bytes occur across every file in the relay's data directory: the SQLite database, its WAL
+ * (where a running relay's writes sit) and its shared memory. A plaintext check reads all three, or it proves nothing.
+ */
+export function relayCounts(rig: Rig, needles: readonly string[]): number[] {
+	const files = readdirSync(rig.relay.dataDir, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map((entry) => readFileSync(join(entry.parentPath, entry.name)))
+	return needles.map((needle) => {
+		const bytes = Buffer.from(needle, "utf8")
+		let count = 0
+		for (const file of files) {
+			for (let at = file.indexOf(bytes); at !== -1; at = file.indexOf(bytes, at + 1)) count++
+		}
+		return count
+	})
 }

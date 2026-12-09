@@ -11,6 +11,8 @@ const LISTENING = /relay listening on (http:\/\/\S+)/
 export type TestRelay = {
 	/** The origin the relay listens on, such as `http://127.0.0.1:49152`. */
 	readonly origin: string
+	/** The relay's scratch data directory, `RELAY_DATA`: a test reads its files to check what the relay keeps. */
+	readonly dataDir: string
 	/** Stops the relay process and waits for it to exit. Safe to call more than once. */
 	readonly stop: () => Promise<void>
 }
@@ -30,19 +32,20 @@ export type PlatformAuth = { readonly issuer: string; readonly audience: string 
 export async function startTestRelay(
 	options: { readonly token?: string; readonly platform?: PlatformAuth } = {},
 ): Promise<TestRelay> {
+	const dataDir = makeTempDir("traj-relay-")
 	const { child, origin } = await spawnListening(
 		"test relay",
 		RELAY_CLI,
 		{
 			PATH: process.env["PATH"] ?? "",
-			RELAY_DATA: makeTempDir("traj-relay-"),
+			RELAY_DATA: dataDir,
 			RELAY_PORT: "0",
 			...(options.token === undefined ? {} : { RELAY_TOKEN: options.token }),
 			...(options.platform === undefined ? {} : platformEnv(options.platform)),
 		},
 		LISTENING,
 	)
-	return { origin, stop: () => stopChild(child) }
+	return { origin, dataDir, stop: () => stopChild(child) }
 }
 
 /** The relay's environment for platform sign-in: its auth mode, the issuer it trusts, and the audience its tokens name. */

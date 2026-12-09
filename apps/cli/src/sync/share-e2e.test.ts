@@ -4,6 +4,7 @@ import {
 	jsonOf,
 	okOut,
 	type Rig,
+	relayCounts,
 	setUpDevice,
 	startRig,
 	stopRig,
@@ -14,11 +15,15 @@ import {
 	type Created,
 	type Invite,
 	type Member,
+	PRIVATE,
 	requestOf,
+	txAdd,
 	waitingSpace,
 } from "./share-steps.test-support"
 
 let rig: Rig
+/** The household's space id, which the relay keeps in the clear: the control that shows the search reads its files. */
+let homeSpace = ""
 
 beforeAll(async () => {
 	rig = await startRig()
@@ -40,18 +45,7 @@ describe("sharing a household and a summary between separate accounts, on the bu
 			"account Food",
 		)
 		for (const amount of ["120.50", "45.00"]) {
-			const args = [
-				"tx",
-				"add",
-				"--from",
-				"Cash",
-				"--to",
-				"Food",
-				"--amount",
-				amount,
-				"--date",
-				"2026-03-01",
-			]
+			const args = txAdd("Cash", "Food", amount, "2026-03-01", `${PRIVATE.aliceMemo} ${amount}`)
 			okOut(await traj(rig, alice, args), `tx add ${amount}`)
 		}
 		const home = jsonOf<Created>(
@@ -62,14 +56,15 @@ describe("sharing a household and a summary between separate accounts, on the bu
 				"--kind",
 				"household",
 				"--name",
-				"Home",
+				PRIVATE.home,
 				"--my-name",
-				"Alice",
+				PRIVATE.alice,
 				"--json",
 			]),
 			"space create",
 		)
-		expect(home).toMatchObject({ kind: "household", name: "Home" })
+		expect(home).toMatchObject({ kind: "household", name: PRIVATE.home })
+		homeSpace = home.spaceId
 		const invite = jsonOf<Invite>(
 			await traj(rig, alice, [
 				"sync",
@@ -85,7 +80,7 @@ describe("sharing a household and a summary between separate accounts, on the bu
 		expect(invite).toMatchObject({ role: "writer", history: "all" })
 
 		const bob = await setUpDevice(rig, "bob")
-		expect(await askToJoin(rig, bob, invite.link, "Bob")).toMatchObject({
+		expect(await askToJoin(rig, bob, invite.link, PRIVATE.bob)).toMatchObject({
 			spaceId: home.spaceId,
 			status: "pending",
 		})
@@ -101,7 +96,7 @@ describe("sharing a household and a summary between separate accounts, on the bu
 		])
 		expect(jsonOf(admitted, "admit")).toMatchObject({
 			spaceId: home.spaceId,
-			name: "Bob",
+			name: PRIVATE.bob,
 			role: "writer",
 		})
 
@@ -124,18 +119,7 @@ describe("sharing a household and a summary between separate accounts, on the bu
 			await exportOf(rig, alice, "alice-at-accept"),
 		)
 
-		const bobTx = [
-			"tx",
-			"add",
-			"--from",
-			"Food",
-			"--to",
-			"Cash",
-			"--amount",
-			"10.00",
-			"--date",
-			"2026-03-02",
-		]
+		const bobTx = txAdd("Food", "Cash", "10.00", "2026-03-02", PRIVATE.bobMemo)
 		okOut(await traj(rig, bob, bobTx), "bob tx")
 		okOut(await traj(rig, bob, ["sync", "push", "--json"]), "bob push")
 		okOut(await traj(rig, alice, ["sync", "pull", "--json"]), "alice pull")
@@ -152,9 +136,9 @@ describe("sharing a household and a summary between separate accounts, on the bu
 				"--kind",
 				"summary",
 				"--name",
-				"Plan",
+				PRIVATE.plan,
 				"--my-name",
-				"Alice",
+				PRIVATE.alice,
 				"--json",
 			]),
 			"summary create",
@@ -171,7 +155,7 @@ describe("sharing a household and a summary between separate accounts, on the bu
 			"carol account",
 		)
 		const before = await exportOf(rig, carol, "carol-before")
-		await askToJoin(rig, carol, invite.link, "Carol")
+		await askToJoin(rig, carol, invite.link, PRIVATE.carol)
 		const request = await requestOf(rig, alice, invite.inviteId)
 		okOut(
 			await traj(rig, alice, [
@@ -207,4 +191,10 @@ describe("sharing a household and a summary between separate accounts, on the bu
 		)
 		expect(listed.members.map((member) => member.role).sort()).toEqual(["owner", "reader"])
 	}, 120_000)
+
+	it("the relay keeps no name, card or memo in plaintext, in its database, WAL or shared memory", () => {
+		expect(relayCounts(rig, [homeSpace])[0]).toBeGreaterThan(0)
+		const needles = Object.values(PRIVATE)
+		expect(relayCounts(rig, needles)).toEqual(needles.map(() => 0))
+	})
 })

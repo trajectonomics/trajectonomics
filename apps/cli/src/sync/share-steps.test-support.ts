@@ -53,3 +53,38 @@ export async function requestOf(rig: Rig, env: Env, inviteId: string): Promise<R
 	if (found === undefined) throw new Error(`no pending request for invite ${inviteId}`)
 	return found
 }
+
+/** Names and memos the relay must never hold in plaintext, each long enough that no ciphertext holds it by chance. */
+export const PRIVATE = {
+	home: "Home Harbor 4417",
+	plan: "Plan Summit 8820",
+	alice: "Alice Harbor",
+	bob: "Bob Ridge",
+	carol: "Carol Lake",
+	aliceMemo: "Blue Lotus deposit 7731",
+	bobMemo: "Bob's lunch 4410",
+}
+
+/** `traj tx add` moving `amount` from one account to another on `date`, with a memo. */
+export function txAdd(
+	from: string,
+	to: string,
+	amount: string,
+	date: string,
+	memo: string,
+): string[] {
+	return [
+		"tx",
+		"add",
+		"--from",
+		from,
+		"--to",
+		to,
+		"--amount",
+		amount,
+		"--date",
+		date,
+		"--memo",
+		memo,
+	]
+}
