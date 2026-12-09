@@ -63,6 +63,8 @@ const ENGLISH_PLATFORM_DICTIONARY: PlatformDictionary = Object.freeze({
 		"Usage counts you allow still come to us, even with your own server: the server address and the platform are separate choices.",
 	selfHostNoPlatform: "Planned: a build with no platform at all, for F-Droid.",
 	selfHostStatus: "Not released yet. Each server gets its own guide when it ships.",
+	selfHostMcp:
+		"The OpenJot MCP server sends nothing to us. When you invite it into a space, it can read that space: hosted by us, the decrypted records it answers from sit on our server until you remove it in OpenJot; self-hosted, they sit on yours. Removing it ends its access to anything new.",
 	selfHostLink: "Follow the sync server",
 })
 

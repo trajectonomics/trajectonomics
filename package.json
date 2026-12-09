@@ -30,6 +30,7 @@
 		"apps/data/collector",
 		"apps/intake",
 		"apps/relay",
+		"apps/mcp",
 		"apps/openjot",
 		"skills/customer",
 		"skills/internal",
