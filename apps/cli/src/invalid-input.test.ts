@@ -52,6 +52,7 @@ const STATE_FIRST: Record<string, { code: string; exit: number }> = {
 	"sync pull": { code: "sync_not_set_up", exit: 2 },
 	"sync push": { code: "sync_not_set_up", exit: 2 },
 	"sync requests": { code: "sync_not_set_up", exit: 2 },
+	"sync shared": { code: "sync_not_set_up", exit: 2 },
 	"sync spaces": { code: "sync_not_set_up", exit: 2 },
 }
 

@@ -4,6 +4,7 @@ import { dropResignOwed, readResignOwed } from "../store/resign-owed"
 import { readSpace } from "../store/tables"
 import { type Loaded, loadSpace } from "./load"
 import { appendEntryIf } from "./member-entry"
+import { type SummaryDuty, writePlanSummary } from "./plan-summary"
 import { type ResignedDuty, resignEntry } from "./resign"
 import { depsOf, type Session } from "./session"
 import { spacesToSync } from "./spaces"
@@ -11,10 +12,11 @@ import { spacesToSync } from "./spaces"
 /** One automatic `rotate` a push wrote: its space and the entry number it posted (cli ADR-0095 §11). */
 export type RotatedDuty = { readonly spaceId: string; readonly n: number }
 
-/** What the duties runner ran on one push: the rotations it wrote and the re-signs it completed. */
+/** What the duties runner ran on one push: the rotations, the re-signs, and the plan summaries it wrote. */
 export type Duties = {
 	readonly rotated: readonly RotatedDuty[]
 	readonly resigned: readonly ResignedDuty[]
+	readonly summaries: readonly SummaryDuty[]
 }
 
 /**
@@ -24,7 +26,9 @@ export type Duties = {
  * an item runs only when its entry is held, this account wrote it, it still owes a re-sign, and this account still
  * administers the space at the head. A finished re-sign is dropped, and any other item is dropped as never landed or
  * no longer this account's to run. A space its owner deleted runs neither: no rotate is posted, and its owed items
- * are dropped with no relay call (#1554, item 7). A failed duty stops the run and keeps its item.
+ * are dropped with no relay call (#1554, item 7). A failed duty stops the run and keeps its item. Last, the
+ * plan-summary duty writes each owned summary space its ledger's summary when it changed (§12); the push rounds then
+ * send it.
  */
 export async function runDuties(session: Session): Promise<Duties | AppError> {
 	const rotated: RotatedDuty[] = []
@@ -37,7 +41,19 @@ export async function runDuties(session: Session): Promise<Duties | AppError> {
 		const ran = await dutiesInSpace(session, spaceId, resigned)
 		if (isAppError(ran)) return ran
 	}
-	return { rotated, resigned }
+	const summaries = await summariesInSpaces(session)
+	if (isAppError(summaries)) return summaries
+	return { rotated, resigned, summaries }
+}
+
+async function summariesInSpaces(session: Session): Promise<SummaryDuty[] | AppError> {
+	const summaries: SummaryDuty[] = []
+	for (const spaceId of spacesToSync(session.db)) {
+		const wrote = await writePlanSummary(session, spaceId)
+		if (isAppError(wrote)) return wrote
+		if (wrote !== undefined) summaries.push(wrote)
+	}
+	return summaries
 }
 
 async function rotateInSpace(

@@ -46,7 +46,12 @@ describe("the deleted-space line", () => {
 		expect(fields.deleted_spaces).toEqual(["space-1"])
 		expect(() => pullOutput.parse({ ...fields, disagree: [] })).not.toThrow()
 		expect(() =>
-			pushOutput.parse({ pushed: 0, rounds: 0, duties: { rotated: [], resigned: [] }, ...fields }),
+			pushOutput.parse({
+				pushed: 0,
+				rounds: 0,
+				duties: { rotated: [], resigned: [], summaries: [] },
+				...fields,
+			}),
 		).not.toThrow()
 	})
 })

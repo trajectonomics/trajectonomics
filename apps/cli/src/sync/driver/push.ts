@@ -42,7 +42,8 @@ export async function pushLeaf(session: Session): Promise<PushSummary | AppError
 	if (isAppError(first)) return first
 	const duties = await runDuties(session)
 	if (isAppError(duties)) return duties
-	if (duties.resigned.some((duty) => duty.resigned > 0) || duties.rotated.length > 0) {
+	const pulled = duties.summaries.some((duty) => duty.written)
+	if (pulled || duties.resigned.some((duty) => duty.resigned > 0) || duties.rotated.length > 0) {
 		const again = await pullCycle(session)
 		if (isAppError(again)) return again
 	}

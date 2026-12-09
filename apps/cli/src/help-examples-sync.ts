@@ -41,6 +41,8 @@ export const SYNC_SETUPS: Record<string, Setup> = {
 	"sync status": SYNCED,
 	"sync spaces": { ledger: "empty", relay: "fresh", steps: SYNCED_PLAN },
 	"sync space create": SYNCED,
+	"sync space summaries": SYNCED,
+	"sync shared": SYNCED,
 	"sync requests": SYNCED,
 	"sync invite": SYNCED,
 	"sync members": SYNCED,
@@ -72,4 +74,5 @@ export const SYNC_EXIT: Record<string, number> = {
 	[`${PROGRAM_NAME} sync join-space --my-name Bob`]: 2,
 	[`${PROGRAM_NAME} sync leave --space 0123456789abcdef0123456789abcdef --json`]: 2,
 	[`${PROGRAM_NAME} sync set-role --space 0123456789abcdef0123456789abcdef --member acct-1 --role reader --json`]: 2,
+	[`${PROGRAM_NAME} sync space summaries --space 0123456789abcdef0123456789abcdef --none --json`]: 2,
 }

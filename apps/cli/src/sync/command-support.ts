@@ -44,6 +44,7 @@ export function ambientOf(
 		relay: relayClient({ origin, token }),
 		now: clockOf(ctx),
 		random: cryptoRandom,
+		readLedger: () => store.ledger(),
 	}
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { type ErrorCode, RETRYABLE_CODES, registry } from "./errors"
 import { scenarioHome } from "./scenario-test-support"
+import { SYNC_LEAF_NAMES } from "./schema-sync-leaves.test-support"
 import { capture } from "./test-support"
 
 describe("schema", () => {
@@ -52,22 +53,7 @@ describe("schema", () => {
 			"scenario show",
 			"scenario tax",
 			"schema",
-			"sync accept",
-			"sync admit",
-			"sync approve",
-			"sync decline",
-			"sync init",
-			"sync invite",
-			"sync join",
-			"sync join-space",
-			"sync leave",
-			"sync members",
-			"sync pull",
-			"sync push",
-			"sync remove",
-			"sync requests",
-			"sync set-role",
-			"sync space create",
+			...SYNC_LEAF_NAMES,
 			"sync spaces",
 			"sync status",
 			"telemetry off",
@@ -85,9 +71,8 @@ describe("schema", () => {
 		expect(codes).toEqual([...codes].sort())
 		expect(codes).toEqual(Object.keys(registry).sort())
 		// The store's codes are listed although no shipped command raises them yet.
-		for (const code of ["database_busy", "external_ref_conflict", "UNBALANCED_TRANSACTION"]) {
+		for (const code of ["database_busy", "external_ref_conflict", "UNBALANCED_TRANSACTION"])
 			expect(codes).toContain(code)
-		}
 		for (const entry of data.errors) {
 			expect(entry.exitCode).toBe(registry[entry.code as ErrorCode].exit)
 			expect(entry.retryable).toBe(RETRYABLE_CODES.includes(entry.code as ErrorCode))
