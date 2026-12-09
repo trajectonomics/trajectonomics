@@ -4,6 +4,7 @@
 
 import { languageTag, t, type I18nKey, type Lang } from "./i18n.ts";
 import type { SyncStatus } from "./api.ts";
+import { syncDeletedNoticePending } from "./syncDeleted.ts";
 
 export type { SyncStatus };
 
@@ -14,6 +15,7 @@ type HeldAuthor = SyncStatus["held"][number];
 export function offStatus(): SyncStatus {
   return {
     state: "off",
+    ledgerSpace: null,
     problem: null,
     reason: null,
     held: [],
@@ -50,6 +52,7 @@ const STATES: readonly SyncState[] = [
   "syncing",
   "held",
   "problem",
+  "deleted",
   "needs-setup",
 ];
 
@@ -111,6 +114,7 @@ export function parseSyncStatus(raw: unknown): SyncStatus {
   try {
     return {
       state: stateOf(raw.state),
+      ledgerSpace: textOrNull(raw.ledgerSpace),
       problem: textOrNull(raw.problem),
       reason: textOrNull(raw.reason),
       held: heldList(raw.held),
@@ -410,6 +414,7 @@ export function syncRowKey(status: SyncStatus, busy: boolean, recoveryPending: b
     case "needs-setup":
       return "syncRowAttention";
     case "problem":
+    case "deleted":
     case "locked":
       return "syncRowProblem";
     case "syncing":
@@ -421,11 +426,17 @@ export function syncRowKey(status: SyncStatus, busy: boolean, recoveryPending: b
 
 /**
  * Whether the Info button wears its dot: a hold, a restored phone, a problem other than an
- * unreachable server, or a recovery key the person has not confirmed yet.
+ * unreachable server, a recovery key the person has not confirmed yet, or a deleted space whose
+ * one-time notice the person has not seen yet (`deletedPending`, read from the seen mark by default).
  */
-export function syncNeedsAttention(status: SyncStatus, recoveryPending: boolean): boolean {
+export function syncNeedsAttention(
+  status: SyncStatus,
+  recoveryPending: boolean,
+  deletedPending: boolean = syncDeletedNoticePending(status),
+): boolean {
   if (recoveryPending) return true;
   if (status.state === "held" || status.state === "needs-setup") return true;
+  if (status.state === "deleted") return deletedPending;
   return status.state === "problem" && status.problem !== "relay-unreachable";
 }
 
@@ -437,6 +448,7 @@ export function syncIsOnHere(status: SyncStatus): boolean {
     case "syncing":
     case "held":
     case "problem":
+    case "deleted":
       return true;
     default:
       return false;

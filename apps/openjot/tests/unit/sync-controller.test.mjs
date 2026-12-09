@@ -288,7 +288,7 @@ test("a failed seal whose turn-off answers anything but off still locks Sync", a
 
 test("a sync run may start only once the store has booted, with no recovery key to confirm and a state that syncs", () => {
   const runnable = ["idle", "syncing", "held", "problem"];
-  const states = ["off", "locked", "needs-setup", ...runnable];
+  const states = ["off", "locked", "deleted", "needs-setup", ...runnable];
   for (const state of states) {
     const booted = { booted: true, status: statusOf(state), recoveryKey: null, busy: false };
     assert.equal(syncRunEnabled(booted), runnable.includes(state), `${state} once booted`);

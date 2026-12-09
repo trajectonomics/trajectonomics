@@ -1607,6 +1607,7 @@ export function runCommand(state: DemoState, command: string, args: Args, now: D
       // Sync is off in the Demo: there are no keys and no relay (`docs/sync-adapter.md`).
       return {
         state: "off",
+        ledgerSpace: null,
         problem: null,
         reason: null,
         held: [],
