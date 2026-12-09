@@ -1231,13 +1231,17 @@ fn state_record_of(value: &JsonValue) -> Result<super::merge::RecordState, SyncE
     })
 }
 
-/// Whether `stateHash` keeps a record: every record whose type does not start with `sync.`. A record that is not
-/// an object, or has no text type, is kept here and refused by the shape check that runs first.
+/// Whether `stateHash` keeps a record: every record whose type does not start with `sync.`. The prefix is read in
+/// UTF-16 code units, as TypeScript reads it, so a type with a lone surrogate after `sync.` is still a sync record.
+/// A record that is not an object, or has no text type, is kept here and refused by the shape check that runs first.
 fn kept_record(record: &JsonValue) -> bool {
-    !matches!(
-        record.get("type"),
-        Some(JsonValue::Str(record_type)) if record_type.starts_with("sync.")
-    )
+    let sync_prefix: Vec<u16> = "sync.".encode_utf16().collect();
+    let is_sync = match record.get("type") {
+        Some(JsonValue::Str(record_type)) => record_type.starts_with("sync."),
+        Some(JsonValue::IllFormed(units)) => units.starts_with(&sync_prefix),
+        _ => false,
+    };
+    !is_sync
 }
 
 /// Whether a value holds a lone surrogate, in a string or a member name, anywhere inside it.
