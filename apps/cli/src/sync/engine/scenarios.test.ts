@@ -17,11 +17,19 @@ const scenarios = `${vectors}scenarios/`
 const logs = (JSON.parse(readFileSync(`${vectors}log-fixtures.json`, "utf8")) as { logs: LogDefs })
 	.logs
 
+/** A `time` step moves the runner's clock for the steps after it. It is the environment, not an engine input. */
+type ClockStep = { readonly client: "time"; readonly nowMs: number }
+type RunnerStep = Input | ClockStep
+
 type ScenarioFile = {
 	readonly id: string
 	readonly start: EngineStart & { readonly nowMs: number }
-	readonly steps: readonly Input[]
+	readonly steps: readonly RunnerStep[]
 	readonly expect: { readonly steps: Verdict[][]; readonly state: EndState }
+}
+
+function isClockStep(step: RunnerStep): step is ClockStep {
+	return "client" in step && step.client === "time"
 }
 
 /** Deterministic bytes: the engine draws nonces only when it encrypts, and a replay repeats them. */
@@ -46,11 +54,17 @@ describe("hostile-relay scenarios", () => {
 				ScenarioFile,
 				"start" | "steps"
 			>
-			const { nowMs, ...start } = expanded.start
+			const { nowMs: startMs, ...start } = expanded.start
 			const random = counter()
 			let state = startEngine(start)
+			let nowMs = startMs
 			const steps: Verdict[][] = []
 			for (const input of expanded.steps) {
+				if (isClockStep(input)) {
+					nowMs = input.nowMs
+					steps.push([])
+					continue
+				}
 				const [next, output] = await step(state, input, { nowMs, random })
 				state = next
 				steps.push([...output.verdicts])

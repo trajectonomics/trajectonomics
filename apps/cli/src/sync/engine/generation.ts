@@ -2,9 +2,11 @@ import type { Working } from "./state"
 import type { Verdict } from "./types"
 
 /**
- * A new storage generation means the relay was restored (ADR 0002, decision 11). The device starts
- * from seq 0, marks what the relay lacks as it pulls, and the coming pull is not a first pull, so the
- * hold applies. A generation the device has not recorded yet is only recorded.
+ * A new storage generation means the relay was restored (ADR 0002, decision 11). The device starts from
+ * seq 0, marks what the relay lacks as it pulls, and the coming pull is not a first pull, so the hold
+ * applies. It also drops the open sync and the held, quarantined and waiting changes, because their seqs
+ * name other changes under the new generation (as OpenJot's `generation.rs` does). A generation the device
+ * has not recorded yet is only recorded.
  */
 export function generationStep(d: Working, generation: string | null): Verdict[] {
 	if (generation === null || generation === d.generation) return []
@@ -19,5 +21,9 @@ export function generationStep(d: Working, generation: string | null): Verdict[]
 	d.restore = new Set()
 	d.batch = undefined
 	d.cleanSincePush = false
+	d.sync = []
+	d.held = []
+	d.quarantined = []
+	d.waiting = []
 	return []
 }
