@@ -1,0 +1,21 @@
+{
+	// The hosted OpenJot MCP server at mcp.trajectonomics.com (mcp ADR 0001). Not deployed yet:
+	// the first deploy sets the secrets below with `wrangler secret put` (docs/runbooks/deploy.md).
+	"name": "mcp",
+	"main": "src/cloudflare/worker/index.ts",
+	"compatibility_date": "2026-11-01",
+	"workers_dev": false,
+	"routes": [{ "pattern": "mcp.trajectonomics.com", "custom_domain": true }],
+	"durable_objects": {
+		"bindings": [{ "name": "ACCOUNTS", "class_name": "McpObject" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["McpObject"] }],
+	"vars": {
+		"MCP_RELAY_URL": "https://sync.trajectonomics.com",
+		"MCP_RELAY_AUTH": "platform",
+		"MCP_ACCOUNT_ID": "traj-mcp"
+		// Secrets, set with `wrangler secret put`: `MCP_RELAY_TOKEN` (the MCP account's platform token),
+		// `MCP_IDENTITY_X25519_HEX` and `MCP_IDENTITY_ED25519_SEED_HEX` (the MCP reader identity),
+		// and `MCP_TOKENS` (`accountId=token,...`, one bearer token per person whose spaces it may read).
+	}
+}
