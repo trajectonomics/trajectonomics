@@ -45,7 +45,7 @@ pub(crate) use entry::adopt_whole_log;
 
 pub(crate) use commands::{
     accept_command, admit_command, create_space_command, decline_command, invite_command,
-    join_space_command, requests_command,
+    join_space_command, remove_command, requests_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
 pub use members::{RemoveOutcome, remove};
