@@ -11,7 +11,12 @@ export async function runJourney(journey: Journey, relayKind: RelayKind): Promis
 	if (phoneBin === undefined || phoneBin === "") {
 		throw new Error("SYNC_PHONE_BIN is not set: run the journeys with `bun run e2e`")
 	}
-	const world = await createWorld({ relayKind, phoneBin })
+	const cliBin = process.env["OPENRETIRE_BIN"]
+	const world = await createWorld({
+		relayKind,
+		phoneBin,
+		...(cliBin === undefined || cliBin === "" ? {} : { cliBin }),
+	})
 	const journeyOutcome = await outcomeOf(() => journey.run(world))
 	const finishOutcome = await outcomeOf(() => world.finish())
 	if (journeyOutcome !== undefined && finishOutcome !== undefined) {

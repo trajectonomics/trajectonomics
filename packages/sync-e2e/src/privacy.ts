@@ -1,11 +1,23 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 
-/** A value that may live only in a phone's own database: a memo, an amount, a password, a key or the token. */
-export type Needle = { readonly label: string; readonly text: string }
+/**
+ * A value the search looks for: data (a memo or an amount, which the devices themselves hold by
+ * design) or a secret (the password, a recovery key or the token, which must be nowhere but a
+ * device's own store). A haystack may skip a needle by its kind, where holding it is legitimate.
+ */
+export type Needle = {
+	readonly label: string
+	readonly text: string
+	readonly kind: "data" | "secret"
+}
 
-/** Bytes to search, under the label a report names them by. */
-export type Haystack = { readonly label: string; readonly bytes: Uint8Array }
+/** Bytes to search, under the label a report names them by. `skips` names needles this haystack may hold. */
+export type Haystack = {
+	readonly label: string
+	readonly bytes: Uint8Array
+	readonly skips?: (needle: Needle) => boolean
+}
 
 /** One needle found in one haystack. A report names both by label and never prints the needle's text. */
 export type Leak = { readonly needle: string; readonly haystack: string }
@@ -18,7 +30,7 @@ export function findLeaks(needles: readonly Needle[], haystacks: readonly Haysta
 		if (needle.text.length === 0) throw new RangeError(`the needle "${needle.label}" is empty`)
 		const pattern = Buffer.from(needle.text, "utf8")
 		for (const [index, haystack] of haystacks.entries()) {
-			if (buffers[index]?.includes(pattern))
+			if (haystack.skips?.(needle) !== true && buffers[index]?.includes(pattern))
 				leaks.push({ needle: needle.label, haystack: haystack.label })
 		}
 	}
@@ -53,14 +65,16 @@ export function amountNeedles(minorUnits: number, label: string): Needle[] {
 	const cents = String(minorUnits % 100).padStart(2, "0")
 	const decimal = `${whole}.${cents}`
 	const grouped = `${String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}`
-	const needles: Needle[] = [{ label: `${label} as decimal`, text: decimal }]
-	if (grouped !== decimal) needles.push({ label: `${label} with commas`, text: grouped })
+	const needles: Needle[] = [{ label: `${label} as decimal`, text: decimal, kind: "data" }]
+	if (grouped !== decimal)
+		needles.push({ label: `${label} with commas`, text: grouped, kind: "data" })
 	// A JSON number drops a trailing zero (`1234567.5`). A whole amount loses its point entirely, and seven digits alone
 	// would match base64 by chance, so that form is covered only by the minor units below.
 	if (cents.endsWith("0") && cents !== "00") {
-		needles.push({ label: `${label} as a JSON number`, text: `${whole}.${cents[0]}` })
+		needles.push({ label: `${label} as a JSON number`, text: `${whole}.${cents[0]}`, kind: "data" })
 	}
 	const digits = String(minorUnits)
-	if (digits.length >= 9) needles.push({ label: `${label} in minor units`, text: digits })
+	if (digits.length >= 9)
+		needles.push({ label: `${label} in minor units`, text: digits, kind: "data" })
 	return needles
 }

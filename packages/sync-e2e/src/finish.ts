@@ -1,3 +1,4 @@
+import type { CliSetup } from "./cli"
 import { databaseHaystacks, emptyProblems, haystacksOf } from "./haystacks"
 import type { Issuer } from "./issuer"
 import type { Phone } from "./phone"
@@ -21,6 +22,7 @@ export type WorldState = {
 	readonly issuer: Issuer | undefined
 	readonly sink: Sink
 	readonly phones: PhoneSetup[]
+	readonly clis: CliSetup[]
 	readonly needles: Needle[]
 	readonly memos: Needle[]
 	readonly keep: boolean
@@ -75,7 +77,11 @@ function controlProblems(state: WorldState): string[] {
 }
 
 async function closeWorld(state: WorldState): Promise<void> {
-	await Promise.allSettled([...state.phones.map((setup) => setup.proxy.stop()), state.relay.stop()])
+	await Promise.allSettled([
+		...state.phones.map((setup) => setup.proxy.stop()),
+		...state.clis.map((setup) => setup.proxy.stop()),
+		state.relay.stop(),
+	])
 	state.issuer?.stop()
 	state.sink.stop()
 	if (state.keep) {

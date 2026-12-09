@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
+import { Cli } from "../src/cli"
 import { Phone } from "../src/phone"
 import { startSink } from "../src/sink"
 import { makeTempDir, removeTempDirs } from "../src/temp"
@@ -32,3 +33,37 @@ test("the real sync-phone's requests to anywhere but loopback reach the sink", a
 		sink.stop()
 	}
 }, 120_000)
+
+/**
+ * The same proof for the compiled `openretire` binary: Bun's fetch honours the proxy variables here
+ * too, so a join to a relay that is not on loopback lands at the sink as a `CONNECT`, and the CLI
+ * reports the relay unreachable (exit 3). Skipped, with this name as the reason, when no binary is set.
+ */
+const CLI_BIN = process.env["OPENRETIRE_BIN"]
+
+test.skipIf(CLI_BIN === undefined || CLI_BIN === "")(
+	"the real openretire CLI's requests to anywhere but loopback reach the sink",
+	async () => {
+		const bin = CLI_BIN ?? ""
+		const sink = startSink()
+		try {
+			const cli = new Cli(
+				{ home: makeTempDir("cli-sink-home"), trajHome: makeTempDir("cli-sink-traj") },
+				bin,
+				sink.url,
+			)
+			await cli.json(["init"])
+			const refused = await cli.fail(["sync", "join", "--relay", "https://relay.example.com"], {
+				stdin: PASSWORD,
+				token: "t".repeat(32),
+			})
+			expect(refused.exit).toBe(3)
+			expect(refused.error.code).toBe("sync_relay_unreachable")
+			const seen = sink.records().map((bytes) => new TextDecoder().decode(bytes))
+			expect(seen.some((text) => text.startsWith("CONNECT relay.example.com:443"))).toBe(true)
+		} finally {
+			sink.stop()
+		}
+	},
+	120_000,
+)

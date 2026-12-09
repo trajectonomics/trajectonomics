@@ -25,8 +25,9 @@ name: CI
 #                         the sync journeys (sync-e2e.yml, a reusable workflow): a real relay and headless
 #                         phones behind recording proxies, and a privacy search after each journey. It runs
 #                         on a change to the sync stack (apps/relay, packages/sync-core, packages/sync-e2e,
-#                         the sync-phone crate in apps/openjot/src-tauri, bun.lock, turbo.json, tooling/config/)
-#                         or to ci.yml, sync-e2e.yml or .github/actions/, and nightly
+#                         the sync-phone crate in apps/openjot/src-tauri, the openretire CLI in apps/cli,
+#                         bun.lock, turbo.json, tooling/config/) or to ci.yml, sync-e2e.yml or
+#                         .github/actions/, and nightly
 #   Check                 the required check: fails when any job above failed. Branch protection
 #                         requires this name, so keep it.
 #
@@ -130,7 +131,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          sync_paths='^(apps/openjot/src-tauri/|apps/relay/|packages/sync-core/|packages/sync-e2e/|bun\.lock$|turbo\.json$|tooling/config/|\.github/workflows/(ci|sync-e2e)\.yml$|\.github/actions/)'
+          sync_paths='^(apps/openjot/src-tauri/|apps/relay/|apps/cli/|packages/sync-core/|packages/sync-e2e/|bun\.lock$|turbo\.json$|tooling/config/|\.github/workflows/(ci|sync-e2e)\.yml$|\.github/actions/)'
           run=true
           if [ "$EVENT_NAME" = pull_request ] || [ "$EVENT_NAME" = merge_group ]; then
             run=false

@@ -1,16 +1,12 @@
 #!/usr/bin/env bun
 /**
  * Runs the sync end-to-end journeys (`bun run e2e`). It builds sync-core, which the relay imports,
- * then the `sync-phone` binary unless `SYNC_PHONE_BIN` names one, then runs the chosen relay's test
- * file with `bun test`. Its exit code is the test run's.
+ * then the `sync-phone` and `openretire` binaries unless their env vars name ones, then runs the
+ * chosen relay's test file with `bun test`. Its exit code is the test run's.
  */
-import { existsSync, mkdirSync } from "node:fs"
-import { homedir } from "node:os"
-import { join, resolve } from "node:path"
+import { existsSync } from "node:fs"
+import { buildSyncCore, cliBinary, envWith, PACKAGE, phoneBinary, run } from "./e2e-binaries"
 
-const PACKAGE = resolve(import.meta.dir, "..")
-const REPO = resolve(PACKAGE, "..", "..")
-const APP = join(REPO, "apps", "openjot", "src-tauri")
 const RELAYS = ["sqlite", "durable"]
 const JOURNEY_TIMEOUT_MS = "600000"
 
@@ -21,66 +17,10 @@ function relayOf(argv: readonly string[]): string | undefined {
 	return relay !== undefined && RELAYS.includes(relay) ? relay : undefined
 }
 
-/** This process's environment, with `extra` set over it. Undefined values are left out. */
-function envWith(extra: Record<string, string>): Record<string, string> {
-	const env: Record<string, string> = {}
-	for (const [name, value] of Object.entries(process.env)) {
-		if (value !== undefined) env[name] = value
-	}
-	return { ...env, ...extra }
-}
-
-/** Runs a command with its output shown, and returns its exit code. */
-async function run(
-	command: readonly string[],
-	cwd: string,
-	env: Record<string, string>,
-): Promise<number> {
-	const proc = Bun.spawn([...command], { cwd, env, stdout: "inherit", stderr: "inherit" })
-	return proc.exited
-}
-
-/** The relay imports sync-core's `dist`, so the journeys build it first. */
-function buildSyncCore(): Promise<number> {
-	if (process.env["SYNC_E2E_SKIP_BUILD"] === "1") return Promise.resolve(0)
-	return run(
-		[
-			process.execPath,
-			"x",
-			"turbo",
-			"run",
-			"build",
-			"--filter=@trajectonomics/sync-core",
-			"--concurrency=2",
-		],
-		REPO,
-		envWith({}),
-	)
-}
-
-/** The cargo to run: `$CARGO`, else the rustup install, else whatever is on `PATH`. */
-function cargo(): string {
-	const given = process.env["CARGO"]
-	if (given !== undefined && given !== "") return given
-	const rustup = join(homedir(), ".cargo", "bin", "cargo")
-	return existsSync(rustup) ? rustup : "cargo"
-}
-
-/** The `sync-phone` binary: `SYNC_PHONE_BIN` when it is set, else built from the app's crate. */
-async function phoneBinary(): Promise<{ readonly path: string } | { readonly exit: number }> {
-	const given = process.env["SYNC_PHONE_BIN"]
-	if (given !== undefined && given !== "") return { path: resolve(given) }
-	mkdirSync(join(REPO, "apps", "openjot", "build"), { recursive: true })
-	const built = await run(
-		[cargo(), "build", "--features", "sync-harness", "--bin", "sync-phone"],
-		APP,
-		envWith({}),
-	)
-	if (built !== 0) return { exit: built }
-	const target = process.env["CARGO_TARGET_DIR"]
-	const targetDir =
-		target === undefined || target === "" ? join(APP, "target") : resolve(APP, target)
-	return { path: join(targetDir, "debug", "sync-phone") }
+/** The test-name filter to forward to `bun test`: `-t <name>`, like `--relay`. Absent when none is given. */
+function testNameOf(argv: readonly string[]): string | undefined {
+	const index = argv.indexOf("-t")
+	return index === -1 ? undefined : argv[index + 1]
 }
 
 /** The test files each relay kind runs, beside the sink canary every run starts with. */
@@ -90,9 +30,10 @@ function testFiles(relay: string): string[] {
 }
 
 async function main(): Promise<number> {
-	const relay = relayOf(process.argv.slice(2))
+	const argv = process.argv.slice(2)
+	const relay = relayOf(argv)
 	if (relay === undefined) {
-		console.error(`usage: bun run e2e [--relay ${RELAYS.join(" | ")}]`)
+		console.error(`usage: bun run e2e [--relay ${RELAYS.join(" | ")}] [-t <name>]`)
 		return 2
 	}
 	if (relay === "durable" && Bun.which("node") === null) {
@@ -107,10 +48,24 @@ async function main(): Promise<number> {
 		console.error(`sync-phone was not built at ${phone.path}`)
 		return 1
 	}
+	const cli = await cliBinary()
+	if (!("path" in cli)) return cli.exit
+	if (!existsSync(cli.path)) {
+		console.error(`openretire was not built at ${cli.path}`)
+		return 1
+	}
+	const name = testNameOf(argv)
 	return run(
-		[process.execPath, "test", "--timeout", JOURNEY_TIMEOUT_MS, ...testFiles(relay)],
+		[
+			process.execPath,
+			"test",
+			"--timeout",
+			JOURNEY_TIMEOUT_MS,
+			...(name === undefined ? [] : ["-t", name]),
+			...testFiles(relay),
+		],
 		PACKAGE,
-		envWith({ SYNC_PHONE_BIN: phone.path }),
+		envWith({ SYNC_PHONE_BIN: phone.path, OPENRETIRE_BIN: cli.path }),
 	)
 }
 
