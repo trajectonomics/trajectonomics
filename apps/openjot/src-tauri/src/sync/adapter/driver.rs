@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::sync::adapter::copy;
 use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
-use crate::sync::adapter::share::detach::{detach_space, tombstoned_spaces};
+use crate::sync::adapter::share::detach::{demoted_ledger_home, detach_space, tombstoned_spaces};
 use crate::sync::adapter::share::ledger::latest_add_author;
 use crate::sync::adapter::store::{self, JoinRow};
 use crate::sync::adapter::{OsRandom, RunReport, Session, now_ms};
@@ -486,6 +486,22 @@ impl<'a, R: RelayPort> Run<'a, R> {
         })
     }
 
+    /// Takes the ledger home when this account was demoted in the ledger space (cli ADR 0095, section 11a). A move marks the
+    /// personal space as needing a pass: the tombstone of its `sync.ledger` pointer and the moved rows are in its state but not
+    /// pushed yet. A store failure drops the session, as a departure does.
+    fn demote_ledger_home(&mut self) -> Result<(), Stop> {
+        let moved = demoted_ledger_home(self.db, self.session).map_err(|code| {
+            if code == STORE_FAILED {
+                self.lost = true;
+            }
+            Stop::Problem(code.to_string())
+        })?;
+        if moved {
+            self.personal_stale = true;
+        }
+        Ok(())
+    }
+
     /// Follows the pointer, but never lets an unreadable ledger space stop the run (ADR 0010, decision 7: a ledger
     /// space that can't be read leaves the pointer and the ledger as they are, with a warning). Only an
     /// `Unreachable` failure ends the run; any other refusal adds `ledger-space-unreadable` to the run's warnings.
@@ -783,6 +799,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
             if let Some(reason) = reason {
                 let space = self.space.clone();
                 return self.depart(&space, reason);
+            }
+            // A ledger holder demoted to a role that cannot write takes its ledger home (cli ADR 0095, section 11a). The check
+            // reads the ledger's own log, so it runs on the ledger's pass, and this pass goes on as a reader's, pulling only.
+            if self.space == self.session.ledger_space {
+                self.demote_ledger_home()?;
             }
         }
         let outputs = self.step(Input::Recheck)?;
