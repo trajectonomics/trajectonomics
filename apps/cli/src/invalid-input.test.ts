@@ -51,6 +51,8 @@ const STATE_FIRST: Record<string, { code: string; exit: number }> = {
 	"sync join": { code: "sync_password_wrong", exit: 3 },
 	"sync pull": { code: "sync_not_set_up", exit: 2 },
 	"sync push": { code: "sync_not_set_up", exit: 2 },
+	"sync requests": { code: "sync_not_set_up", exit: 2 },
+	"sync spaces": { code: "sync_not_set_up", exit: 2 },
 }
 
 /** A command may raise its own CLI sentence for a missing input, outside the table. */
