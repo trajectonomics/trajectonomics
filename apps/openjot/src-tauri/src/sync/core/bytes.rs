@@ -138,6 +138,20 @@ pub fn from_hex(hex: &str) -> Result<Vec<u8>, SyncError> {
         .collect()
 }
 
+/// Parses lowercase hexadecimal of even length, for hex a relay or another device sent (ADR 0011, decision 4). An
+/// uppercase digit is `BadCharacter`. Odd length and a character that is not hex keep [`from_hex`]'s `InvalidInput`,
+/// as `fromLowerHex` in `packages/sync-core/src/bytes.ts` does.
+pub fn from_lower_hex(hex: &str) -> Result<Vec<u8>, SyncError> {
+    let bytes = from_hex(hex)?;
+    if hex.bytes().any(|digit| digit.is_ascii_uppercase()) {
+        return Err(SyncError::new(
+            SyncErrorCode::BadCharacter,
+            "expected lowercase hexadecimal",
+        ));
+    }
+    Ok(bytes)
+}
+
 fn nibble(digit: u8) -> Option<u8> {
     match digit {
         b'0'..=b'9' => Some(digit - b'0'),

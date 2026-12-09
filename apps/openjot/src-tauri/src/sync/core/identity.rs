@@ -5,7 +5,7 @@
 
 use zeroize::Zeroizing;
 
-use super::bytes::{Random, concat, draw_bytes, expect_length, from_hex, to_hex, utf8};
+use super::bytes::{Random, concat, draw_bytes, expect_length, from_lower_hex, to_hex, utf8};
 use super::ed25519::{ed25519_public_key, x25519_public_key};
 use super::errors::SyncError;
 use super::labels::IDENTITY;
@@ -56,7 +56,7 @@ pub fn seal_identity(
 /// Opens the identity's private keys under the ARK and derives their public halves.
 pub fn open_identity(ark: &[u8], encrypted_identity: &str) -> Result<Identity, SyncError> {
     expect_length("account root key", ark, ARK_BYTES)?;
-    let sealed = from_hex(encrypted_identity)?;
+    let sealed = from_lower_hex(encrypted_identity)?;
     let plaintext = Zeroizing::new(open(ark, &sealed, &utf8(IDENTITY))?);
     let plaintext = expect_length(
         "identity keys",
@@ -107,6 +107,11 @@ mod tests {
         assert_eq!(
             open_identity(&[0x53u8; 32], &sealed).unwrap_err().code,
             SyncErrorCode::AuthenticationFailed
+        );
+        // Hex from a relay is lowercase only (root ADR 0011, decision 4): the same bytes in uppercase are refused.
+        assert_eq!(
+            open_identity(&ark, &sealed.to_uppercase()).unwrap_err().code,
+            SyncErrorCode::BadCharacter
         );
         assert_eq!(
             open_identity(&[0x51u8; 31], &sealed).unwrap_err().code,

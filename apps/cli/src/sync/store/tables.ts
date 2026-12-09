@@ -1,115 +1,97 @@
 import type { Database } from "bun:sqlite"
-import { canonicalize, type JsonObject, type RecordState } from "@trajectonomics/sync-core"
+import { canonicalize, type JsonObject } from "@trajectonomics/sync-core"
 
-// Typed access to the sync tables of schema step 7 (cli ADR-0095 §3). Each write is one statement
-// per row, and the caller runs it inside the transaction that also applies the change it records.
+// Typed access to the sync state (cli ADR-0095 §3, schema steps 7 and 8). The fields of the device live once, in
+// `sync_device`. Each space has one `sync_state` row. The records and the per-space lists are in their own modules.
+
+/** The kinds of space a device syncs (ADR-0010, decisions 6 to 8). */
+export type SpaceKind = "personal" | "household" | "summary"
 
 /**
- * The cursor, the clocks and the snapshot fields that have no table of their own (cli ADR-0095 §3): the
- * single row of `sync_state`. `logState`, `sync` and `restore` hold the sync engine's own types as JSON;
- * the driver casts them back, so the Store never imports the engine.
+ * The fields of the sync state that belong to the device, once for every space (cli ADR-0095 §3). `logState`, `sync` and
+ * `restore` are per space and hold the sync engine's own types as JSON; the driver casts them back, so the Store never
+ * imports the engine.
  */
-export type SyncMeta = {
+export type DeviceMeta = {
+	/** The device's newest clock: each space's engine starts from it, and a write keeps the greatest it has seen. */
+	clock: string
+	me: string
+	deviceId: string | null
+	/** The newest key bundle version the device has verified. */
+	bundleVersion: number | null
+	/** The space whose records map to the ledger's rows (ADR-0010, decision 7). */
+	ledgerSpace: string
+}
+
+/** The fields of the sync state that belong to one space: its cursor, its log, its comparison and its restore. */
+export type SpaceMeta = {
 	/** The save this state is: each write counts up from the rev it loaded, so a write from an older rev is stale (ADR-0095 §5). */
 	rev: number
 	generation: string | null
 	highestSeq: number
 	log: { n: number; head: string }
 	firstPull: boolean
-	clock: string
-	bundleVersion: number | null
 	lastAppliedSeq: number
 	cleanSincePush: boolean
 	comparison: JsonObject | null
 	gone: JsonObject | null
-	me: string
-	deviceId: string | null
 	knownHeads: string[]
 	logState: JsonObject
 	sync: JsonObject[]
 	restore: string[] | null
 }
 
-export type SyncState = { spaceId: string; meta: SyncMeta }
+/** One space's `sync_state` row. */
+export type SpaceState = { spaceId: string; kind: SpaceKind; meta: SpaceMeta }
 
-/** A record as the store keeps it: its merged fields, the values it last agreed with, and its review codes. */
-export type StoredRecord = RecordState & {
-	applied: JsonObject | null
-	dirty: boolean
-	review: string[] | null
-}
-
-/** Whether this ledger has been turned on for sync: its `sync_state` row exists. */
+/** Whether this ledger has been turned on for sync: its `sync_device` row exists. */
 export function syncEnabled(db: Database): boolean {
-	return db.query("SELECT 1 FROM sync_state WHERE id = 1").get() !== null
+	return db.query("SELECT 1 FROM sync_device WHERE id = 1").get() !== null
 }
 
-export function readState(db: Database): SyncState | null {
-	const row = db
-		.query<{ space_id: string; meta: string }, []>(
-			"SELECT space_id, meta FROM sync_state WHERE id = 1",
-		)
-		.get()
-	if (row === null) return null
-	const meta = JSON.parse(row.meta) as Omit<SyncMeta, "rev"> & { readonly rev?: number }
-	return { spaceId: row.space_id, meta: { ...meta, rev: meta.rev ?? 0 } }
+/** The device's fields, or null when sync is not turned on for this ledger. */
+export function readDevice(db: Database): DeviceMeta | null {
+	const row = db.query<{ meta: string }, []>("SELECT meta FROM sync_device WHERE id = 1").get()
+	return row === null ? null : (JSON.parse(row.meta) as DeviceMeta)
 }
 
-/** The rev of the stored sync state, or 0 when none is stored: a write checks it inside its transaction. */
-export function storedRev(db: Database): number {
-	return readState(db)?.meta.rev ?? 0
-}
-
-export function writeState(db: Database, state: SyncState): void {
+export function writeDevice(db: Database, meta: DeviceMeta): void {
 	db.run(
-		`INSERT INTO sync_state (id, space_id, meta) VALUES (1, ?1, ?2)
-		ON CONFLICT (id) DO UPDATE SET space_id = excluded.space_id, meta = excluded.meta`,
-		[state.spaceId, canonicalize(state.meta as unknown as JsonObject)],
+		`INSERT INTO sync_device (id, meta) VALUES (1, ?1)
+		ON CONFLICT (id) DO UPDATE SET meta = excluded.meta`,
+		[canonicalize(meta as unknown as JsonObject)],
 	)
 }
 
-type RecordRow = {
-	type: string
-	id: string
-	fields: string
-	applied: string | null
-	dirty: number
-	review: string | null
-}
-
-/** Every record the store holds, in type then id order. */
-export function readRecords(db: Database): StoredRecord[] {
+/** The ids of every space this device holds a sync state for, in id order. */
+export function listSpaces(db: Database): string[] {
 	return db
-		.query<RecordRow, []>(
-			"SELECT type, id, fields, applied, dirty, review FROM sync_record ORDER BY type, id",
-		)
+		.query<{ space_id: string }, []>("SELECT space_id FROM sync_state ORDER BY space_id")
 		.all()
-		.map((row) => ({
-			type: row.type,
-			id: row.id,
-			fields: JSON.parse(row.fields) as StoredRecord["fields"],
-			applied: row.applied === null ? null : (JSON.parse(row.applied) as JsonObject),
-			dirty: row.dirty === 1,
-			review: row.review === null ? null : (JSON.parse(row.review) as string[]),
-		}))
+		.map((row) => row.space_id)
 }
 
-/** Stores each record, replacing the one with its type and id (cli ADR-0095 §3). */
-export function writeRecords(db: Database, records: readonly StoredRecord[]): void {
-	const statement = db.query(
-		`INSERT INTO sync_record (type, id, fields, applied, dirty, review)
-		VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-		ON CONFLICT (type, id) DO UPDATE SET fields = excluded.fields, applied = excluded.applied,
-		dirty = excluded.dirty, review = excluded.review`,
-	)
-	for (const record of records) {
-		statement.run(
-			record.type,
-			record.id,
-			canonicalize(record.fields as unknown as JsonObject),
-			record.applied === null ? null : canonicalize(record.applied),
-			record.dirty ? 1 : 0,
-			record.review === null ? null : canonicalize(record.review),
+/** One space's sync state, or null when the device holds none for it. */
+export function readSpace(db: Database, spaceId: string): SpaceState | null {
+	const row = db
+		.query<{ kind: SpaceKind; meta: string }, [string]>(
+			"SELECT kind, meta FROM sync_state WHERE space_id = ?1",
 		)
-	}
+		.get(spaceId)
+	if (row === null) return null
+	const meta = JSON.parse(row.meta) as Omit<SpaceMeta, "rev"> & { readonly rev?: number }
+	return { spaceId, kind: row.kind, meta: { ...meta, rev: meta.rev ?? 0 } }
+}
+
+/** The rev of a space's stored sync state, or 0 when none is stored: a write checks it inside its transaction. */
+export function storedRev(db: Database, spaceId: string): number {
+	return readSpace(db, spaceId)?.meta.rev ?? 0
+}
+
+export function writeSpace(db: Database, state: SpaceState): void {
+	db.run(
+		`INSERT INTO sync_state (space_id, kind, meta) VALUES (?1, ?2, ?3)
+		ON CONFLICT (space_id) DO UPDATE SET kind = excluded.kind, meta = excluded.meta`,
+		[state.spaceId, state.kind, canonicalize(state.meta as unknown as JsonObject)],
+	)
 }

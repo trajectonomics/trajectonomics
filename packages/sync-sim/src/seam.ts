@@ -1,0 +1,81 @@
+import type { Clock, JsonValue, LogState, RecordState } from "@trajectonomics/sync-core"
+import type { Reply } from "./relay"
+import type { Sim } from "./sim-types"
+
+/** What a device is. `model` is the TypeScript model (`device*.ts`); the OpenJot device joins it next. */
+export type DeviceKind = "model"
+
+/** One device's copy of a space, as the final checks read it: its records, how many are dirty, its replayed log. */
+export type SpaceCopy = {
+	readonly records: readonly RecordState[]
+	readonly dirty: number
+	readonly state: LogState | undefined
+}
+
+/** The fields one edit sets, each with its value, in the order their clocks are ticked. */
+export type FieldEdits = ReadonlyArray<readonly [string, JsonValue]>
+
+/**
+ * A device as the simulator drives it (ADR 0008). The generic code (events, the tick, the settle and
+ * the checks) reaches a device only through this interface. The model device (`model-seam.ts`) answers
+ * each member by calling the functions that answered it before the seam, in the same order.
+ */
+export interface SimDevice {
+	readonly kind: DeviceKind
+	readonly index: number
+	readonly id: string
+	readonly account: number
+	drift: number
+	online: boolean
+	restartAt: number | undefined
+	readonly holdsDetected: number
+	readonly quarantines: number
+	/** The spaces the device holds, ascending: the order the model's map iterates in. */
+	spaces(): readonly number[]
+	has(space: number): boolean
+	/** A local edit in a space. `undefined` when the device holds no copy of it. */
+	edit(sim: Sim, space: number, type: string, id: string, fields: FieldEdits): Clock | undefined
+	recordOf(space: number, type: string, id: string): RecordState | undefined
+	/** Sends a push or a pull for a space. */
+	sync(sim: Sim, space: number, kind: "push" | "pull"): void
+	/** Writes the device's own `sync.device` record for a space. */
+	noteDevice(sim: Sim, space: number): void
+	/** Whether a request is in flight. */
+	busy(): boolean
+	dirtyCount(space: number): number
+	holdsSomething(): boolean
+	/** The person's answer to the device's oldest held pull. */
+	decide(sim: Sim, approve: boolean): void
+	/** The id of the push in flight, if one is. */
+	pushInFlight(): string | undefined
+	/** Drops the request in flight once it has waited past the timeout. */
+	expire(sim: Sim): void
+	/** An answer from the network. */
+	receive(sim: Sim, reply: Reply): void
+	/** The per-tick retry of the quarantined clocks. */
+	retry(sim: Sim): void
+	/** A crash loses the request in flight. The generic code sets `online` and `restartAt`. */
+	crash(): void
+	/** A clone: a new device at `index` with a copy of this one's state. */
+	clone(sim: Sim, index: number): SimDevice
+	/** One settle act for the device. Returns whether it sent a push. */
+	settleAct(sim: Sim, mayPush: boolean): boolean
+	/** Whether a push is in flight. */
+	pushing(): boolean
+	/** Whether the device has nothing in flight and has pushed what its writers hold dirty. */
+	drained(sim: Sim): boolean
+	/** Whether the device has no held pull and no quarantined clock. */
+	quiet(): boolean
+	/** Decides the device's held pulls, drawing from `rng` in the model's order. */
+	settleDecide(sim: Sim, rng: () => number, mayDeny: boolean): void
+	/** After the settle's 50-hour clock shift. */
+	shifted(sim: Sim): void
+	/** The device's copy of a space, as the final checks read it. */
+	view(sim: Sim, space: number): SpaceCopy
+	/** The device's checks after each tick. */
+	checkTick(sim: Sim): void
+	/** The hold check once settled. */
+	checkHolds(sim: Sim): void
+	/** Frees the device's handles. A no-op for the model. */
+	close(): void
+}

@@ -82,6 +82,180 @@
           "v": 1
         }
       }
+    },
+    {
+      "name": "a field value nested 61 levels is read, the document reaching level 64",
+      "op": "record-decrypt",
+      "inputs": {
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "epoch": 2,
+        "blindId": "8cbf0ecdc0d76c04cf0a1eed37e77235",
+        "ciphertext": "01cab2809108c0d6819b2c116d8ae756d503925ee76c424e6dc21f34bf73514677ce8f9549224fea6ba07fa6a89f5df9d56843b707c7878ac6431cdb2dbe1aeb55653524c9c4e4318d11fbf5c71f2d373bb4cf0ba5fc5845cd304e496f940d7680a57753f2c276e8652afc0161cc1a9ee4c721b2e56d47a3146a3534a3776051407325f8742528860914c61cf18ffb7ede45d62c2ee70373c9731adc81fbce298ca2259a75177e36741b705c5582c98103e72040e848818f78e724128a7907e4a8568388a9bbd681bad734a6bae6466f000c5935f5ce26e611b0c14d4aaf1046040a13865bb1c6cbd26dbe2120c165a4ce993d58053341"
+      },
+      "outputs": {
+        "record": {
+          "device": "device-1",
+          "fields": {
+            "deep": [
+              [
+                [
+                  [
+                    [
+                      [
+                        [
+                          [
+                            [
+                              [
+                                [
+                                  [
+                                    [
+                                      [
+                                        [
+                                          [
+                                            [
+                                              [
+                                                [
+                                                  [
+                                                    [
+                                                      [
+                                                        [
+                                                          [
+                                                            [
+                                                              [
+                                                                [
+                                                                  [
+                                                                    [
+                                                                      [
+                                                                        [
+                                                                          [
+                                                                            [
+                                                                              [
+                                                                                [
+                                                                                  [
+                                                                                    [
+                                                                                      [
+                                                                                        [
+                                                                                          [
+                                                                                            [
+                                                                                              [
+                                                                                                [
+                                                                                                  [
+                                                                                                    [
+                                                                                                      [
+                                                                                                        [
+                                                                                                          [
+                                                                                                            [
+                                                                                                              [
+                                                                                                                [
+                                                                                                                  [
+                                                                                                                    [
+                                                                                                                      [
+                                                                                                                        [
+                                                                                                                          [
+                                                                                                                            [
+                                                                                                                              [
+                                                                                                                                [
+                                                                                                                                  [
+                                                                                                                                    [
+                                                                                                                                      []
+                                                                                                                                    ]
+                                                                                                                                  ]
+                                                                                                                                ]
+                                                                                                                              ]
+                                                                                                                            ]
+                                                                                                                          ]
+                                                                                                                        ]
+                                                                                                                      ]
+                                                                                                                    ]
+                                                                                                                  ]
+                                                                                                                ]
+                                                                                                              ]
+                                                                                                            ]
+                                                                                                          ]
+                                                                                                        ]
+                                                                                                      ]
+                                                                                                    ]
+                                                                                                  ]
+                                                                                                ]
+                                                                                              ]
+                                                                                            ]
+                                                                                          ]
+                                                                                        ]
+                                                                                      ]
+                                                                                    ]
+                                                                                  ]
+                                                                                ]
+                                                                              ]
+                                                                            ]
+                                                                          ]
+                                                                        ]
+                                                                      ]
+                                                                    ]
+                                                                  ]
+                                                                ]
+                                                              ]
+                                                            ]
+                                                          ]
+                                                        ]
+                                                      ]
+                                                    ]
+                                                  ]
+                                                ]
+                                              ]
+                                            ]
+                                          ]
+                                        ]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ],
+              1
+            ]
+          },
+          "id": "acct-cash",
+          "type": "account",
+          "v": 1
+        }
+      }
+    },
+    {
+      "name": "a field value holding the member $serde_json::private::RawValue is read",
+      "op": "record-decrypt",
+      "inputs": {
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "epoch": 2,
+        "blindId": "8cbf0ecdc0d76c04cf0a1eed37e77235",
+        "ciphertext": "01cd2db8d3dfd245112ffd9f5e708275afb1f937756a5b4c4f2d8c8de2e6850d2e991cc5b69136ca12a996828beafb4b7e47a2d7784d6702d23b35e1b61a0cf70a3631b52e801ee98371d31f9d5e4546dbc2063790d128e5391886f2764ad6f1b72e636d34b20e77f3921bcf41f973552a0d36f7845b78f623c197084262e9952e68d335345c123fa754217b7baad764b8397c819d81d20450b5afa2c168b495652384"
+      },
+      "outputs": {
+        "record": {
+          "device": "device-1",
+          "fields": {
+            "note": [
+              {
+                "$serde_json::private::RawValue": "x"
+              },
+              1
+            ]
+          },
+          "id": "acct-cash",
+          "type": "account",
+          "v": 1
+        }
+      }
     }
   ]
 }

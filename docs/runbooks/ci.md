@@ -7,22 +7,24 @@ because the Dashboard (`apps/web`) is slow enough that one job for everything no
 
 | Job (check name) | Runs | When |
 |---|---|---|
-| `Plan` | decides whether the web jobs and the auth browser job run | always |
+| `Plan` | decides whether the web jobs, the auth browser job and the sync end-to-end job run | always |
 | `Check packages` | `turbo run check` for every package except `@trajectonomics/web`, then the repository guards | always |
 | `Check web` | the web package's typecheck (`turbo run typecheck`), then its lint, `./src` tests and build (`turbo run lint test:src build`) | a pull request that affects `@trajectonomics/web` or `@trajectonomics/cli`, or that changes `ci.yml` or `.github/actions/`; every push to main and manual run |
 | `Check web scripts (1)` ... `(6)` | one shard of `bun test ./scripts` in `apps/web`: `turbo run @trajectonomics/cli#build @trajectonomics/web#demo`, then `bun run test:scripts --shard=N/6` | same as `Check web` |
 | `Check web browser (1)` ... `(2)` | one shard of the browser checks over the built Demo: `turbo run @trajectonomics/cli#build @trajectonomics/web#build`, then `turbo run @trajectonomics/web#build:hosted`, then `bun run test:browser --shard=N/2` in `apps/web` | same as `Check web` |
 | `Check auth browser` | `turbo run build --filter=@trajectonomics/brand`, then `bun run test:e2e` in `apps/auth`: the built pages, a scratch local D1 and Chromium | a pull request that affects `@trajectonomics/auth`, or that changes `ci.yml` or `.github/actions/`; every push to main and manual run |
-| `Check` | fails unless every job above passed (a skipped web or auth job passes only when `Plan` said to skip it) | always |
+| `Check sync end-to-end` | `sync-e2e.yml`, a reusable workflow: `bun run e2e --relay <kind>` in `packages/sync-e2e` for each kind (`sqlite`, `durable`), the journeys on a real relay with headless phones, and a privacy search after each | a pull request or merge queue entry that touches the sync stack, and a push to `main` that does (see below); every night at 03:30 UTC; a manual run |
+| `Check` | fails unless every job above passed (a skipped web, auth or sync job passes only when `Plan` said to skip it) | always |
 
 Branch protection requires `Check` and `Conventional title`. Keep the job named `Check`, and add the
 id of any new job to its `needs`: `tooling/guards/ci-web-split.test.ts` fails when it is missing.
 
 - **`Check` judges all of `needs`, not a list of job names.** Its script reads `toJSON(needs)`: every
   job must be `success`, and a job may be `skipped` only when `Plan` said to skip it (`Plan` and
-  `Check packages` may never be skipped; the web jobs read `Plan`'s `web` output, and `Check auth
-  browser` its `auth` output). A job added to `needs` is therefore judged with no edit to the script,
-  and a failing one fails `Check`.
+  `Check packages` may never be skipped; the web jobs read `Plan`'s `web` output, `Check auth
+  browser` its `auth` output, and `Check sync end-to-end` its `sync` output). A job added to `needs`
+  is judged with no edit to the script, and a failing one fails `Check`. A job that `Plan` gates also
+  needs its output named in the `planned` map of that script.
 - **`Check` runs with `if: always()`,** not `!cancelled()`. A cancelled run (a new push, or a person)
   then fails `Check`. GitHub counts a skipped required check as passing, so a skipped `Check` would let a
   cancelled run look green.
@@ -150,6 +152,40 @@ the shards, which it runs beside.
 browser cache as the web browser job; it needs no Cloudflare credential and no secret, because the
 run never leaves the runner. `apps/auth/AGENTS.md` lists what the suite checks. The HTML report and
 the traces are uploaded on failure as `auth-playwright-report`.
+
+## The sync end-to-end journeys (#1383)
+
+`Check sync end-to-end` runs the journeys of `packages/sync-e2e` on both relay builds, one matrix job each: the
+self-hosted Bun + SQLite relay (`sqlite`, in none-auth and platform mode) and the hosted Worker under `wrangler dev`
+(`durable`). Each job runs a real relay as a process,
+headless `sync-phone` phones behind recording proxies, a sink for any traffic that must not leave, and a
+privacy search after every journey. The job is `.github/workflows/sync-e2e.yml`, a reusable workflow. `ci.yml`
+calls it, and it has its own schedule and a manual trigger, so there is one definition.
+
+- **When it runs.** `Plan` decides, in the step "Decide whether the sync end-to-end journeys run". A pull
+  request or a merge queue entry runs it when its change touches `apps/openjot/src-tauri/` (the `sync-phone`
+  crate), `apps/relay/`, `packages/sync-core/`, `packages/sync-e2e/`, `bun.lock`, `turbo.json`, `tooling/config/`, `.github/actions/`, `ci.yml`
+  or `sync-e2e.yml`. A push to `main` compares with the commit it moved from, and runs the journeys when that
+  commit is gone (a force push) or there is none (a new branch). A run started by hand always runs them.
+- **Nightly.** `sync-e2e.yml` runs at 03:30 UTC every night, whether or not anything changed.
+- **Locally.** In `packages/sync-e2e`, `bun run e2e` builds sync-core and the `sync-phone` binary, then runs
+  `e2e/sink.test.ts` and the journeys on the SQLite relay; `bun run e2e --relay durable` runs them on the
+  Durable Object relay (it needs `node`). To rerun one journey, after one `bun run e2e`:
+  `SYNC_PHONE_BIN=<absolute path to sync-phone> bun test e2e/<sqlite|durable>.test.ts -t <journey name>`. After a
+  build the binary is `apps/openjot/src-tauri/target/debug/sync-phone`. `SYNC_E2E_KEEP=1` keeps the scratch
+  directories under `~/.cache/sync-e2e`.
+- **What a failure's log shows.** Each journey is one test, named after its journey (`recovery-key-and-second-phone`, for one;
+  `packages/sync-e2e/e2e/journeys/index.ts` lists them), and the log shows its failed assertion. A
+  privacy-search failure begins `the privacy search failed:` and gives one line per problem. A leak is
+  `"<needle>" is in <haystack>`. A needle is named by its label, never its text: `memo #1`,
+  `amount #1 as decimal`, `sync password`, `relay token` or `secret: recovery key`. A haystack is
+  `relay storage: <file>`, `relay backup <file>`, `relay logs`, `phone <name> stderr`, `proxy <name> exchange N`
+  followed by `request head`, `request`, `reply head` or `reply`, or `sink connection N`. A request that reaches
+  the sink also gives a line of its own: `N connection(s) reached the sink`. A `sync-phone` command that exits 2
+  (a usage error) or fails without a reply code (a crash) shows its stderr in the failure. The relay's output
+  shows in the failure only when the relay fails to start, listen or stop, or one of its own commands fails, so a
+  plain assertion failure shows neither. CI runs without `SYNC_E2E_KEEP`, and each journey removes its scratch
+  when it ends, so the log is the only record of a CI failure.
 
 ## The Demo snapshot is generated per job, not once per run (#464)
 

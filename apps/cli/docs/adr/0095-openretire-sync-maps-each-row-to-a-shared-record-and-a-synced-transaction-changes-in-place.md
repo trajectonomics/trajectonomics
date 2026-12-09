@@ -103,9 +103,16 @@ Choices marked **(reversible)** were made without the owner, under the owner's i
 Schema step 7 adds tables beside the ledger's, so applying a pull and moving the cursor commit in
 one SQLite transaction, and a crash can't do one without the other:
 
+Schema step 8 (#1357, root ADR 0010) keys every one of them by space, so one ledger can sync several
+spaces: the personal space, a household that holds the ledger, and summary spaces. The device-wide
+fields move to `sync_device` (one row: the clock, the account, the device id, the newest bundle
+version seen, and `ledgerSpace`, the space whose records map to the ledger's rows), `sync_state` has
+one row per space with its `kind`, and the other five tables gain `space_id` at the front of their
+keys. The table below names each table's contents per space.
+
 | Table | Holds |
 |---|---|
-| `sync_state` | One row (`SyncMeta`): the space id, the storage generation, the highest `seq` pulled, the remembered log head (`n` and hash), the log heads the device has accepted (`knownHeads`), the membership log's state (`logState`), whether the next pull is a first pull, the clock, the newest bundle version seen, the last applied `seq`, whether the device is clean since its last push, the last device comparison, a deletion notice if the space is gone (`gone`), the account (`me`) and device ids, the candidates for sync-only records (`sync`), and a restore in progress (`restore`, which ends by pushing again every record the relay did not return) |
+| `sync_state` | One row per space (`SpaceMeta`, and its `kind`): the space id, the storage generation, the highest `seq` pulled, the remembered log head (`n` and hash), the log heads the device has accepted (`knownHeads`), the membership log's state (`logState`), whether the next pull is a first pull, the last applied `seq`, whether the device is clean since its last push, the last device comparison, a deletion notice if the space is gone (`gone`), the candidates for sync-only records (`sync`), and a restore in progress (`restore`, which ends by pushing again every record the relay did not return) |
 | `sync_record` | One row per record: type, id, its merged fields with their clocks (JCS), `applied` (the mapped values its ledger row held when the row and the record last agreed, §5), whether it has an unpushed edit, and the review codes when it can't be written to the ledger tables |
 | `sync_seq` | The relay's current `seq` for each blind id this device has seen, the `base_seq` of its next push |
 | `sync_pending` | Held, quarantined and waiting changes (§8), by `seq`, with what a later approve or recheck needs. A held change's blind id is its record key, since its record is readable here; a quarantined or waiting change keeps its blind id |
@@ -315,7 +322,11 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
 - **A new storage generation** (the relay was restored): the device pulls from `seq` 0, appends the
   log entries the relay lacks, puts its bundle back when `GET /v1/me` answers `keys_held`, and
   marks for push every record whose version the relay lacks. That pull is not a first pull, so the
-  hold applies (root ADR 0002, decision 11).
+  hold applies (root ADR 0002, decision 11). The device also drops its open sync and its held,
+  quarantined and waiting changes, because their `seq`s name other changes under the new
+  generation; the pull from 0 brings back whichever of them the restored relay still holds, as
+  OpenJot does. The first generation a device sees is only recorded. The vector
+  `t2-relay-restored-from-backup` pins each of these (#1428).
 
 ## Considered options
 

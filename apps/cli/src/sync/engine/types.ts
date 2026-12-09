@@ -36,17 +36,22 @@ export type Verdict = {
 	readonly problem?: string
 }
 
-/** The end state the shared scenario vectors pin (`packages/sync-core/scripts/vectors/scenario-types.ts`). */
+/**
+ * The end state the shared scenario vectors pin (`packages/sync-core/scripts/vectors/scenario-types.ts`).
+ * `stateHash` is the lowercase hex of sync-core's `stateHash` over the records.
+ */
 export type EndState = {
 	readonly records: readonly RecordState[]
 	readonly held: readonly number[]
 	readonly quarantined: readonly number[]
+	readonly waiting: readonly number[]
 	readonly pending: readonly number[]
 	readonly highestSeq: number
 	readonly log: { readonly n: number; readonly head: string }
 	readonly epochs: readonly number[]
 	readonly bundleVersion: number | null
 	readonly clock: Clock
+	readonly stateHash: string
 }
 
 /** One epoch's keys, in hex, as a start names them. */

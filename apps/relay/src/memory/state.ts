@@ -1,4 +1,4 @@
-import type { Role } from "@trajectonomics/sync-core"
+import type { InviteListing, Role } from "@trajectonomics/sync-core"
 import { type Envelope, entryHash, type LogEntry, toHex } from "@trajectonomics/sync-core"
 import type {
 	AccountRecord,
@@ -21,6 +21,7 @@ export type SpaceData = {
 	history: HistoryChange[]
 	historyId: number
 	rate: Map<string, Map<number, number>>
+	invites: Map<Hex, InviteListing>
 }
 
 export type AccountData = { record?: AccountRecord; spaces: Map<Hex, Role> }
@@ -35,6 +36,7 @@ export const emptySpace = (): SpaceData => ({
 	history: [],
 	historyId: 1,
 	rate: new Map(),
+	invites: new Map(),
 })
 
 export const emptyState = (): MemoryState => ({ spaces: new Map(), accounts: new Map() })

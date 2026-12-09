@@ -1,0 +1,86 @@
+import { HOUSEHOLD, OK, PLAN, type Row, refused } from "./share-fixtures"
+
+export const PLAN_ROWS: readonly Row[] = [
+	// openretire.plan-summary (ADR 0010, decision 6): net worth as of a day, with two optional fields.
+	[
+		"plan: a plan with its optional fields",
+		"openretire.plan-summary",
+		"plan",
+		PLAN,
+		OK,
+		"stop_work and safety_net_months are optional.",
+	],
+	[
+		"plan: only the required fields",
+		"openretire.plan-summary",
+		"plan",
+		{ as_of: "2026-11-30", currency: "USD", net_worth: "10.00" },
+		OK,
+		"The two optional fields may be left out.",
+	],
+	[
+		"plan: a leap day",
+		"openretire.plan-summary",
+		"plan",
+		{ ...PLAN, as_of: "2024-02-29" },
+		OK,
+		"2024 is a leap year.",
+	],
+	[
+		"plan: a day that is not in February",
+		"openretire.plan-summary",
+		"plan",
+		{ ...PLAN, as_of: "2026-02-30" },
+		refused(["bad-field", "as_of"]),
+		"The calendar has 28 days in 2026's February.",
+	],
+	[
+		"plan: a stop-work date without zeros",
+		"openretire.plan-summary",
+		"plan",
+		{ ...PLAN, stop_work: "2045-6-1" },
+		refused(["bad-field", "stop_work"]),
+		"Dates are YYYY-MM-DD.",
+	],
+	[
+		"plan: negative safety-net months",
+		"openretire.plan-summary",
+		"plan",
+		{ ...PLAN, safety_net_months: "-1" },
+		refused(["bad-field", "safety_net_months"]),
+		"Non-negative.",
+	],
+	[
+		"plan: three fraction digits",
+		"openretire.plan-summary",
+		"plan",
+		{ ...PLAN, safety_net_months: "6.123" },
+		refused(["bad-field", "safety_net_months"]),
+		"At most two fraction digits.",
+	],
+	[
+		"plan: a net worth with too many digits",
+		"openretire.plan-summary",
+		"plan",
+		{ ...PLAN, net_worth: "1.234" },
+		refused(["bad-amount", "net_worth"]),
+		"THB has two minor digits.",
+	],
+	[
+		"plan: an id other than plan",
+		"openretire.plan-summary",
+		"net",
+		PLAN,
+		refused(["bad-field", "id"]),
+		"The record is named plan.",
+	],
+	// An unknown type is a problem, not a throw.
+	[
+		"share: an unknown type",
+		"sync.unknown",
+		"x",
+		HOUSEHOLD,
+		refused(["bad-field", "type"]),
+		"Only the six sharing types.",
+	],
+]

@@ -1,7 +1,7 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the components it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
-import darkTheme from "@trajectonomics/brand/current/dark.css?raw"
+import lightTheme from "@trajectonomics/brand/current/light.css?raw"
 import Footer from "../components/Footer.astro"
 import Header from "../components/Header.astro"
 import "../styles/global.css"
@@ -86,12 +86,12 @@ const structuredNode =
 		: isFrontPage && description !== undefined
 			? website({ description, inLanguage: language, url: canonical })
 			: undefined
-// Every build ships the dark Theme to every device, so no Build Mode and no script decides it
-// (Site ADR 0043). The browser's bar takes the dark Theme's background, read from the brand.
-const barColour = themeRole(darkTheme, "background")
+// Every build ships the light Theme to every device, so no Build Mode and no script decides it
+// (Site ADR 0048). The browser's bar takes the light Theme's background, read from the brand.
+const barColour = themeRole(lightTheme, "background")
 ---
 
-<html lang={language} data-theme="dark">
+<html lang={language} data-theme="light">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />

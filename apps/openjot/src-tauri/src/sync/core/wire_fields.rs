@@ -30,6 +30,7 @@ pub enum WireCode {
     BadEnvelope,
     DuplicateEnvelope,
     EnvelopesMismatch,
+    TooManyInvites,
 }
 
 impl WireCode {
@@ -55,6 +56,7 @@ impl WireCode {
             Self::BadEnvelope => "bad-envelope",
             Self::DuplicateEnvelope => "duplicate-envelope",
             Self::EnvelopesMismatch => "envelopes-mismatch",
+            Self::TooManyInvites => "too-many-invites",
         }
     }
 }
@@ -139,6 +141,12 @@ pub fn cause_of(value: Option<&JsonValue>) -> WireResult<Option<Cause>> {
 pub fn length_prefixable(text: JsText<'_>) -> bool {
     text.as_str()
         .is_some_and(|text| length_prefixed(text).is_ok())
+}
+
+/// An account id held as text, which a caller has already read (`isAccountId` for a string): a non-empty
+/// text with a length-prefixed form. The format is otherwise open (ADR 0003, decision 3).
+pub fn is_account_id(text: &str) -> bool {
+    !text.is_empty() && length_prefixed(text).is_ok()
 }
 
 /// The name of an account (an author or an envelope's recipient): a non-empty text with a prefixable

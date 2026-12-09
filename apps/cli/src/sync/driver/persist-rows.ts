@@ -8,11 +8,11 @@ import {
 import type { EngineState } from "../engine"
 import { waitingJson } from "../engine/snapshot"
 import { keyOf } from "../store/mapping"
-import { type StoredRecord, writeRecords } from "../store/tables"
 import type { PendingChange } from "../store/tables-queue"
+import { deleteRecord, type StoredRecord, writeRecords } from "../store/tables-records"
 import type { Extra } from "./persist"
 
-/** Writes the record rows whose fields, dirty flag, applied values or review codes changed, and deletes the rest. */
+/** Writes the record rows of the state's space whose fields, dirty flag, applied values or review codes changed, and deletes the rest. */
 export function writeRecordRows(
 	db: Database,
 	state: EngineState,
@@ -28,9 +28,11 @@ export function writeRecordRows(
 		const next = rowOf(record, key, state, prior, extra)
 		if (!sameRow(prior, next)) rows.push(next)
 	}
-	writeRecords(db, rows)
+	writeRecords(db, state.spaceId, rows)
 	for (const prior of stored.values()) {
-		if (!kept.has(keyOf(prior.type, prior.id))) deleteRow(db, prior)
+		if (!kept.has(keyOf(prior.type, prior.id))) {
+			deleteRecord(db, state.spaceId, prior.type, prior.id)
+		}
 	}
 }
 
@@ -61,10 +63,6 @@ function sameRow(prior: StoredRecord | undefined, next: StoredRecord): boolean {
 		text(prior.applied) === text(next.applied) &&
 		text(prior.review) === text(next.review)
 	)
-}
-
-function deleteRow(db: Database, prior: StoredRecord): void {
-	db.run("DELETE FROM sync_record WHERE type = ?1 AND id = ?2", [prior.type, prior.id])
 }
 
 function text(value: unknown): string {

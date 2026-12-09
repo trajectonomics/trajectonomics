@@ -11,6 +11,7 @@
 //! is held as [`JsonValue`]. And the signature op records noble's ZIP-215 verdict beside the strict
 //! one, which [`zip215_accepts`] reproduces with curve25519-dalek.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use curve25519_dalek::constants::ED25519_BASEPOINT_POINT;
@@ -18,6 +19,7 @@ use curve25519_dalek::edwards::{CompressedEdwardsY, EdwardsPoint};
 use curve25519_dalek::scalar::Scalar;
 use curve25519_dalek::traits::IsIdentity;
 use sha2::{Digest, Sha512};
+use zeroize::Zeroizing;
 
 use super::bundle::{
     BundleExpectation, KeyBundle, bundle_message, safety_code, sign_key_bundle, verify_key_bundle,
@@ -36,16 +38,23 @@ use super::errors::{SyncError, SyncErrorCode};
 use super::hold::{Incoming, PullState, should_hold};
 use super::hpke::hpke_open;
 use super::identity::{make_identity, open_identity, seal_identity};
+use super::invite::{JoinCheck, check_join_request, make_join_request};
+use super::invite_binding::invite_id_of;
+use super::invite_link::{format_invite_link, parse_invite_link};
 use super::jcs::{JsonObject, JsonValue, canonicalize, js_number, number, object, safe_natural};
+use super::json_read::read_json;
 use super::labels::label;
 use super::ledger::AccountIndex;
 use super::ledger_account::validate_account;
 use super::ledger_problem::{Problem, Validation};
 use super::ledger_validate::validate_transaction;
+use super::log_author::{Author, AuthorInput, Authored, Written, author_entry, entry_json};
 use super::log_entry::entry_hash;
 use super::log_replay::{Remembered, ReplayFailure, ReplayOptions, replay_log};
+use super::log_rules::Kind;
+use super::log_seal::EpochKeys;
 use super::log_shape::entry_shape;
-use super::log_state::LogState;
+use super::log_state::{LogState, PublicKeys};
 use super::merge::{merge_records, record_json, set_field};
 use super::password::{Argon2Params, derive_argon2_key};
 use super::password_wrap::{
@@ -58,11 +67,17 @@ use super::record::{
 use super::record_plaintext::RecordPlaintext;
 use super::recovery_key::{decode_recovery_key, encode_recovery_key};
 use super::shape::shape_of;
+use super::share_fields::ShareProblem;
+use super::share_records::validate_share_record;
 use super::state_hash::state_hash;
 use super::suite::open;
 use super::validity::{ChangeClaim, check_change};
 use super::wire_deletion::validate_deletion;
-use super::wire_fields::WireFailure;
+use super::wire_fields::{WireFailure, WireResult};
+use super::wire_invite::{
+    InviteListing, validate_invite_create, validate_invites_response, validate_join_status,
+};
+use super::wire_join::{JoinRequest, PendingRequest, validate_join_request};
 use super::wire_log::validate_log_append;
 use super::wire_pull::validate_pull;
 use super::wire_pull_response::validate_pull_response;
@@ -81,6 +96,7 @@ pub(crate) const VECTORS: &str = concat!(
 /// The ops the vectors name (#1355). Each one's cases are run and checked against the committed
 /// outputs.
 const HANDLED_OPS: &[&str] = &[
+    "json-read",
     "jcs",
     "label",
     "signature",
@@ -127,6 +143,17 @@ const HANDLED_OPS: &[&str] = &[
     "wire-pull",
     "wire-pull-response",
     "wire-log-append",
+    "invite-id",
+    "join-request-make",
+    "join-request-check",
+    "invite-link-format",
+    "invite-link-parse",
+    "wire-invite-create",
+    "wire-join-request",
+    "wire-invites-response",
+    "wire-join-status",
+    "log-author",
+    "share-record",
 ];
 
 /// The top-level files that hold data for the ops rather than cases: the currency table and the log
@@ -392,6 +419,7 @@ pub fn run_case(op: &str, inputs: &JsonValue) -> JsonValue {
     let outcome = match op {
         "label" => label_op(inputs),
         "jcs" => jcs_op(inputs),
+        "json-read" => json_read_op(inputs),
         "blind-id" => blind_id_op(inputs),
         "record-key" => record_key_op(inputs),
         "password-kdf" => password_kdf_op(inputs),
@@ -436,6 +464,17 @@ pub fn run_case(op: &str, inputs: &JsonValue) -> JsonValue {
         "deletion-sign" => deletion_sign_op(inputs),
         "deletion-check" => deletion_check_op(inputs),
         "deletion-wire" => deletion_wire_op(inputs),
+        "invite-id" => invite_id_op(inputs),
+        "join-request-make" => join_request_make_op(inputs),
+        "join-request-check" => join_request_check_op(inputs),
+        "invite-link-format" => invite_link_format_op(inputs),
+        "invite-link-parse" => invite_link_parse_op(inputs),
+        "wire-invite-create" => wire_invite_create_op(inputs),
+        "wire-join-request" => wire_join_request_op(inputs),
+        "wire-invites-response" => wire_invites_response_op(inputs),
+        "wire-join-status" => wire_join_status_op(inputs),
+        "log-author" => log_author_op(inputs),
+        "share-record" => share_record_op(inputs),
         other => panic!("the harness does not handle the op `{other}`"),
     };
     match outcome {
@@ -590,6 +629,11 @@ fn jcs_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
         .get("value")
         .ok_or_else(|| SyncError::new(SyncErrorCode::InvalidJsonValue, "a value is missing"))?;
     one("canonical", JsonValue::Str(canonicalize(value)?))
+}
+
+/// `json-read`: the value a text reads as under the one JSON reading rule (ADR 0011, decision 1), or its refusal.
+fn json_read_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    one("value", read_json(text(inputs, "text"))?)
 }
 
 fn blind_id_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
@@ -1482,6 +1526,330 @@ fn deletion_wire_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The invite, join request, invite link, author and sharing record ops (ADR 0010, decisions 1 to 6).
+// ---------------------------------------------------------------------------------------------
+
+/// The public keys of a case's `publicKeys` input.
+fn public_keys_of(inputs: &JsonValue) -> PublicKeys {
+    let keys = input(inputs, "publicKeys");
+    PublicKeys {
+        x25519: text(keys, "x25519").to_string(),
+        ed25519: text(keys, "ed25519").to_string(),
+    }
+}
+
+/// Public keys as the vectors record them: lowercase hex under each name.
+fn public_keys_json(keys: &PublicKeys) -> JsonValue {
+    object(vec![
+        ("x25519", JsonValue::Str(keys.x25519.clone())),
+        ("ed25519", JsonValue::Str(keys.ed25519.clone())),
+    ])
+}
+
+/// A join request as the wire carries it: its account, public keys, MAC and sealed card.
+fn join_request_json(request: &JoinRequest) -> JsonValue {
+    object(vec![
+        ("account_id", JsonValue::Str(request.account_id.clone())),
+        ("public_keys", public_keys_json(&request.public_keys)),
+        ("mac", JsonValue::Str(request.mac.clone())),
+        ("card", JsonValue::Str(request.card.clone())),
+    ])
+}
+
+/// A request a listing shows: the request's fields, with the time the relay received it beside them.
+fn pending_request_json(pending: &PendingRequest) -> JsonValue {
+    let mut members = match join_request_json(&pending.request) {
+        JsonValue::Object(members) => members,
+        _ => Vec::new(),
+    };
+    members.push((
+        "received_at".to_string(),
+        JsonValue::Int(pending.received_at),
+    ));
+    JsonValue::Object(members)
+}
+
+/// One open invite of a space, as the invites response lists it.
+fn listing_json(listing: &InviteListing) -> JsonValue {
+    object(vec![
+        ("invite_id", JsonValue::Str(listing.invite_id.clone())),
+        ("role", JsonValue::Str(listing.role.as_str().to_string())),
+        ("expires_at", JsonValue::Int(listing.expires_at)),
+        ("created_by", JsonValue::Str(listing.created_by.clone())),
+        (
+            "request",
+            listing
+                .request
+                .as_ref()
+                .map_or(JsonValue::Null, pending_request_json),
+        ),
+    ])
+}
+
+/// A wire check's answer as the invite vectors record it: `{ok: true, value}` with the decoded value,
+/// or `{ok: false, code, field}` for the first field refused.
+fn wire_value_outcome<T>(result: WireResult<T>, value: impl FnOnce(T) -> JsonValue) -> JsonValue {
+    match result {
+        Ok(decoded) => object(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("value", value(decoded)),
+        ]),
+        Err(failure) => object(vec![
+            ("ok", JsonValue::Bool(false)),
+            ("code", JsonValue::Str(failure.code.as_str().to_string())),
+            ("field", JsonValue::Str(failure.field.to_string())),
+        ]),
+    }
+}
+
+/// `invite-id`: the id of a secret's invite, the first sixteen bytes of its labelled hash.
+fn invite_id_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let invite_id = invite_id_of(&hex(inputs, "secret")?)?;
+    one("inviteId", hex_out(&invite_id))
+}
+
+/// `join-request-make`: the join request an invitee sends. Its random stream must be used up exactly.
+fn join_request_make_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let mut random = stream(inputs)?;
+    let request = make_join_request(
+        &hex(inputs, "secret")?,
+        text(inputs, "spaceId"),
+        text(inputs, "accountId"),
+        &public_keys_of(inputs),
+        text(inputs, "name"),
+        &mut random,
+    )?;
+    assert_used(&random);
+    one("request", join_request_json(&request))
+}
+
+/// `join-request-check`: the inviter's check of a join request, with the name it verifies.
+fn join_request_check_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let check = check_join_request(
+        &hex(inputs, "secret")?,
+        text(inputs, "spaceId"),
+        inputs.get("request"),
+    )?;
+    Ok(match check {
+        JoinCheck::Refused(problem) => object(vec![
+            ("ok", JsonValue::Bool(false)),
+            ("problem", JsonValue::Str(problem.as_str().to_string())),
+        ]),
+        JoinCheck::Verified {
+            account_id,
+            public_keys,
+            name,
+            safety_code,
+        } => object(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("accountId", JsonValue::Str(account_id)),
+            ("publicKeys", public_keys_json(&public_keys)),
+            ("name", JsonValue::Str(name)),
+            ("safetyCode", JsonValue::Str(safety_code)),
+        ]),
+    })
+}
+
+/// `invite-link-format`: the link an inviter writes. The relay is written only when the case names one.
+fn invite_link_format_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let relay = match inputs.get("relay") {
+        Some(JsonValue::Str(relay)) => Some(relay.as_str()),
+        _ => None,
+    };
+    let link = format_invite_link(
+        text(inputs, "spaceId"),
+        &hex(inputs, "genesis")?,
+        text(inputs, "inviter"),
+        &hex(inputs, "secret")?,
+        relay,
+    )?;
+    one("link", JsonValue::Str(link))
+}
+
+/// `invite-link-parse`: the fields a link names, with the relay only when the link names one.
+fn invite_link_parse_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let link = parse_invite_link(text(inputs, "text"))?;
+    let mut members: Vec<(&str, JsonValue)> = vec![
+        ("spaceId", JsonValue::Str(link.space_id)),
+        ("genesis", hex_out(&link.genesis_hash)),
+        ("inviter", JsonValue::Str(link.inviter)),
+        ("secret", hex_out(&link.secret)),
+    ];
+    if let Some(relay) = link.relay {
+        members.push(("relay", JsonValue::Str(relay)));
+    }
+    Ok(object(members))
+}
+
+/// `wire-invite-create`: the body that registers an invite.
+fn wire_invite_create_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_value_outcome(
+        validate_invite_create(Some(inputs)),
+        |create| {
+            object(vec![
+                ("invite_id", JsonValue::Str(create.invite_id)),
+                ("role", JsonValue::Str(create.role.as_str().to_string())),
+                ("expires_at", JsonValue::Int(create.expires_at)),
+            ])
+        },
+    ))
+}
+
+/// `wire-join-request`: a join request as the relay sends it.
+fn wire_join_request_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_value_outcome(
+        validate_join_request(Some(inputs)),
+        |request| join_request_json(&request),
+    ))
+}
+
+/// `wire-invites-response`: the open invites of a space, each with the request waiting on it.
+fn wire_invites_response_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_value_outcome(
+        validate_invites_response(Some(inputs)),
+        |listings| {
+            object(vec![(
+                "invites",
+                JsonValue::Array(listings.iter().map(listing_json).collect()),
+            )])
+        },
+    ))
+}
+
+/// `wire-join-status`: the status of a join request, which is only `pending`.
+fn wire_join_status_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(wire_value_outcome(
+        validate_join_status(Some(inputs)),
+        |()| object(vec![("status", JsonValue::Str("pending".to_string()))]),
+    ))
+}
+
+/// The epoch keys a case gives its author, by epoch number (its `epochKeys` rows).
+fn epoch_keys_of(inputs: &JsonValue) -> Result<BTreeMap<i64, EpochKeys>, SyncError> {
+    let rows = match input(inputs, "epochKeys") {
+        JsonValue::Array(rows) => rows,
+        _ => panic!("input `epochKeys` must be a list"),
+    };
+    rows.iter()
+        .map(|row| -> Result<(i64, EpochKeys), SyncError> {
+            Ok((
+                int(row, "epoch")?,
+                EpochKeys {
+                    space_key: Zeroizing::new(hex(row, "spaceKey")?),
+                    index_key: Zeroizing::new(hex(row, "indexKey")?),
+                },
+            ))
+        })
+        .collect()
+}
+
+/// A written entry as the log-author vectors record it: the entry, its envelopes and, when it starts an
+/// epoch, the new epoch's keys.
+fn written_json(written: &Written) -> JsonValue {
+    let envelopes: Vec<JsonValue> = written
+        .envelopes
+        .iter()
+        .map(|envelope| {
+            object(vec![
+                ("recipient", JsonValue::Str(envelope.recipient.clone())),
+                ("epoch", JsonValue::Int(envelope.epoch)),
+                ("sealed", hex_out(&envelope.sealed)),
+            ])
+        })
+        .collect();
+    let mut members: Vec<(&str, JsonValue)> = vec![
+        ("ok", JsonValue::Bool(true)),
+        ("entry", entry_json(&written.entry)),
+        ("envelopes", JsonValue::Array(envelopes)),
+    ];
+    if let Some((epoch, keys)) = &written.new_epoch {
+        members.push((
+            "newEpoch",
+            object(vec![
+                ("epoch", JsonValue::Int(*epoch)),
+                ("spaceKey", hex_out(&keys.space_key)),
+                ("indexKey", hex_out(&keys.index_key)),
+            ]),
+        ));
+    }
+    object(members)
+}
+
+/// `log-author`: the log replays, then its author writes the next membership entry on it. A refusal gives
+/// its problem; a written entry gives its JSON, its envelopes and the new epoch's keys.
+fn log_author_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let entries = entries_of(inputs);
+    let state = match replay_log(
+        entries,
+        &ReplayOptions {
+            space_id: first_space(entries),
+            remembered: None,
+        },
+    ) {
+        Ok(state) => state,
+        Err(failure) => panic!(
+            "the log of a log-author case does not replay: {}",
+            failure.problem.as_str()
+        ),
+    };
+    let author = Author {
+        account_id: text(inputs, "author").to_string(),
+        signing_seed: Zeroizing::new(hex(inputs, "signingSeed")?),
+    };
+    let kind = Kind::parse(text(inputs, "kind"))
+        .unwrap_or_else(|| panic!("the vector's kind `{}` is not a kind", text(inputs, "kind")));
+    let body = members(input(inputs, "body"));
+    let epoch_keys = epoch_keys_of(inputs)?;
+    let mut random = stream(inputs)?;
+    let authored = author_entry(AuthorInput {
+        state: &state,
+        author: &author,
+        kind,
+        body: &body,
+        epoch_keys: &epoch_keys,
+        random: &mut random,
+    })?;
+    assert_used(&random);
+    Ok(match authored {
+        Authored::Written(written) => written_json(&written),
+        Authored::Refused(problem) => object(vec![
+            ("ok", JsonValue::Bool(false)),
+            ("problem", JsonValue::Str(problem.as_str().to_string())),
+        ]),
+    })
+}
+
+/// `share-record`: a sharing record's values, checked for its type and id.
+fn share_record_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    Ok(
+        match validate_share_record(
+            text(inputs, "type"),
+            text(inputs, "id"),
+            input(inputs, "values"),
+        ) {
+            Ok(()) => object(vec![("ok", JsonValue::Bool(true))]),
+            Err(problems) => object(vec![
+                ("ok", JsonValue::Bool(false)),
+                (
+                    "problems",
+                    JsonValue::Array(problems.iter().map(share_problem_json).collect()),
+                ),
+            ]),
+        },
+    )
+}
+
+/// One sharing-record problem: its code, and the field it names when it names one.
+fn share_problem_json(problem: &ShareProblem) -> JsonValue {
+    let mut members: Vec<(&str, JsonValue)> =
+        vec![("code", JsonValue::Str(problem.code.as_str().to_string()))];
+    if let Some(field) = &problem.field {
+        members.push(("field", JsonValue::Str(field.clone())));
+    }
+    object(members)
+}
+
+// ---------------------------------------------------------------------------------------------
 // The reference expansion (`expand.ts`). A case's inputs may name a log, `{"log": name}`, one of
 // its entries, `{"log": name, "at": i, "patch": {…}}`, or a run, `{"repeat": x, "count": n}`. The
 // outputs were computed on the expanded inputs, so every case expands before it runs.
@@ -1677,6 +2045,7 @@ fn check_file(name: &str) -> usize {
     );
     let defs = log_defs();
     let cases = cases_of(&file);
+    let mut ran = 0;
     for case in &cases {
         let op = case_text(case, "op");
         let case_name = case_text(case, "name");
@@ -1689,13 +2058,14 @@ fn check_file(name: &str) -> usize {
             show(expected),
             show(&actual)
         );
+        ran += 1;
     }
-    eprintln!("{name}: {} cases ran and matched", cases.len());
-    cases.len()
+    eprintln!("{name}: {ran} cases ran and matched");
+    ran
 }
 
 /// One vector file's test. A fixture file has no cases and is only read. Every other file holds cases,
-/// and each one must run.
+/// and each one must run and match its committed outputs.
 fn run_file(name: &str) {
     if FIXTURE_FILES.contains(&name) {
         assert!(
@@ -1803,6 +2173,11 @@ fn jcs_vectors() {
 }
 
 #[test]
+fn json_vectors() {
+    run_file("json.json");
+}
+
+#[test]
 fn labels_vectors() {
     run_file("labels.json");
 }
@@ -1867,6 +2242,62 @@ fn wire_vectors() {
     run_file("wire.json");
 }
 
+// The sync-core invite, author and sharing record files (ADR 0010): every case runs.
+#[test]
+fn invite_vectors() {
+    run_file("invite.json");
+}
+
+#[test]
+fn author_vectors() {
+    run_file("author.json");
+}
+
+/// Every entry `log-author` writes replays with the existing `replay_log`, on the log it was written on
+/// (ADR 0010, decision 5): the written entry extends the log, and the replayed state counts it.
+#[test]
+fn author_entries_replay_with_the_existing_replay_log() {
+    let file = load("author.json");
+    let defs = log_defs();
+    let mut replayed = 0;
+    for case in cases_of(&file) {
+        let inputs = expand_inputs(input(case, "inputs"), &defs);
+        let actual = run_case("log-author", &inputs);
+        if !matches!(actual.get("ok"), Some(JsonValue::Bool(true))) {
+            continue;
+        }
+        let entry = input(&actual, "entry");
+        let log_so_far = entries_of(&inputs);
+        let mut log = log_so_far.to_vec();
+        log.push(entry.clone());
+        let options = ReplayOptions {
+            space_id: first_space(log_so_far),
+            remembered: None,
+        };
+        let name = case_text(case, "name");
+        let state = replay_log(&log, &options).unwrap_or_else(|failure| {
+            panic!(
+                "{name}: the written entry does not replay: {}",
+                failure.problem.as_str()
+            )
+        });
+        let Ok(count) = int(entry, "n") else {
+            panic!("{name}: the written entry has no `n`");
+        };
+        assert_eq!(
+            state.n, count,
+            "{name}: the replayed state counts the written entry"
+        );
+        replayed += 1;
+    }
+    assert!(replayed > 0, "no author case wrote an entry to replay");
+}
+
+#[test]
+fn share_records_vectors() {
+    run_file("share-records.json");
+}
+
 /// Every top-level file with `cases` runs, not only the files named by a test above, so a new
 /// vector file cannot be skipped silently (OpenJot ADR 0024, decision 2).
 #[test]
@@ -1884,8 +2315,8 @@ fn every_vector_file_with_cases_runs() {
 fn guard_every_op_in_the_vectors_is_handled() {
     assert_eq!(
         HANDLED_OPS.len(),
-        46,
-        "the crate handles all 46 ops the vectors name"
+        58,
+        "the crate handles all 58 ops the vectors name"
     );
     let files = top_level_files();
     assert!(!files.is_empty(), "no top-level vector file was read");

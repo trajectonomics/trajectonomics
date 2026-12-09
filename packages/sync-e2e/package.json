@@ -1,0 +1,33 @@
+{
+	"name": "@trajectonomics/sync-e2e",
+	"private": true,
+	"version": "0.0.0-development",
+	"description": "The sync end-to-end journeys: a real self-hosted relay, headless sync-phone phones behind recording proxies, a sink for traffic that must not leave, the oracle and a privacy search after every journey. Test-only.",
+	"license": "AGPL-3.0-only",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/trajectonomics/trajectonomics.git",
+		"directory": "packages/sync-e2e"
+	},
+	"type": "module",
+	"packageManager": "bun@1.4.4",
+	"engines": {
+		"node": ">=20.0.0"
+	},
+	"scripts": {
+		"test": "bun test ./src",
+		"e2e": "bun scripts/e2e.ts",
+		"typecheck": "tsc -p tsconfig.json",
+		"lint": "biome ci --error-on-warnings .",
+		"format": "biome check --write .",
+		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
+	},
+	"dependencies": {
+		"jose": "6.2.18"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.3",
+		"@types/bun": "^1.4.4",
+		"typescript": "^7.0.2"
+	}
+}

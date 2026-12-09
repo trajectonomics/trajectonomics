@@ -20,7 +20,14 @@ export {
 	verifyEntry,
 } from "./log-entry"
 export { type Envelope, envelopesHash, envelopesValid, SEALED_BYTES } from "./log-envelopes"
-export { type Remembered, type ReplayOptions, type ReplayResult, replayLog } from "./log-replay"
+export {
+	applyEntry,
+	type Remembered,
+	type ReplayOptions,
+	type ReplayResult,
+	replayLog,
+	type StepResult,
+} from "./log-replay"
 export {
 	canWrite,
 	isAdministrator,
@@ -32,6 +39,7 @@ export {
 } from "./log-rules"
 export {
 	type Commitment,
+	type Draft,
 	type LogState,
 	type Member,
 	memberOf,
@@ -41,6 +49,7 @@ export {
 export { type ChangeClaim, checkChange, currentKeyOf, type Validity } from "./validity"
 export { validateDeletion } from "./wire-deletion"
 export type { WireCode, WireFailure, WireResult } from "./wire-fields"
+export { isAccountId } from "./wire-fields"
 export { WIRE_LIMITS } from "./wire-limits"
 export { type LogAppendRequest, validateLogAppend } from "./wire-log"
 export { type PullRequest, validatePull } from "./wire-pull"

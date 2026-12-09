@@ -37,6 +37,7 @@ describe("openStore", () => {
 			"entity",
 			"posting",
 			"scenario",
+			"sync_device",
 			"sync_envelope",
 			"sync_log",
 			"sync_pending",

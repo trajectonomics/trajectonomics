@@ -1,0 +1,203 @@
+{
+  "id": "t2-cursor-jumped-ahead",
+  "threat": "T2",
+  "description": "The relay answers with a cursor far ahead of any seq it has sent (2^40). The device cannot tell a jumped cursor from a rolled-back one, so it takes the jump as its highest seq and then warns on every later page with a lower cursor (steps 2 and 3). The warning is how the attack shows, and the device keeps its records and changes nothing else. A new storage generation is the way back, because it restarts the device's seqs. This is denial of service only: nothing is applied or leaked.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AQixsBBN9E2klpBOrInD4lN5MqznFzUZPHYK-BWTXCkB9rURfq_yl9YHQcx2FbTbTnqmeofKEa4Ku-LqebnUGavD_jd7ybzMzU8gqW8uF65tB22lFL2sZf6Zvw7ZvL0ZrXlD8Xphh5KHdJsnxQCHjBV_RtwLah-Ec9mqRmHlOLFjxxl6C8ZdmmSQaxxOxtCLaS7maYn_F1nb9SgCZv2Tc81hPw63taXj1sv_GmX2mdKZEJeJsPOtN7L7CQHQfG-nA3y3CoAa6fUU6toUcz8xxAQryHQJqHrABTTUQgg",
+            "signature": "BHge5oLP8IZOm2RhLK-Mpxc3DxyeMLa-5yaMRQnHIJxy7pm8QpPa_oF0ftBLMl8gEhh9BTr4g6omP-DrDDSdAw"
+          }
+        ],
+        "cursor": 5,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [],
+        "cursor": 1099511627776,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 6,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AcbVSC4UFw5h0esbDnY4ntafShvcUig4PYWlGwQO_WE5225A8uGJiUxsrVx-TL9RtdwYbjPjSaTPhRX7avK_yesyadGsPJY3bXoG7Tg51w6RFZstgNA3RkkEDSj-cbyHxSHOM9QG1xlTJcnzw_4WFDlqcDqsEdYu_OseuTCbdJor0qb53DjQQ6X3I2EBpzCMwl_Ue7WcLvtS0DXYKZeHWZtNuIeV_sCilL2Ji0czPIqB7CZ3z_ImtsMx43XK8C4xuj13hXxqRblYwTDUMOuq1XBQ5isRJbbYAv7PdwU",
+            "signature": "MEkd31TQLFMkowjsGoKpoz7QJ4saMjHxAKd1QaY50W6LER3ulb7d8H6LAsyJbjRQMxuw6a7-C6FpPDuiZ7q1Bw"
+          }
+        ],
+        "cursor": 6,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 7,
+            "blind_id": "w-5j61V4GjqOWcj3OuNNHg",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AaWrnQNnoBYQyVyfHJvRT3Y_GucGr09em7gAw0qo3C0KY_9EgLS8beqqn8Q2KoUmY3UTtH7UHZU2pTZRikv1EQWbcuENaUqPbOzUiyLyXH4auun67C_jxxgrRkGgjEt0v2lBGYaAsc-bTT-9JpOlTlczwh5F79t83t640W3MWOLrd75lkcSTqbyqtt6zrdukcUA5D4T30_OLAtjRnTsHR-kYs1BWCggUqc3E-Io_5LBriAOp5x-oRxYYnGC_P7lshvlAB4z5fqgRu87KwapDwACJsA08p5Hkhgz_lFE",
+            "signature": "UihyzF1q_XAU-W3WUU7e0qwuMhpD3amEdbGxte1kNTaKqjwORKlZzE0EInYJE4aIhPu9wOE8HfiYv2mLGWw8Bg"
+          }
+        ],
+        "cursor": 7,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "applied",
+          "seq": 5
+        }
+      ],
+      [],
+      [
+        {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "waiting": [],
+      "pending": [],
+      "highestSeq": 1099511627776,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1",
+      "stateHash": "35f4ff5931e822a63077d395f4397cd813bf888c7dfd3af959ec1e3fa130d0a4"
+    }
+  }
+}

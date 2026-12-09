@@ -19,4 +19,10 @@ export const NOT_FUZZED: Record<string, string> = {
 	"deletion-sign": "a generator; not a parser: no target reads its outputs",
 	"log-trace": "prefixes of log-replay, which is fuzzed",
 	"hpke-open": "no accepted vector; HPKE open is fuzzed through envelope-open",
+	"invite-id":
+		"a generator; not a parser: a pure function of the secret, and no target reads its output",
+	"join-request-make": "a generator; its output seeds join-request-check, which is fuzzed",
+	"invite-link-format": "a generator; its output seeds invite-link-parse, which is fuzzed",
+	"log-author":
+		"a generator; its entries are checked by log-replay (fuzzed) and by the author vectors",
 }

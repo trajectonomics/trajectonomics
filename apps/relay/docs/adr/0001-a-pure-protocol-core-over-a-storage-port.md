@@ -56,7 +56,8 @@ Durable Objects, clocks or randomness.
    - `SpaceStore`: the space's meta (`generation`, the last `seq`, its byte size, and the
      `LogState` that replaying its log left, stored so a pull never replays the log); its
      tombstone; its log entries and their hashes; its envelopes by recipient; the current change of
-     each `blind_id`; its history; its per-author rate buckets.
+     each `blind_id`; its history; its per-author rate buckets; its invites, each with the join request
+     on it (root ADR 0010, decision 4).
    - `AccountStore`: the account's generation, signed key bundle, `keys_held` flag and space list.
 
    The core replays the whole log only when an entry is appended (rare) and when a push carries a
@@ -78,10 +79,14 @@ Durable Objects, clocks or randomness.
    | `POST /v1/spaces/{id}/push` | `owner`, `admin`, `writer` |
    | `POST /v1/spaces/{id}/history` | `owner`, `admin` |
    | `DELETE /v1/spaces/{id}` | The owner at the head, with a notice that passes `checkDeletionNotice` |
-   | `/v1/invites/…`, `/v1/emergency/…` | Not built yet: `404` (#1357, #1358) |
+   | `…/invites`, `…/invites/{invite_id}` and `…/invites/{invite_id}/join` (`POST`, `GET`, `DELETE`) | The owner or an admin for the invite calls; `join-request` and `join-status` for any caller, on a live invite only. Each call, its refusals and its `invite_id` form: root ADR 0010, decision 4 |
+   | `/v1/emergency/…` | Not built yet: `404` (#1358) |
 
    A member without the role for a call gets `403 {error: "forbidden"}`. A former member who calls
-   anything but `GET …/log` gets `403` too.
+   anything but `GET …/log` gets `403` too. The join calls on an invite (root ADR 0010, decision 4) are
+   the one exception to both rules: any signed-in caller may make them, a stranger or a former member
+   alike, and they answer `404` unless the space is live and the invite unexpired. Such an answer
+   carries no `Sync-Generation`.
 
 5. **Status codes.** Every error body is `{error, …detail}`.
 
@@ -91,11 +96,15 @@ Durable Objects, clocks or randomness.
    | 400 | `duplicate-record`, with `blind_id` | One push names a `blind_id` twice |
    | 402 | `lapsed` | The space owner's plan doesn't cover the action (ADR 0002, decision 10) |
    | 403 | `forbidden` | Role, authorship or ownership is wrong |
-   | 404 | `not-found` | No such route, no such space, or never a member |
+   | 404 | `not-found` | No such route, no such space, or never a member; a join call on an unknown or expired invite, or at a deleted or lapsed space |
    | 405 | `method-not-allowed` | Known path, wrong method |
    | 409 | — | A stale push answers exactly sync-core's `PushStale`, `{stale: [blind ids]}`, every stale id in base64url |
    | 409 | `not-head`, with `n` and `head` | A log entry whose `n` or `prev_hash` isn't the next one |
    | 409 | `space-exists` | `POST /v1/spaces` with an id in use, or deleted |
+   | 409 | `invite-exists` | `POST …/invites` with an invite id the space already stores (root ADR 0010, decision 4) |
+   | 409 | `too-many-invites` | `POST …/invites` while the space holds 20 open invites |
+   | 409 | `already-member` | `POST …/invites/{invite_id}/join` by a member at the head |
+   | 409 | `invite-used` | `POST …/invites/{invite_id}/join` while another request is stored, unless it is the same caller's same body |
    | 409 | `stale-version`, with `version` | A key bundle that isn't newer (root ADR 0002, decision 11) |
    | 410 | `gone` | A deleted space adds `reason: "deleted"` and its `notice`, without the notice once its log is dropped after a year; a lapsed space adds `reason: "lapsed"` |
    | 413 | `space-full` | A push that adds bytes past its plan's size cap |
@@ -131,7 +140,8 @@ Durable Objects, clocks or randomness.
    lapsed plan still takes, and a `transfer` only to an account a plan covers), and then
    `replayLog` over the stored entries plus the new one. It stores the entry, its envelopes and
    the new `LogState` together, and emits a `membership` effect for each account whose role
-   changed. It answers `{n, head}`.
+   changed. An `add` also drops the invites whose join request names the added account, with their
+   requests (root ADR 0010, decision 4). It answers `{n, head}`.
 
 8. **Reading the log** returns `{entries, envelopes, more}`: at most 1,000 entries after `after`
    (all of them when `after` is absent), and the caller's own envelopes among those entries, each
@@ -148,13 +158,14 @@ Durable Objects, clocks or randomness.
    `received_at` and `replaced_at` so a device can pick the version that was current at a time.
    History is kept for `historyDays` (30 by default, set by the self-hoster). The core's
    `maintain(storage, now, config)` drops older history, rate buckets older than an hour, and the
-   log and notice of a space deleted more than 365 days ago. The adapter calls it on a timer.
+   log and notice of a space deleted more than 365 days ago, and every invite that has expired, with
+   its request (root ADR 0010, decision 4). The adapter calls it on a timer.
    `maintain` knows nothing of plans. Root ADR 0002 decision 10 doesn't count a lapsed space's days
    toward its history, so the hosted adapter (#956) must not prune a lapsed space's history by the
    calendar alone.
 
 10. **Deletion** checks the owner and `checkDeletionNotice` (sync-core), then drops the space's
-    changes, history, envelopes and rate buckets, keeps its log and the notice, and emits a
+    changes, history, envelopes, rate buckets and invites, keeps its log and the notice, and emits a
     `membership` effect with `role: null` for every member and a `closed` effect. The space's id is
     never used again.
 

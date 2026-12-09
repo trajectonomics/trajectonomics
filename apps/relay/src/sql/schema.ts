@@ -90,4 +90,17 @@ CREATE TABLE meta (
 );
 INSERT INTO meta (key, value) VALUES ('writes', 0);
 `,
+	`
+CREATE TABLE invites (
+	space_id TEXT NOT NULL REFERENCES spaces (space_id),
+	invite_id TEXT NOT NULL,
+	role TEXT NOT NULL,
+	expires_at INTEGER NOT NULL,
+	created_by TEXT NOT NULL,
+	request TEXT,
+	request_account TEXT,
+	received_at INTEGER,
+	PRIMARY KEY (space_id, invite_id)
+);
+`,
 ]

@@ -2,8 +2,9 @@ import type { Database } from "bun:sqlite"
 import type { JsonObject } from "@trajectonomics/sync-core"
 import { type AppError, isAppError } from "../../errors"
 import { readKeys } from "../keys/keys-io"
-import { readRecords, readState } from "../store/tables"
+import { readDevice, readSpace } from "../store/tables"
 import { type PendingChange, readPending } from "../store/tables-queue"
+import { readRecords } from "../store/tables-records"
 import type { RecordRef } from "./session"
 
 /** `sync status` (ADR-0095 §1): what this device holds, read from the keys file and the tables, with no network. */
@@ -32,11 +33,13 @@ export type SyncStatus =
 export function syncStatus(home: string, db: Database): SyncStatus | AppError {
 	const keys = readKeys(home)
 	if (isAppError(keys)) return keys
-	const row = readState(db)
+	const device = readDevice(db)
+	const row = device === null ? null : readSpace(db, device.ledgerSpace)
 	const missing = [...(keys === null ? ["keys file"] : []), ...(row === null ? ["sync state"] : [])]
-	if (keys === null || row === null) return { setUp: false, missing }
-	const records = readRecords(db)
-	const pending = readPending(db)
+	if (keys === null || row === null || device === null) return { setUp: false, missing }
+	const spaceId = row.spaceId
+	const records = readRecords(db, spaceId)
+	const pending = readPending(db, spaceId)
 	const held = pending.filter((change) => change.kind === "held")
 	const quarantined = pending.filter((change) => change.kind === "quarantined")
 	const waiting = pending.filter((change) => change.kind === "waiting")
@@ -44,8 +47,8 @@ export function syncStatus(home: string, db: Database): SyncStatus | AppError {
 		setUp: true,
 		relay: keys.relay,
 		accountId: keys.accountId,
-		spaceId: row.spaceId,
-		deviceId: row.meta.deviceId,
+		spaceId,
+		deviceId: device.deviceId,
 		generation: row.meta.generation,
 		highestSeq: row.meta.highestSeq,
 		unpushed: refsOf(records.filter((record) => record.dirty)),

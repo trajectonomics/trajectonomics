@@ -18,25 +18,23 @@ use zeroize::Zeroizing;
 use super::Env;
 use super::convert::to_serde;
 use super::keyring::{EpochKeys, Keyring};
+use super::share::new_space::new_space;
 use super::state::{BundleState, EngineState, StateParts};
 use super::steps::keep_verified_envelopes;
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bundle::{BundleExpectation, KeyBundle, sign_key_bundle, verify_key_bundle};
 use crate::sync::core::bytes::{Random, draw_bytes, equal_bytes, from_hex, to_hex};
 use crate::sync::core::clock::{ParsedClock, format_clock};
-use crate::sync::core::envelope::{key_commit, open_envelope, seal_envelope};
+use crate::sync::core::envelope::open_envelope;
 use crate::sync::core::errors::{SyncError, SyncErrorCode};
 use crate::sync::core::identity::{
     Identity, make_account_root_key, make_identity, open_identity, seal_identity,
 };
 use crate::sync::core::jcs::{JsonObject, JsonValue, object};
-use crate::sync::core::log_entry::{
-    GENESIS_PREV_HASH, LogEntry, UnsignedEntry, sign_entry, unsigned_json,
-};
-use crate::sync::core::log_envelopes::{Envelope, envelopes_hash};
+use crate::sync::core::log_entry::{LogEntry, unsigned_json};
+use crate::sync::core::log_envelopes::Envelope;
 use crate::sync::core::log_replay::{ReplayOptions, replay_log};
-use crate::sync::core::log_rules::Kind;
-use crate::sync::core::log_state::PublicKeys;
+use crate::sync::core::log_state::{Commitment, PublicKeys};
 use crate::sync::core::password_wrap::{unwrap_ark_with_password, wrap_ark_with_password};
 use crate::sync::core::record::SPACE_ID_BYTES;
 use crate::sync::core::record_plaintext::from_serde;
@@ -46,8 +44,8 @@ use crate::sync::core::wraps::{Wrap, unwrap_ark_with_recovery_key, wrap_ark_with
 /// The version of a new account's first bundle (ADR 0003, decision 5).
 const FIRST_VERSION: i64 = 1;
 /// The first epoch of a space (ADR 0004, decision 2).
-const FIRST_EPOCH: i64 = 1;
-const KEY_BYTES: usize = 32;
+pub(super) const FIRST_EPOCH: i64 = 1;
+pub(super) const KEY_BYTES: usize = 32;
 /// The recovery key is 32 random bytes, written as 56 characters (ADR 0003, decision 6).
 const RECOVERY_KEY_BYTES: usize = 32;
 /// The device id: 8 random bytes, which the clock carries as its device part.
@@ -123,7 +121,7 @@ pub fn turn_on(account_id: &str, password: &str, env: &mut Env<'_>) -> SetupResu
     let random: &mut dyn Random = &mut *env.random;
     let ark = make_account_root_key(random).map_err(sync_problem)?;
     let identity = make_identity(random).map_err(sync_problem)?;
-    build_turn_on(&ark, &identity, account_id, password, FIRST_VERSION, random)
+    build_turn_on(&ark, &identity, account_id, password, FIRST_VERSION, env)
 }
 
 /// Finishes a turn-on whose keys the relay took and whose space it did not (`docs/sync-adapter.md`, "A partial turn-on").
@@ -136,14 +134,13 @@ pub fn resume_turn_on(
     password: &str,
     env: &mut Env<'_>,
 ) -> SetupResult<TurnOn> {
-    let random: &mut dyn Random = &mut *env.random;
     build_turn_on(
         &unlocked.ark,
         &unlocked.identity,
         account_id,
         password,
         unlocked.bundle_version + 1,
-        random,
+        env,
     )
 }
 
@@ -156,8 +153,9 @@ fn build_turn_on(
     account_id: &str,
     password: &str,
     version: i64,
-    random: &mut dyn Random,
+    env: &mut Env<'_>,
 ) -> SetupResult<TurnOn> {
+    let random: &mut dyn Random = &mut *env.random;
     let recovery_key =
         Zeroizing::new(draw_bytes(random, RECOVERY_KEY_BYTES).map_err(sync_problem)?);
     let password_wrap =
@@ -186,95 +184,22 @@ fn build_turn_on(
         version,
     )?;
 
-    let space_id = draw_bytes(random, SPACE_ID_BYTES).map_err(sync_problem)?;
-    let space_key = Zeroizing::new(draw_bytes(random, KEY_BYTES).map_err(sync_problem)?);
-    let index_key = Zeroizing::new(draw_bytes(random, KEY_BYTES).map_err(sync_problem)?);
-    let commit =
-        key_commit(&space_id, FIRST_EPOCH, &space_key, &index_key).map_err(sync_problem)?;
-    let sealed = seal_envelope(
-        &identity.x25519_public,
-        account_id,
-        &space_id,
-        FIRST_EPOCH,
-        &space_key,
-        &index_key,
-        random,
-    )
-    .map_err(sync_problem)?;
-    let envelopes = vec![Envelope {
-        recipient: account_id.to_string(),
-        epoch: FIRST_EPOCH,
-        sealed,
-    }];
-    let genesis = sign_entry(
-        UnsignedEntry {
-            space_id: to_hex(&space_id),
-            n: 0,
-            prev_hash: GENESIS_PREV_HASH.to_string(),
-            author: account_id.to_string(),
-            kind: Kind::Genesis,
-            body: genesis_body(account_id, identity),
-            epoch: FIRST_EPOCH,
-            key_commit: Some(to_hex(&commit)),
-            envelopes_hash: Some(to_hex(&envelopes_hash(&envelopes).map_err(sync_problem)?)),
-        },
-        &identity.ed25519_seed,
-    )
-    .map_err(sync_problem)?;
-    let device = device_id(random)?;
-    let clock = format_clock(&ParsedClock {
-        ms: 0,
-        counter: 0,
-        device: device.clone(),
-    })
-    .map_err(sync_problem)?;
-    let space_body = object(vec![
-        ("entry", entry_json(&genesis)),
-        (
-            "envelopes",
-            JsonValue::Array(envelopes.iter().map(envelope_json).collect()),
-        ),
-    ]);
-
-    let mut own = BTreeMap::new();
-    own.insert(FIRST_EPOCH, to_base64url(&envelopes[0].sealed));
-    let mut written = BTreeMap::new();
-    written.insert(genesis.n, envelopes.clone());
-    let state = EngineState::from_parts(StateParts {
-        me: account_id.to_string(),
-        space_id: to_hex(&space_id),
-        // Held in the form a JSON round trip gives (keys sorted), so a saved state reads back equal.
-        log: vec![from_serde(&to_serde(&entry_json(&genesis)))],
-        remembered: None,
-        records: Vec::new(),
-        clock,
-        highest_seq: 0,
-        first_pull: false,
-        bundle: Some(BundleState {
-            account_id: account_id.to_string(),
-            trusted_signing_key: identity.ed25519_public.clone(),
-            last_seen_version: version,
-        }),
-        envelopes: own,
-        written_envelopes: written,
-        device_id: Some(device),
-        ..StateParts::default()
-    })
-    .map_err(state_problem)?;
-
+    // The space's genesis, its keys and its state come from `new_space`, which the sharing operations also use. It draws
+    // its randomness after the wraps above, in the order the vectors pin.
+    let space = new_space(account_id, identity, env)?;
+    let mut state = space.state;
+    state.bundle = Some(BundleState {
+        account_id: account_id.to_string(),
+        trusted_signing_key: identity.ed25519_public.clone(),
+        last_seen_version: version,
+    });
     let mut keyring = Keyring::of_identity(identity);
-    keyring.set_epoch(
-        FIRST_EPOCH,
-        EpochKeys {
-            space_key,
-            index_key,
-        },
-    );
+    keyring.set_epoch(FIRST_EPOCH, space.keys);
     Ok(TurnOn {
         ark: Zeroizing::new(ark.to_vec()),
         recovery_key: Zeroizing::new(recovery_text),
         bundle: to_serde(&signed),
-        space: to_serde(&space_body),
+        space: space.body,
         state,
         keyring,
     })
@@ -376,39 +301,13 @@ pub fn join(
         });
     }
     let mut keyring = Keyring::of_identity(&unlocked.identity);
-    let mut own = BTreeMap::new();
-    for envelope in envelopes {
-        if envelope.recipient != account_id {
-            return Err(SetupError {
-                code: ENVELOPE_NOT_FOR_ACCOUNT,
-            });
-        }
-        let commitment = replayed
-            .commitments
-            .iter()
-            .find(|item| item.epoch == envelope.epoch)
-            .ok_or(SetupError {
-                code: UNKNOWN_EPOCH,
-            })?;
-        let expected = from_hex(&commitment.key_commit).map_err(sync_problem)?;
-        let opened = open_envelope(
-            unlocked.identity.x25519_private.as_slice(),
-            account_id,
-            &space,
-            envelope.epoch,
-            &envelope.sealed,
-            &expected,
-        )
-        .map_err(sync_problem)?;
-        keyring.set_epoch(
-            envelope.epoch,
-            EpochKeys {
-                space_key: opened.space_key,
-                index_key: opened.index_key,
-            },
-        );
-        own.insert(envelope.epoch, to_base64url(&envelope.sealed));
-    }
+    let own = open_envelopes(
+        &mut keyring,
+        account_id,
+        &space,
+        &replayed.commitments,
+        envelopes,
+    )?;
     let device = device_id(&mut *env.random)?;
     let clock = format_clock(&ParsedClock {
         ms: 0,
@@ -439,6 +338,52 @@ pub fn join(
     // it again after a relay restore (F3a).
     keep_verified_envelopes(&mut state);
     Ok(Joined { state, keyring })
+}
+
+/// Opens the envelopes addressed to an account, each against its epoch's commitment in the replayed log, and stores the
+/// keys in `keyring`. It returns the account's own envelope for each epoch, base64url, as the state keeps it. [`join`] and
+/// the sharing operation `accept` both open envelopes this way, and a recipient checks the commitment each time (ADR 0004,
+/// decision 2).
+pub(super) fn open_envelopes(
+    keyring: &mut Keyring,
+    account_id: &str,
+    space: &[u8],
+    commitments: &[Commitment],
+    envelopes: &[Envelope],
+) -> SetupResult<BTreeMap<i64, String>> {
+    let mut own = BTreeMap::new();
+    for envelope in envelopes {
+        if envelope.recipient != account_id {
+            return Err(SetupError {
+                code: ENVELOPE_NOT_FOR_ACCOUNT,
+            });
+        }
+        let commitment = commitments
+            .iter()
+            .find(|item| item.epoch == envelope.epoch)
+            .ok_or(SetupError {
+                code: UNKNOWN_EPOCH,
+            })?;
+        let expected = from_hex(&commitment.key_commit).map_err(sync_problem)?;
+        let opened = open_envelope(
+            keyring.x25519_private(),
+            account_id,
+            space,
+            envelope.epoch,
+            &envelope.sealed,
+            &expected,
+        )
+        .map_err(sync_problem)?;
+        keyring.set_epoch(
+            envelope.epoch,
+            EpochKeys {
+                space_key: opened.space_key,
+                index_key: opened.index_key,
+            },
+        );
+        own.insert(envelope.epoch, to_base64url(&envelope.sealed));
+    }
+    Ok(own)
 }
 
 /// Opens the identity inside an unlocked ARK and verifies the bundle under the key the identity holds (ADR 0095
@@ -559,7 +504,7 @@ fn parse_bundle(text: &str) -> SetupResult<JsonValue> {
 }
 
 /// The genesis entry's body: the account and its two public identity keys (ADR 0004, decision 2).
-fn genesis_body(account_id: &str, identity: &Identity) -> JsonObject {
+pub(super) fn genesis_body(account_id: &str, identity: &Identity) -> JsonObject {
     vec![
         (
             "account_id".to_string(),
@@ -590,7 +535,7 @@ pub fn entry_json(entry: &LogEntry) -> JsonValue {
 
 /// An envelope as `POST /v1/spaces` and the membership log send it: the recipient, the epoch, and the sealed
 /// bytes in base64url.
-fn envelope_json(envelope: &Envelope) -> JsonValue {
+pub(super) fn envelope_json(envelope: &Envelope) -> JsonValue {
     object(vec![
         ("recipient", JsonValue::Str(envelope.recipient.clone())),
         ("epoch", JsonValue::Int(envelope.epoch)),
@@ -599,7 +544,7 @@ fn envelope_json(envelope: &Envelope) -> JsonValue {
 }
 
 /// A new device id: 8 random bytes as 16 lowercase hex digits, the device part of the device's clock.
-fn device_id(random: &mut dyn Random) -> SetupResult<String> {
+pub(super) fn device_id(random: &mut dyn Random) -> SetupResult<String> {
     Ok(to_hex(
         &draw_bytes(random, DEVICE_BYTES).map_err(sync_problem)?,
     ))

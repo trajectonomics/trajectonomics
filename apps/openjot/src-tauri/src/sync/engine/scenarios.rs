@@ -2,7 +2,8 @@
 //! (root ADR 0008, layer 4). Each scenario's inputs are expanded over `log-fixtures.json` by the
 //! vectors' own expander, then its steps run in order on a fresh device. Every step's verdicts and the
 //! scenario's end state must equal what the reference device wrote (`scripts/vectors/scenario-device.ts`).
-//! A mismatch names the file, the step and both sides.
+//! A mismatch names the file, the step and both sides. A `time` step sets the clock the later steps read (the
+//! runner's environment): it gives no verdicts and runs no engine input.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,10 +12,9 @@ use serde_json::{Map, Value, json};
 
 use super::convert::to_serde;
 use super::end_state::end_state;
-use super::keyring::Keyring;
-use super::state::{BundleState, EngineState, RecordWire, StateParts};
+use super::harness::start_of;
 use super::{Env, Input, Output, step};
-use crate::sync::core::bytes::{FixedRandom, from_hex};
+use crate::sync::core::bytes::FixedRandom;
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::vectors::{VECTORS, expand_inputs};
 
@@ -47,98 +47,28 @@ pub(super) fn expanded(file: &Value) -> Result<Value, String> {
     Ok(to_serde(&expand_inputs(&inputs, &defs)))
 }
 
-/// The device a scenario's `start` describes: its replayed log, records, clock and keys (`startDevice`).
-pub(super) fn start_of(start: &Value) -> Result<(EngineState, Keyring), String> {
-    let text = |name: &str| {
-        start
-            .get(name)
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| format!("start.{name} is not text"))
-    };
-    let integer = |name: &str| {
-        start
-            .get(name)
-            .and_then(Value::as_i64)
-            .ok_or_else(|| format!("start.{name} is not a whole number"))
-    };
-    let log = start
-        .get("log")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "start.log is not an array".to_string())?
-        .iter()
-        .map(from_serde)
-        .collect();
-    let records = start
-        .get("records")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "start.records is not an array".to_string())?
-        .iter()
-        .map(|record| {
-            serde_json::from_value::<RecordWire>(record.clone())
-                .map(RecordWire::into_record)
-                .map_err(|error| error.to_string())
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let bundle = match start.get("bundle") {
-        None | Some(Value::Null) => None,
-        Some(bundle) => Some(BundleState {
-            account_id: bundle
-                .get("accountId")
-                .and_then(Value::as_str)
-                .ok_or_else(|| "start.bundle.accountId is not text".to_string())?
-                .to_string(),
-            trusted_signing_key: from_hex(
-                bundle
-                    .get("trustedSigningKey")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| "start.bundle.trustedSigningKey is not text".to_string())?,
-            )
-            .map_err(|error| error.message)?,
-            last_seen_version: bundle
-                .get("lastSeenVersion")
-                .and_then(Value::as_i64)
-                .ok_or_else(|| "start.bundle.lastSeenVersion is not a whole number".to_string())?,
-        }),
-    };
-    let state = EngineState::from_parts(StateParts {
-        me: text("me")?,
-        space_id: text("spaceId")?,
-        log,
-        remembered: None,
-        records,
-        clock: text("clock")?,
-        highest_seq: integer("highestSeq")?,
-        first_pull: start
-            .get("firstPull")
-            .and_then(Value::as_bool)
-            .ok_or_else(|| "start.firstPull is not a boolean".to_string())?,
-        bundle,
-        held: Vec::new(),
-        quarantined: Vec::new(),
-        pending: Vec::new(),
-        ..StateParts::default()
-    })?;
-    let keys = Keyring::from_json(start)?;
-    Ok((state, keys))
-}
-
-/// A scenario step as an [`Input`]: a client's edit, or the relay's message of the named kind.
+/// A scenario step as an [`Input`]: a client's edit or recheck, or the relay's message of the named kind. A `time`
+/// step is not an input (see [`is_clock_step`]).
 fn input_of(step: &Value) -> Result<Input, String> {
     let payload = |name: &str| step.get(name).cloned().unwrap_or(Value::Null);
     let text = |name: &str| {
         step.get(name)
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or_else(|| format!("an edit's {name} is not text"))
+            .ok_or_else(|| format!("a step's {name} is not text"))
     };
-    if step.get("client").is_some() {
-        return Ok(Input::Edit {
-            record_type: text("type")?,
-            id: text("id")?,
-            field: text("field")?,
-            value: payload("value"),
-        });
+    match step.get("client").and_then(Value::as_str) {
+        Some("edit") => {
+            return Ok(Input::Edit {
+                record_type: text("type")?,
+                id: text("id")?,
+                field: text("field")?,
+                value: payload("value"),
+            });
+        }
+        Some("recheck") => return Ok(Input::Recheck),
+        Some(other) => return Err(format!("there is no client step named {other:?}")),
+        None => {}
     }
     Ok(match step.get("relay").and_then(Value::as_str) {
         Some("pull") => Input::Pull {
@@ -159,8 +89,23 @@ fn input_of(step: &Value) -> Result<Input, String> {
         },
         Some("unavailable") => Input::Unavailable,
         Some("space-deleted") => Input::SpaceDeleted,
+        Some("generation") => Input::Generation {
+            generation: Some(text("generation")?),
+        },
         other => return Err(format!("there is no step named {other:?}")),
     })
+}
+
+/// True for a `time` step: the runner's clock moves, and no engine input runs.
+fn is_clock_step(step: &Value) -> bool {
+    step.get("client").and_then(Value::as_str) == Some("time")
+}
+
+/// The clock a `time` step sets for the steps after it (the runner's environment, not an engine input).
+fn clock_of(step: &Value) -> Result<u64, String> {
+    step.get("nowMs")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "a time step's nowMs is not a whole number".to_string())
 }
 
 /// A step's verdicts as the vectors write them: `{verdict, seq?, problem?}`. The other outputs (a request, a
@@ -220,9 +165,15 @@ fn run_scenario(name: &str, file: &Value) -> Result<usize, String> {
         ));
     }
     for (index, relay_step) in steps.iter().enumerate() {
-        let input =
-            input_of(relay_step).map_err(|error| format!("{name}: step {index}: {error}"))?;
-        let outputs = step(&mut state, &mut keys, input, &mut env);
+        let outputs = if is_clock_step(relay_step) {
+            env.now_ms = clock_of(relay_step)
+                .map_err(|error| format!("{name}: step {index}: {error}"))?;
+            Vec::new()
+        } else {
+            let input = input_of(relay_step)
+                .map_err(|error| format!("{name}: step {index}: {error}"))?;
+            step(&mut state, &mut keys, input, &mut env)
+        };
         let actual = verdicts_json(&outputs);
         if actual != expected_steps[index] {
             return Err(format!(
@@ -231,8 +182,10 @@ fn run_scenario(name: &str, file: &Value) -> Result<usize, String> {
             ));
         }
     }
-    let actual_state = serde_json::to_value(end_state(&state, &keys))
-        .map_err(|error| format!("{name}: end state: {error}"))?;
+    let actual_state = serde_json::to_value(
+        end_state(&state, &keys).map_err(|error| format!("{name}: end state: {error}"))?,
+    )
+    .map_err(|error| format!("{name}: end state: {error}"))?;
     if actual_state != file["expect"]["state"] {
         return Err(format!(
             "{name}: end state differs\n  expected {}\n  actual   {actual_state}",
@@ -301,5 +254,34 @@ fn every_scenario_gives_the_reference_verdicts_and_end_state() {
         ran,
         scenarios.len(),
         "every scenario file, except untested.json, must run"
+    );
+}
+
+/// A malformed step is named, never run: an unknown client step, an edit or a generation without its text, and a
+/// `time` step whose `nowMs` is not a whole number, which a replay reports with the scenario and the step.
+#[test]
+fn a_malformed_step_is_named_and_not_run() {
+    let named = |step: Value| input_of(&step).unwrap_err();
+    assert_eq!(
+        named(json!({ "client": "fly" })),
+        "there is no client step named \"fly\""
+    );
+    assert_eq!(
+        named(json!({ "client": "edit", "id": "t1" })),
+        "a step's type is not text"
+    );
+    assert_eq!(
+        named(json!({ "relay": "generation" })),
+        "a step's generation is not text"
+    );
+    assert!(is_clock_step(&json!({ "client": "time", "nowMs": 5 })));
+    assert!(!is_clock_step(&json!({ "client": "recheck" })));
+    let mut file = read_scenario("t10-clock-ahead-released.json");
+    file["steps"] = json!([{ "client": "time", "nowMs": -1 }]);
+    file["expect"]["steps"] = json!([[]]);
+    let error = run_scenario("bad-time.json", &file).unwrap_err();
+    assert_eq!(
+        error,
+        "bad-time.json: step 0: a time step's nowMs is not a whole number"
     );
 }

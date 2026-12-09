@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { Storage } from "./ports"
 import { contractAccounts } from "./storage-contract-accounts"
 import { bundleStub, change, envelopes, first, metaAt } from "./storage-contract-fixtures"
+import { contractInvites } from "./storage-contract-invites"
 import { contractLog } from "./storage-contract-log"
 import { contractPruning } from "./storage-contract-pruning"
 import { contractRetention } from "./storage-contract-retention"
@@ -16,6 +17,7 @@ export function storageContract(name: string, makeStorage: () => Storage): void 
 		contractRetention(makeStorage)
 		contractPruning(makeStorage)
 		contractAccounts(makeStorage)
+		contractInvites(makeStorage)
 		snapshotIsolation(makeStorage)
 	})
 }

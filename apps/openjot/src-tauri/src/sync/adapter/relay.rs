@@ -129,10 +129,10 @@ pub struct HttpRelay {
 }
 
 /// A request's answer before it is read: the status, the generation header and the body bytes.
-struct Answer {
-    status: u16,
-    generation: Option<String>,
-    bytes: Vec<u8>,
+pub(super) struct Answer {
+    pub(super) status: u16,
+    pub(super) generation: Option<String>,
+    pub(super) bytes: Vec<u8>,
 }
 
 impl HttpRelay {
@@ -150,7 +150,7 @@ impl HttpRelay {
         })
     }
 
-    async fn send(
+    pub(super) async fn send(
         &self,
         method: reqwest::Method,
         path: &str,
@@ -201,7 +201,7 @@ fn read_ok(answer: &Answer, in_space: bool, push: bool) -> Result<JsonValue, Fai
 }
 
 /// The failure a non-2xx status gives. A 409 on a push names the stale blind ids; any other 409 is a refusal.
-fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) -> Failure {
+pub(super) fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) -> Failure {
     match status {
         401 | 403 => Failure::Unauthorized,
         404 if in_space => Failure::SpaceMissing,
@@ -216,7 +216,7 @@ fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) -> Failure 
 
 /// True when a reply's body names this error word. The word is compared and never kept: the failure it gives carries a
 /// fixed code.
-fn error_word_is(bytes: &[u8], word: &str) -> bool {
+pub(super) fn error_word_is(bytes: &[u8], word: &str) -> bool {
     read_relay_json(bytes)
         .is_ok_and(|body| matches!(body.get("error"), Some(JsonValue::Str(text)) if text == word))
 }
@@ -251,7 +251,7 @@ fn is_lower_hex(byte: u8) -> bool {
 }
 
 /// True when `text` is lowercase hex of exactly `bytes` bytes.
-fn is_hex(text: &str, bytes: usize) -> bool {
+pub(super) fn is_hex(text: &str, bytes: usize) -> bool {
     text.len() == 2 * bytes && text.bytes().all(is_lower_hex)
 }
 
@@ -262,7 +262,7 @@ fn is_hex_at_least(text: &str, bytes: usize) -> bool {
 
 /// True when `value` is an object whose members are the `required` ones and any of the `optional` ones, and nothing else:
 /// the CLI's `z.strictObject`.
-fn strict(value: &JsonValue, required: &[&str], optional: &[&str]) -> bool {
+pub(super) fn strict(value: &JsonValue, required: &[&str], optional: &[&str]) -> bool {
     let JsonValue::Object(members) = value else {
         return false;
     };
@@ -371,7 +371,7 @@ fn int_of(value: &JsonValue) -> Result<i64, Failure> {
     }
 }
 
-fn refused_by(failure: crate::sync::core::wire_fields::WireFailure) -> Failure {
+pub(super) fn refused_by(failure: crate::sync::core::wire_fields::WireFailure) -> Failure {
     Failure::Refused(failure.code.as_str())
 }
 
