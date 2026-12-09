@@ -23,7 +23,7 @@ const OPENJOT = Object.freeze({
 				"Open the ",
 				{ text: "OpenJot page", target: "install" },
 				", sign up as a tester and join the tester group, then tap “Become a tester” on Google Play and install OpenJot. If you'd rather not wait, install the APK with ",
-				{ text: "the guide on this page", target: "guide" },
+				{ text: "the OpenJot install guide", target: "guide" },
 				".",
 			],
 		},

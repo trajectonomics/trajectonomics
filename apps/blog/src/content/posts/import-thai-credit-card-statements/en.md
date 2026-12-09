@@ -1,6 +1,6 @@
 ---
 title: Import Thai credit card PDF statements on Android, for free
-description: Import password-protected credit card PDFs from KBank, KTC, Krungsri, UOB and 4 more Thai issuers into OpenJot on your phone, with no saved password and no duplicates.
+description: Import password-protected credit card PDFs from KBank, KTC, Krungsri, UOB and 4 more Thai issuers into OpenJot, with no saved password and no duplicates.
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07

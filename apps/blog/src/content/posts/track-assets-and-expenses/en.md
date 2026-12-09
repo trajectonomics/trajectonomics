@@ -1,6 +1,6 @@
 ---
 title: Track wealth and spending together in a free Android app
-description: Spending, bank and wallet balances, funds, stocks, crypto, gold and IOUs in one ledger on your phone. How OpenJot's Wallet tab adds them up, and where each number comes from.
+description: Spending, bank and wallet balances, funds, stocks, crypto, gold and IOUs in one ledger on your phone, and how OpenJot's Wallet tab adds them up.
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07

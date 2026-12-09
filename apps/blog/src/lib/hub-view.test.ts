@@ -40,7 +40,7 @@ describe("the English hub's view", () => {
 		])
 		expect(view.questions.map((entry) => answerText(entry.answer))).toEqual([
 			"MooJot is now OpenJot, the same app by Trajectonomics.",
-			"Open the OpenJot page, sign up as a tester and join the tester group, then tap “Become a tester” on Google Play and install OpenJot. If you'd rather not wait, install the APK with the guide on this page.",
+			"Open the OpenJot page, sign up as a tester and join the tester group, then tap “Become a tester” on Google Play and install OpenJot. If you'd rather not wait, install the APK with the OpenJot install guide.",
 			"Not yet. OpenJot is Android-only for now.",
 			"No. Slip reading, OCR and categories all run on the phone. When you're online, Google's ML Kit, which reads the English text on slips, sends Google usage stats such as your phone model and the app version, never the photo or its text. If you choose to share anonymous usage stats (never your records or amounts), the app also sends them when you're online.",
 			"No. There are no ads and no subscription, and it's open source under the AGPL-3.0 license.",
@@ -49,7 +49,7 @@ describe("the English hub's view", () => {
 			"Open the ",
 			{ text: "OpenJot page", href: "/openjot/#install" },
 			", sign up as a tester and join the tester group, then tap “Become a tester” on Google Play and install OpenJot. If you'd rather not wait, install the APK with ",
-			{ text: "the guide on this page", href: "/blog/guides/install-openjot-on-android/" },
+			{ text: "the OpenJot install guide", href: "/blog/guides/install-openjot-on-android/" },
 			".",
 		])
 	})
@@ -91,7 +91,7 @@ describe("the Thai hub's view", () => {
 		])
 		expect(view.questions.map((entry) => answerText(entry.answer))).toEqual([
 			"MooJot เปลี่ยนชื่อเป็น OpenJot แล้ว เป็นแอปเดิมจาก Trajectonomics",
-			"ไปที่หน้า OpenJot กดสมัครทดสอบ เข้ากลุ่มผู้ทดสอบ แล้วกด “เป็นผู้ทดสอบ” ใน Google Play จากนั้นก็ติดตั้ง OpenJot ได้เลย ถ้าไม่อยากรอ จะติดตั้งจากไฟล์ APK ตามคู่มือในหน้านี้ก็ได้",
+			"ไปที่หน้า OpenJot กดสมัครทดสอบ เข้ากลุ่มผู้ทดสอบ แล้วกด “เป็นผู้ทดสอบ” ใน Google Play จากนั้นก็ติดตั้ง OpenJot ได้เลย ถ้าไม่อยากรอ จะติดตั้งจากไฟล์ APK ตามคู่มือติดตั้ง OpenJot ก็ได้",
 			"ยังไม่ได้ ตอนนี้มีแค่ Android",
 			"ไม่ต้อง การอ่านสลิปและการแยกหมวดทำในเครื่องทั้งหมด ถ้าต่อเน็ตอยู่ ML Kit ของ Google (ตัวช่วยอ่านภาษาอังกฤษบนสลิป) จะส่งสถิติการใช้งาน เช่น รุ่นมือถือและเวอร์ชันแอป ให้ Google โดยไม่ส่งรูปหรือข้อความบนสลิป และถ้าคุณเปิดส่งสถิติแบบไม่ระบุตัวตน (ไม่มีรายการหรือยอดเงิน) แอปจะส่งตอนต่อเน็ตเช่นกัน",
 			"ไม่เสียเลย ไม่มีโฆษณา ไม่มีค่ารายเดือน และเป็นโอเพนซอร์สภายใต้สัญญาอนุญาต AGPL-3.0",
@@ -100,8 +100,8 @@ describe("the Thai hub's view", () => {
 			"ไปที่",
 			{ text: "หน้า OpenJot", href: "/th/openjot/#install" },
 			" กดสมัครทดสอบ เข้ากลุ่มผู้ทดสอบ แล้วกด “เป็นผู้ทดสอบ” ใน Google Play จากนั้นก็ติดตั้ง OpenJot ได้เลย ถ้าไม่อยากรอ จะติดตั้งจากไฟล์ APK ตาม",
-			{ text: "คู่มือในหน้านี้", href: "/th/blog/guides/install-openjot-on-android/" },
-			"ก็ได้",
+			{ text: "คู่มือติดตั้ง OpenJot", href: "/th/blog/guides/install-openjot-on-android/" },
+			" ก็ได้",
 		])
 	})
 })

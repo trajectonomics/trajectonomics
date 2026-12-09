@@ -23,8 +23,8 @@ const OPENJOT = Object.freeze({
 				"ไปที่",
 				{ text: "หน้า OpenJot", target: "install" },
 				" กดสมัครทดสอบ เข้ากลุ่มผู้ทดสอบ แล้วกด “เป็นผู้ทดสอบ” ใน Google Play จากนั้นก็ติดตั้ง OpenJot ได้เลย ถ้าไม่อยากรอ จะติดตั้งจากไฟล์ APK ตาม",
-				{ text: "คู่มือในหน้านี้", target: "guide" },
-				"ก็ได้",
+				{ text: "คู่มือติดตั้ง OpenJot", target: "guide" },
+				" ก็ได้",
 			],
 		},
 		{
