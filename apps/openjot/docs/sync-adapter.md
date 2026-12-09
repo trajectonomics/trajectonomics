@@ -29,8 +29,9 @@ sync/adapter/
 ├── json.rs           the one reader for JSON from a relay
 ├── relay.rs          RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
 ├── relay_invites.rs  InviteRelay: the invite routes of ADR 0010 (create, list and delete an invite; post, read and clear a join request)
-├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, remove, spaces), and the ledger move:
+├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, remove, leave, spaces), and the ledger move:
 │                     records.rs (writing share records) · ledger.rs (the ledger move and its pointer) ·
+│                     detach.rs (detaching a departed space: its tombstones, the ledger moved home, its rows dropped) ·
 │                     invites.rs · join.rs · commands.rs (the Tauri wrappers)
 ├── store.rs          the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
 │                     and sync_spaces (one engine state per space)
@@ -177,7 +178,9 @@ report (`departed` and `duties`), which the status then shows as the last run's.
    Without it a phone never learns of a later `add`, `remove`, `rotate` or epoch: a peer's changes under
    a new epoch wait forever. The log pages count in the pass's page budget. An unreachable relay stops
    the run; any other failure keeps the stored log and the pass goes on, meeting the refusal again at
-   the pull.
+   the pull. When the log that step adopted shows this account departed (`engine::share::depart::departure_of`:
+   the last entry removed it, or was its own leave), the space is detached and the pass ends there, with no
+   recheck, pull, duties, push or compare on it (see "Departure" below).
 2. **`recheck`**, so time that has passed releases what it can.
 3. **Local records.**
    - Lock the database, call `mapper::list_records`, and unlock.
@@ -214,12 +217,16 @@ report (`departed` and `duties`), which the status then shows as the last run's.
        Deny keeps the device's own versions.
      - **A `Problem`:** the status becomes `problem(code)` and the run stops.
 5. **Duties.** In a shared space's pass (every space but the personal one), after the pull:
-   `share::duties::run_duties` runs the owed re-signs in ascending entry order (see "Membership
-   changes and the re-sign"). When a re-sign pushed anything, the pass sends one more `SyncNow` and
-   drains it, booking the new seqs; the re-signed changes merge unchanged. A `relay-unreachable` or
-   `store-failed` duty failure stops the run; every other duty failure is the warning
-   `resign-incomplete` and the item stays owed for the next run. The rotate and month-summary duties
-   take their places here in later steps of #1357.
+   `share::duties::run_duties` runs Duty 1 first, the automatic `rotate` a leave owes (see "Membership
+   changes and the re-sign"). On a fresh log, when this account administers the space at the head and a leaver
+   waits in its `rotation_pending`, the rotate is posted through `append_entry`, which records the re-sign it owes
+   before the post; it is reported as `duties.rotated` (`{spaceId, n}`). The owed re-signs then run in ascending
+   entry order, so the re-signs a rotate owes run in this same pass, and each finished one is reported as
+   `duties.resigned`. When a re-sign pushed anything, the pass sends one more `SyncNow` and drains it, booking
+   the new seqs; the re-signed changes merge unchanged. A `relay-unreachable` or `store-failed` duty failure
+   stops the run. Any other rotate refusal (such as `log-busy`) is the warning `rotate-incomplete`, and any
+   other re-sign failure is the warning `resign-incomplete`; the rotate waits, and the item stays owed, for the
+   next run. The month-summary duty takes its place here in a later step of #1357.
 6. **Push.** Only when this account writes in the space (owner, admin or writer at the log's head):
    the relay refuses a push from a reader, so a reader's pass pulls only — no push, settle or compare.
    - `prepare-push` gives `Request::Push { body }`. Call `relay.push`.
@@ -249,6 +256,31 @@ pass. Only the ledger
 space gets the mapper's `local-records` and `apply`: another space's records stay in its engine state only,
 because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
 pushed (step 7's trigger) is per space.
+
+**Departure (#1357, E2c-3; cli ADR 0095, section 11).** A space is departed when, after its log step, this account is no
+longer a member at the head. The log's last entry for this account decides why (`departure_of`): a `remove` of it
+is `removed`, and its own `leave` is `left`. A refusal from the relay departs nothing, because the check runs only on a
+log the step adopted. The run then detaches the space (`share::detach::detach_space`) in three steps, each of which
+checks its own end state, so a crash at any step is redone by the next run:
+
+1. The personal space takes the tombstones of this account's `sync.joined` for the space, its `sync.ledger` pointer when
+   the pointer names the space, and every live `sync.invite` for the space.
+2. When the space held the ledger, `move_ledger_home` moves it to the personal space in one transaction. The personal
+   state takes a copy of every non-`sync.*` record of the space, each marked dirty so the next push sends it; its cursor
+   starts over (`highest_seq` 0, `first_pull` true, so a first pull holds nothing); its pending changes go; and the
+   device's row names the personal space as the ledger's. The session follows once the transaction has committed.
+3. The space's `sync_spaces` row (its engine state and its owed re-sign list) and its `sync_joins` row go, and the space
+   leaves the session.
+
+The departure is reported once in `departed` as `{spaceId, reason}`, with `removed`, `left`, or `other-device` (below). The
+pass of a departed space ends at its log step, so nothing is pulled, pushed or compared in it.
+
+Another device of the account that detached a space leaves a tombstone of its `sync.joined` in the personal space. This
+phone detaches such a space with reason `other-device`: before any pass runs on it, and again at the end of a run that pulled
+the tombstone. Only a tombstone counts, so a space the personal space never named is left alone.
+
+A departure after the personal pass wrote its tombstones and any moved rows into the personal space, so the run makes one
+more personal pass, and the tombstones and moved rows go out in the same run.
 
 **Step E2c-1 (#1357), five fixes.** (1) The relay's push `422` rejections (`cause-refused`,
 `wrong-epoch`, with their change index) and a `409` naming `not-head` on a log append reach the adapter
@@ -342,6 +374,7 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_accept { spaceId, code }` | Reads the space's whole log and this account's envelopes, then `share::accept` once with the remembered join. The space's kind is read from its `sync.space` record, pulled read-only into a throwaway clone of the accepted state, so the kept state still pulls and applies those records in its first run. Each step then checks its own end state, so a retry resumes a failed attempt: the space is kept (an existing row is reused, not overwritten), `sync.joined` goes into the personal space only if it has none yet, and the pending join is dropped last. For a household this account can write, the ledger must be empty (`join-needs-empty-ledger`, and nothing is kept) and must not already be in another household (`already-in-household`, refused before any relay call when the join's learned role says so); then the ledger moves (only if it is not there yet) and `sync.ledger` is written (only if the pointer does not already name the space). Answers `{spaceId, kind, role, ledger}`. |
 | `sync_members { spaceId }` | `share::members` over the space's log roles and `sync.card` records: each member's account id, role, name, safety code and whether it is this account. |
 | `sync_remove { spaceId, accountId, dryRun? }` | Removes a member and re-signs their records (`share::members::remove`, see "Membership changes and the re-sign"): preflight from the stored state, one sync (`run_inside`: a lost run is `store-failed`, a problem after it posts nothing), the `remove` entry through `append_entry`, then one more sync whose problem does not fail the command. Answers `{spaceId, accountId, name, n, epoch, resign}` with `resign` (`{entry, resigned, skipped, unreadable}`) from that run's report for this space and entry, or `null`. With `dryRun: true` it answers `{spaceId, accountId, dryRun: true, records: [{type, id, deleted}], skipped, unreadable}` (records by type then id) and writes no entry. After `no-sync-account`: `space-unknown`, `personal-space`, `remove-self`, `member-unknown`, `not-allowed`, `missing-epoch-key`, `log-busy`, the log's code, the relay's codes. |
+| `sync_leave { spaceId }` | Leaves a space (`share::members::leave`, see "Membership changes and the re-sign" and "Departure"): preflight from the stored state, in order: the space is held (`space-unknown`), it is not the personal space (`personal-space`), this account is a member (`not-a-member`), and it is not the owner (`owner-cannot-leave`). Then one sync (`run_inside`: a problem stops the command before anything is posted), the `leave` entry through `append_entry` with an empty body, the detach (`share::detach::detach_space` with reason `left`, which moves the ledger home when the space held it), and one more sync whose lost state is the only failure. An account removed meanwhile still detaches: the draft's `member-unknown`, or a refreshed log that no longer wants a leave, skips the entry. Answers `{spaceId, kind, n, ledgerMoved}`, where `kind` is the space's kind (`household` or `summary`), `n` is the leave entry's number (or the space's log head when no entry was posted), and `ledgerMoved` says the ledger was on the space. After `no-sync-account`: `space-unknown`, `personal-space`, `not-a-member`, `owner-cannot-leave`, `log-busy`, the log's code, the relay's codes. |
 
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
 `tests/screenshots/fixture.mjs` (AGENTS.md rule 9). The Demo answers `sync_status` with `off`, and the
@@ -466,6 +499,22 @@ it writes no entry and pushes no re-sign, and refuses a draft the log would refu
 does. New fixed codes in this step: `personal-space`, `member-unknown`, `remove-self`, `log-busy`,
 `entry-missing`, `resign-refused`, `resign-conflict`; the new run warning is `resign-incomplete`.
 
+**The automatic rotate (Duty 1, cli ADR 0095, section 10).** A leave, or a removal, names the leaver in the log's
+`rotation_pending` (`engine/share/depart.rs`, `needs_rotate`). On a fresh log, the next run in that space posts the
+`rotate` when this account administers the space at the head and the pending list is not empty: `run_duties` calls
+`append_entry(Rotate)` with the wanted check repeated over the fresh head (the list is still pending and this account
+still administers it). The entry records the re-sign it owes before the post, so the re-sign loop of the same pass
+re-signs the leaver's records. A deleted space posts nothing. The rotate is reported as `duties.rotated`
+(`{spaceId, n}`). A relay or store failure stops the run; another refusal, such as `log-busy`, is the warning
+`rotate-incomplete`, and the rotate waits for the next run.
+
+**Leaving a space (`sync_leave`).** The member's own side of the same sequence (cli ADR 0095, section 11). Preflight
+from the stored state (see the command table), then one sync, the `leave` entry, the detach (`share::detach::detach_space`,
+reason `left`) and one more sync for the personal space. The leave entry's empty body is drafted by `draft_entry`
+as `Kind::Leave`, which re-signs nobody: the rotate that follows names the leaver. The leaver's ledger, when the
+space held it, moves to the personal space as the detach describes ("Departure"), so the leaver keeps its rows.
+`sync-phone leave` takes `{"spaceId"}` and answers `{"ok":true,"spaceId","kind","n","ledgerMoved"}`.
+
 ## Tests
 
 All run with `cargo test --lib sync::adapter`, with no network:
@@ -486,6 +535,13 @@ All run with `cargo test --lib sync::adapter`, with no network:
 - **`relay.rs`:** the pull page asks for 100 changes; a bundle the device makes has the shape the CLI reads, and a
   malformed one is refused before anything is sent; the `me` reply, the log page and the small replies are read
   strictly (required and optional members only).
+- **Leaving and departure (#1357, E2c-3):** `engine/share/member_tests.rs` checks `departure_of` (the personal space and
+  an active member never depart; a removal reads `removed`; a leave reads `left`; a member added back after a leave departs
+  again only when removed again) and `needs_rotate` (the owner while a leaver waits; a writer never). `phone_tests/members.rs`
+  runs two journeys: B leaves, its ledger comes home with its rows, A's next sync posts the rotate and re-signs B's record,
+  and B cannot read A's later note (`leaving_a_household_moves_the_ledger_home_and_an_admins_next_sync_rotates_and_resigns`);
+  and A removes B, whose next sync detaches the household as `removed` and keeps its rows on its personal space
+  (`a_removed_members_next_sync_detaches_the_space_and_moves_the_ledger_home`).
 - **Crash safety:** a failed commit after `Apply` leaves the stored state and the rows consistent, and
   the next run brings the same rows.
 - **A restored copy:** a blob whose device id differs gives `needs-setup` (`restored-copy`).
@@ -560,6 +616,7 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 | `accept` | `{"spaceId","code"}` | `{"ok":true,"spaceId","kind","role","ledger"}`. `sync_accept`. |
 | `members` | `{"spaceId"}` | `{"ok":true,"members"}`. `sync_members`. |
 | `remove` | `{"spaceId","accountId","dryRun"?}` | `{"ok":true,"spaceId","accountId","name","n","epoch","resign"}`. `sync_remove`. With `dryRun: true`: `{"ok":true,"spaceId","accountId","dryRun":true,"records","skipped","unreadable"}`. |
+| `leave` | `{"spaceId"}` | `{"ok":true,"spaceId","kind","n","ledgerMoved"}`. `sync_leave`: the leave entry's number, or the space's log head when no entry was posted, and whether the ledger moved home. |
 
 The `token` of `turn-on` and `add-phone` must be given as a key, and its value is text, `null` or `""` (no token). `password`
 and `recoveryKey` may be absent or `null`.
