@@ -1623,6 +1623,21 @@ export const scenes = [
     await page.clickText("Next", "button");
     await page.waitForText("Unlock your records", "h3");
   } },
+  // Turn on, when this server already has Sync: the password step keeps what was typed, shows the
+  // words, and offers Add this phone (the fixture's sync_turn_on refuses with account-has-sync).
+  { name: "sync-turn-on-has-sync", fixture: { android: "granted", sync: "off", syncTurnOnError: "account-has-sync" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Turn on Sync", "button");
+    await page.fill("[data-sync-address]", "https://sync.example.com");
+    await page.fill("[data-sync-token]", "fixture-token");
+    await page.clickText("Next", "button");
+    await page.fill("[data-sync-password]", "Lantern-copper-7");
+    await page.fill("[data-sync-repeat]", "Lantern-copper-7");
+    await page.waitFor('[data-sync-score="4"]');
+    await page.clickText("Turn on Sync", "button");
+    await page.waitForText("This server already has your Sync. Add this phone instead.", "p");
+    await page.waitForText("Add this phone", "button");
+  } },
   // The status screen when Sync is up to date, in light and dark.
   { name: "sync-idle", fixture: { android: "granted", sync: "idle" }, run: async (page) => {
     await openSync(page);
@@ -1658,7 +1673,11 @@ export const scenes = [
     await page.waitForText("Turn off on this phone", "button");
   } },
   // Home's card for a hold, above the quick actions.
-  { name: "home-sync-held", fixture: { android: "granted", sync: "held" }, ready: "[data-sync-home-card]" },
+  // The card and a record row load after the first paint, so the capture waits for both.
+  { name: "home-sync-held", fixture: { android: "granted", sync: "held" }, run: async (page) => {
+    await page.waitFor("[data-sync-home-card]");
+    await page.waitFor("[data-swipe-row]");
+  } },
   // The other-phones banner when Sync is on here: its button opens Sync.
   { name: "settings-account-other-phones-sync", fixture: { android: "granted", platform: "signed-in-phones", sync: "idle" }, run: async (page) => {
     await openSettings(page);

@@ -74,7 +74,10 @@
   let step = $state<Step>(untrack(() => (resume ? "recovery" : "server")));
   let address = $state(untrack(savedAddress));
   let token = $state("");
-  let showSecret = $state(false);
+  // The token's eye and the password's eye are separate: showing one never shows the other. Both start
+  // shut, and every step change shuts them again (the effect below).
+  let showToken = $state(false);
+  let showPassword = $state(false);
   let password = $state("");
   let repeat = $state("");
   let generated = $state(false);
@@ -84,7 +87,8 @@
   let unlockTab = $state<"password" | "recovery">("password");
   let recoveryTyped = $state("");
   let word = $state<SyncWord | null>(null);
-  let code = $state<string | null>(null);
+  /** The raw code of the last failed call. The words it picks may hide it, so `hasAccountSync` reads this, not the code line. */
+  let failCode = $state<string | null>(null);
   let lengthCount = $state(0);
   let copied = $state(false);
   let copiedPassphrase = $state(false);
@@ -94,6 +98,8 @@
   let checkRefs: (HTMLInputElement | undefined)[] = [];
   /** Changes when a Back claim runs, so the claim is registered again for the step it is on. */
   let claimTick = $state(0);
+  /** The step's root. A new step moves focus to its element marked `data-sync-focus`. */
+  let root: HTMLElement | undefined = undefined;
 
   const current = $derived(meter !== null && meterFor === password ? meter : null);
   const score = $derived(current?.score ?? 0);
@@ -114,11 +120,17 @@
   const wordText = $derived(
     word === null ? "" : t(lang, word.key).replace("{n}", String(lengthCount)),
   );
+  /** The code line prints the raw code, and only when the words ask for it (`showCode`). */
   const codeLine = $derived(
-    code === null ? "" : t(lang, "syncErrCode").replace("{code}", code),
+    word !== null && word.showCode && failCode !== null
+      ? t(lang, "syncErrCode").replace("{code}", failCode)
+      : "",
+  );
+  const stepText = $derived(
+    t(lang, "syncStepOf").replace("{n}", String(dotIndex + 1)).replace("{total}", String(dots)),
   );
   const keyGroups = $derived(recoveryKey === null ? [] : recoveryGroups(recoveryKey));
-  const hasAccountSync = $derived(code === "account-has-sync");
+  const hasAccountSync = $derived(failCode === "account-has-sync");
 
   // A claim runs once and is removed, so each step registers its own again. The recovery key step
   // registers none: Back leaves the sub-page, and the key stays in the store until it is confirmed.
@@ -132,12 +144,22 @@
     });
   });
 
+  // Every step opens with both eyes shut and with focus on its heading (the working step has none, so
+  // its status section takes focus). The check step is the exception: `openCheck` focuses its first input.
+  $effect(() => {
+    void step;
+    showToken = false;
+    showPassword = false;
+    if (step === "check") return;
+    void tick().then(() => root?.querySelector<HTMLElement>("[data-sync-focus]")?.focus());
+  });
+
   function backFrom(from: Step): void {
     if (from === "server") {
       onExit();
     } else if (from === "password" || from === "unlock") {
       word = null;
-      code = null;
+      failCode = null;
       step = "server";
     } else if (from === "check") {
       step = "recovery";
@@ -174,9 +196,10 @@
     return () => clearTimeout(timer);
   });
 
+  /** Shows a step's words. `failed` is the raw code of a failed call: kept for `hasAccountSync`, printed only if the words ask. */
   function setWord(key: SyncWord | null, failed: string | null = null): void {
     word = key;
-    code = key !== null && key.showCode && failed !== null ? failed : null;
+    failCode = key === null ? null : failed;
   }
 
   function nextFromServer(): void {
@@ -350,22 +373,24 @@
   }
 </script>
 
-<div class="flex flex-col gap-5" data-sync-step={step}>
+<div class="flex flex-col gap-5" data-sync-step={step} bind:this={root}>
   <div class="flex items-center justify-between gap-3">
-    <p class="text-xs font-bold text-[var(--text-muted)]" aria-hidden="true">
+    <p class="text-xs font-bold text-[var(--text-muted)]">
       {#each Array.from({ length: dots }, (_, index) => index) as index (index)}
         <span
+          aria-hidden="true"
           class="inline-block size-2 rounded-full mr-1 {index <= dotIndex
             ? 'bg-[var(--brand)]'
             : 'bg-[var(--border-strong)]'}"
         ></span>
       {/each}
+      <span class="sr-only">{stepText}</span>
     </p>
   </div>
 
   {#if step === "server"}
     <section class="flex flex-col gap-4" aria-labelledby="sync-server-title">
-      <h3 id="sync-server-title" class="text-base font-extrabold text-[var(--text-primary)]">
+      <h3 id="sync-server-title" tabindex="-1" data-sync-focus class="text-base font-extrabold text-[var(--text-primary)] outline-none">
         {t(lang, "syncServerTitle")}
       </h3>
       <label class="flex flex-col gap-1.5">
@@ -387,7 +412,7 @@
         <span class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "syncServerToken")}</span>
         <span class="relative flex items-center">
           <input
-            type={showSecret ? "text" : "password"}
+            type={showToken ? "text" : "password"}
             autocapitalize="off"
             autocorrect="off"
             spellcheck="false"
@@ -398,16 +423,16 @@
           />
           <button
             type="button"
-            aria-label={showSecret ? t(lang, "syncHide") : t(lang, "syncShow")}
-            onclick={() => (showSecret = !showSecret)}
-            class="absolute right-1 grid size-9 place-items-center rounded-lg text-[var(--text-muted)]"
+            aria-label={showToken ? t(lang, "syncHide") : t(lang, "syncShow")}
+            onclick={() => (showToken = !showToken)}
+            class="absolute right-1 grid size-11 place-items-center rounded-lg text-[var(--text-muted)]"
           >
-            <Icon name={showSecret ? "eye-off" : "eye"} class="size-4" />
+            <Icon name={showToken ? "eye-off" : "eye"} class="size-4" />
           </button>
         </span>
       </label>
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-[var(--brand-text)]">
+        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -423,7 +448,7 @@
   {:else if step === "password"}
     <section class="flex flex-col gap-4" aria-labelledby="sync-password-title">
       <div>
-        <h3 id="sync-password-title" class="text-base font-extrabold text-[var(--text-primary)]">
+        <h3 id="sync-password-title" tabindex="-1" data-sync-focus class="text-base font-extrabold text-[var(--text-primary)] outline-none">
           {t(lang, "syncPasswordTitle")}
         </h3>
         <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncPasswordHint")}</p>
@@ -455,7 +480,7 @@
           <span class="sr-only">{t(lang, "syncPasswordTitle")}</span>
           <span class="relative flex items-center">
             <input
-              type={showSecret ? "text" : "password"}
+              type={showPassword ? "text" : "password"}
               autocomplete="new-password"
               autocapitalize="off"
               autocorrect="off"
@@ -467,11 +492,11 @@
             />
             <button
               type="button"
-              aria-label={showSecret ? t(lang, "syncHide") : t(lang, "syncShow")}
-              onclick={() => (showSecret = !showSecret)}
-              class="absolute right-1 grid size-9 place-items-center rounded-lg text-[var(--text-muted)]"
+              aria-label={showPassword ? t(lang, "syncHide") : t(lang, "syncShow")}
+              onclick={() => (showPassword = !showPassword)}
+              class="absolute right-1 grid size-11 place-items-center rounded-lg text-[var(--text-muted)]"
             >
-              <Icon name={showSecret ? "eye-off" : "eye"} class="size-4" />
+              <Icon name={showPassword ? "eye-off" : "eye"} class="size-4" />
             </button>
           </span>
         </label>
@@ -501,7 +526,7 @@
         <label class="flex flex-col gap-1.5">
           <span class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "syncPasswordRepeat")}</span>
           <input
-            type={showSecret ? "text" : "password"}
+            type={showPassword ? "text" : "password"}
             autocomplete="new-password"
             autocapitalize="off"
             autocorrect="off"
@@ -513,7 +538,7 @@
           />
         </label>
         {#if mismatch}
-          <p role="alert" class="text-xs text-[var(--brand-text)]">{t(lang, "syncPasswordMismatch")}</p>
+          <p role="alert" class="text-xs text-rose-600 dark:text-rose-300">{t(lang, "syncPasswordMismatch")}</p>
         {/if}
         <button
           type="button"
@@ -525,7 +550,7 @@
       {/if}
 
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-[var(--brand-text)]">
+        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -547,14 +572,14 @@
         {t(lang, "syncTurnOn")}
       </button>
       {#if generated}
-        <button type="button" onclick={typeMine} class="text-xs font-bold text-[var(--brand-text)] underline underline-offset-2">
+        <button type="button" onclick={typeMine} class="min-h-11 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2">
           {t(lang, "syncTypeMyOwn")}
         </button>
       {/if}
     </section>
   {:else if step === "unlock"}
     <section class="flex flex-col gap-4" aria-labelledby="sync-unlock-title">
-      <h3 id="sync-unlock-title" class="text-base font-extrabold text-[var(--text-primary)]">
+      <h3 id="sync-unlock-title" tabindex="-1" data-sync-focus class="text-base font-extrabold text-[var(--text-primary)] outline-none">
         {t(lang, "syncUnlockTitle")}
       </h3>
       <div class="grid grid-cols-2 gap-2" role="group" aria-label={t(lang, "syncUnlockTitle")}>
@@ -584,7 +609,7 @@
           <span class="sr-only">{t(lang, "syncPasswordTitle")}</span>
           <span class="relative flex items-center">
             <input
-              type={showSecret ? "text" : "password"}
+              type={showPassword ? "text" : "password"}
               autocomplete="current-password"
               autocapitalize="off"
               autocorrect="off"
@@ -596,11 +621,11 @@
             />
             <button
               type="button"
-              aria-label={showSecret ? t(lang, "syncHide") : t(lang, "syncShow")}
-              onclick={() => (showSecret = !showSecret)}
-              class="absolute right-1 grid size-9 place-items-center rounded-lg text-[var(--text-muted)]"
+              aria-label={showPassword ? t(lang, "syncHide") : t(lang, "syncShow")}
+              onclick={() => (showPassword = !showPassword)}
+              class="absolute right-1 grid size-11 place-items-center rounded-lg text-[var(--text-muted)]"
             >
-              <Icon name={showSecret ? "eye-off" : "eye"} class="size-4" />
+              <Icon name={showPassword ? "eye-off" : "eye"} class="size-4" />
             </button>
           </span>
         </label>
@@ -621,7 +646,7 @@
       {/if}
       <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncAddNote")}</p>
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-[var(--brand-text)]">
+        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -635,14 +660,14 @@
       </button>
     </section>
   {:else if step === "working"}
-    <section class="flex flex-col items-center gap-3 py-10" role="status">
+    <section class="flex flex-col items-center gap-3 py-10 outline-none" role="status" tabindex="-1" data-sync-focus>
       <Icon name="loader" class="size-7 animate-spin text-[var(--brand)]" />
       <p class="text-sm text-[var(--text-secondary)]">{t(lang, "syncWorking")}</p>
     </section>
   {:else if step === "recovery"}
     <section class="flex flex-col gap-4" aria-labelledby="sync-recovery-title">
       <div>
-        <h3 id="sync-recovery-title" class="text-base font-extrabold text-[var(--text-primary)]">
+        <h3 id="sync-recovery-title" tabindex="-1" data-sync-focus class="text-base font-extrabold text-[var(--text-primary)] outline-none">
           {t(lang, "syncRecoveryTitle")}
         </h3>
         <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncRecoveryNote")}</p>
@@ -704,10 +729,10 @@
         {/each}
       </div>
       {#if checkWrong}
-        <p role="alert" class="text-xs text-[var(--brand-text)]">{t(lang, "syncCheckWrong")}</p>
+        <p role="alert" class="text-xs text-rose-600 dark:text-rose-300">{t(lang, "syncCheckWrong")}</p>
       {/if}
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-[var(--brand-text)]">
+        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -722,7 +747,7 @@
       <button
         type="button"
         onclick={() => (step = "recovery")}
-        class="text-xs font-bold text-[var(--brand-text)] underline underline-offset-2"
+        class="min-h-11 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2"
       >
         {t(lang, "syncCheckShowAgain")}
       </button>

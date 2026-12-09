@@ -495,6 +495,38 @@ export function heldTotals(held: readonly HeldAuthor[]): { deleted: number; chan
   );
 }
 
+/** The two held-change buttons: Keep this phone's records, or Apply them here too. */
+export type HoldChoice = "keep" | "apply";
+
+/** An armed held-change button: which one, and the counts on screen when it was armed. */
+export interface HoldArm {
+  readonly choice: HoldChoice;
+  readonly deleted: number;
+  readonly changed: number;
+}
+
+/** What a tap on a held-change button does: arm it, or decide the hold with it. */
+export type HoldTap = { readonly action: "arm"; readonly arm: HoldArm } | { readonly action: "decide" };
+
+/**
+ * One tap on a held-change button. The first tap arms it. A second tap decides the hold only when the
+ * arm is for the same button and for the counts on screen now. A tap on the other button arms that
+ * one instead, and an arm made for counts that have since moved arms again.
+ */
+export function holdTap(
+  arm: HoldArm | null,
+  choice: HoldChoice,
+  totals: { readonly deleted: number; readonly changed: number },
+): HoldTap {
+  const armedHere =
+    arm !== null &&
+    arm.choice === choice &&
+    arm.deleted === totals.deleted &&
+    arm.changed === totals.changed;
+  if (armedHere) return { action: "decide" };
+  return { action: "arm", arm: { choice, deleted: totals.deleted, changed: totals.changed } };
+}
+
 /** The codes a relay answers with on the server step, whichever flow asked. */
 const SERVER_CODES: ReadonlySet<string> = new Set([
   "relay-unreachable",

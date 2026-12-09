@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { t } from "../../src/lib/i18n.ts";
 import {
   fixedCode,
+  holdTap,
   normaliseGroup,
   offStatus,
   parseSyncKeys,
@@ -313,6 +314,41 @@ function expectedKeys() {
   const screens = ["turn-on", "add", "confirm", "problem"];
   return codes.flatMap((code) => screens.map((screen) => syncFailureWord(code, screen).key));
 }
+
+test("the first tap on a held-change button arms it, and a second tap on the same button decides", () => {
+  const totals = { deleted: 40, changed: 12 };
+  const first = holdTap(null, "apply", totals);
+  assert.deepEqual(first, { action: "arm", arm: { choice: "apply", deleted: 40, changed: 12 } });
+  assert.deepEqual(holdTap(first.arm, "apply", totals), { action: "decide" });
+});
+
+test("a tap on the other held-change button re-arms that one, and never decides", () => {
+  const totals = { deleted: 40, changed: 12 };
+  const keep = holdTap(null, "keep", totals);
+  const apply = holdTap(keep.arm, "apply", totals);
+  assert.deepEqual(apply, { action: "arm", arm: { choice: "apply", deleted: 40, changed: 12 } });
+  assert.deepEqual(holdTap(apply.arm, "apply", totals), { action: "decide" });
+});
+
+test("counts that moved since the arm re-arm, so an arm made for other counts never decides", () => {
+  const armed = holdTap(null, "keep", { deleted: 40, changed: 12 }).arm;
+  assert.deepEqual(holdTap(armed, "keep", { deleted: 41, changed: 12 }), {
+    action: "arm",
+    arm: { choice: "keep", deleted: 41, changed: 12 },
+  });
+  assert.deepEqual(holdTap(armed, "keep", { deleted: 40, changed: 13 }).action, "arm");
+});
+
+test("a cleared arm arms again: once the screen clears it, the same button's next tap is a first tap", () => {
+  const totals = { deleted: 40, changed: 12 };
+  const armed = holdTap(null, "keep", totals).arm;
+  assert.deepEqual(holdTap(armed, "keep", totals), { action: "decide" });
+  // SyncView clears the arm when the hold leaves the screen or its counts move: `null` is that cleared arm.
+  assert.deepEqual(holdTap(null, "keep", totals), {
+    action: "arm",
+    arm: { choice: "keep", deleted: 40, changed: 12 },
+  });
+});
 
 /** A random source that returns the numbers it is given, in order. */
 function sequence(values) {

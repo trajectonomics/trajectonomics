@@ -321,6 +321,7 @@ Android killed the app, comes back to this screen. So "shown once" means "shown 
 
 - The key is a three-column grid in the mono font, each group with its number. Copy writes the whole
   string, dashes included, with `navigator.clipboard.writeText`, then shows `syncCopied`.
+- `syncRecoveryReplaces` shows under Copy, above "I saved it", on every recovery key step (section 8 has its words).
 - `pickCheckGroups(random)`: `a = floor(random()*14)`, `b = floor(random()*13)`, `if (b >= a) b++`,
   returns `[a, b]` sorted. `Math.random` is enough (it picks what to ask, it protects nothing). The
   pair is picked once each time the check step opens.
@@ -599,10 +600,11 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 | `syncServerUrl` | Server address | ที่อยู่เซิร์ฟเวอร์ |
 | `syncServerToken` | Server token | โทเคนของเซิร์ฟเวอร์ |
 | `syncNext` | Next | ถัดไป |
+| `syncStepOf` | Step {n} of {total} | ขั้นที่ {n} จาก {total} |
 | `syncShow` | Show | แสดง |
 | `syncHide` | Hide | ซ่อน |
 | `syncUrlInvalid` | Check the server address. | ตรวจที่อยู่เซิร์ฟเวอร์อีกครั้ง |
-| `syncUrlNeedsHttps` | Use https. Plain http works only on your home network. | ใช้ https ส่วน http ใช้ได้เฉพาะในเครือข่ายที่บ้าน |
+| `syncUrlNeedsHttps` | A plain http address must be an IP address on your home network with a port, for example http://192.168.1.5:8787. Otherwise use https://. | http แบบธรรมดาต้องเป็นที่อยู่ IP ในเครือข่ายที่บ้านและมีพอร์ต เช่น http://192.168.1.5:8787 ไม่เช่นนั้นให้ใช้ https:// |
 | `syncPasswordTitle` | Sync password | รหัสผ่านซิงค์ |
 | `syncPasswordHint` | Not your sign-in password. It locks your records. | ไม่ใช่รหัสเข้าสู่ระบบ ใช้ล็อกรายการของคุณ |
 | `syncPasswordRepeat` | Type it again | พิมพ์อีกครั้ง |
@@ -618,6 +620,7 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 | `syncWorking` | Setting up. This takes a few seconds. | กำลังตั้งค่า ใช้เวลาสักครู่ |
 | `syncRecoveryTitle` | Recovery key | กุญแจกู้คืน |
 | `syncRecoveryNote` | Forget your password and only this key gets you in. Keep it outside this phone. | ถ้าลืมรหัสผ่าน มีแค่กุญแจนี้ที่เปิดได้ เก็บไว้นอกเครื่องนี้ |
+| `syncRecoveryReplaces` | If you set up Sync before, this key replaces the old one. | ถ้าเคยตั้งค่าซิงค์มาก่อน กุญแจนี้จะแทนที่กุญแจเดิม |
 | `syncRecoverySaved` | I saved it | เก็บแล้ว |
 | `syncCheckTitle` | Check your key | ตรวจกุญแจของคุณ |
 | `syncCheckGroup` | Group {n} | กลุ่มที่ {n} |
@@ -696,8 +699,8 @@ bullet or row, in the section's own form, that says the short sentence.
 
 - EN short: `If you turn on Sync, your records also go, encrypted, to a sync server that you run.`
 - TH short: `หากคุณเปิดซิงค์ รายการของคุณจะถูกส่งแบบเข้ารหัสไปยังเซิร์ฟเวอร์ซิงค์ที่คุณดูแลเองด้วย`
-- EN section `## Optional Sync`: `Sync is off until you turn it on in Info → Sync. It keeps your phones' records the same through a sync server that you run. Records are encrypted on your phone before they are sent, and only your sync password or recovery key opens them, so the server cannot read them. The server can see how many items there are, their sizes, and when they change. Trajectonomics receives nothing. Your settings, your gallery and your slip and person photos stay on each phone.`
-- TH section `## ซิงค์ (ไม่บังคับ)`: `ซิงค์ปิดอยู่จนกว่าคุณจะเปิดในข้อมูล → ซิงค์ ซิงค์ทำให้รายการในเครื่องของคุณตรงกันผ่านเซิร์ฟเวอร์ซิงค์ที่คุณดูแลเอง รายการถูกเข้ารหัสในเครื่องก่อนส่ง และเปิดได้ด้วยรหัสผ่านซิงค์หรือกุญแจกู้คืนของคุณเท่านั้น เซิร์ฟเวอร์จึงอ่านไม่ได้ แต่เห็นจำนวนข้อมูล ขนาด และเวลาที่เปลี่ยน Trajectonomics ไม่ได้รับข้อมูลใด การตั้งค่า แกลเลอรี รูปสลิป และรูปบุคคลอยู่ในแต่ละเครื่องเท่านั้น`
+- EN section `## Optional Sync`: `Sync is off until you turn it on in Info → Sync. It keeps your phones' records the same through a sync server that you run. Records are encrypted on your phone before they are sent, and only your sync password or recovery key opens them, so the server cannot read them. The server can see an id for your Sync and one for each phone, which phone sent each item, how many items there are, their sizes, and when they change. Trajectonomics receives nothing. Your settings, your gallery and your slip and person photos stay on each phone.`
+- TH section `## ซิงค์ (ไม่บังคับ)`: `ซิงค์ปิดอยู่จนกว่าคุณจะเปิดในข้อมูล → ซิงค์ ซิงค์ทำให้รายการในเครื่องของคุณตรงกันผ่านเซิร์ฟเวอร์ซิงค์ที่คุณดูแลเอง รายการถูกเข้ารหัสในเครื่องก่อนส่ง และเปิดได้ด้วยรหัสผ่านซิงค์หรือกุญแจกู้คืนของคุณเท่านั้น เซิร์ฟเวอร์จึงอ่านไม่ได้ แต่เห็นรหัสประจำซิงค์ของคุณและรหัสประจำแต่ละเครื่อง เห็นว่าเครื่องใดส่งข้อมูลแต่ละชิ้น เห็นจำนวนข้อมูล ขนาด และเวลาที่เปลี่ยน Trajectonomics ไม่ได้รับข้อมูลใด การตั้งค่า แกลเลอรี รูปสลิป และรูปบุคคลอยู่ในแต่ละเครื่องเท่านั้น`
 
 ## 9. Keys: `SyncKeystore` and the bridge
 

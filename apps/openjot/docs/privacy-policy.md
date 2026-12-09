@@ -104,7 +104,7 @@ On the phone, OpenJot stores the account's name, picture address and account id,
 
 ## Optional Sync
 
-Sync is off until you turn it on in Info → Sync. It keeps your phones' records the same through a sync server that you run. Records are encrypted on your phone before they are sent, and only your sync password or recovery key opens them, so the server cannot read them. The server can see how many items there are, their sizes, and when they change. Trajectonomics receives nothing. Your settings, your gallery and your slip and person photos stay on each phone.
+Sync is off until you turn it on in Info → Sync. It keeps your phones' records the same through a sync server that you run. Records are encrypted on your phone before they are sent, and only your sync password or recovery key opens them, so the server cannot read them. The server can see an id for your Sync and one for each phone, which phone sent each item, how many items there are, their sizes, and when they change. Trajectonomics receives nothing. Your settings, your gallery and your slip and person photos stay on each phone.
 
 ## Feedback and shared slips
 

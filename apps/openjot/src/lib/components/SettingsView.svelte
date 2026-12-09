@@ -25,7 +25,7 @@
   import SyncView from "./SyncView.svelte";
   import { get } from "svelte/store";
   import { claimBack } from "$lib/backClaims";
-  import { syncIsOnHere, syncRowKey } from "$lib/sync.ts";
+  import { syncIsOnHere, syncNeedsAttention, syncRowKey } from "$lib/sync.ts";
   import type { SyncController, SyncRunnerHandle, SyncState } from "$lib/syncController.ts";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
   import { GUIDES, howToHint, type GuideId } from "$lib/guides";
@@ -477,6 +477,8 @@
   // Sync's store, read for the Info row and the Account banner. The sub-page reads it for itself.
   let syncState = $state<SyncState>(untrack(() => get(sync)));
   $effect(() => sync.subscribe((next) => (syncState = next)));
+  /** The Sync row's dot: the same rule as the Info button's (docs/sync-screens.md, section 1). */
+  const syncAttention = $derived(syncNeedsAttention(syncState.status, syncState.recoveryKey !== null));
 
   function closeSubPage() {
     // A Sync step with a Back of its own takes the press first (`$lib/backClaims`).
@@ -755,7 +757,12 @@
                   </div>
                 </div>
               </div>
-              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+              <div class="flex items-center gap-2 shrink-0">
+                {#if syncAttention}
+                  <span class="size-2.5 rounded-full bg-[var(--brand)]" aria-hidden="true"></span>
+                {/if}
+                <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+              </div>
             </button>
           {/if}
 

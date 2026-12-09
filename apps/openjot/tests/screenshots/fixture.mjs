@@ -34,6 +34,8 @@ export const TIMEZONE = "Asia/Bangkok";
  *   Sync shipped. Given: the bridge has Sync's keys, and every Sync command answers the state named here (`off`
  *   has no keys; `recovery` is idle with a recovery key still to confirm; `restored` is needs-setup). A turn-on
  *   or an add moves the state on to idle, and a turn-off back to off. Needs `android`.
+ * @param {string} [options.syncTurnOnError] The code `sync_turn_on` rejects with, as the adapter rejects
+ *   (for example `account-has-sync`). Absent: the turn-on succeeds. Needs `sync`.
  * @param {string} [options.appVersion] The app version the fake backend reports. Default "1.1.0".
  * @param {string | null} [options.whatsNewSeen] The version "What's new" (#104) was last shown for:
  *   a version string, or `null` for "never recorded". By default it is the app version, so no
@@ -1085,6 +1087,7 @@ function pageFixture(config) {
       return syncStatus();
     },
     sync_turn_on: () => {
+      if (config.syncTurnOnError !== undefined) throw config.syncTurnOnError;
       syncState = "idle";
       syncKeys = { blob: "fixture" };
       return { recoveryKey: SYNC_RECOVERY_KEY, keystoreBlob: "fixture" };

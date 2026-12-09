@@ -12,9 +12,12 @@
   import type { SyncController, SyncRunnerHandle, SyncState } from "$lib/syncController.ts";
   import {
     heldTotals,
+    holdTap,
     lastRunLabel,
     shownState,
     syncFailureWord,
+    type HoldArm,
+    type HoldChoice,
     type SyncWord,
   } from "$lib/sync.ts";
 
@@ -42,8 +45,8 @@
   let offNotice = $state<Notice | null>(null);
   let confirmOff = $state(false);
   let offFailure = $state<Notice | null>(null);
-  /** Which of the two held-change buttons is armed: the first tap arms it, the second confirms. */
-  let holdArm = $state<"keep" | "apply" | null>(null);
+  /** The held-change button that is armed: the first tap arms it, the second decides the hold (`holdTap`). */
+  let holdArm = $state<HoldArm | null>(null);
 
   const status = $derived(sync.status);
   const shown = $derived(shownState(status, sync.busy));
@@ -52,6 +55,17 @@
   const totals = $derived(heldTotals(status.held));
   const lastLine = $derived(lastRunLabel(status.lastRunAt, Date.now(), lang, status.relayHost));
   const problemWord = $derived(syncFailureWord(status.problem ?? "unknown", "problem"));
+
+  // An arm is for the hold on screen now. A run (it passes through `syncing`), a state that is not
+  // `held`, or counts that have moved clears it, so the next tap on that button arms it again.
+  $effect(() => {
+    const holdShown = shown === "held";
+    const { deleted, changed } = totals;
+    untrack(() => {
+      if (holdArm === null) return;
+      if (!holdShown || holdArm.deleted !== deleted || holdArm.changed !== changed) holdArm = null;
+    });
+  });
 
   function text(notice: Notice): string {
     return t(lang, notice.word.key);
@@ -102,9 +116,10 @@
     void controller.boot();
   }
 
-  function holdTap(choice: "keep" | "apply"): void {
-    if (holdArm !== choice) {
-      holdArm = choice;
+  function holdTapped(choice: HoldChoice): void {
+    const tap = holdTap(holdArm, choice, totals);
+    if (tap.action === "arm") {
+      holdArm = tap.arm;
       return;
     }
     holdArm = null;
@@ -143,7 +158,7 @@
     <button
       type="button"
       onclick={() => (confirmOff = true)}
-      class="text-xs font-bold text-[var(--brand-text)] underline underline-offset-2"
+      class="min-h-11 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2"
     >
       {t(lang, "syncTurnOff")}
     </button>
@@ -161,7 +176,7 @@
     <p class="text-xs text-[var(--text-secondary)]">{countLabel(status.reviewFlags, lang, "syncReviewOne", "syncReview")}</p>
   {/if}
   {#if status.notice === "copy-failed"}
-    <p class="text-xs text-[var(--brand-text)]">{t(lang, "syncCopyFailed")}</p>
+    <p class="text-xs text-rose-600 dark:text-rose-300">{t(lang, "syncCopyFailed")}</p>
   {/if}
 {/snippet}
 
@@ -213,7 +228,7 @@
         <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncIntroServer")}</p>
       </div>
       {#if offNotice !== null}
-        <p role="alert" class="text-xs leading-snug text-[var(--brand-text)]">
+        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
           {text(offNotice)}{#if offNotice.word.showCode && offNotice.code !== null}<br />{codeOf(offNotice)}{/if}
         </p>
       {/if}
@@ -223,7 +238,7 @@
     </section>
   {:else if shown === "needs-setup"}
     <section class="flex flex-col items-center gap-5 pt-4 text-center">
-      <span class="grid size-16 place-items-center rounded-full bg-[var(--bg-card-sub)] text-[var(--text-primary)]" aria-hidden="true">
+      <span class="grid size-16 place-items-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300" aria-hidden="true">
         <Icon name="rotate-ccw" class="size-7" />
       </span>
       <p class="text-sm leading-relaxed text-[var(--text-primary)]">{t(lang, "syncRestored")}</p>
@@ -240,7 +255,7 @@
         {@render secondaryButton("accountTryAgain", tryAgain)}
       {/if}
       {#if offFailure !== null}
-        <p role="alert" class="text-xs leading-snug text-[var(--brand-text)]">
+        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
           {text(offFailure)}{#if offFailure.word.showCode && offFailure.code !== null}<br />{codeOf(offFailure)}{/if}
         </p>
       {/if}
@@ -267,17 +282,17 @@
         {/if}
       </div>
       <div class="space-y-2">
-        {@render primaryButton(holdArm === "keep" ? t(lang, "syncHoldConfirm") : t(lang, "syncHoldDeny"), () => holdTap("keep"), sync.busy)}
+        {@render primaryButton(holdArm?.choice === "keep" ? t(lang, "syncHoldConfirm") : t(lang, "syncHoldDeny"), () => holdTapped("keep"), sync.busy)}
         <p class="text-center text-xs text-[var(--text-muted)]">{t(lang, "syncHoldDenyNote")}</p>
       </div>
       <div class="space-y-2">
         <button
           type="button"
-          onclick={() => holdTap("apply")}
+          onclick={() => holdTapped("apply")}
           disabled={sync.busy}
           class="w-full min-h-12 rounded-2xl border border-[var(--brand-border)] text-[var(--brand-text)] text-sm font-bold disabled:opacity-50"
         >
-          {holdArm === "apply" ? t(lang, "syncHoldConfirm") : t(lang, "syncHoldApprove")}
+          {holdArm?.choice === "apply" ? t(lang, "syncHoldConfirm") : t(lang, "syncHoldApprove")}
         </button>
         <p class="text-center text-xs text-[var(--text-muted)]">{t(lang, "syncHoldApproveNote")}</p>
       </div>
@@ -288,8 +303,10 @@
     <section class="flex flex-col items-center gap-4 pt-2 text-center">
       <span
         class="grid size-16 place-items-center rounded-full {shown === 'problem'
-          ? 'bg-[var(--bg-card-sub)] text-[var(--text-primary)]'
-          : 'bg-[var(--brand-soft)] text-[var(--brand)]'}"
+          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+          : shown === 'syncing'
+            ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}"
         aria-hidden="true"
       >
         <Icon
@@ -307,7 +324,9 @@
         </p>
       {/if}
       <p class="text-xs text-[var(--text-muted)]">{lastLine}</p>
-      {@render extraLines()}
+      {#if shown !== "syncing"}
+        {@render extraLines()}
+      {/if}
       {@render primaryButton(t(lang, "syncNow"), syncNow, sync.busy)}
       <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncSettingsStay")}</p>
       {#if shown !== "syncing"}
