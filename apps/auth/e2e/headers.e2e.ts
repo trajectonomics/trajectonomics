@@ -78,14 +78,14 @@ test("a Language redirect carries the same frame and type rules as a page", asyn
 
 test("a page's policy allows exactly the scripts it carries", async ({ page }) => {
 	// Every inline script the pages carry is hashed into the policy by the build, so a violation
-	// here means a page grew a script the build never saw. The dark Theme is a static attribute now,
+	// here means a page grew a script the build never saw. The light Theme is a static attribute now,
 	// so it proves nothing about the hashes; the page's own code and the sign-in button do.
 	const violations: string[] = []
 	page.on("console", (message) => {
 		if (/Content Security Policy/i.test(message.text())) violations.push(message.text())
 	})
 	await page.goto("/sign-in/")
-	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+	await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 	await page.getByRole("button", { name: "Continue with Google" }).waitFor()
 	expect(violations).toEqual([])
 })

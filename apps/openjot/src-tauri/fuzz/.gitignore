@@ -1,0 +1,6 @@
+target/
+corpus/
+artifacts/
+coverage/
+# Copied from the app before a build (`cp ../Cargo.lock Cargo.lock`), so the fuzz build uses its versions.
+Cargo.lock

@@ -29,4 +29,5 @@ export {
 	valuesOf,
 } from "./merge"
 export { type Shape, shapeOf } from "./shape"
+export { validateShareRecord } from "./share-records"
 export { stateHash } from "./state-hash"

@@ -19,7 +19,9 @@ export async function saveEngine(
 	extra: Extra,
 ): Promise<AppError | undefined> {
 	return immediate(db, async () => {
-		if (storedRev(db) !== previous.rev) return { commit: false, value: fail("sync_busy") }
+		if (storedRev(db, state.spaceId) !== previous.rev) {
+			return { commit: false, value: fail("sync_busy") }
+		}
 		persistEngine(db, state, previous, extra)
 		return { commit: true, value: undefined }
 	})

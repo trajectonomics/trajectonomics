@@ -80,8 +80,10 @@
 	color: var(--ds-color-accent);
 }
 
+/* Foreground, not destructive: destructive text measures 4.45:1 on cream, under 4.5:1 (WCAG 1.4.3). */
 .meters-phrase-missing {
-	color: var(--ds-color-destructive);
+	color: var(--ds-color-foreground);
+	font-weight: 600;
 }
 
 .meters-hint {

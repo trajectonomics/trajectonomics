@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite"
 import { canonicalize, type JsonObject, type JsonValue } from "@trajectonomics/sync-core"
 import { keyOf, type LocalRecord, localValues } from "./mapping"
-import type { StoredRecord } from "./tables"
+import type { StoredRecord } from "./tables-records"
 
 /**
  * One field a local write changed, for the engine to tick and set on the record (cli ADR-0095 §5).

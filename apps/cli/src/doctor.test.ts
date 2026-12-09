@@ -32,8 +32,8 @@ describe("doctor", () => {
 		expect(data.database).toMatchObject({
 			path: join(home, "traj.db"),
 			exists: true,
-			schemaVersion: 7,
-			head: 7,
+			schemaVersion: 8,
+			head: 8,
 		})
 		expect(data.database.bytes).toBeGreaterThan(0)
 		expect(data.rows).toEqual(GOLDEN)

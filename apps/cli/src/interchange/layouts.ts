@@ -45,6 +45,7 @@ export const FIELDS: { readonly [T in RecordType]: Fields<RecordRows[T]> } = {
  * with it null, and schema 4 the notes and the main plan, so its records restore with no notes and
  * no main plan (cli ADR-0048, ADR-0066, ADR-0071). Schema 7 adds a transaction's tombstone, so a
  * record of an older layout restores live (cli ADR-0095 §7).
+ * Schema 8 adds only the sync tables, which an export never carries, so its records have schema 7's layout.
  * Any other version is refused: a restore never guesses a layout. No export ever carried schema
  * version 1: opening a ledger migrates it to head first, so there is no layout 1.
  */
@@ -55,4 +56,5 @@ export const READABLE_LAYOUTS: Readonly<Record<number, Layout>> = {
 	5: { ...FIELDS, tx: TX_V6, scenario: SCENARIO_V5 },
 	6: { ...FIELDS, tx: TX_V6 },
 	7: FIELDS,
+	8: FIELDS,
 }

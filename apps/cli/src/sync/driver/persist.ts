@@ -1,20 +1,17 @@
 import type { Database } from "bun:sqlite"
-import {
-	canonicalize,
-	compareUtf8,
-	type JsonObject,
-	type JsonValue,
-} from "@trajectonomics/sync-core"
+import { canonicalize, type JsonObject, type JsonValue } from "@trajectonomics/sync-core"
 import type { EngineState } from "../engine"
-import type { StoredRecord, SyncMeta } from "../store/tables"
-import { readState, writeState } from "../store/tables"
+import { readSpace, type SpaceKind, writeDevice, writeSpace } from "../store/tables"
 import {
 	appendLog as appendLogRow,
+	clearSeqs,
 	writeEnvelope,
 	writePending,
 	writeSeqs,
 } from "../store/tables-queue"
+import type { StoredRecord } from "../store/tables-records"
 import type { WireEnvelope } from "../wire-schemas"
+import { deviceMetaOf, spaceMetaOf } from "./persist-meta"
 import { pendingRows, writeRecordRows } from "./persist-rows"
 
 /** What a write adds to the engine's state: the values it settled, the review codes it set, the envelopes it accepted and the entries' envelopes. */
@@ -31,16 +28,20 @@ export type Extra = {
 	readonly comparison?: JsonObject | null
 }
 
-/** What the tables held when they were loaded: the stored records, how many log rows there were, and the sync state's rev. */
+/** What the tables held when they were loaded: the stored records, how many log rows there were, and the space's rev. */
 export type Previous = {
 	readonly stored: ReadonlyMap<string, StoredRecord>
 	readonly logCount: number
 	readonly rev: number
 }
 
+/** The kind a space's row gets when it has none yet: the spaces a device creates or joins are personal ones (ADR-0010). */
+const PERSONAL: SpaceKind = "personal"
+
 /**
- * Writes the engine's state into the sync tables (ADR-0095 §3). It runs inside the caller's transaction and
- * never mid-push: a push in flight holds a batch the relay has not answered, so writing then would lose it.
+ * Writes one space's engine state into the sync tables (ADR-0095 §3): the space's records, relay seqs, held changes, log and
+ * envelopes, its sync state row, and the device's fields. It runs inside the caller's transaction and never mid-push: a push
+ * in flight holds a batch the relay has not answered, so writing then would lose it.
  */
 export function persistEngine(
 	db: Database,
@@ -49,46 +50,30 @@ export function persistEngine(
 	extra: Extra,
 ): void {
 	if (state.batch !== undefined) throw new Error("persistEngine: a push is in flight")
+	const spaceId = state.spaceId
+	const stored = readSpace(db, spaceId)
 	writeRecordRows(db, state, previous.stored, extra)
-	db.run("DELETE FROM sync_seq")
-	writeSeqs(db, state.relaySeqs)
-	writePending(db, pendingRows(state))
+	clearSeqs(db, spaceId)
+	writeSeqs(db, spaceId, state.relaySeqs)
+	writePending(db, spaceId, pendingRows(state))
 	for (const entry of state.entries.slice(previous.logCount)) {
-		appendLogRow(db, {
+		appendLogRow(db, spaceId, {
 			n: entry.n,
 			entry: canonicalize(entry as unknown as JsonObject),
 			envelopes: envelopesText(extra.logEnvelopes?.get(entry.n)),
 		})
 	}
 	for (const envelope of extra.accepted ?? []) {
-		writeEnvelope(db, envelope.epoch, envelope.sealed)
+		writeEnvelope(db, spaceId, envelope.epoch, envelope.sealed)
 	}
-	writeState(db, { spaceId: state.spaceId, meta: metaOf(db, state, extra, previous.rev + 1) })
+	writeSpace(db, {
+		spaceId,
+		kind: stored?.kind ?? PERSONAL,
+		meta: spaceMetaOf(state, stored?.meta ?? null, extra.comparison, previous.rev + 1),
+	})
+	writeDevice(db, deviceMetaOf(db, state))
 }
 
 function envelopesText(list: readonly WireEnvelope[] | undefined): string | null {
 	return list === undefined ? null : canonicalize(list as unknown as JsonValue)
-}
-
-function metaOf(db: Database, state: EngineState, extra: Extra, rev: number): SyncMeta {
-	const previous = readState(db)?.meta
-	return {
-		rev,
-		generation: state.generation,
-		highestSeq: state.highestSeq,
-		log: { n: state.remembered.n, head: state.remembered.head },
-		firstPull: state.firstPull,
-		clock: state.clock,
-		bundleVersion: state.bundle?.lastSeenVersion ?? null,
-		lastAppliedSeq: state.lastAppliedSeq,
-		cleanSincePush: state.cleanSincePush,
-		comparison: extra.comparison === undefined ? (previous?.comparison ?? null) : extra.comparison,
-		gone: previous?.gone ?? null,
-		me: state.me,
-		deviceId: state.deviceId ?? null,
-		knownHeads: [...state.knownHeads],
-		logState: state.logState as unknown as JsonObject,
-		sync: state.sync as unknown as JsonObject[],
-		restore: state.restore === undefined ? null : [...state.restore].sort(compareUtf8),
-	}
 }

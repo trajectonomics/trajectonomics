@@ -26,6 +26,7 @@ describe("schema version 7: the tombstone and the sync tables (cli ADR-0095 §3 
 		db.close()
 		expect(columns).toContain("deleted_at")
 		expect(tables).toEqual([
+			"sync_device",
 			"sync_envelope",
 			"sync_log",
 			"sync_pending",

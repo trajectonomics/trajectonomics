@@ -4,7 +4,8 @@
 //!
 //! [`run_case`] mirrors `runCase(op, inputs)` in `packages/sync-core/scripts/vectors/ops.ts`: an op
 //! that fails with a `SyncError` returns `{error: code}`, as the TypeScript op does. The guard test
-//! fails on any op in a top-level vector file that [`HANDLED_OPS`] does not list.
+//! fails on any op in a top-level vector file that neither [`HANDLED_OPS`] nor [`PENDING_OPS`]
+//! lists.
 //!
 //! Two things differ from a plain `serde_json` read. A vector may hold a lone surrogate (`jcs.json`
 //! and `wire.json` do), which `serde_json` refuses, so this module has its own reader, and a value
@@ -127,6 +128,24 @@ const HANDLED_OPS: &[&str] = &[
     "wire-pull",
     "wire-pull-response",
     "wire-log-append",
+];
+
+/// The ops the sync-core vectors name that this crate does not run yet: the invite, join request,
+/// invite link, author and sharing record ops of ADR 0010 (decisions 1 to 6). Their cases are read
+/// and skipped until the Rust mirror of an op lands; the mirror then moves that op to
+/// [`HANDLED_OPS`]. [`pending_ops_are_named_and_not_handled`] keeps this list honest.
+const PENDING_OPS: &[&str] = &[
+    "invite-id",
+    "join-request-make",
+    "join-request-check",
+    "invite-link-format",
+    "invite-link-parse",
+    "wire-invite-create",
+    "wire-join-request",
+    "wire-invites-response",
+    "wire-join-status",
+    "log-author",
+    "share-record",
 ];
 
 /// The top-level files that hold data for the ops rather than cases: the currency table and the log
@@ -1667,8 +1686,9 @@ fn case_text<'a>(case: &'a JsonValue, name: &str) -> &'a str {
     }
 }
 
-/// Runs every case of one file and checks each against its committed outputs. The inputs are expanded
-/// first, because the outputs were computed on the expanded inputs. It returns how many cases ran.
+/// Runs every case of one file whose op is handled, and checks each against its committed outputs. A
+/// case whose op is pending is skipped. The inputs are expanded first, because the outputs were
+/// computed on the expanded inputs. It returns how many cases ran.
 fn check_file(name: &str) -> usize {
     let file = load(name);
     assert!(
@@ -1677,8 +1697,12 @@ fn check_file(name: &str) -> usize {
     );
     let defs = log_defs();
     let cases = cases_of(&file);
+    let mut ran = 0;
     for case in &cases {
         let op = case_text(case, "op");
+        if PENDING_OPS.contains(&op) {
+            continue;
+        }
         let case_name = case_text(case, "name");
         let inputs = expand_inputs(input(case, "inputs"), &defs);
         let expected = input(case, "outputs");
@@ -1689,13 +1713,17 @@ fn check_file(name: &str) -> usize {
             show(expected),
             show(&actual)
         );
+        ran += 1;
     }
-    eprintln!("{name}: {} cases ran and matched", cases.len());
-    cases.len()
+    eprintln!(
+        "{name}: {ran} cases ran and matched, {} pending",
+        cases.len() - ran
+    );
+    ran
 }
 
 /// One vector file's test. A fixture file has no cases and is only read. Every other file holds cases,
-/// and each one must run.
+/// and each one whose op is handled must run. A file whose every case is pending has nothing to run.
 fn run_file(name: &str) {
     if FIXTURE_FILES.contains(&name) {
         assert!(
@@ -1706,7 +1734,18 @@ fn run_file(name: &str) {
         return;
     }
     let ran = check_file(name);
-    assert!(ran > 0, "{name} holds cases, and none of them ran");
+    assert!(
+        ran > 0 || only_pending(name),
+        "{name} holds cases, and none of them ran"
+    );
+}
+
+/// True when every case in a file names a pending op.
+fn only_pending(name: &str) -> bool {
+    let file = load(name);
+    cases_of(&file)
+        .iter()
+        .all(|case| PENDING_OPS.contains(&case_text(case, "op")))
 }
 
 /// Every top-level vector file, in name order, read in place. `scenarios/` is a directory, so it
@@ -1744,7 +1783,7 @@ fn unlisted_ops(files: &[(String, JsonValue)]) -> Vec<String> {
         }
         for case in cases_of(file) {
             let op = case_text(case, "op");
-            if !HANDLED_OPS.contains(&op) {
+            if !HANDLED_OPS.contains(&op) && !PENDING_OPS.contains(&op) {
                 unlisted.push(format!("{name}: `{op}` in `{}`", case_text(case, "name")));
             }
         }
@@ -1867,6 +1906,23 @@ fn wire_vectors() {
     run_file("wire.json");
 }
 
+// The sync-core invite, author and sharing record files (ADR 0010). Their ops are pending in this
+// crate, so their cases are read and skipped; see [`PENDING_OPS`].
+#[test]
+fn invite_vectors() {
+    run_file("invite.json");
+}
+
+#[test]
+fn author_vectors() {
+    run_file("author.json");
+}
+
+#[test]
+fn share_records_vectors() {
+    run_file("share-records.json");
+}
+
 /// Every top-level file with `cases` runs, not only the files named by a test above, so a new
 /// vector file cannot be skipped silently (OpenJot ADR 0024, decision 2).
 #[test]
@@ -1899,6 +1955,31 @@ fn guard_every_op_in_the_vectors_is_handled() {
         assert!(
             seen.iter().any(|seen_op| seen_op == *op),
             "`{op}` appears in no top-level vector: a stale entry"
+        );
+    }
+}
+
+/// Each pending op is named by a case, is listed once, and is not also handled. An op the mirror takes
+/// on moves from [`PENDING_OPS`] to [`HANDLED_OPS`], so a name in both lists is a mistake.
+#[test]
+fn pending_ops_are_named_and_not_handled() {
+    let files = top_level_files();
+    let seen = ops_seen(&files);
+    assert_eq!(
+        PENDING_OPS.len(),
+        11,
+        "the sync-core vectors name 11 ops this crate does not run yet"
+    );
+    for op in PENDING_OPS {
+        assert_eq!(
+            PENDING_OPS.iter().filter(|listed| *listed == op).count(),
+            1,
+            "`{op}` is listed more than once in PENDING_OPS"
+        );
+        assert!(!HANDLED_OPS.contains(op), "`{op}` is both pending and handled");
+        assert!(
+            seen.iter().any(|seen_op| seen_op == *op),
+            "`{op}` is pending, but no vector names it: a stale entry"
         );
     }
 }

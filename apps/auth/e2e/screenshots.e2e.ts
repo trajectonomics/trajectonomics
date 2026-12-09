@@ -19,7 +19,7 @@ const WIDTHS = [360, 1280] as const
 
 for (const width of WIDTHS) {
 	test.describe(`screenshots at ${width} px`, () => {
-		test.use({ viewport: { width, height: 900 }, colorScheme: "dark" })
+		test.use({ viewport: { width, height: 900 }, colorScheme: "light" })
 
 		for (const target of TARGETS) {
 			for (const language of LANGUAGES) {

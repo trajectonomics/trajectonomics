@@ -52,7 +52,7 @@ const CHOOSERS: Record<EventKind, Chooser> = {
 		return { tick: sim.tick, kind: "drift", device: device.index, ms: minutes * TICK_MS }
 	},
 	decide: (sim, rng) => {
-		const holder = sim.devices.filter((d) => [...d.spaces.values()].some((s) => s.held.length > 0))
+		const holder = sim.devices.filter((d) => d.holdsSomething())
 		if (holder.length === 0) return undefined
 		const device = pick(rng, holder)
 		return { tick: sim.tick, kind: "decide", device: device.index, approve: chance(rng, 0.5) }
