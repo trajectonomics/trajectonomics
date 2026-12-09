@@ -22,6 +22,11 @@
   import privacyMarkdownTh from "../../../docs/privacy-policy.th.md?raw";
   import WhatsNewItems from "./WhatsNewItems.svelte";
   import AccountView from "./AccountView.svelte";
+  import SyncView from "./SyncView.svelte";
+  import { get } from "svelte/store";
+  import { claimBack } from "$lib/backClaims";
+  import { syncIsOnHere, syncRowKey } from "$lib/sync.ts";
+  import type { SyncController, SyncRunnerHandle, SyncState } from "$lib/syncController.ts";
   import { CHANGELOG, type WhatsNewAction } from "$lib/whatsNew";
   import { GUIDES, howToHint, type GuideId } from "$lib/guides";
   import { t, type I18nKey } from "$lib/i18n";
@@ -33,6 +38,7 @@
   export type SettingsSubPage =
     | null
     | "account"
+    | "sync"
     | "appearance"
     | "howto"
     | "slips"
@@ -98,6 +104,9 @@
     onReplayOnboarding,
     onOpenGuide,
     onShareSlips,
+    sync,
+    syncRunner,
+    syncAvailable = false,
   }: {
     settings: AppSettings;
     accounts: Account[];
@@ -171,6 +180,12 @@
     onReplayOnboarding?: () => void;
     /** Opens one guide sheet from How to, whether or not it was dismissed. */
     onOpenGuide?: (id: GuideId) => void;
+    /** Sync's store and actions: the Sync row, the Account banner and the Sync sub-page read them. */
+    sync: SyncController;
+    /** Runs Sync now, from the sub-page's button. */
+    syncRunner: SyncRunnerHandle;
+    /** True where the Android bridge has Sync's keys: the phone, not the browser preview. */
+    syncAvailable?: boolean;
     /** Opens the donation sheet from "Review slips to share" (#1195). */
     onShareSlips?: () => void;
   } = $props();
@@ -432,6 +447,8 @@
         return t(lang, "whatsNew");
       case "account":
         return t(lang, "account");
+      case "sync":
+        return t(lang, "syncTitle");
       case "appearance":
         return lang === "th" ? "ธีมและภาษา" : "Appearance & Theme";
       case "howto":
@@ -457,7 +474,13 @@
     }
   });
 
+  // Sync's store, read for the Info row and the Account banner. The sub-page reads it for itself.
+  let syncState = $state<SyncState>(untrack(() => get(sync)));
+  $effect(() => sync.subscribe((next) => (syncState = next)));
+
   function closeSubPage() {
+    // A Sync step with a Back of its own takes the press first (`$lib/backClaims`).
+    if (subPage === "sync" && claimBack()) return;
     if (subPage === "terms" || subPage === "privacy" || subPage === "licenses") subPage = "about";
     else subPage = null;
   }
@@ -713,6 +736,28 @@
             </div>
             <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
           </button>
+
+          <!-- Sync: under Account, and only where the Android bridge has Sync's keys (docs/sync-screens.md, section 1). -->
+          {#if syncAvailable}
+            <button
+              type="button"
+              onclick={() => (subPage = "sync")}
+              class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-75"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="size-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                  <Icon name="repeat" class="size-4" />
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-[var(--text-primary)]">{t(lang, "syncTitle")}</div>
+                  <div class="text-xs text-[var(--text-muted)] truncate">
+                    {t(lang, syncRowKey(syncState.status, syncState.busy, syncState.recoveryKey !== null))}
+                  </div>
+                </div>
+              </div>
+              <Icon name="chevron-right" class="size-4 text-[var(--text-muted)] shrink-0" />
+            </button>
+          {/if}
 
           <!-- Appearance & Theme -->
           <button
@@ -1143,7 +1188,11 @@
           onSignIn={onPlatformSignIn}
           onSignOut={onPlatformSignOut}
           onOpenPage={onPlatformOpen}
+          syncOn={syncIsOnHere(syncState.status)}
+          onOpenSync={syncAvailable ? () => (subPage = "sync") : undefined}
         />
+      {:else if subPage === "sync"}
+        <SyncView {lang} controller={sync} runner={syncRunner} />
       {:else if subPage === "appearance"}
         <!-- Theme Picker -->
         <section class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 space-y-3 shadow-xs">

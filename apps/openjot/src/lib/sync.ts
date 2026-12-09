@@ -2,7 +2,7 @@
 // recovery-key check, what the Keystore reports, and the words for each failure code. No DOM, no
 // Svelte and no Tauri imports, so the unit tests load it in plain Node.
 
-import type { I18nKey } from "./i18n.ts";
+import { languageTag, t, type I18nKey, type Lang } from "./i18n.ts";
 import type { SyncStatus } from "./api.ts";
 
 export type { SyncStatus };
@@ -387,4 +387,132 @@ const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>>
 /** The words for a failure code on the given screen. */
 export function syncFailureWord(code: string, failure: SyncFailure): SyncWord {
   return FAILURE_WORDS.get(code)?.[failure] ?? OTHER_WORD;
+}
+
+/**
+ * The state a screen shows: `syncing` while a call is in flight (the controller's `busy`), and the
+ * adapter's state otherwise. A run in flight shows the same screen whatever the state was before it.
+ */
+export function shownState(status: SyncStatus, busy: boolean): SyncStatus["state"] {
+  return busy ? "syncing" : status.state;
+}
+
+/**
+ * The Info row's line. The first match wins: a recovery key still to confirm, then the state. A
+ * `locked` Sync is not syncing, so it reads as "Not syncing", never as "On".
+ */
+export function syncRowKey(status: SyncStatus, busy: boolean, recoveryPending: boolean): I18nKey {
+  if (recoveryPending) return "syncRowFinish";
+  switch (shownState(status, busy)) {
+    case "off":
+      return "syncRowOff";
+    case "held":
+    case "needs-setup":
+      return "syncRowAttention";
+    case "problem":
+    case "locked":
+      return "syncRowProblem";
+    case "syncing":
+      return "syncRowSyncing";
+    default:
+      return "syncRowOn";
+  }
+}
+
+/**
+ * Whether the Info button wears its dot: a hold, a restored phone, a problem other than an
+ * unreachable server, or a recovery key the person has not confirmed yet.
+ */
+export function syncNeedsAttention(status: SyncStatus, recoveryPending: boolean): boolean {
+  if (recoveryPending) return true;
+  if (status.state === "held" || status.state === "needs-setup") return true;
+  return status.state === "problem" && status.problem !== "relay-unreachable";
+}
+
+/** Whether the other-phones banner says Sync is on here: a state a phone that runs Sync can be in. */
+export function syncIsOnHere(status: SyncStatus): boolean {
+  switch (status.state) {
+    case "locked":
+    case "idle":
+    case "syncing":
+    case "held":
+    case "problem":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * The status line's time: `HH:mm` when the last run was today, else the day, the month and the time.
+ * The relay's host follows after a dot when there is one. `now` is passed in, so the line is a pure
+ * function of its inputs.
+ */
+export function lastRunLabel(
+  lastRunAt: number | null,
+  now: number,
+  lang: Lang,
+  relayHost: string | null,
+): string {
+  let line = t(lang, "syncNeverRun");
+  if (lastRunAt !== null) {
+    const when = new Date(lastRunAt);
+    const tag = languageTag(lang);
+    const time = new Intl.DateTimeFormat(tag, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(when);
+    const sameDay = when.toDateString() === new Date(now).toDateString();
+    const stamp = sameDay
+      ? time
+      : `${new Intl.DateTimeFormat(tag, { day: "numeric", month: "short" }).format(when)} ${time}`;
+    line = t(lang, "syncLastRun").replace("{time}", stamp);
+  }
+  return relayHost === null ? line : `${line} · ${relayHost}`;
+}
+
+/** The recovery key's groups, in the order the key writes them. A key with no dashes is cut into fours. */
+export function recoveryGroups(key: string): string[] {
+  const parts = key.split(/[\s-]+/).filter((part) => part !== "");
+  if (parts.length === RECOVERY_GROUPS) return parts;
+  const joined = parts.join("");
+  const groups: string[] = [];
+  for (let start = 0; start < joined.length; start += 4) {
+    groups.push(joined.slice(start, start + 4));
+  }
+  return groups;
+}
+
+/** The held changes added up over every author: how many would delete a record, and how many would change one. */
+export function heldTotals(held: readonly HeldAuthor[]): { deleted: number; changed: number } {
+  return held.reduce(
+    (sum, entry) => ({
+      deleted: sum.deleted + entry.deleted,
+      changed: sum.changed + Math.max(0, entry.count - entry.deleted),
+    }),
+    { deleted: 0, changed: 0 },
+  );
+}
+
+/** The codes a relay answers with on the server step, whichever flow asked. */
+const SERVER_CODES: ReadonlySet<string> = new Set([
+  "relay-unreachable",
+  "relay-unauthorized",
+  "relay-bad-reply",
+  "bad-relay-url",
+]);
+
+/**
+ * The step a failed turn-on shows its words on: the server step, the password step, or the Off
+ * screen once the keys did not reach the Keystore and Sync is off again.
+ */
+export function turnOnFailureStep(code: string): "server" | "password" | "off" {
+  if (code === "keys-not-saved") return "off";
+  return SERVER_CODES.has(code) ? "server" : "password";
+}
+
+/** The step a failed add shows its words on: the server step, or the unlock step. */
+export function addFailureStep(code: string): "server" | "unlock" {
+  return SERVER_CODES.has(code) ? "server" : "unlock";
 }

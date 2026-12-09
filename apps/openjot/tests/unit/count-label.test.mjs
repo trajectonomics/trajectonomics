@@ -47,7 +47,7 @@ test("every English pair reads as one for one", () => {
   );
   assert.equal(
     countLabel(1, "en", "accountOtherPhonesOne", "accountOtherPhones"),
-    "Signed in on 1 phone. Records stay on each phone until Sync arrives.",
+    "Signed in on 1 phone. Records stay on each phone unless you set up Sync with your own server.",
   );
 });
 
