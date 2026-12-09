@@ -5,8 +5,7 @@ import { keyOf } from "../store/mapping"
 import { pullCycle } from "./cycle"
 import { runDuties } from "./duties"
 import { type Feed, feed, newFeed } from "./feed"
-import type { Loaded } from "./load"
-import { loadSpace } from "./load"
+import { type Loaded, loadSpace } from "./load"
 import { after, answer, type Review, type Step } from "./push-answer"
 import type { ResignedDuty } from "./resign"
 import { type CycleSummary, depsOf, type Session } from "./session"
@@ -70,13 +69,12 @@ async function roundsInEverySpace(session: Session, counts: Counts): Promise<App
 }
 
 /**
- * One round in one space: its changes are prepared, then sent, or the space is done when it has none to send. A deleted
- * space is done at once: nothing is prepared for it and no relay call is made.
+ * One round in one space: its changes are prepared, then sent, or the space is done when it has none to send. A space
+ * its owner deleted is done at once: nothing is prepared for it and no relay call is made (#1554, item 7).
  */
 async function pushRound(session: Session, spaceId: string, counts: Counts): Promise<Step> {
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
-	// A space its owner deleted makes no relay call (#1554, item 7).
 	if (loaded.state.deleted) return "done"
 	// A reader may not push (relay ADR 0001, decision 4), so its device record stays local and the space is done.
 	if (memberOf(loaded.state.logState, session.keys.accountId)?.role === "reader") return "done"
