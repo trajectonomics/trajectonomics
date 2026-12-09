@@ -524,7 +524,7 @@ pub(super) fn settle(
 }
 
 /// True when the author writes at the log's current head: an owner, an admin or a writer (ADR 0004, decision 1).
-fn writes_now(state: &EngineState, author: &str) -> bool {
+pub(super) fn writes_now(state: &EngineState, author: &str) -> bool {
     member_of(&state.log_state, author).is_some_and(|member| can_write(member.role))
 }
 

@@ -3,7 +3,7 @@ import { applyRecord } from "./apply"
 import { type Checked, checkChange } from "./check"
 import { kindOf } from "./fields"
 import { keyOf } from "./keys"
-import { settleList } from "./settle"
+import { settleList, writesNow } from "./settle"
 import type { Working } from "./state"
 import type { Candidate, Deps, QuarantinedChange, Verdict, WaitingChange } from "./types"
 
@@ -31,11 +31,18 @@ export function recheck(d: Working, ctx: Deps): Verdict[] {
 	return [...waited.refused, ...settled].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
 }
 
-/** Applies every held change in seq order, then clears the hold. */
+/**
+ * Applies every held change in seq order, then clears the hold. Each held change is checked again against
+ * the log the device holds now (rule 1, also at approve): one whose author no longer writes is refused as
+ * `not-a-writer` and leaves the hold unapplied. The hold ends empty either way.
+ */
 export function approve(d: Working, ctx: Deps): Verdict[] {
 	const list = [...d.held].sort((a, b) => a.seq - b.seq)
 	d.held = []
 	return list.map((candidate): Verdict => {
+		if (!writesNow(d, candidate.author)) {
+			return { verdict: "refused", seq: candidate.seq, problem: "not-a-writer" }
+		}
 		applyRecord(d, ctx, candidate)
 		return { verdict: "applied", seq: candidate.seq }
 	})

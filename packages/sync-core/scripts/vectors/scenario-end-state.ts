@@ -12,7 +12,7 @@ export function endStateOf(device: Device): EndState {
 	)
 	return {
 		records: records.map(({ type, id, fields }) => ({ type, id, fields })),
-		held: ascending(device.held),
+		held: ascending(device.held.map((candidate) => candidate.seq)),
 		quarantined: ascending(device.quarantined.map((item) => item.seq)),
 		waiting: ascending(device.waiting.map((item) => item.seq)),
 		pending: ascending(device.sync.map((candidate) => candidate.seq)),
