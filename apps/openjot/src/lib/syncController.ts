@@ -13,6 +13,7 @@ import {
   problemStatus,
   type SyncKeysRead,
 } from "./sync.ts";
+import { syncDeletedNoticePending } from "./syncDeleted.ts";
 
 /** What the screens read. `busy` is true while a call is in flight, and the screens show `syncing` then. */
 export interface SyncState {
@@ -29,7 +30,8 @@ const RUNNABLE_STATES: readonly SyncStatus["state"][] = ["idle", "syncing", "hel
 
 /**
  * Whether a sync run may start: the store has booted, no recovery key is still waiting to be
- * confirmed, and the state syncs. `off`, `locked` and `needs-setup` never run.
+ * confirmed, and the state syncs. `off`, `locked`, `deleted` and `needs-setup` never run, so a
+ * deleted space is not run for on open, on coming to the front, after a write, or every 5 minutes.
  */
 export function syncRunEnabled(state: SyncState): boolean {
   return state.booted && !state.recoveryKey && RUNNABLE_STATES.includes(state.status.state);
@@ -135,6 +137,9 @@ export function createSyncController(deps: SyncControllerDeps) {
 
   /** Every status the adapter gives passes here, so the app reloads once for each one that wrote records. */
   function record(status: SyncStatus): void {
+    // A status that is no longer `deleted` clears the deleted notice's seen mark (syncDeleted.ts), so a
+    // later deletion is told again. Reading the pending state for a deleted one changes nothing.
+    syncDeletedNoticePending(status);
     patch({ status });
     if (status.applied > 0) deps.onApplied?.();
   }

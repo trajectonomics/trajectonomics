@@ -42,8 +42,10 @@ const SETUP_FAILED: &str = "setup-failed";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    /// `off`, `locked`, `idle`, `syncing`, `held`, `problem` or `needs-setup`.
+    /// `off`, `locked`, `idle`, `syncing`, `held`, `problem`, `deleted` or `needs-setup`.
     pub state: &'static str,
+    /// The ledger space's id, when the phone has one saved. The screens remember a deletion notice by this id.
+    pub ledger_space: Option<String>,
     /// The fixed code of the last run's problem, with `problem`.
     pub problem: Option<String>,
     /// Why setup is needed, with `needs-setup`.
@@ -262,8 +264,25 @@ fn is_deletion(record: &RecordState) -> bool {
     )
 }
 
+/// True when a saved space state says the space is deleted. A state saved before the field existed, or one that
+/// does not read, is not deleted.
+fn saved_deleted(spaces: &[SpaceRow], ledger_space: Option<&str>) -> bool {
+    let Some(ledger_space) = ledger_space else {
+        return false;
+    };
+    spaces
+        .iter()
+        .find(|space| space.space_id == ledger_space)
+        .and_then(|space| space.engine_json.as_deref())
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+        .and_then(|value| value.get("deleted").cloned())
+        .is_some_and(|value| value == serde_json::Value::Bool(true))
+}
+
 /// The status a session and the database give. No session and a saved state is `locked`: the keys are not open, and `lost`
-/// is the code of the run that dropped the session, if one did.
+/// is the code of the run that dropped the session, if one did. A deleted ledger space (the owner deleted it) reads
+/// `deleted` above `problem`, `held` and `idle`, and above the `syncing` a status read during a run would otherwise
+/// give: the saved state alone proves it, so it needs no open session.
 pub fn status_of(
     db: &Mutex<Connection>,
     session: Option<&Session>,
@@ -274,6 +293,7 @@ pub fn status_of(
     let spaces = store::load_spaces(&conn).map_err(|_| STORE_FAILED)?;
     let mut status = Status {
         state: "off",
+        ledger_space: None,
         problem: None,
         reason: None,
         held: Vec::new(),
@@ -291,9 +311,29 @@ pub fn status_of(
     };
     status.relay_host = Some(host_of(&row.relay_url));
     status.last_run_at = row.last_run_at;
+    status.ledger_space = row.ledger_space.clone();
     if !ledger_saved(&row, &spaces) {
         status.state = "needs-setup";
         status.reason = Some(RESTORED_COPY);
+        return Ok(status);
+    }
+    let deleted = saved_deleted(&spaces, row.ledger_space.as_deref())
+        || session
+            .and_then(|session| session.ledger())
+            .is_some_and(|ledger| ledger.state.deleted);
+    if deleted {
+        status.state = "deleted";
+        if let Some(session) = session
+            && let Some(ledger) = session.ledger()
+        {
+            status.ledger_space = Some(session.ledger_space.clone());
+            status.warnings = session.warnings.clone();
+            status.held = held_by(&ledger.state.held_changes);
+            status.waiting = ledger.state.waiting.len();
+            status.quarantined = ledger.state.quarantined.len();
+            status.last_run_at = session.last_run_at.or(row.last_run_at);
+            status.notice = session.notice.clone();
+        }
         return Ok(status);
     }
     status.state = "locked";

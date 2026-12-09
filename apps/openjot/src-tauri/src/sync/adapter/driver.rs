@@ -306,6 +306,9 @@ pub struct Run<'a, R: RelayPort> {
     restarts: u32,
     /// True when the state could not be saved or read back. The caller then drops the session.
     lost: bool,
+    /// True while a `space-deleted` failure is being checked against the space's log. A failure of that log read
+    /// itself must not start a second check.
+    checking_deleted: bool,
     /// Records this run wrote into the database: the mapper's written count, summed over the run's commits.
     applied: usize,
 }
@@ -347,6 +350,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             pages: 0,
             restarts: 0,
             lost: false,
+            checking_deleted: false,
             applied: 0,
         }
     }
@@ -365,6 +369,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// warnings, so a run that stops at the account step does not show the last run's.
     pub async fn sync(&mut self) -> Result<(), Stop> {
         self.session.warnings.clear();
+        // Every space the session holds is deleted: there is nothing to sync, so the run makes no relay call at all
+        // (not even the account step).
+        if self.session.spaces_to_sync().is_empty() {
+            return Ok(());
+        }
         self.me_step().await?;
         self.sync_spaces().await
     }
@@ -654,7 +663,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// space.
     async fn me_step(&mut self) -> Result<(), Stop> {
         self.space = self.session.ledger_space.clone();
-        let reply = self.relay.me().await.map_err(stop_of)?;
+        let reply = match self.relay.me().await {
+            Ok(reply) => reply,
+            Err(Failure::SpaceDeleted) => return Err(self.fail(Failure::SpaceDeleted).await),
+            Err(failure) => return Err(stop_of(failure)),
+        };
         let outputs = if self.changed(reply.generation.as_deref()) {
             self.restart(reply.generation)?
         } else {
@@ -681,6 +694,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             .ok_or_else(store_failed)?;
         match self.relay.put_keys(&bundle).await {
             Ok(_) | Err(Failure::Refused("stale-version")) => Ok(()),
+            Err(Failure::SpaceDeleted) => Err(self.fail(Failure::SpaceDeleted).await),
             Err(failure) => Err(stop_of(failure)),
         }
     }
@@ -802,6 +816,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// phone) keeps it: the run's problem is the network part's, and the next run pushes or settles what the decision left.
     pub async fn decide(&mut self, approve: bool) -> Result<(), Stop> {
         self.session.warnings.clear();
+        // A deleted space offers no decision: the status shows `deleted` above `held`, and no run may start for it.
+        if self.session.spaces_to_sync().is_empty() {
+            return Ok(());
+        }
         self.record_local().await?;
         let input = if approve { Input::Approve } else { Input::Deny };
         let outputs = self.step(input)?;
@@ -966,22 +984,67 @@ impl<'a, R: RelayPort> Run<'a, R> {
         Ok(())
     }
 
+    /// True when the current space's engine state is deleted: the owner deleted it and the engine accepted the notice.
+    fn space_deleted(&self) -> bool {
+        self.session
+            .space(&self.space)
+            .is_some_and(|space| space.state.deleted)
+    }
+
     /// A relay call that failed: the engine learns of an unreachable or deleted space, and the run stops with its code.
-    fn fail(&mut self, failure: Failure) -> Stop {
+    ///
+    /// A `410` is a claim, not proof (ADR 0007, T2): the engine is told the space may be deleted, and then the space's
+    /// log is read, which feeds the owner's notice when the log carries one. Only then, when the engine state is
+    /// deleted, does the run end without a problem; the state the notice settled was already saved after its step.
+    /// Any other outcome — no notice in the log, or the log read itself failing (a lapsed `410`, or unreachable) —
+    /// stops the run with `space-deleted`, never with the log read's own code. A store failure keeps its own code.
+    async fn fail(&mut self, failure: Failure) -> Stop {
         match failure {
             Failure::Unreachable => {
                 if let Err(stop) = self.step(Input::Unavailable) {
                     return stop;
                 }
+                stop_of(Failure::Unreachable)
             }
             Failure::SpaceDeleted => {
                 if let Err(stop) = self.step(Input::SpaceDeleted) {
                     return stop;
                 }
+                if self.space_deleted() {
+                    // Already deleted before this call (the notice was accepted by an earlier step or run).
+                    return Stop::Quiet;
+                }
+                if self.checking_deleted {
+                    // The log read that is checking this very claim has failed: do not check again.
+                    return Stop::Problem("space-deleted".to_string());
+                }
+                self.checking_deleted = true;
+                // Boxed: `fail` reaches `fetch_log` (and `drain` below), which reach `fail` again, so the
+                // recursive futures need this indirection to have a finite size.
+                let fetched = Box::pin(self.fetch_log()).await;
+                self.checking_deleted = false;
+                match fetched {
+                    Ok(outputs) => {
+                        // The log's steps have already run (and saved) inside `fetch_log`; answering any requests
+                        // they gave must not turn a confirmed deletion back into a problem.
+                        match Box::pin(self.drain(outputs)).await {
+                            Err(Stop::Problem(code)) if code == STORE_FAILED => {
+                                return Stop::Problem(code);
+                            }
+                            _ => {}
+                        }
+                        if self.space_deleted() {
+                            Stop::Quiet
+                        } else {
+                            Stop::Problem("space-deleted".to_string())
+                        }
+                    }
+                    Err(Stop::Problem(code)) if code == STORE_FAILED => Stop::Problem(code),
+                    Err(_) => Stop::Problem("space-deleted".to_string()),
+                }
             }
-            _ => {}
+            other => stop_of(other),
         }
-        stop_of(failure)
     }
 
     /// The generation a reply named, given to the engine before the reply's body. Only the first generation the device sees
@@ -1031,7 +1094,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let space = self.space.clone();
         let reply = match relay.pull(&space, cursor, PULL_LIMIT).await {
             Ok(reply) => reply,
-            Err(failure) => return Err(self.fail(failure)),
+            Err(failure) => return Err(self.fail(failure).await),
         };
         if self.changed(reply.generation.as_deref()) {
             return self.restart(reply.generation);
@@ -1071,7 +1134,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             }
             Err(failure) => {
                 self.step(Input::PushAbort)?;
-                Err(self.fail(failure))
+                Err(self.fail(failure).await)
             }
         }
     }
@@ -1098,7 +1161,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 }
                 self.generation(reply.generation)
             }
-            Err(failure) => Err(self.fail(failure)),
+            Err(failure) => Err(self.fail(failure).await),
         }
     }
 
@@ -1107,7 +1170,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let space = self.space.clone();
         let whole = match read_whole_log(relay, &space).await {
             Ok(whole) => whole,
-            Err(failure) => return Err(self.fail(failure)),
+            Err(failure) => return Err(self.fail(failure).await),
         };
         if self.changed(whole.generation.as_deref()) {
             return self.restart(whole.generation);
@@ -1231,7 +1294,10 @@ fn store_failed() -> Stop {
 mod tests {
     use super::*;
     use crate::sync::adapter::SyncedSpace;
+    use crate::sync::adapter::commands::status_of;
     use crate::sync::adapter::relay::{LogPage, Me};
+    use crate::sync::core::bytes::from_hex;
+    use crate::sync::core::deletion::sign_deletion_notice;
     use crate::sync::core::clock::tick;
     use crate::sync::core::merge::set_field;
     use crate::sync::core::record_plaintext::from_serde;
@@ -1836,6 +1902,242 @@ mod tests {
         assert!(
             run.session.ledger().unwrap().state.dirty.is_empty(),
             "the relay accepted the batch, so nothing is left to push"
+        );
+    }
+
+    /// A relay that answers every pull with `410` (`space-deleted`). Its log read serves the session's log, with
+    /// the owner's notice when one is set, or answers `410` itself when `lapsed` (a lapsed space). Every call is
+    /// recorded by name, in order.
+    struct Deleted410 {
+        calls: Mutex<Vec<&'static str>>,
+        log: Vec<JsonValue>,
+        notice: Option<JsonValue>,
+        lapsed: bool,
+    }
+
+    impl Deleted410 {
+        fn note(&self, call: &'static str) {
+            self.calls.lock().unwrap().push(call);
+        }
+    }
+
+    impl RelayPort for Deleted410 {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            self.note("me");
+            Ok(Reply {
+                body: Me {
+                    account_id: "acct_driver".to_string(),
+                    keys: None,
+                    keys_held: false,
+                    spaces: Vec::new(),
+                },
+                generation: None,
+            })
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            self.note("put_keys");
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            self.note("create_space");
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            self.note("read_log");
+            if self.lapsed {
+                return Err(Failure::SpaceDeleted);
+            }
+            Ok(Reply {
+                body: LogPage {
+                    entries: self.log.clone(),
+                    envelopes: Vec::new(),
+                    more: false,
+                    notice: self.notice.clone(),
+                },
+                generation: None,
+            })
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            self.note("append_log");
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            _cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            self.note("pull");
+            Err(Failure::SpaceDeleted)
+        }
+
+        async fn push(&self, _space: &str, _body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            self.note("push");
+            Err(Failure::Unreachable)
+        }
+    }
+
+    /// The owner's signed deletion notice for the session's space, over its log's head.
+    fn owner_notice(session: &Session) -> JsonValue {
+        let ledger = session.ledger().unwrap();
+        let space = ledger.state.space_bytes();
+        let head = from_hex(&ledger.state.log_state.head).expect("the log head is hex");
+        let seed = ledger
+            .keyring
+            .signing_seed()
+            .expect("the owner holds its signing seed")
+            .to_vec();
+        let notice =
+            sign_deletion_notice(&space, &head, &seed).expect("the owner signs the notice");
+        from_serde(&json!({
+            "space_id": notice.space_id,
+            "log_head": notice.log_head,
+            "signature": notice.signature,
+        }))
+    }
+
+    /// The deleted flag in the ledger space's saved engine state.
+    fn saved_deleted(db: &Mutex<Connection>, session: &Session) -> bool {
+        let conn = db.lock().unwrap();
+        let row = store::load_space(&conn, &session.ledger_space)
+            .unwrap()
+            .unwrap();
+        let state: EngineState =
+            serde_json::from_str(row.engine_json.as_deref().unwrap()).unwrap();
+        state.deleted
+    }
+
+    #[test]
+    fn a_pull_410_with_the_owners_notice_in_the_log_ends_without_a_problem_and_no_run_calls_the_relay_again() {
+        let mut session = fresh_session();
+        let relay = Deleted410 {
+            calls: Mutex::new(Vec::new()),
+            log: session.ledger().unwrap().state.log.clone(),
+            notice: Some(owner_notice(&session)),
+            lapsed: false,
+        };
+        let db = database_with_a_row(&session);
+        let outcome = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(
+            outcome,
+            Err(Stop::Quiet),
+            "a confirmed deletion ends the run with no problem"
+        );
+        assert_eq!(session.problem, None, "no problem is kept on the session");
+        assert!(
+            session.ledger().unwrap().state.deleted,
+            "the engine accepted the owner's notice"
+        );
+        assert!(saved_deleted(&db, &session), "the saved state is deleted");
+        let status = status_of(&db, Some(&session), None).unwrap();
+        assert_eq!(status.state, "deleted", "{status:?}");
+        assert_eq!(
+            status.ledger_space.as_deref(),
+            Some(session.ledger_space.as_str()),
+            "{status:?}"
+        );
+        assert_eq!(
+            *relay.calls.lock().unwrap(),
+            vec!["me", "pull", "read_log"],
+            "the pull's 410 is checked against the log, once"
+        );
+        // A second run makes no relay call at all.
+        relay.calls.lock().unwrap().clear();
+        let second = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(second, Ok(()), "nothing is left to sync");
+        assert!(
+            relay.calls.lock().unwrap().is_empty(),
+            "the second run calls no relay method: {:?}",
+            relay.calls.lock().unwrap()
+        );
+        assert_eq!(
+            status_of(&db, Some(&session), None).unwrap().state,
+            "deleted"
+        );
+    }
+
+    #[test]
+    fn a_pull_410_with_no_notice_in_the_log_stops_with_space_deleted_and_the_state_is_not_deleted() {
+        let mut session = fresh_session();
+        let relay = Deleted410 {
+            calls: Mutex::new(Vec::new()),
+            log: session.ledger().unwrap().state.log.clone(),
+            notice: None,
+            lapsed: false,
+        };
+        let db = database_with_a_row(&session);
+        let outcome = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(
+            outcome,
+            Err(Stop::Problem("space-deleted".to_string())),
+            "a 410 with no owner's notice is a claim the log does not prove"
+        );
+        assert!(!session.ledger().unwrap().state.deleted);
+        assert!(!saved_deleted(&db, &session), "the saved state is not deleted");
+        let status = status_of(&db, Some(&session), None).unwrap();
+        assert_eq!(status.state, "problem", "{status:?}");
+        assert_eq!(status.problem.as_deref(), Some("space-deleted"), "{status:?}");
+        assert_eq!(
+            relay.calls.lock().unwrap().iter().filter(|call| **call == "read_log").count(),
+            1,
+            "the log is read once to check the claim"
+        );
+    }
+
+    #[test]
+    fn a_pull_410_whose_log_read_also_answers_410_stops_with_space_deleted_and_the_state_is_not_deleted() {
+        let mut session = fresh_session();
+        let relay = Deleted410 {
+            calls: Mutex::new(Vec::new()),
+            log: session.ledger().unwrap().state.log.clone(),
+            notice: None,
+            lapsed: true,
+        };
+        let db = database_with_a_row(&session);
+        let outcome = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(
+            outcome,
+            Err(Stop::Problem("space-deleted".to_string())),
+            "a lapsed log read keeps the space-deleted code, not its own"
+        );
+        assert!(!session.ledger().unwrap().state.deleted);
+        assert!(!saved_deleted(&db, &session), "the saved state is not deleted");
+        let status = status_of(&db, Some(&session), None).unwrap();
+        assert_eq!(status.state, "problem", "{status:?}");
+        assert_eq!(status.problem.as_deref(), Some("space-deleted"), "{status:?}");
+        assert_eq!(
+            relay.calls.lock().unwrap().iter().filter(|call| **call == "read_log").count(),
+            1,
+            "the failed log read is not retried as a second check"
         );
     }
 }

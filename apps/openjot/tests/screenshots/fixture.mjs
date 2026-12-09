@@ -825,6 +825,7 @@ function pageFixture(config) {
       : { blob: "fixture", ...(config.sync === "recovery" ? { recoveryKey: SYNC_RECOVERY_KEY } : {}) };
   const syncStatus = () => {
     const common = {
+      ledgerSpace: null,
       problem: null,
       reason: null,
       held: [],

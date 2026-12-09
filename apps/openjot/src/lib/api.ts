@@ -139,7 +139,9 @@ export interface ImportStatementReport {
 
 /** Sync's state on this phone, as `sync_status` gives it: fixed codes and counts, never a record or a secret. */
 export type SyncStatus = {
-  state: "off" | "locked" | "idle" | "syncing" | "held" | "problem" | "needs-setup";
+  state: "off" | "locked" | "idle" | "syncing" | "held" | "problem" | "deleted" | "needs-setup";
+  /** The ledger space's id, or null when this phone has none saved. A deletion notice is remembered by this id. */
+  ledgerSpace: string | null;
   /** The fixed code of the problem, with `problem`; null otherwise. */
   problem: string | null;
   /** Why setup is needed, with `needs-setup` (`restored-copy`). */

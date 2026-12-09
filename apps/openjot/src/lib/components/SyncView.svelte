@@ -20,6 +20,7 @@
     type HoldChoice,
     type SyncWord,
   } from "$lib/sync.ts";
+  import { markSyncDeletedSeen, syncDeletedNoticePending } from "$lib/syncDeleted.ts";
 
   let {
     lang,
@@ -47,6 +48,9 @@
   let offFailure = $state<Notice | null>(null);
   /** The held-change button that is armed: the first tap arms it, the second decides the hold (`holdTap`). */
   let holdArm = $state<HoldArm | null>(null);
+  /** The one-time deleted notice, held for this viewing of the screen: opening the screen (or dismissing the
+   * message) marks it seen, so the Info dot stops, but it stays on screen until the person leaves or dismisses it. */
+  let deletedNoticeVisible = $state(false);
 
   const status = $derived(sync.status);
   const shown = $derived(shownState(status, sync.busy));
@@ -66,6 +70,28 @@
       if (!holdShown || holdArm.deleted !== deleted || holdArm.changed !== changed) holdArm = null;
     });
   });
+
+  // Opening the Sync screen in the `deleted` state tells the person once: show the one-time notice for this
+  // viewing, mark it seen (syncDeleted.ts), and re-publish the status (with nothing applied) so the screens
+  // that read the seen mark for the Info dot recompute. A later viewing finds it seen and shows only the
+  // stopped line, which is the state itself.
+  $effect(() => {
+    if (shown !== "deleted") return;
+    // Already told in this viewing: a storage that cannot keep the mark must not loop on the re-publish below.
+    if (untrack(() => deletedNoticeVisible)) return;
+    const current = status;
+    if (!syncDeletedNoticePending(current)) return;
+    untrack(() => {
+      deletedNoticeVisible = true;
+      markSyncDeletedSeen(current);
+    });
+    controller.record({ ...current, applied: 0 });
+  });
+
+  function dismissDeletedNotice(): void {
+    deletedNoticeVisible = false;
+    markSyncDeletedSeen(status);
+  }
 
   function text(notice: Notice): string {
     return t(lang, notice.word.key);
@@ -298,6 +324,30 @@
       </div>
       {@render extraLines()}
       <div class="text-center">{@render turnOffBlock(false)}</div>
+    </section>
+  {:else if shown === "deleted"}
+    <section class="flex flex-col items-center gap-4 pt-2 text-center">
+      <span class="grid size-16 place-items-center rounded-full bg-[var(--bg-card-sub)] text-[var(--text-muted)]" aria-hidden="true">
+        <Icon name="info" class="size-8" />
+      </span>
+      <p role="status" class="text-sm leading-relaxed text-[var(--text-primary)]">{t(lang, "syncDeletedStopped")}</p>
+      <p class="text-xs text-[var(--text-muted)]">{lastLine}</p>
+      {#if deletedNoticeVisible}
+        <div class="flex w-full items-start justify-center gap-1">
+          <p role="status" class="text-xs leading-snug text-rose-700 dark:text-rose-300">{t(lang, "syncDeletedNotice")}</p>
+          <button
+            type="button"
+            onclick={dismissDeletedNotice}
+            aria-label={t(lang, "hideThis")}
+            class="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] active:opacity-75"
+          >
+            <Icon name="x" class="size-4" />
+          </button>
+        </div>
+      {/if}
+      {@render extraLines()}
+      <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncSettingsStay")}</p>
+      {@render turnOffBlock(false)}
     </section>
   {:else}
     <section class="flex flex-col items-center gap-4 pt-2 text-center">
