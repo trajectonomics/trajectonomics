@@ -54,7 +54,7 @@ describe("a re-sign owed in a space its owner deleted", () => {
 		})
 		must(await pullCycle(session))
 		const pushed = must(await pushLeaf(session))
-		expect(pushed.duties).toEqual({ rotated: [], resigned: [] })
+		expect(pushed.duties).toEqual({ rotated: [], resigned: [], summaries: [] })
 		expect(readResignOwed(session.db, spaceId)).toEqual([])
 		expect(calls).toEqual([])
 	}, 60_000)
