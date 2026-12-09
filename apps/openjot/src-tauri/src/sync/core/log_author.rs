@@ -97,15 +97,23 @@ pub fn author_entry(input: AuthorInput<'_>) -> Result<Authored, SyncError> {
         Err(problem) => return Ok(Authored::Refused(AuthorProblem::Replay(problem))),
     };
     let adds = kind == Kind::Add && is_history_all(body);
-    let Some(held) = held_for(epoch_keys, state, adds) else {
-        return Ok(Authored::Refused(AuthorProblem::MissingEpochKey));
-    };
     let epoch = if plan.starts_epoch {
         state.epoch + 1
     } else {
         state.epoch
     };
-    let sealed = seal_all(random, state, &plan, kind, body, &held, epoch)?;
+    // Only an entry that seals needs keys: one that starts an epoch, or an add with history all.
+    let sealed = if plan.starts_epoch || adds {
+        let Some(held) = held_for(epoch_keys, state, adds) else {
+            return Ok(Authored::Refused(AuthorProblem::MissingEpochKey));
+        };
+        seal_all(random, state, &plan, kind, body, &held, epoch)?
+    } else {
+        Sealed {
+            envelopes: Vec::new(),
+            new_epoch: None,
+        }
+    };
     let unsigned = unsigned_for(state, author, kind, body, epoch, &plan, &sealed)?;
     let entry = sign_entry(unsigned, &author.signing_seed)?;
     if let Err(problem) = apply_entry(Some(state), &entry_json(&entry), &state.space_id) {

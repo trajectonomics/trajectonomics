@@ -83,14 +83,11 @@ pub fn plan_problems(id: &str, values: &JsonObject) -> Vec<ShareProblem> {
     problems
 }
 
-/// A summary space's `summaries`: a non-empty list of the summary types, each once (`summariesOk`).
+/// A summary space's `summaries`: a list of the summary types, each once, and possibly empty (`summariesOk`).
 pub fn summaries_ok(value: Option<&JsonValue>) -> bool {
     let Some(JsonValue::Array(items)) = value else {
         return false;
     };
-    if items.is_empty() {
-        return false;
-    }
     let known: Vec<&str> = items
         .iter()
         .filter_map(|item| text_of(item).and_then(JsText::as_str))
@@ -169,11 +166,11 @@ mod tests {
     }
 
     #[test]
-    fn summaries_list_each_known_type_once_and_is_not_empty() {
+    fn summaries_list_each_known_type_once_and_may_be_empty() {
         assert!(summaries_ok(Some(&JsonValue::Array(vec![text(
             MONTH_SUMMARY
         )]))));
-        assert!(!summaries_ok(Some(&JsonValue::Array(vec![]))));
+        assert!(summaries_ok(Some(&JsonValue::Array(vec![]))));
         assert!(!summaries_ok(Some(&JsonValue::Array(vec![
             text(MONTH_SUMMARY),
             text(MONTH_SUMMARY),

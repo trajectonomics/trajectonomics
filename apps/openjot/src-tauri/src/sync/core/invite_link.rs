@@ -153,10 +153,20 @@ fn key_of(text: &str, key: &str) -> Result<Vec<u8>, SyncError> {
         .ok_or_else(|| refuse(&format!("{key} is 32 bytes of base64url")))
 }
 
-/// A percent-decoded value, decoded once, or a refusal for a malformed escape (`decodeOnce`).
+/// A percent-decoded value, decoded once, in the one spelling `encodeURIComponent` writes, or a refusal
+/// (`decodeOnce`).
 fn decode_once(text: &str, key: &str) -> Result<String, SyncError> {
-    decode_uri_component(text)
-        .ok_or_else(|| refuse(&format!("{key} has a malformed percent escape")))
+    let decoded = decode_uri_component(text).ok_or_else(|| {
+        refuse(&format!(
+            "{key} has a malformed percent escape or a lone surrogate"
+        ))
+    })?;
+    if encode_uri_component(&decoded) != text {
+        return Err(refuse(&format!(
+            "{key} is not encoded as encodeURIComponent encodes it"
+        )));
+    }
+    Ok(decoded)
 }
 
 /// `encodeURIComponent`: every byte outside `A-Z a-z 0-9 - _ . ! ~ * ' ( )` as `%XX` in uppercase hex, the

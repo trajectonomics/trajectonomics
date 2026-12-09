@@ -16,6 +16,7 @@ use super::log_entry::hex_text_of_length;
 use super::log_state::PublicKeys;
 use super::share_name::is_share_name;
 use super::suite::seal;
+use super::wire_fields::is_account_id;
 use super::wire_join::{JoinRequest, validate_join_request};
 
 /// Why a join request is refused by its inviter's device (`checkJoinRequest`'s `problem`).
@@ -63,6 +64,11 @@ pub fn make_join_request(
     if hex_text_of_length(JsText::Text(space_id), 16).is_none() {
         return Err(refuse("a space id is 32 lowercase hex characters"));
     }
+    if !is_account_id(account_id) {
+        return Err(refuse(
+            "an account id is a non-empty string the log can hold",
+        ));
+    }
     if hex_text_of_length(JsText::Text(public_keys.x25519.as_str()), 32).is_none() {
         return Err(refuse("X25519 public key is 32 bytes of lowercase hex"));
     }
@@ -106,6 +112,9 @@ pub fn check_join_request(
     let Ok(request) = validate_join_request(request) else {
         return Ok(JoinCheck::Refused(JoinProblem::BadShape));
     };
+    if !caller_inputs_ok(secret, space_id) {
+        return Ok(JoinCheck::Refused(JoinProblem::BadShape));
+    }
     let invite_id = invite_id_of(secret)?;
     let binding = join_binding(
         space_id,
@@ -134,6 +143,12 @@ pub fn check_join_request(
 /// The refusal `invalid-input` with a message (`refuse` in invite.ts).
 fn refuse(message: &str) -> SyncError {
     SyncError::new(SyncErrorCode::InvalidInput, message)
+}
+
+/// The caller's own inputs: a space id of 32 lowercase hex characters and a 32-byte secret, so a bad one is a
+/// problem, not an error (`callerInputsOk`).
+fn caller_inputs_ok(secret: &[u8], space_id: &str) -> bool {
+    hex_text_of_length(JsText::Text(space_id), 16).is_some() && secret.len() == 32
 }
 
 #[cfg(test)]
@@ -239,6 +254,15 @@ mod tests {
         );
         assert_eq!(
             check_join_request(&secret, SPACE, Some(&JsonValue::Int(3))).unwrap(),
+            JoinCheck::Refused(JoinProblem::BadShape)
+        );
+        let request = as_json(&request_of("acc-bo", &bo(), "Bo"));
+        assert_eq!(
+            check_join_request(&secret, "D217", Some(&request)).unwrap(),
+            JoinCheck::Refused(JoinProblem::BadShape)
+        );
+        assert_eq!(
+            check_join_request(&secret[..31], SPACE, Some(&request)).unwrap(),
             JoinCheck::Refused(JoinProblem::BadShape)
         );
     }
