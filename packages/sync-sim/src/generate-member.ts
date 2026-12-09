@@ -57,7 +57,7 @@ function weightedOp(rng: () => number, outsiders: boolean, movable: boolean): Me
 	const weights: ReadonlyArray<readonly [MemberOp, number]> = [
 		["add", outsiders ? 6 : 0],
 		["set-role", movable ? 1 : 0],
-		["rotate", 1],
+		["rotate", 0.3],
 	]
 	const total = weights.reduce((sum, [, weight]) => sum + weight, 0)
 	let draw = rng() * total
