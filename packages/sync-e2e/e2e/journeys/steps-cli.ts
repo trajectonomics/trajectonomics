@@ -7,7 +7,6 @@ import { RECOVERY_KEY, type Seeded, seedBooks } from "./steps"
 /** `sync join`'s result: what the first pull received and kept for review. */
 export type JoinOutput = {
 	readonly pulled: number
-	readonly written: readonly { readonly type: string; readonly id: string }[]
 	readonly review: readonly unknown[]
 }
 
@@ -26,7 +25,6 @@ export type CycleOutput = {
 	readonly verdicts: { readonly applied: number; readonly held: number; readonly refused: number }
 	readonly written: readonly { readonly type: string; readonly id: string }[]
 	readonly review: readonly unknown[]
-	readonly disagree?: readonly string[]
 }
 
 /** One account's amount in `balance`: a signed decimal string at THB's scale. */
@@ -50,14 +48,16 @@ export type BalanceOutput = {
 	}
 }
 
-/** One transaction in `tx list`, with its postings as signed decimal strings. */
+/** One transaction in `tx list`, with its date and its postings as signed decimal strings. */
 export type TxListOutput = {
 	readonly transactions: readonly {
 		readonly id: string
+		readonly date: string
 		readonly memo: string | null
 		readonly postings: readonly {
 			readonly account: { readonly id: string }
 			readonly amount: string
+			readonly currency: string
 		}[]
 	}[]
 }

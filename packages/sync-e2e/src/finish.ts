@@ -21,6 +21,7 @@ export type WorldState = {
 	readonly relay: Relay
 	readonly issuer: Issuer | undefined
 	readonly sink: Sink
+	readonly token: string
 	readonly phones: PhoneSetup[]
 	readonly clis: CliSetup[]
 	readonly needles: Needle[]
@@ -59,7 +60,7 @@ function sinkProblems(state: WorldState): string[] {
 	const count = state.sink.records().length
 	if (count === 0) return []
 	return [
-		`${count} connection(s) reached the sink: a phone sent traffic that was not for the relay`,
+		`${count} connection(s) reached the sink: a device sent traffic that was not for the relay`,
 	]
 }
 

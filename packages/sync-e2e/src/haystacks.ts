@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs"
-import { basename } from "node:path"
+import { existsSync, readFileSync } from "node:fs"
+import { basename, join } from "node:path"
 import { cliHaystacks } from "./cli-haystacks"
 import type { PhoneSetup, WorldState } from "./finish"
 import { filesUnder, type Haystack } from "./privacy"
@@ -20,7 +20,7 @@ export function haystacksOf(state: WorldState): Haystack[] {
 			{ label: `phone ${setup.name} stderr`, bytes: Buffer.from(setup.phone.log()) },
 			...proxyHaystacks(setup.name, setup.proxy),
 		]),
-		...state.clis.flatMap((setup) => cliHaystacks(setup)),
+		...state.clis.flatMap((setup) => cliHaystacks(setup, state.token)),
 		...state.sink
 			.records()
 			.map((bytes, index): Haystack => ({ label: `sink connection ${index + 1}`, bytes })),
@@ -51,8 +51,9 @@ export function databaseHaystacks(setup: PhoneSetup): Haystack[] {
 }
 
 /**
- * The search proves nothing over haystacks that hold nothing. The relay must have stored and logged something, and each
- * phone's proxy must have carried at least one body, or the journey did not reach the places the search reads.
+ * The search proves nothing over haystacks that hold nothing. The relay must have stored and logged something, each
+ * device's proxy must have carried at least one body, and each CLI's `TRAJ_HOME` must hold its ledger database, or
+ * the journey did not reach the places the search reads.
  */
 export function emptyProblems(state: WorldState): string[] {
 	const problems: string[] = []
@@ -72,6 +73,12 @@ export function emptyProblems(state: WorldState): string[] {
 			.some((exchange) => exchange.requestBody.length > 0 || exchange.responseBody.length > 0)
 		if (!carried)
 			problems.push(`proxy ${device.name} carried no body, so the device never reached the relay`)
+	}
+	for (const setup of state.clis) {
+		if (!existsSync(join(setup.cli.trajHome, "traj.db")))
+			problems.push(
+				`cli ${setup.name} trajhome holds no traj.db, so the search cannot see its ledger`,
+			)
 	}
 	return problems
 }

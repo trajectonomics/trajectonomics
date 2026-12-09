@@ -36,6 +36,15 @@ export async function accountGeneration(world: World): Promise<string | null> {
 	return accountGenerationOf(world.relay.url, world.token)
 }
 
+/** Fails unless the account generation moved: a whole restore renews the account too. */
+export function expectNewAccountGeneration(before: string | null, after: string | null): void {
+	if (before === after) {
+		throw new Error(
+			`the account generation did not move across the whole restore: ${before} -> ${after}`,
+		)
+	}
+}
+
 /** Fails unless the account generation is unchanged: a one-space restore renews no account. */
 export function expectSameAccountGeneration(before: string | null, after: string | null): void {
 	if (before !== after) {

@@ -36,7 +36,7 @@ function setupWith(files: Record<string, string>): CliSetup {
 }
 
 const leaksIn = (setup: CliSetup, needle: Needle): string[] =>
-	findLeaks([needle], cliHaystacks(setup)).map((leak) => leak.haystack)
+	findLeaks([needle], cliHaystacks(setup, TOKEN.text)).map((leak) => leak.haystack)
 
 describe("a CLI device's haystacks", () => {
 	test("the ledger and its copies skip data needles but never secrets", () => {
@@ -56,6 +56,12 @@ describe("a CLI device's haystacks", () => {
 		expect(leaksIn(setup, TOKEN)).toEqual([])
 		expect(leaksIn(setup, MEMO)).toEqual(["cli c trajhome sync/keys.json"])
 		expect(leaksIn(setup, PASSWORD)).toEqual(["cli c trajhome sync/keys.json"])
+	})
+
+	test("keys.json skips the token itself, not any secret labelled as the relay token", () => {
+		const other: Needle = { label: TOKEN.label, text: "other-token-TAG", kind: "secret" }
+		const setup = setupWith({ "sync/keys.json": `${TOKEN.text} ${other.text}` })
+		expect(leaksIn(setup, other)).toEqual(["cli c trajhome sync/keys.json"])
 	})
 
 	test("every other file under TRAJ_HOME, and under HOME, skips nothing", () => {

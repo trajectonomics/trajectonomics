@@ -10,8 +10,6 @@ import { startSink } from "./sink"
 import { removeTempDirs } from "./temp"
 import { cliDevice, phoneDevice } from "./world-devices"
 
-export type { RelayKind }
-
 export type WorldOptions = {
 	readonly relayKind: RelayKind
 	readonly phoneBin: string
@@ -59,6 +57,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
 			relay,
 			issuer,
 			sink,
+			token,
 			phones: [],
 			clis: [],
 			needles: [
