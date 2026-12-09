@@ -26,6 +26,12 @@ export type Stats = {
 	readonly conflicts: number
 	readonly realTies: number
 	readonly restores: number
+	/** Changes the relay accepted with a numeric cause (re-signs). */
+	readonly resigned: number
+	/** Copies devices dropped after learning their account left the space. */
+	readonly evictions: number
+	/** Held changes an approve refused because their author no longer writes. */
+	readonly approveRefused: number
 	readonly convergent: number
 	readonly excluded: number
 }

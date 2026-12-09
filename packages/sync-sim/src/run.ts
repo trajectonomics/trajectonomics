@@ -75,6 +75,9 @@ function statsOf(sim: Sim, report: FinalReport | undefined): Stats {
 		conflicts: sim.relay.counts.conflicts,
 		realTies: sim.realTies,
 		restores: sim.restoresMatched,
+		resigned: sim.resigned,
+		evictions: sim.evictions,
+		approveRefused: sim.approveRefused,
 		convergent: report?.convergent ?? 0,
 		excluded: report?.excluded ?? 0,
 	}

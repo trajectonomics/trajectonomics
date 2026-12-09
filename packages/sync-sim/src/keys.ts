@@ -27,3 +27,17 @@ export function keyringOf(seed: number): Keyring {
 		spaceKey: (space, epoch) => derive(SALT.spaceKey, [space, epoch], 32),
 	}
 }
+
+/**
+ * An account's key generation at least 1, derived from the seed: the Ed25519 seed first and the
+ * X25519 seed second, as `makeAccount` draws its setup keys. Generation 0 is not derived here: it
+ * is the setup stream's keys, which this function never replaces.
+ */
+export function derivedAccountKeys(
+	seed: number,
+	account: number,
+	generation: number,
+): { readonly ed25519: Uint8Array; readonly x25519: Uint8Array } {
+	const rng = seeded(mix(seed, SALT.accountKey, account, generation))
+	return { ed25519: bytesFrom(rng, 32), x25519: bytesFrom(rng, 32) }
+}

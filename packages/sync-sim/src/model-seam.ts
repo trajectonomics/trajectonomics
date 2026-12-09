@@ -1,5 +1,6 @@
 import type { RecordState } from "@trajectonomics/sync-core"
 import { cloneDevice, type Device } from "./device"
+import { dropCopyOf, owesResignIn } from "./device-evict"
 import { decide as decideDevice } from "./device-hold"
 import { joinOf, memberOf } from "./device-member"
 import { restoreOf, takeRestoredReports } from "./device-restore"
@@ -74,6 +75,8 @@ export class ModelSimDevice implements SimDevice {
 		[...(this.model.spaces.get(space)?.epochs ?? [])].sort((a, b) => a - b)
 	owesRestore: (space: number) => boolean = (space) =>
 		this.model.spaces.get(space)?.restore !== undefined
+	owesResign: (space: number) => boolean = (space) => owesResignIn(this.model, space)
+	evict: (space: number) => void = (space) => void dropCopyOf(this.model, space)
 	takeRestored: () => readonly RestoredReport[] = () => takeRestoredReports(this.model)
 	busy: () => boolean = () => this.model.outstanding !== undefined
 	dirtyCount: (space: number) => number = (space) => this.model.spaces.get(space)?.dirty.size ?? 0

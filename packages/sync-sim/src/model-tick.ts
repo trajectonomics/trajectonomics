@@ -5,7 +5,9 @@ import { noteGeneration } from "./device-generation"
 import { finishAppend } from "./device-member"
 import { finishLogRead, finishPull, startPull } from "./device-pull"
 import { finishPush, startPush } from "./device-push"
+import { finishResign, stepResign } from "./device-resign"
 import { finishHistory, stepRestore } from "./device-restore"
+import type { DeviceSpace, Outstanding } from "./device-types"
 import type { Reply } from "./relay"
 import type { Sim } from "./sim-types"
 
@@ -13,6 +15,10 @@ import type { Sim } from "./sim-types"
 export function syncOf(sim: Sim, device: Device, space: number, kind: "push" | "pull"): void {
 	const copy = device.spaces.get(space)
 	if (copy === undefined) return
+	if (copy.resign.length > 0) {
+		stepResign(sim, device, copy)
+		return
+	}
 	if (copy.restore !== undefined) {
 		stepRestore(sim, device, copy)
 		return
@@ -38,10 +44,11 @@ export function crashOf(device: Device): void {
 	device.outstanding = undefined
 }
 
-/** Each of the device's spaces retries its quarantined clocks, then steps any restore the retry freed. */
+/** Each of the device's spaces retries its quarantined clocks, then steps any re-sign or restore freed. */
 export function retryOf(sim: Sim, device: Device): void {
 	for (const copy of device.spaces.values()) {
 		retryQuarantine(sim, device, copy, sim.tick)
+		stepResign(sim, device, copy)
 		stepRestore(sim, device, copy)
 	}
 }
@@ -54,15 +61,29 @@ export function receiveOf(sim: Sim, device: Device, reply: Reply): void {
 	const space = device.spaces.get(outstanding.space)
 	if (space === undefined) return
 	noteGeneration(sim, space, reply.generation)
-	if (outstanding.op === "push") finishPush(sim, device, space, outstanding, reply)
-	else if (outstanding.op === "log") finishLogRead(sim, device, space, reply, sim.tick)
-	else if (outstanding.op === "history") finishHistory(sim, device, space, reply)
-	else if (outstanding.op === "append") finishAppend(sim, device, space, outstanding, reply)
-	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
+	finishRequest(sim, device, space, outstanding, reply)
+	if (!device.spaces.has(space.index)) return
 	const owed = space.restore
 	if (outstanding.op === "pull" && owed?.phase === "pull" && device.outstanding === undefined) {
 		owed.phase = "restamp"
 	}
-	// Each answer sends the next restore request at once, while the device is online and idle.
+	// Each answer sends the next re-sign or restore request at once, while the device is online and idle.
+	stepResign(sim, device, space)
 	stepRestore(sim, device, space)
+}
+
+/** The answer's own finish, by the request in flight. */
+function finishRequest(
+	sim: Sim,
+	device: Device,
+	space: DeviceSpace,
+	outstanding: Outstanding,
+	reply: Reply,
+): void {
+	if (outstanding.op === "push") finishPush(sim, device, space, outstanding, reply)
+	else if (outstanding.op === "resign") finishResign(sim, device, space, outstanding, reply)
+	else if (outstanding.op === "log") finishLogRead(sim, device, space, reply, sim.tick)
+	else if (outstanding.op === "history") finishHistory(sim, device, space, reply)
+	else if (outstanding.op === "append") finishAppend(sim, device, space, outstanding, reply)
+	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
 }
