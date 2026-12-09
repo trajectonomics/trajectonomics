@@ -39,6 +39,13 @@ pub const MAX_STALE_ROUNDS: u32 = 3;
 /// The most pull requests one run sends. A relay that keeps sending pages ends the run quietly, and the next run continues
 /// from the cursor the engine holds.
 pub const MAX_PULL_PAGES: u32 = 200;
+/// The most pages the pending-join scans may read in one run, separate from the passes' `MAX_PULL_PAGES`: a scan that
+/// spent the shared budget could end a run at its first pull before any space synced. When it is spent, scanning stops
+/// and the joins not yet looked at wait for the next run; the passes keep their full budget.
+pub const MAX_SCAN_PAGES: u32 = 20;
+/// The refusal a scan aborted on `MAX_SCAN_PAGES` carries inside the driver only. It is never a run's problem or a
+/// reply's code: the scan it aborted simply did not finish, so no join is dropped or stored for it.
+const SCAN_BUDGET_SPENT: &str = "scan-budget";
 /// The most storage-generation changes one run follows. The next one ends the run with `generation-loop`.
 pub const MAX_GENERATION_RESTARTS: u32 = 3;
 /// The most membership entries a whole-log read takes. Past it, the read is refused as `log-too-large`.
@@ -78,21 +85,53 @@ pub struct WholeLog {
 /// Reads every page of a space's membership log, from its first entry. Each page asks for the entries past the last one
 /// read; a page that does not move on is refused, and so is a log past `MAX_LOG_ENTRIES`.
 pub async fn read_whole_log<R: RelayPort>(relay: &R, space: &str) -> Result<WholeLog, Failure> {
-    let mut ignored = 0;
-    read_whole_log_counted(relay, space, &mut ignored).await
+    let mut used = 0;
+    let mut total = 0;
+    let mut budget = ScanBudget::new(&mut used, &mut total, u32::MAX);
+    read_whole_log_counted(relay, space, &mut budget).await
 }
 
-/// Reads a whole log as `read_whole_log`, counting every page read into `pages` (a run's pull budget: the
-/// pending-join scan's pages count toward it, so a run's cost stays bounded however many joins wait).
-pub async fn read_whole_log_counted<R: RelayPort>(
+/// The pages one caller may still read, counting each page taken against its own limit and against a run's total.
+/// The pending-join scans share one of these with `MAX_SCAN_PAGES`, so their pages stay bounded however many joins
+/// wait, without spending the passes' budget; the total still counts them, for the run's reporting.
+pub(crate) struct ScanBudget<'a> {
+    used: &'a mut u32,
+    total: &'a mut u32,
+    limit: u32,
+}
+
+impl<'a> ScanBudget<'a> {
+    pub(crate) fn new(used: &'a mut u32, total: &'a mut u32, limit: u32) -> Self {
+        ScanBudget { used, total, limit }
+    }
+
+    /// True once the limit is spent, so no further page is taken.
+    pub(crate) fn spent(&self) -> bool {
+        *self.used >= self.limit
+    }
+
+    /// Takes one page: refused with `SCAN_BUDGET_SPENT` once the limit is spent, before any relay call is made.
+    fn take(&mut self) -> Result<(), Failure> {
+        if self.spent() {
+            return Err(Failure::Refused(SCAN_BUDGET_SPENT));
+        }
+        *self.used += 1;
+        *self.total += 1;
+        Ok(())
+    }
+}
+
+/// Reads a whole log as `read_whole_log`, taking every page from `budget`. A budget spent partway refuses with
+/// `SCAN_BUDGET_SPENT` and gives no log, so the caller can tell an unfinished scan from one that found nothing.
+pub(crate) async fn read_whole_log_counted<R: RelayPort>(
     relay: &R,
     space: &str,
-    pages: &mut u32,
+    budget: &mut ScanBudget<'_>,
 ) -> Result<WholeLog, Failure> {
     let mut whole = WholeLog::default();
     let mut after: Option<i64> = None;
     loop {
-        *pages += 1;
+        budget.take()?;
         let Reply {
             body: page,
             generation,
@@ -144,19 +183,21 @@ pub(crate) async fn pull_settled<R: RelayPort>(
     keyring: &mut Keyring,
     random: &mut OsRandom,
 ) -> Vec<RecordState> {
-    let mut ignored = 0;
-    pull_settled_counted(relay, space, state, keyring, random, &mut ignored).await
+    let mut used = 0;
+    let mut total = 0;
+    let mut budget = ScanBudget::new(&mut used, &mut total, u32::MAX);
+    pull_settled_counted(relay, space, state, keyring, random, &mut budget).await
 }
 
-/// Pulls a space's changes as `pull_settled`, counting every pull page into `pages` (a run's pull budget, as
-/// `read_whole_log_counted`).
+/// Pulls a space's changes as `pull_settled`, taking every pull page from `budget` (the pending-join scans'
+/// own budget, as `read_whole_log_counted`). A budget spent partway gives the records settled so far.
 pub(crate) async fn pull_settled_counted<R: RelayPort>(
     relay: &R,
     space: &str,
     state: &mut EngineState,
     keyring: &mut Keyring,
     random: &mut OsRandom,
-    pages: &mut u32,
+    budget: &mut ScanBudget<'_>,
 ) -> Vec<RecordState> {
     let mut collected: Vec<RecordState> = Vec::new();
     for _ in 0..MAX_PULL_PAGES {
@@ -176,7 +217,9 @@ pub(crate) async fn pull_settled_counted<R: RelayPort>(
         let Some(cursor) = cursor else {
             break;
         };
-        *pages += 1;
+        if budget.take().is_err() {
+            break;
+        }
         let Ok(reply) = relay.pull(space, cursor, PULL_LIMIT).await else {
             break;
         };
@@ -237,7 +280,12 @@ pub struct Run<'a, R: RelayPort> {
     pushed: bool,
     /// True while the push phase runs. A `PushReady` output is acted on only then.
     pushing: bool,
-    /// Pull requests sent in this run.
+    /// Pull requests the passes sent in this run, counted against `MAX_PULL_PAGES`.
+    pass_pages: u32,
+    /// Pages the pending-join scans read in this run, counted against their own `MAX_SCAN_PAGES`.
+    scan_pages: u32,
+    /// Every page this run sent or read, the scans' pages included, for the run's reporting. The two budgets
+    /// above are separate, so a scan page never spends a pass page (or the other way round).
     pages: u32,
     /// Storage-generation changes this run has met.
     restarts: u32,
@@ -245,6 +293,14 @@ pub struct Run<'a, R: RelayPort> {
     lost: bool,
     /// Records this run wrote into the database: the mapper's written count, summed over the run's commits.
     applied: usize,
+}
+
+/// What one pending-join scan came to. `BudgetSpent` is no answer at all — the scan did not finish — so it
+/// stores and drops nothing, unlike `NoAdd`, where the scan ran and found no `add` for this account.
+enum ScanOutcome {
+    Waiting(String),
+    NoAdd,
+    BudgetSpent,
 }
 
 impl<'a, R: RelayPort> Run<'a, R> {
@@ -268,6 +324,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
             batches: 0,
             pushed: false,
             pushing: false,
+            pass_pages: 0,
+            scan_pages: 0,
             pages: 0,
             restarts: 0,
             lost: false,
@@ -355,8 +413,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// can scan before the inviter's rewritten card is pushed, so the name arrives only later); once a name is
     /// stored it is not scanned again. A join older than seven days with nothing learned yet is
     /// scanned first, through this same capped scan, and dropped only when that scan finds no `add` for this
-    /// account; when the scan finds one, `waiting_json` is stored as usual and the row is kept. Every page
-    /// read counts toward this run's pull budget for now. The inviter's card name is read through an
+    /// account; when the scan finds one, `waiting_json` is stored as usual and the row is kept. The scans have
+    /// their own budget of at most `MAX_SCAN_PAGES` pages in a run, separate from the passes' budget (their pages
+    /// still count in the run's total): when it is spent, scanning stops and the joins not yet looked at wait
+    /// for the next run, and a scan it cut short neither stores nor drops anything. The inviter's card name is read through an
     /// ephemeral accept and pull when that checks out, else it stays `null`. A run never syncs a pending space and
     /// never trusts it before `sync_accept`: nothing here is kept, written to the space, or switched. Best effort
     /// per join: a space the relay will not show (declined, or not yet admitted) keeps what it had, and never
@@ -373,7 +433,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
         // again once it has an inviter name. One whose `inviterName` is still `null` (or unreadable) is scanned
         // again, so the name can arrive on a later run. One run scans at most three joins, oldest first,
         // whatever their age: an old join with nothing learned is among them (oldest first), so it is scanned
-        // before any drop is considered. Every page these scans read counts toward this run's pull budget.
+        // before any drop is considered. The scans read under their own page budget (`MAX_SCAN_PAGES`),
+        // separate from the passes' budget; their pages still count in this run's total.
         let mut pending: Vec<JoinRow> = joins
             .into_iter()
             .filter(|join| {
@@ -389,17 +450,20 @@ impl<'a, R: RelayPort> Run<'a, R> {
             .collect();
         pending.sort_by_key(|join| join.requested_at.unwrap_or(0));
         for mut join in pending.into_iter().take(3) {
-            if self.pages > MAX_PULL_PAGES {
+            if self.scan_pages >= MAX_SCAN_PAGES {
                 break;
             }
             match self.pending_waiting(&join).await {
-                Some(waiting) => {
+                ScanOutcome::Waiting(waiting) => {
                     join.waiting_json = Some(waiting);
                     if let Ok(conn) = self.db.lock() {
                         let _ = store::put_join(&conn, &join);
                     }
                 }
-                None => {
+                // The scan budget is spent: nothing was learned and nothing is dropped. The joins not yet
+                // looked at wait for the next run, and the passes keep their full budget.
+                ScanOutcome::BudgetSpent => break,
+                ScanOutcome::NoAdd => {
                     // The scan found no `add` for this account. Only then may an older-than-seven-days join
                     // with nothing learned yet be dropped; a fresh one, and a rescanned waiting one, simply
                     // keeps what it had for a later run.
@@ -414,28 +478,41 @@ impl<'a, R: RelayPort> Run<'a, R> {
         }
     }
 
-    /// What a run learns about one pending join, as `waiting_json` text, or `None` while this account's `add` is
-    /// not (yet) in the space's log under this account's keys.
-    async fn pending_waiting(&mut self, join: &JoinRow) -> Option<String> {
-        let whole = read_whole_log_counted(self.relay, &join.space_id, &mut self.pages)
-            .await
-            .ok()?;
-        let replayed = replay_log(
+    /// What a run learns about one pending join: the `waiting_json` text when this account's `add` is in the
+    /// space's log under this account's keys, `NoAdd` while it is not (yet) there, and `BudgetSpent` when the
+    /// scans' own page budget ran out before the log could be read.
+    async fn pending_waiting(&mut self, join: &JoinRow) -> ScanOutcome {
+        let whole = {
+            let mut budget =
+                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            match read_whole_log_counted(self.relay, &join.space_id, &mut budget).await {
+                Ok(whole) => whole,
+                Err(Failure::Refused(SCAN_BUDGET_SPENT)) => return ScanOutcome::BudgetSpent,
+                Err(_) => return ScanOutcome::NoAdd,
+            }
+        };
+        let Ok(replayed) = replay_log(
             &whole.entries,
             &ReplayOptions {
                 space_id: join.space_id.clone(),
                 remembered: None,
             },
-        )
-        .ok()?;
+        ) else {
+            return ScanOutcome::NoAdd;
+        };
         let account = self.session.account_id.clone();
-        let member = member_of(&replayed, &account)?.clone();
-        let ours = self
+        let Some(member) = member_of(&replayed, &account).cloned() else {
+            return ScanOutcome::NoAdd;
+        };
+        let Some(ours) = self
             .session
             .personal()
-            .and_then(|space| space.keyring.identity_public())?;
+            .and_then(|space| space.keyring.identity_public())
+        else {
+            return ScanOutcome::NoAdd;
+        };
         if member.public_keys.x25519 != to_hex(ours.0) || member.public_keys.ed25519 != to_hex(ours.1) {
-            return None;
+            return ScanOutcome::NoAdd;
         }
         let inviter =
             latest_add_author(&whole.entries, &account).unwrap_or_else(|| account.clone());
@@ -453,7 +530,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             }
             _ => None,
         };
-        Some(
+        ScanOutcome::Waiting(
             serde_json::json!({
                 "inviterName": name,
                 "inviterSafetyCode": safety,
@@ -515,15 +592,19 @@ impl<'a, R: RelayPort> Run<'a, R> {
             .ok()?
         };
         let mut random = OsRandom;
-        let pulled = pull_settled_counted(
-            self.relay,
-            &join.space_id,
-            &mut accepted.state,
-            &mut accepted.keyring,
-            &mut random,
-            &mut self.pages,
-        )
-        .await;
+        let pulled = {
+            let mut budget =
+                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            pull_settled_counted(
+                self.relay,
+                &join.space_id,
+                &mut accepted.state,
+                &mut accepted.keyring,
+                &mut random,
+                &mut budget,
+            )
+            .await
+        };
         pulled
             .iter()
             .find(|record| record.record_type == "sync.card" && record.id == inviter)
@@ -905,10 +986,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
     }
 
     async fn pull_page(&mut self, cursor: i64) -> Result<Vec<Output>, Stop> {
-        // A run sends at most `MAX_PULL_PAGES` pulls. The run ends quietly at the cap, and the next run continues from the
-        // cursor the engine holds.
+        // A run's passes send at most `MAX_PULL_PAGES` pulls, counted apart from the pending-join scans' own
+        // budget, so a scan never shortens them. The run ends quietly at the cap, and the next run continues
+        // from the cursor the engine holds.
         self.pages += 1;
-        if self.pages > MAX_PULL_PAGES {
+        self.pass_pages += 1;
+        if self.pass_pages > MAX_PULL_PAGES {
             return Err(Stop::Quiet);
         }
         let relay = self.relay;

@@ -111,8 +111,12 @@ struct NetInner {
     order: Vec<String>,
     /// Every space a push reached, in order (the push order a run made).
     push_log: Vec<String>,
+    /// Every space a pull reached, in order (which passes a run pulled).
+    pull_log: Vec<String>,
     /// Every space whose log was read, in order (which pending joins a run scanned).
     read_log_spaces: Vec<String>,
+    /// Spaces whose log read never ends: each page advances one entry and says `more`.
+    endless_logs: std::collections::BTreeSet<String>,
     /// Spaces whose log read answers `403`, as a relay that refuses this device would.
     unreadable: std::collections::BTreeSet<String>,
     /// Spaces whose invite listing fails.
@@ -213,6 +217,26 @@ impl Net {
     /// Forgets the pushes so far, so one run's push order can be read alone.
     fn clear_pushes(&self) {
         self.inner.lock().unwrap().push_log.clear();
+    }
+
+    /// Every space a pull reached, in order.
+    fn pulls(&self) -> Vec<String> {
+        self.inner.lock().unwrap().pull_log.clone()
+    }
+
+    /// Forgets the pulls so far, so one run's pulls can be read alone.
+    fn clear_pulls(&self) {
+        self.inner.lock().unwrap().pull_log.clear();
+    }
+
+    /// Makes one space's log read endless (or finite again).
+    fn set_endless_log(&self, space: &str, endless: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        if endless {
+            inner.endless_logs.insert(space.to_string());
+        } else {
+            inner.endless_logs.remove(space);
+        }
     }
 
     /// Every space whose log was read, in order.
@@ -376,6 +400,17 @@ impl RelayPort for Port {
         self.note("read_log");
         let mut inner = self.inner.lock().unwrap();
         inner.read_log_spaces.push(space.to_string());
+        if inner.endless_logs.contains(space) {
+            return Ok(Reply {
+                body: LogPage {
+                    entries: vec![from_serde(&json!({"n": after.unwrap_or(0) + 1}))],
+                    envelopes: Vec::new(),
+                    more: true,
+                    notice: None,
+                },
+                generation: None,
+            });
+        }
         if inner.unreadable.contains(space) {
             return Err(Failure::Unauthorized);
         }
@@ -450,7 +485,8 @@ impl RelayPort for Port {
         limit: usize,
     ) -> Result<Reply<JsonValue>, Failure> {
         self.note("pull");
-        let inner = self.inner.lock().unwrap();
+        let mut inner = self.inner.lock().unwrap();
+        inner.pull_log.push(space.to_string());
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
         Self::require_member(&inner, space, &self.account)?;
         let page = state.relay.pull(cursor, limit);
@@ -2166,6 +2202,72 @@ fn a_waiting_join_with_no_inviter_name_is_rescanned_and_finds_it_later() {
     let waiting = space_view(&net, &b, &household_id)["waiting"].clone();
     assert_eq!(waiting["inviterName"], "Ana A", "the rescan found the name: {waiting}");
     assert_eq!(waiting["inviterSafetyCode"], a_code);
+}
+
+#[test]
+fn the_pending_join_scans_stop_at_their_own_page_budget_and_the_passes_still_run() {
+    let root = Root::new();
+    let net = share_net();
+    let b = root.phone("b");
+    turn_on_account(&net, &b, TOKEN_B);
+    sql(&net, &b, &format!("{BOOKS}{}", padding()));
+    let personal_id = ok0(&net, &b, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+
+    // Three pending joins. The oldest names a space whose log never ends, so its scan alone would spend a
+    // run's whole shared pull budget before any pass ran.
+    let day = 24 * 60 * 60 * 1000_i64;
+    let now = crate::sync::adapter::now_ms() as i64;
+    let space = |i: u32| format!("{i:032x}");
+    let (endless, second, third) = (space(0xe0), space(0xe1), space(0xe2));
+    sql(
+        &net,
+        &b,
+        &format!(
+            "INSERT INTO sync_joins VALUES ('{endless}', NULL, NULL, NULL, 'Bo B', {}, NULL);\n\
+             INSERT INTO sync_joins VALUES ('{second}', NULL, NULL, NULL, 'Bo B', {}, NULL);\n\
+             INSERT INTO sync_joins VALUES ('{third}', NULL, NULL, NULL, 'Bo B', {}, NULL);",
+            now - 2 * day,
+            now - day,
+            now
+        ),
+    );
+    net.set_endless_log(&endless, true);
+    net.clear_read_logs();
+    net.clear_pulls();
+
+    let synced = ok0(&net, &b, "sync");
+    assert_eq!(
+        synced["status"]["state"], "idle",
+        "the run finished its passes: {synced}"
+    );
+    assert_eq!(
+        net.read_logs(),
+        vec![endless.clone(); 20],
+        "the scans stopped at their own 20-page budget, before the other joins"
+    );
+    assert!(
+        net.pulls().contains(&personal_id),
+        "the ledger pass still pulled: {:?}",
+        net.pulls()
+    );
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+    let joins: i64 = conn
+        .query_row("SELECT COUNT(*) FROM sync_joins", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(joins, 3, "every join waits for a later run, none dropped");
+
+    // With the endless log finite again, the joins the budget skipped are scanned on the next run.
+    net.set_endless_log(&endless, false);
+    net.clear_read_logs();
+    ok0(&net, &b, "sync");
+    assert_eq!(
+        net.read_logs(),
+        vec![endless, second, third],
+        "the remaining joins were scanned on the next run"
+    );
 }
 
 #[test]

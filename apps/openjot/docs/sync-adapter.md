@@ -231,7 +231,10 @@ or decline it however old the request is, and once it has an inviter name it is 
 `inviterName` is still `null` — in a `from-now` admit this phone can scan before the inviter's rewritten card
 is pushed — is scanned again within the same cap, oldest first, until the name is found; a join older than seven days with nothing learned yet is scanned
 first through this same capped scan and dropped only when that scan finds no `add` for this account, and kept
-with its `waiting_json` when the scan finds one; every page read counts toward the run's pull budget). When
+with its `waiting_json` when the scan finds one; the scans have their own budget of at most 20 pages in a run,
+separate from the passes' 200-pull budget, and stop when it is spent — the joins not yet looked at wait for the
+next run, a scan cut short stores and drops nothing, and the passes keep their full budget; scan pages still
+count in the run's page total). When
 an `add` naming this account under this account's keys is there, `waiting_json` stores the inviter's safety code
 (from the log's keys for the `add`'s author), the role, and the inviter's card name when it reads: the name is
 read through an ephemeral `share::accept` and pull that check the log against the remembered genesis and are then
