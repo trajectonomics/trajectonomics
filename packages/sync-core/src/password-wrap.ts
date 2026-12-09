@@ -2,7 +2,7 @@ import {
 	concat,
 	drawBytes,
 	expectLength,
-	fromHex,
+	fromLowerHex,
 	lengthPrefixed,
 	type Random,
 	toHex,
@@ -21,7 +21,8 @@ import {
 	SUITE_1_ARGON2,
 } from "./password"
 import { seal } from "./suite"
-import { openWrapped, type PasswordWrap } from "./wraps"
+import type { PasswordWrap } from "./wrap-types"
+import { openWrapped } from "./wraps"
 
 /**
  * Wraps the ARK under the sync password at suite 1's parameters, or at stricter ones within the
@@ -92,7 +93,7 @@ export async function openPasswordWrap(input: {
 	readonly params: Argon2Params
 }): Promise<Uint8Array> {
 	checkArgon2Params(input.params)
-	const salt = expectLength("password salt", fromHex(input.wrap.salt), ARGON2_SALT_BYTES)
+	const salt = expectLength("password salt", fromLowerHex(input.wrap.salt), ARGON2_SALT_BYTES)
 	const key = await deriveArgon2Key({ password: input.password, salt, params: input.params })
 	return openWrapped(input.wrap.sealed, key, passwordAad(input.accountId, input.params))
 }

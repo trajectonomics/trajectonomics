@@ -9,6 +9,7 @@ import { changeFor, MARKER, type Plain } from "../bun/test-records"
 import { removeMember } from "../bun/test-removal"
 import { createSpace, type Space } from "../bun/test-sync"
 import { removeTempDirs } from "../bun/test-temp"
+import { inviteRoundTrip } from "./test-invite-flow"
 import { asMember, asOwner, eventually, listed, type Person, personAt } from "./test-relay-people"
 import { startWranglerDev, type WranglerDev } from "./test-wrangler-dev"
 
@@ -178,6 +179,19 @@ test(
 		expect(answer.status).toBe(404)
 		expect(answer.headers.get("sync-generation")).toBeNull()
 		console.log("stranger GET log: 404, no Sync-Generation header")
+	},
+	SECOND,
+)
+
+test(
+	"an invite on the shared space: a join request is listed to its owner, and a cancelled invite refuses the requester",
+	async () => {
+		const { a, space } = shared
+		if (a === undefined || space === undefined) throw new Error("the two-account test did not run")
+		await inviteRoundTrip(a, space, await person("acc-c"))
+		console.log(
+			"invite on the shared space: acc-a lists acc-c's request; cancelled, acc-c reads 404",
+		)
 	},
 	SECOND,
 )

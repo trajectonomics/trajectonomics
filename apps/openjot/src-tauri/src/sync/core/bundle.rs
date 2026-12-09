@@ -7,7 +7,7 @@
 //! untrusted: every check it makes returns `false` rather than failing, except the one caller error
 //! (a trusted key of the wrong length).
 
-use super::bytes::{concat, expect_length, from_hex, to_hex, utf8};
+use super::bytes::{concat, expect_length, from_lower_hex, to_hex, utf8};
 use super::ed25519::{sign, verify};
 use super::errors::SyncError;
 use super::jcs::{JsonObject, JsonValue, canonicalize, object};
@@ -121,7 +121,7 @@ pub fn verify_key_bundle(
         return Ok(false);
     }
     let x25519_is_32_bytes = match public_keys.get("x25519") {
-        Some(JsonValue::Str(text)) => from_hex(text).map(|bytes| bytes.len()).ok(),
+        Some(JsonValue::Str(text)) => from_lower_hex(text).map(|bytes| bytes.len()).ok(),
         _ => None,
     } == Some(X25519_BYTES);
     if !x25519_is_32_bytes {
@@ -145,7 +145,7 @@ pub fn verify_key_bundle(
     };
     let message = concat(&[&utf8(BUNDLE), canonical.as_bytes()]);
     let signature = match signed.get("signature") {
-        Some(JsonValue::Str(text)) => from_hex(text).unwrap_or_default(),
+        Some(JsonValue::Str(text)) => from_lower_hex(text).unwrap_or_default(),
         _ => Vec::new(),
     };
     Ok(verify(expected.trusted_signing_key, &message, &signature))
