@@ -76,7 +76,7 @@ This file is generated, not edited by hand. To regenerate it after a dependency 
 release APK and run: node tools/third-party-notices.mjs --apk path/to/openjot-android-arm64.apk (see
 docs/release/android.md).
 
-Components: 581 Rust crates, 37 web packages, 102 Android/Java libraries, 2 native-library entries, 1 model, plus OpenJot itself.
+Components: 585 Rust crates, 37 web packages, 102 Android/Java libraries, 2 native-library entries, 1 model, 1 word list, plus OpenJot itself.
 
 ==============================================================================
 PART 1. COMPONENTS
@@ -90,7 +90,7 @@ OpenJot - 1
 OpenJot 1.12.0 - AGPL-3.0-only [L1]
 
 ------------------------------------------------------------------------------
-Rust crates (compiled into libmoojot_lib.so) - 581
+Rust crates (compiled into libmoojot_lib.so) - 585
 ------------------------------------------------------------------------------
 Tauri's Android glue library (app.tauri.*, in classes.dex) is part of the tauri crate listed here.
 
@@ -233,9 +233,10 @@ event-listener 5.4.2 - Apache-2.0 OR MIT [L5, L4]
 event-listener-strategy 0.5.4 - Apache-2.0 OR MIT [L5, L4]
 fallible-iterator 0.3.0 - MIT/Apache-2.0 [L25, L4]
 fallible-streaming-iterator 0.1.9 - MIT/Apache-2.0 [L25, L4]
+fancy-regex 0.20.2 - MIT [L38]
 fastrand 2.5.0 - Apache-2.0 OR MIT [L5, L4]
 fdeflate 0.3.7 - MIT OR Apache-2.0 [L13, L17]
-fiat-crypto 0.2.9 - MIT OR Apache-2.0 OR BSD-1-Clause [L38, L39, L40, L7]
+fiat-crypto 0.2.9 - MIT OR Apache-2.0 OR BSD-1-Clause [L39, L40, L41, L7]
 field-offset 0.3.6 - MIT OR Apache-2.0 [L13, L17]
 find-msvc-tools 0.1.15 - MIT OR Apache-2.0 [L5, L4]
 flate2 1.1.11 - MIT OR Apache-2.0 [L5, L4]
@@ -263,9 +264,9 @@ gdkwayland-sys 0.18.2 - MIT [L4]
 gdkx11 0.18.2 - MIT [L15, L4]
 gdkx11-sys 0.18.2 - MIT [L4]
 generic-array 0.14.7 - MIT [L7]
-getrandom 0.2.17 - MIT OR Apache-2.0 [L41, L4]
-getrandom 0.3.4 - MIT OR Apache-2.0 [L41, L4]
-getrandom 0.4.3 - MIT OR Apache-2.0 [L41, L4]
+getrandom 0.2.17 - MIT OR Apache-2.0 [L42, L4]
+getrandom 0.3.4 - MIT OR Apache-2.0 [L42, L4]
+getrandom 0.4.3 - MIT OR Apache-2.0 [L42, L4]
 ghash 0.5.1 - Apache-2.0 OR MIT [L5, L4]
 gio 0.18.4 - MIT [L15, L4]
 gio-sys 0.18.1 - MIT [L4]
@@ -280,14 +281,14 @@ gtk3-macros 0.18.2 - MIT [L15, L4]
 hashbrown 0.12.3 - MIT OR Apache-2.0 [L5, L4]
 hashbrown 0.15.5 - MIT OR Apache-2.0 [L5, L4]
 hashbrown 0.17.1 - MIT OR Apache-2.0 [L5, L4]
-hashlink 0.10.0 - MIT OR Apache-2.0 [L5, L42]
+hashlink 0.10.0 - MIT OR Apache-2.0 [L5, L43]
 heck 0.4.1 - MIT OR Apache-2.0 [L5, L4]
 heck 0.5.0 - MIT OR Apache-2.0 [L5, L4]
 hermit-abi 0.5.3 - MIT OR Apache-2.0 [L5, L4]
 hex 0.4.3 - MIT OR Apache-2.0 [L25, L4]
 hkdf 0.12.4 - MIT OR Apache-2.0 [L5, L4]
 hmac 0.12.1 - MIT OR Apache-2.0 [L5, L4]
-hpke 0.12.0 - MIT/Apache-2.0 [L43, L7]
+hpke 0.12.0 - MIT/Apache-2.0 [L44, L7]
 html5ever 0.39.0 - MIT OR Apache-2.0 [L5, L4]
 html5ever 0.40.1 - MIT OR Apache-2.0 [L5, L4]
 http 1.5.0 - MIT OR Apache-2.0 [L23, L4]
@@ -296,18 +297,18 @@ http-body-util 0.1.5 - MIT [L4]
 httparse 1.10.1 - MIT OR Apache-2.0 [L5, L4]
 hybrid-array 0.4.15 - MIT OR Apache-2.0 [L5, L4]
 hyper 1.12.0 - MIT [L4]
-hyper-rustls 0.27.10 - Apache-2.0 OR ISC OR MIT [L5, L44, L4]
+hyper-rustls 0.27.10 - Apache-2.0 OR ISC OR MIT [L5, L45, L4]
 hyper-util 0.1.21 - MIT [L4]
 iana-time-zone 0.1.65 - MIT OR Apache-2.0 [L23, L4]
 iana-time-zone-haiku 0.1.2 - MIT OR Apache-2.0 [L23, L4]
 ico 0.6.0 - MIT [L17]
-icu_collections 2.4.0 - Unicode-3.0 [L45]
-icu_locale_core 2.4.0 - Unicode-3.0 [L45]
-icu_normalizer 2.4.0 - Unicode-3.0 [L45]
-icu_normalizer_data 2.4.0 - Unicode-3.0 [L45]
-icu_properties 2.4.0 - Unicode-3.0 [L45]
-icu_properties_data 2.4.0 - Unicode-3.0 [L45]
-icu_provider 2.4.0 - Unicode-3.0 [L45]
+icu_collections 2.4.0 - Unicode-3.0 [L46]
+icu_locale_core 2.4.0 - Unicode-3.0 [L46]
+icu_normalizer 2.4.0 - Unicode-3.0 [L46]
+icu_normalizer_data 2.4.0 - Unicode-3.0 [L46]
+icu_properties 2.4.0 - Unicode-3.0 [L46]
+icu_properties_data 2.4.0 - Unicode-3.0 [L46]
+icu_provider 2.4.0 - Unicode-3.0 [L46]
 ident_case 1.0.1 - MIT/Apache-2.0 [L17]
 idna 1.1.0 - MIT OR Apache-2.0 [L5, L4]
 idna_adapter 1.2.2 - Apache-2.0 OR MIT [L5, L4]
@@ -319,6 +320,7 @@ inout 0.2.6 - MIT OR Apache-2.0 [L5, L4]
 ipnet 2.12.2 - MIT OR Apache-2.0 [L29, L4]
 is-docker 0.2.0 - MIT [L17]
 is-wsl 0.4.0 - MIT [L17]
+itertools 0.15.0 - MIT OR Apache-2.0 [L5, L4]
 itoa 1.0.19 - MIT OR Apache-2.0 [L13, L4]
 javascriptcore-rs 1.1.2 - MIT [L7]
 javascriptcore-rs-sys 1.1.1 - MIT [L7]
@@ -340,16 +342,17 @@ js-sys 0.3.107 - MIT OR Apache-2.0 [L5, L4]
 json-patch 4.2.0 - MIT/Apache-2.0 [L25, L17]
 jsonptr 0.7.1 - MIT OR Apache-2.0 [L23, L17]
 keyboard-types 0.8.3 - MIT OR Apache-2.0 [L5, L4]
+lazy_static 1.5.1 - MIT OR Apache-2.0 [L5, L4]
 libappindicator 0.9.0 - Apache-2.0 OR MIT [L5, L17]
-libappindicator-sys 0.9.0 * - Apache-2.0 OR MIT [L5, L46]
+libappindicator-sys 0.9.0 * - Apache-2.0 OR MIT [L5, L47]
 libc 0.2.191 - MIT OR Apache-2.0 [L13, L4]
-libdbus-sys 0.2.7 - Apache-2.0/MIT [L29, L4, L47]
-libloading 0.7.4 - ISC [L48]
+libdbus-sys 0.2.7 - Apache-2.0/MIT [L29, L4, L48]
+libloading 0.7.4 - ISC [L49]
 libredox 0.1.25 - MIT [L17]
-libsqlite3-sys 0.33.0 - MIT [L4, L49]
+libsqlite3-sys 0.33.0 - MIT [L4, L50]
 link-section 0.19.4 - Apache-2.0 OR MIT [L25, L4]
-linux-raw-sys 0.12.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L50, L5, L51, L4]
-litemap 0.8.3 - Unicode-3.0 [L45]
+linux-raw-sys 0.12.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L51, L5, L52, L4]
+litemap 0.8.3 - Unicode-3.0 [L46]
 lock_api 0.4.14 - MIT OR Apache-2.0 [L5, L4]
 log 0.4.35 - MIT OR Apache-2.0 [L5, L4]
 lopdf 0.47.0 - MIT [L17]
@@ -363,8 +366,8 @@ mime 0.3.18 - MIT OR Apache-2.0 [L5, L4]
 miniz_oxide 0.8.9 - MIT OR Zlib OR Apache-2.0 [L17, L13, L19]
 miniz_oxide 0.9.1 - MIT OR Zlib OR Apache-2.0 [L17, L13, L19]
 mio 1.2.5 - MIT [L4]
-muda 0.20.0 - Apache-2.0 OR MIT [L5, L17, L52]
-multiversion_no_op 1.0.0 - Apache-2.0 OR MIT [L53, L5, L4]
+muda 0.20.0 - Apache-2.0 OR MIT [L5, L17, L53]
+multiversion_no_op 1.0.0 - Apache-2.0 OR MIT [L54, L5, L4]
 ndk 0.9.0 * - MIT OR Apache-2.0 [L17, L5]
 ndk-context 0.1.1 * - MIT OR Apache-2.0 [L17, L5]
 ndk-sys 0.6.0+11769913 * - MIT OR Apache-2.0 [L17, L5]
@@ -372,34 +375,34 @@ new_debug_unreachable 1.0.6 - MIT [L4]
 nom 8.0.0 - MIT [L4]
 num-conv 0.2.2 - MIT OR Apache-2.0 [L13, L4]
 num-traits 0.2.19 - MIT OR Apache-2.0 [L5, L4]
-num_enum 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L54, L4]
-num_enum_derive 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L54, L4]
+num_enum 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L55, L4]
+num_enum_derive 0.7.6 - BSD-3-Clause OR MIT OR Apache-2.0 [L13, L55, L4]
 objc2 0.6.5 * - MIT [L17]
-objc2-app-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L55]
-objc2-cloud-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L56]
-objc2-core-data 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L57]
-objc2-core-foundation 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L58]
-objc2-core-graphics 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L59]
-objc2-core-image 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L60]
-objc2-core-location 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L61]
-objc2-core-text 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L62]
+objc2-app-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L56]
+objc2-cloud-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L57]
+objc2-core-data 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L58]
+objc2-core-foundation 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L59]
+objc2-core-graphics 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L60]
+objc2-core-image 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L61]
+objc2-core-location 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L62]
+objc2-core-text 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L63]
 objc2-encode 4.1.0 * - MIT [L17]
 objc2-exception-helper 0.1.1 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L17]
-objc2-foundation 0.3.2 * - MIT [L63]
-objc2-io-surface 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L64]
-objc2-local-authentication 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L65]
-objc2-quartz-core 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L66]
-objc2-ui-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L67]
-objc2-user-notifications 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L68]
-objc2-web-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L69]
+objc2-foundation 0.3.2 * - MIT [L64]
+objc2-io-surface 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L65]
+objc2-local-authentication 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L66]
+objc2-quartz-core 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L67]
+objc2-ui-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L68]
+objc2-user-notifications 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L69]
+objc2-web-kit 0.3.2 * - Zlib OR Apache-2.0 OR MIT [L31, L5, L70]
 once_cell 1.21.4 - MIT OR Apache-2.0 [L5, L4]
 opaque-debug 0.3.1 - MIT OR Apache-2.0 [L5, L4]
-open 5.4.5 - MIT [L70]
-option-ext 0.2.0 - MPL-2.0 [L71]
+open 5.4.5 - MIT [L71]
+option-ext 0.2.0 - MPL-2.0 [L72]
 ordered-stream 0.2.0 - MIT OR Apache-2.0 [L5, L4]
 pango 0.18.3 - MIT [L15, L4]
 pango-sys 0.18.0 - MIT [L4]
-parking 2.2.1 - Apache-2.0 OR MIT [L5, L4, L72]
+parking 2.2.1 - Apache-2.0 OR MIT [L5, L4, L73]
 parking_lot 0.12.5 - MIT OR Apache-2.0 [L5, L4]
 parking_lot_core 0.9.12 - MIT OR Apache-2.0 [L5, L4]
 password-hash 0.5.0 - MIT OR Apache-2.0 [L5, L4]
@@ -425,7 +428,7 @@ poly1305 0.8.0 - Apache-2.0 OR MIT [L5, L4]
 polyval 0.6.2 - Apache-2.0 OR MIT [L5, L4]
 portable-atomic 1.15.0 - Apache-2.0 OR MIT [L13, L4]
 portable-atomic-util 0.2.8 - Apache-2.0 OR MIT [L13, L4]
-potential_utf 0.1.6 - Unicode-3.0 [L45]
+potential_utf 0.1.6 - Unicode-3.0 [L46]
 powerfmt 0.2.1 - MIT OR Apache-2.0 [L23, L4]
 precomputed-hash 0.1.1 - MIT [L17]
 proc-macro-crate 1.3.1 - MIT OR Apache-2.0 [L3, L4]
@@ -439,12 +442,12 @@ quinn 0.11.12 - MIT OR Apache-2.0 [L5, L4]
 quinn-proto 0.11.19 - MIT OR Apache-2.0 [L5, L4]
 quinn-udp 0.5.16 - MIT OR Apache-2.0 [L5, L4]
 quote 1.0.47 - MIT OR Apache-2.0 [L13, L4]
-r-efi 5.3.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L73, L5]
-r-efi 6.0.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L73, L5]
-rand 0.10.4 - MIT OR Apache-2.0 [L74, L75, L4]
-rand_core 0.10.1 - MIT OR Apache-2.0 [L76, L77, L4]
-rand_core 0.6.4 - MIT OR Apache-2.0 [L74, L77, L4]
-rand_pcg 0.10.3 - MIT OR Apache-2.0 [L74, L77, L4]
+r-efi 5.3.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L74, L5]
+r-efi 6.0.0 * - MIT OR Apache-2.0 OR LGPL-2.1-or-later [L74, L5]
+rand 0.10.4 - MIT OR Apache-2.0 [L75, L76, L4]
+rand_core 0.10.1 - MIT OR Apache-2.0 [L77, L78, L4]
+rand_core 0.6.4 - MIT OR Apache-2.0 [L75, L78, L4]
+rand_pcg 0.10.3 - MIT OR Apache-2.0 [L75, L78, L4]
 rangemap 1.8.0 - MIT/Apache-2.0 [L14, L4]
 raw-window-handle 0.6.2 - MIT OR Apache-2.0 OR Zlib [L13, L17, L19]
 rayon 1.12.0 - MIT OR Apache-2.0 [L5, L4]
@@ -455,27 +458,27 @@ ref-cast 1.0.27 - MIT OR Apache-2.0 [L13, L4]
 ref-cast-impl 1.0.27 - MIT OR Apache-2.0 [L13, L4]
 regex 1.13.2 - MIT OR Apache-2.0 [L5, L4]
 regex-automata 0.4.19 - MIT OR Apache-2.0 [L5, L4]
-regex-syntax 0.8.12 - MIT OR Apache-2.0 [L5, L4, L78]
+regex-syntax 0.8.12 - MIT OR Apache-2.0 [L5, L4, L79]
 reqwest 0.12.28 - MIT OR Apache-2.0 [L23, L4]
 reqwest 0.13.5 - MIT OR Apache-2.0 [L23, L4]
-ring 0.17.14 - Apache-2.0 AND ISC [L79, L80, L48, L5, L81, L39]
+ring 0.17.14 - Apache-2.0 AND ISC [L80, L81, L49, L5, L82, L40]
 rusqlite 0.35.0 - MIT [L4]
 rustc-hash 2.1.3 - Apache-2.0 OR MIT [L13, L4]
 rustc_version 0.4.1 - MIT OR Apache-2.0 [L5, L4]
-rustix 1.1.6 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L82, L5, L51, L4]
-rustls 0.23.46 - Apache-2.0 OR ISC OR MIT [L5, L44, L4]
+rustix 1.1.6 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L83, L5, L52, L4]
+rustls 0.23.46 - Apache-2.0 OR ISC OR MIT [L5, L45, L4]
 rustls-pki-types 1.16.0 - MIT OR Apache-2.0 [L23, L4]
-rustls-webpki 0.103.17 - ISC [L83]
+rustls-webpki 0.103.17 - ISC [L84]
 rustversion 1.0.23 - MIT OR Apache-2.0 [L13, L4]
-ryu 1.0.23 - Apache-2.0 OR BSL-1.0 [L13, L84]
+ryu 1.0.23 - Apache-2.0 OR BSL-1.0 [L13, L85]
 same-file 1.0.6 - Unlicense/MIT [L6, L7, L8]
 schemars 0.8.22 - MIT [L17]
 schemars 0.9.0 - MIT [L17]
 schemars 1.2.3 - MIT [L17]
 schemars_derive 0.8.22 - MIT [L17]
 scopeguard 1.2.0 - MIT OR Apache-2.0 [L5, L4]
-selectors 0.38.0 * - MPL-2.0 [L71]
-selectors 0.41.0 * - MPL-2.0 [L71]
+selectors 0.38.0 * - MPL-2.0 [L72]
+selectors 0.41.0 * - MPL-2.0 [L72]
 semver 1.0.28 - MIT OR Apache-2.0 [L13, L4]
 serde 1.0.229 - MIT OR Apache-2.0 [L13, L4]
 serde-untagged 0.1.9 - MIT OR Apache-2.0 [L13, L4]
@@ -498,9 +501,9 @@ sha2 0.11.1 - MIT OR Apache-2.0 [L5, L4]
 shlex 2.0.1 - MIT OR Apache-2.0 [L11, L7]
 signal-hook-registry 1.4.8 - MIT OR Apache-2.0 [L5, L4]
 signature 2.2.0 - Apache-2.0 OR MIT [L5, L4]
-simd-adler32 0.3.10 - MIT [L85]
+simd-adler32 0.3.10 - MIT [L86]
 simdutf8 0.1.5 - MIT OR Apache-2.0 [L13, L17]
-siphasher 1.0.4 - MIT OR Apache-2.0 [L86, L5, L4]
+siphasher 1.0.4 - MIT OR Apache-2.0 [L87, L5, L4]
 slab 0.4.12 - MIT [L4]
 smallvec 1.16.6 - MIT OR Apache-2.0 [L5, L4]
 socket2 0.6.5 - MIT OR Apache-2.0 [L5, L4]
@@ -509,7 +512,7 @@ soup3 0.5.0 - MIT [L7]
 soup3-sys 0.5.0 - MIT [L7]
 spki 0.7.3 - Apache-2.0 OR MIT [L5, L4]
 stable_deref_trait 1.2.1 - MIT OR Apache-2.0 [L5, L4]
-static_vcruntime 3.0.0 - MIT OR Apache-2.0 OR Zlib [L87, L5, L18, L19]
+static_vcruntime 3.0.0 - MIT OR Apache-2.0 OR Zlib [L88, L5, L18, L19]
 string_cache 0.11.0 - MIT OR Apache-2.0 [L5, L4]
 string_cache 0.9.0 - MIT OR Apache-2.0 [L5, L4]
 string_cache_codegen 0.11.2 - MIT OR Apache-2.0 [L5, L4]
@@ -524,16 +527,16 @@ syn 3.0.10 - MIT OR Apache-2.0 [L13, L4]
 sync_wrapper 1.0.2 - Apache-2.0 [L13]
 synstructure 0.14.0 - MIT [L4]
 system-deps 6.2.2 - MIT OR Apache-2.0 [L5, L4]
-tao 0.37.3 - Apache-2.0 [L25, L88]
-tao-macros 0.1.4 - MIT OR Apache-2.0 [L5, L17, L89]
-target-lexicon 0.12.16 - Apache-2.0 WITH LLVM-exception [L51]
+tao 0.37.3 - Apache-2.0 [L25, L89]
+tao-macros 0.1.4 - MIT OR Apache-2.0 [L5, L17, L90]
+target-lexicon 0.12.16 - Apache-2.0 WITH LLVM-exception [L52]
 tauri 2.12.7 - Apache-2.0 OR MIT [L13, L17]
 tauri-build 2.7.6 - Apache-2.0 OR MIT [L13, L17]
 tauri-codegen 2.7.6 - Apache-2.0 OR MIT [L13, L17]
 tauri-macros 2.7.6 - Apache-2.0 OR MIT [L13, L17]
 tauri-plugin 2.7.4 * - Apache-2.0 OR MIT [L5, L17]
-tauri-plugin-biometric 2.5.0 - Apache-2.0 OR MIT [L90, L13, L17]
-tauri-plugin-opener 2.7.3 - Apache-2.0 OR MIT [L90, L13, L17]
+tauri-plugin-biometric 2.5.0 - Apache-2.0 OR MIT [L91, L13, L17]
+tauri-plugin-opener 2.7.3 - Apache-2.0 OR MIT [L91, L13, L17]
 tauri-runtime 2.12.4 - Apache-2.0 OR MIT [L13, L17]
 tauri-runtime-wry 2.12.5 - Apache-2.0 OR MIT [L13, L17]
 tauri-utils 2.10.4 - Apache-2.0 OR MIT [L13, L17]
@@ -547,7 +550,7 @@ thiserror-impl 2.0.21 - MIT OR Apache-2.0 [L13, L4]
 time 0.3.55 - MIT OR Apache-2.0 [L13, L4]
 time-core 0.1.9 - MIT OR Apache-2.0 [L13, L4]
 time-macros 0.2.32 - MIT OR Apache-2.0 [L13, L4]
-tinystr 0.8.5 - Unicode-3.0 [L45]
+tinystr 0.8.5 - Unicode-3.0 [L46]
 tinyvec 1.13.3 - Zlib OR Apache-2.0 OR MIT [L5, L4, L19]
 tokio 1.54.1 - MIT [L17]
 tokio-rustls 0.26.6 - MIT OR Apache-2.0 [L23, L4]
@@ -568,22 +571,22 @@ tower-service 0.3.3 - MIT [L4]
 tracing 0.1.44 - MIT [L4]
 tracing-attributes 0.1.31 - MIT [L4]
 tracing-core 0.1.36 - MIT [L4, L7]
-tray-icon 0.25.1 - MIT OR Apache-2.0 [L5, L17, L91]
+tray-icon 0.25.1 - MIT OR Apache-2.0 [L5, L17, L92]
 try-lock 0.2.5 - MIT [L4]
 typeid 1.0.3 - MIT OR Apache-2.0 [L13, L4]
-typenum 1.20.1 - MIT OR Apache-2.0 [L92, L23, L7]
-uds_windows 1.2.1 - MIT [L93]
-unicode-bidi 0.3.18 - MIT OR Apache-2.0 [L94, L5, L4]
-unicode-ident 1.0.27 - (MIT OR Apache-2.0) AND Unicode-3.0 [L13, L4, L95]
-unicode-normalization 0.1.26 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L95]
-unicode-properties 0.1.5 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L95]
+typenum 1.20.1 - MIT OR Apache-2.0 [L93, L23, L7]
+uds_windows 1.2.1 - MIT [L94]
+unicode-bidi 0.3.18 - MIT OR Apache-2.0 [L95, L5, L4]
+unicode-ident 1.0.27 - (MIT OR Apache-2.0) AND Unicode-3.0 [L13, L4, L96]
+unicode-normalization 0.1.26 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L96]
+unicode-properties 0.1.5 - (MIT OR Apache-2.0) AND Unicode-3.0 [L24, L5, L4, L96]
 unicode-segmentation 1.13.3 - MIT OR Apache-2.0 [L24, L5, L4]
 universal-hash 0.5.1 - MIT OR Apache-2.0 [L5, L4]
-untrusted 0.9.0 - ISC [L96]
+untrusted 0.9.0 - ISC [L97]
 url 2.5.9 - MIT OR Apache-2.0 [L5, L4]
 urlpattern 0.6.0 - MIT [L17]
-utf8_iter 1.1.0 - Apache-2.0 OR MIT [L97, L5, L4]
-utf_types 1.0.0 - Apache-2.0 OR MIT [L98, L5, L4]
+utf8_iter 1.1.0 - Apache-2.0 OR MIT [L98, L5, L4]
+utf_types 1.0.0 - Apache-2.0 OR MIT [L99, L5, L4]
 uuid 1.29.3 - Apache-2.0 OR MIT [L5, L4]
 vcpkg 0.2.15 - MIT/Apache-2.0 [L5, L4]
 version-compare 0.2.1 - MIT [L4]
@@ -592,9 +595,9 @@ vswhom 0.1.0 - MIT [L7]
 vswhom-sys 0.1.3 - MIT [L7]
 walkdir 2.5.1 - Unlicense/MIT [L6, L7, L8]
 want 0.3.2 - MIT [L4]
-wasi 0.11.1+wasi-snapshot-preview1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L51,
+wasi 0.11.1+wasi-snapshot-preview1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L52,
     L4]
-wasip2 1.0.4+wasi-0.2.12 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L51, L4]
+wasip2 1.0.4+wasi-0.2.12 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L52, L4]
 wasm-bindgen 0.2.130 - MIT OR Apache-2.0 [L5, L4]
 wasm-bindgen-futures 0.4.80 - MIT OR Apache-2.0 [L5, L4]
 wasm-bindgen-macro 0.2.130 - MIT OR Apache-2.0 [L5, L4]
@@ -605,77 +608,78 @@ web-sys 0.3.107 - MIT OR Apache-2.0 [L5, L4]
 web-time 1.1.0 - MIT OR Apache-2.0 [L23, L17]
 web_atoms 0.2.6 - MIT OR Apache-2.0 [L5, L4]
 web_atoms 0.3.0 - MIT OR Apache-2.0 [L5, L4]
-webkit2gtk 2.0.2 - MIT [L99]
-webkit2gtk-sys 2.0.2 - MIT [L99]
-webpki-roots 1.0.12 - CDLA-Permissive-2.0 [L100]
-webview2-com 0.39.1 * - MIT [L101]
-webview2-com-macros 0.8.1 * - MIT [L102]
-webview2-com-sys 0.39.1 * - MIT [L103]
+webkit2gtk 2.0.2 - MIT [L100]
+webkit2gtk-sys 2.0.2 - MIT [L100]
+webpki-roots 1.0.12 - CDLA-Permissive-2.0 [L101]
+webview2-com 0.39.1 * - MIT [L102]
+webview2-com-macros 0.8.1 * - MIT [L103]
+webview2-com-sys 0.39.1 * - MIT [L104]
 weezl 0.2.1 - MIT OR Apache-2.0 [L5, L7]
 winapi 0.3.9 - MIT/Apache-2.0 [L25, L4]
 winapi-i686-pc-windows-gnu 0.4.0 * - MIT/Apache-2.0 [L17, L5]
 winapi-util 0.1.11 - Unlicense OR MIT [L6, L7, L8]
 winapi-x86_64-pc-windows-gnu 0.4.0 * - MIT/Apache-2.0 [L17, L5]
-window-vibrancy 0.8.1 - Apache-2.0 OR MIT [L5, L17, L104]
-windows 0.62.2 - MIT OR Apache-2.0 [L23, L93]
-windows-collections 0.3.2 - MIT OR Apache-2.0 [L23, L93]
-windows-core 0.62.2 - MIT OR Apache-2.0 [L23, L93]
-windows-future 0.3.2 - MIT OR Apache-2.0 [L23, L93]
-windows-implement 0.60.2 - MIT OR Apache-2.0 [L23, L93]
-windows-interface 0.59.3 - MIT OR Apache-2.0 [L23, L93]
-windows-link 0.2.1 - MIT OR Apache-2.0 [L23, L93]
-windows-numerics 0.3.1 - MIT OR Apache-2.0 [L23, L93]
-windows-result 0.4.1 - MIT OR Apache-2.0 [L23, L93]
-windows-strings 0.5.1 - MIT OR Apache-2.0 [L23, L93]
-windows-sys 0.45.0 - MIT OR Apache-2.0 [L23, L93]
-windows-sys 0.52.0 - MIT OR Apache-2.0 [L23, L93]
-windows-sys 0.61.2 - MIT OR Apache-2.0 [L23, L93]
-windows-targets 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows-targets 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows-threading 0.2.1 - MIT OR Apache-2.0 [L23, L93]
-windows-version 0.1.7 - MIT OR Apache-2.0 [L23, L93]
-windows_aarch64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_aarch64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_aarch64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_aarch64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_i686_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_i686_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_i686_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_i686_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_i686_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_x86_64_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_x86_64_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_x86_64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_x86_64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L93]
-windows_x86_64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L93]
-windows_x86_64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L93]
+window-vibrancy 0.8.1 - Apache-2.0 OR MIT [L5, L17, L105]
+windows 0.62.2 - MIT OR Apache-2.0 [L23, L94]
+windows-collections 0.3.2 - MIT OR Apache-2.0 [L23, L94]
+windows-core 0.62.2 - MIT OR Apache-2.0 [L23, L94]
+windows-future 0.3.2 - MIT OR Apache-2.0 [L23, L94]
+windows-implement 0.60.2 - MIT OR Apache-2.0 [L23, L94]
+windows-interface 0.59.3 - MIT OR Apache-2.0 [L23, L94]
+windows-link 0.2.1 - MIT OR Apache-2.0 [L23, L94]
+windows-numerics 0.3.1 - MIT OR Apache-2.0 [L23, L94]
+windows-result 0.4.1 - MIT OR Apache-2.0 [L23, L94]
+windows-strings 0.5.1 - MIT OR Apache-2.0 [L23, L94]
+windows-sys 0.45.0 - MIT OR Apache-2.0 [L23, L94]
+windows-sys 0.52.0 - MIT OR Apache-2.0 [L23, L94]
+windows-sys 0.61.2 - MIT OR Apache-2.0 [L23, L94]
+windows-targets 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows-targets 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows-threading 0.2.1 - MIT OR Apache-2.0 [L23, L94]
+windows-version 0.1.7 - MIT OR Apache-2.0 [L23, L94]
+windows_aarch64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_aarch64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_aarch64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_aarch64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_i686_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_i686_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_i686_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_i686_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_i686_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_x86_64_gnu 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_x86_64_gnu 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_x86_64_gnullvm 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_x86_64_gnullvm 0.52.6 - MIT OR Apache-2.0 [L23, L94]
+windows_x86_64_msvc 0.42.2 - MIT OR Apache-2.0 [L23, L94]
+windows_x86_64_msvc 0.52.6 - MIT OR Apache-2.0 [L23, L94]
 winnow 0.5.40 - MIT [L4]
 winnow 1.0.5 - MIT [L4]
 winreg 0.56.0 - MIT [L4]
-wit-bindgen 0.57.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L51, L4]
-writeable 0.6.4 - Unicode-3.0 [L45]
-wry 0.57.3 - Apache-2.0 OR MIT [L5, L17, L105]
+wit-bindgen 0.57.1 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT [L5, L52, L4]
+writeable 0.6.4 - Unicode-3.0 [L46]
+wry 0.57.3 - Apache-2.0 OR MIT [L5, L17, L106]
 x11 2.21.0 - MIT [L4]
 x11-dl 2.21.0 - MIT [L4]
 x25519-dalek 2.0.1 - BSD-3-Clause [L10]
-yoke 0.8.4 - Unicode-3.0 [L45]
-yoke-derive 0.8.4 - Unicode-3.0 [L45]
+yoke 0.8.4 - Unicode-3.0 [L46]
+yoke-derive 0.8.4 - Unicode-3.0 [L46]
 zbus 5.19.0 - MIT [L4]
 zbus_macros 5.19.0 - MIT [L4]
 zbus_names 4.3.5 - MIT [L4]
 zcheapstr 1.4.0 - MIT [L4]
-zerofrom 0.1.8 - Unicode-3.0 [L45]
-zerofrom-derive 0.1.8 - Unicode-3.0 [L45]
+zerofrom 0.1.8 - Unicode-3.0 [L46]
+zerofrom-derive 0.1.8 - Unicode-3.0 [L46]
 zeroize 1.9.2 - Apache-2.0 OR MIT [L5, L4]
 zeroize_derive 1.5.0 - Apache-2.0 OR MIT [L5, L4]
-zerotrie 0.2.5 - Unicode-3.0 [L45]
-zerovec 0.11.9 - Unicode-3.0 [L45]
-zerovec-derive 0.11.7 - Unicode-3.0 [L45]
+zerotrie 0.2.5 - Unicode-3.0 [L46]
+zerovec 0.11.9 - Unicode-3.0 [L46]
+zerovec-derive 0.11.7 - Unicode-3.0 [L46]
 zlib-rs 0.6.8 - Zlib [L19]
 zmij 1.0.23 - MIT [L4]
 zvariant 5.15.1 - MIT [L4]
 zvariant_derive 5.15.1 - MIT [L4]
 zvariant_utils 4.2.0 - MIT [L4]
+zxcvbn 3.1.2 - MIT [L7]
 
 ------------------------------------------------------------------------------
 Web app packages (bundled into the app's JavaScript, CSS and fonts) - 37
@@ -686,43 +690,43 @@ Web app packages (bundled into the app's JavaScript, CSS and fonts) - 37
 Inter Variable and Azeret Mono are bundled from the workspace's private @trajectonomics/brand
 package, which ships them under the SIL Open Font License 1.1.
 
-@fontsource/noto-sans-thai 5.3.0 - OFL-1.1 [L106]
+@fontsource/noto-sans-thai 5.3.0 - OFL-1.1 [L107]
 @jridgewell/gen-mapping 0.3.13 - MIT [L4]
 @jridgewell/remapping 2.3.5 - MIT [L4]
 @jridgewell/resolve-uri 3.1.3 - MIT [L4]
 @jridgewell/sourcemap-codec 1.6.0 - MIT [L4]
 @jridgewell/trace-mapping 0.3.31 - MIT [L4]
-@posthog/browser-common 0.12.2 * - MIT [L107]
-@posthog/core 1.69.2 - MIT [L108]
-@posthog/types 1.427.0 - MIT [L108]
+@posthog/browser-common 0.12.2 * - MIT [L108]
+@posthog/core 1.69.2 - MIT [L109]
+@posthog/types 1.427.0 - MIT [L109]
 @sveltejs/acorn-typescript 1.0.13 - MIT [L17]
 @sveltejs/kit 2.70.4 - MIT [L4]
 @tauri-apps/api 2.12.5 - Apache-2.0 OR MIT [L17, L13]
-@tauri-apps/plugin-biometric 2.5.0 - MIT OR Apache-2.0 [L90]
-@tauri-apps/plugin-opener 2.7.3 - MIT OR Apache-2.0 [L90]
-@types/estree 1.0.10 - MIT [L93]
-@types/trusted-types 2.0.7 - MIT [L93]
+@tauri-apps/plugin-biometric 2.5.0 - MIT OR Apache-2.0 [L91]
+@tauri-apps/plugin-opener 2.7.3 - MIT OR Apache-2.0 [L91]
+@types/estree 1.0.10 - MIT [L94]
+@types/trusted-types 2.0.7 - MIT [L94]
 acorn 8.19.0 - MIT [L17]
 aria-query 5.3.1 - Apache-2.0 [L29]
 axobject-query 4.1.0 - Apache-2.0 [L29]
 clsx 2.1.1 - MIT [L17]
 core-js 3.51.0 - MIT [L4]
 devalue 5.9.4 - MIT [L4]
-dompurify 3.4.18 - (MPL-2.0 OR Apache-2.0) [L5, L109, L27]
-esm-env 1.2.2 - MIT [L110]
+dompurify 3.4.18 - (MPL-2.0 OR Apache-2.0) [L5, L110, L27]
+esm-env 1.2.2 - MIT [L111]
 esrap 2.4.2 - MIT [L4]
 fflate 0.4.9 - MIT [L17]
 is-reference 3.0.3 * - MIT [L17]
 locate-character 3.0.0 * - MIT [L17]
 magic-string 0.30.21 - MIT [L4]
-posthog-js 1.453.2 - (Apache-2.0 AND MIT) [L108]
+posthog-js 1.453.2 - (Apache-2.0 AND MIT) [L109]
 preact 10.29.8 - MIT [L7]
 query-selector-shadow-dom 1.0.1 - MIT [L17]
 svelte 5.59.1 - MIT [L4]
 tailwindcss 4.3.5 - MIT [L17]
-web-vitals 6.2.1 - Apache-2.0 [L111]
+web-vitals 6.2.1 - Apache-2.0 [L112]
 zimmerframe 1.1.5 - MIT [L17]
-Azeret Mono (azeret-mono-latin-500.woff2) bundled - OFL-1.1 [L359]
+Azeret Mono (azeret-mono-latin-500.woff2) bundled - OFL-1.1 [L360]
 
 ------------------------------------------------------------------------------
 Android and Java/Kotlin libraries (classes.dex and resources) - 102
@@ -794,12 +798,12 @@ androidx.versionedparcelable:versionedparcelable 1.1.1 * - Apache-2.0 [L5]
 androidx.viewpager2:viewpager2 1.0.0 * - Apache-2.0 [L5]
 androidx.viewpager:viewpager 1.0.0 * - Apache-2.0 [L5]
 androidx.webkit:webkit 1.14.0 * - Apache-2.0 [L5]
-com.fasterxml.jackson.core:jackson-annotations 2.15.3 - Apache-2.0 [L5, L112]
-com.fasterxml.jackson.core:jackson-core 2.15.3 - Apache-2.0 [L5, L113, L114, L115]
-com.fasterxml.jackson.core:jackson-databind 2.15.3 - Apache-2.0 [L5, L112]
-com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3 * - Apache-2.0 [L116, L117, L5]
-com.google.android.datatransport:transport-api 2.2.1 * - Apache-2.0 [L118, L5]
-com.google.android.datatransport:transport-backend-cct 2.3.3 * - Apache-2.0 [L118, L5]
+com.fasterxml.jackson.core:jackson-annotations 2.15.3 - Apache-2.0 [L5, L113]
+com.fasterxml.jackson.core:jackson-core 2.15.3 - Apache-2.0 [L5, L114, L115, L116]
+com.fasterxml.jackson.core:jackson-databind 2.15.3 - Apache-2.0 [L5, L113]
+com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3 * - Apache-2.0 [L117, L118, L5]
+com.google.android.datatransport:transport-api 2.2.1 * - Apache-2.0 [L119, L5]
+com.google.android.datatransport:transport-backend-cct 2.3.3 * - Apache-2.0 [L119, L5]
 com.google.android.datatransport:transport-runtime 2.2.6 - Apache-2.0 [L5]
 com.google.android.gms:play-services-base 18.5.0 - Proprietary - Google ML Kit Terms of Service
     (https://developers.google.com/ml-kit/terms) / Android SDK License
@@ -819,16 +823,16 @@ com.google.android.gms:play-services-tasks 18.2.0 - Proprietary - Google ML Kit 
 com.google.android.material:material 1.12.0 * - Apache-2.0 [L5]
 com.google.android.odml:image 1.0.0-beta1 - Proprietary - Google ML Kit Terms of Service
     (https://developers.google.com/ml-kit/terms) / Android SDK License
-    (https://developer.android.com/studio/terms) [L134, L119, L120, L5, L122, L23]
+    (https://developer.android.com/studio/terms) [L134, L38, L120, L5, L122, L23]
 com.google.android.play:app-update 2.1.0 - Proprietary - Play Core Software Development Kit Terms of
     Service (https://developer.android.com/guide/playcore/license) [23 notices, see Part 2]
 com.google.android.play:core-common 2.0.3 - Proprietary - Play Core Software Development Kit Terms
     of Service (https://developer.android.com/guide/playcore/license) [22 notices, see Part 2]
 com.google.errorprone:error_prone_annotations 2.15.0 * - Apache-2.0 [L5]
 com.google.firebase:firebase-annotations 16.0.0 * - Apache-2.0 [L5]
-com.google.firebase:firebase-components 16.1.0 * - Apache-2.0 [L118, L5]
+com.google.firebase:firebase-components 16.1.0 * - Apache-2.0 [L119, L5]
 com.google.firebase:firebase-encoders 16.1.0 * - Apache-2.0 [L5]
-com.google.firebase:firebase-encoders-json 17.1.0 * - Apache-2.0 [L118, L5]
+com.google.firebase:firebase-encoders-json 17.1.0 * - Apache-2.0 [L119, L5]
 com.google.guava:listenablefuture 1.0 * - Apache-2.0 [L5]
 com.google.mlkit:common 18.11.0 - Proprietary - Google ML Kit Terms of Service
     (https://developers.google.com/ml-kit/terms) / Android SDK License
@@ -872,6 +876,17 @@ OCR model - 1
 AksonOCR-Lite Thai/English text-line recognizer (rec.onnx, rec_charset.json) Hugging Face
     Remtir/AksonOCR-Lite @ 576fa7b - Apache-2.0 (fine-tuned from PaddlePaddle PP-OCRv6_tiny_rec, also
     Apache-2.0) [L358, L23]
+
+------------------------------------------------------------------------------
+Word lists (bundled into the Rust sync code) - 1
+------------------------------------------------------------------------------
+Electronic Frontier Foundation; word list by Joseph Bonneau, from
+https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). The dice numbers are removed from the file; the words
+are unchanged.
+
+EFF large word list (the sync passphrase's words; the dice numbers are removed) 2016-07-18 * -
+    CC-BY-4.0 [L359]
 
 ==============================================================================
 PART 2. LICENSE TEXTS AND NOTICES
@@ -1779,7 +1794,7 @@ limitations under the License.
 ------------------------------------------------------------------------------
 L4
 ------------------------------------------------------------------------------
-Applies to (354):
+Applies to (356):
   @jridgewell/gen-mapping 0.3.13: Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
   @jridgewell/remapping 2.3.5: Copyright 2024 Justin Ridgewell <justin@ridgewell.name>
   @jridgewell/resolve-uri 3.1.3: Copyright 2019 Justin Ridgewell <jridgewell@google.com>
@@ -1947,11 +1962,13 @@ Applies to (354):
   inout 0.1.4: Copyright (c) 2022 Artyom Pavlov | Copyright (c) 2022 The RustCrypto Project Developers
   inout 0.2.6: Copyright (c) 2022 Artyom Pavlov | Copyright (c) 2022-2025 The RustCrypto Project Developers
   ipnet 2.12.2: Copyright 2017 Juniper Networks, Inc.
+  itertools 0.15.0: Copyright (c) 2015
   itoa 1.0.19
   jni-sys 0.3.1: Copyright (c) 2015 The rust-jni-sys Developers
   jni-sys 0.4.1: Copyright (c) 2015 The rust-jni-sys Developers
   js-sys 0.3.107: Copyright (c) 2014 Alex Crichton
   keyboard-types 0.8.3: Copyright (c) 2017 Pyfisch
+  lazy_static 1.5.1
   libc 0.2.191: Copyright (c) The Rust Project Developers
   libdbus-sys 0.2.7: Copyright (c) 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors
   libsqlite3-sys 0.33.0: Copyright (c) 2014 The rusqlite developers
@@ -2162,7 +2179,7 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 L5
 ------------------------------------------------------------------------------
-Applies to (328):
+Applies to (330):
   aead 0.5.2
   aes 0.8.4
   aes 0.9.4
@@ -2359,11 +2376,13 @@ Applies to (328):
   indexmap 2.14.2
   inout 0.1.4
   inout 0.2.6
+  itertools 0.15.0
   javax.inject:javax.inject 1: Copyright the javax.inject authors
   jni 0.21.1
   jni-sys-macros 0.4.1: Copyright Robert Bragg
   js-sys 0.3.107
   keyboard-types 0.8.3
+  lazy_static 1.5.1
   libappindicator 0.9.0
   libappindicator-sys 0.9.0: Copyright the libappindicator-sys authors
   linux-raw-sys 0.12.1
@@ -2724,7 +2743,7 @@ You may use this code under the terms of either license.
 ------------------------------------------------------------------------------
 L7
 ------------------------------------------------------------------------------
-Applies to (51):
+Applies to (52):
   aho-corasick 1.1.5: Copyright (c) 2015 Andrew Gallant
   async-broadcast 0.7.2: Copyright (c) 2020 Yoshua Wuyts
   base64 0.21.7: Copyright (c) 2015 Alice Maz
@@ -2776,6 +2795,7 @@ Applies to (51):
   walkdir 2.5.1: Copyright (c) 2015 Andrew Gallant
   weezl 0.2.1: Copyright (c) HeroicKatora 2020
   winapi-util 0.1.11: Copyright (c) 2017 Andrew Gallant
+  zxcvbn 3.1.2: Copyright (c) 2016 Joshua Holmer
 
 The MIT License (MIT)
 
@@ -6932,6 +6952,47 @@ limitations under the License.
 ------------------------------------------------------------------------------
 L38
 ------------------------------------------------------------------------------
+Applies to (14):
+  com.google.android.gms:play-services-base 18.5.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.gms:play-services-basement 18.4.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.gms:play-services-mlkit-text-recognition 19.0.1 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.gms:play-services-mlkit-text-recognition-common 19.1.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.gms:play-services-tasks 18.2.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.odml:image 1.0.0-beta1 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.play:app-update 2.1.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.android.play:core-common 2.0.3 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.mlkit:common 18.11.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.mlkit:text-recognition 16.0.1 (notice for Animal Sniffer; cnpy; fast_hash): Copyright (C) 2012 Zilong Tan (eric.zltan@gmail.com) | Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org. | Copyright (c) Carl Rogers, 2011
+  com.google.mlkit:text-recognition-bundled-common 17.0.0 (notice for Animal Sniffer; cnpy; fast_hash): Copyright (C) 2012 Zilong Tan (eric.zltan@gmail.com) | Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org. | Copyright (c) Carl Rogers, 2011
+  com.google.mlkit:vision-common 17.3.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  com.google.mlkit:vision-interfaces 16.3.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
+  fancy-regex 0.20.2: Copyright 2015 The Fancy Regex Authors.
+
+The MIT License
+
+[Copyright notice(s): see the list above for each component.]
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+------------------------------------------------------------------------------
+L39
+------------------------------------------------------------------------------
 Applies to (1):
   fiat-crypto 0.2.9
 
@@ -6944,7 +7005,7 @@ the BSD 1-Clause License <LICENSE-BSD-1> or
 <https://spdx.org/licenses/BSD-1-Clause.html>, at your option.
 
 ------------------------------------------------------------------------------
-L39
+L40
 ------------------------------------------------------------------------------
 Applies to (2):
   fiat-crypto 0.2.9
@@ -6967,7 +7028,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-L40
+L41
 ------------------------------------------------------------------------------
 Applies to (1):
   fiat-crypto 0.2.9
@@ -6997,7 +7058,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L41
+L42
 ------------------------------------------------------------------------------
 Applies to (5):
   com.google.mlkit:text-recognition 16.0.1 (notice for Abseil; TCMalloc)
@@ -7209,7 +7270,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-L42
+L43
 ------------------------------------------------------------------------------
 Applies to (1):
   hashlink 0.10.0
@@ -7242,7 +7303,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L43
+L44
 ------------------------------------------------------------------------------
 Applies to (1):
   hpke 0.12.0
@@ -7260,7 +7321,7 @@ implied. See the License for the specific language governing permissions and lim
 License.
 
 ------------------------------------------------------------------------------
-L44
+L45
 ------------------------------------------------------------------------------
 Applies to (2):
   hyper-rustls 0.27.10
@@ -7283,7 +7344,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L45
+L46
 ------------------------------------------------------------------------------
 Applies to (18):
   icu_collections 2.4.0
@@ -7353,7 +7414,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
 ------------------------------------------------------------------------------
-L46
+L47
 ------------------------------------------------------------------------------
 Applies to (1):
   libappindicator-sys 0.9.0
@@ -7378,7 +7439,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L47
+L48
 ------------------------------------------------------------------------------
 Applies to (1):
   libdbus-sys 0.2.7
@@ -7937,7 +7998,7 @@ library.  If this is what you want to do, use the GNU Library General
 Public License instead of this License.
 
 ------------------------------------------------------------------------------
-L48
+L49
 ------------------------------------------------------------------------------
 Applies to (2):
   libloading 0.7.4: Copyright © 2015, Simonas Kazlauskas
@@ -7957,7 +8018,7 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE US
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L49
+L50
 ------------------------------------------------------------------------------
 Applies to (1):
   libsqlite3-sys 0.33.0
@@ -7988,7 +8049,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L50
+L51
 ------------------------------------------------------------------------------
 Applies to (1):
   linux-raw-sys 0.12.1
@@ -8024,7 +8085,7 @@ is licensed under:
 at your option.
 
 ------------------------------------------------------------------------------
-L51
+L52
 ------------------------------------------------------------------------------
 Applies to (6):
   linux-raw-sys 0.12.1
@@ -8254,7 +8315,7 @@ the License, but only in their entirety and only with respect to the Combined
 Software.
 
 ------------------------------------------------------------------------------
-L52
+L53
 ------------------------------------------------------------------------------
 Applies to (1):
   muda 0.20.0
@@ -8280,7 +8341,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L53
+L54
 ------------------------------------------------------------------------------
 Applies to (1):
   multiversion_no_op 1.0.0
@@ -8302,7 +8363,7 @@ See the Licenses for the specific language governing permissions and
 limitations under the Licenses.
 
 ------------------------------------------------------------------------------
-L54
+L55
 ------------------------------------------------------------------------------
 Applies to (2):
   num_enum 0.7.6
@@ -8337,7 +8398,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L55
+L56
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-app-kit 0.3.2
@@ -8362,7 +8423,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L56
+L57
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-cloud-kit 0.3.2
@@ -8387,7 +8448,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L57
+L58
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-data 0.3.2
@@ -8412,7 +8473,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L58
+L59
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-foundation 0.3.2
@@ -8437,7 +8498,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L59
+L60
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-graphics 0.3.2
@@ -8462,7 +8523,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L60
+L61
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-image 0.3.2
@@ -8487,7 +8548,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L61
+L62
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-location 0.3.2
@@ -8512,7 +8573,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L62
+L63
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-core-text 0.3.2
@@ -8537,7 +8598,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L63
+L64
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-foundation 0.3.2
@@ -8562,7 +8623,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L64
+L65
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-io-surface 0.3.2
@@ -8587,7 +8648,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L65
+L66
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-local-authentication 0.3.2
@@ -8612,7 +8673,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L66
+L67
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-quartz-core 0.3.2
@@ -8637,7 +8698,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L67
+L68
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-ui-kit 0.3.2
@@ -8662,7 +8723,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L68
+L69
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-user-notifications 0.3.2
@@ -8687,7 +8748,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L69
+L70
 ------------------------------------------------------------------------------
 Applies to (1):
   objc2-web-kit 0.3.2
@@ -8712,7 +8773,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L70
+L71
 ------------------------------------------------------------------------------
 Applies to (1):
   open 5.4.5
@@ -8744,7 +8805,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L71
+L72
 ------------------------------------------------------------------------------
 Applies to (3):
   option-ext 0.2.0
@@ -9126,7 +9187,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ------------------------------------------------------------------------------
-L72
+L73
 ------------------------------------------------------------------------------
 Applies to (1):
   parking 2.2.1
@@ -9142,7 +9203,7 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 
 ------------------------------------------------------------------------------
-L73
+L74
 ------------------------------------------------------------------------------
 Applies to (2):
   r-efi 5.3.0
@@ -9168,7 +9229,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L74
+L75
 ------------------------------------------------------------------------------
 Applies to (3):
   rand 0.10.4
@@ -9189,7 +9250,7 @@ The Rand project includes code from the Rust project
 published under these same licenses.
 
 ------------------------------------------------------------------------------
-L75
+L76
 ------------------------------------------------------------------------------
 Applies to (1):
   rand 0.10.4
@@ -9372,7 +9433,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------------
-L76
+L77
 ------------------------------------------------------------------------------
 Applies to (1):
   rand_core 0.10.1
@@ -9388,7 +9449,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ------------------------------------------------------------------------------
-L77
+L78
 ------------------------------------------------------------------------------
 Applies to (3):
   rand_core 0.10.1
@@ -9584,7 +9645,7 @@ APPENDIX: How to apply the Apache License to your work.
    identification within third-party archives.
 
 ------------------------------------------------------------------------------
-L78
+L79
 ------------------------------------------------------------------------------
 Applies to (1):
   regex-syntax 0.8.12
@@ -9648,7 +9709,7 @@ use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L79
+L80
 ------------------------------------------------------------------------------
 Applies to (1):
   ring 0.17.14
@@ -9664,7 +9725,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 
 ------------------------------------------------------------------------------
-L80
+L81
 ------------------------------------------------------------------------------
 Applies to (1):
   ring 0.17.14
@@ -9942,7 +10003,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L81
+L82
 ------------------------------------------------------------------------------
 Applies to (1):
   ring 0.17.14
@@ -9972,7 +10033,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L82
+L83
 ------------------------------------------------------------------------------
 Applies to (1):
   rustix 1.1.6
@@ -10008,7 +10069,7 @@ is licensed under:
 at your option.
 
 ------------------------------------------------------------------------------
-L83
+L84
 ------------------------------------------------------------------------------
 Applies to (1):
   rustls-webpki 0.103.17
@@ -10034,7 +10095,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 
 ------------------------------------------------------------------------------
-L84
+L85
 ------------------------------------------------------------------------------
 Applies to (1):
   ryu 1.0.23
@@ -10064,7 +10125,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L85
+L86
 ------------------------------------------------------------------------------
 Applies to (1):
   simd-adler32 0.3.10
@@ -10092,7 +10153,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L86
+L87
 ------------------------------------------------------------------------------
 Applies to (1):
   siphasher 1.0.4
@@ -10106,7 +10167,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 
 ------------------------------------------------------------------------------
-L87
+L88
 ------------------------------------------------------------------------------
 Applies to (1):
   static_vcruntime 3.0.0
@@ -10114,7 +10175,7 @@ Applies to (1):
 MIT OR Apache-2.0 OR Zlib
 
 ------------------------------------------------------------------------------
-L88
+L89
 ------------------------------------------------------------------------------
 Applies to (1):
   tao 0.37.3
@@ -10139,7 +10200,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L89
+L90
 ------------------------------------------------------------------------------
 Applies to (1):
   tao-macros 0.1.4
@@ -10165,7 +10226,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L90
+L91
 ------------------------------------------------------------------------------
 Applies to (4):
   @tauri-apps/plugin-biometric 2.5.0
@@ -10195,7 +10256,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L91
+L92
 ------------------------------------------------------------------------------
 Applies to (1):
   tray-icon 0.25.1
@@ -10221,7 +10282,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L92
+L93
 ------------------------------------------------------------------------------
 Applies to (1):
   typenum 1.20.1
@@ -10229,7 +10290,7 @@ Applies to (1):
 MIT OR Apache-2.0
 
 ------------------------------------------------------------------------------
-L93
+L94
 ------------------------------------------------------------------------------
 Applies to (35):
   @types/estree 1.0.10: Copyright (c) Microsoft Corporation.
@@ -10291,7 +10352,7 @@ MIT License
     SOFTWARE
 
 ------------------------------------------------------------------------------
-L94
+L95
 ------------------------------------------------------------------------------
 Applies to (1):
   unicode-bidi 0.3.18
@@ -10306,7 +10367,7 @@ carrying such notice may not be copied, modified, or distributed except
 according to those terms.
 
 ------------------------------------------------------------------------------
-L95
+L96
 ------------------------------------------------------------------------------
 Applies to (5):
   com.google.mlkit:text-recognition 16.0.1 (notice for ICU4C): COPYRIGHT AND PERMISSION NOTICE | Copyright © 2016-2023 Unicode, Inc.
@@ -10355,7 +10416,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ------------------------------------------------------------------------------
-L96
+L97
 ------------------------------------------------------------------------------
 Applies to (1):
   untrusted 0.9.0
@@ -10375,7 +10436,7 @@ Applies to (1):
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-L97
+L98
 ------------------------------------------------------------------------------
 Applies to (1):
   utf8_iter 1.1.0
@@ -10424,7 +10485,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ------------------------------------------------------------------------------
-L98
+L99
 ------------------------------------------------------------------------------
 Applies to (1):
   utf_types 1.0.0
@@ -10451,7 +10512,7 @@ Test code is dedicated to the Public Domain when so designated (see
 the individual files for PD/CC0-dedicated sections).
 
 ------------------------------------------------------------------------------
-L99
+L100
 ------------------------------------------------------------------------------
 Applies to (2):
   webkit2gtk 2.0.2: COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER | Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com> | Copyright (c) 2017-2021, The Gtk-rs Project Developers. | Copyright (c) 2021, Tauri Programme within The Commons Conservancy
@@ -10476,7 +10537,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L100
+L101
 ------------------------------------------------------------------------------
 Applies to (1):
   webpki-roots 1.0.12
@@ -10544,7 +10605,7 @@ of Data, including for example machine learning models and models'
 insights.
 
 ------------------------------------------------------------------------------
-L101
+L102
 ------------------------------------------------------------------------------
 Applies to (1):
   webview2-com 0.39.1
@@ -10569,7 +10630,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L102
+L103
 ------------------------------------------------------------------------------
 Applies to (1):
   webview2-com-macros 0.8.1
@@ -10594,7 +10655,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L103
+L104
 ------------------------------------------------------------------------------
 Applies to (1):
   webview2-com-sys 0.39.1
@@ -10619,7 +10680,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L104
+L105
 ------------------------------------------------------------------------------
 Applies to (1):
   window-vibrancy 0.8.1
@@ -10645,7 +10706,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L105
+L106
 ------------------------------------------------------------------------------
 Applies to (1):
   wry 0.57.3
@@ -10672,7 +10733,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ------------------------------------------------------------------------------
-L106
+L107
 ------------------------------------------------------------------------------
 Applies to (1):
   @fontsource/noto-sans-thai 5.3.0
@@ -10772,7 +10833,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------------
-L107
+L108
 ------------------------------------------------------------------------------
 Applies to (1):
   @posthog/browser-common 0.12.2
@@ -10797,7 +10858,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L108
+L109
 ------------------------------------------------------------------------------
 Applies to (3):
   @posthog/core 1.69.2
@@ -11223,7 +11284,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-L109
+L110
 ------------------------------------------------------------------------------
 Applies to (1):
   dompurify 3.4.18
@@ -11231,7 +11292,7 @@ Applies to (1):
 /*! @license DOMPurify VERSION | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/VERSION/LICENSE */
 
 ------------------------------------------------------------------------------
-L110
+L111
 ------------------------------------------------------------------------------
 Applies to (1):
   esm-env 1.2.2
@@ -11245,7 +11306,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-L111
+L112
 ------------------------------------------------------------------------------
 Applies to (1):
   web-vitals 6.2.1
@@ -11453,7 +11514,7 @@ Apache License
    limitations under the License.
 
 ------------------------------------------------------------------------------
-L112
+L113
 ------------------------------------------------------------------------------
 Applies to (2):
   com.fasterxml.jackson.core:jackson-annotations 2.15.3
@@ -11482,7 +11543,7 @@ in some artifacts (usually source distributions); but is always available
 from the source code management (SCM) system project uses.
 
 ------------------------------------------------------------------------------
-L113
+L114
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -11521,7 +11582,7 @@ See FastDoubleParser-NOTICE for details of other source code included in FastDou
 and the licenses and copyrights that apply to that code.
 
 ------------------------------------------------------------------------------
-L114
+L115
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -11563,7 +11624,7 @@ https://github.com/wrandelshofer/FastDoubleParser/blob/39e123b15b71f29a38a087d16
 - as is required by that license.)
 
 ------------------------------------------------------------------------------
-L115
+L116
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.core:jackson-core 2.15.3
@@ -11593,7 +11654,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
-L116
+L117
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3
@@ -11608,7 +11669,7 @@ You may obtain a copy of the License at:
 http://www.apache.org/licenses/LICENSE-2.0
 
 ------------------------------------------------------------------------------
-L117
+L118
 ------------------------------------------------------------------------------
 Applies to (1):
   com.fasterxml.jackson.datatype:jackson-datatype-json-org 2.15.3
@@ -11632,7 +11693,7 @@ in some artifacts (usually source distributions); but is always available
 from the source code management (SCM) system project uses.
 
 ------------------------------------------------------------------------------
-L118
+L119
 ------------------------------------------------------------------------------
 Applies to (4):
   com.google.android.datatransport:transport-api 2.2.1
@@ -11641,46 +11702,6 @@ Applies to (4):
   com.google.firebase:firebase-encoders-json 17.1.0
 
 {}
-
-------------------------------------------------------------------------------
-L119
-------------------------------------------------------------------------------
-Applies to (13):
-  com.google.android.gms:play-services-base 18.5.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.gms:play-services-basement 18.4.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.gms:play-services-mlkit-text-recognition 19.0.1 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.gms:play-services-mlkit-text-recognition-common 19.1.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.gms:play-services-tasks 18.2.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.odml:image 1.0.0-beta1 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.play:app-update 2.1.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.android.play:core-common 2.0.3 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.mlkit:common 18.11.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.mlkit:text-recognition 16.0.1 (notice for Animal Sniffer; cnpy; fast_hash): Copyright (C) 2012 Zilong Tan (eric.zltan@gmail.com) | Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org. | Copyright (c) Carl Rogers, 2011
-  com.google.mlkit:text-recognition-bundled-common 17.0.0 (notice for Animal Sniffer; cnpy; fast_hash): Copyright (C) 2012 Zilong Tan (eric.zltan@gmail.com) | Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org. | Copyright (c) Carl Rogers, 2011
-  com.google.mlkit:vision-common 17.3.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-  com.google.mlkit:vision-interfaces 16.3.0 (notice for Animal Sniffer): Copyright (c) 2008 Kohsuke Kawaguchi and codehaus.org.
-
-The MIT License
-
-[Copyright notice(s): see the list above for each component.]
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 L120
@@ -44016,6 +44037,169 @@ It includes or downloads the following third-party components:
 
 ------------------------------------------------------------------------------
 L359
+------------------------------------------------------------------------------
+Applies to (1):
+  EFF large word list (the sync passphrase's words; the dice numbers are removed) 2016-07-18
+
+Creative Commons Attribution 4.0 International
+
+ Creative Commons Corporation (“Creative Commons”) is not a law firm and does not provide legal services or legal advice. Distribution of Creative Commons public licenses does not create a lawyer-client or other relationship. Creative Commons makes its licenses and related information available on an “as-is” basis. Creative Commons gives no warranties regarding its licenses, any material licensed under their terms and conditions, or any related information. Creative Commons disclaims all liability for damages resulting from their use to the fullest extent possible.
+
+Using Creative Commons Public Licenses
+
+Creative Commons public licenses provide a standard set of terms and conditions that creators and other rights holders may use to share original works of authorship and other material subject to copyright and certain other rights specified in the public license below. The following considerations are for informational purposes only, are not exhaustive, and do not form part of our licenses.
+
+Considerations for licensors: Our public licenses are intended for use by those authorized to give the public permission to use material in ways otherwise restricted by copyright and certain other rights. Our licenses are irrevocable. Licensors should read and understand the terms and conditions of the license they choose before applying it. Licensors should also secure all rights necessary before applying our licenses so that the public can reuse the material as expected. Licensors should clearly mark any material not subject to the license. This includes other CC-licensed material, or material used under an exception or limitation to copyright. More considerations for licensors.
+
+Considerations for the public: By using one of our public licenses, a licensor grants the public permission to use the licensed material under specified terms and conditions. If the licensor’s permission is not necessary for any reason–for example, because of any applicable exception or limitation to copyright–then that use is not regulated by the license. Our licenses grant only permissions under copyright and certain other rights that a licensor has authority to grant. Use of the licensed material may still be restricted for other reasons, including because others have copyright or other rights in the material. A licensor may make special requests, such as asking that all changes be marked or described. Although not required by our licenses, you are encouraged to respect those requests where reasonable. More considerations for the public.
+
+Creative Commons Attribution 4.0 International Public License
+
+By exercising the Licensed Rights (defined below), You accept and agree to be bound by the terms and conditions of this Creative Commons Attribution 4.0 International Public License ("Public License"). To the extent this Public License may be interpreted as a contract, You are granted the Licensed Rights in consideration of Your acceptance of these terms and conditions, and the Licensor grants You such rights in consideration of benefits the Licensor receives from making the Licensed Material available under these terms and conditions.
+
+Section 1 – Definitions.
+
+     a.	Adapted Material means material subject to Copyright and Similar Rights that is derived from or based upon the Licensed Material and in which the Licensed Material is translated, altered, arranged, transformed, or otherwise modified in a manner requiring permission under the Copyright and Similar Rights held by the Licensor. For purposes of this Public License, where the Licensed Material is a musical work, performance, or sound recording, Adapted Material is always produced where the Licensed Material is synched in timed relation with a moving image.
+
+     b.	Adapter's License means the license You apply to Your Copyright and Similar Rights in Your contributions to Adapted Material in accordance with the terms and conditions of this Public License.
+
+     c.	Copyright and Similar Rights means copyright and/or similar rights closely related to copyright including, without limitation, performance, broadcast, sound recording, and Sui Generis Database Rights, without regard to how the rights are labeled or categorized. For purposes of this Public License, the rights specified in Section 2(b)(1)-(2) are not Copyright and Similar Rights.
+
+     d.	Effective Technological Measures means those measures that, in the absence of proper authority, may not be circumvented under laws fulfilling obligations under Article 11 of the WIPO Copyright Treaty adopted on December 20, 1996, and/or similar international agreements.
+
+     e.	Exceptions and Limitations means fair use, fair dealing, and/or any other exception or limitation to Copyright and Similar Rights that applies to Your use of the Licensed Material.
+
+     f.	Licensed Material means the artistic or literary work, database, or other material to which the Licensor applied this Public License.
+
+     g.	Licensed Rights means the rights granted to You subject to the terms and conditions of this Public License, which are limited to all Copyright and Similar Rights that apply to Your use of the Licensed Material and that the Licensor has authority to license.
+
+     h.	Licensor means the individual(s) or entity(ies) granting rights under this Public License.
+
+     i.	Share means to provide material to the public by any means or process that requires permission under the Licensed Rights, such as reproduction, public display, public performance, distribution, dissemination, communication, or importation, and to make material available to the public including in ways that members of the public may access the material from a place and at a time individually chosen by them.
+
+     j.	Sui Generis Database Rights means rights other than copyright resulting from Directive 96/9/EC of the European Parliament and of the Council of 11 March 1996 on the legal protection of databases, as amended and/or succeeded, as well as other essentially equivalent rights anywhere in the world.
+
+     k.	You means the individual or entity exercising the Licensed Rights under this Public License. Your has a corresponding meaning.
+
+Section 2 – Scope.
+
+     a.	License grant.
+
+          1. Subject to the terms and conditions of this Public License, the Licensor hereby grants You a worldwide, royalty-free, non-sublicensable, non-exclusive, irrevocable license to exercise the Licensed Rights in the Licensed Material to:
+
+               A. reproduce and Share the Licensed Material, in whole or in part; and
+
+               B. produce, reproduce, and Share Adapted Material.
+
+          2. Exceptions and Limitations. For the avoidance of doubt, where Exceptions and Limitations apply to Your use, this Public License does not apply, and You do not need to comply with its terms and conditions.
+
+          3. Term. The term of this Public License is specified in Section 6(a).
+
+          4. Media and formats; technical modifications allowed. The Licensor authorizes You to exercise the Licensed Rights in all media and formats whether now known or hereafter created, and to make technical modifications necessary to do so. The Licensor waives and/or agrees not to assert any right or authority to forbid You from making technical modifications necessary to exercise the Licensed Rights, including technical modifications necessary to circumvent Effective Technological Measures. For purposes of this Public License, simply making modifications authorized by this Section 2(a)(4) never produces Adapted Material.
+
+          5. Downstream recipients.
+
+               A. Offer from the Licensor – Licensed Material. Every recipient of the Licensed Material automatically receives an offer from the Licensor to exercise the Licensed Rights under the terms and conditions of this Public License.
+
+               B. No downstream restrictions. You may not offer or impose any additional or different terms or conditions on, or apply any Effective Technological Measures to, the Licensed Material if doing so restricts exercise of the Licensed Rights by any recipient of the Licensed Material.
+
+          6.  No endorsement. Nothing in this Public License constitutes or may be construed as permission to assert or imply that You are, or that Your use of the Licensed Material is, connected with, or sponsored, endorsed, or granted official status by, the Licensor or others designated to receive attribution as provided in Section 3(a)(1)(A)(i).
+
+b. Other rights.
+
+          1. Moral rights, such as the right of integrity, are not licensed under this Public License, nor are publicity, privacy, and/or other similar personality rights; however, to the extent possible, the Licensor waives and/or agrees not to assert any such rights held by the Licensor to the limited extent necessary to allow You to exercise the Licensed Rights, but not otherwise.
+
+          2. Patent and trademark rights are not licensed under this Public License.
+
+          3. To the extent possible, the Licensor waives any right to collect royalties from You for the exercise of the Licensed Rights, whether directly or through a collecting society under any voluntary or waivable statutory or compulsory licensing scheme. In all other cases the Licensor expressly reserves any right to collect such royalties.
+
+Section 3 – License Conditions.
+
+Your exercise of the Licensed Rights is expressly made subject to the following conditions.
+
+     a.	Attribution.
+
+          1. If You Share the Licensed Material (including in modified form), You must:
+
+               A. retain the following if it is supplied by the Licensor with the Licensed Material:
+
+                    i. identification of the creator(s) of the Licensed Material and any others designated to receive attribution, in any reasonable manner requested by the Licensor (including by pseudonym if designated);
+
+                    ii. a copyright notice;
+
+                    iii. a notice that refers to this Public License;
+
+                    iv.	a notice that refers to the disclaimer of warranties;
+
+                    v. a URI or hyperlink to the Licensed Material to the extent reasonably practicable;
+
+               B. indicate if You modified the Licensed Material and retain an indication of any previous modifications; and
+
+               C. indicate the Licensed Material is licensed under this Public License, and include the text of, or the URI or hyperlink to, this Public License.
+
+          2. You may satisfy the conditions in Section 3(a)(1) in any reasonable manner based on the medium, means, and context in which You Share the Licensed Material. For example, it may be reasonable to satisfy the conditions by providing a URI or hyperlink to a resource that includes the required information.
+
+          3. If requested by the Licensor, You must remove any of the information required by Section 3(a)(1)(A) to the extent reasonably practicable.
+
+          4. If You Share Adapted Material You produce, the Adapter's License You apply must not prevent recipients of the Adapted Material from complying with this Public License.
+
+Section 4 – Sui Generis Database Rights.
+
+Where the Licensed Rights include Sui Generis Database Rights that apply to Your use of the Licensed Material:
+
+     a.	for the avoidance of doubt, Section 2(a)(1) grants You the right to extract, reuse, reproduce, and Share all or a substantial portion of the contents of the database;
+
+     b.	if You include all or a substantial portion of the database contents in a database in which You have Sui Generis Database Rights, then the database in which You have Sui Generis Database Rights (but not its individual contents) is Adapted Material; and
+
+     c.	You must comply with the conditions in Section 3(a) if You Share all or a substantial portion of the contents of the database.
+For the avoidance of doubt, this Section 4 supplements and does not replace Your obligations under this Public License where the Licensed Rights include other Copyright and Similar Rights.
+
+Section 5 – Disclaimer of Warranties and Limitation of Liability.
+
+     a.	Unless otherwise separately undertaken by the Licensor, to the extent possible, the Licensor offers the Licensed Material as-is and as-available, and makes no representations or warranties of any kind concerning the Licensed Material, whether express, implied, statutory, or other. This includes, without limitation, warranties of title, merchantability, fitness for a particular purpose, non-infringement, absence of latent or other defects, accuracy, or the presence or absence of errors, whether or not known or discoverable. Where disclaimers of warranties are not allowed in full or in part, this disclaimer may not apply to You.
+
+     b.	To the extent possible, in no event will the Licensor be liable to You on any legal theory (including, without limitation, negligence) or otherwise for any direct, special, indirect, incidental, consequential, punitive, exemplary, or other losses, costs, expenses, or damages arising out of this Public License or use of the Licensed Material, even if the Licensor has been advised of the possibility of such losses, costs, expenses, or damages. Where a limitation of liability is not allowed in full or in part, this limitation may not apply to You.
+
+     c.	The disclaimer of warranties and limitation of liability provided above shall be interpreted in a manner that, to the extent possible, most closely approximates an absolute disclaimer and waiver of all liability.
+
+Section 6 – Term and Termination.
+
+     a.	This Public License applies for the term of the Copyright and Similar Rights licensed here. However, if You fail to comply with this Public License, then Your rights under this Public License terminate automatically.
+
+     b.	Where Your right to use the Licensed Material has terminated under Section 6(a), it reinstates:
+
+          1. automatically as of the date the violation is cured, provided it is cured within 30 days of Your discovery of the violation; or
+
+          2. upon express reinstatement by the Licensor.
+
+     c.	For the avoidance of doubt, this Section 6(b) does not affect any right the Licensor may have to seek remedies for Your violations of this Public License.
+
+     d.	For the avoidance of doubt, the Licensor may also offer the Licensed Material under separate terms or conditions or stop distributing the Licensed Material at any time; however, doing so will not terminate this Public License.
+
+     e.	Sections 1, 5, 6, 7, and 8 survive termination of this Public License.
+
+Section 7 – Other Terms and Conditions.
+
+     a.	The Licensor shall not be bound by any additional or different terms or conditions communicated by You unless expressly agreed.
+
+     b.	Any arrangements, understandings, or agreements regarding the Licensed Material not stated herein are separate from and independent of the terms and conditions of this Public License.
+
+Section 8 – Interpretation.
+
+     a.	For the avoidance of doubt, this Public License does not, and shall not be interpreted to, reduce, limit, restrict, or impose conditions on any use of the Licensed Material that could lawfully be made without permission under this Public License.
+
+     b.	To the extent possible, if any provision of this Public License is deemed unenforceable, it shall be automatically reformed to the minimum extent necessary to make it enforceable. If the provision cannot be reformed, it shall be severed from this Public License without affecting the enforceability of the remaining terms and conditions.
+
+     c.	No term or condition of this Public License will be waived and no failure to comply consented to unless expressly agreed to by the Licensor.
+
+     d.	Nothing in this Public License constitutes or may be interpreted as a limitation upon, or waiver of, any privileges and immunities that apply to the Licensor or You, including from the legal processes of any jurisdiction or authority.
+
+Creative Commons is not a party to its public licenses. Notwithstanding, Creative Commons may elect to apply one of its public licenses to material it publishes and in those instances will be considered the “Licensor.” Except for the limited purpose of indicating that material is shared under a Creative Commons public license or as otherwise permitted by the Creative Commons policies published at creativecommons.org/policies, Creative Commons does not authorize the use of the trademark “Creative Commons” or any other trademark or logo of Creative Commons without its prior written consent including, without limitation, in connection with any unauthorized modifications to any of its public licenses or any other arrangements, understandings, or agreements concerning use of licensed material. For the avoidance of doubt, this paragraph does not form part of the public licenses.
+
+Creative Commons may be contacted at creativecommons.org.
+
+------------------------------------------------------------------------------
+L360
 ------------------------------------------------------------------------------
 Applies to (1):
   Azeret Mono (azeret-mono-latin-500.woff2) bundled

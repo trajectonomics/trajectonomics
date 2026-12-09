@@ -9,7 +9,6 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
-use unicode_normalization::UnicodeNormalization;
 use zeroize::Zeroizing;
 
 use crate::db::DbState;
@@ -38,11 +37,6 @@ const STORE_FAILED: &str = "store-failed";
 const KEYS_HELD: &str = "keys-held";
 /// A key derivation that could not be joined off the async runtime.
 const SETUP_FAILED: &str = "setup-failed";
-
-/// The sync password's length limits (`apps/cli/src/sync/keys/password.ts`). The zxcvbn score the CLI also requires is not
-/// checked here: this build has no zxcvbn crate, and `docs/sync-adapter.md` names the gap.
-const MIN_PASSWORD_CHARACTERS: usize = 12;
-const MAX_PASSWORD_CHARACTERS: usize = 1024;
 
 /// What the screens read: the state, what waits, and when the last run finished. It carries no record and no secret.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -154,11 +148,10 @@ pub fn settle_run(slot: &mut Option<Session>, lost: &mut Option<&'static str>, d
     }
 }
 
-/// The password, Unicode-normalised to NFC, has between 12 and 1024 characters.
+/// The sync password must pass `password::check`: 12 to 1024 code points after NFC, and a zxcvbn score of 4. `sync_turn_on`
+/// calls this before any relay call, so a weak password never reaches the relay.
 fn check_password(password: &str) -> Result<(), &'static str> {
-    let normalized: String = password.nfc().collect();
-    let characters = normalized.chars().count();
-    if (MIN_PASSWORD_CHARACTERS..=MAX_PASSWORD_CHARACTERS).contains(&characters) {
+    if crate::sync::adapter::password::check(password).ok {
         Ok(())
     } else {
         Err(PASSWORD_WEAK)
