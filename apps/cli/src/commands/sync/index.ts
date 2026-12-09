@@ -8,6 +8,7 @@ import { init } from "./init"
 import { invite } from "./invite"
 import { join } from "./join"
 import { joinSpace } from "./join-space"
+import { leave } from "./leave"
 import { members } from "./members"
 import { pull } from "./pull"
 import { push } from "./push"
@@ -29,6 +30,7 @@ export const sync: Group = defineGroup({
 		invite,
 		join,
 		joinSpace,
+		leave,
 		members,
 		pull,
 		push,

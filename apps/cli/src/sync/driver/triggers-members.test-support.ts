@@ -1,14 +1,19 @@
 import type { Captured } from "../../test-support"
 import { appendEntry } from "./member-entry"
 import { bobChangeOf, epochOneOf, householdWithBob, must } from "./member-fixtures.test-support"
+import { leaveSpace } from "./member-leave"
 import { relayPack } from "./member-relay.test-support"
 import { removeMember } from "./member-remove"
 import { resignEntry } from "./resign"
 import { personalSpaceOf } from "./spaces"
 import { device, type Probe } from "./triggers-shared.test-support"
 
-/** The codes the membership leaves raise (cli ADR-0095 §10), each reached through a real driver call. */
-export type MembersRaised = "sync_no_such_member" | "sync_personal_space" | "sync_resign_refused"
+/** The codes the membership leaves raise (cli ADR-0095 §10 and §11), each reached through a real driver call. */
+export type MembersRaised =
+	| "sync_no_such_member"
+	| "sync_personal_space"
+	| "sync_resign_refused"
+	| "sync_owner_cannot_leave"
 
 /** One real trigger for each membership code. */
 export function membersTriggers(probed: Probe): Record<MembersRaised, () => Promise<Captured>> {
@@ -24,6 +29,11 @@ export function membersTriggers(probed: Probe): Record<MembersRaised, () => Prom
 			const personal = personalSpaceOf(session.db)
 			if (personal === null) throw new Error("the fixture has no personal space")
 			return removeMember(session, { spaceId: personal, accountId: "ghost" })
+		}),
+		sync_owner_cannot_leave: probed(async () => {
+			const pack = relayPack()
+			const { session, spaceId } = await householdWithBob(pack)
+			return leaveSpace(session, spaceId)
 		}),
 		sync_resign_refused: probed(async () => {
 			const pack = relayPack()
