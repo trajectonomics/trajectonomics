@@ -11,7 +11,7 @@ Counted from the code on `main` at b1c0b44e8 (2026-12-06), not on a phone. Each 
 | [wallets.md](wallets.md) | Wallets, pockets, balance checks, holdings, credit cards, net worth, and the monthly update session | 40 |
 | [summary.md](summary.md) | Summary tab, category lists, budgets, categorizer rules | 50 |
 | [debts.md](debts.md) | Owed and owing, paybacks, people | 33 |
-| [settings.md](settings.md) | Welcome tour, Info and settings, account, backup and export, feedback, slip donation | 42 |
+| [settings.md](settings.md) | Welcome tour, Info and settings, account, Sync, backup and export, feedback, slip donation | 50 |
 | [journeys.md](journeys.md) | Seven real-life journeys across apps (J1 to J7), step by step | 7 |
 
 ## How taps are counted
@@ -73,6 +73,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 |---|---|---|---|---|
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
 | I10 | Summary list rows get Home's quick category picker; budgets get inline edit and an undo on delete | 3 taps per category change; about 6 per budget edit | — | `CategoryRecordsView.svelte:172-182`, `SummaryView.svelte:956-963` |
+| I20 | A QR code carries the server address and token to the next phone | 2 taps and 2 fields on rows 45 and 49, and the token copy when it comes from another app | — | `SyncSetup.svelte:398-423` (the address and token fields) |
 
 ### Bigger changes (medium effort)
 

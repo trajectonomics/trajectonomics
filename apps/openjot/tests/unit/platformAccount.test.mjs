@@ -142,10 +142,14 @@ test("otherPhones banners only for a signed-in account with a second phone", () 
   }
 });
 
-test("the other-phones banner is written in both languages", () => {
+test("the other-phones banner is written in both languages, with and without Sync", () => {
   for (const lang of ["en", "th"]) {
-    assert.match(t(lang, "accountOtherPhones"), /\{n\}/);
-    assert.ok(t(lang, "accountAboutSync").length > 0);
+    for (const key of ["accountOtherPhones", "accountOtherPhonesSync"]) {
+      assert.match(t(lang, key), /\{n\}/);
+    }
+    for (const key of ["accountSetUpSync", "accountOpenSync"]) {
+      assert.ok(t(lang, key).length > 0, key);
+    }
   }
 });
 

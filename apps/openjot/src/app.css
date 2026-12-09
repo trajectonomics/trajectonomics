@@ -1,5 +1,10 @@
 @import "tailwindcss";
 /*
+ * `dark:` follows the app's theme, not the phone's: Black & Orange is the dark one. Without this,
+ * Tailwind reads `prefers-color-scheme`, and a phone in dark mode would draw dark colours on Pink & White.
+ */
+@custom-variant dark (&:where([data-theme="orange-black"], [data-theme="orange-black"] *));
+/*
  * The app has two themes, Pink & White and Black & Orange, and both draw in Noto Sans Thai.
  * Azeret Mono stays declared: static/fonts/ ships it and the generated third-party notices
  * list it (tools/third-party-notices.mjs reads this stylesheet). The removed Trajectonomics

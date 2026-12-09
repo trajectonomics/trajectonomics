@@ -29,6 +29,13 @@ export const TIMEZONE = "Asia/Bangkok";
  * @param {boolean} [options.appLock] The app lock (#79) is on. Android's unlock prompt answers
  *   "cancelled", so the app stays on its lock card. Needs `android`.
  * @param {boolean} [options.reminder] The daily reminder (#80) is on, at 20:30.
+ * @param {"off" | "idle" | "held" | "problem" | "restored" | "recovery"} [options.sync] Sync (docs/sync-screens.md,
+ *   section 11). Absent: the Android bridge has no Sync methods, so the Info hub has no Sync row, as before
+ *   Sync shipped. Given: the bridge has Sync's keys, and every Sync command answers the state named here (`off`
+ *   has no keys; `recovery` is idle with a recovery key still to confirm; `restored` is needs-setup). A turn-on
+ *   or an add moves the state on to idle, and a turn-off back to off. Needs `android`.
+ * @param {string} [options.syncTurnOnError] The code `sync_turn_on` rejects with, as the adapter rejects
+ *   (for example `account-has-sync`). Absent: the turn-on succeeds. Needs `sync`.
  * @param {string} [options.appVersion] The app version the fake backend reports. Default "1.1.0".
  * @param {string | null} [options.whatsNewSeen] The version "What's new" (#104) was last shown for:
  *   a version string, or `null` for "never recorded". By default it is the app version, so no
@@ -808,6 +815,43 @@ function pageFixture(config) {
   // Every command a scene may call is listed here. A command that is missing
   // is recorded in __moojotUnmocked and fails the scene, so a new backend call
   // can't slip in and quietly render nothing.
+  // Sync (docs/sync-screens.md, section 11). `syncState` is the state every Sync command answers with;
+  // `syncKeys` is what the bridge's Keystore holds. Both start from the `sync` option.
+  const SYNC_RECOVERY_KEY = "7K3M-9QXD-T4HB-2NWV-H8RC-M5PA-0ZGE-Y6SF-B1KT-C3VN-R7JQ-4DXM-W9EH-G2AP";
+  let syncState = config.sync ?? "off";
+  let syncKeys =
+    config.sync === undefined || config.sync === "off"
+      ? null
+      : { blob: "fixture", ...(config.sync === "recovery" ? { recoveryKey: SYNC_RECOVERY_KEY } : {}) };
+  const syncStatus = () => {
+    const common = {
+      problem: null,
+      reason: null,
+      held: [],
+      waiting: 0,
+      quarantined: 0,
+      reviewFlags: 0,
+      notice: null,
+      warnings: [],
+      applied: 0,
+    };
+    // Two minutes before the fixed clock, so the status line reads "11:58" on the fixed day.
+    const kept = { lastRunAt: config.now - 120000, relayHost: "sync.example.com" };
+    switch (syncState) {
+      case "idle":
+      case "recovery":
+        return { ...common, ...kept, state: "idle" };
+      case "held":
+        return { ...common, ...kept, state: "held", held: [{ author: "local", count: 52, deleted: 40 }] };
+      case "problem":
+        return { ...common, ...kept, state: "problem", problem: "relay-unreachable", waiting: 3 };
+      case "restored":
+        return { ...common, lastRunAt: null, relayHost: null, state: "needs-setup", reason: "restored-copy" };
+      default:
+        return { ...common, lastRunAt: null, relayHost: null, state: "off" };
+    }
+  };
+
   const handlers = {
     post_due_recurring_records: () => 0,
     get_settings: () => settings,
@@ -1033,38 +1077,36 @@ function pageFixture(config) {
     "plugin:app|version": () => config.appVersion,
     // Feedback to the intake Worker (#1195): a synthetic receipt; the scene never posts.
     send_feedback: () => ({ id: "feedback-fixture-receipt", expiresOn: "2026-09-14" }),
-    // Sync (docs/sync-adapter.md): the fixture phone has Sync off. No scene calls the other Sync commands yet, and they fail
-    // as they do in the Demo.
-    sync_status: () => ({
-      state: "off",
-      problem: null,
-      reason: null,
-      held: [],
-      waiting: 0,
-      quarantined: 0,
-      reviewFlags: 0,
-      lastRunAt: null,
-      relayHost: null,
-      notice: null,
-    }),
+    // Sync (docs/sync-screens.md, section 11). The answers follow `syncState`, so a turn-on, an add or a
+    // turn-off in a walk moves the screens on, as the adapter would.
+    sync_status: () => syncStatus(),
+    sync_now: () => syncStatus(),
+    sync_unlock: () => syncStatus(),
+    sync_decide_hold: () => {
+      syncState = "idle";
+      return syncStatus();
+    },
     sync_turn_on: () => {
-      throw new Error("demo");
+      if (config.syncTurnOnError !== undefined) throw config.syncTurnOnError;
+      syncState = "idle";
+      syncKeys = { blob: "fixture" };
+      return { recoveryKey: SYNC_RECOVERY_KEY, keystoreBlob: "fixture" };
     },
     sync_add_phone: () => {
-      throw new Error("demo");
-    },
-    sync_unlock: () => {
-      throw new Error("demo");
-    },
-    sync_now: () => {
-      throw new Error("demo");
-    },
-    sync_decide_hold: () => {
-      throw new Error("demo");
+      syncState = "idle";
+      return { keystoreBlob: "fixture" };
     },
     sync_turn_off: () => {
-      throw new Error("demo");
+      syncState = "off";
+      syncKeys = null;
+      return syncStatus();
     },
+    // The Demo's rule: 12 characters or more are strong, and the score is 4 then.
+    sync_check_password: ({ password }) => {
+      const length = [...password].length;
+      return { length, score: length >= 12 ? 4 : 1, ok: length >= 12 };
+    },
+    sync_generate_passphrase: () => "lantern copper unveil drizzle mosaic tadpole",
     // Sharing misfiled slips (#1195): the fixture has nothing to share and no picture.
     donation_candidates: () => ({ items: [], skipped: 0 }),
     donation_image: () => {
@@ -1157,6 +1199,25 @@ function pageFixture(config) {
       },
       platformState,
       platformOpen: () => {},
+      // Sync's Keystore stand-in (section 11), kept in this page: a reload starts with the fixture's keys.
+      ...(config.sync === undefined
+        ? {}
+        : {
+            syncSaveKeys: (blob, recoveryKey) => {
+              syncKeys = recoveryKey === "" ? { blob } : { blob, recoveryKey };
+              return true;
+            },
+            syncLoadKeys: () =>
+              JSON.stringify(syncKeys === null ? { state: "none" } : { state: "ok", ...syncKeys }),
+            syncForgetRecoveryKey: () => {
+              if (syncKeys !== null) syncKeys = { blob: syncKeys.blob };
+              return true;
+            },
+            syncClearKeys: () => {
+              syncKeys = null;
+              return true;
+            },
+          }),
     };
   }
   window.__TAURI_INTERNALS__ = {

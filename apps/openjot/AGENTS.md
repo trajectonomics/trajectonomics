@@ -42,7 +42,8 @@ A change to Kotlin, Android resources or anything only the phone runs (sign-in, 
 
 - Build: `bun run tauri android build --debug --apk --target x86_64` (from a scratch worktree under `~/.cache`, wrapped in a 10G memory cap). The APK lands in `src-tauri/gen/android/app/build/outputs/apk/universal/debug/`. On 2026-12-06 the first build took about 25 minutes, and a rebuild with no Rust change took about 5.
 - A debug APK is signed with a different key from the release, so uninstall the release first. That clears the emulator's app data, never a phone's.
-- The WebView does not appear in the accessibility tree, so the app is driven by coordinates from screenshots. The launcher, the widget picker and Chrome are native and can be driven by snapshot refs.
+- A fresh checkout needs `bun install --frozen-lockfile` and `bun run build` in `packages/brand` before the Android build. Where two NDKs are installed, set `NDK_HOME` and `ANDROID_NDK_HOME` to the one you mean (28.2.13676358 on prameubuntu).
+- The WebView does not appear in the accessibility tree, so the app is driven by coordinates from screenshots, or, in a debug build, over Chrome DevTools Protocol: `adb forward tcp:<port> localabstract:webview_devtools_remote_<pid>` (find the socket in `/proc/net/unix`), then `Runtime.evaluate` to read `document.body.innerText` and click, and `Input.insertText` to type. The socket changes when the app restarts, so forward again after a force-stop. On 2026-12-09 the two-emulator Sync proof (#1355, `docs/sync-screens.md` section 12) ran that way on two emulators at once. The launcher, the widget picker and Chrome are native and can be driven by snapshot refs.
 - The Pixel launcher will not resize a widget over an icon in its row, so clear the row before checking the wide widget tile.
 
 The landing page's tests are Node tests in `site/`: `cd site && node --test`.

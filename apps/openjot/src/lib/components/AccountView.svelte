@@ -17,6 +17,8 @@
     onSignIn,
     onSignOut,
     onOpenPage,
+    syncOn = false,
+    onOpenSync,
   }: {
     lang: "en" | "th";
     /** The name saved on this phone; "" until the person sets one. */
@@ -28,6 +30,10 @@
     onSignIn: () => void;
     onSignOut: () => void;
     onOpenPage: (path: string) => void;
+    /** Sync is on here: the banner says so. */
+    syncOn?: boolean;
+    /** Opens the in-app Sync sub-page. Absent where Sync is not offered, so the banner has no button. */
+    onOpenSync?: () => void;
   } = $props();
 
   let draft = $state(untrack(() => displayName));
@@ -165,15 +171,19 @@
           <Icon name="smartphone" class="size-4 shrink-0 mt-0.5 text-[var(--brand)]" />
           <div class="min-w-0 flex-1">
             <p class="text-xs leading-relaxed text-[var(--text-primary)]">
-              {countLabel(phones, lang, "accountOtherPhonesOne", "accountOtherPhones")}
+              {syncOn
+                ? countLabel(phones, lang, "accountOtherPhonesSyncOne", "accountOtherPhonesSync")
+                : countLabel(phones, lang, "accountOtherPhonesOne", "accountOtherPhones")}
             </p>
-            <button
-              type="button"
-              onclick={() => onOpenPage(`${accountPage}#sync`)}
-              class="inline-flex min-h-11 items-center -ml-2 px-2 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2 active:opacity-75"
-            >
-              {t(lang, "accountAboutSync")}
-            </button>
+            {#if onOpenSync}
+              <button
+                type="button"
+                onclick={onOpenSync}
+                class="inline-flex min-h-11 items-center -ml-2 px-2 text-xs font-bold text-[var(--brand-text)] underline underline-offset-2 active:opacity-75"
+              >
+                {t(lang, syncOn ? "accountOpenSync" : "accountSetUpSync")}
+              </button>
+            {/if}
           </div>
         </div>
       {/if}

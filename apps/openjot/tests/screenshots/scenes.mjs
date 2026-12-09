@@ -126,6 +126,12 @@ const openBitkubDetail = async (page) => {
   await page.waitFor('[role="dialog"][aria-labelledby="wallet-sheet-title"]');
 };
 
+// Info → Sync, on a phone whose bridge has Sync's keys (fixture option `sync`, docs/sync-screens.md).
+const openSync = async (page, lang = "en") => {
+  await openSettings(page, lang);
+  await page.clickText(lang === "th" ? "ซิงค์" : "Sync", "button *");
+};
+
 const openSettings = async (page, lang = "en") => {
   // The Info hub shows a random quote each time it opens, so pin the draw: the scene is
   // the same picture on every run.
@@ -1492,14 +1498,14 @@ export const scenes = [
       await page.waitForText("Sign out", "button *");
     },
   },
-  // The same account also signed in on a second phone: the card says so, with a link to Sync.
+  // The same account also signed in on a second phone: the card says so, with a button to set up Sync.
   {
     name: "settings-account-other-phones",
-    fixture: { android: "granted", platform: "signed-in-phones" },
+    fixture: { android: "granted", platform: "signed-in-phones", sync: "off" },
     run: async (page) => {
       await openSettings(page);
       await page.clickText("Account", "button *");
-      await page.waitForText("About Sync", "button");
+      await page.waitForText("Set up Sync", "button");
     },
   },
   // The sign-in is still in the browser: the page offers Try again above Cancel.
@@ -1546,13 +1552,138 @@ export const scenes = [
   // The other-phones banner in Thai.
   {
     name: "settings-account-other-phones-th",
-    fixture: { ...THAI, android: "granted", platform: "signed-in-phones" },
+    fixture: { ...THAI, android: "granted", platform: "signed-in-phones", sync: "off" },
     run: async (page) => {
       await openSettings(page, "th");
       await page.clickText("บัญชี", "button *");
-      await page.waitForText("เกี่ยวกับซิงค์", "button");
+      await page.waitForText("ตั้งค่าซิงค์", "button");
     },
   },
+
+  // -------------------------------------------------------------- sync ---
+  // Sync's screens (docs/sync-screens.md, section 11). Each opens Info → Sync in the state its fixture names.
+  { name: "sync-off", fixture: { android: "granted", sync: "off" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Turn on Sync", "button");
+  } },
+  { name: "sync-off-thai", fixture: { ...THAI, android: "granted", sync: "off" }, run: async (page) => {
+    await openSync(page, "th");
+    await page.waitForText("เปิดซิงค์", "button");
+  } },
+  // Step 1 with the address and the token typed.
+  { name: "sync-server", fixture: { android: "granted", sync: "off" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Turn on Sync", "button");
+    await page.fill("[data-sync-address]", "https://sync.example.com");
+    await page.fill("[data-sync-token]", "fixture-token");
+    await page.waitForText("Next", "button");
+  } },
+  // Step 2: a typed password the meter scores in full, and its repeat.
+  { name: "sync-password", fixture: { android: "granted", sync: "off" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Turn on Sync", "button");
+    await page.fill("[data-sync-address]", "https://sync.example.com");
+    await page.fill("[data-sync-token]", "fixture-token");
+    await page.clickText("Next", "button");
+    await page.fill("[data-sync-password]", "Lantern-copper-7");
+    await page.fill("[data-sync-repeat]", "Lantern-copper-7");
+    await page.waitFor('[data-sync-score="4"]');
+  } },
+  // Step 2 with Make one for me: six words in clear text, scored in full.
+  { name: "sync-password-generated", fixture: { android: "granted", sync: "off" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Turn on Sync", "button");
+    await page.fill("[data-sync-address]", "https://sync.example.com");
+    await page.fill("[data-sync-token]", "fixture-token");
+    await page.clickText("Next", "button");
+    await page.clickText("Make one for me", "button");
+    await page.waitFor('[data-sync-score="4"]');
+  } },
+  // The recovery key on its first showing, in light and dark.
+  { name: "sync-recovery-key", fixture: { android: "granted", sync: "recovery" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("I saved it", "button");
+  } },
+  { name: "sync-recovery-key-dark", fixture: { ...DARK, android: "granted", sync: "recovery" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("I saved it", "button");
+  } },
+  // The check: Math.random is pinned by openSettings, so groups 1 and 2 are asked.
+  { name: "sync-recovery-check", fixture: { android: "granted", sync: "recovery" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("I saved it", "button");
+    await page.waitForText("Finish", "button");
+  } },
+  // Add this phone: the address is typed, and the unlock step asks for the sync password.
+  { name: "sync-add-unlock", fixture: { android: "granted", sync: "off" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Add this phone", "button");
+    await page.fill("[data-sync-address]", "https://sync.example.com");
+    await page.fill("[data-sync-token]", "fixture-token");
+    await page.clickText("Next", "button");
+    await page.waitForText("Unlock your records", "h3");
+  } },
+  // Turn on, when this server already has Sync: the password step keeps what was typed, shows the
+  // words, and offers Add this phone (the fixture's sync_turn_on refuses with account-has-sync).
+  { name: "sync-turn-on-has-sync", fixture: { android: "granted", sync: "off", syncTurnOnError: "account-has-sync" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Turn on Sync", "button");
+    await page.fill("[data-sync-address]", "https://sync.example.com");
+    await page.fill("[data-sync-token]", "fixture-token");
+    await page.clickText("Next", "button");
+    await page.fill("[data-sync-password]", "Lantern-copper-7");
+    await page.fill("[data-sync-repeat]", "Lantern-copper-7");
+    await page.waitFor('[data-sync-score="4"]');
+    await page.clickText("Turn on Sync", "button");
+    await page.waitForText("This server already has your Sync. Add this phone instead.", "p");
+    await page.waitForText("Add this phone", "button");
+  } },
+  // The status screen when Sync is up to date, in light and dark.
+  { name: "sync-idle", fixture: { android: "granted", sync: "idle" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Up to date", "p");
+  } },
+  { name: "sync-idle-dark", fixture: { ...DARK, android: "granted", sync: "idle" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Up to date", "p");
+  } },
+  // A hold, with its two counts, in English and in Thai.
+  { name: "sync-held", fixture: { android: "granted", sync: "held" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Check before this phone changes", "h3");
+  } },
+  { name: "sync-held-thai", fixture: { ...THAI, android: "granted", sync: "held" }, run: async (page) => {
+    await openSync(page, "th");
+    await page.waitForText("ตรวจก่อนที่เครื่องนี้จะเปลี่ยน", "h3");
+  } },
+  // A problem: the server cannot be reached.
+  { name: "sync-problem", fixture: { android: "granted", sync: "problem" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Can't reach your server. Changes stay on this phone and sync later.", "p");
+  } },
+  // A phone restored from a copy: add it again.
+  { name: "sync-restored", fixture: { android: "granted", sync: "restored" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Add this phone", "button");
+  } },
+  // Turn off, with its confirm block open.
+  { name: "sync-turn-off", fixture: { android: "granted", sync: "idle" }, run: async (page) => {
+    await openSync(page);
+    await page.clickText("Turn off Sync", "button");
+    await page.waitForText("Turn off on this phone", "button");
+  } },
+  // Home's card for a hold, above the quick actions.
+  // The card and a record row load after the first paint, so the capture waits for both.
+  { name: "home-sync-held", fixture: { android: "granted", sync: "held" }, run: async (page) => {
+    await page.waitFor("[data-sync-home-card]");
+    await page.waitFor("[data-swipe-row]");
+  } },
+  // The other-phones banner when Sync is on here: its button opens Sync.
+  { name: "settings-account-other-phones-sync", fixture: { android: "granted", platform: "signed-in-phones", sync: "idle" }, run: async (page) => {
+    await openSettings(page);
+    await page.clickText("Account", "button *");
+    await page.waitForText("Open Sync", "button");
+  } },
 
   // -------------------------------------------------------------- app lock ---
   // The opt-in lock (#79) after the person closed Android's unlock prompt.

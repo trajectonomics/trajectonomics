@@ -39,6 +39,12 @@
   import { lockOnReturn, lockSwitchOutcome, requestUnlock } from "$lib/appLock";
   import { appUnlocked } from "$lib/clipboardOffer";
   import { claimBack } from "$lib/backClaims";
+  import { get } from "svelte/store";
+  import SyncHomeCard from "$lib/components/SyncHomeCard.svelte";
+  import { createSyncController, syncRunEnabled, windowKeystore, type SyncState } from "$lib/syncController.ts";
+  import { createSyncRunner } from "$lib/syncRunner.ts";
+  import { syncNeedsAttention } from "$lib/sync.ts";
+  import { LOCAL_WRITE_EVENT } from "$lib/syncWrites.ts";
   import {
     countLabel,
     slipRereadAttachedToast,
@@ -627,6 +633,51 @@
 
   // Settings AND scanned months are loaded: refreshAll sets settingsReady earlier.
   let appDataReady = $state(false);
+
+  // Sync (docs/sync-screens.md, section 6). The controller holds what the screens show and the
+  // actions they call; the runner decides when a run starts. Each names the other only inside a
+  // function, so the two may be made in either order.
+  const syncAvailable =
+    typeof window !== "undefined" && typeof window.MooJotAndroid?.syncLoadKeys === "function";
+  const syncController = createSyncController({
+    api,
+    keystore: windowKeystore(),
+    runner: { now: (manual) => syncRunner.now(manual) },
+    // Records were written by a run, so the screens read them again.
+    onApplied: () => {
+      refreshAll().catch((error: unknown) => console.error("sync refresh", error));
+    },
+  });
+  const syncRunner = createSyncRunner({
+    run: () => syncController.sync(),
+    enabled: () => syncRunEnabled(get(syncController)),
+    blocked: () => document.querySelector('[role="dialog"]') !== null,
+    onResult: (status) => syncController.record(status),
+    setTimeout: (callback, ms) => window.setTimeout(callback, ms),
+    clearTimeout: (timer) => window.clearTimeout(timer),
+  });
+  let syncState = $state<SyncState>(get(syncController));
+  $effect(() => syncController.subscribe((next) => (syncState = next)));
+  const syncAttention = $derived(
+    syncAvailable && syncNeedsAttention(syncState.status, syncState.recoveryKey !== null),
+  );
+  let syncStarted = false;
+  // Once the first screens are in place, Sync is read and runs while the app is in front.
+  $effect(() => {
+    if (!appDataReady || syncStarted || !syncAvailable) return;
+    syncStarted = true;
+    void syncController.boot().then(() => {
+      if (!document.hidden) syncRunner.visible();
+    });
+    const onVisibility = () => (document.hidden ? syncRunner.hidden() : syncRunner.visible());
+    const onLocalWrite = () => syncRunner.localWrite();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener(LOCAL_WRITE_EVENT, onLocalWrite);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener(LOCAL_WRITE_EVENT, onLocalWrite);
+    };
+  });
 
   /**
    * Apply a settings read. Until the first-run check has saved a brand-new install's Language,
@@ -3616,6 +3667,15 @@
           ? `transform: translateY(${launchContentOffset}px); opacity: ${launchContentOpacity};`
           : undefined}
       >
+      <!-- Sync's card for a hold or a restored phone, above the quick actions (docs/sync-screens.md, section 5). -->
+      <SyncHomeCard
+        {lang}
+        controller={syncController}
+        onOpen={() => {
+          activeTab = "settings";
+          settingsSubPage = "sync";
+        }}
+      />
       <!-- Quick actions: Summary, Budget and Debts, above the records and the announcements. -->
       <div class="mt-4 grid grid-cols-3 gap-2 px-4">
         <button
@@ -4402,6 +4462,9 @@
       notificationsBlocked={settings.reminderEnabled && window.MooJotAndroid?.hasNotificationPermission?.() === false}
       onChangeReminder={changeReminder}
       bind:subPage={settingsSubPage}
+      sync={syncController}
+      {syncRunner}
+      {syncAvailable}
       {whatsNewUnseen}
       onWhatsNewSeen={markWhatsNewSeen}
       onWhatsNewAction={whatsNewAction}
@@ -4750,6 +4813,7 @@
     <button
       type="button"
       aria-current={activeTab === "settings" ? "page" : undefined}
+      aria-label={syncAttention ? `${t(lang, "myMoo")}, ${t(lang, "syncRowAttention")}` : undefined}
       onclick={() => {
         settingsSubPage = null;
         if (activeTab === "settings") {
@@ -4758,7 +4822,7 @@
         }
         activeTab = "settings";
       }}
-      class="flex flex-col items-center gap-1 text-[11px] font-bold {activeTab === 'settings'
+      class="relative flex flex-col items-center gap-1 text-[11px] font-bold {activeTab === 'settings'
         ? 'text-[var(--nav-active)]'
         : 'text-[var(--text-muted)]'}"
     >
@@ -4771,6 +4835,9 @@
         <Icon name="user" class="size-5" />
       </span>
       <span>{t(lang, "myMoo")}</span>
+      {#if syncAttention}
+        <span class="absolute left-[calc(50%+22px)] top-0.5 size-2.5 rounded-full bg-[var(--brand)]" aria-hidden="true"></span>
+      {/if}
     </button>
   </nav>
 
