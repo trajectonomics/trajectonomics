@@ -823,10 +823,44 @@ fn open_own_epoch_and_adopt(
     tx.commit().map_err(|_| STORE_FAILED)
 }
 
+/// The space's own records this phone holds — its `sync.space` and every `sync.card`, tombstones aside — as share
+/// records with the same values, sorted by type then id. A `from-now` admit rewrites them under the new epoch (see
+/// `admit`), so the new member can read the space's name and the other members' names (ADR 0004, decision 4).
+fn rewritten_records(
+    session: &Session,
+    space_id: &str,
+) -> Result<Vec<ShareRecord>, &'static str> {
+    let space = session.space(space_id).ok_or(SPACE_UNKNOWN)?;
+    let mut records: Vec<ShareRecord> = Vec::new();
+    for record in &space.state.records {
+        if record.record_type != "sync.space" && record.record_type != "sync.card" {
+            continue;
+        }
+        if is_deleted_record(record) {
+            continue;
+        }
+        let values: Vec<(String, JsonValue)> = record
+            .fields
+            .iter()
+            .filter(|(name, _)| name.as_str() != "deleted")
+            .map(|(name, (value, _))| (name.clone(), value.clone()))
+            .collect();
+        records.push(
+            ShareRecord::new(&record.record_type, &record.id, values)
+                .map_err(|error| error.code)?,
+        );
+    }
+    records.sort_by(|a, b| a.record_type.cmp(&b.record_type).then(a.id.cmp(&b.id)));
+    Ok(records)
+}
+
 /// Admits a checked join request (`sync_admit`): the requests are re-listed and re-checked as `sync_requests` does,
 /// the `add` entry is appended (on a `409` the log is re-read and the entry written once more over the fresh head),
 /// the new member's `sync.card` goes into the space, the `sync.invite` record is deleted, and the invite is deleted
-/// on the relay (a `404` there is fine: an `add` already dropped it).
+/// on the relay (a `404` there is fine: an `add` already dropped it). With `history: from-now` the `add` starts a
+/// new epoch the new member alone of the newcomers holds, so the space's own records this phone holds (its
+/// `sync.space` and every `sync.card`) are rewritten with the same values at fresh ticks in the same batch as the
+/// new member's card: sealed under the new epoch, the new member can read the space's name and the others' names.
 pub async fn admit<R: InviteRelay>(
     db: &Mutex<Connection>,
     session: &mut Session,
@@ -902,7 +936,12 @@ pub async fn admit<R: InviteRelay>(
     }
     let admission = admission.ok_or(STORE_FAILED)?;
     open_own_epoch_and_adopt(db, session, &space_id, &admission.body)?;
-    write_share_records(db, session, &space_id, &[admission.card], now_ms())?;
+    let mut batch: Vec<ShareRecord> = Vec::new();
+    if ready.history.as_str() == "from-now" {
+        batch.extend(rewritten_records(session, &space_id)?);
+    }
+    batch.push(admission.card);
+    write_share_records(db, session, &space_id, &batch, now_ms())?;
     delete_share_record(
         db,
         session,

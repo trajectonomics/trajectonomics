@@ -1890,3 +1890,64 @@ fn accept_resumes_after_a_failure_halfway() {
     ok0(&net, &b, "sync");
     assert_eq!(snapshot(&b), snapshot(&a), "B's ledger tables are A's");
 }
+
+#[test]
+fn a_from_now_admit_rewrites_the_spaces_own_records_for_the_new_member() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b) = (root.phone("a"), root.phone("b"));
+    turn_on_account(&net, &a, TOKEN_A);
+    let created = ok(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "household", "name": "Household", "myName": "Ana A"}),
+    );
+    let household_id = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(&net, &a, "sync");
+    let invited = ok(
+        &net,
+        &a,
+        "invite",
+        &json!({"spaceId": household_id, "role": "writer", "history": "from-now"}),
+    );
+    let invite_id = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link = invited["link"].as_str().expect("a link").to_string();
+    let a_code = member_code(&net, &a, &household_id, "acct-a");
+
+    turn_on_account(&net, &b, TOKEN_B);
+    let joined = ok(
+        &net,
+        &b,
+        "join-space",
+        &json!({"link": link, "myName": "Bo B"}),
+    );
+    let b_safety = joined["safetyCode"].as_str().expect("B's safety code");
+    ok(
+        &net,
+        &a,
+        "admit",
+        &json!({"inviteId": invite_id, "code": b_safety}),
+    );
+    ok0(&net, &a, "sync");
+    ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    ok0(&net, &b, "sync");
+
+    // Bob joined from now on, yet the admit rewrote the space's name and Ana's card under the new epoch.
+    let view = space_view(&net, &b, &household_id);
+    assert_eq!(view["name"], "Household");
+    assert_eq!(view["kind"], "household");
+    let members = ok(&net, &b, "members", &json!({"spaceId": household_id}));
+    let ana = members["members"]
+        .as_array()
+        .expect("a members list")
+        .iter()
+        .find(|member| member["accountId"] == "acct-a")
+        .expect("Ana is a member");
+    assert_eq!(ana["name"], "Ana A");
+}
