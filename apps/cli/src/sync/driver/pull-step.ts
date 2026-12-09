@@ -48,6 +48,11 @@ async function pullPage(session: Session, f: Feed, run: Run): Promise<"again" | 
 	if (out.verdicts.some((verdict) => verdict.problem === "rolled-back")) {
 		return refusedByRelay("The sync relay answered from before a change this device holds.")
 	}
+	if (out.verdicts.some((verdict) => verdict.problem === "bad-cursor")) {
+		return refusedByRelay(
+			"The sync relay answered with a cursor that does not match the changes it sent.",
+		)
+	}
 	if (!reply.body.more) return "done"
 	if (f.state.highestSeq === cursor) {
 		return refusedByRelay("The sync relay sent a page that did not move the cursor.")

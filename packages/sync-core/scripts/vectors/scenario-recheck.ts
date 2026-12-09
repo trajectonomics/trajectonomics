@@ -1,7 +1,7 @@
 import { receive } from "../../src/clock"
 import type { RecordState } from "../../src/merge"
 import { checkOne, kindOf, waits } from "./scenario-check"
-import { settleCandidates } from "./scenario-pull"
+import { settleCandidates } from "./scenario-settle"
 import {
 	type Candidate,
 	type Device,

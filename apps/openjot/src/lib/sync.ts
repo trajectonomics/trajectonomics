@@ -342,6 +342,14 @@ const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>>
       problem: word("syncErrBadReply", true),
     },
   ],
+  [
+    "bad-cursor",
+    {
+      "turn-on": word("syncErrBadCursor"),
+      add: word("syncErrBadCursor"),
+      problem: word("syncErrBadCursor", true),
+    },
+  ],
   ["bad-relay-url", { "turn-on": word("syncErrBadUrl"), add: word("syncErrBadUrl") }],
   ["account-has-sync", { "turn-on": word("syncErrHasSync") }],
   ["no-sync-account", { add: word("syncErrNoSync") }],
@@ -532,6 +540,7 @@ const SERVER_CODES: ReadonlySet<string> = new Set([
   "relay-unreachable",
   "relay-unauthorized",
   "relay-bad-reply",
+  "bad-cursor",
   "bad-relay-url",
 ]);
 

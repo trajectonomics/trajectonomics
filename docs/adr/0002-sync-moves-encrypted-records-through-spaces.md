@@ -141,6 +141,8 @@ unit of encryption and of sharing is decided now, before any code exists.
    the protocol is `/v2`, and the relay serves both during a migration. Each ciphertext also
    starts with a one-byte suite number (ADR 0003), so the cryptography can change without changing
    the protocol.
+
+   **The pull cursor (2026-12-09, #1554 item 8).** A pull's `cursor` is the seq of the page's last change, or the request's `cursor` when the page is empty. A device refuses any other cursor as `bad-cursor` and changes nothing, because an empty page with a cursor far ahead would otherwise make every later sync look like a rollback. The owner did not decide this. It was recorded for the owner, who can reverse it by dropping the device check; no stored data depends on it.
 6. **The relay checks what it can, and devices check everything.**
    - **The relay checks** the platform token, that the caller is a member, that a pusher holds a
      writing role and pushes in the current epoch, that a log entry is signed by someone allowed

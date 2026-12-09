@@ -64,7 +64,9 @@ pub(super) enum Checked {
     Candidate(Candidate),
 }
 
-/// Handles a pull page. A page that rolls the device back changes nothing and warns; otherwise every
+/// Handles a pull page. A page that rolls the device back changes nothing and warns; after that check, a
+/// page whose cursor is not the seq of its last change (or, when empty, the device's highest seq) is refused
+/// as `bad-cursor` and changes nothing. Otherwise every
 /// change gets its check. A page with `more` asks for the next page; the page with `more: false` settles
 /// the open sync, reports what it applied, and asks for a push when records still need one.
 pub(super) fn pull(
@@ -79,6 +81,9 @@ pub(super) fn pull(
     };
     if rolled_back(state, &page) {
         return vec![Output::warned("rolled-back")];
+    }
+    if bad_cursor(state, &page) {
+        return vec![Output::refused(None, "bad-cursor")];
     }
     let before = state.highest_seq;
     if state.sync_from.is_none() {
@@ -248,6 +253,16 @@ fn book_candidate(
             slots.insert(blind, state.pending.len());
             state.pending.push(candidate);
         }
+    }
+}
+
+/// True when a page's cursor is not the seq of its last change, or, when the page is empty, not the device's
+/// highest seq: a cursor no honest relay sends. The rollback check runs first, so a cursor behind the device
+/// still warns as `rolled-back` rather than refusing here.
+fn bad_cursor(state: &EngineState, page: &PullResponse) -> bool {
+    match page.changes.last() {
+        Some(last) => page.cursor != last.seq,
+        None => page.cursor != state.highest_seq,
     }
 }
 
