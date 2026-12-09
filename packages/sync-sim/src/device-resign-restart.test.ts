@@ -75,12 +75,8 @@ function rowOf(sim: Sim, id: string): StoredChange {
 	return wanted
 }
 
-/** A sim where device 1 has pushed one row and the owner has removed it, the re-sign in flight. */
-function removing(): {
-	readonly sim: Sim
-	readonly owner: { readonly device: Device; readonly space: DeviceSpace }
-	readonly sent: Outstanding
-} {
+/** A sim where device 1 has pushed one row, nothing removed yet. */
+function pushedVictim() {
 	const sim = aSim(SEED)
 	sim.net.faults = false
 	const victim = withLog(sim, 1)
@@ -89,40 +85,49 @@ function removing(): {
 	editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
 	startPush(sim, victim.device, victim.space, sim.tick)
 	drain(sim, 1)
+	return { sim, owner }
+}
+
+/** A sim where device 1 has pushed one row and the owner has removed it, the re-sign in flight. */
+function removing() {
+	const { sim, owner } = pushedVictim()
 	expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
 	return { sim, owner, sent: toResignPush(sim, owner.device) }
 }
 
+/** One lost-append case: relay accepts, answer+slot lost, log read relearns, row re-signed. */
+function lostAppend(extra: { readonly op: string }): void {
+	const { sim, owner } = pushedVictim()
+	const relay = relayStore(sim.relay, 0)
+	const beforeN = relay.meta()?.state?.n ?? 0
+	expect(memberOf(sim, owner.device, ev(0, extra))).toBe(true)
+	// Step until the relay accepted the append, then lose answer + slot (a crash).
+	for (let step = 0; step < 120 && (relay.meta()?.state?.n ?? 0) <= beforeN; step++) {
+		startTick(sim)
+	}
+	const sent = owner.device.outstanding
+	if (sent?.op !== "append") throw new Error("the append was not accepted with its answer lost")
+	sim.net.queue = sim.net.queue.filter(
+		(message) => !(message.dir === "down" && message.body.includes(`"id":"${sent.id}"`)),
+	)
+	crashOf(owner.device)
+	sim.devices[0]?.sync(sim, 0, "pull")
+	drain(sim, 0)
+	const entry = owner.space.log.find((candidate) => candidate.kind === extra.op)?.n
+	const row = rowOf(sim, "n-1")
+	expect(row.author).toBe("acc-0")
+	expect(row.cause).toBe(entry)
+	expect(sim.failures).toEqual([])
+}
+
 describe("the re-sign scan's lost and refused answers", () => {
 	test("an append whose answer is lost still owes the re-sign, learned from the log", () => {
-		const sim = aSim(SEED)
-		sim.net.faults = false
-		const victim = withLog(sim, 1)
-		const owner = withLog(sim, 0)
-		startTick(sim)
-		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
-		startPush(sim, victim.device, victim.space, sim.tick)
-		drain(sim, 1)
-		const relay = relayStore(sim.relay, 0)
-		const beforeN = relay.meta()?.state?.n ?? 0
-		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
-		// Step until the relay accepted the append, then lose answer + slot (a crash).
-		for (let step = 0; step < 120 && (relay.meta()?.state?.n ?? 0) <= beforeN; step++) {
-			startTick(sim)
+		for (const extra of [
+			{ op: "remove", target: 1 },
+			{ op: "set-role", target: 1, role: "reader" },
+		]) {
+			lostAppend(extra)
 		}
-		const sent = owner.device.outstanding
-		if (sent?.op !== "append") throw new Error("the append was not accepted with its answer lost")
-		sim.net.queue = sim.net.queue.filter(
-			(message) => !(message.dir === "down" && message.body.includes(`"id":"${sent.id}"`)),
-		)
-		crashOf(owner.device)
-		sim.devices[0]?.sync(sim, 0, "pull")
-		drain(sim, 0)
-		const entry = owner.space.log.find((candidate) => candidate.kind === "remove")?.n
-		const row = rowOf(sim, "n-1")
-		expect(row.author).toBe("acc-0")
-		expect(row.cause).toBe(entry)
-		expect(sim.failures).toEqual([])
 	})
 
 	test("a push that is never answered restarts the scan and still re-signs the row", () => {
@@ -167,14 +172,7 @@ describe("the re-sign scan's lost and refused answers", () => {
 	})
 
 	test("a candidate at an epoch the device does not hold is missing-key, not skipped silently", () => {
-		const sim = aSim(SEED)
-		sim.net.faults = false
-		const victim = withLog(sim, 1)
-		const owner = withLog(sim, 0)
-		startTick(sim)
-		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
-		startPush(sim, victim.device, victim.space, sim.tick)
-		drain(sim, 1)
+		const { sim, owner } = pushedVictim()
 		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
 		for (let step = 0; step < 120 && owner.space.resign.length === 0; step++) startTick(sim)
 		owner.space.epochs.delete(1)
@@ -184,14 +182,7 @@ describe("the re-sign scan's lost and refused answers", () => {
 	})
 
 	test("a 403 to a scan pull reads the log and restarts the scan, owed re-sign kept", () => {
-		const sim = aSim(SEED)
-		sim.net.faults = false
-		const victim = withLog(sim, 1)
-		const owner = withLog(sim, 0)
-		startTick(sim)
-		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
-		startPush(sim, victim.device, victim.space, sim.tick)
-		drain(sim, 1)
+		const { sim, owner } = pushedVictim()
 		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
 		for (let step = 0; step < 120 && owner.device.outstanding?.op !== "resign"; step++) {
 			startTick(sim)
