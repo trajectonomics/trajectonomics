@@ -7,8 +7,12 @@ export function digitsOf(text: string): string {
 	return text.replace(/\D/g, "")
 }
 
-/** Whether a code the person typed names the same account as the safety code a device computed. */
+/**
+ * Whether a code the person typed names the same account as the safety code a device computed. A typed code holding
+ * any character that is neither an ASCII digit nor white space does not match (ADR 0004, decision 5).
+ */
 export function codeMatches(typed: string, expected: string): boolean {
+	if (/[^0-9\s]/.test(typed)) return false
 	const digits = digitsOf(typed)
 	return digits !== "" && digits === digitsOf(expected)
 }

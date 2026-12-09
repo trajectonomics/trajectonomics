@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
-import { type InviteListing, parseInviteLink } from "@trajectonomics/sync-core"
+import { type InviteListing, parseInviteLink, toBase64url } from "@trajectonomics/sync-core"
 import { type AppError, isAppError } from "../../errors"
+import { cryptoRandom } from "../random"
 import { admitRequest } from "./admit"
 import { declineRequest } from "./decline"
 import { type InviteMade, inviteTo } from "./invite-create"
@@ -9,7 +10,9 @@ import { listRequests } from "./requests"
 import { GENERATION } from "./session-testing"
 import { listingOf, ownedRelay, reply } from "./share-fixtures.test-support"
 import { inviteeRequest } from "./share-request-fixtures.test-support"
+import { editSpace } from "./shared"
 import { type CreatedSpace, createSpace } from "./space-create"
+import { personalSpaceOf } from "./spaces"
 import { spacesOf } from "./spaces-list"
 import { device } from "./triggers-shared.test-support"
 
@@ -93,6 +96,42 @@ describe("the sharing driver, on a relay that keeps each space's log in memory",
 		})
 		const later = await admitRequest(session, { inviteId: invite.inviteId, code: "0" })
 		expect(isAppError(later) && later.body.code).toBe("sync_request_unknown")
+	})
+
+	it("marks an expired invite expired in requests, and admit refuses it", async () => {
+		const inviteId = "cd".repeat(16)
+		const spaceId = "ab".repeat(16)
+		const secret = cryptoRandom(32)
+		const expired = Date.parse("2026-01-01T00:00:00.000Z")
+		const listing: InviteListing[] = [listingOf(inviteId, expired, inviteeRequest(secret, spaceId))]
+		const session = await device(
+			ownedRelay({
+				me: async () =>
+					reply({
+						account_id: "local",
+						generation: GENERATION,
+						keys: null,
+						keys_held: false,
+						spaces: [{ space_id: spaceId, role: "owner" }],
+					}),
+				listInvites: async () => reply({ invites: listing }),
+			}),
+		)
+		const personal = personalSpaceOf(session.db)
+		if (personal === null) throw new Error("the fixture has no personal space")
+		const written = await editSpace(session, personal, [
+			{ type: "sync.invite", id: inviteId, field: "space_id", value: spaceId },
+			{ type: "sync.invite", id: inviteId, field: "secret", value: toBase64url(secret) },
+			{ type: "sync.invite", id: inviteId, field: "role", value: "reader" },
+			{ type: "sync.invite", id: inviteId, field: "history", value: "all" },
+			{ type: "sync.invite", id: inviteId, field: "expires_at", value: expired },
+		])
+		if (written !== undefined) throw new Error("the fixture's invite record did not write")
+		expect(must(await listRequests(session)).requests).toEqual([
+			{ status: "refused", inviteId, spaceId, reason: "expired" },
+		])
+		const refusedAdmit = await admitRequest(session, { inviteId, code: "0" })
+		expect(isAppError(refusedAdmit) && refusedAdmit.body.code).toBe("sync_invite_expired")
 	})
 
 	it("lists a pending request for an invite this device made, with the invitee's name, role and safety code", async () => {

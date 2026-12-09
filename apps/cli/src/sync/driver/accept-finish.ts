@@ -6,12 +6,13 @@ import type { Accepted } from "./accept"
 import { joinLedger, movesLedger } from "./accept-ledger"
 import { pushLeaf } from "./push"
 import type { Session } from "./session"
-import { editSpace } from "./shared"
+import { editSpace, liveRecord } from "./shared"
 import { ledgerSpaceOf, personalSpaceOf } from "./spaces"
 
 /**
- * The writes that confirm a join, in order: the ledger's checks first, then `sync.joined`, the ledger move, and the cleanup
- * (ADR 0010, decision 7). A household writer's join moves the ledger, and only into an empty one.
+ * The writes that confirm a join, in order: the ledger's checks first, then the ledger move, `sync.joined`, and the
+ * cleanup last (ADR 0010, decision 7). Each step checks its own end state, so a retry after a failure at any step
+ * completes the rest. A household writer's join moves the ledger, and only into an empty one.
  */
 export async function finishJoin(
 	session: Session,
@@ -20,17 +21,23 @@ export async function finishJoin(
 ): Promise<Accepted | AppError> {
 	const personal = personalSpaceOf(session.db)
 	if (personal === null) return fail("sync_not_set_up")
-	const moves = movesLedger(space.kind, space.role) && ledgerSpaceOf(session.db) !== join.spaceId
-	if (moves && !ledgerIsEmpty(session.db)) return fail("sync_join_needs_empty_ledger")
-	const recorded = await recordJoin(session, personal, join, space.kind)
-	if (recorded !== undefined) return recorded
-	if (moves) {
+	const writes = movesLedger(space.kind, space.role)
+	const ledger = ledgerSpaceOf(session.db)
+	if (writes && ledger !== null && ledger !== personal && ledger !== join.spaceId) {
+		return fail("sync_already_in_household")
+	}
+	if (writes && ledger !== join.spaceId && !ledgerIsEmpty(session.db)) {
+		return fail("sync_join_needs_empty_ledger")
+	}
+	if (writes) {
 		const moved = await joinLedger(session, personal, join.spaceId, join.genesis)
 		if (moved !== undefined) return moved
 	}
-	deleteJoin(session.db, join.spaceId)
+	const recorded = await recordJoin(session, personal, join, space.kind)
+	if (recorded !== undefined) return recorded
 	const pushed = await pushLeaf(session)
 	if (isAppError(pushed)) return pushed
+	deleteJoin(session.db, join.spaceId)
 	return {
 		spaceId: join.spaceId,
 		kind: space.kind,
@@ -40,7 +47,10 @@ export async function finishJoin(
 	}
 }
 
-/** Writes `sync.joined` in the personal space, and the space's kind as the record gives it (ADR 0010, decision 6). */
+/**
+ * Writes `sync.joined` in the personal space unless it is already there, and the space's kind as the record gives
+ * it (ADR 0010, decision 6).
+ */
 async function recordJoin(
 	session: Session,
 	personal: string,
@@ -49,6 +59,7 @@ async function recordJoin(
 ): Promise<AppError | undefined> {
 	const row = readSpace(session.db, join.spaceId)
 	if (row !== null && row.kind !== kind) writeSpace(session.db, { ...row, kind })
+	if (liveRecord(session.db, personal, "sync.joined", join.spaceId) !== undefined) return undefined
 	return editSpace(session, personal, [
 		{ type: "sync.joined", id: join.spaceId, field: "genesis", value: join.genesis },
 		{ type: "sync.joined", id: join.spaceId, field: "inviter", value: join.inviter },

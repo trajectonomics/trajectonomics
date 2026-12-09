@@ -1,14 +1,16 @@
 import { type AppError, fail, isAppError } from "../../errors"
 import { relayError } from "../relay/failure"
 import { setLogEnvelopes } from "../store/joins"
+import { readRecords } from "../store/tables-records"
 import { appendAdd } from "./admit-append"
 import { pullCycle } from "./cycle"
 import { isStatus } from "./fail"
 import type { InviteRecord, Verified } from "./invite-records"
 import { envelopesText } from "./persist"
 import { pushLeaf } from "./push"
+import { isGone } from "./record-values"
 import type { Session } from "./session"
-import { editSpace, tombstone } from "./shared"
+import { type Edit, editSpace, tombstone } from "./shared"
 import { personalSpaceOf } from "./spaces"
 import { wireOf } from "./wire"
 
@@ -43,6 +45,7 @@ export async function admitted(
 		envelopesText(appended.envelopes.map(wireOf)),
 	)
 	const carded = await editSpace(session, invite.spaceId, [
+		...refreshedEdits(session, invite),
 		{ type: "sync.card", id: verified.accountId, field: "name", value: verified.name },
 	])
 	if (carded !== undefined) return carded
@@ -57,6 +60,30 @@ export async function admitted(
 		history: invite.history,
 		n: appended.n,
 	}
+}
+
+/**
+ * The writes that re-encrypt the space's older records under the new epoch (ADR 0004, decision 4), for a `from-now`
+ * invite: its `sync.space` record and every `sync.card` this device holds, rewritten with the same values and a fresh
+ * clock tick on every field, so they go out in the same push as the new member's card, sealed under the new epoch the
+ * member holds. An `all` invite already holds the keys of every epoch, so nothing is rewritten.
+ */
+function refreshedEdits(session: Session, invite: InviteRecord): readonly Edit[] {
+	if (invite.history !== "from-now") return []
+	return readRecords(session.db, invite.spaceId)
+		.filter((record) => !isGone(record))
+		.filter(
+			(record) =>
+				(record.type === "sync.space" && record.id === "space") || record.type === "sync.card",
+		)
+		.flatMap((record) =>
+			Object.keys(record.fields).map((field) => ({
+				type: record.type,
+				id: record.id,
+				field,
+				value: record.fields[field]?.[0] as Edit["value"],
+			})),
+		)
 }
 
 /**

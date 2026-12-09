@@ -13,6 +13,7 @@ import { device, NOW, type Probe } from "./triggers-shared.test-support"
 type JoinRaised =
 	| "sync_join_unknown"
 	| "sync_link_invalid"
+	| "sync_missing_epoch_key"
 	| "sync_not_admitted"
 	| "sync_relay_mismatch"
 	| "sync_space_unreadable"
@@ -26,6 +27,21 @@ export function joinTriggers(probed: Probe): Record<JoinRaised, () => Promise<Ca
 		sync_link_invalid: probed(async () =>
 			askToJoin(await device(emptyRelay()), { link: "not a link", myName: "Ann" }),
 		),
+		sync_missing_epoch_key: probed(async () => {
+			const session = await device(emptyRelay())
+			const fixture = await invitedLog(session, { secondEpoch: true, withholdEpoch: 2 })
+			writeJoin(session.db, {
+				spaceId: fixture.spaceId,
+				inviteId: "ef".repeat(16),
+				genesis: toBase64url(entryHash(fixture.genesis)),
+				inviter: "inviter",
+				requestedAt: NOW(),
+			})
+			return acceptSpace(
+				{ ...session, relay: fixture.relay },
+				{ spaceId: fixture.spaceId, code: fixture.inviterCode },
+			)
+		}),
 		sync_not_admitted: probed(async () => {
 			const session = await device(
 				stubRelay({ readLog: async () => refused(404, "not-found", null) }),

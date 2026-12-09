@@ -2,9 +2,12 @@ import { type AppError, fail, isAppError } from "../../errors"
 import { readJoin } from "../store/joins"
 import { readSpace } from "../store/tables"
 import { finishJoin } from "./accept-finish"
+import { epochSpanOf, missingKeyRefusal } from "./accept-keys"
 import { joinLog, logRefusal } from "./accept-log"
 import { pullCycle } from "./cycle"
+import { startJoined } from "./join-start"
 import { loadSpace } from "./load"
+import type { WholeLog } from "./log-read"
 import { fieldOf } from "./record-values"
 import { depsOf, type Session } from "./session"
 import { liveRecord } from "./shared"
@@ -38,6 +41,8 @@ export async function acceptSpace(
 	if (isAppError(whole)) return whole
 	const refused = logRefusal(session, join, whole, input.code)
 	if (refused !== undefined) return refused
+	const keyRefused = await keyRefusal(session, input.spaceId, whole)
+	if (keyRefused !== undefined) return keyRefused
 	if (readSpace(session.db, input.spaceId) === null) {
 		const started = await startSpace(session, input.spaceId, PROVISIONAL_KIND, whole)
 		if (started !== undefined) return started
@@ -49,6 +54,39 @@ export async function acceptSpace(
 	const role = await roleOf(session, input.spaceId)
 	if (isAppError(role)) return role
 	return finishJoin(session, join, { ...facts, role })
+}
+
+/**
+ * Whether this device holds the keys its `add` gives it, every epoch from the first to the head's (ADR 0010, decision
+ * 2), checked before anything is written.
+ */
+async function keyRefusal(
+	session: Session,
+	spaceId: string,
+	whole: WholeLog,
+): Promise<AppError | undefined> {
+	const span = epochSpanOf(whole.entries, session.keys.accountId, spaceId)
+	if (span === undefined) return fail("sync_space_untrusted")
+	const held = await heldKeys(session, spaceId, whole)
+	if (isAppError(held)) return held
+	return missingKeyRefusal(span, held)
+}
+
+/**
+ * The epochs this device holds keys for, its envelopes opened in memory when the space is not started yet, so the
+ * check runs before anything is written (ADR 0010, decision 2).
+ */
+async function heldKeys(
+	session: Session,
+	spaceId: string,
+	whole: WholeLog,
+): Promise<ReadonlySet<number> | AppError> {
+	if (readSpace(session.db, spaceId) === null) {
+		const opened = await startJoined(session, spaceId, whole, session.keys.bundle.version)
+		return isAppError(opened) ? opened : new Set(opened.state.keys.keys())
+	}
+	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
+	return isAppError(loaded) ? loaded : new Set(loaded.state.keys.keys())
 }
 
 /** The space's kind and name, from its `sync.space` record, or `sync_space_unreadable` while this account cannot read them. */

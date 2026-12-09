@@ -9,7 +9,8 @@ import { isAppError } from "../../errors"
 import { newPersonalSpace } from "../keys/space"
 import { cryptoRandom } from "../random"
 import type { RelayClient } from "../relay/client"
-import type { LogEnvelope } from "../relay/log-calls"
+import { logEnvelopes } from "./invited-epoch.test-support"
+import { extendedLog, type InvitedOptions, pullPart } from "./invited-log-more.test-support"
 import type { Session } from "./session"
 import { ownedRelay, reply } from "./share-fixtures.test-support"
 import { publicKeysHexOf } from "./shared"
@@ -18,7 +19,10 @@ import { publicKeysHexOf } from "./shared"
  * A space an inviter founded, with this device's account admitted by an `add` the inviter wrote (ADR 0004, decision 2). The
  * relay serves that log and its envelopes, and the inviter's safety code is the one the accept must read.
  */
-export async function invitedLog(session: Session): Promise<{
+export async function invitedLog(
+	session: Session,
+	options: InvitedOptions = {},
+): Promise<{
 	readonly relay: RelayClient
 	readonly spaceId: string
 	readonly genesis: LogEntry
@@ -33,6 +37,7 @@ export async function invitedLog(session: Session): Promise<{
 	const replayed = replayLog([made.genesis], { spaceId: made.spaceId })
 	if (!replayed.ok) throw new Error("the fixture's genesis does not replay")
 	const mine = publicKeysHexOf(session.keys)
+	const epochKeys = new Map([[1, { spaceKey: made.spaceKey, indexKey: made.indexKey }]])
 	const added = await authorEntry({
 		state: replayed.state,
 		author: { accountId: "inviter", signingSeed: inviter.ed25519Seed },
@@ -43,36 +48,33 @@ export async function invitedLog(session: Session): Promise<{
 			role: "writer",
 			history: "all",
 		},
-		epochKeys: new Map([[1, { spaceKey: made.spaceKey, indexKey: made.indexKey }]]),
+		epochKeys,
 		random: cryptoRandom,
 	})
 	if (isAppError(added) || !added.ok) throw new Error("the fixture's add was refused")
 	const entries: LogEntry[] = [made.genesis, added.entry]
-	const envelopes: LogEnvelope[] = [
-		...made.envelopes.map((envelope) => ({
-			n: 0,
-			recipient: envelope.recipient,
-			epoch: envelope.epoch,
-			sealed: envelope.sealed,
-		})),
-		...added.envelopes.map((envelope) => ({
-			n: 1,
-			recipient: envelope.recipient,
-			epoch: envelope.epoch,
-			sealed: envelope.sealed,
-		})),
-	]
+	const base = [...logEnvelopes(0, made.envelopes), ...logEnvelopes(1, added.envelopes)]
+	const { envelopes, pulled } = await extendedLog({
+		session,
+		inviter,
+		made,
+		epochKeys,
+		entries,
+		envelopes: base,
+		options,
+	})
 	const relay = ownedRelay({
 		readLog: async (spaceId, after) =>
 			reply(
 				spaceId === made.spaceId
 					? {
-							entries: entries.filter((entry) => after === undefined || entry.n > after),
+							entries: entries.filter((e) => after === undefined || e.n > after),
 							envelopes,
 							more: false,
 						}
 					: { entries: [], envelopes: [], more: false },
 			),
+		pull: pullPart(made.spaceId, pulled),
 	})
 	return {
 		relay,

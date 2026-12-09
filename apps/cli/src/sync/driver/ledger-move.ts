@@ -19,7 +19,8 @@ import { type Me, meOf } from "./trust"
  * space into the new one, as they are with the same clocks and applied values, marked dirty so the next push sends them
  * (creating a household, or a second device following one). Without `copy` the new space starts empty: a join with an empty
  * ledger takes the household's records only (ADR-0010, decision 7). `sync.*` records never move. The new space's cursor
- * starts over, so its first pull reads it whole, and `sync_device` names it as the ledger's space last.
+ * starts over, so its first pull reads it whole, and `sync_device` names it as the ledger's space last. Its pending
+ * changes go with the cursor: the re-pull feeds them again, and keeping them would duplicate a waiting change's seq.
  */
 export function moveLedger(
 	db: Database,
@@ -36,6 +37,7 @@ export function moveLedger(
 				[to, from],
 			)
 		}
+		db.run("DELETE FROM sync_pending WHERE space_id = ?1", [to])
 		const target = readSpace(db, to)
 		if (target === null) throw new Error("moveLedger: the new ledger space holds no sync state")
 		writeSpace(db, { ...target, meta: { ...target.meta, highestSeq: 0, firstPull: true } })

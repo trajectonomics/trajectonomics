@@ -13,6 +13,7 @@ export type SharingRaised =
 	| "sync_invite_expired"
 	| "sync_join_unknown"
 	| "sync_link_invalid"
+	| "sync_missing_epoch_key"
 	| "sync_no_such_space"
 	| "sync_not_admitted"
 	| "sync_not_allowed"

@@ -34,6 +34,11 @@ export const sharingErrorCodes = {
 		exit: 2,
 		message: "The invite link is not one this CLI can read.",
 	},
+	sync_missing_epoch_key: {
+		exit: 3,
+		message:
+			"This device is missing a key for part of the space's history, so it cannot read the space yet: pull again later.",
+	},
 	sync_no_such_space: {
 		exit: 2,
 		message: "This device holds no sync state for that space.",
@@ -60,6 +65,6 @@ export const sharingErrorCodes = {
 	},
 	sync_space_unreadable: {
 		exit: 3,
-		message: "The space's name cannot be read by this account yet.",
+		message: "The space's name cannot be read by this account yet, so pull again later.",
 	},
 } as const
