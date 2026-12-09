@@ -1,6 +1,8 @@
 import type { Clock, RecordState } from "@trajectonomics/sync-core"
-import { cloneDevice, createDevice, type Device } from "./device"
+import { cloneDevice, type Device } from "./device"
 import { decide as decideDevice } from "./device-hold"
+import { restoreOf, takeRestoredReports } from "./device-restore"
+import type { RestoredReport } from "./device-restore-types"
 import { checkHoldsOf, checkTickOf, viewOf } from "./model-checks"
 import { editOf, noteDeviceOf, recordIn } from "./model-edit"
 import { actOn, drainedOf, quietOf, settleDecideOf } from "./model-settle"
@@ -8,8 +10,6 @@ import { crashOf, expireOf, pushIdOf, receiveOf, retryOf, syncOf } from "./model
 import type { Reply } from "./relay"
 import type { DeviceKind, FieldEdits, SimDevice, SpaceCopy } from "./seam"
 import type { Sim } from "./sim-types"
-import type { Bug } from "./types"
-import type { DeviceSpec, World } from "./world"
 
 /**
  * A device of the model (ADR 0008), behind `SimDevice`. It holds the model's `Device` and only
@@ -71,6 +71,9 @@ export class ModelSimDevice implements SimDevice {
 		syncOf(sim, this.model, space, kind)
 	noteDevice: (sim: Sim, space: number) => void = (sim, space) =>
 		noteDeviceOf(sim, this.model, space)
+	restore: (sim: Sim, space: number, toTick: number) => boolean = (sim, space, toTick) =>
+		restoreOf(sim, this.model, space, toTick)
+	takeRestored: () => readonly RestoredReport[] = () => takeRestoredReports(this.model)
 	busy: () => boolean = () => this.model.outstanding !== undefined
 	dirtyCount: (space: number) => number = (space) => this.model.spaces.get(space)?.dirty.size ?? 0
 	holdsSomething: () => boolean = () =>
@@ -100,14 +103,4 @@ export class ModelSimDevice implements SimDevice {
 	close: () => void = () => undefined
 }
 
-/** A device of the world, as the model builds it from its spec (ADR 0008). */
-export function createModelDevice(world: World, spec: DeviceSpec, bug: Bug | undefined): SimDevice {
-	return new ModelSimDevice(createDevice(world, spec, bug))
-}
-
-/** The model device behind a `SimDevice`, for a test that reads or sets its state. Throws for any other kind. */
-export function modelOf(sim: Sim, index: number): Device {
-	const device = sim.devices[index]
-	if (device instanceof ModelSimDevice) return device.model
-	throw new Error(`device ${index} is not a model device`)
-}
+export { createModelDevice, modelOf } from "./model-create"

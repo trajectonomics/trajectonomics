@@ -36,10 +36,10 @@ function readingsByPlan(rows: readonly QuotaDbRow[]): Map<string, QuotaReadingWi
  * plan's own meter in three measures (uncached tokens, processed tokens and API list dollars), as
  * aggregates only: no reading, hour, reset time or raw percentage. `mix` names the models behind
  * each estimate and `byModel` holds estimates for models that dominated a whole meter window.
- * `methodVersion` is 5: the token measure leaves cache reads out, the estimate also counts them in
+ * `methodVersion` is 6: the token measure leaves cache reads out, the estimate also counts them in
  * full and prices every kind at list prices (an unpriced row at $0), a rough estimate needs three
  * points over at least a day, Claude's 5-hour windows are anchored to its first message, and
- * `byModel` is measured only, never projected from dollars (ADR 0019). `PEAKS_SHAPE` is 8; its
+ * `byModel` is measured only, never projected from dollars (ADR 0019). `PEAKS_SHAPE` is 9; its
  * history is in `src/http/cache.ts`.
  */
 export function peaksPayload(
@@ -83,5 +83,5 @@ export function peaksPayload(
 			})),
 		}
 	})
-	return { asOf, methodVersion: 5, plans }
+	return { asOf, methodVersion: 6, plans }
 }

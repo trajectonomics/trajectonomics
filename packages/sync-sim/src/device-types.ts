@@ -7,6 +7,7 @@ import type {
 	RecordState,
 	Remembered,
 } from "@trajectonomics/sync-core"
+import type { OwedRestore, RestoredReport } from "./device-restore-types"
 
 /** A record's wire form for one epoch, log head and cause, and the signature over it (ADR 0003). */
 export type Sealed = {
@@ -82,6 +83,8 @@ export type DeviceSpace = {
 	generation: string | undefined
 	readonly waiting: Map<string, PulledChange>
 	quarantine: Decoded[]
+	/** The owner restore owed in this space, or `undefined` when none is. */
+	restore: OwedRestore | undefined
 	held: HeldPull[]
 	readonly reports: Report[]
 }
@@ -89,7 +92,7 @@ export type DeviceSpace = {
 /** The one request a device has in flight (ADR 0002): it times out after a few ticks. A log read is its own request. */
 export type Outstanding = {
 	readonly id: string
-	readonly op: "push" | "pull" | "log"
+	readonly op: "push" | "pull" | "log" | "history"
 	readonly space: number
 	readonly sent: number
 	readonly keys: readonly string[]
@@ -107,6 +110,8 @@ export type Device = {
 	clock: Clock
 	readonly spaces: Map<number, DeviceSpace>
 	outstanding: Outstanding | undefined
+	/** Reports of the restores this device has finished, until the checker takes them. */
+	restoredReports: RestoredReport[]
 	sequence: number
 	holdsDetected: number
 	silentApplies: number

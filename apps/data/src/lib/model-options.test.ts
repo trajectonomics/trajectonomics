@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { modelOptionGroups } from "./model-options"
 import type { SelectorGroup } from "./selector-options"
-import type { UsageRow } from "./types"
+import type { PlanPeak, UsageRow } from "./types"
 
 function row(plan: string, model: string, tokensTotal: number): UsageRow {
 	return {
@@ -41,9 +41,51 @@ describe("modelOptionGroups", () => {
 		expect(result.map((group) => group.plan)).toEqual(["claude"])
 		expect(result[0]?.planName).toBe("Claude")
 		expect(result[0]?.options).toEqual([
-			{ key: "claude-haiku-5-5", label: "Haiku 5.5" },
-			{ key: "claude-opus-5-5", label: "Opus 5.5" },
+			{ key: "claude:claude-haiku-5-5", label: "Haiku 5.5" },
+			{ key: "claude:claude-opus-5-5", label: "Opus 5.5" },
 		])
+	})
+
+	test("lists only models with a solo bar when the peaks are known", () => {
+		const peak: PlanPeak = {
+			plan: "claude",
+			tier: "Max",
+			fiveHours: null,
+			sevenDays: null,
+			thirtyDays: null,
+			limits: {
+				fiveHours: null,
+				sevenDays: {
+					tokens: 100,
+					low: 90,
+					high: 110,
+					points: 5,
+					readings: 50,
+					rough: false,
+					byModel: [
+						{
+							model: "claude-opus-5-5",
+							tokens: 100,
+							low: 90,
+							high: 110,
+							processed: { value: 100, low: 90, high: 110 },
+							usd: null,
+							points: 5,
+							readings: 50,
+							rough: false,
+						},
+					],
+				},
+				thirtyDays: null,
+			},
+			measured: [],
+		}
+		const result = modelOptionGroups(
+			[row("claude", "claude-opus-5-5", 100), row("claude", "claude-sonnet-5-5", 900)],
+			groups,
+			[peak],
+		)
+		expect(result[0]?.options).toEqual([{ key: "claude:claude-opus-5-5", label: "Opus 5.5" }])
 	})
 
 	test("keeps the plans in selector order and skips a plan with no rows", () => {

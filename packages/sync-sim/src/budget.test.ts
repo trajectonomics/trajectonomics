@@ -15,12 +15,20 @@ type Totals = {
 	quarantines: number
 	conflicts: number
 	ties: number
+	restores: number
 }
 
 describe("the pull request budget", () => {
 	test(`seeds 1..${SEEDS} × ${TICKS} ticks pass, cover every event kind, and finish in time`, () => {
 		const started = performance.now()
-		const totals: Totals = { events: {}, holds: 0, quarantines: 0, conflicts: 0, ties: 0 }
+		const totals: Totals = {
+			events: {},
+			holds: 0,
+			quarantines: 0,
+			conflicts: 0,
+			ties: 0,
+			restores: 0,
+		}
 		const failing: string[] = []
 		for (let seed = 1; seed <= SEEDS; seed++) {
 			const result = runSeed(seed, TICKS)
@@ -36,6 +44,7 @@ describe("the pull request budget", () => {
 		expect(
 			[totals.holds, totals.quarantines, totals.conflicts, totals.ties].filter((n) => n < 20),
 		).toEqual([])
+		expect(totals.restores).toBeGreaterThanOrEqual(10)
 		expect(seconds * 1000).toBeLessThan(BUDGET_MS)
 	}, 300_000)
 })
@@ -52,4 +61,5 @@ function add(totals: Totals, result: RunResult): void {
 	totals.quarantines += result.stats.quarantines
 	totals.conflicts += result.stats.conflicts
 	totals.ties += result.stats.realTies
+	totals.restores += result.stats.restores
 }

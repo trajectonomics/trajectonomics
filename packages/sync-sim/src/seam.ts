@@ -12,6 +12,13 @@ export type SpaceCopy = {
 	readonly state: LogState | undefined
 }
 
+/** What a finished restore hands the checker: the re-stamped states, one per record it restored. */
+export type RestoredReport = {
+	readonly space: number
+	readonly toTick: number
+	readonly records: readonly RecordState[]
+}
+
 /** The fields one edit sets, each with its value, in the order their clocks are ticked. */
 export type FieldEdits = ReadonlyArray<readonly [string, JsonValue]>
 
@@ -40,6 +47,13 @@ export interface SimDevice {
 	sync(sim: Sim, space: number, kind: "push" | "pull"): void
 	/** Writes the device's own `sync.device` record for a space. */
 	noteDevice(sim: Sim, space: number): void
+	/**
+	 * Takes an owner restore of a space to `toTick`, stepping it at once when nothing is in flight.
+	 * True when the device took it: it holds the space and owes no restore there.
+	 */
+	restore(sim: Sim, space: number, toTick: number): boolean
+	/** The reports of the restores this device has finished, clearing them as it hands them over. */
+	takeRestored(): readonly RestoredReport[]
 	/** Whether a request is in flight. */
 	busy(): boolean
 	dirtyCount(space: number): number
