@@ -103,7 +103,8 @@ function inspect(device: Device, change: PulledChange, plaintext: RecordPlaintex
 	const accepted = Object.values(fields).every(
 		([, clock]) => receive(device.clock, clock, device.nowMs).accepted,
 	)
-	if (!accepted) return { seq, refused: "clock-ahead", quarantine: { seq, author, record, cause } }
+	const quarantine = { seq, author, blind: toHex(change.blind_id), record, cause }
+	if (!accepted) return { seq, refused: "clock-ahead", quarantine }
 	const local = device.records.get(keyOf(record.type, record.id))
 	const candidate: Candidate = { seq, author, kind: kindOf(local, fields), record, cause }
 	return { seq, candidate }

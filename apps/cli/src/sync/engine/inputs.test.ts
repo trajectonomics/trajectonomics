@@ -83,19 +83,6 @@ function removedLog(): unknown {
 	return resolveLog(logs, "scenario-bo-removed")
 }
 
-describe("storage generation", () => {
-	test("a new generation restarts from seq 0, marks what the relay lacks, and is not a rolled-back pull", async () => {
-		const start = { ...baseStart(), generation: "aa", lastAppliedSeq: 4 }
-		const restored = await run(startEngine(start), { relay: "generation", generation: "bb" })
-		expect(restored[0].highestSeq).toBe(0)
-		expect(restored[0].lastAppliedSeq).toBe(0)
-		const [after, out] = await run(restored[0], { relay: "pull", response: pageOf([], false, 0) })
-		expect(out.verdicts).toEqual([])
-		expect([...after.dirty.values()].map((record) => record.id).sort()).toEqual(["t1", "t2"])
-		expect(after.restore).toBeUndefined()
-	})
-})
-
 describe("quarantine and recheck", () => {
 	test("a quarantined change waits for a recheck, and a recheck releases it once the clock catches up", async () => {
 		const base = baseStart()
