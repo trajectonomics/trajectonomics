@@ -162,7 +162,7 @@ calls it, and it has its own schedule and a manual trigger, so there is one defi
 
 - **When it runs.** `Plan` decides, in the step "Decide whether the sync end-to-end journeys run". A pull
   request or a merge queue entry runs it when its change touches `apps/openjot/src-tauri/` (the `sync-phone`
-  crate), `apps/relay/`, `packages/sync-core/`, `packages/sync-e2e/`, `bun.lock`, `.github/actions/`, `ci.yml`
+  crate), `apps/relay/`, `packages/sync-core/`, `packages/sync-e2e/`, `bun.lock`, `turbo.json`, `tooling/config/`, `.github/actions/`, `ci.yml`
   or `sync-e2e.yml`. A push to `main` compares with the commit it moved from, and runs the journeys when that
   commit is gone (a force push) or there is none (a new branch). A run started by hand always runs them.
 - **Nightly.** `sync-e2e.yml` runs at 03:30 UTC every night, whether or not anything changed.

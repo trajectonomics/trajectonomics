@@ -17,7 +17,7 @@ SYNC_E2E_KEEP=1 bun run e2e         # keep the scratch directories under ~/.cach
 
 ## When it runs in CI
 
-`.github/workflows/sync-e2e.yml` runs `bun run e2e --relay sqlite` as the job `Check sync end-to-end` in `ci.yml`, and every night at 03:30 UTC. Plan starts it for a pull request, a merge queue entry or a push to `main` that touches `apps/openjot/src-tauri/`, `apps/relay/`, `packages/sync-core/`, this package, `bun.lock`, `.github/actions/`, `ci.yml` or `sync-e2e.yml`; a manual run always starts it. A journey that fails there is named by its test, and the privacy search names each leak by its needle's label and its haystack. The log's shape is in [`docs/runbooks/ci.md`](../../docs/runbooks/ci.md).
+`.github/workflows/sync-e2e.yml` runs `bun run e2e --relay sqlite` as the job `Check sync end-to-end` in `ci.yml`, and every night at 03:30 UTC. Plan starts it for a pull request, a merge queue entry or a push to `main` that touches `apps/openjot/src-tauri/`, `apps/relay/`, `packages/sync-core/`, this package, `bun.lock`, `turbo.json`, `tooling/config/`, `.github/actions/`, `ci.yml` or `sync-e2e.yml`; a manual run always starts it. A journey that fails there is named by its test, and the privacy search names each leak by its needle's label and its haystack. The log's shape is in [`docs/runbooks/ci.md`](../../docs/runbooks/ci.md).
 
 ## Layout
 
