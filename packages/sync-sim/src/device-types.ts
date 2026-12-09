@@ -1,5 +1,6 @@
 import type {
 	Clock,
+	Envelope,
 	LogEntry,
 	LogState,
 	mergeRecords,
@@ -7,6 +8,7 @@ import type {
 	RecordState,
 	Remembered,
 } from "@trajectonomics/sync-core"
+import type { Report } from "./device-hold"
 import type { OwedRestore, RestoredReport } from "./device-restore-types"
 
 /** A record's wire form for one epoch, log head and cause, and the signature over it (ADR 0003). */
@@ -49,14 +51,6 @@ export type HeldPull = {
 	readonly changes: HeldChange[]
 }
 
-/** The record of one hold, one per author per page (ADR 0008: every hold is reported). */
-export type Report = {
-	readonly tick: number
-	readonly space: number
-	readonly author: string
-	readonly count: number
-}
-
 /** What a device knows of one space. Each map is keyed by `keyOf` unless it says otherwise. */
 export type DeviceSpace = {
 	readonly index: number
@@ -77,10 +71,16 @@ export type DeviceSpace = {
 	cleanEpoch: number | undefined
 	/** Set when a page names a log head this log lacks: the next pull is preceded by a log read (ADR 0004). */
 	needsLog: boolean
-	/** Set by a whole log read and cleared when the cursor moves: a head still unknown after it is the relay's fault. */
-	logRead: boolean
+	/** The head a log read after an unknown-head page must reach: still unknown after it, the relay is at fault. */
+	refusedHead: string | undefined
+	/** A head a whole log read left unknown: pages naming it are dropped without reading the log again. */
+	deadHead: string | undefined
 	/** The space's `Sync-Generation`, from the first answer that carried one (relay ADR 0001, decision 5). */
 	generation: string | undefined
+	/** The epochs whose keys this copy holds, from the envelopes addressed to its account (and its own appends). */
+	readonly epochs: Set<number>
+	/** The log length when a stale-log refusal last set `needsLog`: a log read that leaves it there is unexplained. */
+	refusedAt: number | undefined
 	readonly waiting: Map<string, PulledChange>
 	quarantine: Decoded[]
 	/** The owner restore owed in this space, or `undefined` when none is. */
@@ -92,12 +92,16 @@ export type DeviceSpace = {
 /** The one request a device has in flight (ADR 0002): it times out after a few ticks. A log read is its own request. */
 export type Outstanding = {
 	readonly id: string
-	readonly op: "push" | "pull" | "log" | "history"
+	readonly op: "push" | "pull" | "log" | "history" | "append"
 	readonly space: number
 	readonly sent: number
 	readonly keys: readonly string[]
 	readonly snapshot: ReadonlyMap<string, string>
 	readonly epoch: number
+	/** The membership entry an `append` sent, to join the device's log when the relay accepts it. */
+	readonly entry?: LogEntry
+	/** The envelopes that append carried, whose epochs for this device's account it then holds. */
+	readonly envelopes?: readonly Envelope[]
 }
 
 export type Device = {

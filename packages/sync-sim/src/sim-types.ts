@@ -42,6 +42,10 @@ export type Sim = {
 	restoresMatched: number
 	readonly failures: Failure[]
 	readonly counts: Record<string, number>
+	/** Membership entries of each kind appended after setup, counted by the relay's append hook. */
+	readonly appended: Record<string, number>
+	/** Appends refused `409 not-head`, whose events were dropped. */
+	membersLost: number
 	realTies: number
 	clones: number
 	texts: number

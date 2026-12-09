@@ -8,7 +8,7 @@ import { editLocal } from "./device-edit"
 import { logStateOf } from "./device-log"
 import type { DeviceSpace } from "./device-types"
 import { executeEvent } from "./execute"
-import { aSim, keyOf, logOf, modelOf, recordOf, signedChange } from "./fixture"
+import { aSim, grantEpochs, keyOf, logOf, modelOf, recordOf, signedChange } from "./fixture"
 import { newMemo, replayMemo } from "./memo"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
@@ -19,6 +19,7 @@ function withLogs(sim: Sim): void {
 	for (const device of sim.devices) {
 		for (const space of modelOf(sim, device.index).spaces.values()) {
 			space.log.push(...logOf(sim, space.index))
+			grantEpochs(sim, space)
 		}
 	}
 }

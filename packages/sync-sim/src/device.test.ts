@@ -8,7 +8,7 @@ import { logStateOf } from "./device-log"
 import { startPull } from "./device-pull"
 import { startPush } from "./device-push"
 import { type DeviceSpace, keyOf } from "./device-types"
-import { aSim, logOf, modelOf, signedChange } from "./fixture"
+import { aSim, grantEpochs, logOf, modelOf, signedChange } from "./fixture"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
 import { buildWorld } from "./world"
@@ -21,6 +21,7 @@ function ready(sim: Sim, index: number): DeviceSpace {
 	const space = modelOf(sim, index).spaces.get(0)
 	if (space === undefined) throw new Error(`device ${index} is not in space 0`)
 	space.log.push(...logOf(sim, 0))
+	grantEpochs(sim, space)
 	return space
 }
 

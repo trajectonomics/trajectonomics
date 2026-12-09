@@ -16,6 +16,10 @@ export type Trace = {
 
 export type Stats = {
 	readonly events: Readonly<Record<string, number>>
+	/** Membership entries of each kind the relay appended after setup, by kind (`add`, `set-role`, …). */
+	readonly appended: Readonly<Record<string, number>>
+	/** Appends the relay refused `409 not-head`, so the device dropped the event. */
+	readonly membersLost: number
 	readonly faults: Readonly<Record<string, number>>
 	readonly holds: number
 	readonly quarantines: number

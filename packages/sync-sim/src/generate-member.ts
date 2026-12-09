@@ -1,0 +1,93 @@
+import type { LogState, Role } from "@trajectonomics/sync-core"
+import type { Event, MemberOp } from "./events"
+import { pick } from "./random"
+import { roleIn } from "./roles"
+import type { SimDevice } from "./seam"
+import { accountOf, type Sim } from "./sim-types"
+
+const GRANTED: readonly Role[] = ["admin", "writer", "reader"]
+
+type Candidate = {
+	readonly device: SimDevice
+	readonly space: number
+	readonly state: LogState
+}
+
+/**
+ * A membership event: an owner's device, online, idle, owing no restore, holding the space with a
+ * replayable log, appends one entry. The op is chosen from that device's own log state: an `add`
+ * of a non-member (weighted sixfold while one exists, never drawn without one), a `set-role` of a
+ * non-owner member to a different granted role (never a move from admin or writer to reader in
+ * this PR), or a `rotate`.
+ */
+export function chooseMember(sim: Sim, rng: () => number): Event | undefined {
+	const candidates = sim.devices.flatMap((device) =>
+		device.online && !device.busy()
+			? device.spaces().flatMap((space) => candidateOf(sim, device, space))
+			: [],
+	)
+	if (candidates.length === 0) return undefined
+	const { device, space, state } = pick(rng, candidates)
+	const outsiders = sim.world.accounts.filter((account) => roleIn(state, account.id) === undefined)
+	const movable = state.members.filter(
+		(member) => member.role !== "owner" && allowedRoles(member.role).length > 0,
+	)
+	const op = weightedOp(rng, outsiders.length > 0, movable.length > 0)
+	return eventOf(sim, rng, device, space, op, outsiders, movable)
+}
+
+function candidateOf(sim: Sim, device: SimDevice, space: number): Candidate[] {
+	if (device.owesRestore(space)) return []
+	const state = device.view(sim, space).state
+	return state !== undefined && state.owner === accountOf(sim, device).id
+		? [{ device, space, state }]
+		: []
+}
+
+/** The roles a member may move to here: a granted role that differs, never reader from admin or writer. */
+function allowedRoles(current: Role): Role[] {
+	return GRANTED.filter(
+		(granted) =>
+			granted !== current &&
+			!(granted === "reader" && (current === "admin" || current === "writer")),
+	)
+}
+
+function weightedOp(rng: () => number, outsiders: boolean, movable: boolean): MemberOp {
+	const weights: ReadonlyArray<readonly [MemberOp, number]> = [
+		["add", outsiders ? 6 : 0],
+		["set-role", movable ? 1 : 0],
+		["rotate", 1],
+	]
+	const total = weights.reduce((sum, [, weight]) => sum + weight, 0)
+	let draw = rng() * total
+	for (const [op, weight] of weights) {
+		draw -= weight
+		if (draw < 0) return op
+	}
+	return "rotate"
+}
+
+function eventOf(
+	sim: Sim,
+	rng: () => number,
+	device: SimDevice,
+	space: number,
+	op: MemberOp,
+	outsiders: readonly { readonly index: number }[],
+	movable: readonly { readonly account_id: string; readonly role: Role }[],
+): Event {
+	const base = { tick: sim.tick, kind: "member" as const, device: device.index, space, op }
+	if (op === "add") {
+		const target = pick(rng, outsiders)
+		return { ...base, target: target.index, role: pick(rng, GRANTED) }
+	}
+	if (op === "rotate") return base
+	const member = pick(rng, movable)
+	const target = sim.world.accounts.find((account) => account.id === member.account_id)
+	return {
+		...base,
+		target: target?.index ?? 0,
+		role: pick(rng, allowedRoles(member.role)),
+	}
+}
