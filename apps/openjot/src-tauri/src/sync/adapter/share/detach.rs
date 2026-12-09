@@ -13,6 +13,8 @@ use super::{
 };
 use crate::sync::adapter::store;
 use crate::sync::adapter::{Departed, Session, now_ms};
+use crate::sync::core::log_rules::can_write;
+use crate::sync::core::log_state::member_of;
 use crate::sync::core::merge::RecordState;
 use crate::sync::engine::RecordKey;
 
@@ -118,6 +120,36 @@ pub fn move_ledger_home(
     }
     session.ledger_space = to.to_string();
     Ok(())
+}
+
+/// A demoted ledger holder goes home (cli ADR 0095, section 11a, reversible): when the ledger's space is not personal and this account
+/// holds a role there that cannot write (`reader` or `emergency`), the personal space tombstones its `sync.ledger` pointer (when live
+/// and naming that space) and the ledger moves home. The space stays joined, with its rows, so the person still reads it as a reader;
+/// a later promotion does not move the ledger back. Answers whether the ledger moved. The check reads the ledger space's log state as
+/// this run holds it, so the caller runs it after that space's own log step.
+pub fn demoted_ledger_home(db: &Mutex<Connection>, session: &mut Session) -> Result<bool, &'static str> {
+    let personal = session.personal_space.clone();
+    let ledger = session.ledger_space.clone();
+    if ledger == personal {
+        return Ok(false);
+    }
+    let demoted = session
+        .space(&ledger)
+        .and_then(|space| member_of(&space.state.log_state, &session.account_id))
+        .is_some_and(|member| !can_write(member.role));
+    if !demoted {
+        return Ok(false);
+    }
+    let pointer_names_ledger = session
+        .space(&personal)
+        .and_then(|space| space.state.record("sync.ledger", "ledger"))
+        .and_then(|record| record_text(record, "space_id"))
+        == Some(ledger.as_str());
+    if pointer_names_ledger {
+        super::delete_share_record(db, session, &personal, "sync.ledger", "ledger", now_ms())?;
+    }
+    move_ledger_home(db, session, &ledger, &personal)?;
+    Ok(true)
 }
 
 /// Drops a detached space's rows from the database and the session: its engine state, its owed re-sign list (held in the same row),

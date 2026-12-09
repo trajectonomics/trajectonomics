@@ -117,6 +117,11 @@ enum Request {
     Leave {
         space_id: String,
     },
+    SetRole {
+        space_id: String,
+        account_id: String,
+        role: String,
+    },
 }
 
 /// Runs one command on the phone in `dir`, with `stdin` as its input: `sync-phone <dir> <command>`. `relay_of` builds the relay
@@ -295,6 +300,14 @@ fn parse(command: &str, stdin: &str) -> Result<Request, String> {
         "leave" => Ok(Request::Leave {
             space_id: text(&object(stdin)?, "spaceId")?,
         }),
+        "set-role" => {
+            let input = object(stdin)?;
+            Ok(Request::SetRole {
+                space_id: text(&input, "spaceId")?,
+                account_id: text(&input, "accountId")?,
+                role: text(&input, "role")?,
+            })
+        }
         _ => Err("unknown command".to_string()),
     }
 }
@@ -577,6 +590,24 @@ fn execute<R: InviteRelay>(
                 ("kind", json!(reply.kind)),
                 ("n", json!(reply.n)),
                 ("ledgerMoved", json!(reply.ledger_moved)),
+            ]
+        }
+        Request::SetRole {
+            space_id,
+            account_id,
+            role,
+        } => {
+            let reply = block_on(share_commands::set_role_command(
+                &db, &service, space_id, account_id, role, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("accountId", json!(reply.account_id)),
+                ("from", json!(reply.from)),
+                ("to", json!(reply.to)),
+                ("n", json!(reply.n)),
+                ("newEpoch", json!(reply.new_epoch)),
+                value_field("resign", &reply.resign)?,
             ]
         }
     };
