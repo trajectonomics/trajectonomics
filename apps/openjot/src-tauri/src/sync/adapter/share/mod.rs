@@ -45,12 +45,12 @@ pub(crate) use entry::adopt_whole_log;
 
 pub(crate) use commands::{
     accept_command, admit_command, create_space_command, decline_command, invite_command,
-    join_space_command, leave_command, remove_command, requests_command,
+    join_space_command, leave_command, remove_command, requests_command, set_role_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
 pub use join::{accept, join_space};
 pub use ledger::{ledger_is_empty, switch_ledger};
-pub use members::{LeaveReply, RemoveOutcome, leave, remove};
+pub use members::{LeaveReply, RemoveOutcome, SetRoleReply, leave, remove, set_role};
 pub use records::{delete_share_record, write_share_records};
 
 const STORE_FAILED: &str = "store-failed";
@@ -68,6 +68,9 @@ const MEMBER_UNKNOWN: &str = "member-unknown";
 const NOT_A_MEMBER: &str = "not-a-member";
 const OWNER_CANNOT_LEAVE: &str = "owner-cannot-leave";
 const REMOVE_SELF: &str = "remove-self";
+const SELF_ROLE: &str = "self-role";
+const SAME_ROLE: &str = "same-role";
+const KEYS_NOT_VOUCHED: &str = "keys-not-vouched";
 const ALREADY_IN_HOUSEHOLD: &str = "already-in-household";
 const JOIN_NEEDS_EMPTY_LEDGER: &str = "join-needs-empty-ledger";
 

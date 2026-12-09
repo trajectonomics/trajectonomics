@@ -189,6 +189,41 @@ pub(crate) async fn leave_command<R: RelayPort>(
     result
 }
 
+/// `sync_set_role` through the relay `relay_of` builds: changes a member's role, and settles the lost-run flag like the others.
+pub(crate) async fn set_role_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    space_id: String,
+    account_id: String,
+    role: String,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<SetRoleReply, &'static str> {
+    let mut slot = service.session.lock().await;
+    let result = {
+        let session = slot.as_mut().ok_or(NO_SYNC_ACCOUNT)?;
+        let relay = relay_of(
+            &session.origin,
+            session.token.as_ref().map(|token| token.as_str()),
+        )?;
+        set_role(
+            db,
+            service.copies.as_deref(),
+            session,
+            &relay,
+            &space_id,
+            &account_id,
+            &role,
+        )
+        .await
+    };
+    if result == Err(STORE_FAILED)
+        && let Ok(mut lost) = service.lost.lock()
+    {
+        crate::sync::adapter::commands::settle_run(&mut slot, &mut lost, true);
+    }
+    result
+}
+
 fn str_error(code: &'static str) -> String {
     code.to_string()
 }
@@ -333,6 +368,27 @@ pub async fn sync_leave(
     leave_command(&db.0, &service, space_id, HttpRelay::new)
         .await
         .map_err(str_error)
+}
+
+/// Changes a member's role in a space (`sync_set_role`): `admin`, `writer` or `reader`.
+#[tauri::command]
+pub async fn sync_set_role(
+    db: State<'_, DbState>,
+    service: State<'_, SyncService>,
+    space_id: String,
+    account_id: String,
+    role: String,
+) -> Result<SetRoleReply, String> {
+    set_role_command(
+        &db.0,
+        &service,
+        space_id,
+        account_id,
+        role,
+        HttpRelay::new,
+    )
+    .await
+    .map_err(str_error)
 }
 
 /// The members of a space (`sync_members`).
