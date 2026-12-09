@@ -72,6 +72,14 @@ key can steer.
 
 - **`HttpRelay`** uses `reqwest`, which the app already has, with a 30-second timeout and
   `Authorization: Bearer <token>`. It returns each reply with its `Sync-Generation` header.
+- **The address (`origin_of`).** A turn-on or an add-phone checks the address the screens send and keeps its origin.
+  The screens' `relayUrl` (`apps/openjot/src/lib/sync.ts`) trims the typed text and reads a missing scheme as
+  `https://`; `origin_of` takes the text as it arrives. It accepts `https` with a host the URL parser takes, and `http`
+  only on a home host with an explicit port: loopback (`127.0.0.1`, `localhost`, `[::1]`) or a private IPv4 address
+  (10/8, 172.16/12, 192.168/16). The path is empty or `/`, and the text has no whitespace, `?`, `#` or `@`. The host
+  is ASCII letters, digits, `.`, `_`, `:`, `[`, `]` and `-`, or non-ASCII text that is neither whitespace nor a control
+  character. A refusal is `bad-relay-url`, and the address is never echoed.
+  (`origin_of_takes_the_addresses_the_screens_take_and_refuses_the_rest`.)
 - **Before sending:** every request body is checked with core's wire validators (`wire_push`,
   `wire_log`, `wire_pull`).
 - **On reply:** every body is read by `json.rs` and checked by core's validators (`wire_pull_response`

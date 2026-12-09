@@ -621,42 +621,59 @@ impl RelayPort for HttpRelay {
     }
 }
 
-/// The relay origin a text names, checked as the CLI checks `--relay`: `https`, or `http` on a loopback host with a
-/// port. No path other than `/`, no query, no fragment, no user info and no whitespace. The text is never echoed.
+/// The relay origin a text names, checked the way the screens' `relayUrl` (`apps/openjot/src/lib/sync.ts`) checks it:
+/// `https` with a host the URL parser takes, or `http` on a home host (loopback, or a private IPv4 address) with an
+/// explicit port. The path is empty or `/`, and the text has no whitespace, query, fragment or user info. The screens
+/// trim the text and add its scheme before they send it, so this takes the text as it arrives: no trimming and no
+/// default scheme. Every refusal is `bad-relay-url`, and the text is never echoed.
 pub fn origin_of(text: &str) -> Result<String, &'static str> {
     const BAD: &str = "bad-relay-url";
     if text.is_empty()
-        || text.chars().any(char::is_whitespace)
-        || text.contains('?')
-        || text.contains('#')
+        || text
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '?' | '#' | '@'))
     {
         return Err(BAD);
     }
     let (scheme, rest) = text.split_once("://").ok_or(BAD)?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return Err(BAD);
+    }
     let (authority, path) = match rest.find('/') {
         Some(at) => rest.split_at(at),
         None => (rest, ""),
     };
-    if !(path.is_empty() || path == "/") || authority.is_empty() || authority.contains('@') {
+    if !(path.is_empty() || path == "/") {
         return Err(BAD);
     }
-    let scheme = scheme.to_ascii_lowercase();
     let authority = authority.to_ascii_lowercase();
     let (host, port) = split_port(&authority).ok_or(BAD)?;
-    if host.is_empty() {
+    if host.is_empty() || !host.chars().all(host_character) {
         return Err(BAD);
     }
-    match scheme.as_str() {
-        "https" => Ok(format!("https://{authority}")),
-        "http" if port.is_some() && matches!(host, "127.0.0.1" | "localhost" | "[::1]") => {
-            Ok(format!("http://{authority}"))
-        }
-        _ => Err(BAD),
+    if scheme == "http" && (port.is_none() || !is_home_host(host)) {
+        return Err(BAD);
+    }
+    let origin = format!("{scheme}://{authority}");
+    reqwest::Url::parse(&origin).map_err(|_| BAD)?;
+    Ok(origin)
+}
+
+/// A character of a host: an ASCII letter, digit, `.`, `_`, `:`, `[`, `]` or `-`, or a non-ASCII character that is
+/// neither whitespace nor a control character. Whether the name is a host is for `reqwest::Url::parse` to say.
+fn host_character(c: char) -> bool {
+    if c.is_ascii() {
+        c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '[' | ']' | '-')
+    } else {
+        !c.is_whitespace() && !c.is_control()
     }
 }
 
-/// The host and the port of an authority. An IPv6 host is in brackets. A port must be digits.
+/// The host and the port of an authority, or `None` for any other shape. An IPv6 host is in brackets, and only nothing
+/// or `:` and digits may follow it. Any other host has at most one `:`, and a port after it is digits.
 fn split_port(authority: &str) -> Option<(&str, Option<&str>)> {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     if authority.starts_with('[') {
         let close = authority.find(']')?;
         let host = &authority[..=close];
@@ -664,16 +681,23 @@ fn split_port(authority: &str) -> Option<(&str, Option<&str>)> {
             "" => Some((host, None)),
             rest => {
                 let port = rest.strip_prefix(':')?;
-                (!port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
-                    .then_some((host, Some(port)))
+                digits(port).then_some((host, Some(port)))
             }
         };
     }
-    match authority.rsplit_once(':') {
-        Some((host, port)) => (!port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
-            .then_some((host, Some(port))),
+    match authority.split_once(':') {
         None => Some((authority, None)),
+        Some((host, port)) => (!port.contains(':') && digits(port)).then_some((host, Some(port))),
     }
+}
+
+/// Whether `http` may name this host: loopback (exactly `127.0.0.1`, `localhost` or `[::1]`), or an IPv4 address in
+/// 10/8, 172.16/12 or 192.168/16. `is_loopback` is not used, because it takes all of 127/8.
+fn is_home_host(host: &str) -> bool {
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]")
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_private())
 }
 
 /// The host part of an origin, for the status: the authority without the scheme.
@@ -694,7 +718,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
-    fn an_origin_is_https_or_loopback_http_with_a_port_and_nothing_else() {
+    fn an_origin_is_https_or_http_on_a_home_host_with_a_port_and_nothing_else() {
         assert_eq!(
             origin_of("https://sync.example.com"),
             Ok("https://sync.example.com".to_string())
@@ -729,6 +753,87 @@ mod tests {
             "https://sync.example.com:port",
         ] {
             assert_eq!(origin_of(refused), Err("bad-relay-url"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn origin_of_takes_the_addresses_the_screens_take_and_refuses_the_rest() {
+        for (typed, origin) in [
+            ("http://10.0.2.2:8787", "http://10.0.2.2:8787"),
+            ("http://10.255.255.255:8787/", "http://10.255.255.255:8787"),
+            ("http://192.168.1.5:8787", "http://192.168.1.5:8787"),
+            ("http://172.16.0.5:8787", "http://172.16.0.5:8787"),
+            ("http://172.31.255.255:80", "http://172.31.255.255:80"),
+            ("http://[::1]:8787", "http://[::1]:8787"),
+            ("http://LOCALHOST:8787", "http://localhost:8787"),
+            ("HTTP://LOCALHOST:8787", "http://localhost:8787"),
+            ("https://sync.example.com", "https://sync.example.com"),
+            (
+                "https://sync.example.com:443/",
+                "https://sync.example.com:443",
+            ),
+            ("https://ตัวอย่าง.com", "https://ตัวอย่าง.com"),
+        ] {
+            assert_eq!(origin_of(typed), Ok(origin.to_string()), "{typed}");
+        }
+        for refused in [
+            "",
+            "   ",
+            "ftp://host",
+            "http://172.15.0.1:80",
+            "http://172.32.0.1:80",
+            "http://nas.local:8787",
+            "http://nas.home.arpa:8787",
+            "http://localhost",
+            "http://10.0.2.2",
+            "http://[::1]",
+            "http://8.8.8.8:80",
+            "http://100.64.0.9:8787",
+            "http://127.0.0.2:80",
+            "http://010.0.0.1:80",
+            "http://0x7f.0.0.1:8787",
+            "http://999.0.0.1:8787",
+            "https://example.com/sync",
+            "https://example.com//",
+            "https://host:99999",
+            "https://999.0.0.1",
+            "https://a:b:8787",
+            "https://:8787",
+            "https://host:",
+            "https://[::1",
+            "https://[::1]x",
+            "https://user@host",
+            "https://host?x",
+            "https://host#x",
+            "https://sync\\admin",
+            "https://sync%41.example.com",
+        ] {
+            assert_eq!(origin_of(refused), Err("bad-relay-url"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn split_port_takes_one_colon_and_brackets_an_ipv6_host() {
+        assert_eq!(
+            split_port("sync.example.com"),
+            Some(("sync.example.com", None))
+        );
+        assert_eq!(
+            split_port("sync.example.com:443"),
+            Some(("sync.example.com", Some("443")))
+        );
+        assert_eq!(split_port("[::1]"), Some(("[::1]", None)));
+        assert_eq!(split_port("[::1]:8787"), Some(("[::1]", Some("8787"))));
+        for refused in [
+            "a:b:8787",
+            "a::8787",
+            "a:",
+            "a:+1",
+            "[::1",
+            "[::1]8787",
+            "[::1]:",
+        ] {
+            assert_eq!(split_port(refused), None, "{refused}");
         }
     }
 
