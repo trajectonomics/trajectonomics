@@ -75,12 +75,9 @@ describe("the expected versions at a tick, from the relay's store", () => {
 		expect(atOne[0]?.floor).toBe(C2)
 	})
 
-	test("the current version at its own tick, and a record created after the tick left out", () => {
+	test("a record unchanged since the tick, or created after it, is left out", () => {
 		const sim = twoVersions()
-		const atThree = expectedVersions(sim, 0, 3)
-		expect(atThree.map((expected) => expected.state.id)).toEqual(["n-1", "n-2"])
-		expect(atThree[0]?.state.fields["body"]).toEqual(["two", C2])
-		expect(atThree[0]?.floor).toBe(C2)
+		expect(expectedVersions(sim, 0, 3)).toEqual([])
 	})
 })
 

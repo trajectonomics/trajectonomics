@@ -105,7 +105,6 @@ describe("the re-stamp of an owner restore", () => {
 				),
 			],
 			cursor: 0,
-			pulled: new Map(),
 		}
 		finishRestore(sim, device, space, space.restore)
 		const after = space.records.get(key)
@@ -152,7 +151,6 @@ describe("the re-stamp of an owner restore", () => {
 				),
 			],
 			cursor: 0,
-			pulled: new Map(),
 		}
 		finishRestore(sim, device, space, space.restore)
 		const after = space.records.get(keyOf("note", "n-1"))
@@ -160,24 +158,18 @@ describe("the re-stamp of an owner restore", () => {
 		expect((after?.fields["deleted"]?.[1] ?? "") > clock).toBe(true)
 	})
 
-	test("a record with no history row takes its pulled current version", () => {
+	test("a record with no kept history row is left as it is", () => {
 		const sim = aSim(1)
 		const device = modelOf(sim, 0)
 		const space = ready(sim, 0)
 		startTick(sim)
 		editLocal(device, space, sim.tick, "note", "n-2", [["body", "local"]])
+		const before = space.records.get(keyOf("note", "n-2"))
 		sim.tick = 4
-		space.restore = {
-			toTick: 5,
-			phase: "restamp",
-			rows: [],
-			cursor: 0,
-			pulled: new Map([
-				["blind-n2", { type: "note", id: "n-2", fields: { body: ["pulled", at(toMsOf(1))] } }],
-			]),
-		}
+		space.restore = { toTick: 5, phase: "restamp", rows: [], cursor: 0 }
 		finishRestore(sim, device, space, space.restore)
-		expect(space.records.get(keyOf("note", "n-2"))?.fields["body"]?.[0]).toBe("pulled")
+		expect(space.records.get(keyOf("note", "n-2"))).toEqual(before)
+		expect(takeRestoredReports(device)[0]?.records).toEqual([])
 	})
 })
 

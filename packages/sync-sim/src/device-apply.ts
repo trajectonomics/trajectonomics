@@ -1,4 +1,4 @@
-import type { LogState, PulledChange, RecordState } from "@trajectonomics/sync-core"
+import type { LogState, PulledChange } from "@trajectonomics/sync-core"
 import { admit } from "./device-admit"
 import { decodeOne } from "./device-decode"
 import { logStateOf } from "./device-log"
@@ -21,11 +21,9 @@ export function processPage(
 	changes: readonly PulledChange[],
 	firstPull: boolean,
 	tick: number,
-	collect?: Map<string, RecordState>,
 ): void {
 	const decoded = changes.flatMap((change) => decodeOne(sim, space, state, change) ?? [])
-	const collected = collect ?? (space.restore?.phase === "pull" ? space.restore.pulled : undefined)
-	admit(sim, device, space, decoded, firstPull, tick, collected)
+	admit(sim, device, space, decoded, firstPull, tick)
 }
 
 /** Re-checks the clocks of the changes the clock check refused, once a day has passed for them (ADR 0006). */

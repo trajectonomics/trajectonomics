@@ -11,9 +11,10 @@ const PAGE = 1000
 
 /**
  * The versions at `toTick` as the checker computes them from the relay's store, independently of the
- * device: for each blind id, the row received at or before `toTick`'s time that was replaced after it
- * (a history row) or is still current. Each carries its floor, the greatest field clock of that blind
- * id's current row now. `sync.*` records are left out, as the device leaves them out.
+ * device: for each blind id, the history row received at or before `toTick`'s time and replaced after
+ * it. A record unchanged since `toTick` has no such row and is left as it is, as is a record created
+ * after it (#1421's design). Each carries its floor, the greatest field clock of that blind id's
+ * current row now. `sync.*` records are left out, as the device leaves them out.
  */
 export function expectedVersions(
 	sim: Sim,
@@ -26,7 +27,7 @@ export function expectedVersions(
 	const currentByBlind = new Map(current.map((row) => [row.blind_id, row]))
 	const floors = new Map<string, string>()
 	const versions: ExpectedVersion[] = []
-	for (const [blind, row] of pickedRows(store, current, toMs)) {
+	for (const [blind, row] of pickedRows(store, toMs)) {
 		const state = decodeChange(sim.world, space, row)
 		if (isSync(state)) continue
 		versions.push({ state, floor: floorOf(sim, space, blind, currentByBlind, floors, state) })
@@ -63,14 +64,10 @@ function greatestClock(state: RecordState): string {
 	return greatest
 }
 
-/** For each blind id, the row that stood at `toMs`: greatest `received_at` at or before it, then `seq`. */
-function pickedRows(
-	store: SpaceStore,
-	current: readonly StoredChange[],
-	toMs: number,
-): ReadonlyMap<string, StoredChange> {
+/** For each blind id replaced after `toMs`, the row that stood at it: greatest `received_at` at or before it, then `seq`. */
+function pickedRows(store: SpaceStore, toMs: number): ReadonlyMap<string, StoredChange> {
 	const picked = new Map<string, StoredChange>()
-	for (const row of [...allHistory(store, toMs), ...current]) {
+	for (const row of allHistory(store, toMs)) {
 		if (row.received_at > toMs) continue
 		const known = picked.get(row.blind_id)
 		if (

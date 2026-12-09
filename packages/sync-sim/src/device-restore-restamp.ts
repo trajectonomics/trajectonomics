@@ -39,13 +39,6 @@ export function finishRestore(
 		if (isSync(version)) continue
 		records.push(restampOne(device, space, version, sim.tick))
 	}
-	// A blind id with no kept row was never replaced after `toTick` (or was created after it, which the
-	// re-stamp then simply re-asserts): its pulled current version is the one at `toTick`.
-	const keptBlinds = new Set(kept.map((row) => row.blind_id))
-	for (const [blind, version] of owed.pulled) {
-		if (keptBlinds.has(blind) || isSync(version)) continue
-		records.push(restampOne(device, space, version, sim.tick))
-	}
 	space.restore = undefined
 	device.restoredReports.push({ space: space.index, toTick: owed.toTick, records })
 }

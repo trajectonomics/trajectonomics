@@ -6,8 +6,6 @@ export type OwedRestore = {
 	phase: "history" | "pull" | "restamp"
 	rows: HistoryRow[]
 	cursor: number
-	/** The current versions the restore pull read, by blind id: for a blind id with no kept history row. */
-	readonly pulled: Map<string, RecordState>
 }
 
 /** One history row as the relay answers it: the wire form, with the times the relay received and replaced it. */

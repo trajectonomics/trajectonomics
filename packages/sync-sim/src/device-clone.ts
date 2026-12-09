@@ -34,13 +34,7 @@ function copySpace(space: DeviceSpace): DeviceSpace {
 		waiting: new Map(space.waiting),
 		quarantine: [...space.quarantine],
 		restore:
-			space.restore === undefined
-				? undefined
-				: {
-						...space.restore,
-						rows: [...space.restore.rows],
-						pulled: new Map(space.restore.pulled),
-					},
+			space.restore === undefined ? undefined : { ...space.restore, rows: [...space.restore.rows] },
 		held: [...space.held],
 		reports: [...space.reports],
 	}

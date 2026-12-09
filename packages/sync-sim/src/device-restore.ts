@@ -13,7 +13,7 @@ import type { Sim } from "./sim-types"
 export function restoreOf(sim: Sim, device: Device, space: number, toTick: number): boolean {
 	const copy = device.spaces.get(space)
 	if (copy === undefined || copy.restore !== undefined) return false
-	copy.restore = { toTick, phase: "history", rows: [], cursor: 0, pulled: new Map() }
+	copy.restore = { toTick, phase: "history", rows: [], cursor: 0 }
 	stepRestore(sim, device, copy)
 	return true
 }
@@ -69,10 +69,5 @@ export function finishHistory(space: DeviceSpace, reply: Reply): void {
 	}
 	owed.rows.push(...(body.changes ?? []))
 	owed.cursor = body.cursor ?? owed.cursor
-	if (!body.more) {
-		owed.phase = "pull"
-		// The pull re-reads every current change from cursor 0: a record still current at `toTick`
-		// has no history row, so its pulled version is the only one the re-stamp can take for it.
-		space.cursor = 0
-	}
+	if (!body.more) owed.phase = "pull"
 }
