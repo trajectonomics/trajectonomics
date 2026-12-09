@@ -1,6 +1,6 @@
 ---
 title: นำเข้าใบแจ้งยอดบัตรเครดิตไทยจาก PDF บน Android ฟรี
-description: OpenJot นำเข้าใบแจ้งยอด PDF ที่ตั้งรหัสผ่านจาก KBank, CardX (SCB), KTC, Krungsri, Bangkok Bank, ttb, UOB และ AEON บนมือถือโดยตรง ไม่เก็บรหัสผ่าน และไม่บันทึกซ้ำเมื่อนำเข้าไฟล์เดิม
+description: OpenJot นำเข้าใบแจ้งยอดบัตรเครดิต PDF ที่ล็อกรหัสผ่านจาก KBank KTC Krungsri UOB และอีก 4 เจ้าได้บนมือถือ โดยไม่เก็บรหัสผ่าน และไม่บันทึกรายการซ้ำ
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07

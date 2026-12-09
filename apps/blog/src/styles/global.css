@@ -20,6 +20,8 @@
 @import "./list.css";
 @import "./grid.css";
 @import "./post.css";
+@import "./hub.css";
+@import "./breadcrumb.css";
 @import "./prose.css";
 
 /* A test fixture spells markup the blog never ships, so it must not become a stylesheet source. */

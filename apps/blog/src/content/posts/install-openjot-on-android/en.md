@@ -1,6 +1,6 @@
 ---
 title: How to install OpenJot on Android
-description: OpenJot (formerly MooJot) reads the payment slips your Thai banking apps save and logs every expense on your phone. It isn't open on Google Play yet, so here is the two-minute install from its APK file, with a video.
+description: Install OpenJot (formerly MooJot), the free Android app that logs expenses from your Thai bank slips, from its APK in two minutes, with a video.
 type: guide
 products: [openjot]
 publishedOn: 2026-11-23

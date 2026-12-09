@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { chromium, type Page } from "playwright-core"
+import { hubPath } from "../src/lib/hubs"
 import { buildPathOf, treePath } from "../src/lib/languages"
 import { BLOG_BASE } from "../src/lib/site"
 
@@ -18,6 +19,9 @@ const PAGES = Object.freeze([
 	{ name: "front-th", path: treePath("th", "/") },
 	{ name: "post-th", path: treePath("th", "/essays/one-answer-every-time/") },
 	{ name: "post-fallback", path: `${BLOG_BASE}/essays/software-factory/` },
+	{ name: "openjot-hub", path: hubPath("openjot", "en") },
+	{ name: "openjot-hub-th", path: hubPath("openjot", "th") },
+	{ name: "openjot-post", path: `${BLOG_BASE}/guides/budget-from-payday/` },
 	{ name: "not-found", path: `${BLOG_BASE}/missing/` },
 ])
 

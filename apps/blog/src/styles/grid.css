@@ -1,6 +1,12 @@
 /* The front page's compact heading bar and newest-first visual cover grid. */
 
+/* The heading and the hub links share one row: the links wrap under the title on a narrow screen. */
 .front-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px 24px;
 	padding: 28px 0 16px;
 	border-bottom: 1px solid var(--ds-color-border);
 }
@@ -9,6 +15,10 @@
 	.front-head {
 		padding: 36px 0 18px;
 	}
+}
+
+.front-hub-link {
+	font-size: 15px;
 }
 
 .front-title {

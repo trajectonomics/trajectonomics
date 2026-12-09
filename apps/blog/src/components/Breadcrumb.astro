@@ -1,0 +1,29 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the imports it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+
+interface Props {
+	/** The steps of the trail, in order. A step with no address is the page the reader is on. */
+	readonly steps: readonly { readonly label: string; readonly href?: string }[]
+	/** The landmark's name, in the page's Interface Language. */
+	readonly label: string
+}
+
+const { steps, label } = Astro.props
+---
+
+<nav class="breadcrumb meta-label" aria-label={label}>
+	<ol>
+		{
+			steps.map((step) => (
+				<li>
+					{step.href === undefined ? (
+						<span aria-current="page">{step.label}</span>
+					) : (
+						<a href={step.href}>{step.label}</a>
+					)}
+				</li>
+			))
+		}
+	</ol>
+</nav>
