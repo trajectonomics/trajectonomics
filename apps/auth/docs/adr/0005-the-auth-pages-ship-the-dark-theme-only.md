@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded by [ADR 0011](0011-the-auth-pages-ship-the-warm-cream-light-theme.md) on 2026-12-08: the auth pages ship the warm cream light Theme only.
+
 Accepted, 2026-12-01. Follows the Site's
 [ADR 0043](https://github.com/trajectonomics/trajectonomics/blob/main/apps/site/docs/adr/0043-the-site-ships-the-dark-theme-only.md).
 

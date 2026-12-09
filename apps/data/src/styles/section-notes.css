@@ -40,8 +40,10 @@
 	color: var(--ds-color-muted-foreground);
 }
 
+/* A link in running text is underlined, so colour alone never marks it (WCAG 1.4.1). */
 .section-notes-body a {
 	color: var(--ds-color-foreground);
+	text-decoration: underline;
 	text-underline-offset: 3px;
 }
 

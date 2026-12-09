@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded by [ADR 0023](0023-the-data-site-ships-the-warm-cream-light-theme.md) on 2026-12-08: the data site ships the warm cream light Theme only.
+
 Accepted, 2026-12-01. Supersedes
 [ADR 0017](0017-production-ships-the-dark-theme.md) and follows the Site's
 [ADR 0043](https://github.com/trajectonomics/trajectonomics/blob/main/apps/site/docs/adr/0043-the-site-ships-the-dark-theme-only.md).
