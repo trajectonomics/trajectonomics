@@ -1786,7 +1786,7 @@ fn log_author_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     };
     let author = Author {
         account_id: text(inputs, "author").to_string(),
-        signing_seed: hex(inputs, "signingSeed")?,
+        signing_seed: Zeroizing::new(hex(inputs, "signingSeed")?),
     };
     let kind = Kind::parse(text(inputs, "kind"))
         .unwrap_or_else(|| panic!("the vector's kind `{}` is not a kind", text(inputs, "kind")));

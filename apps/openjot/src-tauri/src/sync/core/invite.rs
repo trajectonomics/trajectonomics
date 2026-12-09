@@ -102,8 +102,8 @@ pub fn make_join_request(
 
 /// Checks a join request as the inviter's device does (ADR 0010, decision 3), in this order: its shape, its
 /// MAC (in constant time), then its card. The invite id comes from the secret, never from the relay. A
-/// hostile request is a refusal, not an error: an `Err` means the caller's own secret or space id is not
-/// well formed, which the TypeScript check throws for too.
+/// hostile request, or a malformed secret or space id of the caller's own, is a refusal (`bad-shape`), not an
+/// error, as the TypeScript check returns it; an `Err` is an internal failure only.
 pub fn check_join_request(
     secret: &[u8],
     space_id: &str,

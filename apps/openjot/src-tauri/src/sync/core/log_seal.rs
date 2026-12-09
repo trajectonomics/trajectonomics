@@ -13,11 +13,18 @@ use super::log_envelopes::Envelope;
 use super::log_state::Member;
 use super::order::compare_utf8;
 
-/// The keys one epoch uses: its space key, and the index key the space keeps for its life (ADR 0003).
-#[derive(Clone, Debug)]
+/// The keys one epoch uses: its space key, and the index key the space keeps for its life (ADR 0003). `Debug`
+/// never prints them.
+#[derive(Clone)]
 pub struct EpochKeys {
     pub space_key: Zeroizing<Vec<u8>>,
     pub index_key: Zeroizing<Vec<u8>>,
+}
+
+impl std::fmt::Debug for EpochKeys {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EpochKeys { .. }")
+    }
 }
 
 /// A recipient of an envelope: its account id, and its X25519 public key as lowercase hex.
