@@ -73,7 +73,7 @@ The principle behind most of these: **make the return trip cheap.** A person lea
 |---|---|---|---|---|
 | I9 | Auto scan on return when the person was away more than about a minute, instead of the 10-minute cooldown | 1 pull or 3 taps after paying in the bank app | J1 | `autoScan.ts:9` |
 | I10 | Summary list rows get Home's quick category picker; budgets get inline edit and an undo on delete | 3 taps per category change; about 6 per budget edit | — | `CategoryRecordsView.svelte:172-182`, `SummaryView.svelte:956-963` |
-| I20 | A QR code carries the server address and token to the next phone | 2 taps and 2 fields on rows 45 and 49, and the token copy when it comes from another app | — | `SyncSetup.svelte:373-398` (the address and token fields) |
+| I20 | A QR code carries the server address and token to the next phone | 2 taps and 2 fields on rows 45 and 49, and the token copy when it comes from another app | — | `SyncSetup.svelte:398-423` (the address and token fields) |
 
 ### Bigger changes (medium effort)
 

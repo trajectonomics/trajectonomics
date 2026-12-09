@@ -176,7 +176,7 @@
     <p class="text-xs text-[var(--text-secondary)]">{countLabel(status.reviewFlags, lang, "syncReviewOne", "syncReview")}</p>
   {/if}
   {#if status.notice === "copy-failed"}
-    <p class="text-xs text-rose-600 dark:text-rose-300">{t(lang, "syncCopyFailed")}</p>
+    <p class="text-xs text-rose-700 dark:text-rose-300">{t(lang, "syncCopyFailed")}</p>
   {/if}
 {/snippet}
 
@@ -228,7 +228,7 @@
         <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncIntroServer")}</p>
       </div>
       {#if offNotice !== null}
-        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
+        <p role="alert" class="text-xs leading-snug text-rose-700 dark:text-rose-300">
           {text(offNotice)}{#if offNotice.word.showCode && offNotice.code !== null}<br />{codeOf(offNotice)}{/if}
         </p>
       {/if}
@@ -255,7 +255,7 @@
         {@render secondaryButton("accountTryAgain", tryAgain)}
       {/if}
       {#if offFailure !== null}
-        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
+        <p role="alert" class="text-xs leading-snug text-rose-700 dark:text-rose-300">
           {text(offFailure)}{#if offFailure.word.showCode && offFailure.code !== null}<br />{codeOf(offFailure)}{/if}
         </p>
       {/if}

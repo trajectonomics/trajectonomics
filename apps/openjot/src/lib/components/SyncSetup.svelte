@@ -432,7 +432,7 @@
         </span>
       </label>
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
+        <p role="alert" class="text-xs leading-snug text-rose-700 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -538,7 +538,7 @@
           />
         </label>
         {#if mismatch}
-          <p role="alert" class="text-xs text-rose-600 dark:text-rose-300">{t(lang, "syncPasswordMismatch")}</p>
+          <p role="alert" class="text-xs text-rose-700 dark:text-rose-300">{t(lang, "syncPasswordMismatch")}</p>
         {/if}
         <button
           type="button"
@@ -550,7 +550,7 @@
       {/if}
 
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
+        <p role="alert" class="text-xs leading-snug text-rose-700 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -646,7 +646,7 @@
       {/if}
       <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncAddNote")}</p>
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
+        <p role="alert" class="text-xs leading-snug text-rose-700 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
@@ -729,10 +729,10 @@
         {/each}
       </div>
       {#if checkWrong}
-        <p role="alert" class="text-xs text-rose-600 dark:text-rose-300">{t(lang, "syncCheckWrong")}</p>
+        <p role="alert" class="text-xs text-rose-700 dark:text-rose-300">{t(lang, "syncCheckWrong")}</p>
       {/if}
       {#if word !== null}
-        <p role="alert" class="text-xs leading-snug text-rose-600 dark:text-rose-300">
+        <p role="alert" class="text-xs leading-snug text-rose-700 dark:text-rose-300">
           {wordText}{#if codeLine !== ""}<br />{codeLine}{/if}
         </p>
       {/if}
