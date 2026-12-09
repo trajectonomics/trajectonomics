@@ -11,10 +11,9 @@ use serde_json::{Map, Value, json};
 
 use super::convert::to_serde;
 use super::end_state::end_state;
-use super::keyring::Keyring;
-use super::state::{BundleState, EngineState, RecordWire, StateParts};
+use super::harness::start_of;
 use super::{Env, Input, Output, step};
-use crate::sync::core::bytes::{FixedRandom, from_hex};
+use crate::sync::core::bytes::FixedRandom;
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::vectors::{VECTORS, expand_inputs};
 
@@ -45,82 +44,6 @@ pub(super) fn expanded(file: &Value) -> Result<Value, String> {
     );
     let inputs = from_serde(&json!({ "start": file["start"], "steps": file["steps"] }));
     Ok(to_serde(&expand_inputs(&inputs, &defs)))
-}
-
-/// The device a scenario's `start` describes: its replayed log, records, clock and keys (`startDevice`).
-pub(super) fn start_of(start: &Value) -> Result<(EngineState, Keyring), String> {
-    let text = |name: &str| {
-        start
-            .get(name)
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| format!("start.{name} is not text"))
-    };
-    let integer = |name: &str| {
-        start
-            .get(name)
-            .and_then(Value::as_i64)
-            .ok_or_else(|| format!("start.{name} is not a whole number"))
-    };
-    let log = start
-        .get("log")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "start.log is not an array".to_string())?
-        .iter()
-        .map(from_serde)
-        .collect();
-    let records = start
-        .get("records")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "start.records is not an array".to_string())?
-        .iter()
-        .map(|record| {
-            serde_json::from_value::<RecordWire>(record.clone())
-                .map(RecordWire::into_record)
-                .map_err(|error| error.to_string())
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let bundle = match start.get("bundle") {
-        None | Some(Value::Null) => None,
-        Some(bundle) => Some(BundleState {
-            account_id: bundle
-                .get("accountId")
-                .and_then(Value::as_str)
-                .ok_or_else(|| "start.bundle.accountId is not text".to_string())?
-                .to_string(),
-            trusted_signing_key: from_hex(
-                bundle
-                    .get("trustedSigningKey")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| "start.bundle.trustedSigningKey is not text".to_string())?,
-            )
-            .map_err(|error| error.message)?,
-            last_seen_version: bundle
-                .get("lastSeenVersion")
-                .and_then(Value::as_i64)
-                .ok_or_else(|| "start.bundle.lastSeenVersion is not a whole number".to_string())?,
-        }),
-    };
-    let state = EngineState::from_parts(StateParts {
-        me: text("me")?,
-        space_id: text("spaceId")?,
-        log,
-        remembered: None,
-        records,
-        clock: text("clock")?,
-        highest_seq: integer("highestSeq")?,
-        first_pull: start
-            .get("firstPull")
-            .and_then(Value::as_bool)
-            .ok_or_else(|| "start.firstPull is not a boolean".to_string())?,
-        bundle,
-        held: Vec::new(),
-        quarantined: Vec::new(),
-        pending: Vec::new(),
-        ..StateParts::default()
-    })?;
-    let keys = Keyring::from_json(start)?;
-    Ok((state, keys))
 }
 
 /// A scenario step as an [`Input`]: a client's edit, or the relay's message of the named kind.
