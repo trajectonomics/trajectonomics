@@ -30,6 +30,8 @@ export const SCENARIO_DEFS: LogDefs = {
 		from: "ana",
 		entries: tailOf(ANA, [add("ana", "mcp", "reader", "all", 1)]),
 	},
+	"scenario-dee-reader": { from: "cause", take: 5 },
+	"scenario-dee-writer": { from: "cause", take: 6 },
 	"scenario-al-demoted": {
 		from: "ana-al",
 		// The demotion takes a right away, so it starts epoch 2 (log-plan's planSetRole).
