@@ -22,6 +22,7 @@ mod phone_tests;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use rand_core::{OsRng, RngCore};
@@ -51,15 +52,17 @@ impl SyncService {
     }
 }
 
-/// The open session: the account's keys and the engine state, once they are unlocked or turned on.
+/// The open session: the account's keys, and every space the phone syncs, each with its own engine state and epoch keys.
 pub struct Session {
     pub account_id: String,
     /// The relay's origin, as `relay::origin_of` checks it.
     pub origin: String,
     /// The relay's bearer token, in memory only. The keystore blob holds it.
     pub token: Option<Zeroizing<String>>,
-    pub state: EngineState,
-    pub keyring: Keyring,
+    /// The space the ledger syncs with. Its records are the ones the mapper maps to OpenJot's tables (ADR 0010, decision 7).
+    pub ledger_space: String,
+    /// Each space this phone syncs, by space id.
+    pub spaces: BTreeMap<String, SyncedSpace>,
     /// The fixed code of the last run's problem, or `None` when the last run finished.
     pub problem: Option<String>,
     /// A fixed notice the status shows, such as `copy-failed`.
@@ -68,6 +71,36 @@ pub struct Session {
     pub warnings: Vec<String>,
     /// When the last run finished, in ms since the Unix epoch.
     pub last_run_at: Option<i64>,
+}
+
+/// One space this phone syncs: its engine state, and the epoch keys the phone has opened for it. Each space has its own keyring,
+/// built from the account's identity (`Keyring::of_identity`), so a space's keys never mix with another's.
+pub struct SyncedSpace {
+    pub state: EngineState,
+    pub keyring: Keyring,
+}
+
+impl Session {
+    /// The spaces one run syncs, in order. The ledger space is the only one: another space's records have no mapper yet
+    /// (ADR 0010, decisions 7 and 8).
+    pub fn spaces_to_sync(&self) -> Vec<String> {
+        vec![self.ledger_space.clone()]
+    }
+
+    /// The space's state and keys, or `None` when the phone holds no such space.
+    pub fn space(&self, space_id: &str) -> Option<&SyncedSpace> {
+        self.spaces.get(space_id)
+    }
+
+    /// The space's state and keys, mutably.
+    pub fn space_mut(&mut self, space_id: &str) -> Option<&mut SyncedSpace> {
+        self.spaces.get_mut(space_id)
+    }
+
+    /// The ledger space's state and keys.
+    pub fn ledger(&self) -> Option<&SyncedSpace> {
+        self.space(&self.ledger_space)
+    }
 }
 
 /// The time in ms since the Unix epoch. The engine never reads it: it gets it through `Env`.

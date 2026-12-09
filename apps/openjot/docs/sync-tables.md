@@ -67,7 +67,8 @@ sync's own state.
 | `sync_extra_fields` | Sync's own state: the fields the mapper received but OpenJot has no column for (unknown fields, and the shadow of each ledger field), kept with their clocks so they go back out unchanged ([sync-mapper.md](sync-mapper.md)). |
 | `sync_held_records` | Sync's own state: whole records the mapper holds instead of writing: an unmapped type, a parent that has not arrived, a duplicate, or a currency other than THB. |
 | `sync_review` | Sync's own state: the Needs review flags on the records the mapper wrote or held. |
-| `sync_engine` | Sync's own state: the one row of this phone's engine state, the signed key bundle, the relay's origin, the account id and the last run's time. It never holds a secret: the account root key and the relay's token live only in the keystore blob ([sync-adapter.md](sync-adapter.md), "What is stored"). |
+| `sync_engine` | Sync's own state on this phone, one row: the signed key bundle, the relay's origin, the account id, the last run's time and the space the ledger syncs with (`ledger_space`). Each space's engine state is in `sync_spaces`. It never holds a secret: the account root key and the relay's token live only in the keystore blob ([sync-adapter.md](sync-adapter.md), "What is stored"). |
+| `sync_spaces` | One row per space this phone syncs (root ADR 0010): the space id, its kind (`personal`, `household` or `summary`) and that space's engine state. `sync_engine.ledger_space` names the one whose records map to OpenJot's tables. It holds no secret either. |
 | `sync_field_clocks` | Sync's own state: the clock of each field edited after its row's base. |
 
 ## Adding a table
