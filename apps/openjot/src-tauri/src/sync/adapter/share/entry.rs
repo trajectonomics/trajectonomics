@@ -232,7 +232,7 @@ pub async fn append_entry<R: RelayPort>(
     space_id: &str,
     kind: Kind,
     body: &JsonObject,
-    wanted: fn(&LogState) -> bool,
+    wanted: impl Fn(&LogState) -> bool,
 ) -> Result<Append, &'static str> {
     let me = session.account_id.clone();
     for attempt in 0..2 {

@@ -164,6 +164,31 @@ pub(crate) async fn remove_command<R: RelayPort>(
     result
 }
 
+/// `sync_leave` through the relay `relay_of` builds. A run inside the leave that lost its state settles the slot, as
+/// `remove_command` does.
+pub(crate) async fn leave_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    space_id: String,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<LeaveReply, &'static str> {
+    let mut slot = service.session.lock().await;
+    let result = {
+        let session = slot.as_mut().ok_or(NO_SYNC_ACCOUNT)?;
+        let relay = relay_of(
+            &session.origin,
+            session.token.as_ref().map(|token| token.as_str()),
+        )?;
+        leave(db, service.copies.as_deref(), session, &relay, &space_id).await
+    };
+    if result == Err(STORE_FAILED)
+        && let Ok(mut lost) = service.lost.lock()
+    {
+        crate::sync::adapter::commands::settle_run(&mut slot, &mut lost, true);
+    }
+    result
+}
+
 fn str_error(code: &'static str) -> String {
     code.to_string()
 }
@@ -296,6 +321,18 @@ pub async fn sync_remove(
     )
     .await
     .map_err(str_error)
+}
+
+/// Leaves a space this account belongs to, detaching it from this phone (`sync_leave`).
+#[tauri::command]
+pub async fn sync_leave(
+    db: State<'_, DbState>,
+    service: State<'_, SyncService>,
+    space_id: String,
+) -> Result<LeaveReply, String> {
+    leave_command(&db.0, &service, space_id, HttpRelay::new)
+        .await
+        .map_err(str_error)
 }
 
 /// The members of a space (`sync_members`).
