@@ -8,11 +8,16 @@ import type { Candidate, Deps } from "./types"
  * During a restore sync a merge that leaves the local record different from the relay's marks the
  * record dirty, so this device pushes what the relay lacks.
  */
-export function applyRecord(d: Working, ctx: Deps, { seq, record }: Candidate): void {
+export function applyRecord(
+	d: Working,
+	ctx: Deps,
+	{ seq, record, author, headN }: Candidate,
+): void {
 	const key = keyOf(record.type, record.id)
 	const local = d.records.get(key)
 	const next = local === undefined ? record : mergeRecords(local, record).state
 	d.records.set(key, next)
+	if (headN !== undefined) d.origins.set(key, { author, headN })
 	if (d.restore !== undefined && !sameFields(next, record)) {
 		d.dirty.set(key, { type: record.type, id: record.id })
 	}

@@ -7,7 +7,8 @@ import { endStateOf } from "./scenario-end-state"
 import { pull } from "./scenario-pull"
 import { recheck } from "./scenario-recheck"
 import { clockStep, generationStep } from "./scenario-session"
-import { type Device, headOf, keyOf, startDevice } from "./scenario-state"
+import { startDevice } from "./scenario-start"
+import { type Device, headOf, keyOf } from "./scenario-state"
 import { bundleStep, envelope } from "./scenario-trust"
 import type { Outcome, Scenario, Step, Verdict } from "./scenario-types"
 
@@ -92,6 +93,7 @@ function deletion(device: Device, notice: DeletionNotice): Verdict {
 	})
 	if (!result.ok) return { verdict: "refused", problem: result.problem }
 	device.records.clear()
+	device.origins.clear()
 	device.held.length = 0
 	device.sync.length = 0
 	device.quarantined.length = 0
@@ -106,5 +108,6 @@ function edit(device: Device, step: Extract<Step, { readonly client: "edit" }>):
 	const key = keyOf(step.type, step.id)
 	const local: RecordState = device.records.get(key) ?? { type: step.type, id: step.id, fields: {} }
 	device.records.set(key, setField(local, step.field, step.value, device.clock))
+	device.origins.set(key, { author: device.start.me, headN: device.logState.n })
 	return { verdict: "applied" }
 }

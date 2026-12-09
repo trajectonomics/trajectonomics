@@ -29,6 +29,7 @@ export function deletion(d: Working, notice: DeletionNotice): Verdict {
 	})
 	if (!result.ok) return { verdict: "refused", problem: result.problem }
 	d.records.clear()
+	d.origins.clear()
 	d.held = []
 	d.sync = []
 	d.quarantined = []

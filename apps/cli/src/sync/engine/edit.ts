@@ -15,6 +15,7 @@ export function edit(d: Working, ctx: Deps, input: EditInput): Verdict {
 	const key = keyOf(input.type, input.id)
 	d.quarantined = d.quarantined.filter((item) => keyOf(item.record.type, item.record.id) !== key)
 	writeField(d, at, input.type, input.id, input.field, input.value)
+	d.origins.set(key, { author: d.me, headN: d.logState.n })
 	return { verdict: "applied" }
 }
 

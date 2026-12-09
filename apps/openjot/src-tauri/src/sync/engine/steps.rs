@@ -14,7 +14,8 @@ use super::convert::to_serde;
 use super::keyring::{EpochKeys, Keyring};
 use super::push::encodable;
 use super::state::{
-    Candidate, EngineState, EnvelopeWire, RecordKey, RecordWire, envelope_wire, heads_of,
+    Candidate, EngineState, EnvelopeWire, RecordKey, RecordOrigin, RecordWire, envelope_wire,
+    heads_of,
 };
 use crate::sync::core::base64url::{from_base64url, to_base64url};
 use crate::sync::core::bundle::{BundleExpectation, verify_key_bundle};
@@ -163,6 +164,7 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
     match check_deletion_notice(&notice, Some(state.log.as_slice()), &options) {
         DeletionCheck::Accepted(_) => {
             state.records.clear();
+            state.origins.clear();
             state.held.clear();
             state.held_changes.clear();
             state.pending.clear();
@@ -297,6 +299,13 @@ pub(super) fn edit(
             }
             let key = RecordKey::of(&record);
             state.put_record(record);
+            state.origins.insert(
+                key.clone(),
+                RecordOrigin {
+                    author: state.me.clone(),
+                    head_n: state.log_state.n,
+                },
+            );
             state.clock = clock;
             drop_quarantined(state, &key);
             mark_dirty(state, key);
@@ -367,6 +376,13 @@ fn take_local_record(
     }
     state.clock = clock;
     state.put_record(changed);
+    state.origins.insert(
+        key.clone(),
+        RecordOrigin {
+            author: state.me.clone(),
+            head_n: state.log_state.n,
+        },
+    );
     drop_quarantined(state, &key);
     mark_dirty(state, key);
     Ok(())

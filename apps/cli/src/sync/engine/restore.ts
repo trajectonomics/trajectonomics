@@ -1,6 +1,7 @@
 import { fromBase64url, fromHex } from "@trajectonomics/sync-core"
-import type { EngineSnapshot, WaitingJson } from "./snapshot"
-import { dirtyEntry, keysEntry, recordEntry, signerOf } from "./start"
+import type { EngineSnapshot } from "./snapshot"
+import type { WaitingJson } from "./snapshot-waiting"
+import { dirtyEntry, keysEntry, originsOf, recordEntry, signerOf } from "./start"
 import type { BundleState, EngineState } from "./state"
 import type { KeyHex, WaitingChange } from "./types"
 
@@ -44,6 +45,7 @@ export function startFromSnapshot(snapshot: EngineSnapshot, secrets: EngineSecre
 		waiting: snapshot.waiting.map(waitingOf),
 		sync: [...snapshot.sync],
 		relaySeqs: new Map(Object.entries(snapshot.relaySeqs)),
+		origins: originsOf(snapshot.origins),
 		dirty: new Map(snapshot.dirty.map(dirtyEntry)),
 		batch: snapshot.batch === null ? undefined : [...snapshot.batch],
 		cleanSincePush: snapshot.cleanSincePush,

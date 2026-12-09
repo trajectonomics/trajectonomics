@@ -89,7 +89,8 @@ fn candidate(seq: i64, id: &str, blind: &str) -> Candidate {
             )]),
         },
         blind: blind.to_string(),
-        restore: false,
+        cause: None,
+        head_n: None,
     }
 }
 

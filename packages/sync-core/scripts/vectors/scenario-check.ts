@@ -1,23 +1,13 @@
 import { receive } from "../../src/clock"
-import {
-	checkChange,
-	currentKeyOf,
-	decryptRecord,
-	fromHex,
-	type PulledChange,
-	type RecordPlaintext,
-	SyncError,
-	toHex,
-	verifyChange,
-} from "../../src/index"
+import { currentKeyOf, type PulledChange, type RecordPlaintext, toHex } from "../../src/index"
 import type { RecordState } from "../../src/merge"
+import { authorProblem, decrypt } from "./scenario-check-author"
 import { fieldsOf } from "./scenario-fields"
 import {
 	type Candidate,
 	type Checked,
 	type Device,
 	type Fields,
-	type Keys,
 	type Kind,
 	keyOf,
 } from "./scenario-state"
@@ -52,48 +42,6 @@ export function waits(device: Device, change: PulledChange, refused: string): bo
 	)
 }
 
-/** The refusal for a change whose author is not a writer, or whose signature does not verify under its key. */
-function authorProblem(device: Device, change: PulledChange): string | undefined {
-	const { author } = change
-	const key = currentKeyOf(device.logState, author)
-	const verified =
-		key !== undefined &&
-		verifyChange({
-			publicKey: key,
-			signature: change.signature,
-			spaceId: fromHex(device.start.spaceId),
-			author,
-			epoch: change.epoch,
-			logHead: change.log_head,
-			blindId: change.blind_id,
-			ciphertext: change.ciphertext,
-			cause: change.cause,
-		})
-	const validity = checkChange(
-		{ author, logHead: toHex(change.log_head), verified },
-		device.logState,
-		device.knownHeads,
-	)
-	if (validity.valid) return undefined
-	return key !== undefined && !verified ? "bad-signature" : "not-a-writer"
-}
-
-function decrypt(device: Device, change: PulledChange, keys: Keys): RecordPlaintext | string {
-	try {
-		return decryptRecord({
-			spaceKey: keys.spaceKey,
-			indexKey: keys.indexKey,
-			spaceId: fromHex(device.start.spaceId),
-			epoch: change.epoch,
-			blindId: change.blind_id,
-			ciphertext: change.ciphertext,
-		})
-	} catch (error) {
-		if (error instanceof SyncError) return error.code
-		throw error
-	}
-}
-
 /** The candidate a decrypted record makes, or the refusal of its fields or its clocks. The change's cause travels with both. */
 function inspect(device: Device, change: PulledChange, plaintext: RecordPlaintext): Checked {
 	const { seq, author, cause } = change
@@ -103,10 +51,12 @@ function inspect(device: Device, change: PulledChange, plaintext: RecordPlaintex
 	const accepted = Object.values(fields).every(
 		([, clock]) => receive(device.clock, clock, device.nowMs).accepted,
 	)
-	const quarantine = { seq, author, blind: toHex(change.blind_id), record, cause }
+	const headIdx = device.knownHeads.indexOf(toHex(change.log_head))
+	const headN = headIdx >= 0 ? headIdx : undefined
+	const quarantine = { seq, author, blind: toHex(change.blind_id), record, cause, headN }
 	if (!accepted) return { seq, refused: "clock-ahead", quarantine }
 	const local = device.records.get(keyOf(record.type, record.id))
-	const candidate: Candidate = { seq, author, kind: kindOf(local, fields), record, cause }
+	const candidate: Candidate = { seq, author, kind: kindOf(local, fields), record, cause, headN }
 	return { seq, candidate }
 }
 

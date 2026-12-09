@@ -2,7 +2,7 @@ import { fromHex, type RecordState, replayLog } from "@trajectonomics/sync-core"
 import type { EngineStart } from "./input"
 import { headOf, keyOf } from "./keys"
 import type { EngineState, Keys, Signer } from "./state"
-import type { KeyHex, RecordKey } from "./types"
+import type { KeyHex, RecordKey, RecordOrigin } from "./types"
 
 /**
  * The engine a start describes. It throws only on a broken start: a log that does not replay, or a
@@ -23,6 +23,7 @@ export function startEngine(start: EngineStart): EngineState {
 		knownHeads: start.log.map(headOf),
 		keys: new Map(start.keys.map(keysEntry)),
 		records: new Map(start.records.map(recordEntry)),
+		origins: originsOf(start.origins),
 		clock: start.clock,
 		highestSeq: start.highestSeq,
 		firstPull: start.firstPull,
@@ -47,6 +48,13 @@ export function startEngine(start: EngineStart): EngineState {
 		generation: start.generation ?? null,
 		restore: undefined,
 	}
+}
+
+/** The origins a start or a snapshot holds, as a map under each record's key. Absent means none. */
+export function originsOf(
+	origins: Readonly<Record<string, RecordOrigin>> | undefined,
+): Map<string, RecordOrigin> {
+	return new Map(Object.entries(origins ?? {}))
 }
 
 /** The signer a start or a snapshot's secrets name, with its seed as bytes. */

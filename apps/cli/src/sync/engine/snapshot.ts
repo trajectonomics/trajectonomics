@@ -1,33 +1,9 @@
-import type {
-	Clock,
-	LogEntry,
-	LogState,
-	PulledChange,
-	RecordState,
-	Remembered,
-} from "@trajectonomics/sync-core"
-import { compareUtf8, toBase64url } from "@trajectonomics/sync-core"
+import type { Clock, LogEntry, LogState, RecordState, Remembered } from "@trajectonomics/sync-core"
+import { compareUtf8 } from "@trajectonomics/sync-core"
 import { sortRecords } from "./keys"
+import { type WaitingJson, waitingJson } from "./snapshot-waiting"
 import type { EngineState } from "./state"
-import type { BatchItem, Candidate, QuarantinedChange, RecordKey, WaitingChange } from "./types"
-
-/** A pulled change as JSON: its binary fields in unpadded base64url, as the relay sends them. */
-export type PulledJson = Omit<
-	PulledChange,
-	"blind_id" | "log_head" | "ciphertext" | "signature"
-> & {
-	readonly blind_id: string
-	readonly log_head: string
-	readonly ciphertext: string
-	readonly signature: string
-}
-
-/** A waiting change as JSON. */
-export type WaitingJson = {
-	readonly seq: number
-	readonly blind: string
-	readonly change: PulledJson
-}
+import type { BatchItem, Candidate, QuarantinedChange, RecordKey, RecordOrigin } from "./types"
 
 /**
  * Everything the engine keeps, as plain JSON. Keys, the identity's private key, the Ed25519 seed and the
@@ -54,6 +30,8 @@ export type EngineSnapshot = {
 	readonly waiting: readonly WaitingJson[]
 	readonly sync: readonly Candidate[]
 	readonly relaySeqs: Readonly<Record<string, number>>
+	/** Absent in a snapshot saved before the field existed, which loads with no origins. */
+	readonly origins?: Readonly<Record<string, RecordOrigin>>
 	readonly dirty: readonly RecordKey[]
 	readonly batch: readonly BatchItem[] | null
 	readonly cleanSincePush: boolean
@@ -87,27 +65,12 @@ export function snapshotOf(state: EngineState): EngineSnapshot {
 		waiting: state.waiting.map(waitingJson),
 		sync: [...state.sync],
 		relaySeqs: Object.fromEntries(state.relaySeqs),
+		origins: Object.fromEntries(state.origins),
 		dirty: [...state.dirty.values()].map(({ type, id }) => ({ type, id })),
 		batch: state.batch === undefined ? null : [...state.batch],
 		cleanSincePush: state.cleanSincePush,
 		lastAppliedSeq: state.lastAppliedSeq,
 		generation: state.generation,
 		restore: state.restore === undefined ? null : [...state.restore].sort(compareUtf8),
-	}
-}
-
-/** A waiting change as JSON, its wire change's bytes in base64url. */
-export function waitingJson({ seq, blind, change }: WaitingChange): WaitingJson {
-	const { blind_id, log_head, ciphertext, signature, ...rest } = change
-	return {
-		seq,
-		blind,
-		change: {
-			...rest,
-			blind_id: toBase64url(blind_id),
-			log_head: toBase64url(log_head),
-			ciphertext: toBase64url(ciphertext),
-			signature: toBase64url(signature),
-		},
 	}
 }

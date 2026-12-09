@@ -1,20 +1,22 @@
 import type { Clock } from "../../src/clock"
 import {
 	entryHash,
-	fromHex,
 	type LogEntry,
 	type LogState,
 	type PulledChange,
 	type Remembered,
-	replayLog,
 	toHex,
 } from "../../src/index"
 import type { FieldValue, RecordState } from "../../src/merge"
-import type { KeyHex, Start } from "./scenario-types"
+import type { Start } from "./scenario-types"
 
 export type Keys = { readonly spaceKey: Uint8Array; readonly indexKey: Uint8Array }
 export type Fields = Readonly<Record<string, FieldValue>>
 export type Kind = "create" | "change" | "delete"
+
+/** The author and log head `n` of the change a device last applied to a record. A numeric cause is checked against it. */
+export type RecordOrigin = { readonly author: string; readonly headN: number }
+
 export type Candidate = {
 	readonly seq: number
 	readonly author: string
@@ -22,6 +24,8 @@ export type Candidate = {
 	readonly record: RecordState
 	/** The change's cause as the wire named it. Settling passes it on to the hold only when `checkCause` does (rule 2). */
 	readonly cause?: number | "restore" | undefined
+	/** The index of the change's log head in the device's known heads, when it names one it knows. */
+	readonly headN?: number | undefined
 }
 
 /**
@@ -35,6 +39,7 @@ export type Quarantined = {
 	readonly blind: string
 	readonly record: RecordState
 	readonly cause?: number | "restore" | undefined
+	readonly headN?: number | undefined
 }
 
 /** A refusal that may clear (ADR-0095 §8). It keeps the change until a recheck checks it again. */
@@ -57,6 +62,8 @@ export type Device = {
 	entries: LogEntry[]
 	readonly keys: Map<number, Keys>
 	readonly records: Map<string, RecordState>
+	/** The origin of each record's last applied change, keyed as `records` is. */
+	readonly origins: Map<string, RecordOrigin>
 	clock: Clock
 	/** The device's wall clock. A `time` step moves it forward; it starts at the start's `nowMs`. */
 	nowMs: number
@@ -77,45 +84,6 @@ export type Device = {
 	readonly quarantined: Quarantined[]
 	readonly waiting: Waiting[]
 	readonly sync: Candidate[]
-}
-
-export function startDevice(start: Start): Device {
-	const replay = replayLog(start.log, { spaceId: start.spaceId })
-	if (!replay.ok) throw new Error(`scenario start log does not replay: ${replay.problem}`)
-	const bundle = start.bundle
-	return {
-		start,
-		logState: replay.state,
-		remembered: { n: replay.state.n, head: replay.state.head },
-		knownHeads: start.log.map(headOf),
-		entries: [...start.log],
-		keys: new Map(start.keys.map(keysEntry)),
-		records: new Map(
-			start.records.map((record): [string, RecordState] => [keyOf(record.type, record.id), record]),
-		),
-		clock: start.clock,
-		nowMs: start.nowMs,
-		highestSeq: start.highestSeq,
-		firstPull: start.firstPull,
-		deleted: false,
-		generation: null,
-		bundle:
-			bundle === null
-				? undefined
-				: {
-						accountId: bundle.accountId,
-						trustedSigningKey: fromHex(bundle.trustedSigningKey),
-						lastSeenVersion: bundle.lastSeenVersion,
-					},
-		held: [],
-		quarantined: [],
-		waiting: [],
-		sync: [],
-	}
-}
-
-function keysEntry(key: KeyHex): [number, Keys] {
-	return [key.epoch, { spaceKey: fromHex(key.spaceKey), indexKey: fromHex(key.indexKey) }]
 }
 
 export const headOf = (entry: LogEntry): string => toHex(entryHash(entry))

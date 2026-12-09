@@ -43,6 +43,8 @@ export type SpaceMeta = {
 	logState: JsonObject
 	sync: JsonObject[]
 	restore: string[] | null
+	/** The origin of each record's last applied change, keyed by its record key. Absent in a row saved before it existed. */
+	origins?: Readonly<Record<string, { readonly author: string; readonly headN: number }>>
 	/** The re-signs owed on this space, written before their entry is posted (cli ADR-0095 §10). Absent in a row saved before it existed. */
 	resign?: readonly ResignOwed[]
 }

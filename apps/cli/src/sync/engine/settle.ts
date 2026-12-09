@@ -6,7 +6,7 @@ import {
 	shouldHold,
 } from "@trajectonomics/sync-core"
 import { applyRecord, isUnchanged } from "./apply"
-import { isSyncType } from "./keys"
+import { isSyncType, keyOf } from "./keys"
 import type { Working } from "./state"
 import type { Candidate, Deps, Verdict } from "./types"
 
@@ -17,8 +17,9 @@ import type { Candidate, Deps, Verdict } from "./types"
  * many are then held, and each remaining candidate is applied or held in the order given. A candidate that would
  * leave its record as it is is left out of the count, and so is a `sync.*` record (root ADR 0002, decision 4), so
  * a device-comparison update beside a real change never holds its author. The space's held-record count still
- * includes its `sync.*` records, where OpenJot's leaves them out (#1593). A candidate counts as a `restore` only
- * when `checkCause` passes it, and a numeric cause is never passed, so it counts like no cause (rule 2).
+ * includes its `sync.*` records, where OpenJot's leaves them out (#1593). A candidate's cause is passed on only when
+ * `checkCause` passes it: a `restore` against the log, or a numeric cause against the record's last applied origin
+ * (rule 2). A numeric cause with no such origin counts like no cause.
  */
 export function settleList(d: Working, ctx: Deps, list: readonly Candidate[]): Verdict[] {
 	const incoming = list
@@ -40,15 +41,34 @@ export function writesNow(d: Working, author: string): boolean {
 	return role !== undefined && canWrite(role)
 }
 
-/** The candidate as the hold reads it. Its cause is passed on only as `"restore"`, and only when `checkCause` passes it (rule 2). */
-function holdEntry(d: Working, { author, kind, cause }: Candidate): Incoming {
-	const restore =
-		cause === "restore" &&
-		checkCause(
+/** The candidate as the hold reads it. Its cause is passed on only when `checkCause` passes it (rule 2). */
+function holdEntry(d: Working, { author, kind, cause, headN, record }: Candidate): Incoming {
+	if (cause === "restore") {
+		const restore = checkCause(
 			{ cause, pusher: author, previousAuthor: author, previousHeadN: 0, newHeadN: 0 },
 			d.entries,
 		)
-	return restore ? { author, kind, cause: "restore" } : { author, kind }
+		return restore ? { author, kind, cause: "restore" } : { author, kind }
+	}
+	if (typeof cause === "number" && headN !== undefined) {
+		const previous = d.origins.get(keyOf(record.type, record.id))
+		if (
+			previous !== undefined &&
+			checkCause(
+				{
+					cause,
+					pusher: author,
+					previousAuthor: previous.author,
+					previousHeadN: previous.headN,
+					newHeadN: headN,
+				},
+				d.entries,
+			)
+		) {
+			return { author, kind, cause }
+		}
+	}
+	return { author, kind }
 }
 
 function refuse({ seq }: Candidate): Verdict {

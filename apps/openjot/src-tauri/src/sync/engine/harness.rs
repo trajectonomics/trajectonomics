@@ -670,7 +670,8 @@ mod tests {
             kind: ChangeKind::Change,
             record,
             blind: String::new(),
-            restore: false,
+            cause: None,
+            head_n: None,
         });
         let mut random = FixedRandom::new(&[]);
         let outputs = step(

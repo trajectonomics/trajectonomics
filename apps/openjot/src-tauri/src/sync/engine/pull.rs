@@ -19,9 +19,10 @@ use serde_json::Value;
 use super::Output;
 use super::Request;
 use super::keyring::Keyring;
-use super::state::{Candidate, ChangeKind, EngineState, RecordKey, RecordWire, Waiting};
+use super::state::{Candidate, ChangeKind, EngineState, RecordKey, RecordOrigin, RecordWire, Waiting};
 use super::steps::mark_dirty;
 use crate::sync::core::bytes::to_hex;
+use crate::sync::core::cause::{CauseClaim, CauseMark, check_cause};
 use crate::sync::core::change::{Cause, ChangeFields, verify_change};
 use crate::sync::core::clock::{Receive, is_clock, receive};
 use crate::sync::core::errors::SyncError;
@@ -426,7 +427,12 @@ fn inspect(
             fields,
         },
         blind: to_hex(&change.blind_id),
-        restore: change.cause == Some(Cause::Restore),
+        cause: change.cause,
+        head_n: state
+            .known_heads
+            .iter()
+            .position(|head| head == &to_hex(&change.log_head))
+            .map(|idx| idx as i64),
     };
     let clocks: Vec<String> = candidate
         .record
@@ -555,12 +561,10 @@ fn held_authors(state: &EngineState, list: &[Candidate]) -> BTreeSet<String> {
         .map(|candidate| Incoming {
             author: JsonValue::Str(candidate.author.clone()),
             kind: JsonValue::Str(candidate.kind.as_str().to_string()),
-            // The restore cause exempts a change only while its author is an owner or admin at the log's head, so the role
-            // is read when the sync settles, not when the change was pulled (F4). A deny by a member who is not an owner or
-            // admin sends no restore cause (push.rs), so another device holds it in turn (F6). Release 1's personal space has
-            // only the owner, so that cannot happen there.
-            cause: (candidate.restore && state.administers(&candidate.author))
-                .then(|| JsonValue::Str("restore".to_string())),
+            // A restore exempts a change only while its author is an owner or admin at the log's head, so the role is read
+            // when the sync settles, not when the change was pulled (F4). A deny by a member who is not an owner or admin
+            // sends no restore cause (push.rs), so another device holds it in turn (F6).
+            cause: cause_of(state, candidate),
         })
         .collect();
     let pull = PullState {
@@ -585,6 +589,38 @@ fn held_authors(state: &EngineState, list: &[Candidate]) -> BTreeSet<String> {
             .iter()
             .map(|candidate| candidate.author.clone())
             .collect(),
+    }
+}
+
+/// The cause the hold reads for one candidate (sync-core's `checkCause`, root ADR 0002, decision 4). A restore counts
+/// only when its author administers the log. A log entry number counts only when the record's last applied origin is
+/// known and the claim checks against the log: the previous author, the previous and the new head number. Without them
+/// it counts like no cause.
+fn cause_of(state: &EngineState, candidate: &Candidate) -> Option<JsonValue> {
+    match candidate.cause? {
+        Cause::Restore => check_cause(
+            &CauseClaim {
+                cause: CauseMark::Restore,
+                pusher: candidate.author.clone(),
+                previous_author: candidate.author.clone(),
+                previous_head_n: Some(0.0),
+                new_head_n: Some(0.0),
+            },
+            &state.log,
+        )
+        .then(|| JsonValue::Str("restore".to_string())),
+        Cause::Entry(entry) => {
+            let new_head_n = candidate.head_n?;
+            let previous = state.origins.get(&RecordKey::of(&candidate.record))?;
+            let claim = CauseClaim {
+                cause: CauseMark::Entry(entry as f64),
+                pusher: candidate.author.clone(),
+                previous_author: previous.author.clone(),
+                previous_head_n: Some(previous.head_n as f64),
+                new_head_n: Some(new_head_n as f64),
+            };
+            check_cause(&claim, &state.log).then_some(JsonValue::Int(entry))
+        }
     }
 }
 
@@ -649,6 +685,15 @@ pub(super) fn apply(
             let before = state.record(&key.record_type, &key.id).cloned();
             let relay_holds_it = record.fields == candidate.record.fields;
             state.put_record(record.clone());
+            if let Some(head_n) = candidate.head_n {
+                state.origins.insert(
+                    key.clone(),
+                    RecordOrigin {
+                        author: candidate.author.clone(),
+                        head_n,
+                    },
+                );
+            }
             state.clock = clock;
             if relay_holds_it {
                 state.dirty.remove(&key);

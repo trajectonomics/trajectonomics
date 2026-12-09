@@ -15,9 +15,9 @@ import { prepare } from "./push"
 import type { Encrypt } from "./seal"
 import { pullOf } from "./signed"
 import { startEngine } from "./start"
-import { workingOf } from "./state"
 import { ANA, anaSeed, BASE_CLOCK, depsAt, NOW_MS, pageOf, run } from "./support"
 import { baseStart } from "./vector-start.test-helper"
+import { workingOf } from "./working"
 
 const txn = (id: string, amount: number): RecordState => ({
 	type: "transaction",

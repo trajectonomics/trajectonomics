@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite"
 import type { LogEntry, LogState } from "@trajectonomics/sync-core"
 import type { Candidate, EngineSnapshot, QuarantinedChange } from "../engine"
-import type { WaitingJson } from "../engine/snapshot"
+import type { WaitingJson } from "../engine/snapshot-waiting"
 import type { DeviceMeta, SpaceState } from "../store/tables"
 import {
 	type PendingChange,
@@ -51,6 +51,7 @@ export function readStored(db: Database, device: DeviceMeta, space: SpaceState):
 			waiting: pendingOf<WaitingJson>(pending, "waiting"),
 			sync: meta.sync as unknown as Candidate[],
 			relaySeqs: Object.fromEntries(readSeqs(db, spaceId)),
+			origins: meta.origins ?? {},
 			dirty: records.filter((record) => record.dirty).map(({ type, id }) => ({ type, id })),
 			batch: null,
 			cleanSincePush: meta.cleanSincePush,

@@ -13,12 +13,12 @@ use super::exchange_tests::{
     count, create_account, edit, join_device, notes, problems, refusals, snapshot, wire_record,
 };
 use super::pull::MAX_PENDING;
-use super::state::{Candidate, ChangeKind, EngineState, Waiting};
+use super::state::{Candidate, ChangeKind, EngineState, RecordKey, RecordOrigin, Waiting};
 use super::test_relay::{Refusal, TestRelay};
 use super::{Env, Input, Output, VerdictKind, setup, step};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::{from_hex, to_hex};
-use crate::sync::core::change::{ChangeFields, sign_change};
+use crate::sync::core::change::{Cause, ChangeFields, sign_change};
 use crate::sync::core::jcs::{JsonObject, JsonValue};
 use crate::sync::core::log_rules::Role;
 use crate::sync::core::merge::RecordState;
@@ -462,7 +462,8 @@ fn a_pull_past_the_pending_cap_ends_with_pull_too_large_and_the_cursor_stays_whe
             kind: ChangeKind::Change,
             record: record.clone(),
             blind: String::new(),
-            restore: false,
+            cause: None,
+            head_n: None,
         })
         .collect();
     second.state.sync_from = Some(0);
@@ -570,6 +571,52 @@ fn an_engine_state_saved_before_the_new_fields_still_loads() {
 }
 
 #[test]
+fn a_record_origin_and_a_numbered_cause_round_trip_through_a_saved_state_and_an_old_state_loads_without_them() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let key = RecordKey::new("note", "n0000");
+    let origin = RecordOrigin {
+        author: ACCOUNT.to_string(),
+        head_n: 1,
+    };
+    first.state.origins.insert(key.clone(), origin.clone());
+    let mut held = first
+        .state
+        .record("note", "n0000")
+        .cloned()
+        .expect("the record");
+    held.fields.insert("a".to_string(), (from_serde(&json!("held")), clock_at(NOW_MS)));
+    first.state.held_changes.push(Candidate {
+        seq: 7,
+        author: "acct-writer".to_string(),
+        kind: ChangeKind::Change,
+        record: held,
+        blind: String::new(),
+        cause: Some(Cause::Entry(2)),
+        head_n: Some(2),
+    });
+    let value = serde_json::to_value(&first.state).expect("the state as JSON");
+    let loaded: EngineState =
+        serde_json::from_value(value.clone()).expect("a state with origins loads");
+    assert_eq!(loaded.origins.get(&key), Some(&origin));
+    assert_eq!(loaded.held_changes, first.state.held_changes);
+    assert_eq!(snapshot(&loaded), snapshot(&first.state));
+
+    let mut older = value;
+    older
+        .as_object_mut()
+        .expect("an object")
+        .remove("origins");
+    let loaded: EngineState =
+        serde_json::from_value(older).expect("a state without origins loads");
+    assert!(loaded.origins.is_empty());
+}
+
+#[test]
 fn an_aborted_sync_puts_back_the_seq_it_booked_so_a_push_is_not_based_on_it() {
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);
@@ -611,7 +658,8 @@ fn an_aborted_sync_puts_back_the_seq_it_booked_so_a_push_is_not_based_on_it() {
             kind: ChangeKind::Change,
             record: record.clone(),
             blind: String::new(),
-            restore: false,
+            cause: None,
+            head_n: None,
         })
         .collect();
     let outputs = second.run(Input::Pull {
@@ -679,7 +727,8 @@ fn a_local_edit_made_while_a_sync_is_open_stays_dirty_when_the_sync_aborts() {
             kind: ChangeKind::Change,
             record: record.clone(),
             blind: String::new(),
-            restore: false,
+            cause: None,
+            head_n: None,
         }));
     let outputs = second.run(Input::Pull {
         response: relay.pull(reached, 1),
@@ -844,7 +893,8 @@ fn fill_open_sync_past_the_cap(device: &mut Device) {
                 fields: BTreeMap::new(),
             },
             blind: String::new(),
-            restore: false,
+            cause: None,
+            head_n: None,
         })
         .collect();
 }
@@ -1026,7 +1076,8 @@ fn a_quarantined_restore_from_a_writer_who_does_not_administer_counts_toward_the
         kind: ChangeKind::Change,
         record: restored.clone(),
         blind: blind.clone(),
-        restore: true,
+        cause: Some(Cause::Restore),
+        head_n: None,
     };
     // The author is a writer at the log's head: it may write but does not administer, so its restore is not exempt.
     // Rule 1 refuses an author who writes nothing, so this author is a member with the writer role, not a stranger.
@@ -1092,7 +1143,8 @@ fn a_quarantined_restore_by_an_account_that_writes_nothing_is_refused_at_release
         kind: ChangeKind::Change,
         record: restored,
         blind,
-        restore: true,
+        cause: Some(Cause::Restore),
+        head_n: None,
     });
     let released = run_at(&mut device, Input::Recheck, ahead);
     assert_eq!(refusals(&released), vec![(Some(9), "not-a-writer".to_string())]);
