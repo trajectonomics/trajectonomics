@@ -19,6 +19,12 @@ export type KeyBundle = {
 	}
 	readonly encryptedIdentity: string
 	readonly wraps: Wrap[]
+	/**
+	 * The old identity keys sealed under this bundle's new ARK with `LABELS.identity` (ADR 0012,
+	 * decision 5). Present only while a forced rotation is in progress; signed only when present, so
+	 * a bundle without it keeps its signed bytes.
+	 */
+	readonly previousEncryptedIdentity?: string
 }
 
 export type SignedKeyBundle = KeyBundle & {
@@ -59,6 +65,9 @@ export function verifyKeyBundle(signed: SignedKeyBundle, expected: BundleExpecta
 	if (typeof signed.publicKeys !== "object" || signed.publicKeys === null) return false
 	if (signed.publicKeys.ed25519 !== toHex(expected.trustedSigningKey)) return false
 	if (hexOrEmpty(signed.publicKeys.x25519).length !== X25519_BYTES) return false
+	if (signed.previousEncryptedIdentity !== undefined && !isLowerHex(signed.previousEncryptedIdentity)) {
+		return false
+	}
 	const message = bundleMessageOrUndefined(bodyOf(signed))
 	if (message === undefined) return false
 	return verify({
@@ -110,7 +119,22 @@ function hexOrEmpty(hex: string): Uint8Array {
 	}
 }
 
-/** Only the signed fields, so an extra field is never signed over and a stale signature is never reused. */
+/** True for a non-empty, even-length, lowercase hex string (ADR 0012, decision 5). */
+function isLowerHex(text: string): boolean {
+	if (typeof text !== "string" || text.length === 0) return false
+	try {
+		fromLowerHex(text)
+		return true
+	} catch {
+		return false
+	}
+}
+
+/**
+ * Only the signed fields, so an extra field is never signed over and a stale signature is never reused.
+ * `previousEncryptedIdentity` is signed only when the bundle carries it, so a bundle without it signs
+ * exactly the bytes it signed before ADR 0012.
+ */
 function bodyOf(bundle: KeyBundle): KeyBundle {
 	return {
 		version: bundle.version,
@@ -119,5 +143,8 @@ function bodyOf(bundle: KeyBundle): KeyBundle {
 		publicKeys: bundle.publicKeys,
 		encryptedIdentity: bundle.encryptedIdentity,
 		wraps: bundle.wraps,
+		...(bundle.previousEncryptedIdentity === undefined
+			? {}
+			: { previousEncryptedIdentity: bundle.previousEncryptedIdentity }),
 	}
 }

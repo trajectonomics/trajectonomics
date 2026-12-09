@@ -3,6 +3,7 @@ import { DELETION_TARGETS } from "./targets-deletion"
 import { ENVELOPES_TARGET } from "./targets-envelopes"
 import { INVITE_TARGETS } from "./targets-invite"
 import { KEY_TARGETS } from "./targets-keys"
+import { KIT_TARGETS } from "./targets-kit"
 import { LOG_TARGETS } from "./targets-log"
 import { MISC_TARGETS } from "./targets-misc"
 import { SIGNED_TARGETS } from "./targets-signed"
@@ -16,6 +17,7 @@ export const TARGETS: Target[] = [
 	...LOG_TARGETS,
 	...SIGNED_TARGETS,
 	...KEY_TARGETS,
+	...KIT_TARGETS,
 	...MISC_TARGETS,
 	...INVITE_TARGETS,
 ]

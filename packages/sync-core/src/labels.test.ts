@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { LABELS } from "./index"
 
 describe("labels", () => {
-	test("every label is the exact text of ADR 0003, decision 3", () => {
+	test("every label is the exact text of ADR 0003, decision 3, and ADR 0012", () => {
 		expect(LABELS).toEqual({
 			arkPassword: "trajectonomics sync v1 ark password",
 			arkRecovery: "trajectonomics sync v1 ark recovery",
@@ -18,6 +18,7 @@ describe("labels", () => {
 			inviteMac: "trajectonomics sync v1 invite mac",
 			inviteCard: "trajectonomics sync v1 invite card",
 			kitAuth: "trajectonomics sync v1 kit auth",
+			keyChangeRequest: "trajectonomics sync v1 key change request",
 			spaceDelete: "trajectonomics sync v1 space delete",
 		})
 	})

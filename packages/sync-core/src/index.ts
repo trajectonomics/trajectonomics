@@ -58,6 +58,20 @@ export {
 } from "./record"
 export type { RecordPlaintext } from "./record-plaintext"
 export { decodeRecoveryKey, encodeRecoveryKey, recoveryCheck } from "./recovery-key"
+export {
+	deriveKitAuthKey,
+	type KitAuthKey,
+	kitChallengeMessage,
+	signKitChallenge,
+	verifyKitChallenge,
+} from "./kit-auth"
+export { formatKitLink, type KitLink, parseKitLink } from "./kit-link"
+export {
+	keyChangeRequestMessage,
+	type NewPublicKeys,
+	signKeyChangeRequest,
+	verifyKeyChangeRequest,
+} from "./key-change-request"
 export { stateHash } from "./state-hash"
 export {
 	ED25519_PUBLIC_BYTES,

@@ -1,0 +1,192 @@
+{
+  "note": "A key bundle during forced rotation (ADR 0012, decision 5): previousEncryptedIdentity is signed when present and omitted otherwise, so bundles without it keep their bytes.",
+  "cases": [
+    {
+      "name": "bundle: a bundle without previousEncryptedIdentity keeps its signed bytes",
+      "op": "bundle-signed-previous",
+      "inputs": {
+        "ed25519Seed": "e3570807a72545e72e411b159ebdeddcdff2fbbf6d2abe4d94fbbf1f198b60c2",
+        "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+        "accountId": "acc-ana",
+        "version": 2,
+        "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780"
+      },
+      "outputs": {
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "signature": "49835f62a294317735d1917522830c348efa09ce45fd5639344c3e27768c0e6bd7ac8cc0adadf508491a412dc658dce8aab9cfc81207a8cf4cc01d0e6883fc03"
+        },
+        "signedMessageHex": "7472616a6563746f6e6f6d6963732073796e632076312062756e646c657b226163636f756e744964223a226163632d616e61222c22656e637279707465644964656e74697479223a2236613836323832343239663363636630346335663732646434303264663231616431316563623139363937386661613431333939373263626533636135643061373232636131386535646133386438663135643164353034383661653737613930383265326135623331303365623462303066326266643235633063336664643634383264336137303663643662623464313732376666313565336566373830222c227075626c69634b657973223a7b2265643235353139223a2262326139393730393932323661376261326139366266653561666633333232306139336337383031313165316663636339313234363335353238326139656434222c22783235353139223a2261306463326136313066313065353134613631386561656162386361656532366331643666623730316434316635343137313130363132383332356633656132227d2c227375697465223a312c2276657273696f6e223a322c227772617073223a5b5d7d",
+        "verifies": true
+      },
+      "note": "Omitting the field signs exactly the bytes a bundle signed before ADR 0012."
+    },
+    {
+      "name": "bundle: a bundle with previousEncryptedIdentity verifies",
+      "op": "bundle-signed-previous",
+      "inputs": {
+        "ed25519Seed": "e3570807a72545e72e411b159ebdeddcdff2fbbf6d2abe4d94fbbf1f198b60c2",
+        "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+        "accountId": "acc-ana",
+        "version": 2,
+        "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+        "previousEncryptedIdentity": "447fdf987f20384156bf9588bc502d2331898b0ff8e06924d188dcd5816e3c57c00653396d844ec4e50df46c4737d49b1f1714de5190118cf882a0adc91a064573406f47215025f9b994ceb903a6d68d"
+      },
+      "outputs": {
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "previousEncryptedIdentity": "447fdf987f20384156bf9588bc502d2331898b0ff8e06924d188dcd5816e3c57c00653396d844ec4e50df46c4737d49b1f1714de5190118cf882a0adc91a064573406f47215025f9b994ceb903a6d68d",
+          "signature": "89707a8a198a6b0e846de8a56c452a676f00342b94dea8445c7b3116acb79a586787172d4c9f8c0c9eb31e5e530886aa6cfecb9ded95455332fe8ea763069703"
+        },
+        "signedMessageHex": "7472616a6563746f6e6f6d6963732073796e632076312062756e646c657b226163636f756e744964223a226163632d616e61222c22656e637279707465644964656e74697479223a2236613836323832343239663363636630346335663732646434303264663231616431316563623139363937386661613431333939373263626533636135643061373232636131386535646133386438663135643164353034383661653737613930383265326135623331303365623462303066326266643235633063336664643634383264336137303663643662623464313732376666313565336566373830222c2270726576696f7573456e637279707465644964656e74697479223a2234343766646639383766323033383431353662663935383862633530326432333331383938623066663865303639323464313838646364353831366533633537633030363533333936643834346563346535306466343663343733376434396231663137313464653531393031313863663838326130616463393161303634353733343036663437323135303235663962393934636562393033613664363864222c227075626c69634b657973223a7b2265643235353139223a2262326139393730393932323661376261326139366266653561666633333232306139336337383031313165316663636339313234363335353238326139656434222c22783235353139223a2261306463326136313066313065353134613631386561656162386361656532366331643666623730316434316635343137313130363132383332356633656132227d2c227375697465223a312c2276657273696f6e223a322c227772617073223a5b5d7d",
+        "verifies": true
+      },
+      "note": "The field is covered by the signature when present."
+    },
+    {
+      "name": "bundle: an uppercase previousEncryptedIdentity is refused",
+      "op": "bundle-verify",
+      "inputs": {
+        "trustedSigningKey": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4",
+        "accountId": "acc-ana",
+        "lastSeenVersion": 1,
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "previousEncryptedIdentity": "447FDF987F20384156BF9588BC502D2331898B0FF8E06924D188DCD5816E3C57C00653396D844EC4E50DF46C4737D49B1F1714DE5190118CF882A0ADC91A064573406F47215025F9B994CEB903A6D68D",
+          "signature": "0701afe03650dbbff9142771000b651dfb4044c85e2ad7b2a2c2ac6f1d3a3f081766bc430f7af3eca334a1ee98658ad93bcfc85350b0e56ba69d8ef4b8d30108"
+        }
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The field is lowercase hex, so an uppercase spelling is refused even when it is signed."
+    },
+    {
+      "name": "bundle: an empty previousEncryptedIdentity is refused",
+      "op": "bundle-verify",
+      "inputs": {
+        "trustedSigningKey": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4",
+        "accountId": "acc-ana",
+        "lastSeenVersion": 1,
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "previousEncryptedIdentity": "",
+          "signature": "08ed36e5cbd7d464270d2e20352444a6aa1ade923a6f55de7144c04e4f795f39fb27ab95ffd4e03bf74cdaf875b73f84fbc4f949dbaf01e1ea91db251ef13b09"
+        }
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "An empty field is not a sealed identity."
+    },
+    {
+      "name": "bundle: a previousEncryptedIdentity that is not hex is refused",
+      "op": "bundle-verify",
+      "inputs": {
+        "trustedSigningKey": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4",
+        "accountId": "acc-ana",
+        "lastSeenVersion": 1,
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "previousEncryptedIdentity": "zz7fdf987f20384156bf9588bc502d2331898b0ff8e06924d188dcd5816e3c57c00653396d844ec4e50df46c4737d49b1f1714de5190118cf882a0adc91a064573406f47215025f9b994ceb903a6d68d",
+          "signature": "973964d7fd0c1b433f06057e289897a9235495385c7ac369a88b493ebd2148aaa4e1296b84488354cde172d312617c266dcb77350a43de756f8d435c5785ff00"
+        }
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The field must be hex."
+    },
+    {
+      "name": "bundle: a changed previousEncryptedIdentity fails the signature",
+      "op": "bundle-verify",
+      "inputs": {
+        "trustedSigningKey": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4",
+        "accountId": "acc-ana",
+        "lastSeenVersion": 1,
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "previousEncryptedIdentity": "d126703dd82b531447a754093850e39d09451604d9dd6383f887b524dd1490023e543c887b14f9cadb4c5d8267930436951da427544beeb259bd2e0f030f2a35888f74d620778fdabdddf326dc7ecb86",
+          "signature": "89707a8a198a6b0e846de8a56c452a676f00342b94dea8445c7b3116acb79a586787172d4c9f8c0c9eb31e5e530886aa6cfecb9ded95455332fe8ea763069703"
+        }
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "Changing a signed field after signing breaks the signature."
+    },
+    {
+      "name": "bundle: a previousEncryptedIdentity that is dropped fails the signature",
+      "op": "bundle-verify",
+      "inputs": {
+        "trustedSigningKey": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4",
+        "accountId": "acc-ana",
+        "lastSeenVersion": 1,
+        "signed": {
+          "version": 2,
+          "suite": 1,
+          "accountId": "acc-ana",
+          "publicKeys": {
+            "x25519": "a0dc2a610f10e514a618eaeab8caee26c1d6fb701d41f54171106128325f3ea2",
+            "ed25519": "b2a997099226a7ba2a96bfe5aff33220a93c780111e1fccc91246355282a9ed4"
+          },
+          "encryptedIdentity": "6a86282429f3ccf04c5f72dd402df21ad11ecb196978faa4139972cbe3ca5d0a722ca18e5da38d8f15d1d50486ae77a9082e2a5b3103eb4b00f2bfd25c0c3fdd6482d3a706cd6bb4d1727ff15e3ef780",
+          "wraps": [],
+          "signature": "89707a8a198a6b0e846de8a56c452a676f00342b94dea8445c7b3116acb79a586787172d4c9f8c0c9eb31e5e530886aa6cfecb9ded95455332fe8ea763069703"
+        }
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "Dropping a signed field after signing breaks the signature."
+    }
+  ]
+}

@@ -13,9 +13,11 @@ import { linedJson } from "./format"
 import { holdFile } from "./hold-file"
 import { inviteFile } from "./invite-file"
 import { jsonFile } from "./json-file"
+import { kitFile } from "./kit-file"
 import { ledgerFile } from "./ledger-file"
 import { LOG_DEFS } from "./log-defs"
 import { logFile } from "./log-file"
+import { rotationFile } from "./rotation-file"
 import { scenarioFiles } from "./scenario-file"
 import { shareFile } from "./share-file"
 import { validityFile } from "./validity-file"
@@ -64,6 +66,8 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"deletion.json": await deletionFile(),
 		"invite.json": await inviteFile(),
 		"author.json": await authorFile(),
+		"kit.json": await kitFile(),
+		"rotation.json": await rotationFile(),
 		"share-records.json": await shareFile(),
 		...(await scenarioFiles()),
 	}

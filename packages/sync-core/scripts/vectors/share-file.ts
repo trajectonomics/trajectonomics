@@ -2,6 +2,7 @@ import type { JsonObject, JsonValue } from "../../src/index"
 import type { Inputs, VectorCase, VectorFile } from "./helpers"
 import { casesOf, runCase } from "./ops"
 import type { Expected, Row } from "./share-fixtures"
+import { EMERGENCY_ROWS } from "./share-emergency"
 import { INVITE_ROWS } from "./share-invite"
 import { JOINED_ROWS } from "./share-joined"
 import { MONTH_ROWS_A } from "./share-month-a"
@@ -16,6 +17,7 @@ const ROWS: readonly Row[] = [
 	...NAME_ROWS,
 	...INVITE_ROWS,
 	...JOINED_ROWS,
+	...EMERGENCY_ROWS,
 	...MONTH_ROWS_A,
 	...MONTH_ROWS_B,
 	...PLAN_ROWS,

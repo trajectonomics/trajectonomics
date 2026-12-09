@@ -12,6 +12,7 @@ import { HOLD_OPS } from "./ops-hold"
 import { INVITE_OPS } from "./ops-invite"
 import { JSON_OPS } from "./ops-json"
 import { KEY_OPS } from "./ops-keys"
+import { KIT_OPS } from "./ops-kit"
 import { LEDGER_OPS } from "./ops-ledger"
 import { MERGE_OPS } from "./ops-merge"
 import { RECORD_OPS } from "./ops-records"
@@ -22,6 +23,7 @@ import { WRAP_OPS } from "./ops-wraps"
 const OPS: Record<string, Handler> = {
 	...JSON_OPS,
 	...KEY_OPS,
+	...KIT_OPS,
 	...WRAP_OPS,
 	...BUNDLE_OPS,
 	...RECORD_OPS,

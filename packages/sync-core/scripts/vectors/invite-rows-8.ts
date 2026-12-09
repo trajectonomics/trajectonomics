@@ -18,15 +18,15 @@ export const INVITE_ROWS_8: readonly Row[] = [
 		"The invite id is 32 lowercase hex characters.",
 	],
 	[
-		"invite create: emergency is not yet",
+		"invite create: emergency is a valid role",
 		"wire-invite-create",
 		{
 			invite_id: toHex(inviteIdOf(fromHex(SECRET))),
 			role: "emergency",
 			expires_at: 1_800_000_000_000,
 		},
-		{ ok: false, code: "bad-field", field: "role" },
-		"emergency waits for #1358.",
+		{ ok: true },
+		"ADR 0012, decision 1: INVITE_ROLES gains emergency.",
 	],
 	[
 		"invite create: an expiry of zero",

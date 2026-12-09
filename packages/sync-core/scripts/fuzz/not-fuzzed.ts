@@ -4,6 +4,13 @@
  */
 export const NOT_FUZZED: Record<string, string> = {
 	bundle: "a generator; its outputs seed the verifier targets",
+	"bundle-signed-previous": "a generator; not a parser: no target reads its outputs",
+	"kit-auth-derive": "a generator; not a parser: no target reads its outputs",
+	"kit-challenge-message": "a generator; not a parser: no target reads its outputs",
+	"kit-challenge-sign": "a generator; not a parser: no target reads its outputs",
+	"kit-link-format": "a generator; not a parser: no target reads its outputs",
+	"key-change-request-message": "a generator; not a parser: no target reads its outputs",
+	"key-change-request-sign": "a generator; not a parser: no target reads its outputs",
 	"change-sign": "a generator; its outputs seed the verifier targets",
 	envelope: "a generator; its outputs seed the verifier targets",
 	record: "a generator; its outputs seed the verifier targets",

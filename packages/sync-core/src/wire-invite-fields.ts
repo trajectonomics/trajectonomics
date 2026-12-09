@@ -1,8 +1,8 @@
 import { hexOfLength } from "./log-entry"
 import { fail, integerOf, isAccountId, isFailure, type Parsed } from "./wire-fields"
 
-/** The roles an invite can grant. `emergency` waits for its own release (ADR 0010, decision 4). */
-export const INVITE_ROLES = ["admin", "writer", "reader"] as const
+/** The roles an invite can grant. `emergency` is a trusted contact behind a waiting period (ADR 0005, ADR 0012, decision 1). */
+export const INVITE_ROLES = ["admin", "writer", "reader", "emergency"] as const
 export type InviteRole = (typeof INVITE_ROLES)[number]
 
 /**

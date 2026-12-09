@@ -463,15 +463,9 @@
         }
       },
       "outputs": {
-        "ok": false,
-        "problems": [
-          {
-            "code": "bad-field",
-            "field": "role"
-          }
-        ]
+        "ok": true
       },
-      "note": "emergency waits for #1358."
+      "note": "ADR 0012, decision 1: emergency is an invite role."
     },
     {
       "name": "invite: an unknown history",
@@ -757,6 +751,291 @@
         ]
       },
       "note": "The role comes from the log, not from the record."
+    },
+    {
+      "name": "emergency: all spaces, the default",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 7,
+          "all_spaces": true,
+          "space_ids": []
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "A trusted contact covers every space the owner owns, so space_ids is empty."
+    },
+    {
+      "name": "emergency: named spaces",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 7,
+          "all_spaces": false,
+          "space_ids": [
+            "d217bfb964594d4ba7ec4c4332e6e8ee"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "With all_spaces false, space_ids lists 32-char hex space ids."
+    },
+    {
+      "name": "emergency: all spaces with listed spaces is refused",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 7,
+          "all_spaces": true,
+          "space_ids": [
+            "d217bfb964594d4ba7ec4c4332e6e8ee"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "space_ids"
+          }
+        ]
+      },
+      "note": "space_ids must be empty when all_spaces is true."
+    },
+    {
+      "name": "emergency: a space id that is not 32 hex is refused",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 7,
+          "all_spaces": false,
+          "space_ids": [
+            "not-a-space"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "space_ids"
+          }
+        ]
+      },
+      "note": "Each space id is 32 lowercase hex characters."
+    },
+    {
+      "name": "emergency: a wait of zero days is refused",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 0,
+          "all_spaces": true,
+          "space_ids": []
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "wait_days"
+          }
+        ]
+      },
+      "note": "wait_days is an integer from 1 to 30."
+    },
+    {
+      "name": "emergency: a wait of 31 days is refused",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 31,
+          "all_spaces": true,
+          "space_ids": []
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "wait_days"
+          }
+        ]
+      },
+      "note": "The upper bound is 30 days."
+    },
+    {
+      "name": "emergency: a wait of 30 days is valid",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "acc-bo",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 30,
+          "all_spaces": true,
+          "space_ids": []
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The upper bound itself is valid."
+    },
+    {
+      "name": "emergency: the id must be the contact's account id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.emergency",
+        "id": "ledger",
+        "values": {
+          "account_id": "acc-bo",
+          "name": "Ana",
+          "wait_days": 7,
+          "all_spaces": true,
+          "space_ids": []
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The record is named by the contact's account id."
+    },
+    {
+      "name": "kit: a printed kit",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.kit",
+        "id": "c1d29666600796d30ef8f06ee1518b6a",
+        "values": {
+          "kit_id": "c1d29666600796d30ef8f06ee1518b6a",
+          "name": "Emergency kit",
+          "created_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "A kit is named by its 16-byte id, with its display name and the creation time in ms."
+    },
+    {
+      "name": "kit: a creation time of zero is valid",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.kit",
+        "id": "c1d29666600796d30ef8f06ee1518b6a",
+        "values": {
+          "kit_id": "c1d29666600796d30ef8f06ee1518b6a",
+          "name": "Emergency kit",
+          "created_at": 0
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "created_at is an integer of zero or more."
+    },
+    {
+      "name": "kit: a negative creation time is refused",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.kit",
+        "id": "c1d29666600796d30ef8f06ee1518b6a",
+        "values": {
+          "kit_id": "c1d29666600796d30ef8f06ee1518b6a",
+          "name": "Emergency kit",
+          "created_at": -1
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "created_at"
+          }
+        ]
+      },
+      "note": "created_at is an integer of zero or more."
+    },
+    {
+      "name": "kit: the id must match the kit id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.kit",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "kit_id": "c1d29666600796d30ef8f06ee1518b6a",
+          "name": "Emergency kit",
+          "created_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The record is named by its kit id."
+    },
+    {
+      "name": "joined: an emergency space the contact confirmed",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "emergency"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "ADR 0012, decision 2: sync.joined kind gains emergency."
     },
     {
       "name": "month: a summary of November",

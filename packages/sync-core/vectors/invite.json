@@ -993,7 +993,7 @@
       "note": "The invite id is 32 lowercase hex characters."
     },
     {
-      "name": "invite create: emergency is not yet",
+      "name": "invite create: emergency is a valid role",
       "op": "wire-invite-create",
       "inputs": {
         "invite_id": "2efcb529686e58b11842b98d43758cfd",
@@ -1001,11 +1001,14 @@
         "expires_at": 1800000000000
       },
       "outputs": {
-        "ok": false,
-        "code": "bad-field",
-        "field": "role"
+        "ok": true,
+        "value": {
+          "invite_id": "2efcb529686e58b11842b98d43758cfd",
+          "role": "emergency",
+          "expires_at": 1800000000000
+        }
       },
-      "note": "emergency waits for #1358."
+      "note": "ADR 0012, decision 1: INVITE_ROLES gains emergency."
     },
     {
       "name": "invite create: an expiry of zero",

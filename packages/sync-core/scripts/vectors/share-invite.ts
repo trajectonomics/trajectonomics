@@ -34,8 +34,8 @@ export const INVITE_ROWS: readonly Row[] = [
 		"sync.invite",
 		INVITE_ID,
 		{ ...INVITE, role: "emergency" },
-		refused(["bad-field", "role"]),
-		"emergency waits for #1358.",
+		OK,
+		"ADR 0012, decision 1: emergency is an invite role.",
 	],
 	[
 		"invite: an unknown history",

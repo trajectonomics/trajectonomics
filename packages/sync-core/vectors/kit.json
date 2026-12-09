@@ -1,0 +1,407 @@
+{
+  "note": "Emergency kit wire rules (ADR 0012, decisions 3 to 5): the kit sign-in key, the signed challenge, the kit link, and the non-owned space key-change request. A bad link or signature gives its code; a valid one gives true.",
+  "cases": [
+    {
+      "name": "kit-auth: the sign-in seed and public key",
+      "op": "kit-auth-derive",
+      "inputs": {
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09"
+      },
+      "outputs": {
+        "seed": "b73373163f1f30ae7641e0641fb33e42d856f1042ff83ba37fd7373ec540d465",
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8"
+      },
+      "note": "ADR 0012, decision 3: seed = HKDF-SHA256(kit key, empty salt, kit auth label)."
+    },
+    {
+      "name": "kit-challenge: the signed message layout",
+      "op": "kit-challenge-message",
+      "inputs": {
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "message": "7472616a6563746f6e6f6d6963732073796e63207631206b6974206175746800076163632d616e610020623430373633633430343264343139353935313633613136316434313634616400066163632d626f00203137333830333134653961326331663466636161616136343238643161333130c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "note": "The kit auth label, then owner, kit id, holder and challenge id each u16be-prefixed, then the 32-byte nonce."
+    },
+    {
+      "name": "kit-challenge: a signature over the challenge",
+      "op": "kit-challenge-sign",
+      "inputs": {
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a"
+      },
+      "note": "A 64-byte strict Ed25519 signature from the kit's sign-in seed."
+    },
+    {
+      "name": "kit-challenge: a valid signature verifies",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "verifies": true
+      },
+      "note": "The signature checks under the derived public key."
+    },
+    {
+      "name": "kit-challenge: a different owner is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-cy",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The owner is signed over."
+    },
+    {
+      "name": "kit-challenge: a different holder is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-cy",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The holder is signed over."
+    },
+    {
+      "name": "kit-challenge: a different nonce is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "9487d1dada2eb935daa903b811bb30d947c5451f2111607553b875c708797006"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The nonce is signed over."
+    },
+    {
+      "name": "kit-challenge: a different kit id is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-ana",
+        "kitId": "6c1ab672bb586b47401a45b7f1a96920",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The kit id is signed over."
+    },
+    {
+      "name": "kit-challenge: a tampered signature is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca5252911800",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "One flipped byte in S fails strict verification."
+    },
+    {
+      "name": "kit-challenge: another kit's key is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1f9"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "A signature made from one kit key does not verify under another's public key."
+    },
+    {
+      "name": "kit-link: the default relay is not written",
+      "op": "kit-link-format",
+      "inputs": {
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09"
+      },
+      "outputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk"
+      },
+      "note": "ADR 0012, decision 3: the link names no relay for the default one."
+    },
+    {
+      "name": "kit-link: a custom relay is written",
+      "op": "kit-link-format",
+      "inputs": {
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09",
+        "relay": "https://relay.example.org"
+      },
+      "outputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk&r=https%3A%2F%2Frelay.example.org"
+      },
+      "note": "r is appended only for a non-default relay."
+    },
+    {
+      "name": "kit-link: an uppercase kit id is refused",
+      "op": "kit-link-format",
+      "inputs": {
+        "owner": "acc-ana",
+        "kitId": "B40763C4042D419595163A161D4164AD",
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A kit id is 32 lowercase hex characters."
+    },
+    {
+      "name": "kit-link: a relay with a trailing slash is refused",
+      "op": "kit-link-format",
+      "inputs": {
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09",
+        "relay": "https://relay.example.org/"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A relay is a canonical origin."
+    },
+    {
+      "name": "kit-link: a default-relay link parses",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk"
+      },
+      "outputs": {
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09"
+      },
+      "note": "A link with no r names the default relay, so the parse has no relay field."
+    },
+    {
+      "name": "kit-link: a custom-relay link parses",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk&r=https%3A%2F%2Frelay.example.org"
+      },
+      "outputs": {
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "kitKey": "878a3b477b800eebf790657bcd12fd5dda5729aff66656dd2cd5fbef79ba2b09",
+        "relay": "https://relay.example.org"
+      },
+      "note": "r is percent-decoded once to the relay origin."
+    },
+    {
+      "name": "kit-link: an unknown key is refused",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk&x=1"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "Only a, i, k and r are allowed."
+    },
+    {
+      "name": "kit-link: a link missing its key is refused",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "a, i and k are each required."
+    },
+    {
+      "name": "kit-link: a link with the wrong prefix is refused",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "https://trajectonomics.com/join?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A kit link starts with the kit prefix."
+    },
+    {
+      "name": "kit-link: an r that names the default relay is refused",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=acc-ana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk&r=https%3A%2F%2Fsync.trajectonomics.com"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The default relay is never written out, so it is never read in."
+    },
+    {
+      "name": "kit-link: a non-canonical percent escape is refused",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=acc%2Dana&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "a is decoded once and must be the spelling encodeURIComponent gives."
+    },
+    {
+      "name": "key-change-request: the signed message layout",
+      "op": "key-change-request-message",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf"
+      },
+      "outputs": {
+        "message": "7472616a6563746f6e6f6d6963732073796e63207631206b6579206368616e67652072657175657374d217bfb964594d4ba7ec4c4332e6e8ee00066163632d626f00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf"
+      },
+      "note": "The label, the 16-byte space id, the u16be-prefixed account id, then the new X25519 and Ed25519 keys."
+    },
+    {
+      "name": "key-change-request: a request signed with the new key",
+      "op": "key-change-request-sign",
+      "inputs": {
+        "ed25519Seed": "03ff2b7dd828cb05b67a4bdae97da402325cc61ffb0c42123ec16d5e98d54611",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf"
+      },
+      "outputs": {
+        "signature": "faff451cdda39493983fa0a7566e7f73c61f5444b35044caa78de8c1c93b966e6f1af306bde793b38006e79100b4f8157286b48da2ac4c9a6b0922d7fe630e00"
+      },
+      "note": "Signed by the member's new Ed25519 seed."
+    },
+    {
+      "name": "key-change-request: a valid request verifies",
+      "op": "key-change-request-verify",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf",
+        "signature": "faff451cdda39493983fa0a7566e7f73c61f5444b35044caa78de8c1c93b966e6f1af306bde793b38006e79100b4f8157286b48da2ac4c9a6b0922d7fe630e00"
+      },
+      "outputs": {
+        "verifies": true
+      },
+      "note": "The signature checks under the request's own Ed25519 key."
+    },
+    {
+      "name": "key-change-request: a different account is refused",
+      "op": "key-change-request-verify",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-cy",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf",
+        "signature": "faff451cdda39493983fa0a7566e7f73c61f5444b35044caa78de8c1c93b966e6f1af306bde793b38006e79100b4f8157286b48da2ac4c9a6b0922d7fe630e00"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The account id is signed over."
+    },
+    {
+      "name": "key-change-request: a different space is refused",
+      "op": "key-change-request-verify",
+      "inputs": {
+        "spaceId": "6c1ab672bb586b47401a45b7f1a96920",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf",
+        "signature": "faff451cdda39493983fa0a7566e7f73c61f5444b35044caa78de8c1c93b966e6f1af306bde793b38006e79100b4f8157286b48da2ac4c9a6b0922d7fe630e00"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The space id is signed over."
+    },
+    {
+      "name": "key-change-request: a different X25519 key is refused",
+      "op": "key-change-request-verify",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "x25519": "c04224c49748a6091af42fdd835038221b7898ec9c98e3c7c59e3d615969b637",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf",
+        "signature": "faff451cdda39493983fa0a7566e7f73c61f5444b35044caa78de8c1c93b966e6f1af306bde793b38006e79100b4f8157286b48da2ac4c9a6b0922d7fe630e00"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "The X25519 key is signed over, so a swapped encryption key is refused."
+    },
+    {
+      "name": "key-change-request: a request whose key is not the seed's is refused",
+      "op": "key-change-request-sign",
+      "inputs": {
+        "ed25519Seed": "03ff2b7dd828cb05b67a4bdae97da402325cc61ffb0c42123ec16d5e98d54611",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "c04224c49748a6091af42fdd835038221b7898ec9c98e3c7c59e3d615969b637"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The Ed25519 key in the request must be the seed's public key."
+    }
+  ]
+}
