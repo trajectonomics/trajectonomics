@@ -1641,12 +1641,12 @@ fn deletion_wire_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 // ---------------------------------------------------------------------------------------------
 
 /// The public keys of a case's `publicKeys` input.
-fn public_keys_of(inputs: &JsonValue) -> PublicKeys {
-    let keys = input(inputs, "publicKeys");
-    PublicKeys {
-        x25519: text(keys, "x25519").to_string(),
-        ed25519: text(keys, "ed25519").to_string(),
-    }
+fn public_keys_of(inputs: &JsonValue) -> Result<PublicKeys, SyncError> {
+    let keys = input(inputs, "publicKeys")?;
+    Ok(PublicKeys {
+        x25519: text(keys, "x25519")?.to_string(),
+        ed25519: text(keys, "ed25519")?.to_string(),
+    })
 }
 
 /// Public keys as the vectors record them: lowercase hex under each name.
@@ -1724,10 +1724,10 @@ fn join_request_make_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     let mut random = stream(inputs)?;
     let request = make_join_request(
         &hex(inputs, "secret")?,
-        text(inputs, "spaceId"),
-        text(inputs, "accountId"),
-        &public_keys_of(inputs),
-        text(inputs, "name"),
+        text(inputs, "spaceId")?,
+        text(inputs, "accountId")?,
+        &public_keys_of(inputs)?,
+        text(inputs, "name")?,
         &mut random,
     )?;
     assert_used(&random);
@@ -1738,7 +1738,7 @@ fn join_request_make_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 fn join_request_check_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     let check = check_join_request(
         &hex(inputs, "secret")?,
-        text(inputs, "spaceId"),
+        text(inputs, "spaceId")?,
         inputs.get("request"),
     )?;
     Ok(match check {
@@ -1768,9 +1768,9 @@ fn invite_link_format_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
         _ => None,
     };
     let link = format_invite_link(
-        text(inputs, "spaceId"),
+        text(inputs, "spaceId")?,
         &hex(inputs, "genesis")?,
-        text(inputs, "inviter"),
+        text(inputs, "inviter")?,
         &hex(inputs, "secret")?,
         relay,
     )?;
@@ -1779,7 +1779,7 @@ fn invite_link_format_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 
 /// `invite-link-parse`: the fields a link names, with the relay only when the link names one.
 fn invite_link_parse_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
-    let link = parse_invite_link(text(inputs, "text"))?;
+    let link = parse_invite_link(text(inputs, "text")?)?;
     let mut members: Vec<(&str, JsonValue)> = vec![
         ("spaceId", JsonValue::Str(link.space_id)),
         ("genesis", hex_out(&link.genesis_hash)),
@@ -1837,9 +1837,9 @@ fn wire_join_status_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 
 /// The epoch keys a case gives its author, by epoch number (its `epochKeys` rows).
 fn epoch_keys_of(inputs: &JsonValue) -> Result<BTreeMap<i64, EpochKeys>, SyncError> {
-    let rows = match input(inputs, "epochKeys") {
+    let rows = match input(inputs, "epochKeys")? {
         JsonValue::Array(rows) => rows,
-        _ => panic!("input `epochKeys` must be a list"),
+        _ => return Err(malformed("epochKeys", "a list")),
     };
     rows.iter()
         .map(|row| -> Result<(i64, EpochKeys), SyncError> {
@@ -1889,7 +1889,7 @@ fn written_json(written: &Written) -> JsonValue {
 /// `log-author`: the log replays, then its author writes the next membership entry on it. A refusal gives
 /// its problem; a written entry gives its JSON, its envelopes and the new epoch's keys.
 fn log_author_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
-    let entries = entries_of(inputs);
+    let entries = entries_of(inputs)?;
     let state = match replay_log(
         entries,
         &ReplayOptions {
@@ -1904,12 +1904,13 @@ fn log_author_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
         ),
     };
     let author = Author {
-        account_id: text(inputs, "author").to_string(),
+        account_id: text(inputs, "author")?.to_string(),
         signing_seed: Zeroizing::new(hex(inputs, "signingSeed")?),
     };
-    let kind = Kind::parse(text(inputs, "kind"))
-        .unwrap_or_else(|| panic!("the vector's kind `{}` is not a kind", text(inputs, "kind")));
-    let body = members(input(inputs, "body"));
+    let kind_text = text(inputs, "kind")?;
+    let kind = Kind::parse(kind_text)
+        .unwrap_or_else(|| panic!("the vector's kind `{kind_text}` is not a kind"));
+    let body = members(input(inputs, "body")?)?;
     let epoch_keys = epoch_keys_of(inputs)?;
     let mut random = stream(inputs)?;
     let authored = author_entry(AuthorInput {
@@ -1934,9 +1935,9 @@ fn log_author_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
 fn share_record_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     Ok(
         match validate_share_record(
-            text(inputs, "type"),
-            text(inputs, "id"),
-            input(inputs, "values"),
+            text(inputs, "type")?,
+            text(inputs, "id")?,
+            input(inputs, "values")?,
         ) {
             Ok(()) => object(vec![("ok", JsonValue::Bool(true))]),
             Err(problems) => object(vec![
@@ -2375,13 +2376,16 @@ fn author_entries_replay_with_the_existing_replay_log() {
     let defs = log_defs();
     let mut replayed = 0;
     for case in cases_of(&file) {
-        let inputs = expand_inputs(input(case, "inputs"), &defs);
+        let inputs = expand_inputs(
+            input(case, "inputs").expect("an author case has inputs"),
+            &defs,
+        );
         let actual = run_case("log-author", &inputs);
         if !matches!(actual.get("ok"), Some(JsonValue::Bool(true))) {
             continue;
         }
-        let entry = input(&actual, "entry");
-        let log_so_far = entries_of(&inputs);
+        let entry = input(&actual, "entry").expect("a written entry is present");
+        let log_so_far = entries_of(&inputs).expect("a log-author case has entries");
         let mut log = log_so_far.to_vec();
         log.push(entry.clone());
         let options = ReplayOptions {
