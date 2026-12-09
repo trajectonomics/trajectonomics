@@ -53,7 +53,7 @@ export async function cliSetMemo(c: CliSetup, id: string, memo: string): Promise
 	await c.cli.json(["tx", "amend", id, "--postings", "-"], { stdin: JSON.stringify(document) })
 }
 
-/** Fails unless the CLI still lists `id` as unpushed (`sync status`, read with no relay). */
+/** Fails unless the CLI still lists `ledger.transaction` `id` as unpushed (`sync status`, read with no relay). */
 export async function expectCliUnpushed(c: CliSetup, id: string): Promise<void> {
 	const status = await c.cli.json<{
 		readonly setUp: boolean
@@ -63,5 +63,9 @@ export async function expectCliUnpushed(c: CliSetup, id: string): Promise<void> 
 		}
 	}>(["sync", "status"])
 	expect(status.setUp).toBe(true)
-	expect((status.unpushed?.records ?? []).some((record) => record.id === id)).toBe(true)
+	expect(
+		(status.unpushed?.records ?? []).some(
+			(record) => record.type === "ledger.transaction" && record.id === id,
+		),
+	).toBe(true)
 }

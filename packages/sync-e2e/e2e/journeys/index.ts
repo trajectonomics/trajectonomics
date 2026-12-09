@@ -25,13 +25,13 @@ import { relayRestore } from "./relay-restore"
  * review with `account_name_taken`, because CLI account names are unique across types. `openjotAndCli` renames
  * `cat_other_in` to "Other income" by default, as a workaround, so the journeys above run around it.
  *
- * The three offline both-apps journeys (in this folder) are left out pending two findings from PR 6:
- * `offline-edits-in-both-apps-converge` asserts `sync status` lists `rec_conv` as unpushed after its failed
- * offline push, but the CLI records local edits only at a successful cycle commit, so the dirty-based status
- * cannot list the edit yet; and `settleCli` asserts the phone holds nothing in review, but the phone flags the
- * CLI's genesis `ledger.entity` `00000000-0000-7000-8000-000000000001` as `unmapped` in `sync_review`. With
- * those two assertions bypassed experimentally, all three converge on sqlite (different fields both survive;
- * the later same-field edit wins either way).
+ * `offline-edits-in-both-apps-converge`, `offline-same-field-openjot-later-wins` and
+ * `offline-same-field-openretire-later-wins` (in this folder) are left out until #1562.
+ *
+ * `openretire-status-lists-an-offline-edit` (in this folder) is left out until #1563: while offline after
+ * its memo edit and a failed push, `sync status` must list `ledger.transaction rec_conv` as unpushed, but
+ * the CLI records local edits only at a successful cycle commit, so the dirty-based status cannot list the
+ * edit yet.
  */
 export const journeys: readonly Journey[] = [
 	recoveryKeyAndSecondPhone,

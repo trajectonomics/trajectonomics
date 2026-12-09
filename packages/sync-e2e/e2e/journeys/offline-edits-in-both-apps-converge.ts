@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import type { Journey } from "./journey"
 import { expectConverged, phoneProjection } from "./projection"
 import { expectNoProblem, later, nineDigits, setAmount } from "./steps"
-import { cliSetMemo, convergeStart, expectCliUnpushed } from "./steps-converge"
+import { cliSetMemo, convergeStart } from "./steps-converge"
 import { settleCli } from "./steps-settle"
 
 /**
@@ -32,7 +32,6 @@ export const offlineEditsInBothAppsConverge: Journey = {
 			code: "sync_relay_refused",
 			details: { status: 503 },
 		})
-		await expectCliUnpushed(c, id)
 		a.proxy.setOffline(false)
 		expectNoProblem(await a.phone.sync(), "A")
 		c.proxy.setOffline(false)
