@@ -339,7 +339,7 @@ fn drafting_a_leave_targets_nobody_but_the_rotate_after_it_targets_the_leaver() 
 #[test]
 fn writes_in_follows_the_account_role_at_the_head() {
     let s = scenario();
-    let mut as_role = |me: &str, role: Option<Role>| {
+    let as_role = |me: &str, role: Option<Role>| {
         let mut state = s.state.clone();
         state.me = me.to_string();
         if let Some(role) = role

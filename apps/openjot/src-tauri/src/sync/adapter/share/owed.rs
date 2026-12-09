@@ -6,8 +6,6 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use crate::sync::adapter::store::{self, SpaceRow};
-
 /// One owed re-sign: the log entry `n` that took writing away, and the `cutoff` head the re-sign's
 /// changes are signed at or after.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,7 +25,7 @@ pub fn read_owed(conn: &Connection, space: &str) -> Result<Vec<Owed>, String> {
         .optional()
         .map_err(|e| format!("read the owed re-signs: {e}"))?
         .flatten();
-    write_owed_list(text)
+    parse_owed_list(text)
 }
 
 /// Adds one owed re-sign for a space; a no-op when that `n` is already owed.
@@ -59,7 +57,7 @@ pub fn drop_owed(conn: &Connection, space: &str, n: i64) -> Result<(), String> {
 }
 
 /// Parses a `resign_json` column's text into the owed list, ascending by `n`; `NULL` is empty.
-fn write_owed_list(text: Option<String>) -> Result<Vec<Owed>, String> {
+fn parse_owed_list(text: Option<String>) -> Result<Vec<Owed>, String> {
     match text {
         None => Ok(Vec::new()),
         Some(text) => {
@@ -71,9 +69,14 @@ fn write_owed_list(text: Option<String>) -> Result<Vec<Owed>, String> {
     }
 }
 
-/// Writes the owed list into a space's row, refusing a space the phone holds no row for.
+/// Writes the owed list into a space's row, refusing a space the phone holds no row for. An empty list is
+/// written as `NULL`, the column's "nothing owed".
 fn put_owed_list(conn: &Connection, space: &str, list: &[Owed]) -> Result<(), String> {
-    let text = serde_json::to_string(list).map_err(|e| format!("write the owed re-signs: {e}"))?;
+    let text = if list.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(list).map_err(|e| format!("write the owed re-signs: {e}"))?)
+    };
     let changed = conn
         .execute(
             "UPDATE sync_spaces SET resign_json = ?1 WHERE space_id = ?2",
@@ -90,7 +93,7 @@ fn put_owed_list(conn: &Connection, space: &str, list: &[Owed]) -> Result<(), St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sync::adapter::store;
+    use crate::sync::adapter::store::{self, SpaceRow};
 
     fn space_with(conn: &mut Connection) {
         store::create_table(conn).unwrap();

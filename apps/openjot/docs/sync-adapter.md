@@ -106,6 +106,9 @@ Status mapping:
 |---|---|
 | 2xx | the decoded reply |
 | 409 on push | `stale(ids)`, then the engine's `push-stale` |
+| 409 on any other route with the error `not-head` | `not-head`: admit's and the entry append's retry cue; as a run's problem it is `relay-refused` |
+| 422 on push with the error `rejected` and the problem `cause-refused` or `wrong-epoch` | `rejected(problem, index)`, which the re-sign reads; as a run's problem it is `relay-refused` |
+| any other 409 or 422 | `relay-refused` |
 | 401, 403 | `relay-unauthorized` |
 | 409 on `PUT /v1/me/keys` with the error `stale-version` | `stale-version`: the account step takes it as done, and a turn-on or resume takes it as `account-has-sync` |
 | 404 on a space | `space-missing` |
@@ -574,8 +577,7 @@ Each decision is in the code, and the test that holds it is named where one does
 - **Sharing commands.** Each is an async function over `RelayPort + InviteRelay` in `share/`, called by
   its Tauri command and its `sync-phone` command alike. A command with no session open is `no-sync-account`; a
   space this phone holds no row for is `space-unknown`; an `accept` with no remembered join is `join-missing`. The
-  admit retry treats `relay-refused` from `append_log` as the `409` cue, because `relay.rs` maps a non-push `409`
-  there. `sync_spaces` lists the personal space with null kind and name (it has no `sync.space` record) and one
+  admit retry takes only `not-head` from `append_log` as its cue, and tries once more after re-reading the log. `sync_spaces` lists the personal space with null kind and name (it has no `sync.space` record) and one
   member (itself). (`three_accounts_share_a_household_ledger`, `a_summary_space_accepted_as_a_reader_moves_no_ledger`,
   `sharing_refusals_name_their_codes`.)
 - **The creator's second phone.** `share::accept` refuses an account no `add` names, so the phone of the household's

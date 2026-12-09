@@ -18,13 +18,17 @@ use crate::sync::core::bytes::to_hex;
 use crate::sync::core::cause::{CauseClaim, CauseMark, check_cause};
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_replay::{ReplayOptions, replay_log};
-use crate::sync::core::log_rules::{Role, can_write};
+use crate::sync::core::log_rules::Role;
 use crate::sync::core::log_state::member_of;
 use crate::sync::core::wire_invite::InviteListing;
 use crate::sync::core::wire_invite_fields::InviteRole;
 use crate::sync::core::wire_join::{JoinRequest, PendingRequest, validate_join_request};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::engine::test_relay::{Refusal, TestRelay};
+
+/// Who may pull and who may push, as the relay's `ACCESS` table lists them (`apps/relay/src/core/handle.ts`).
+const PULL_ROLES: [Role; 4] = [Role::Owner, Role::Admin, Role::Writer, Role::Reader];
+const PUSH_ROLES: [Role; 3] = [Role::Owner, Role::Admin, Role::Writer];
 
 mod members;
 
@@ -352,6 +356,7 @@ impl Net {
     }
 
     /// Forces the next `times` appends to one space to answer `not-head`, ahead of the log's own check.
+    #[allow(dead_code, reason = "E2c-2's journeys force a not-head")]
     fn set_not_head(&self, space: &str, times: usize) {
         self.inner
             .lock()
@@ -406,11 +411,19 @@ impl Port {
         }
     }
 
-    /// The caller must write in the space (owner, admin or writer): what a push admits, and no one else.
-    fn require_writer(inner: &NetInner, space: &str, account: &str) -> Result<(), Failure> {
+    /// The caller must hold one of `roles`, the relay's `ACCESS` list for a pull or a push: a member with
+    /// another role or a former member is unauthorized, and a stranger learns nothing (`space-missing`).
+    fn require_role(
+        inner: &NetInner,
+        space: &str,
+        account: &str,
+        roles: &[Role],
+    ) -> Result<(), Failure> {
         match inner.role_of(space, account) {
-            Some(role) if can_write(role) => Ok(()),
-            _ => Err(Failure::Unauthorized),
+            Some(role) if roles.contains(&role) => Ok(()),
+            Some(_) => Err(Failure::Unauthorized),
+            None if inner.ever_member(space, account) => Err(Failure::Unauthorized),
+            None => Err(Failure::SpaceMissing),
         }
     }
 
@@ -614,8 +627,8 @@ impl RelayPort for Port {
             return Err(failure.clone());
         }
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
-        // A pull admits a current member; a former member is unauthorized.
-        Self::require_current(&inner, space, &self.account)?;
+        // A pull admits an owner, admin, writer or reader; anyone else is unauthorized or a stranger.
+        Self::require_role(&inner, space, &self.account, &PULL_ROLES)?;
         let page = state.relay.pull(cursor, limit);
         Ok(Reply {
             body: from_serde(&page),
@@ -630,11 +643,29 @@ impl RelayPort for Port {
         if !inner.spaces.contains_key(space) {
             return Err(Failure::SpaceMissing);
         }
-        // Only an owner, admin or writer may push; anyone else is unauthorized.
-        Self::require_writer(&inner, space, &self.account)?;
-        // Per change, as the real relay checks them: the epoch must be the head's, and a cause must pass.
+        // Only an owner, admin or writer may push; anyone else is unauthorized or a stranger.
+        Self::require_role(&inner, space, &self.account, &PUSH_ROLES)?;
+        // In the real relay's order (`push.ts`): every change's epoch, then the stale check, then the causes.
+        let changes = body["changes"].as_array().cloned().unwrap_or_default();
+        let head_epoch = inner.log_state(space).map(|state| state.epoch);
+        if let Some(index) = changes
+            .iter()
+            .position(|change| change["epoch"].as_i64() != head_epoch)
         {
-            let head_epoch = inner.log_state(space).map(|state| state.epoch);
+            return Err(Failure::Rejected {
+                problem: "wrong-epoch",
+                index: Some(index),
+            });
+        }
+        let stale = inner.spaces[space].relay.stale_ids(body);
+        if !stale.is_empty() {
+            return Err(Failure::Stale(stale));
+        }
+        // The log is replayed only when a change claims a cause, as the real relay loads its entries.
+        if changes
+            .iter()
+            .any(|change| change.get("cause").is_some_and(|cause| !cause.is_null()))
+        {
             let heads = inner.heads_of(space);
             let entries: Vec<JsonValue> = inner.spaces[space]
                 .relay
@@ -642,15 +673,11 @@ impl RelayPort for Port {
                 .iter()
                 .map(from_serde)
                 .collect();
-            let changes = body["changes"].as_array().cloned().unwrap_or_default();
             for (index, change) in changes.iter().enumerate() {
                 let rejected = |problem: &'static str| Failure::Rejected {
                     problem,
                     index: Some(index),
                 };
-                if change["epoch"].as_i64() != head_epoch {
-                    return Err(rejected("wrong-epoch"));
-                }
                 let Some(cause) = change.get("cause").filter(|cause| !cause.is_null()) else {
                     continue;
                 };

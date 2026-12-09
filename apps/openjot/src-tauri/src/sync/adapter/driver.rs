@@ -170,6 +170,9 @@ pub fn code_of(failure: &Failure) -> &'static str {
         Failure::Unreachable => "relay-unreachable",
         Failure::Stale(_) => "relay-bad-reply",
         Failure::Rejected { .. } => "relay-refused",
+        // `not-head` is a retry cue that admit and the entry append read from the `Failure` itself; as a
+        // run's problem it stays `relay-refused`, which a ledger pass tolerates as before.
+        Failure::Refused("not-head") => "relay-refused",
         Failure::Refused(code) => code,
     }
 }
@@ -1281,6 +1284,20 @@ mod tests {
     use crate::sync::core::record_plaintext::from_serde;
     use crate::sync::engine::setup;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn a_not_head_is_relay_refused_as_a_run_problem_so_a_ledger_pass_tolerates_it() {
+        let code = code_of(&Failure::Refused("not-head"));
+        assert_eq!(code, "relay-refused");
+        assert!(relay_refused(code));
+        assert_eq!(
+            code_of(&Failure::Rejected {
+                problem: "cause-refused",
+                index: Some(0),
+            }),
+            "relay-refused"
+        );
+    }
 
     /// A relay that takes every append and never shows it: the log it serves stays as it was.
     struct Behind {
