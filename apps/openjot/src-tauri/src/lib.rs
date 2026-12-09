@@ -147,6 +147,8 @@ pub fn run() {
             sync::adapter::share::commands::sync_remove,
             sync::adapter::share::commands::sync_leave,
             sync::adapter::share::commands::sync_set_role,
+            sync::adapter::share::commands::sync_summaries,
+            sync::adapter::share::commands::sync_shared,
             sync::adapter::password::sync_check_password,
             sync::adapter::passphrase::sync_generate_passphrase,
         ])

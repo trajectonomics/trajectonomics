@@ -29,10 +29,11 @@ sync/adapter/
 ├── json.rs           the one reader for JSON from a relay
 ├── relay.rs          RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
 ├── relay_invites.rs  InviteRelay: the invite routes of ADR 0010 (create, list and delete an invite; post, read and clear a join request)
-├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, remove, leave, set-role, spaces), and the ledger move:
+├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, remove, leave, set-role, spaces, summaries, shared), and the ledger move:
 │                     records.rs (writing share records) · ledger.rs (the ledger move and its pointer) ·
 │                     detach.rs (detaching a departed space: its tombstones, the ledger moved home, its rows dropped) ·
-│                     invites.rs · join.rs · commands.rs (the Tauri wrappers)
+│                     invites.rs · join.rs · summaries.rs (the summary spaces: Duty 3, their types, the reader's view) ·
+│                     commands.rs (the Tauri wrappers)
 ├── store.rs          the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
 │                     and sync_spaces (one engine state per space)
 ├── keys.rs           the secrets in memory, and the keystore blob's format
@@ -226,7 +227,10 @@ report (`departed` and `duties`), which the status then shows as the last run's.
    the new seqs; the re-signed changes merge unchanged. A `relay-unreachable` or `store-failed` duty failure
    stops the run. Any other rotate refusal (such as `log-busy`) is the warning `rotate-incomplete`, and any
    other re-sign failure is the warning `resign-incomplete`; the rotate waits, and the item stays owed, for the
-   next run. The month-summary duty takes its place here in a later step of #1357.
+   next run. Duty 3, the month summaries, runs last in this step (`share/summaries.rs`, "Summary spaces" below):
+   its records are written dirty, so the push step below sends them, and its writes are reported as
+   `duties.summaries` (`{spaceId, written, deleted}`). A failed summary computation is the warning
+   `summary-incomplete`, and it deletes nothing.
 6. **Push.** Only when this account writes in the space (owner, admin or writer at the log's head):
    the relay refuses a push from a reader, so a reader's pass pulls only — no push, settle or compare.
    - `prepare-push` gives `Request::Push { body }`. Call `relay.push`.
@@ -376,6 +380,8 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_remove { spaceId, accountId, dryRun? }` | Removes a member and re-signs their records (`share::members::remove`, see "Membership changes and the re-sign"): preflight from the stored state, one sync (`run_inside`: a lost run is `store-failed`, a problem after it posts nothing), the `remove` entry through `append_entry`, then one more sync whose problem does not fail the command. Answers `{spaceId, accountId, name, n, epoch, resign}` with `resign` (`{entry, resigned, skipped, unreadable}`) from that run's report for this space and entry, or `null`. With `dryRun: true` it answers `{spaceId, accountId, dryRun: true, records: [{type, id, deleted}], skipped, unreadable}` (records by type then id) and writes no entry. After `no-sync-account`: `space-unknown`, `personal-space`, `remove-self`, `member-unknown`, `not-allowed`, `missing-epoch-key`, `log-busy`, the log's code, the relay's codes. |
 | `sync_leave { spaceId }` | Leaves a space (`share::members::leave`, see "Membership changes and the re-sign" and "Departure"): preflight from the stored state, in order: the space is held (`space-unknown`), it is not the personal space (`personal-space`), this account is a member (`not-a-member`), and it is not the owner (`owner-cannot-leave`). Then one sync (`run_inside`: a problem stops the command before anything is posted), the `leave` entry through `append_entry` with an empty body, the detach (`share::detach::detach_space` with reason `left`, which moves the ledger home when the space held it), and one more sync whose lost state is the only failure. An account removed meanwhile still detaches: the draft's `member-unknown`, or a refreshed log that no longer wants a leave, skips the entry. Answers `{spaceId, kind, n, ledgerMoved}`, where `kind` is the space's kind (`household` or `summary`), `n` is the leave entry's number (or the space's log head when no entry was posted), and `ledgerMoved` says the ledger was on the space. After `no-sync-account`: `space-unknown`, `personal-space`, `not-a-member`, `owner-cannot-leave`, `log-busy`, the log's code, the relay's codes. |
 | `sync_set_role { spaceId, accountId, role }` | Changes a member's role to `admin`, `writer` or `reader` (`share::members::set_role`, see "Changing a role"). Preflight from the stored state, in order: the role is one of those three (`bad-role`), the space is held (`space-unknown`), it is not the personal space (`personal-space`), the target is not this account (`self-role`), the target is listed (`member-unknown`), it does not already have the role (`same-role`), a promotion to `admin` is one the owner vouched for (`keys-not-vouched`), and the log's draft check passes (its code, `not-allowed` for a refusal of the author). Then one sync, the `set-role` entry through `append_entry`, and one more sync whose problem does not fail the command. Answers `{spaceId, accountId, from, to, n, newEpoch, resign}`, with `resign` as for `sync_remove` (`null` when the change owed no re-sign). After `no-sync-account`: the codes above, `log-busy`, the log's code, the relay's codes. |
+| `sync_summaries { spaceId, summaries }` | Switches the summary types a summary space shares on and off (`share/summaries.rs`, "Summary spaces"). `summaries` is a list of `openjot.month-summary` and `openretire.plan-summary`, each once, in any order; the space keeps them in that canonical order. Preflight from the stored state: the types are known (`bad-summary`), the space is held (`space-unknown`), it is a summary space (`not-summary-space`), and this account owns it (`not-allowed`). Then one sync, the `sync.space` record's `summaries` written when they change, every live record of a switched-off type tombstoned, and one more sync whose lost state is the only failure. Answers `{spaceId, summaries, deleted}`, where `deleted` counts the tombstones. After `no-sync-account`: the codes above, `log-busy`, the relay's codes. |
+| `sync_shared` | The summary spaces this account reads (`shared_spaces`): every space of the session whose `sync.space` is a summary space and where this account is a member but not the owner. Read from the session only, with no relay call. Answers a list of `{spaceId, name, owner: {accountId, name}, role, plan, months, invalid}`: `plan` is the space's `openretire.plan-summary` (`{asOf, currency, netWorth, stopWork, safetyNetMonths}`) or `null`; `months` are its `openjot.month-summary` records, newest first, each `{month, currency, income, spending, categories: [{name, amount}]}`; `invalid` counts its live summary records that fail `validate_share_record`. A type the space has switched off is not listed. After `no-sync-account`: the codes above. |
 
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
 `tests/screenshots/fixture.mjs` (AGENTS.md rule 9). The Demo answers `sync_status` with `off`, and the
@@ -534,6 +540,36 @@ the personal space's pass pushes the tombstone and the moved rows in the same ru
 The household's own pass is a reader's: `writes_in` is false, so it pulls and pushes nothing there, and a dirty record left in the
 household cannot cause a `relay-unauthorized`.
 
+## Summary spaces (`share/summaries.rs`, #1357 E2c-5)
+
+A summary space (`sync.space` of kind `summary`, ADR 0010, decisions 6 and 8) is written by its owner, whose apps write the
+switched-on summary records on each run; a reader's apps list what the space shares with them.
+
+**Duty 3, the month summaries.** In a summary space this account owns, with `openjot.month-summary` switched on, the run's last
+duty (after the re-signs, `duties.rs`) brings the space's month records up to date with the local ledger, when the log is fresh.
+`build_month_summaries` computes the twelve months that end with this phone's current month. Each month uses the app's budget
+totals: the income that counts as income (`counts_as_income`), and the spending, each record less its non-budget part
+(`record_non_budget`). The record's id is the month, so it holds one currency, the one with the most records that month. Its
+categories are the spending categories' non-zero totals, counted as the app's category totals count them (`analytics.rs`: a
+split record gives each of its legs, and a split record with a non-budget part gives none), named by the English name, else the
+Thai one. A category neither name can give is left out of the list. The list is largest first and at most 50. A month whose
+record is missing or different is written dirty, so the push step sends it. A live month record the ledger no longer summarises
+(no spending or counted income that month, or a month older than the twelve) is
+tombstoned. When the summaries cannot be computed the run warns `summary-incomplete` and deletes nothing. Each space the run
+changed is reported as `duties.summaries` (`{spaceId, written, deleted}`).
+
+**Switching types on and off (`sync_summaries`).** The owner's `sync.space` takes the new list, and every live record of a type
+that is switched off is tombstoned in the same command. Switching a type back on clears `deleted` on any previously tombstoned
+record (`write_share_records`) so the month revives cleanly without rewriting on subsequent syncs.
+
+**Reading (`sync_shared`).** Local state only. A reader lists only the types the space currently switches on, and counts the
+live summary records that fail `validate_share_record` as `invalid`.
+
+**Held changes (#1593, reversible choice).** Summary records (`openjot.month-summary`, `openretire.plan-summary`) are excluded
+from `held_authors` in `engine/pull.rs` alongside `sync.*`, so a reader of a small summary space follows routine owner updates
+and switch-offs without hitting an unapprovable hold (`sync_decide_hold` and `status.held` are ledger-only). The owner can
+reverse this when #1593 settles one rule across both clients.
+
 ## Tests
 
 All run with `cargo test --lib sync::adapter`, with no network:
@@ -561,6 +597,14 @@ All run with `cargo test --lib sync::adapter`, with no network:
   and B cannot read A's later note (`leaving_a_household_moves_the_ledger_home_and_an_admins_next_sync_rotates_and_resigns`);
   and A removes B, whose next sync detaches the household as `removed` and keeps its rows on its personal space
   (`a_removed_members_next_sync_detaches_the_space_and_moves_the_ledger_home`).
+- **Summary spaces (#1357, E2c-5):** `share/summaries.rs` has seven unit tests of the month computation (`cargo test --lib
+  sync::adapter::share`): the totals, the twelve-month window, the budget's own rules for income and non-budget spending, the
+  category list, the currency choice, a category no share name can hold, and the fixed-point amounts. `phone_tests/members.rs`
+  runs `a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_changes`: a reader sees the owner's first
+  month, a reader, a non-owner, an unknown space and a personal space are each refused, `duties.summaries` reports each write
+  and the unchanged sync that writes nothing, the reader follows an update, a switch-off tombstones the month and clears the
+  reader's view, switching back on revives the tombstoned month without a rewrite loop, and a relay search finds no note,
+  category name or amount as text.
 - **Crash safety:** a failed commit after `Apply` leaves the stored state and the rows consistent, and
   the next run brings the same rows.
 - **A restored copy:** a blob whose device id differs gives `needs-setup` (`restored-copy`).
@@ -637,6 +681,8 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 | `remove` | `{"spaceId","accountId","dryRun"?}` | `{"ok":true,"spaceId","accountId","name","n","epoch","resign"}`. `sync_remove`. With `dryRun: true`: `{"ok":true,"spaceId","accountId","dryRun":true,"records","skipped","unreadable"}`. |
 | `leave` | `{"spaceId"}` | `{"ok":true,"spaceId","kind","n","ledgerMoved"}`. `sync_leave`: the leave entry's number, or the space's log head when no entry was posted, and whether the ledger moved home. |
 | `set-role` | `{"spaceId","accountId","role"}` | `{"ok":true,"spaceId","accountId","from","to","n","newEpoch","resign"}`. `sync_set_role`: the role change's entry number, whether it starts a new epoch, and the re-sign it owed (`null` when none). |
+| `summaries` | `{"spaceId","summaries"}` | `{"ok":true,"spaceId","summaries","deleted"}`. `sync_summaries`: the types the space now shares, in their canonical order, and how many live records of a switched-off type were tombstoned. A missing `summaries` is a usage error. |
+| `shared` | `{}` | `{"ok":true,"shared"}`. `sync_shared`: the summary spaces this account reads, with their months and `invalid` counts, from the session alone. Needs a session: `no-sync-account` otherwise. |
 
 The `token` of `turn-on` and `add-phone` must be given as a key, and its value is text, `null` or `""` (no token). `password`
 and `recoveryKey` may be absent or `null`.

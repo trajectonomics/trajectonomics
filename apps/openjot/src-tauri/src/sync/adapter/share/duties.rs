@@ -1,10 +1,11 @@
 //! The duties a run performs in a non-personal space after its pull (section 3, step 6): the automatic rotate a leave
 //! owes, the owed re-signs, and the month summaries. The rotate posts first, when this account administers the space and
-//! leavers wait in its `rotation_pending`; the re-signs it records then run in the same pass. The month summaries (E2c-5)
-//! land in their own step, named below, and are not written here. A finished re-sign is dropped from the space's owed list
-//! and reported; an item that no longer runs (its post never landed, or this account no longer administers the space) is
-//! dropped without one. A `relay-unreachable` or `store-failed` duty failure stops the run; every other failure is the run
-//! warning `resign-incomplete` (or `rotate-incomplete` for the rotate) and the item stays owed for the next run.
+//! leavers wait in its `rotation_pending`; the re-signs it records then run in the same pass. The month summaries (Duty 3,
+//! E2c-5) run last, in `summaries::month_summary_duty`, and their records are pushed by the pass's push phase. A finished
+//! re-sign is dropped from the space's owed list and reported; an item that no longer runs (its post never landed, or this
+//! account no longer administers the space) is dropped without one. A `relay-unreachable` or `store-failed` duty failure stops
+//! the run; every other failure is the run warning `resign-incomplete` (or `rotate-incomplete` for the rotate) and the item
+//! stays owed for the next run.
 
 use std::sync::Mutex;
 
@@ -13,6 +14,7 @@ use rusqlite::Connection;
 use super::entry::{Append, append_entry};
 use super::owed::{self, Owed};
 use super::resign::{owed_runs, resign_entry};
+use super::summaries;
 use crate::sync::adapter::driver::Stop;
 use crate::sync::adapter::relay::RelayPort;
 use crate::sync::adapter::{Resigned, Rotated, Session};
@@ -89,7 +91,11 @@ pub async fn run_duties<R: RelayPort>(
             }
         }
     }
-    // Duty 3, the month summaries (E2c-5), runs here, after the re-signs. Not in this step.
+    // Duty 3, the month summaries (E2c-5), after the re-signs. Its records are written dirty, so the pass's push phase sends
+    // them; nothing here needs another pull, so `pushed` does not change.
+    if log_fresh {
+        summaries::month_summary_duty(db, session, space)?;
+    }
     Ok(pushed)
 }
 

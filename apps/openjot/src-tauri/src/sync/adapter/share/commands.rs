@@ -224,6 +224,48 @@ pub(crate) async fn set_role_command<R: RelayPort>(
     result
 }
 
+/// `sync_summaries` through the relay `relay_of` builds.
+pub(crate) async fn summaries_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    space_id: String,
+    summaries: Vec<String>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<SummariesReply, &'static str> {
+    let mut slot = service.session.lock().await;
+    let result = {
+        let session = slot.as_mut().ok_or(NO_SYNC_ACCOUNT)?;
+        let relay = relay_of(
+            &session.origin,
+            session.token.as_ref().map(|token| token.as_str()),
+        )?;
+        set_summaries(
+            db,
+            service.copies.as_deref(),
+            session,
+            &relay,
+            &space_id,
+            summaries,
+        )
+        .await
+    };
+    if result == Err(STORE_FAILED)
+        && let Ok(mut lost) = service.lost.lock()
+    {
+        crate::sync::adapter::commands::settle_run(&mut slot, &mut lost, true);
+    }
+    result
+}
+
+/// `sync_shared` with no relay call: the summary spaces this account reads, from the session.
+pub(crate) async fn shared_command(
+    service: &SyncService,
+) -> Result<Vec<SharedSpaceView>, &'static str> {
+    let slot = service.session.lock().await;
+    let session = slot.as_ref().ok_or(NO_SYNC_ACCOUNT)?;
+    Ok(shared_spaces(session))
+}
+
 fn str_error(code: &'static str) -> String {
     code.to_string()
 }
@@ -401,4 +443,25 @@ pub async fn sync_members(
     let slot = service.session.lock().await;
     let session = slot.as_ref().ok_or_else(|| str_error(NO_SYNC_ACCOUNT))?;
     members(session, &space_id).map_err(str_error)
+}
+
+/// Switches the summary types a summary space shares on and off (`sync_summaries`).
+#[tauri::command]
+pub async fn sync_summaries(
+    db: State<'_, DbState>,
+    service: State<'_, SyncService>,
+    space_id: String,
+    summaries: Vec<String>,
+) -> Result<SummariesReply, String> {
+    summaries_command(&db.0, &service, space_id, summaries, HttpRelay::new)
+        .await
+        .map_err(str_error)
+}
+
+/// The summary spaces shared with this account (`sync_shared`), read from the session with no relay call.
+#[tauri::command]
+pub async fn sync_shared(
+    service: State<'_, SyncService>,
+) -> Result<Vec<SharedSpaceView>, String> {
+    shared_command(&service).await.map_err(str_error)
 }
