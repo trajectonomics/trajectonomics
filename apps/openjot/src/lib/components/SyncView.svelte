@@ -333,8 +333,8 @@
       <p role="status" class="text-sm leading-relaxed text-[var(--text-primary)]">{t(lang, "syncDeletedStopped")}</p>
       <p class="text-xs text-[var(--text-muted)]">{lastLine}</p>
       {#if deletedNoticeVisible}
-        <div class="flex w-full items-start justify-center gap-1">
-          <p role="status" class="text-xs leading-snug text-rose-700 dark:text-rose-300">{t(lang, "syncDeletedNotice")}</p>
+        <div class="flex w-full items-center justify-center gap-1">
+          <p role="status" class="text-xs leading-snug text-[var(--text-muted)]">{t(lang, "syncDeletedNotice")}</p>
           <button
             type="button"
             onclick={dismissDeletedNotice}
@@ -346,7 +346,6 @@
         </div>
       {/if}
       {@render extraLines()}
-      <p class="text-xs text-[var(--text-muted)]">{t(lang, "syncSettingsStay")}</p>
       {@render turnOffBlock(false)}
     </section>
   {:else}

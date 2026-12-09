@@ -447,10 +447,10 @@ and Turn off Sync — and no Sync now button, and no run starts in this state (`
 also told once, modelled on `copy-failed`: a one-time message, `syncDeletedNotice`, shown the first time the
 Sync screen opens in this state (dismissable with its Hide button). Opening the screen or dismissing the
 message marks it seen in localStorage (`openjot_sync_deleted_seen`, under the `ledgerSpace` id, or `1` when
-the status carries none; `syncDeleted.ts`), and the Info dot then stops. The mark is cleared when a status
-other than `deleted` is seen, so a later deletion is told again. Neither line says anything about the
-person's records; a `410` that the log does not prove with the owner's notice stays `problem` with
-`space-deleted` (below).
+the status carries none; `syncDeleted.ts`), and the Info dot then stops. The mark is cleared when the state
+returns to `off`, `idle`, `held` or `needs-setup` (not on a transient `problem`), so a later deletion is
+told again. The one-time notice reassures the person that their records are still on this phone; a `410`
+that the log does not prove with the owner's notice stays `problem` with `space-deleted` (below).
 
 While any call is in flight the controller shows `syncing`. It never calls `sync_status` during a
 run, because the run holds the service's lock.
@@ -658,7 +658,7 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 | `syncReview` | {n} items couldn't sync. They are still where they were made. | {n} รายการซิงค์ไม่ได้ ยังอยู่ในเครื่องที่สร้าง |
 | `syncCopyFailed` | Today's safety copy failed. Free some space. | สำรองข้อมูลของวันนี้ไม่สำเร็จ ลองเพิ่มพื้นที่ว่าง |
 | `syncDeletedStopped` | Sync has stopped: the owner deleted this synced space. | การซิงค์หยุดแล้ว: เจ้าของลบพื้นที่ซิงค์นี้ |
-| `syncDeletedNotice` | The owner deleted this synced space, so sync for it has stopped. | เจ้าของลบพื้นที่ซิงค์นี้ การซิงค์สำหรับพื้นที่นี้จึงหยุดแล้ว |
+| `syncDeletedNotice` | Your records are still on this phone. | รายการของคุณยังอยู่ในเครื่องนี้ |
 | `syncSettingsStay` | Settings stay on each phone. | การตั้งค่าแยกกันในแต่ละเครื่อง |
 | `syncLocked` | Sync is locked | ซิงค์ถูกล็อกอยู่ |
 | `syncRestored` | This phone was restored from a copy. Add it again. Your records are still here. | เครื่องนี้กู้คืนมาจากสำเนา ให้เพิ่มเครื่องอีกครั้ง รายการยังอยู่ครบ |

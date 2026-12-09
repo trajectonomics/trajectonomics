@@ -47,17 +47,21 @@ export function clearSyncDeletedSeen(storage?: SyncDeletedStorage | null): void 
   }
 }
 
+/** States that prove Sync is no longer in a deleted space, so a later deletion may be told again. */
+const CLEARS_DELETED_SEEN = new Set<SyncStatus["state"]>(["off", "idle", "held", "needs-setup"]);
+
 /**
- * Whether the one-time deleted notice still has to be shown for this status. A status that is no longer
- * `deleted` clears the seen mark and shows nothing. A storage that cannot be read shows the notice: telling
- * once too often is safe, and forgetting to tell is not.
+ * Whether the one-time deleted notice still has to be shown for this status. A status in `off`, `idle`,
+ * `held` or `needs-setup` clears the seen mark and shows nothing; transient states such as `problem` leave
+ * the mark alone so a failed status read does not re-tell the notice. A storage that cannot be read shows
+ * the notice: telling once too often is safe, and forgetting to tell is not.
  */
 export function syncDeletedNoticePending(
   status: SyncDeletedStatus,
   storage?: SyncDeletedStorage | null,
 ): boolean {
   if (status.state !== "deleted") {
-    clearSyncDeletedSeen(storage);
+    if (CLEARS_DELETED_SEEN.has(status.state)) clearSyncDeletedSeen(storage);
     return false;
   }
   try {

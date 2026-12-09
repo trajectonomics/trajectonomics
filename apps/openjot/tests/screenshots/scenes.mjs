@@ -1665,6 +1665,11 @@ export const scenes = [
   { name: "sync-deleted", fixture: { android: "granted", sync: "deleted" }, run: async (page) => {
     await openSync(page);
     await page.waitForText("Sync has stopped: the owner deleted this synced space.", "p");
+    await page.waitForText("Your records are still on this phone.", "p");
+    const hasSyncNow = await page.evaluate(
+      `Array.from(document.querySelectorAll("button")).some((b) => b.textContent?.trim() === "Sync now")`,
+    );
+    if (hasSyncNow) throw new Error("Sync now button must not appear for a deleted space");
   } },
   // A phone restored from a copy: add it again.
   { name: "sync-restored", fixture: { android: "granted", sync: "restored" }, run: async (page) => {

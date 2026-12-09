@@ -63,14 +63,22 @@ test("without a ledger space the seen mark is kept under 1", () => {
   assert.equal(syncDeletedNoticePending(status, storage), false);
 });
 
-test("leaving the deleted state clears the mark, so a later deletion is told again", () => {
+test("leaving the deleted state clears the mark on real non-deleted states, not on a transient problem", () => {
   const storage = fakeStorage();
   const status = deletedStatus();
   markSyncDeletedSeen(status, storage);
   assert.equal(syncDeletedNoticePending(status, storage), false);
-  const idle = parseSyncStatus({ state: "idle", ledgerSpace: "space-1" });
-  assert.equal(syncDeletedNoticePending(idle, storage), false, "nothing to show while not deleted");
-  assert.equal(storage.kept.has(SYNC_DELETED_SEEN_KEY), false, "the mark is cleared");
+  // A transient problem (e.g. a failed status read) must not bring the notice or dot back.
+  for (const keep of ["problem", "locked", "syncing"]) {
+    assert.equal(syncDeletedNoticePending(parseSyncStatus({ state: keep }), storage), false);
+    assert.equal(storage.kept.get(SYNC_DELETED_SEEN_KEY), "space-1", `${keep} keeps the mark`);
+  }
+  assert.equal(syncDeletedNoticePending(status, storage), false, "still seen after transient states");
+  for (const clear of ["off", "idle", "held", "needs-setup"]) {
+    markSyncDeletedSeen(status, storage);
+    assert.equal(syncDeletedNoticePending(parseSyncStatus({ state: clear, ledgerSpace: "space-1" }), storage), false);
+    assert.equal(storage.kept.has(SYNC_DELETED_SEEN_KEY), false, `${clear} clears the mark`);
+  }
   assert.equal(syncDeletedNoticePending(status, storage), true, "a new deletion tells again");
   clearSyncDeletedSeen(storage);
   assert.equal(storage.kept.has(SYNC_DELETED_SEEN_KEY), false);

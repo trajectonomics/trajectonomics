@@ -1042,8 +1042,14 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 self.checking_deleted = false;
                 match fetched {
                     Ok(outputs) => {
+                        if self.space_deleted() {
+                            // The log read just confirmed the deletion: do not drain any queued requests
+                            // (such as an AppendLog from `log_due`) to a space the engine now treats as deleted.
+                            return Stop::Quiet;
+                        }
                         // The log's steps have already run (and saved) inside `fetch_log`; answering any requests
-                        // they gave must not turn a confirmed deletion back into a problem.
+                        // they gave must not turn a confirmed deletion back into a problem. Other drain errors
+                        // (such as an unreachable relay) are ignored so the caller still reports `space-deleted`.
                         match Box::pin(self.drain(outputs)).await {
                             Err(Stop::Problem(code)) if code == STORE_FAILED => {
                                 return Stop::Problem(code);
@@ -2089,6 +2095,33 @@ mod tests {
         assert_eq!(
             status_of(&db, Some(&session), None).unwrap().state,
             "deleted"
+        );
+    }
+
+    #[test]
+    fn a_pull_410_with_the_owners_notice_and_log_due_does_not_drain_requests_to_the_deleted_space() {
+        let mut session = fresh_session();
+        let ledger_id = session.ledger_space.clone();
+        session.spaces.get_mut(&ledger_id).unwrap().state.log_due = true;
+        let relay = Deleted410 {
+            calls: Mutex::new(Vec::new()),
+            log: session.ledger().unwrap().state.log.clone(),
+            notice: Some(owner_notice(&session)),
+            lapsed: false,
+        };
+        let db = database_with_a_row(&session);
+        let outcome = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(outcome, Ok(()), "confirmed deletion ends the pass quietly");
+        assert!(session.ledger().unwrap().state.deleted);
+        assert_eq!(
+            *relay.calls.lock().unwrap(),
+            vec!["me", "pull", "read_log"],
+            "no AppendLog or FetchLog is drained after the log confirms deletion"
         );
     }
 
