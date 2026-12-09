@@ -5,7 +5,7 @@ import { commitAttempt } from "./commit"
 import { detachSpace, housekeep } from "./detach"
 import { followLedgerPointer } from "./ledger-move"
 import { type Loaded, loadSpaces } from "./load"
-import { type CycleSummary, depsOf, type Session } from "./session"
+import { type CycleSummary, type DepartedSpace, depsOf, type Session } from "./session"
 import { joinedSpaceIds } from "./spaces"
 import { startPendingSpaces } from "./start-space"
 
@@ -45,7 +45,9 @@ export async function pullCycle(
 	options: AttemptOptions = {},
 ): Promise<CycleSummary | AppError> {
 	const joinedBefore = new Set(joinedSpaceIds(session.db))
-	const departed = housekeep(session, joinedBefore)
+	const first = await housekeep(session, joinedBefore)
+	if (isAppError(first)) return first
+	const departed = [...first]
 	const started = await startPendingSpaces(session)
 	if (isAppError(started)) return started
 	followLedgerPointer(session.db, session.keys)
@@ -55,7 +57,21 @@ export async function pullCycle(
 		(loaded) => runAttempt(session, loaded, options),
 	)
 	if (isAppError(cycle)) return cycle
-	departed.push(...housekeep(session, joinedBefore))
+	const finished = await finishCycle(session, cycle, departed, joinedBefore)
+	if (isAppError(finished)) return finished
+	return { ...cycle, departed }
+}
+
+/** After a committed cycle: housekeeps again (a demotion the log just taught this device takes the ledger home), detaches the spaces the log departed, then housekeeps once more. */
+async function finishCycle(
+	session: Session,
+	cycle: CycleSummary,
+	departed: DepartedSpace[],
+	joinedBefore: ReadonlySet<string>,
+): Promise<AppError | undefined> {
+	const afterCycle = await housekeep(session, joinedBefore)
+	if (isAppError(afterCycle)) return afterCycle
+	departed.push(...afterCycle)
 	for (const gone of cycle.departed) {
 		if (departed.some((reported) => reported.spaceId === gone.spaceId)) continue
 		if (readSpace(session.db, gone.spaceId) === null) continue
@@ -63,6 +79,8 @@ export async function pullCycle(
 		if (isAppError(detached)) return detached
 		departed.push(gone)
 	}
-	departed.push(...housekeep(session, joinedBefore))
-	return { ...cycle, departed }
+	const last = await housekeep(session, joinedBefore)
+	if (isAppError(last)) return last
+	departed.push(...last)
+	return undefined
 }

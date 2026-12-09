@@ -4,6 +4,8 @@ import { bobChangeOf, epochOneOf, householdWithBob, must } from "./member-fixtur
 import { leaveSpace } from "./member-leave"
 import { relayPack } from "./member-relay.test-support"
 import { removeMember } from "./member-remove"
+import { setRoleMember } from "./member-role"
+import { householdWithUnvouchedMember } from "./member-role-fixtures.test-support"
 import { resignEntry } from "./resign"
 import { personalSpaceOf } from "./spaces"
 import { device, type Probe } from "./triggers-shared.test-support"
@@ -14,6 +16,7 @@ export type MembersRaised =
 	| "sync_personal_space"
 	| "sync_resign_refused"
 	| "sync_owner_cannot_leave"
+	| "sync_keys_not_vouched"
 
 /** One real trigger for each membership code. */
 export function membersTriggers(probed: Probe): Record<MembersRaised, () => Promise<Captured>> {
@@ -29,6 +32,11 @@ export function membersTriggers(probed: Probe): Record<MembersRaised, () => Prom
 			const personal = personalSpaceOf(session.db)
 			if (personal === null) throw new Error("the fixture has no personal space")
 			return removeMember(session, { spaceId: personal, accountId: "ghost" })
+		}),
+		sync_keys_not_vouched: probed(async () => {
+			const pack = relayPack()
+			const { session, spaceId } = await householdWithUnvouchedMember(pack)
+			return setRoleMember(session, { spaceId, accountId: "dave", role: "admin" })
 		}),
 		sync_owner_cannot_leave: probed(async () => {
 			const pack = relayPack()

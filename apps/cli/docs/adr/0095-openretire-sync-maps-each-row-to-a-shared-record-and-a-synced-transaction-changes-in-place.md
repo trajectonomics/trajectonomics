@@ -437,8 +437,8 @@ them to the personal space, while the push to the old space never happens.
 space (not personal, with no live `sync.joined` and no `sync_join` row) moves home, and every other unnamed space's
 rows are dropped. A dropped space is reported as `other-device` when it held the ledger or a live `sync.joined`
 existed for it before the cycle; a space that was never named drops silently. This finishes a detach another device
-of the same account already did — its personal pull brings the tombstones — and redone steps after a crash. A later
-PR adds a demotion step beside these two.
+of the same account already did — its personal pull brings the tombstones — and redone steps after a crash. §11a
+adds a demotion step beside these two.
 
 **Reviving a tombstone (D12).** Writing `sync.ledger`, `sync.joined` (and later a summary record) over a tombstone
 writes `deleted: false` with the other fields, through one helper, `liveEdits(db, space, type, id, values)`, used by
@@ -453,6 +453,33 @@ revived record holds `deleted: false` beside its values. Sync-core is not change
 cannot do yet). Leaving a space that is not the ledger space detaches without a move and leaves `sync.ledger`
 untouched. A crash anywhere in detach is redone: while `sync.joined` is still live the log shows the departure again,
 and after it, housekeeping finishes the move and the drop.
+
+### 11a. Changing a role, and a demoted holder goes home
+
+`sync set-role --space <id> --member <account> --role admin|writer|reader` posts the space's `set-role` entry
+(root ADR 0004, decision 2) through `appendEntry`, between two pushes as `sync remove` does, so a re-sign the entry
+owes runs as a duty in the same command. Its preflight refuses, in order: not set up, no such space, the personal
+space, itself (`invalid_input` at `member`), no such member, and the member's current role (`invalid_input` at
+`role`). Promoting a member to `admin` also needs keys the owner vouched for (`vouchedBy` is the space's owner):
+without them the leaf refuses with `sync_keys_not_vouched` (exit 3) before the draft check, because a return of
+`sync_not_allowed` would not say what to do next. Any other refusal the log's rule gives — an admin setting the
+owner's or another admin's role, the owner being the only grantor of `admin` — maps through `entryRefusal` as
+`sync remove` does. The answer names the old and new roles, the entry's number, whether it starts an epoch
+(`newEpoch`, whether the entry carries `key_commit`: a demotion that takes a right away does, a promotion does
+not), and `resign`, the duty's summary for that entry or `null` when the entry owed no re-sign. A demotion that
+takes writing away (writer or admin to reader) owes the re-sign `resignTargets` names, as a `remove` does; the
+second push runs it, so a new device of the remover then holds the demoted member's records re-signed under the
+new epoch.
+
+**A demoted ledger holder goes home (Q5, reversible).** Housekeeping gains a step between the unnamed-ledger move
+and the drop: when the ledger space is not personal and its stored log state gives this account a role that
+cannot write (`reader`, or `emergency`), the personal space's `sync.ledger` record is tombstoned through
+`editSpace` (when live and naming that space) and `moveLedgerHome` takes the ledger back to the personal space.
+Only a writing role holds a ledger in a household (root ADR 0010, decision 7), so a reader's ledger cannot stay
+there. The space itself stays joined — its `sync.joined` record and its rows are kept, so the person still reads
+the household as a reader — and the step reports nothing in `departed`. It runs at the end of the pull cycle that
+learns the demotion from the log, so the demoted member's next pull moves the ledger home exactly once: a second
+run is a no-op, and a later promotion back to writer does not move the ledger into the household again.
 
 ## Considered options
 
