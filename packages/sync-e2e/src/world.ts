@@ -22,6 +22,8 @@ export type World = {
 	readonly token: string
 	/** The sync password. Registered as a needle. */
 	readonly password: string
+	/** The relay this world runs, for a journey that backs it up, stops it, restores it or restarts it. */
+	readonly relay: BunRelay
 	/** A new phone directory behind its own recording proxy. */
 	phone(name: string): PhoneSetup
 	/** A memo with a random tag and a space, registered as a needle. */
@@ -74,6 +76,7 @@ function worldOf(state: WorldState, phoneBin: string, token: string, password: s
 	return {
 		token,
 		password,
+		relay: state.relay,
 		phone: (name) => {
 			const dir = makeTempDir(`phone-${name}`)
 			const proxy = startProxy(state.relay.url)

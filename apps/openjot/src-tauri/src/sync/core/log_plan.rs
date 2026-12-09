@@ -1,16 +1,17 @@
 //! The plans of a membership entry (ported from `packages/sync-core/src/log-plan.ts`; ADR 0004, decision
 //! 2). Genesis starts the log. Every later entry must be signed by its author's current key, and that
-//! author must be a member whose role allows the kind.
+//! author must be a member whose role allows the kind. A draft (ADR 0010, decision 5) runs the same per-kind
+//! rules with no signature, so a draft refused here is refused by a log too.
 
 use super::bytes::from_hex;
-use super::jcs::JsonValue;
+use super::jcs::{JsonObject, JsonValue};
 use super::log_body::{body_keys_of, body_role, body_text, member};
 use super::log_entry::{LogEntry, verify_entry};
 use super::log_plan_more::{plan_key_change, plan_leave, plan_remove, plan_rotate, plan_transfer};
 use super::log_rules::{Kind, Role, is_administrator, owner_only, takes_right_away};
 use super::log_state::{
-    LogState, Member, Outcome, Plan, ReplayProblem, member_of, replace_member, vouched_by_owner,
-    with_members, without_left,
+    Draft, LogState, Member, Outcome, Plan, ReplayProblem, member_of, replace_member,
+    vouched_by_owner, with_members, without_left,
 };
 
 /// Genesis: the owner signs it with the key in its own body, and it starts epoch 1 (ADR 0004).
@@ -52,15 +53,37 @@ pub fn plan_entry(state: &LogState, entry: &LogEntry) -> Outcome {
     if !signed_by(entry, &signer.public_keys.ed25519) {
         return Err(ReplayProblem::BadSignature);
     }
-    let role = signer.role;
-    match entry.kind {
-        Kind::Add => plan_add(state, entry, role),
-        Kind::SetRole => plan_set_role(state, entry, role),
-        Kind::Remove => plan_remove(state, entry, role),
-        Kind::Leave => plan_leave(state, entry, role),
-        Kind::Rotate => plan_rotate(state, entry, role),
-        Kind::KeyChange => plan_key_change(state, entry, role),
-        Kind::Transfer => plan_transfer(state, entry, role),
+    let draft = Draft {
+        author: entry.author.as_str(),
+        kind: entry.kind,
+        body: &entry.body,
+    };
+    plan_kind(state, &draft, signer.role)
+}
+
+/// The per-kind rules of a draft, with no signature (ADR 0010, decision 5). The author's current role decides,
+/// and a refusal has the code a replay gives the same entry. `plan_entry` runs these rules once the signature
+/// checks out, so a draft refused here is refused by a log too.
+pub fn plan_draft(state: &LogState, draft: &Draft<'_>) -> Outcome {
+    if draft.kind == Kind::Genesis {
+        return Err(ReplayProblem::GenesisMisplaced);
+    }
+    let role = member_of(state, draft.author)
+        .ok_or(ReplayProblem::UnknownAuthor)?
+        .role;
+    plan_kind(state, draft, role)
+}
+
+/// The rule of one kind, for an author holding `role` (`PLANS[kind]` in the TypeScript).
+fn plan_kind(state: &LogState, draft: &Draft<'_>, role: Role) -> Outcome {
+    match draft.kind {
+        Kind::Add => plan_add(state, draft, role),
+        Kind::SetRole => plan_set_role(state, draft, role),
+        Kind::Remove => plan_remove(state, draft, role),
+        Kind::Leave => plan_leave(state, draft, role),
+        Kind::Rotate => plan_rotate(state, draft, role),
+        Kind::KeyChange => plan_key_change(state, draft, role),
+        Kind::Transfer => plan_transfer(state, draft, role),
         Kind::Genesis => Err(ReplayProblem::GenesisMisplaced),
     }
 }
@@ -74,41 +97,41 @@ pub fn signed_by(entry: &LogEntry, ed25519_hex: &str) -> bool {
 }
 
 /// Add: an owner or admin adds a member; only the owner adds an admin or emergency member.
-fn plan_add(state: &LogState, entry: &LogEntry, role: Role) -> Outcome {
-    let granted = body_role(&entry.body).ok_or(ReplayProblem::BadBody)?;
+fn plan_add(state: &LogState, draft: &Draft<'_>, role: Role) -> Outcome {
+    let granted = body_role(draft.body).ok_or(ReplayProblem::BadBody)?;
     if !is_administrator(role) || (owner_only(granted) && role != Role::Owner) {
         return Err(ReplayProblem::Forbidden);
     }
-    let account_id = body_text(&entry.body, "account_id");
+    let account_id = body_text(draft.body, "account_id");
     if member_of(state, account_id).is_some() {
         return Err(ReplayProblem::BadTarget);
     }
     let member = Member {
         account_id: account_id.to_string(),
         role: granted,
-        public_keys: body_keys_of(&entry.body).ok_or(ReplayProblem::BadBody)?,
-        vouched_by: entry.author.clone(),
+        public_keys: body_keys_of(draft.body).ok_or(ReplayProblem::BadBody)?,
+        vouched_by: draft.author.to_string(),
     };
     let mut members = state.members.clone();
     members.push(member);
     let next = without_left(with_members(state.clone(), members), account_id);
     Ok(Plan {
         state: next,
-        starts_epoch: is_from_now(entry),
+        starts_epoch: is_from_now(draft.body),
         envelopes: true,
     })
 }
 
 /// True when an `add` starts a new epoch: its history is `from-now`.
-fn is_from_now(entry: &LogEntry) -> bool {
-    matches!(member(&entry.body, "history"), Some(JsonValue::Str(text)) if text == "from-now")
+fn is_from_now(body: &JsonObject) -> bool {
+    matches!(member(body, "history"), Some(JsonValue::Str(text)) if text == "from-now")
 }
 
 /// Set-role: an owner or admin changes a role; the owner's own role never changes here.
-fn plan_set_role(state: &LogState, entry: &LogEntry, role: Role) -> Outcome {
+fn plan_set_role(state: &LogState, draft: &Draft<'_>, role: Role) -> Outcome {
     let target =
-        member_of(state, body_text(&entry.body, "account_id")).ok_or(ReplayProblem::BadTarget)?;
-    let granted = body_role(&entry.body).ok_or(ReplayProblem::BadBody)?;
+        member_of(state, body_text(draft.body, "account_id")).ok_or(ReplayProblem::BadTarget)?;
+    let granted = body_role(draft.body).ok_or(ReplayProblem::BadBody)?;
     if !is_administrator(role) || target.role == Role::Owner {
         return Err(ReplayProblem::Forbidden);
     }

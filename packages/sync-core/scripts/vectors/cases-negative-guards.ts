@@ -18,13 +18,18 @@ const leg = (account: string, amount: string, currency = "THB") => ({ account, a
  */
 const BUNDLE_RANDOM = fixedHex("bundle identity and wraps", 32 + 32 + 24 + 16 + 24 + 24 + 24)
 
+/** The identity the bundle vector's random stream gives, with its Ed25519 seed, so a negative can sign a bundle. */
+export function bundleIdentity() {
+	return makeIdentity(streamOf(BUNDLE_RANDOM).random)
+}
+
 /** Wraps whose stored fields have the wrong type: each is refused with a typed error, never thrown (ADR 0003, decision 5). */
 export async function guardCases(
 	bundleInputs: JsonObject,
 	bundleSigned: JsonObject,
 	wrapSuite1: JsonObject,
 ): Promise<VectorCase[]> {
-	const identity = makeIdentity(streamOf(BUNDLE_RANDOM).random)
+	const identity = bundleIdentity()
 	const body = Object.fromEntries(
 		Object.entries(bundleSigned).filter(([key]) => key !== "signature"),
 	)

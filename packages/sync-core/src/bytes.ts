@@ -92,6 +92,18 @@ export function fromHex(hex: string): Uint8Array {
 	return out
 }
 
+/**
+ * Parses lowercase hexadecimal of even length, for hex a relay or another device sent (ADR 0011, decision 4).
+ * An uppercase digit is `bad-character`. Odd length and a non-hex character keep `fromHex`'s `invalid-input`.
+ */
+export function fromLowerHex(hex: string): Uint8Array {
+	const bytes = fromHex(hex)
+	if (/[A-F]/.test(hex)) {
+		throw new SyncError("bad-character", "expected lowercase hexadecimal")
+	}
+	return bytes
+}
+
 /** Compares two byte strings in full. */
 export function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
 	if (a.length !== b.length) return false

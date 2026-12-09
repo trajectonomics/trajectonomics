@@ -1,5 +1,6 @@
 import type { Envelope, LogEntry, LogState } from "@trajectonomics/sync-core"
 import type { Hex, SpaceStore, StoredChange, Tombstone } from "../core/ports"
+import { inviteStore } from "./invites"
 import { pruneData, writeData } from "./space-rows"
 import { addEntry, emptySpace, type MemoryState, type SpaceData } from "./state"
 
@@ -74,6 +75,7 @@ export function spaceStore(read: () => MemoryState, spaceId: Hex): SpaceStore {
 			data.history = []
 			data.envelopes = []
 			data.rate.clear()
+			data.invites.clear()
 			if (data.meta !== undefined) data.meta = { ...data.meta, bytes: 0 }
 		},
 		dropLog() {
@@ -87,5 +89,6 @@ export function spaceStore(read: () => MemoryState, spaceId: Hex): SpaceStore {
 			const data = find()
 			if (data !== undefined) pruneData(data, input)
 		},
+		...inviteStore(find, ensure),
 	}
 }

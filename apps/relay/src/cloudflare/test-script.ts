@@ -8,6 +8,7 @@ import {
 	stateAt,
 } from "../core/storage-contract-fixtures"
 import { person, SPACE_ID } from "../core/test-people"
+import { runInviteSteps } from "./test-script-invites"
 
 /** The genesis entry and the add entry: the fixtures' two real entries, with their envelopes. */
 const [first, second] = built as [(typeof built)[number], (typeof built)[number]]
@@ -92,6 +93,8 @@ export function runScript(storage: Storage): unknown {
 	space.dropLog()
 	note("log after dropLog", space.logEntries(0, 10))
 	note("headN after dropLog", space.headN(headOf(0)))
+
+	runInviteSteps(storage, note)
 
 	space.deleteSpace({ kind: "deleted", at: 300, notice: null })
 	note("tombstone", space.tombstone())
