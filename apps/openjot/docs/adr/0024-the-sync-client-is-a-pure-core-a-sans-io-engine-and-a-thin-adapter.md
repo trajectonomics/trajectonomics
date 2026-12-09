@@ -55,6 +55,7 @@ recovery key and an account root key (ARK), and talks to a relay it must not tru
      parsed, canonicalised again and compared byte for byte, as `parseRecord` does, which refuses
      duplicate keys, `-0`, floats and whitespace. serde_json's nesting limit of 128 stays; the
      TypeScript side's limit is about 15,000 levels, and #1419 tracks the difference.
+     Root ADR 0010 (#1419) replaced both with one limit of 64 levels, for every body and plaintext.
    - Hex is written lowercase and read in either case, as `fromHex` does. Base64url is unpadded
      and canonical only.
    - The ARK, identity private keys, space keys and index keys are held in `Zeroizing` buffers.

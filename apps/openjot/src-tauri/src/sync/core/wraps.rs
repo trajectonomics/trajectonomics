@@ -6,7 +6,7 @@
 
 use zeroize::Zeroizing;
 
-use super::bytes::{Random, concat, expect_length, from_hex, length_prefixed, to_hex, utf8};
+use super::bytes::{Random, concat, expect_length, from_lower_hex, length_prefixed, to_hex, utf8};
 use super::errors::{SyncError, SyncErrorCode};
 use super::identity::ARK_BYTES;
 use super::jcs::{JsonValue, object};
@@ -171,11 +171,11 @@ pub fn open_wrapped(
     Ok(ark)
 }
 
-/// A JSON member that must be hexadecimal text (`fromHex` of a value a relay sent). A missing
-/// member or one that is not text is `invalid-input`.
+/// A JSON member that must be lowercase hexadecimal text (`fromLowerHex` of a value a relay sent, ADR 0010, decision
+/// 4). A missing member or one that is not text is `invalid-input`, and an uppercase digit is `bad-character`.
 pub fn json_hex(value: Option<&JsonValue>) -> Result<Vec<u8>, SyncError> {
     match value {
-        Some(JsonValue::Str(text)) => from_hex(text),
+        Some(JsonValue::Str(text)) => from_lower_hex(text),
         _ => Err(SyncError::new(
             SyncErrorCode::InvalidInput,
             "expected a hexadecimal string",
@@ -322,10 +322,17 @@ mod tests {
     }
 
     #[test]
-    fn json_hex_reads_hex_text_and_refuses_anything_else() {
+    fn json_hex_reads_lowercase_hex_and_refuses_anything_else() {
         assert_eq!(
-            json_hex(Some(&JsonValue::Str("0aFF".to_string()))).unwrap(),
+            json_hex(Some(&JsonValue::Str("0aff".to_string()))).unwrap(),
             vec![0x0a, 0xff]
+        );
+        // An uppercase digit is refused as a bad character (ADR 0010, decision 4).
+        assert_eq!(
+            json_hex(Some(&JsonValue::Str("0aFF".to_string())))
+                .unwrap_err()
+                .code,
+            SyncErrorCode::BadCharacter
         );
         assert_eq!(
             json_hex(None).unwrap_err().code,

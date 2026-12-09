@@ -29,6 +29,7 @@ use crate::sync::core::hold::{Incoming, PullState, should_hold};
 use crate::sync::core::jcs::{JsonObject, JsonValue, canonicalize};
 use crate::sync::core::merge::{FieldValue, RecordState, merge_records};
 use crate::sync::core::record::{DecryptInput, decrypt_record};
+use crate::sync::core::jcs::MAX_JSON_DEPTH;
 use crate::sync::core::record_plaintext::{RecordPlaintext, from_serde};
 use crate::sync::core::validity::{ChangeClaim, check_change, current_key_of};
 use crate::sync::core::wire_pull_response::{PullResponse, PulledChange, validate_pull_response};
@@ -451,10 +452,10 @@ fn fields_of(fields: &JsonObject) -> Option<Fields> {
     Some(out)
 }
 
-/// The deepest a field's value may nest. The saved state wraps each value in a few more levels, and
-/// serde_json reads at most 128, so a deeper value would leave a state that can't be loaded again.
-/// TypeScript accepts about 15,000 levels; this refusal is tracked with the other depth limits in #1419.
-pub(super) const MAX_VALUE_DEPTH: usize = 64;
+/// The deepest a field's value may nest. A record's `[value, clock]` pair sits three levels inside its plaintext (the
+/// record, `fields`, the pair), so the value may nest at most `MAX_JSON_DEPTH − 3` levels, and the whole plaintext stays
+/// within the one reading rule's limit (ADR 0010, decision 2). A deeper value is refused, as `parse_record` refuses it.
+pub(super) const MAX_VALUE_DEPTH: usize = MAX_JSON_DEPTH - 3;
 
 /// True when `value` nests arrays or objects more than [`MAX_VALUE_DEPTH`] levels deep.
 pub(super) fn too_deep(value: &JsonValue) -> bool {

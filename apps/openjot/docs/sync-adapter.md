@@ -35,26 +35,34 @@ sync/adapter/
 └── commands.rs   the Tauri commands
 ```
 
-## The JSON reader (`json.rs`)
+## The JSON reader (`json.rs` and `core/json_read.rs`)
 
-Every relay body is read by one function, `read_relay_json(&[u8]) -> Result<JsonValue, &'static str>`. It
-reads JSON the way the TypeScript clients' `JSON.parse` does, so both clients judge the same bytes
-the same way (#1419).
+Every relay body is read by one function, `read_relay_json(&[u8]) -> Result<JsonValue, &'static str>`, in
+`adapter/json.rs`. It keeps the two limits that belong to the client, an 8 MiB body and valid UTF-8, and then
+reads the text under the one JSON reading rule of ADR 0010, decision 1: `read_json` in `core/json_read.rs`.
+`readJson` in `packages/sync-core` is the same rule, and the `json-read` vectors in
+`packages/sync-core/vectors/json.json` replay it on both sides, so both clients judge the same bytes the same
+way (#1419).
 
-- **Direct to `JsonValue`.** It implements serde's `Visitor` for core's `JsonValue` and never builds a
-  `serde_json::Value`. With serde_json's `raw_value` feature (Tauri turns it on), `Value` reads an
-  object whose one key is `$serde_json::private::RawValue` as raw JSON text. The reader refuses that
-  key.
-- **Numbers as JavaScript reads them.** Each number becomes an `f64`. A value that is a whole number
-  within ±(2^53 − 1) is `Int`; any other value is `Float`, and the core refuses it later.
-- **Repeated keys:** the last value wins.
-- **Limits:** the body is at most 8 MiB and the nesting at most 64 levels (the engine's
-  `MAX_VALUE_DEPTH`). Past either, the body is refused.
-- **A lone surrogate** (`"\ud800"`) refuses the whole body, because serde_json cannot read one. The
-  TypeScript clients refuse only the field. Only a hostile relay sends one.
+- **Direct to `JsonValue`.** `read_json` implements serde's `Visitor` for core's `JsonValue` and never builds a
+  `serde_json::Value`, so no member name is reserved. `$serde_json::private::RawValue`, which serde_json reads
+  specially in a `Value` when its `raw_value` feature is on (Tauri turns it on), is an ordinary key here.
+- **Numbers as JavaScript reads them.** A number reads as the nearest double, so `-0` reads as `0`. A whole
+  number within ±(2^53 − 1) is `Int`; any other number is `Float`, which the core refuses later. A number too
+  large for a double is refused.
+- **Repeated keys.** A key keeps the place of its first occurrence and the value of its last, as a JavaScript
+  object does.
+- **Limits.** The body is at most 8 MiB. Arrays and objects nest at most 64 levels, the outermost being level 1,
+  and a container at level 65 is refused even when it is empty. The engine's `MAX_VALUE_DEPTH` is 3 levels
+  less, so a field value nests at most 61 (ADR 0010, decision 2).
+- **Lone surrogates.** A string or a member name with a lone surrogate escape (`"\ud800"`) refuses the whole
+  body. The TypeScript clients refuse the same text, so both clients agree.
 
-The adapter hands the engine `to_serde(&value)`, a `serde_json::Value` built in code, which no hostile
-key can steer.
+Every refusal is `relay-bad-reply`, a fixed code that carries no part of the body.
+
+The engine's replies are built with `to_serde`, which writes a `serde_json::Value` in code from a `JsonValue`.
+Nothing deserializes a relay body into a `Value`, the one place serde_json reads the RawValue key specially, so
+the key stays an ordinary name at every step.
 
 ## The relay (`relay.rs`)
 
