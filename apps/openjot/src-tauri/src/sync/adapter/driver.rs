@@ -1221,9 +1221,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
         match whole {
             Ok(whole) => {
                 let outputs = self.adopt_reply(whole)?;
+                if self.space_deleted() {
+                    return Err(Stop::Quiet);
+                }
                 self.drain(outputs).await
             }
-            Err(Failure::Unreachable) => Err(self.fail(Failure::Unreachable)),
+            Err(Failure::Unreachable) => Err(self.fail(Failure::Unreachable).await),
             Err(_) => Ok(()),
         }
     }
@@ -2570,8 +2573,8 @@ mod tests {
             "the ledger (personal) space syncs first: {calls:?}"
         );
         assert!(
-            calls.contains(&format!("pull:{joined_id}")),
-            "the joined space's pull answers 410: {calls:?}"
+            !calls.contains(&format!("pull:{joined_id}")),
+            "the log step learns the joined space was deleted and ends the pass before pulling: {calls:?}"
         );
         assert_eq!(
             calls
@@ -2579,7 +2582,7 @@ mod tests {
                 .filter(|call| **call == format!("read_log:{joined_id}"))
                 .count(),
             1,
-            "the 410 is checked against the joined space's log once: {calls:?}"
+            "the joined space's log is read once: {calls:?}"
         );
         let status = status_of(&db, Some(&session), None).unwrap();
         assert_ne!(
