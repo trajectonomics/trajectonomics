@@ -282,7 +282,9 @@ fn saved_deleted(spaces: &[SpaceRow], ledger_space: Option<&str>) -> bool {
 /// The status a session and the database give. No session and a saved state is `locked`: the keys are not open, and `lost`
 /// is the code of the run that dropped the session, if one did. A deleted ledger space (the owner deleted it) reads
 /// `deleted` above `problem`, `held` and `idle`, and above the `syncing` a status read during a run would otherwise
-/// give: the saved state alone proves it, so it needs no open session.
+/// give: the saved state alone proves it, so it needs no open session. Only the ledger space's deletion is reported
+/// this way: a household ledger deleted by its owner stops sync on this phone, and the personal space with it, until
+/// the person sets sync up again.
 pub fn status_of(
     db: &Mutex<Connection>,
     session: Option<&Session>,

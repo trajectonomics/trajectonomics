@@ -389,16 +389,18 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// pass being refused by the relay, which warns `ledger-space-unreadable`, leaves the ledger and the pointer
     /// as they are, and goes on to the personal pass, the pointer and the other spaces (ADR 0010, decision 7,
     /// until removal is handled). An unreachable relay and store failures still end the run, as does any problem
-    /// in another space's pass.
+    /// in another space's pass. A space whose engine state is deleted is skipped, so it gets no relay call; a
+    /// pass that learns mid-run that its space was deleted ends only that pass, and the run goes on.
     async fn sync_spaces(&mut self) -> Result<(), Stop> {
         self.scan_pending_joins().await;
         let ledger = self.session.ledger_space.clone();
         let personal = self.session.personal_space.clone();
         let mut done: BTreeSet<String> = BTreeSet::new();
-        if self.session.spaces.contains_key(&ledger) {
+        if self.syncable(&ledger) {
             self.space = ledger.clone();
             match self.sync_pass().await {
                 Ok(()) => {}
+                Err(_) if self.space_deleted() => {}
                 Err(Stop::Problem(code)) if relay_refused(&code) => {
                     self.warn("ledger-space-unreadable");
                 }
@@ -406,9 +408,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
             }
             done.insert(ledger.clone());
         }
-        if personal != ledger && self.session.spaces.contains_key(&personal) {
+        if personal != ledger && self.syncable(&personal) {
             self.space = personal.clone();
-            self.sync_pass().await?;
+            match self.sync_pass().await {
+                Ok(()) => {}
+                Err(_) if self.space_deleted() => {}
+                Err(stop) => return Err(stop),
+            }
             done.insert(personal);
         }
         self.handle_ledger_pointer().await?;
@@ -420,7 +426,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 continue;
             }
             self.space = space.clone();
-            self.sync_pass().await?;
+            match self.sync_pass().await {
+                Ok(()) => {}
+                Err(_) if self.space_deleted() => {}
+                Err(stop) => return Err(stop),
+            }
             done.insert(space);
         }
         Ok(())
@@ -982,6 +992,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
             }
         }
         Ok(())
+    }
+
+    /// True when the session holds the space and its engine state is not deleted, so a pass may run on it.
+    fn syncable(&self, space: &str) -> bool {
+        self.session
+            .space(space)
+            .is_some_and(|space| !space.state.deleted)
     }
 
     /// True when the current space's engine state is deleted: the owner deleted it and the engine accepted the notice.
@@ -2034,8 +2051,8 @@ mod tests {
         };
         assert_eq!(
             outcome,
-            Err(Stop::Quiet),
-            "a confirmed deletion ends the run with no problem"
+            Ok(()),
+            "a confirmed deletion ends only that pass, with no problem"
         );
         assert_eq!(session.problem, None, "no problem is kept on the session");
         assert!(
@@ -2076,7 +2093,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pull_410_with_no_notice_in_the_log_stops_with_space_deleted_and_the_state_is_not_deleted() {
+    fn a_pull_410_with_no_notice_in_the_log_warns_ledger_space_unreadable_and_the_state_is_not_deleted() {
         let mut session = fresh_session();
         let relay = Deleted410 {
             calls: Mutex::new(Vec::new()),
@@ -2093,14 +2110,23 @@ mod tests {
         };
         assert_eq!(
             outcome,
-            Err(Stop::Problem("space-deleted".to_string())),
-            "a 410 with no owner's notice is a claim the log does not prove"
+            Ok(()),
+            "a 410 the log does not prove warns and the run goes on"
+        );
+        assert!(
+            session
+                .warnings
+                .iter()
+                .any(|warning| warning == "ledger-space-unreadable"),
+            "warnings: {:?}",
+            session.warnings
         );
         assert!(!session.ledger().unwrap().state.deleted);
         assert!(!saved_deleted(&db, &session), "the saved state is not deleted");
         let status = status_of(&db, Some(&session), None).unwrap();
-        assert_eq!(status.state, "problem", "{status:?}");
-        assert_eq!(status.problem.as_deref(), Some("space-deleted"), "{status:?}");
+        assert_ne!(status.state, "deleted", "{status:?}");
+        assert_eq!(status.state, "idle", "{status:?}");
+        assert_eq!(status.problem, None, "{status:?}");
         assert_eq!(
             relay.calls.lock().unwrap().iter().filter(|call| **call == "read_log").count(),
             1,
@@ -2109,7 +2135,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pull_410_whose_log_read_also_answers_410_stops_with_space_deleted_and_the_state_is_not_deleted() {
+    fn a_pull_410_whose_log_read_also_answers_410_warns_ledger_space_unreadable_and_the_state_is_not_deleted() {
         let mut session = fresh_session();
         let relay = Deleted410 {
             calls: Mutex::new(Vec::new()),
@@ -2126,18 +2152,345 @@ mod tests {
         };
         assert_eq!(
             outcome,
-            Err(Stop::Problem("space-deleted".to_string())),
-            "a lapsed log read keeps the space-deleted code, not its own"
+            Ok(()),
+            "a lapsed log read warns ledger-space-unreadable and the run goes on"
+        );
+        assert!(
+            session
+                .warnings
+                .iter()
+                .any(|warning| warning == "ledger-space-unreadable"),
+            "warnings: {:?}",
+            session.warnings
         );
         assert!(!session.ledger().unwrap().state.deleted);
         assert!(!saved_deleted(&db, &session), "the saved state is not deleted");
         let status = status_of(&db, Some(&session), None).unwrap();
-        assert_eq!(status.state, "problem", "{status:?}");
-        assert_eq!(status.problem.as_deref(), Some("space-deleted"), "{status:?}");
+        assert_ne!(status.state, "deleted", "{status:?}");
+        assert_eq!(status.state, "idle", "{status:?}");
+        assert_eq!(status.problem, None, "{status:?}");
         assert_eq!(
             relay.calls.lock().unwrap().iter().filter(|call| **call == "read_log").count(),
             1,
             "the failed log read is not retried as a second check"
+        );
+    }
+
+    /// A relay that records the space id of each call, answers every pull but the ones it was told to refuse
+    /// with `410` with an empty page, and serves each space the log and notice it was given. Its account
+    /// step answers with no generation and no held keys.
+    struct Recording {
+        calls: Mutex<Vec<String>>,
+        logs: BTreeMap<String, Vec<JsonValue>>,
+        notices: BTreeMap<String, JsonValue>,
+        deleted_pulls: std::collections::BTreeSet<String>,
+    }
+
+    impl Recording {
+        fn note(&self, call: String) {
+            self.calls.lock().unwrap().push(call);
+        }
+    }
+
+    impl RelayPort for Recording {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            self.note("me".to_string());
+            Ok(Reply {
+                body: Me {
+                    account_id: "acct_driver".to_string(),
+                    keys: None,
+                    keys_held: false,
+                    spaces: Vec::new(),
+                },
+                generation: None,
+            })
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            self.note("put_keys".to_string());
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            self.note("create_space".to_string());
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            self.note(format!("read_log:{space}"));
+            Ok(Reply {
+                body: LogPage {
+                    entries: self.logs.get(space).cloned().unwrap_or_default(),
+                    envelopes: Vec::new(),
+                    more: false,
+                    notice: self.notices.get(space).cloned(),
+                },
+                generation: None,
+            })
+        }
+
+        async fn append_log(&self, space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            self.note(format!("append_log:{space}"));
+            Ok(Reply {
+                body: (),
+                generation: None,
+            })
+        }
+
+        async fn pull(
+            &self,
+            space: &str,
+            _cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            self.note(format!("pull:{space}"));
+            if self.deleted_pulls.contains(space) {
+                return Err(Failure::SpaceDeleted);
+            }
+            Ok(Reply {
+                body: from_serde(&json!({"changes": [], "cursor": 0, "more": false})),
+                generation: None,
+            })
+        }
+
+        async fn push(&self, space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            self.note(format!("push:{space}"));
+            let changes = body["changes"].as_array().map_or(0, Vec::len) as i64;
+            Ok(Reply {
+                body: (1..=changes).collect(),
+                generation: None,
+            })
+        }
+    }
+
+    /// A database with a row for every space the session holds, each holding its saved engine state.
+    fn database_with_spaces(session: &Session) -> Mutex<Connection> {
+        let db = Mutex::new(crate::db::init_db(Path::new(":memory:")).unwrap());
+        {
+            let conn = db.lock().unwrap();
+            store::put(
+                &conn,
+                &store::Row {
+                    relay_url: "https://relay.test".to_string(),
+                    account_id: session.account_id.clone(),
+                    bundle_json: None,
+                    last_run_at: None,
+                    ledger_space: Some(session.ledger_space.clone()),
+                },
+            )
+            .unwrap();
+            for (space_id, space) in &session.spaces {
+                let kind = if *space_id == session.personal_space {
+                    store::PERSONAL.to_string()
+                } else if *space_id == session.ledger_space {
+                    "household".to_string()
+                } else {
+                    "summary".to_string()
+                };
+                store::put_space(
+                    &conn,
+                    &store::SpaceRow {
+                        space_id: space_id.clone(),
+                        kind,
+                        engine_json: Some(serde_json::to_string(&space.state).unwrap()),
+                    },
+                )
+                .unwrap();
+            }
+        }
+        db
+    }
+
+    /// Another space a phone of this account holds: a second turn-on's state and keys, under its own id.
+    fn another_space() -> (String, SyncedSpace) {
+        let mut random = OsRandom;
+        let mut env = Env {
+            now_ms: 0,
+            random: &mut random,
+        };
+        let turn = setup::turn_on("acct_driver", "correct horse battery", &mut env).unwrap();
+        (
+            turn.state.space_id.clone(),
+            SyncedSpace {
+                state: turn.state,
+                keyring: turn.keyring,
+            },
+        )
+    }
+
+    /// The owner's signed deletion notice for one space, over its log's head.
+    fn notice_for(state: &EngineState, keyring: &Keyring) -> JsonValue {
+        let space = state.space_bytes();
+        let head = from_hex(&state.log_state.head).expect("the log head is hex");
+        let seed = keyring
+            .signing_seed()
+            .expect("the owner holds its signing seed")
+            .to_vec();
+        let notice =
+            sign_deletion_notice(&space, &head, &seed).expect("the owner signs the notice");
+        from_serde(&json!({
+            "space_id": notice.space_id,
+            "log_head": notice.log_head,
+            "signature": notice.signature,
+        }))
+    }
+
+    /// The deleted flag in the saved engine state of the space named.
+    fn saved_deleted_for(db: &Mutex<Connection>, space_id: &str) -> bool {
+        let conn = db.lock().unwrap();
+        let row = store::load_space(&conn, space_id).unwrap().unwrap();
+        let state: EngineState = serde_json::from_str(row.engine_json.as_deref().unwrap()).unwrap();
+        state.deleted
+    }
+
+    #[test]
+    fn a_deleted_ledger_space_gets_no_relay_call_and_the_personal_space_still_syncs() {
+        let mut session = fresh_session();
+        let personal = session.personal_space.clone();
+        let (household_id, mut household) = another_space();
+        household.state.deleted = true;
+        session.spaces.insert(household_id.clone(), household);
+        session.ledger_space = household_id.clone();
+        let relay = Recording {
+            calls: Mutex::new(Vec::new()),
+            logs: BTreeMap::new(),
+            notices: BTreeMap::new(),
+            deleted_pulls: std::collections::BTreeSet::new(),
+        };
+        let db = database_with_spaces(&session);
+        assert!(
+            saved_deleted_for(&db, &household_id),
+            "the household's saved state is deleted before the run"
+        );
+        let outcome = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(outcome, Ok(()));
+        let calls = relay.calls.lock().unwrap().clone();
+        assert!(
+            !calls
+                .iter()
+                .any(|call| call.ends_with(&format!(":{household_id}"))),
+            "no relay call names the deleted space: {calls:?}"
+        );
+        assert!(
+            calls.contains(&format!("pull:{personal}")),
+            "the personal space still syncs: {calls:?}"
+        );
+        assert!(
+            session.spaces[&household_id].state.deleted,
+            "the ledger space stays deleted"
+        );
+        assert!(saved_deleted_for(&db, &household_id));
+        assert!(
+            !saved_deleted_for(&db, &personal),
+            "the personal space's saved state is not deleted"
+        );
+        // Running the deleted ledger's pass would hand the mapper's records to its deleted state, and each
+        // would be refused and flagged for review. Skipping the pass flags none.
+        let review_flags: i64 = {
+            let conn = db.lock().unwrap();
+            conn.query_row("SELECT COUNT(*) FROM sync_review", [], |row| row.get(0))
+                .unwrap()
+        };
+        assert_eq!(
+            review_flags, 0,
+            "no local record is flagged for review by a pass on the deleted space"
+        );
+        assert_eq!(
+            status_of(&db, Some(&session), None).unwrap().state,
+            "deleted",
+            "only the ledger space's deletion reports deleted"
+        );
+    }
+
+    #[test]
+    fn a_joined_space_that_learns_it_was_deleted_mid_run_ends_only_its_pass() {
+        let mut session = fresh_session();
+        let personal = session.personal_space.clone();
+        let (joined_id, joined) = another_space();
+        let (joined_log, joined_notice) = {
+            let space = &joined.state;
+            (space.log.clone(), notice_for(space, &joined.keyring))
+        };
+        session.spaces.insert(joined_id.clone(), joined);
+        // The personal space confirms the joined space, as a `sync.joined` record names it.
+        {
+            let state = &mut session.space_mut(&personal).unwrap().state;
+            let clock = tick(&state.clock, 0.0).expect("a clock");
+            let record = RecordState {
+                record_type: "sync.joined".to_string(),
+                id: joined_id.clone(),
+                fields: BTreeMap::new(),
+            };
+            let record = set_field(
+                &record,
+                "kind",
+                JsonValue::Str("summary".to_string()),
+                &clock,
+            )
+            .expect("a field");
+            state.put_record(record);
+        }
+        assert_eq!(
+            session.spaces_to_sync(),
+            vec![personal.clone(), joined_id.clone()]
+        );
+        let relay = Recording {
+            calls: Mutex::new(Vec::new()),
+            logs: BTreeMap::from([(joined_id.clone(), joined_log)]),
+            notices: BTreeMap::from([(joined_id.clone(), joined_notice)]),
+            deleted_pulls: std::collections::BTreeSet::from([joined_id.clone()]),
+        };
+        let db = database_with_spaces(&session);
+        let outcome = {
+            let mut run = Run::new(&db, &relay, &mut session, None);
+            let outcome = tauri::async_runtime::block_on(run.sync());
+            run.finish(&outcome);
+            outcome
+        };
+        assert_eq!(
+            outcome,
+            Ok(()),
+            "the deletion ends only the joined space's pass"
+        );
+        assert!(
+            session.spaces[&joined_id].state.deleted,
+            "the joined space ends deleted"
+        );
+        assert!(
+            saved_deleted_for(&db, &joined_id),
+            "its saved state is deleted"
+        );
+        assert!(!session.spaces[&personal].state.deleted);
+        let calls = relay.calls.lock().unwrap().clone();
+        assert!(
+            calls.contains(&format!("pull:{personal}")),
+            "the ledger (personal) space syncs first: {calls:?}"
+        );
+        assert!(
+            calls.contains(&format!("pull:{joined_id}")),
+            "the joined space's pull answers 410: {calls:?}"
+        );
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| **call == format!("read_log:{joined_id}"))
+                .count(),
+            1,
+            "the 410 is checked against the joined space's log once: {calls:?}"
+        );
+        let status = status_of(&db, Some(&session), None).unwrap();
+        assert_ne!(
+            status.state, "deleted",
+            "only a deleted ledger space reports deleted: {status:?}"
         );
     }
 }
