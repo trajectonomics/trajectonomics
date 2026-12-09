@@ -1,0 +1,31 @@
+{
+	"name": "@trajectonomics/mcp",
+	"version": "0.0.0-development",
+	"description": "The OpenJot MCP server: a read-only remote MCP server that joins a synced space as a reader and answers chat apps from the decrypted records. Never published to npm.",
+	"license": "AGPL-3.0-only",
+	"private": true,
+	"type": "module",
+	"packageManager": "bun@1.4.4",
+	"engines": {
+		"node": ">=22.23.4"
+	},
+	"scripts": {
+		"start": "bun src/bun/cli.ts serve",
+		"lint": "biome ci --error-on-warnings .",
+		"format": "biome check --write .",
+		"typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
+		"test": "bun test --timeout 30000 ./src",
+		"build": "wrangler deploy --dry-run --outdir .wrangler/deploy",
+		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" && bun ../../tooling/scripts/build-unless-turbo.ts"
+	},
+	"dependencies": {
+		"@trajectonomics/sync-core": "workspace:*"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.3",
+		"@cloudflare/workers-types": "5.20261125.1",
+		"@types/bun": "^1.4.4",
+		"typescript": "^7.0.2",
+		"wrangler": "^4.158.0"
+	}
+}

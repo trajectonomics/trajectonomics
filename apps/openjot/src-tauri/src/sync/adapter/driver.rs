@@ -5,7 +5,7 @@
 //! the run reports that its session must be dropped. No database lock is held across a relay call. Each space the session
 //! holds has its own engine state and keys; the run syncs them in turn, and only the ledger space's records reach the mapper.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -13,16 +13,24 @@ use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use crate::sync::adapter::copy;
+use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
-use crate::sync::adapter::store;
+use crate::sync::adapter::share::ledger::latest_add_author;
+use crate::sync::adapter::store::{self, JoinRow};
 use crate::sync::adapter::{OsRandom, Session, now_ms};
 use crate::sync::clock::{self, CLOCK_SQL};
 use crate::sync::core::base64url::to_base64url;
+use crate::sync::core::bundle::safety_code;
+use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::log_replay::{ReplayOptions, replay_log};
+use crate::sync::core::log_state::member_of;
 use crate::sync::core::merge::RecordState;
 use crate::sync::engine::convert::to_serde;
+use crate::sync::engine::share::accept::accept as share_accept;
+use crate::sync::engine::share::join_request::PendingJoin;
 use crate::sync::engine::state::EnvelopeWire;
-use crate::sync::engine::{EngineState, Env, Input, Output, RecordWire, Request, step};
+use crate::sync::engine::{EngineState, Env, Input, Keyring, Output, RecordWire, Request, step};
 use crate::sync::mapper::{self, side};
 use crate::sync::tables::SYNCED;
 
@@ -31,6 +39,13 @@ pub const MAX_STALE_ROUNDS: u32 = 3;
 /// The most pull requests one run sends. A relay that keeps sending pages ends the run quietly, and the next run continues
 /// from the cursor the engine holds.
 pub const MAX_PULL_PAGES: u32 = 200;
+/// The most pages the pending-join scans may read in one run, separate from the passes' `MAX_PULL_PAGES`: a scan that
+/// spent the shared budget could end a run at its first pull before any space synced. When it is spent, scanning stops
+/// and the joins not yet looked at wait for the next run; the passes keep their full budget.
+pub const MAX_SCAN_PAGES: u32 = 20;
+/// The refusal a scan aborted on `MAX_SCAN_PAGES` carries inside the driver only. It is never a run's problem or a
+/// reply's code: the scan it aborted simply did not finish, so no join is dropped or stored for it.
+const SCAN_BUDGET_SPENT: &str = "scan-budget";
 /// The most storage-generation changes one run follows. The next one ends the run with `generation-loop`.
 pub const MAX_GENERATION_RESTARTS: u32 = 3;
 /// The most membership entries a whole-log read takes. Past it, the read is refused as `log-too-large`.
@@ -70,9 +85,53 @@ pub struct WholeLog {
 /// Reads every page of a space's membership log, from its first entry. Each page asks for the entries past the last one
 /// read; a page that does not move on is refused, and so is a log past `MAX_LOG_ENTRIES`.
 pub async fn read_whole_log<R: RelayPort>(relay: &R, space: &str) -> Result<WholeLog, Failure> {
+    let mut used = 0;
+    let mut total = 0;
+    let mut budget = ScanBudget::new(&mut used, &mut total, u32::MAX);
+    read_whole_log_counted(relay, space, &mut budget).await
+}
+
+/// The pages one caller may still read, counting each page taken against its own limit and against a run's total.
+/// The pending-join scans share one of these with `MAX_SCAN_PAGES`, so their pages stay bounded however many joins
+/// wait, without spending the passes' budget; the total still counts them, for the run's reporting.
+pub(crate) struct ScanBudget<'a> {
+    used: &'a mut u32,
+    total: &'a mut u32,
+    limit: u32,
+}
+
+impl<'a> ScanBudget<'a> {
+    pub(crate) fn new(used: &'a mut u32, total: &'a mut u32, limit: u32) -> Self {
+        ScanBudget { used, total, limit }
+    }
+
+    /// True once the limit is spent, so no further page is taken.
+    pub(crate) fn spent(&self) -> bool {
+        *self.used >= self.limit
+    }
+
+    /// Takes one page: refused with `SCAN_BUDGET_SPENT` once the limit is spent, before any relay call is made.
+    fn take(&mut self) -> Result<(), Failure> {
+        if self.spent() {
+            return Err(Failure::Refused(SCAN_BUDGET_SPENT));
+        }
+        *self.used += 1;
+        *self.total += 1;
+        Ok(())
+    }
+}
+
+/// Reads a whole log as `read_whole_log`, taking every page from `budget`. A budget spent partway refuses with
+/// `SCAN_BUDGET_SPENT` and gives no log, so the caller can tell an unfinished scan from one that found nothing.
+pub(crate) async fn read_whole_log_counted<R: RelayPort>(
+    relay: &R,
+    space: &str,
+    budget: &mut ScanBudget<'_>,
+) -> Result<WholeLog, Failure> {
     let mut whole = WholeLog::default();
     let mut after: Option<i64> = None;
     loop {
+        budget.take()?;
         let Reply {
             body: page,
             generation,
@@ -113,9 +172,108 @@ pub fn code_of(failure: &Failure) -> &'static str {
     }
 }
 
+/// Pulls a space's changes into a state that is not a run's — the accepted state of `sync_accept`, or a pending
+/// join's ephemeral one — until the engine asks for no more pages, and gives the records the pulls settled, in seq
+/// order. A failed pull ends the walk quietly: the caller decides what an incomplete read means (a kind not yet
+/// readable, a card name left `null`). Up to `MAX_PULL_PAGES` pages, as a run sends.
+pub(crate) async fn pull_settled<R: RelayPort>(
+    relay: &R,
+    space: &str,
+    state: &mut EngineState,
+    keyring: &mut Keyring,
+    random: &mut OsRandom,
+) -> Vec<RecordState> {
+    let mut used = 0;
+    let mut total = 0;
+    let mut budget = ScanBudget::new(&mut used, &mut total, u32::MAX);
+    pull_settled_counted(relay, space, state, keyring, random, &mut budget).await
+}
+
+/// Pulls a space's changes as `pull_settled`, taking every pull page from `budget` (the pending-join scans'
+/// own budget, as `read_whole_log_counted`). A budget spent partway gives the records settled so far.
+pub(crate) async fn pull_settled_counted<R: RelayPort>(
+    relay: &R,
+    space: &str,
+    state: &mut EngineState,
+    keyring: &mut Keyring,
+    random: &mut OsRandom,
+    budget: &mut ScanBudget<'_>,
+) -> Vec<RecordState> {
+    let mut collected: Vec<RecordState> = Vec::new();
+    for _ in 0..MAX_PULL_PAGES {
+        let cursor = {
+            let mut env = Env {
+                now_ms: now_ms(),
+                random,
+            };
+            let outputs = step(state, keyring, Input::SyncNow, &mut env);
+            outputs.iter().find_map(|output| match output {
+                Output::Request {
+                    request: Request::Pull { cursor },
+                } => Some(*cursor),
+                _ => None,
+            })
+        };
+        let Some(cursor) = cursor else {
+            break;
+        };
+        if budget.take().is_err() {
+            break;
+        }
+        let Ok(reply) = relay.pull(space, cursor, PULL_LIMIT).await else {
+            break;
+        };
+        let outputs = {
+            let mut env = Env {
+                now_ms: now_ms(),
+                random,
+            };
+            step(
+                state,
+                keyring,
+                Input::Pull {
+                    response: to_serde(&reply.body),
+                },
+                &mut env,
+            )
+        };
+        let mut again = false;
+        for output in outputs {
+            match output {
+                Output::Apply { records } => {
+                    collected.extend(records.into_iter().map(|wire| wire.into_record()));
+                }
+                Output::Request {
+                    request: Request::Pull { .. },
+                } => again = true,
+                _ => {}
+            }
+        }
+        if !again {
+            break;
+        }
+    }
+    collected
+}
+
 /// The problem a failed relay call is, as a run stops with it.
 pub fn stop_of(failure: Failure) -> Stop {
     Stop::Problem(code_of(&failure).to_string())
+}
+
+/// True when a problem code is a relay's refusal of a space call — `403` unauthorized, `404` space-missing,
+/// `410` space-deleted, or `relay-refused` / `relay-bad-reply` for any other refusal — as opposed to an
+/// unreachable relay, a store failure, or an engine problem. A ledger space refused this way is unreadable,
+/// not a reason to stop the run before the personal space (ADR 0010, decision 7).
+fn relay_refused(code: &str) -> bool {
+    matches!(
+        code,
+        "relay-unauthorized"
+            | "space-missing"
+            | "space-deleted"
+            | "relay-refused"
+            | "relay-bad-reply"
+    )
 }
 
 /// One run of the sync: the session it works on, the relay it talks to, the database and the folder of daily copies.
@@ -137,7 +295,12 @@ pub struct Run<'a, R: RelayPort> {
     pushed: bool,
     /// True while the push phase runs. A `PushReady` output is acted on only then.
     pushing: bool,
-    /// Pull requests sent in this run.
+    /// Pull requests the passes sent in this run, counted against `MAX_PULL_PAGES`.
+    pass_pages: u32,
+    /// Pages the pending-join scans read in this run, counted against their own `MAX_SCAN_PAGES`.
+    scan_pages: u32,
+    /// Every page this run sent or read, the scans' pages included, for the run's reporting. The two budgets
+    /// above are separate, so a scan page never spends a pass page (or the other way round).
     pages: u32,
     /// Storage-generation changes this run has met.
     restarts: u32,
@@ -145,6 +308,17 @@ pub struct Run<'a, R: RelayPort> {
     lost: bool,
     /// Records this run wrote into the database: the mapper's written count, summed over the run's commits.
     applied: usize,
+}
+
+/// What one pending-join scan came to. `BudgetSpent` and `Unknown` are no answer at all — the scan did not finish,
+/// or the relay could not be reached or gave a reply the protocol does not allow — so they store and drop nothing,
+/// unlike `NoAdd`, where the relay answered and the log holds no `add` for this account (or refused this account
+/// the log, or the space is gone).
+enum ScanOutcome {
+    Waiting(String),
+    NoAdd,
+    BudgetSpent,
+    Unknown,
 }
 
 impl<'a, R: RelayPort> Run<'a, R> {
@@ -168,6 +342,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
             batches: 0,
             pushed: false,
             pushing: false,
+            pass_pages: 0,
+            scan_pages: 0,
             pages: 0,
             restarts: 0,
             lost: false,
@@ -193,14 +369,282 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.sync_spaces().await
     }
 
-    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order. A problem in one space
-    /// ends the run: a relay or a store problem would meet the next space too.
+    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order (ADR 0010,
+    /// decision 7): the ledger space first (whatever `ledger_space` is before this run follows any new pointer, so
+    /// a device that just created a household pushes the household's records before the pointer), then the personal
+    /// space when it differs, then the `sync.ledger` pointer is followed with what the personal pass brought, and
+    /// finally every other accepted space, by space id. Before the passes, the pending joins are looked at. A
+    /// pointer the run cannot read does not stop it (see `handle_ledger_pointer`); when the pointer switches the
+    /// ledger, the new ledger space syncs on the next run, not again in this one. A problem in one space's pass
+    /// ends the run: a relay or a store problem would meet the next space too — except the ledger space's own
+    /// pass being refused by the relay, which warns `ledger-space-unreadable`, leaves the ledger and the pointer
+    /// as they are, and goes on to the personal pass, the pointer and the other spaces (ADR 0010, decision 7,
+    /// until removal is handled). An unreachable relay and store failures still end the run, as does any problem
+    /// in another space's pass.
     async fn sync_spaces(&mut self) -> Result<(), Stop> {
-        for space in self.session.spaces_to_sync() {
-            self.space = space;
+        self.scan_pending_joins().await;
+        let ledger = self.session.ledger_space.clone();
+        let personal = self.session.personal_space.clone();
+        let mut done: BTreeSet<String> = BTreeSet::new();
+        if self.session.spaces.contains_key(&ledger) {
+            self.space = ledger.clone();
+            match self.sync_pass().await {
+                Ok(()) => {}
+                Err(Stop::Problem(code)) if relay_refused(&code) => {
+                    self.warn("ledger-space-unreadable");
+                }
+                Err(stop) => return Err(stop),
+            }
+            done.insert(ledger.clone());
+        }
+        if personal != ledger && self.session.spaces.contains_key(&personal) {
+            self.space = personal.clone();
             self.sync_pass().await?;
+            done.insert(personal);
+        }
+        self.handle_ledger_pointer().await?;
+        // Every other accepted space, by space id. The ledger the pointer just switched to is not among them: it
+        // syncs on the next run (and `spaces_to_sync` would now list it first, so it is excluded here too).
+        let switched_to = self.session.ledger_space.clone();
+        for space in self.session.spaces_to_sync() {
+            if done.contains(&space) || space == switched_to {
+                continue;
+            }
+            self.space = space.clone();
+            self.sync_pass().await?;
+            done.insert(space);
         }
         Ok(())
+    }
+
+    /// Follows the pointer, but never lets an unreadable ledger space stop the run (ADR 0010, decision 7: a ledger
+    /// space that can't be read leaves the pointer and the ledger as they are, with a warning). Only an
+    /// `Unreachable` failure ends the run; any other refusal adds `ledger-space-unreadable` to the run's warnings.
+    async fn handle_ledger_pointer(&mut self) -> Result<(), Stop> {
+        match crate::sync::adapter::share::ledger::follow_pointer(self.db, self.relay, self.session)
+            .await
+        {
+            Ok(_) => Ok(()),
+            Err(Stop::Problem(code)) if code == "space-untrusted" => {
+                self.warn("ledger-space-unreadable");
+                Ok(())
+            }
+            Err(stop) => Err(stop),
+        }
+    }
+
+    /// Looks at the pending joins (`sync_joins`), at most three a run, oldest first: reads the space's whole log,
+    /// and when an `add` naming this account with this account's keys is there, stores what the confirmation
+    /// screen shows (`inviterName`, `inviterSafetyCode`, `role`) in `waiting_json`. A join already learned about
+    /// (`waiting_json` set) is never dropped by age: the person can still accept or decline it, however old the
+    /// request is. One whose `inviterName` is still `null` is scanned again (in a `from-now` admit this phone
+    /// can scan before the inviter's rewritten card is pushed, so the name arrives only later); once a name is
+    /// stored it is not scanned again. A join older than seven days with nothing learned yet is
+    /// scanned first, through this same capped scan, and dropped only when that scan finds no `add` for this
+    /// account; when the scan finds one, `waiting_json` is stored as usual and the row is kept. The scans have
+    /// their own budget of at most `MAX_SCAN_PAGES` pages in a run, separate from the passes' budget (their pages
+    /// still count in the run's total): when it is spent, scanning stops and the joins not yet looked at wait
+    /// for the next run, and a scan it cut short neither stores nor drops anything. The inviter's card name is read through an
+    /// ephemeral accept and pull when that checks out, else it stays `null`. A run never syncs a pending space and
+    /// never trusts it before `sync_accept`: nothing here is kept, written to the space, or switched. Best effort
+    /// per join: a space the relay will not show (declined, or not yet admitted) keeps what it had, and never
+    /// fails the run.
+    async fn scan_pending_joins(&mut self) {
+        let joins = {
+            let Ok(conn) = self.db.lock() else {
+                return;
+            };
+            store::load_joins(&conn).unwrap_or_default()
+        };
+        let cutoff = now_ms() as i64 - 7 * 24 * 60 * 60 * 1000;
+        // A join a run already learned about (`waiting_json` set) is never dropped by age, and is not scanned
+        // again once it has an inviter name. One whose `inviterName` is still `null` (or unreadable) is scanned
+        // again, so the name can arrive on a later run. One run scans at most three joins, oldest first,
+        // whatever their age: an old join with nothing learned is among them (oldest first), so it is scanned
+        // before any drop is considered. The scans read under their own page budget (`MAX_SCAN_PAGES`),
+        // separate from the passes' budget; their pages still count in this run's total.
+        let mut pending: Vec<JoinRow> = joins
+            .into_iter()
+            .filter(|join| {
+                !self.session.spaces.contains_key(&join.space_id)
+                    && match &join.waiting_json {
+                        None => true,
+                        Some(text) => serde_json::from_str::<Value>(text)
+                            .ok()
+                            .and_then(|value| value.get("inviterName").cloned())
+                            .is_none_or(|name| name.is_null()),
+                    }
+            })
+            .collect();
+        pending.sort_by_key(|join| join.requested_at.unwrap_or(0));
+        for mut join in pending.into_iter().take(3) {
+            if self.scan_pages >= MAX_SCAN_PAGES {
+                break;
+            }
+            match self.pending_waiting(&join).await {
+                ScanOutcome::Waiting(waiting) => {
+                    join.waiting_json = Some(waiting);
+                    if let Ok(conn) = self.db.lock() {
+                        let _ = store::put_join(&conn, &join);
+                    }
+                }
+                // The scan budget is spent: nothing was learned and nothing is dropped. The joins not yet
+                // looked at wait for the next run, and the passes keep their full budget.
+                ScanOutcome::BudgetSpent => break,
+                // An offline phone must not drop a join that may have been admitted while it was away.
+                ScanOutcome::Unknown => {}
+                ScanOutcome::NoAdd => {
+                    // The scan found no `add` for this account. Only then may an older-than-seven-days join
+                    // with nothing learned yet be dropped; a fresh one, and a rescanned waiting one, simply
+                    // keeps what it had for a later run.
+                    if join.waiting_json.is_none()
+                        && join.requested_at.is_some_and(|at| at < cutoff)
+                        && let Ok(conn) = self.db.lock()
+                    {
+                        let _ = store::drop_join(&conn, &join.space_id);
+                    }
+                }
+            }
+        }
+    }
+
+    /// What a run learns about one pending join: the `waiting_json` text when this account's `add` is in the
+    /// space's log under this account's keys, `NoAdd` while it is not (yet) there, and `BudgetSpent` when the
+    /// scans' own page budget ran out before the log could be read.
+    async fn pending_waiting(&mut self, join: &JoinRow) -> ScanOutcome {
+        let whole = {
+            let mut budget =
+                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            match read_whole_log_counted(self.relay, &join.space_id, &mut budget).await {
+                Ok(whole) => whole,
+                Err(Failure::Refused(SCAN_BUDGET_SPENT)) => return ScanOutcome::BudgetSpent,
+                Err(Failure::Unauthorized | Failure::SpaceMissing | Failure::SpaceDeleted) => {
+                    return ScanOutcome::NoAdd;
+                }
+                Err(_) => return ScanOutcome::Unknown,
+            }
+        };
+        let Ok(replayed) = replay_log(
+            &whole.entries,
+            &ReplayOptions {
+                space_id: join.space_id.clone(),
+                remembered: None,
+            },
+        ) else {
+            return ScanOutcome::NoAdd;
+        };
+        let account = self.session.account_id.clone();
+        let Some(member) = member_of(&replayed, &account).cloned() else {
+            return ScanOutcome::NoAdd;
+        };
+        let Some(ours) = self
+            .session
+            .personal()
+            .and_then(|space| space.keyring.identity_public())
+        else {
+            return ScanOutcome::NoAdd;
+        };
+        if member.public_keys.x25519 != to_hex(ours.0) || member.public_keys.ed25519 != to_hex(ours.1) {
+            return ScanOutcome::NoAdd;
+        }
+        let inviter =
+            latest_add_author(&whole.entries, &account).unwrap_or_else(|| account.clone());
+        let safety = member_of(&replayed, &inviter).and_then(|inviter_member| {
+            safety_code(
+                &from_hex(&inviter_member.public_keys.x25519).ok()?,
+                &from_hex(&inviter_member.public_keys.ed25519).ok()?,
+            )
+            .ok()
+        });
+        let name = match (&join.genesis, &safety) {
+            (Some(genesis), Some(code)) => {
+                self.pending_inviter_name(join, &whole, genesis, &inviter, code)
+                    .await
+            }
+            _ => None,
+        };
+        ScanOutcome::Waiting(
+            serde_json::json!({
+                "inviterName": name,
+                "inviterSafetyCode": safety,
+                "role": member.role.as_str(),
+            })
+            .to_string(),
+        )
+    }
+
+    /// The inviter's card name for a pending join, read through an ephemeral accept (whose code is the inviter's
+    /// own, from the log) and pull. `None` when either does not check out: the name is a claim the person compares
+    /// with the safety code, never a trust decision.
+    async fn pending_inviter_name(
+        &mut self,
+        join: &JoinRow,
+        whole: &WholeLog,
+        genesis: &str,
+        inviter: &str,
+        code: &str,
+    ) -> Option<String> {
+        let account = self.session.account_id.clone();
+        let identity = self
+            .session
+            .personal()
+            .and_then(|space| identity_of(&space.keyring))?;
+        let envelopes: Vec<crate::sync::core::log_envelopes::Envelope> = whole
+            .envelopes
+            .iter()
+            .filter(|envelope| envelope.recipient == account)
+            .map(|envelope| crate::sync::core::log_envelopes::Envelope {
+                recipient: envelope.recipient.clone(),
+                epoch: envelope.epoch,
+                sealed: envelope.sealed.clone(),
+            })
+            .collect();
+        let pending = PendingJoin {
+            space_id: join.space_id.clone(),
+            invite_id: join.invite_id.clone().unwrap_or_default(),
+            genesis: genesis.to_string(),
+            inviter: inviter.to_string(),
+            requested_at: join.requested_at.unwrap_or(0),
+        };
+        let mut accepted = {
+            let mut random = OsRandom;
+            let mut env = Env {
+                now_ms: now_ms(),
+                random: &mut random,
+            };
+            share_accept(
+                &whole.entries,
+                &envelopes,
+                &pending,
+                &identity,
+                &account,
+                code,
+                None,
+                &mut env,
+            )
+            .ok()?
+        };
+        let mut random = OsRandom;
+        let pulled = {
+            let mut budget =
+                ScanBudget::new(&mut self.scan_pages, &mut self.pages, MAX_SCAN_PAGES);
+            pull_settled_counted(
+                self.relay,
+                &join.space_id,
+                &mut accepted.state,
+                &mut accepted.keyring,
+                &mut random,
+                &mut budget,
+            )
+            .await
+        };
+        pulled
+            .iter()
+            .find(|record| record.record_type == "sync.card" && record.id == inviter)
+            .and_then(|record| match record.fields.get("name") {
+                Some((JsonValue::Str(name), _)) => Some(name.clone()),
+                _ => None,
+            })
     }
 
     /// The account step, the first thing every run does (`docs/sync-adapter.md`, "The account step"). It reads `GET /v1/me`.
@@ -244,6 +688,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// The daily copy, the recheck, the local records, a pull, a push, and, after a push, a settled pull and the device
     /// comparison.
     async fn sync_pass(&mut self) -> Result<(), Stop> {
+        // Whether this pass pushed is per space: the settle-and-compare step follows only this space's push.
+        self.pushed = false;
         // A batch an earlier run sent and never settled (the app was killed during the push) is unknown here. Its records
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
@@ -573,10 +1019,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
     }
 
     async fn pull_page(&mut self, cursor: i64) -> Result<Vec<Output>, Stop> {
-        // A run sends at most `MAX_PULL_PAGES` pulls. The run ends quietly at the cap, and the next run continues from the
-        // cursor the engine holds.
+        // A run's passes send at most `MAX_PULL_PAGES` pulls, counted apart from the pending-join scans' own
+        // budget, so a scan never shortens them. The run ends quietly at the cap, and the next run continues
+        // from the cursor the engine holds.
         self.pages += 1;
-        if self.pages > MAX_PULL_PAGES {
+        self.pass_pages += 1;
+        if self.pass_pages > MAX_PULL_PAGES {
             return Err(Stop::Quiet);
         }
         let relay = self.relay;
@@ -692,9 +1140,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
 }
 
 /// Writes what a step settled, and the state of the space it ran on, in one `IMMEDIATE` transaction. Gives the records the
-/// mapper wrote, which the run counts as applied once the commit has gone through. Only the ledger space is `mapped`: a step
-/// on any other space that settles records, or flags them, fails the commit, since the mapper cannot take them, and the run
-/// stops with `store-failed` rather than drop them.
+/// mapper wrote, which the run counts as applied once the commit has gone through. Only the ledger space is `mapped`:
+/// another space's settled records stay in its engine state only, since they have no table yet (ADR 0010, decisions 7
+/// and 8), so they are not applied, flagged or counted here — but the state that holds them is still saved.
 fn commit(
     db: &Mutex<Connection>,
     space: &str,
@@ -704,12 +1152,6 @@ fn commit(
     saved: &str,
     now: u64,
 ) -> Result<usize, String> {
-    let settles = outputs
-        .iter()
-        .any(|output| matches!(output, Output::Apply { .. } | Output::LocalRefused { .. }));
-    if !mapped && (settles || !flags.is_empty()) {
-        return Err(format!("the space {space} has no mapper"));
-    }
     let mut conn = db
         .lock()
         .map_err(|_| "the database lock is poisoned".to_string())?;
@@ -717,6 +1159,12 @@ fn commit(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| format!("begin the commit: {e}"))?;
     let mut written = 0;
+    if !mapped {
+        // Another space's records have no mapper yet: they stay in the engine state saved below.
+        store::save_state(&tx, space, saved)?;
+        tx.commit().map_err(|e| format!("commit: {e}"))?;
+        return Ok(0);
+    }
     for output in outputs {
         match output {
             Output::Apply { records } => {
@@ -1068,6 +1516,7 @@ mod tests {
             origin: "https://relay.test".to_string(),
             token: None,
             ledger_space: ledger.clone(),
+            personal_space: ledger.clone(),
             spaces: BTreeMap::from([(
                 ledger,
                 SyncedSpace {

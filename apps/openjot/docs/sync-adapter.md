@@ -29,6 +29,9 @@ sync/adapter/
 ├── json.rs           the one reader for JSON from a relay
 ├── relay.rs          RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
 ├── relay_invites.rs  InviteRelay: the invite routes of ADR 0010 (create, list and delete an invite; post, read and clear a join request)
+├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, spaces), and the ledger move:
+│                     records.rs (writing share records) · ledger.rs (the ledger move and its pointer) ·
+│                     invites.rs · join.rs · commands.rs (the Tauri wrappers)
 ├── store.rs          the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
 │                     and sync_spaces (one engine state per space)
 ├── keys.rs           the secrets in memory, and the keystore blob's format
@@ -116,11 +119,16 @@ The tests use a `RelayPort` over the engine's in-memory `TestRelay`. Make that r
 
 ## What is stored (`store.rs`)
 
-- **Two device-only tables.** `sync_engine` has one row: the signed bundle JSON, the relay URL, the
+- **Three device-only tables.** `sync_engine` has one row: the signed bundle JSON, the relay URL, the
   account id, the time of the last finished run and `ledger_space`, the space whose records map to
   OpenJot's tables. `sync_spaces` has one row per space the phone syncs, with that space's engine
-  state JSON (#1357). Both are registered in `tables.rs` `DEVICE_ONLY` and listed in
-  `docs/sync-tables.md`. An older `sync_engine.engine_json` moves to `sync_spaces` on start.
+  state JSON (#1357). `sync_joins` has one row per join this phone sent and has not accepted: the
+  space, invite, genesis, inviter, the name sent, when it was sent, and `waiting_json` (what a run
+  learned about it: the inviter's name, safety code and the role, or null). All three are registered
+  in `tables.rs` `DEVICE_ONLY` and listed in `docs/sync-tables.md`. An older `sync_engine.engine_json`
+  moves to `sync_spaces` on start. The session also keeps which space is the personal one
+  (`Session::personal_space`, the `personal` row of `sync_spaces`): the `sync.joined`, `sync.invite`
+  and `sync.ledger` records live there, and the ledger space is not it once the ledger has moved.
 - **No secret goes in SQLite.** The relay token and the account root key (ARK) live only in the
   keystore blob.
 
@@ -206,6 +214,58 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
    writes this device's `sync.device` record and asks for it to be pushed, so that push goes out in the same
    run. A `devices-disagree` puts the status into `problem` with that code.
 
+**Several spaces in one run.** Steps 2 to 6 run once per space, in this order (`Session::spaces_to_sync` names
+the spaces): the ledger space first — whatever `ledger_space` is before this run follows any new pointer, so a
+device that just created a household pushes the household's records before the `sync.ledger` pointer record
+(ADR 0010, decision 7) — then the personal space when it differs from the ledger space, then the pointer is
+followed with what the personal pass brought (below), and finally every other accepted space, by space id: each
+space a `sync.joined` record in the personal space names that this phone holds a `sync_spaces` row for. When the
+pointer switches the ledger, the new ledger space syncs on the next run, not again in this one. If the ledger
+space's own pass is refused by the relay (`403`, `404`, `410` or another refusal, as after this member was
+removed), the run warns `ledger-space-unreadable`, leaves the ledger and the pointer as they are, and goes on
+to the personal pass, the pointer and the other spaces — a stopgap until removal is handled (ADR 0010,
+decision 7); an unreachable relay and store failures still end the run, as does any problem in another space's
+pass. Only the ledger
+space gets the mapper's `local-records` and `apply`: another space's records stay in its engine state only,
+because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
+pushed (step 6's trigger) is per space.
+
+**Pending joins.** At the start of the per-space part, at most three `sync_joins` rows are scanned, oldest first
+(a join already learned about is never dropped by age, so the person can still accept
+or decline it however old the request is, and once it has an inviter name it is not scanned again; one whose
+`inviterName` is still `null` — in a `from-now` admit this phone can scan before the inviter's rewritten card
+is pushed — is scanned again within the same cap, oldest first, until the name is found; a join older than seven days with nothing learned yet is scanned
+first through this same capped scan and dropped only when that scan finds no `add` for this account, and kept
+with its `waiting_json` when the scan finds one; the scans have their own budget of at most 20 pages in a run,
+separate from the passes' 200-pull budget, and stop when it is spent — the joins not yet looked at wait for the
+next run, a scan cut short stores and drops nothing, and the passes keep their full budget; scan pages still
+count in the run's page total). When
+an `add` naming this account under this account's keys is there, `waiting_json` stores the inviter's safety code
+(from the log's keys for the `add`'s author), the role, and the inviter's card name when it reads: the name is
+read through an ephemeral `share::accept` and pull that check the log against the remembered genesis and are then
+discarded, so nothing is kept, written or switched. A run never syncs a pending space, and a space the relay
+will not show (not yet admitted, declined) simply keeps what it had: the scan never fails the run.
+
+**Another phone of the same account.** When the personal space holds a `sync.ledger` record naming a space that
+is not the ledger space, the run switches the ledger there. With a `sync_spaces` row it switches at once. Without
+one it treats the space like a join this account was added to: it reads the log and opens this account's
+envelopes through `share::accept`'s checks with the pointer's genesis, the inviter being the author of the `add`
+naming this account (the code those checks compare is the inviter's own, read from the log). The account that
+created the space has no such `add`, and `accept` refuses it for that, so that case repeats accept's checks in
+the adapter instead: the pointer's genesis hashes the log's first entry, the replay holds this account under its
+own keys vouched by itself, and every epoch's envelope opens. If the checks pass the row is kept and the ledger
+switches. If the space can't be read — it answers `403` or `410`, or its log does not check out — the ledger and
+the pointer stay as they are and the run goes on with the warning `ledger-space-unreadable` (ADR 0010, decision
+7); only an unreachable relay ends the run. The pointer is followed after the ledger and personal passes, with
+what pulling the personal space in this run brought.
+
+**Moving the ledger** (`share::ledger::switch_ledger`). In one database transaction the stored `ledger_space`
+and then the session's name the new space. The new space's engine state is the one `create_space` or `accept`
+made, which holds no records; nothing is copied from the old space's engine state. The next pass's
+`local-records` hands the mapper's records to it, and it takes them all as dirty; its pull merges the household's
+records by clock. A ledger is empty when no `sync_rows` row (base or deleted clock) and no field clock carries
+anything but the floor clock, so only seeded rows count as empty.
+
 **If the store fails.** A failed commit reloads the saved state. If the reload fails too, the run is lost: the
 session is dropped and the status is `locked` with `store-failed` until the keys are opened again (`settle_run`;
 `sync_unlock` clears it).
@@ -244,6 +304,15 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_turn_off` | Drops the keys and the `sync_engine` row. The data, its clocks and the mapper's tables stay. The screens then clear the keystore blob. |
 | `sync_check_password { password }` | The Sync screens' password meter: `{ length, score, ok }` for the password, by the rule under Password. It runs on a blocking thread and stores nothing; a failed thread rejects with `password-check-failed`. |
 | `sync_generate_passphrase` | Six words from the EFF large word list (`passphrase.rs`), drawn from the OS random source, joined by single spaces. |
+| `sync_space_create { kind, name, myName, summaries? }` | A household or summary space (`share/mod.rs`): `share::create_space`, then `create_space` on the relay, a new `sync_spaces` row, the space's `sync.space` and `sync.card` records written into it, and `sync.joined` into the personal space. A household refuses `already-in-household` when the ledger is not in the personal space; otherwise the ledger moves (below) and `sync.ledger` is written into the personal space last. Answers `{spaceId, kind, name}`. |
+| `sync_spaces` | Every space this phone knows, personal first then by space id, then each pending join: `{spaceId, kind, name, role, members, ledger, waiting}`. `kind` and `name` come from the space's `sync.space` record and are `null` until it is readable; `waiting` is a pending join's `waiting_json` or `null`. With no session open it lists the pending joins alone (an empty list on a phone that never joined). |
+| `sync_invite { spaceId, role?, history? }` | `share::invite` with the session's relay origin, `create_invite` on the relay, and the `sync.invite` record written into the personal space. Answers `{link, inviteId, role, history, expiresAt}` (the expiry the relay kept). |
+| `sync_join_space { link, myName }` | `share::join_request` (a link to another relay is `relay-mismatch`, before anything is sent), `post_join`, then the pending join is remembered in `sync_joins`. Answers `{spaceId, status: "pending", safetyCode}`. |
+| `sync_requests` | For each space this account administers: `list_invites`, then `share::check_requests` against the personal space's own records; a `cleared` request is deleted on the relay (`delete_join`) so the invite can take another. Answers each request with its `status` (`ready` with the invitee's name, safety code, account, role and history; `unknown`, `expired` or `cleared`). |
+| `sync_admit { inviteId, code }` | Re-lists and re-checks as `sync_requests` does, then `share::admit` (a wrong code is `code-mismatch`, before any append). The `add` is appended with `append_log`; on a `409` (which `relay.rs` maps outside a push to `relay-refused`) the log is re-read, adopted, and the entry written once more. Then the new member's `sync.card` is written into the space, the `sync.invite` record is deleted, and the invite is deleted on the relay (a `404` there is fine). With `history: from-now`, the space's own records this phone holds (its `sync.space` and every `sync.card`) are rewritten with the same values at fresh ticks in the same batch, sealed under the new epoch the `add` started, so the new member can read the space's name and the other members' names (ADR 0004, decision 4). |
+| `sync_decline { inviteId }` | `delete_invite` on the relay (a `404` still declines locally) and the `sync.invite` record deleted. |
+| `sync_accept { spaceId, code }` | Reads the space's whole log and this account's envelopes, then `share::accept` once with the remembered join. The space's kind is read from its `sync.space` record, pulled read-only into a throwaway clone of the accepted state, so the kept state still pulls and applies those records in its first run. Each step then checks its own end state, so a retry resumes a failed attempt: the space is kept (an existing row is reused, not overwritten), `sync.joined` goes into the personal space only if it has none yet, and the pending join is dropped last. For a household this account can write, the ledger must be empty (`join-needs-empty-ledger`, and nothing is kept) and must not already be in another household (`already-in-household`, refused before any relay call when the join's learned role says so); then the ledger moves (only if it is not there yet) and `sync.ledger` is written (only if the pointer does not already name the space). Answers `{spaceId, kind, role, ledger}`. |
+| `sync_members { spaceId }` | `share::members` over the space's log roles and `sync.card` records: each member's account id, role, name, safety code and whether it is this account. |
 
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
 `tests/screenshots/fixture.mjs` (AGENTS.md rule 9). The Demo answers `sync_status` with `off`, and the
@@ -255,9 +324,12 @@ A space that more than one account uses is shared by invitation
 ([ADR 0010](../../../docs/adr/0010-sharing-on-the-wire-invites-the-ledger-space-and-summary-records.md)).
 The operations in `engine/share/` are pure: each takes the engine state, the keys and `env` (the clock and
 the randomness), and returns its value or one refusal. `relay_invites.rs` is the only part that does I/O: the
-device's calls to a space's invite routes. Today only `setup::turn_on` (and its resume) calls into
-`engine/share/`, through `new_space`. The next PR of #1357 (E2b) wires the rest into the Tauri commands and
-`sync-phone`.
+device's calls to a space's invite routes. `share/` wires the rest into the Tauri commands above and
+into `sync-phone`: each command is an async function over `RelayPort + InviteRelay` that both call, writes its
+share records with `write_share_records` (each field at a fresh tick of the space's device clock, one
+`local-records`, then the state saved; a delete is the same path with `deleted: true`, the mapper's tombstone
+form), and fails with the operation's fixed code. `setup::turn_on` (and its resume) call into `engine/share/`
+through `new_space` for the personal space.
 
 A refusal is a fixed code, never a message, a secret or a record. A record the sharing rules refuse is
 `bad-record`, and a failure in the core keeps the core's own code.
@@ -380,11 +452,23 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 | `delete-record` | `{"id"}` | `{"ok":true}`. `commands::delete_record_in_db`. |
 | `post-recurring` | `{"today":"YYYY-MM-DD"}` | `{"ok":true,"posted"}`. `db::post_due_recurring`. |
 | `device-id` | `{}` | `{"ok":true,"deviceId"}`: the open session's device id, or else the stored state's. `null` when neither has one, which is a restored copy until it is added back. |
+| `space-create` | `{"kind","name","myName","summaries"?}` | `{"ok":true,"spaceId","kind","name"}`. `sync_space_create`. |
+| `spaces` | `{}` | `{"ok":true,"spaces"}`. `sync_spaces`. Works with no session open (a fresh phone answers an empty list). |
+| `invite` | `{"spaceId","role"?,"history"?}` | `{"ok":true,"link","inviteId","role","history","expiresAt"}`. `sync_invite`. |
+| `join-space` | `{"link","myName"}` | `{"ok":true,"spaceId","status","safetyCode"}`. `sync_join_space`. |
+| `requests` | `{}` | `{"ok":true,"requests"}`. `sync_requests`. |
+| `admit` | `{"inviteId","code"}` | `{"ok":true,"spaceId","inviteId","accountId"}`. `sync_admit`. |
+| `decline` | `{"inviteId"}` | `{"ok":true,"inviteId","spaceId","deleted"}`. `sync_decline`. |
+| `accept` | `{"spaceId","code"}` | `{"ok":true,"spaceId","kind","role","ledger"}`. `sync_accept`. |
+| `members` | `{"spaceId"}` | `{"ok":true,"members"}`. `sync_members`. |
 
 The `token` of `turn-on` and `add-phone` must be given as a key, and its value is text, `null` or `""` (no token). `password`
 and `recoveryKey` may be absent or `null`.
 
 `sync`, `decide`, `turn-on` and `add-phone` call `commands::run_command`, `turn_on_command` and `add_phone_command`.
+The sharing commands call the matching `share::commands::*_command`, and `spaces` and `members` call
+`share::spaces_list` and `share::members` on the open session. `phone::run` therefore takes a
+relay over `InviteRelay`, not only `RelayPort`.
 `sync_now`, `sync_decide_hold`, `sync_turn_on` and `sync_add_phone` wrap the same functions, so a change to one reaches the
 other. The relay each command reaches is built from the origin and the
 token, as `HttpRelay::new` builds it in the app; the binary passes `HttpRelay::new`, and the tests pass an in-memory relay.
@@ -469,6 +553,20 @@ Each decision is in the code, and the test that holds it is named where one does
   (`turning_off_keeps_the_data_and_drops_the_keys`.)
 - **Nothing readable reaches the relay.** Every byte the in-memory relay stores is searched for a record's memo and
   its amount (`nothing_readable_reaches_the_relay`).
+
+- **Sharing commands.** Each is an async function over `RelayPort + InviteRelay` in `share/`, called by
+  its Tauri command and its `sync-phone` command alike. A command with no session open is `no-sync-account`; a
+  space this phone holds no row for is `space-unknown`; an `accept` with no remembered join is `join-missing`. The
+  admit retry treats `relay-refused` from `append_log` as the `409` cue, because `relay.rs` maps a non-push `409`
+  there. `sync_spaces` lists the personal space with null kind and name (it has no `sync.space` record) and one
+  member (itself). (`three_accounts_share_a_household_ledger`, `a_summary_space_accepted_as_a_reader_moves_no_ledger`,
+  `sharing_refusals_name_their_codes`.)
+- **The creator's second phone.** `share::accept` refuses an account no `add` names, so the phone of the household's
+  creator following its own `sync.ledger` pointer repeats accept's checks in the driver (genesis hash, membership
+  under its own keys vouched by itself, every epoch opened) instead of calling it. An account an `add` brought in
+  goes through `accept` itself. (`a_second_phone_of_the_creator_switches_its_ledger_by_the_pointer`.)
+- **An empty ledger.** `ledger_is_empty` also reads `sync_field_clocks`: a seeded row the person edited keeps the
+  floor as its base but carries the edit's clock as a field clock, and it is not a seeded row any more.
 
 ### Deferred
 
