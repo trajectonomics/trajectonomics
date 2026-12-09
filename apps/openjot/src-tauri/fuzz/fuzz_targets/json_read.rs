@@ -1,4 +1,4 @@
-//! Fuzzes the one JSON reader for relay bytes (`read_relay_json`, ADR 0010) and the canonical form
+//! Fuzzes the one JSON reader for relay bytes (`read_relay_json`, root ADR 0011) and the canonical form
 //! (`canonicalize`). Property: when a text reads and canonicalises, its canonical text reads back and
 //! canonicalises to the same text, because JCS is idempotent. No input may panic or hang.
 

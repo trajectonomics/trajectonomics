@@ -53,10 +53,12 @@ recovery key and an account root key (ARK), and talks to a relay it must not tru
    - JCS is a short function over the crate's own JSON value: integers within ±(2^53 − 1) only,
      no floats, object keys sorted by UTF-16 code units as RFC 8785 says. A decrypted plaintext is
      parsed, canonicalised again and compared byte for byte, as `parseRecord` does, which refuses
-     duplicate keys, `-0`, floats and whitespace. serde_json's nesting limit of 128 stays; the
-     TypeScript side's limit is about 15,000 levels, and #1419 tracks the difference.
-   - Hex is written lowercase and read in either case, as `fromHex` does. Base64url is unpadded
-     and canonical only.
+     duplicate keys, `-0`, floats and whitespace. Every body and plaintext is read under root
+     ADR 0011's one JSON reading rule (`core/json_read.rs`), with one nesting limit of 64 levels on
+     both sides; it replaced serde_json's limit of 128 here (#1419).
+   - Hex is written lowercase. Hex from a relay or another device is read lowercase only (root
+     ADR 0011, decision 4); `from_hex` reads either case for trusted local input, as `fromHex`
+     does. Base64url is unpadded and canonical only.
    - The ARK, identity private keys, space keys and index keys are held in `Zeroizing` buffers.
 4. **Keys at rest (root ADR 0003, decision 8).** A Kotlin `SyncKeystore` keeps a non-exportable
    AES-256-GCM key in the Android Keystore, the way `PlatformAuth` keeps its refresh token. It

@@ -2,6 +2,7 @@ import { type JsonObject, LABELS, type LabelName } from "../../src/index"
 import { thaiCases } from "./cases-thai"
 import { FIX, SMALL, SUITE_1_PARAMS } from "./fixtures"
 import { fixedHex, type VectorFile } from "./helpers"
+import { arrayNest, objectNest } from "./nested"
 import { casesOf, runCase } from "./ops"
 
 /** Labels, JCS and the password wrap, and the wraps later vectors reuse. */
@@ -25,6 +26,9 @@ export async function basicCases(): Promise<BasicResult> {
 		["non-integer is refused", "jcs", { value: 1.5 }],
 		["unsafe integer is refused", "jcs", { value: 9007199254740992 }],
 		["a lone surrogate is refused", "jcs", { value: "\ud800" }],
+		["64 nested arrays are canonical", "jcs", { value: arrayNest(64) }],
+		["65 nested arrays are refused", "jcs", { value: arrayNest(65) }],
+		["65 nested objects are refused", "jcs", { value: objectNest(65) }],
 	])
 
 	const passwordAtSuite1 = {

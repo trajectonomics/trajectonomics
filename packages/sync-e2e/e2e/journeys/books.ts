@@ -27,13 +27,34 @@ export function booksSql(recordId: string, seed: Seed): string {
 	].join("\n")
 }
 
-/** One record in the shape `BOOKS` uses, on the account and category it seeds. */
-export function recordSql(id: string, note: string, amountSatang: number): string {
+/** An account and a category, by id. */
+export type Books = { readonly account: string; readonly category: string }
+
+/** The account and the category `booksSql` seeds. */
+export const SEED_BOOKS: Books = { account: "bank_test", category: "cat_test" }
+
+/** One record in the shape `BOOKS` uses, on the seed's account and category unless `on` names others. */
+export function recordSql(
+	id: string,
+	note: string,
+	amountSatang: number,
+	on: Books = SEED_BOOKS,
+): string {
 	return [
 		"INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,",
 		"    payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)",
-		`  VALUES (${sqlText(id)}, 'spending', ${amountSatang}, 'THB', '2026-01-02', '12:30', 'bank_test', 'cat_test',`,
+		`  VALUES (${sqlText(id)}, 'spending', ${amountSatang}, 'THB', '2026-01-02', '12:30', ${sqlText(on.account)}, ${sqlText(on.category)},`,
 		`    'Shop', 'shop', ${sqlText(note)}, 'manual', 'ok', 1, 1, '2026-01-02T05:30:00.000Z', '2026-01-02T05:30:00.000Z');`,
+	].join("\n")
+}
+
+/** An account and a category of a phone's own, with ids the seed does not use: a phone that brings books to a join. */
+export function ownBooksSql(books: Books): string {
+	return [
+		"INSERT INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)",
+		`  VALUES (${sqlText(books.account)}, 'Own Bank', 'Own Bank', 'bank', '888', '#333333', 1, 1);`,
+		"INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)",
+		`  VALUES (${sqlText(books.category)}, 'Own cat', 'Own cat', 'spending', 'y', '#444444', 0, 4, 0);`,
 	].join("\n")
 }
 
