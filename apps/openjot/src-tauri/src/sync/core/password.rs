@@ -139,7 +139,7 @@ fn cost_u32(value: i64) -> Result<u32, SyncError> {
     u32::try_from(value).map_err(|_| argon2_error("an Argon2id parameter is out of range"))
 }
 
-fn argon2_error(message: &str) -> SyncError {
+pub(crate) fn argon2_error(message: &str) -> SyncError {
     SyncError::new(SyncErrorCode::Argon2Params, message)
 }
 

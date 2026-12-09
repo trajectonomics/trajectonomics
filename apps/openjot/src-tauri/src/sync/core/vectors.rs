@@ -61,7 +61,7 @@ use super::log_seal::EpochKeys;
 use super::log_shape::entry_shape;
 use super::log_state::{LogState, PublicKeys};
 use super::merge::{merge_records, record_json, set_field};
-use super::password::{Argon2Params, derive_argon2_key};
+use super::password::{Argon2Params, argon2_error, derive_argon2_key};
 use super::password_wrap::{
     open_password_wrap, unwrap_ark_with_password, wrap_ark_with_password,
     wrap_ark_with_password_unchecked,
@@ -548,12 +548,18 @@ fn int(inputs: &JsonValue, name: &str) -> Result<i64, SyncError> {
     }
 }
 
-/// The Argon2id parameters of a case's `m`, `t` and `p` inputs.
+/// The Argon2id parameters of a case's `m`, `t` and `p` inputs. A number that is not an integer is
+/// `argon2-params`, as the TypeScript core's range check answers it; a non-number is `invalid-input`.
 fn params(inputs: &JsonValue) -> Result<Argon2Params, SyncError> {
+    let member = |name: &str| match input(inputs, name)? {
+        JsonValue::Int(value) => Ok(*value),
+        JsonValue::Float(_) => Err(argon2_error("Argon2id m, t and p must be integers")),
+        _ => Err(malformed(name, "an integer")),
+    };
     Ok(Argon2Params {
-        m: int(inputs, "m")?,
-        t: int(inputs, "t")?,
-        p: int(inputs, "p")?,
+        m: member("m")?,
+        t: member("t")?,
+        p: member("p")?,
     })
 }
 
