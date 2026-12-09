@@ -481,6 +481,38 @@ the household as a reader — and the step reports nothing in `departed`. It run
 learns the demotion from the log, so the demoted member's next pull moves the ledger home exactly once: a second
 run is a no-op, and a later promotion back to writer does not move the ledger into the household again.
 
+### 12. Summaries: the plan summary, its space list, and what is shared
+
+**The plan summary (D13).** `openretire.plan-summary`/`plan` carries `as_of`, `currency` and `net_worth`
+only: `stop_work` and `safety_net_months` are never written or touched by this CLI. `net_worth` is the
+net worth `traj balance` reports as of today, in ADR 0006's amount format, written only when the ledger
+states it in exactly one currency. An empty ledger, or a null or out-of-range figure, writes nothing
+with reason `no-net-worth`; several currencies write nothing with reason `several-currencies`.
+
+**The duty (D14).** `as_of` is the UTC date of the session clock (`new Date(ms).toISOString().slice(0, 10)`).
+As the third duty in `runDuties`, after rotate and the owed re-signs, each held summary space this account
+owns with `openretire.plan-summary` in its `summaries` gets its summary written: the values must pass
+`validateShareRecord` (else `invalid`), are compared with the live record's values read through
+`shareValues` (`unchanged` when equal), and differing fields are written through `liveEdits`, so a
+tombstoned record revives with `deleted: false`. The push rounds then send it, and `duties.summaries`
+(`{spaceId, written, reason}`, always present, `reason` null when written) reports it. The ledger reaches
+the duty through `Session.readLedger`, set from the store in `ambientOf`; when it is absent (tests that do
+not set it) the duty skips with `no-net-worth`.
+
+**Switching summaries (D15).** `sync space summaries --space S (--summary T ... | --none)` is the second
+writer of `sync.space.summaries`, after `space create --summary`. Only the owner may run it: preflight
+(held, kind `summary`, owner), a pull, one edit (the new list when it differs, and a tombstone for each
+live record of a type switched off), then a push whose duty writes the plan summary when it was switched
+on. Exactly one of `--summary`/`--none` must be given, and a repeated type is `invalid_input` at
+`summary`. A household space refuses with `sync_not_a_summary_space` (exit 2). The answer states the list
+in `SUMMARY_TYPES` order and how many tombstones were written.
+
+**What is shared (D15).** `sync shared` sends nothing and reads only local tables: every held summary
+space this account is a member of but does not own, in space-id order, with the space's and owner's names,
+the account's role, the live plan summary, the live month summaries newest first, and an `invalid` count.
+Each record is read through `shareValues` (so a revived record's `deleted: false` never shows) and checked
+with `validateShareRecord`; a record that fails is counted and not shown.
+
 ## Considered options
 
 - **Hooks in every write path** would stamp each edit at the moment it is made. Rejected: every
