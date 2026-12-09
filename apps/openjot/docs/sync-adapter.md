@@ -29,7 +29,7 @@ sync/adapter/
 ├── json.rs           the one reader for JSON from a relay
 ├── relay.rs          RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
 ├── relay_invites.rs  InviteRelay: the invite routes of ADR 0010 (create, list and delete an invite; post, read and clear a join request)
-├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, remove, leave, spaces), and the ledger move:
+├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, remove, leave, set-role, spaces), and the ledger move:
 │                     records.rs (writing share records) · ledger.rs (the ledger move and its pointer) ·
 │                     detach.rs (detaching a departed space: its tombstones, the ledger moved home, its rows dropped) ·
 │                     invites.rs · join.rs · commands.rs (the Tauri wrappers)
@@ -375,6 +375,7 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_members { spaceId }` | `share::members` over the space's log roles and `sync.card` records: each member's account id, role, name, safety code and whether it is this account. |
 | `sync_remove { spaceId, accountId, dryRun? }` | Removes a member and re-signs their records (`share::members::remove`, see "Membership changes and the re-sign"): preflight from the stored state, one sync (`run_inside`: a lost run is `store-failed`, a problem after it posts nothing), the `remove` entry through `append_entry`, then one more sync whose problem does not fail the command. Answers `{spaceId, accountId, name, n, epoch, resign}` with `resign` (`{entry, resigned, skipped, unreadable}`) from that run's report for this space and entry, or `null`. With `dryRun: true` it answers `{spaceId, accountId, dryRun: true, records: [{type, id, deleted}], skipped, unreadable}` (records by type then id) and writes no entry. After `no-sync-account`: `space-unknown`, `personal-space`, `remove-self`, `member-unknown`, `not-allowed`, `missing-epoch-key`, `log-busy`, the log's code, the relay's codes. |
 | `sync_leave { spaceId }` | Leaves a space (`share::members::leave`, see "Membership changes and the re-sign" and "Departure"): preflight from the stored state, in order: the space is held (`space-unknown`), it is not the personal space (`personal-space`), this account is a member (`not-a-member`), and it is not the owner (`owner-cannot-leave`). Then one sync (`run_inside`: a problem stops the command before anything is posted), the `leave` entry through `append_entry` with an empty body, the detach (`share::detach::detach_space` with reason `left`, which moves the ledger home when the space held it), and one more sync whose lost state is the only failure. An account removed meanwhile still detaches: the draft's `member-unknown`, or a refreshed log that no longer wants a leave, skips the entry. Answers `{spaceId, kind, n, ledgerMoved}`, where `kind` is the space's kind (`household` or `summary`), `n` is the leave entry's number (or the space's log head when no entry was posted), and `ledgerMoved` says the ledger was on the space. After `no-sync-account`: `space-unknown`, `personal-space`, `not-a-member`, `owner-cannot-leave`, `log-busy`, the log's code, the relay's codes. |
+| `sync_set_role { spaceId, accountId, role }` | Changes a member's role to `admin`, `writer` or `reader` (`share::members::set_role`, see "Changing a role"). Preflight from the stored state, in order: the role is one of those three (`bad-role`), the space is held (`space-unknown`), it is not the personal space (`personal-space`), the target is not this account (`self-role`), the target is listed (`member-unknown`), it does not already have the role (`same-role`), a promotion to `admin` is one the owner vouched for (`keys-not-vouched`), and the log's draft check passes (its code, `not-allowed` for a refusal of the author). Then one sync, the `set-role` entry through `append_entry`, and one more sync whose problem does not fail the command. Answers `{spaceId, accountId, from, to, n, newEpoch, resign}`, with `resign` as for `sync_remove` (`null` when the change owed no re-sign). After `no-sync-account`: the codes above, `log-busy`, the log's code, the relay's codes. |
 
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
 `tests/screenshots/fixture.mjs` (AGENTS.md rule 9). The Demo answers `sync_status` with `off`, and the
@@ -515,6 +516,24 @@ as `Kind::Leave`, which re-signs nobody: the rotate that follows names the leave
 space held it, moves to the personal space as the detach describes ("Departure"), so the leaver keeps its rows.
 `sync-phone leave` takes `{"spaceId"}` and answers `{"ok":true,"spaceId","kind","n","ledgerMoved"}`.
 
+**Changing a role (`sync_set_role`).** Cli ADR 0095, section 11a, and ADR 0004, decision 2. The preflight and its codes are in the
+command table. Then one sync, `append_entry(SetRole, {account_id, role})`, whose wanted check repeats over the fresh head (the member
+is still listed at another role, else `same-role` or `member-unknown`), and one more sync. A change that moves a member down the order
+(owner, admin, writer, reader), or to or from `emergency`, starts a new epoch (`takes_right_away`). A re-sign is owed only when the
+member can no longer write, a writer or admin moved to `reader` or `emergency` (`takes_writing_away`): the entry's targets are then the
+member, and the second sync runs the re-sign as a duty. So `resign` is `null` when nothing was owed; when the second run does not
+report it, the summary is zero at this entry, and the re-sign stays owed for the next run. A promotion from `reader` to `writer`
+starts no epoch. `sync-phone set-role` takes `{"spaceId","accountId","role"}` and answers `{"ok":true,"spaceId","accountId","from","to","n","newEpoch","resign"}`.
+
+**A demoted ledger holder goes home (`demoted_ledger_home`).** Cli ADR 0095, section 11a, and reversible. After the log step of the
+ledger space's own pass, when this account's role there cannot write (`reader` or `emergency`), the personal space tombstones its
+`sync.ledger` pointer (when live and naming that space) and `move_ledger_home` moves the ledger to the personal space with its rows,
+local edits included, each marked dirty for the personal space's push. The household stays joined: no rows are dropped and no
+`sync.joined` is tombstoned, so `spaces` still lists it with its role and `ledger: false`. The move sets the run's `personal_stale`, so
+the personal space's pass pushes the tombstone and the moved rows in the same run. A later promotion does not move the ledger back.
+The household's own pass is a reader's: `writes_in` is false, so it pulls and pushes nothing there, and a dirty record left in the
+household cannot cause a `relay-unauthorized`.
+
 ## Tests
 
 All run with `cargo test --lib sync::adapter`, with no network:
@@ -617,6 +636,7 @@ with the app data directory standing in for `<dir>`. Secrets come only on stdin,
 | `members` | `{"spaceId"}` | `{"ok":true,"members"}`. `sync_members`. |
 | `remove` | `{"spaceId","accountId","dryRun"?}` | `{"ok":true,"spaceId","accountId","name","n","epoch","resign"}`. `sync_remove`. With `dryRun: true`: `{"ok":true,"spaceId","accountId","dryRun":true,"records","skipped","unreadable"}`. |
 | `leave` | `{"spaceId"}` | `{"ok":true,"spaceId","kind","n","ledgerMoved"}`. `sync_leave`: the leave entry's number, or the space's log head when no entry was posted, and whether the ledger moved home. |
+| `set-role` | `{"spaceId","accountId","role"}` | `{"ok":true,"spaceId","accountId","from","to","n","newEpoch","resign"}`. `sync_set_role`: the role change's entry number, whether it starts a new epoch, and the re-sign it owed (`null` when none). |
 
 The `token` of `turn-on` and `add-phone` must be given as a key, and its value is text, `null` or `""` (no token). `password`
 and `recoveryKey` may be absent or `null`.
