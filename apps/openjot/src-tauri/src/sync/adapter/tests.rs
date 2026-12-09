@@ -16,11 +16,11 @@ use crate::sync::adapter::keys::Blob;
 use crate::sync::adapter::relay::{
     Failure, HttpRelay, LogEnvelope, LogPage, Me, RelayPort, Reply, origin_of,
 };
-use crate::sync::adapter::{Session, store};
+use crate::sync::adapter::{OsRandom, Session, SyncedSpace, store};
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::record_plaintext::from_serde;
-use crate::sync::engine::EngineState;
 use crate::sync::engine::test_relay::{Refusal, TestRelay};
+use crate::sync::engine::{EngineState, Env, setup};
 use crate::wallet::{reconcile_balance, slot_balance};
 
 const ORIGIN: &str = "https://relay.test";
@@ -352,18 +352,15 @@ fn a_store_that_cannot_be_written_or_read_back_drops_the_session_as_locked() {
     // The saved state no longer parses, so a failed commit cannot reload the state it holds.
     phone
         .conn()
-        .execute(
-            "UPDATE sync_engine SET engine_json = 'not json' WHERE id = 1",
-            [],
-        )
+        .execute("UPDATE sync_spaces SET engine_json = 'not json'", [])
         .unwrap();
     // Every write of the state fails, so the run's commit fails.
     phone
         .conn()
         .execute_batch(
-            "CREATE TRIGGER refuse_state_insert BEFORE INSERT ON sync_engine
+            "CREATE TRIGGER refuse_state_insert BEFORE INSERT ON sync_spaces
                BEGIN SELECT RAISE(ABORT, 'simulated store failure'); END;
-             CREATE TRIGGER refuse_state_update BEFORE UPDATE ON sync_engine
+             CREATE TRIGGER refuse_state_update BEFORE UPDATE ON sync_spaces
                BEGIN SELECT RAISE(ABORT, 'simulated store failure'); END;",
         )
         .unwrap();
@@ -499,11 +496,7 @@ fn a_stale_push_is_pulled_and_pushed_again_in_the_same_run() {
 
 /// The records a phone's engine holds dirty: edits its relay does not hold yet.
 fn dirty_records(phone: &Phone) -> usize {
-    let json: String = phone
-        .conn()
-        .query_row("SELECT engine_json FROM sync_engine", [], |row| row.get(0))
-        .unwrap();
-    let state: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let state: serde_json::Value = serde_json::from_str(&engine_json(phone)).unwrap();
     state["dirty"].as_array().map_or(0, Vec::len)
 }
 
@@ -959,7 +952,7 @@ fn a_failed_commit_after_an_apply_leaves_the_rows_and_the_state_as_they_were() {
     // apply's rows roll back with it. A constraint on the record itself would be held, not a failed commit.
     b.conn()
         .execute_batch(
-            "CREATE TRIGGER refuse_state BEFORE UPDATE ON sync_engine
+            "CREATE TRIGGER refuse_state BEFORE UPDATE ON sync_spaces
                WHEN NEW.engine_json LIKE '%rec_spend%'
              BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
         )
@@ -975,15 +968,10 @@ fn a_failed_commit_after_an_apply_leaves_the_rows_and_the_state_as_they_were() {
         "the apply rolled back"
     );
     // The saved state is the state the phone runs on: the cursor did not run ahead of the rows.
-    let saved = store::load(&b.conn())
-        .unwrap()
-        .unwrap()
-        .engine_json
-        .unwrap();
-    let saved: EngineState = serde_json::from_str(&saved).unwrap();
+    let saved: EngineState = serde_json::from_str(&engine_json(&b)).unwrap();
     assert_eq!(
         saved.highest_seq,
-        b.slot.as_ref().unwrap().state.highest_seq
+        b.slot.as_ref().unwrap().ledger().unwrap().state.highest_seq
     );
     // The refusal is lifted: the next run brings the same rows as A.
     b.conn().execute_batch("DROP TRIGGER refuse_state").unwrap();
@@ -1026,6 +1014,64 @@ fn a_phone_restored_from_a_copy_needs_setup_and_keeps_its_records() {
     b.sync();
     assert_eq!(b.status().state, "idle");
     assert_eq!(snapshot(&b.conn()), snapshot(&a.conn()));
+}
+
+/// A second space the phone holds is synced by no run: a run reads and writes the ledger space's state alone, so the other
+/// space's saved state and OpenJot's tables stay as they were (ADR 0010, decision 8: a summary space has no mapper yet).
+#[test]
+fn a_second_space_is_left_alone_by_a_run() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    a.conn().execute_batch(BOOKS).unwrap();
+    turn_on(&mut a);
+    a.sync();
+    let ledger = a.slot.as_ref().unwrap().ledger_space.clone();
+    let mut random = OsRandom;
+    let mut env = Env {
+        now_ms: 0,
+        random: &mut random,
+    };
+    let other = setup::turn_on("acct_summary", PASSWORD, &mut env).unwrap();
+    let other_id = other.state.space_id.clone();
+    let other_json = serde_json::to_string(&other.state).unwrap();
+    a.conn()
+        .execute(
+            "INSERT INTO sync_spaces (space_id, kind, engine_json) VALUES (?1, 'summary', ?2)",
+            params![other_id, other_json],
+        )
+        .unwrap();
+    a.slot.as_mut().unwrap().spaces.insert(
+        other_id.clone(),
+        SyncedSpace {
+            state: other.state,
+            keyring: other.keyring,
+        },
+    );
+    assert_eq!(
+        a.slot.as_ref().unwrap().spaces_to_sync(),
+        vec![ledger.clone()]
+    );
+    let before = snapshot(&a.conn());
+    a.sync();
+    assert_eq!(a.status().state, "idle", "{:?}", a.status());
+    assert_eq!(
+        snapshot(&a.conn()),
+        before,
+        "OpenJot's tables stay as they were"
+    );
+    let saved: String = a
+        .conn()
+        .query_row(
+            "SELECT engine_json FROM sync_spaces WHERE space_id = ?1",
+            params![other_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        saved, other_json,
+        "the run saves no state for the other space"
+    );
+    assert_eq!(a.slot.as_ref().unwrap().ledger_space, ledger);
 }
 
 #[test]
@@ -1126,11 +1172,16 @@ fn adding_a_phone_needs_the_password_or_the_recovery_key() {
 /// The generation a restored copy of the relay answers under in the tests.
 const RESTORED_GENERATION: &str = "0123456789abcdef0123456789abcdef";
 
-/// The engine state a phone keeps, as its saved JSON.
+/// The ledger space's engine state a phone keeps, as its saved JSON.
 fn engine_json(phone: &Phone) -> String {
     phone
         .conn()
-        .query_row("SELECT engine_json FROM sync_engine", [], |row| row.get(0))
+        .query_row(
+            "SELECT engine_json FROM sync_spaces
+             WHERE space_id = (SELECT ledger_space FROM sync_engine WHERE id = 1)",
+            [],
+            |row| row.get(0),
+        )
         .unwrap()
 }
 
@@ -1433,11 +1484,11 @@ fn a_run_that_cannot_save_or_read_back_its_state_drops_the_session() {
     let good = engine_json(&a);
     // The stored state cannot be read back, and no state can be saved: the run's commit fails, and so does the reload.
     a.conn()
-        .execute("UPDATE sync_engine SET engine_json = 'not a state'", [])
+        .execute("UPDATE sync_spaces SET engine_json = 'not a state'", [])
         .unwrap();
     a.conn()
         .execute_batch(
-            "CREATE TRIGGER refuse_saves BEFORE UPDATE ON sync_engine
+            "CREATE TRIGGER refuse_saves BEFORE UPDATE ON sync_spaces
              BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
         )
         .unwrap();
@@ -1453,7 +1504,7 @@ fn a_run_that_cannot_save_or_read_back_its_state_drops_the_session() {
     // The refusal lifts and the state comes back: the keys open again from the keystore blob.
     a.conn().execute_batch("DROP TRIGGER refuse_saves").unwrap();
     a.conn()
-        .execute("UPDATE sync_engine SET engine_json = ?1", [&good])
+        .execute("UPDATE sync_spaces SET engine_json = ?1", [&good])
         .unwrap();
     commands::unlock_keys(&a.db, &mut a.slot, Some(&turned.keystore_blob)).unwrap();
     a.lost = None;
@@ -1560,9 +1611,10 @@ fn stored_bundle(phone: &Phone) -> Value {
 /// Whether a phone holds another device's `sync.device` record, which its comparison reached.
 fn holds_another_device(phone: &Phone) -> bool {
     let session = phone.slot.as_ref().expect("the phone has its keys open");
-    session.state.records.iter().any(|record| {
+    let state = &session.ledger().expect("the ledger space is open").state;
+    state.records.iter().any(|record| {
         record.record_type == "sync.device"
-            && Some(record.id.as_str()) != session.state.device_id.as_deref()
+            && Some(record.id.as_str()) != state.device_id.as_deref()
     })
 }
 
