@@ -113,7 +113,7 @@ describe("the re-sign duty, through the driver", () => {
 		expect(isAppError(lost) ? lost.body.code : undefined).toBe("sync_relay_unreachable")
 		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toHaveLength(1)
 		const resumed = must(await pushLeaf(fixture.session))
-		expect(resumed.duties).toEqual([
+		expect(resumed.duties.resigned).toEqual([
 			{ spaceId: fixture.spaceId, entry: 2, resigned: 1, skipped: 0, unreadable: 0 },
 		])
 		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toEqual([])

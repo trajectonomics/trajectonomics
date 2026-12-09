@@ -32,6 +32,7 @@ export const push: Leaf = defineCommand({
 		"sync_relay_restoring",
 		"sync_push_conflict",
 		"sync_resign_refused",
+		"sync_entry_refused",
 		"sync_missing_epoch_key",
 		"sync_busy",
 		"sync_copy_failed",
