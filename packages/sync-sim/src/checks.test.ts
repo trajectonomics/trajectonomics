@@ -7,7 +7,7 @@ import { BASE_MS } from "./constants"
 import { editLocal } from "./device-edit"
 import { logStateOf } from "./device-log"
 import { keyOf } from "./device-types"
-import { aSim, logOf, modelOf, recordOf } from "./fixture"
+import { aSim, grantEpochs, logOf, modelOf, recordOf } from "./fixture"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
 
@@ -18,6 +18,7 @@ function withLogs(sim: Sim): void {
 	for (const device of sim.devices) {
 		for (const space of modelOf(sim, device.index).spaces.values()) {
 			space.log.push(...logOf(sim, space.index))
+			grantEpochs(sim, space)
 		}
 	}
 }

@@ -1,3 +1,4 @@
+import { refuseStaleLog, startLogRead } from "./device-logread"
 import { startPull } from "./device-pull"
 import { sendRequest } from "./device-request"
 import { finishRestore, toMsOf } from "./device-restore-restamp"
@@ -33,6 +34,10 @@ export function takeRestoredReports(device: Device): readonly RestoredReport[] {
 export function stepRestore(sim: Sim, device: Device, space: DeviceSpace): void {
 	const owed = space.restore
 	if (owed === undefined || !device.online || device.outstanding !== undefined) return
+	if (space.needsLog) {
+		startLogRead(sim, device, space, sim.tick)
+		return
+	}
 	if (owed.phase === "history") startHistory(sim, device, space, owed)
 	else if (owed.phase === "pull") startPull(sim, device, space, sim.tick)
 	else if (space.quarantine.length === 0) finishRestore(sim, device, space, owed)
@@ -54,9 +59,14 @@ function startHistory(sim: Sim, device: Device, space: DeviceSpace, owed: OwedRe
 /**
  * Takes a history answer: keeps its rows and cursor, and moves to the pull when the relay has no
  * more. The next step is sent by the caller, as every answer sends the next restore request at once.
- * Any status but 200 throws, so a real refusal shows as an exception.
+ * A 403 is a stale-log refusal: the owed restore survives and resumes after the log read. Any other
+ * status but 200 throws, so a real refusal shows as an exception.
  */
-export function finishHistory(space: DeviceSpace, reply: Reply): void {
+export function finishHistory(sim: Sim, device: Device, space: DeviceSpace, reply: Reply): void {
+	if (reply.status === 403) {
+		refuseStaleLog(sim, device, space)
+		return
+	}
 	if (reply.status !== 200) {
 		throw new Error(`history refused with ${reply.status}: ${JSON.stringify(reply.body)}`)
 	}

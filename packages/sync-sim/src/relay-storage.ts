@@ -15,6 +15,11 @@ export type Watch = {
 	/** The change whose count is this one is acknowledged and then left out of storage (`drop-ack`). */
 	readonly dropAt: number | undefined
 	readonly onAccept: (space: number, change: StoredChange) => void
+	/**
+	 * Called for every entry appended after setup, once the relay holds it: the sim counts appended
+	 * entries by kind and joins the devices of an added account. `undefined` while setup runs.
+	 */
+	onAppend?: (space: number, entry: LogEntry) => void
 }
 
 /**
@@ -50,6 +55,7 @@ function wrapSpace(
 		appendLog(entry: LogEntry, envelopes: readonly Envelope[], state: LogState) {
 			scanEntry(watch, index, entry, envelopes)
 			store.appendLog(entry, envelopes, state)
+			watch.onAppend?.(index, entry)
 		},
 		writeChanges(changes, now) {
 			const kept: StoredChange[] = []
