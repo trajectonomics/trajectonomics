@@ -16,11 +16,13 @@ pub const TABLE_DDL: &str = "CREATE TABLE IF NOT EXISTS sync_engine (
 )";
 
 /// One row per space. `engine_json` is `None` once the space's state is dropped (a restored copy, or keys that cannot be
-/// read): the phone then needs setup again.
+/// read): the phone then needs setup again. `resign_json` is the owed re-sign list for the space
+/// (`share/owed.rs`), or `NULL` while nothing is owed.
 pub const SPACES_DDL: &str = "CREATE TABLE IF NOT EXISTS sync_spaces (
     space_id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('personal', 'household', 'summary')),
-    engine_json TEXT
+    engine_json TEXT,
+    resign_json TEXT
 )";
 
 /// The kind of the personal space, the one a phone makes when Sync is turned on.
@@ -85,6 +87,10 @@ pub fn create_table(conn: &Connection) -> Result<(), String> {
     if !has_column(conn, "sync_engine", "ledger_space")? {
         conn.execute_batch("ALTER TABLE sync_engine ADD COLUMN ledger_space TEXT")
             .map_err(|e| format!("add ledger_space to sync_engine: {e}"))?;
+    }
+    if !has_column(conn, "sync_spaces", "resign_json")? {
+        conn.execute_batch("ALTER TABLE sync_spaces ADD COLUMN resign_json TEXT")
+            .map_err(|e| format!("add resign_json to sync_spaces: {e}"))?;
     }
     move_legacy_state(conn)
 }
@@ -186,10 +192,12 @@ pub fn put(conn: &Connection, row: &Row) -> Result<(), String> {
     .map_err(|e| format!("write sync_engine: {e}"))
 }
 
-/// Writes one space's row, replacing the row the space had.
+/// Writes one space's row, updating the row the space had so its `resign_json` (the owed re-sign list)
+/// survives: only `kind` and `engine_json` are replaced on a conflict.
 pub fn put_space(conn: &Connection, space: &SpaceRow) -> Result<(), String> {
     conn.execute(
-        "INSERT OR REPLACE INTO sync_spaces (space_id, kind, engine_json) VALUES (?1, ?2, ?3)",
+        "INSERT INTO sync_spaces (space_id, kind, engine_json) VALUES (?1, ?2, ?3)
+         ON CONFLICT(space_id) DO UPDATE SET kind = excluded.kind, engine_json = excluded.engine_json",
         params![space.space_id, space.kind, space.engine_json],
     )
     .map(|_| ())
@@ -549,6 +557,62 @@ mod tests {
         assert_eq!(device.ledger_space, None);
         assert_eq!(device.relay_url, "https://relay.test");
         assert_eq!(device.bundle_json.as_deref(), Some("{\"v\":1}"));
+    }
+
+    #[test]
+    fn an_older_sync_spaces_table_gains_the_resign_column_once_and_keeps_its_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sync_spaces (
+                space_id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN ('personal', 'household', 'summary')),
+                engine_json TEXT
+            )",
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO sync_spaces (space_id, kind, engine_json) VALUES ('aa', 'personal', '{}')",
+            [],
+        )
+        .unwrap();
+        assert!(!has_column(&conn, "sync_spaces", "resign_json").unwrap());
+        create_table(&conn).unwrap();
+        assert!(has_column(&conn, "sync_spaces", "resign_json").unwrap());
+        assert_eq!(
+            load_space(&conn, "aa").unwrap().unwrap().kind,
+            PERSONAL
+        );
+        let before = snapshot(&conn);
+        create_table(&conn).unwrap();
+        assert_eq!(snapshot(&conn), before, "a second start changes nothing");
+    }
+
+    #[test]
+    fn put_space_as_an_upsert_keeps_the_resign_column() {
+        let conn = memory();
+        let space = SpaceRow {
+            space_id: "aa".to_string(),
+            kind: PERSONAL.to_string(),
+            engine_json: Some("{}".to_string()),
+        };
+        put_space(&conn, &space).unwrap();
+        conn.execute(
+            "UPDATE sync_spaces SET resign_json = ?1 WHERE space_id = 'aa'",
+            ["[{\"n\":2,\"cutoff\":3}]"],
+        )
+        .unwrap();
+        let mut updated = space.clone();
+        updated.engine_json = Some("{\"v\":2}".to_string());
+        put_space(&conn, &updated).unwrap();
+        let kept: String = conn
+            .query_row(
+                "SELECT resign_json FROM sync_spaces WHERE space_id = 'aa'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "[{\"n\":2,\"cutoff\":3}]");
+        assert_eq!(load_space(&conn, "aa").unwrap(), Some(updated));
     }
 
     #[test]

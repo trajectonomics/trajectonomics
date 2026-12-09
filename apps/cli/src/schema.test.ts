@@ -66,6 +66,7 @@ describe("schema", () => {
 			"sync push",
 			"sync remove",
 			"sync requests",
+			"sync set-role",
 			"sync space create",
 			"sync spaces",
 			"sync status",

@@ -3,6 +3,7 @@ import { type AppError, fail, isAppError } from "../../errors"
 import type { EngineState } from "../engine"
 import { listSpaces, readDevice } from "../store/tables"
 import { readRecords } from "../store/tables-records"
+import { demotedLedgerHome } from "./housekeep-demoted"
 import { dropSpaceRows, moveLedgerHome } from "./ledger-home"
 import { isGone, shareValues } from "./record-values"
 import type { DepartedSpace, Session } from "./session"
@@ -76,12 +77,16 @@ function detachEdits(db: Session["db"], personal: string, spaceId: string): Edit
 }
 
 /**
- * Housekeeping at the start and end of every pull cycle (cli ADR-0095 §11): a ledger whose space is no longer named
- * moves home, and every other unnamed space's rows are dropped. A dropped space is reported as departed from another
- * device when it held the ledger or a live `sync.joined` existed for it before this cycle (`joinedBefore`); an
- * unnamed space that was never named goes silently. A demotion step may join these later.
+ * Housekeeping at the start and end of every pull cycle (cli ADR-0095 §11 and §11a): a ledger whose space is no
+ * longer named moves home; a ledger holder demoted to a role that cannot write (a reader, or emergency) takes its
+ * ledger home too, keeping the space joined; and every other unnamed space's rows are dropped. A dropped space is
+ * reported as departed from another device when it held the ledger or a live `sync.joined` existed for it before
+ * this cycle (`joinedBefore`); an unnamed space that was never named goes silently.
  */
-export function housekeep(session: Session, joinedBefore: ReadonlySet<string>): DepartedSpace[] {
+export async function housekeep(
+	session: Session,
+	joinedBefore: ReadonlySet<string>,
+): Promise<DepartedSpace[] | AppError> {
 	const db = session.db
 	const personal = personalSpaceOf(db)
 	const device = readDevice(db)
@@ -89,6 +94,8 @@ export function housekeep(session: Session, joinedBefore: ReadonlySet<string>): 
 	const heldLedger = device.ledgerSpace
 	const named = new Set(namedSpaceIds(db))
 	if (heldLedger !== personal && !named.has(heldLedger)) moveLedgerHome(db, heldLedger, personal)
+	const demoted = await demotedLedgerHome(session, personal)
+	if (isAppError(demoted)) return demoted
 	return dropUnnamed(session, personal, named, heldLedger, joinedBefore)
 }
 

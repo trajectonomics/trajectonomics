@@ -16,7 +16,10 @@ use crate::sync::adapter::driver::{Run, code_of, read_whole_log};
 use crate::sync::adapter::keys::{Blob, rebuild_keyring};
 use crate::sync::adapter::relay::{Failure, HttpRelay, RelayPort, host_of, origin_of};
 use crate::sync::adapter::store::{self, PERSONAL, Row, SpaceRow};
-use crate::sync::adapter::{OsRandom, Session, SyncService, SyncedSpace, now_ms};
+use crate::sync::adapter::{
+    Departed, OsRandom, Resigned, Rotated, RunReport, Session, SummaryWrite, SyncService,
+    SyncedSpace, now_ms,
+};
 use crate::sync::clock::RENEW_DEVICE_SQL;
 use crate::sync::core::jcs::{JsonValue, canonicalize};
 use crate::sync::core::log_envelopes::Envelope;
@@ -42,8 +45,10 @@ const SETUP_FAILED: &str = "setup-failed";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    /// `off`, `locked`, `idle`, `syncing`, `held`, `problem` or `needs-setup`.
+    /// `off`, `locked`, `idle`, `syncing`, `held`, `problem`, `deleted` or `needs-setup`.
     pub state: &'static str,
+    /// The ledger space's id, when the phone has one saved. The screens remember a deletion notice by this id.
+    pub ledger_space: Option<String>,
     /// The fixed code of the last run's problem, with `problem`.
     pub problem: Option<String>,
     /// Why setup is needed, with `needs-setup`.
@@ -63,6 +68,20 @@ pub struct Status {
     pub warnings: Vec<String>,
     /// The records the call wrote into the database. A run reports the records it wrote; the other calls write none, so 0.
     pub applied: usize,
+    /// The spaces the last run detached this device from. Always present; empty before any run.
+    pub departed: Vec<Departed>,
+    /// The duties the last run performed. Always present; empty before any run.
+    pub duties: Duties,
+}
+
+/// The duties a run performed, as [`Status`] reports them: the rotates posted, the owed re-signs
+/// finished, and the month summaries written.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Duties {
+    pub rotated: Vec<Rotated>,
+    pub resigned: Vec<Resigned>,
+    pub summaries: Vec<SummaryWrite>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -262,8 +281,27 @@ fn is_deletion(record: &RecordState) -> bool {
     )
 }
 
+/// True when a saved space state says the space is deleted. A state saved before the field existed, or one that
+/// does not read, is not deleted.
+fn saved_deleted(spaces: &[SpaceRow], ledger_space: Option<&str>) -> bool {
+    let Some(ledger_space) = ledger_space else {
+        return false;
+    };
+    spaces
+        .iter()
+        .find(|space| space.space_id == ledger_space)
+        .and_then(|space| space.engine_json.as_deref())
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+        .and_then(|value| value.get("deleted").cloned())
+        .is_some_and(|value| value == serde_json::Value::Bool(true))
+}
+
 /// The status a session and the database give. No session and a saved state is `locked`: the keys are not open, and `lost`
-/// is the code of the run that dropped the session, if one did.
+/// is the code of the run that dropped the session, if one did. A deleted ledger space (the owner deleted it) reads
+/// `deleted` above `problem`, `held` and `idle`, and above the `syncing` a status read during a run would otherwise
+/// give: the saved state alone proves it, so it needs no open session. Only the ledger space's deletion is reported
+/// this way: a household ledger deleted by its owner stops sync on this phone, and the personal space with it, until
+/// the person sets sync up again.
 pub fn status_of(
     db: &Mutex<Connection>,
     session: Option<&Session>,
@@ -274,6 +312,7 @@ pub fn status_of(
     let spaces = store::load_spaces(&conn).map_err(|_| STORE_FAILED)?;
     let mut status = Status {
         state: "off",
+        ledger_space: None,
         problem: None,
         reason: None,
         held: Vec::new(),
@@ -285,15 +324,37 @@ pub fn status_of(
         notice: None,
         warnings: Vec::new(),
         applied: 0,
+        departed: Vec::new(),
+        duties: Duties::default(),
     };
     let Some(row) = row else {
         return Ok(status);
     };
     status.relay_host = Some(host_of(&row.relay_url));
     status.last_run_at = row.last_run_at;
+    status.ledger_space = row.ledger_space.clone();
     if !ledger_saved(&row, &spaces) {
         status.state = "needs-setup";
         status.reason = Some(RESTORED_COPY);
+        return Ok(status);
+    }
+    let deleted = saved_deleted(&spaces, row.ledger_space.as_deref())
+        || session
+            .and_then(|session| session.ledger())
+            .is_some_and(|ledger| ledger.state.deleted);
+    if deleted {
+        status.state = "deleted";
+        if let Some(session) = session
+            && let Some(ledger) = session.ledger()
+        {
+            status.ledger_space = Some(session.ledger_space.clone());
+            status.warnings = session.warnings.clone();
+            status.held = held_by(&ledger.state.held_changes);
+            status.waiting = ledger.state.waiting.len();
+            status.quarantined = ledger.state.quarantined.len();
+            status.last_run_at = session.last_run_at.or(row.last_run_at);
+            status.notice = session.notice.clone();
+        }
         return Ok(status);
     }
     status.state = "locked";
@@ -305,6 +366,12 @@ pub fn status_of(
         return Ok(status);
     };
     status.warnings = session.warnings.clone();
+    status.departed = session.report.departed.clone();
+    status.duties = Duties {
+        rotated: session.report.rotated.clone(),
+        resigned: session.report.resigned.clone(),
+        summaries: session.report.summaries.clone(),
+    };
     status.state = if session.problem.is_some() {
         "problem"
     } else if ledger.state.held.is_empty() {
@@ -480,6 +547,7 @@ pub async fn turn_on<R: RelayPort>(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: None,
     });
     Ok(TurnOnReply {
@@ -603,6 +671,7 @@ pub async fn add_phone<R: RelayPort>(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: None,
     });
     Ok(KeystoreReply { keystore_blob })
@@ -662,6 +731,7 @@ fn open_session(
         problem: None,
         notice: None,
         warnings: Vec::new(),
+        report: RunReport::default(),
         last_run_at: row.last_run_at,
     })
 }
@@ -698,6 +768,29 @@ pub async fn run_decide<R: RelayPort>(
         lost: run.lost(),
         applied: run.applied(),
     }
+}
+
+/// One run inside a membership command (section 6): a run of [`run_sync`] that gives an error when the
+/// run lost its state (`store-failed`; the caller settles the slot, dropping the session, as
+/// `finish_run` does) or when the session has a problem after the run (that code, and a membership
+/// command posts nothing). A membership command's second run does not use this: its problem does not
+/// fail the command, because the entry stands.
+pub async fn run_inside<R: RelayPort>(
+    db: &Mutex<Connection>,
+    copies: Option<&Path>,
+    session: &mut Session,
+    relay: &R,
+) -> Result<(), &'static str> {
+    let outcome = run_sync(db, copies, session, relay).await;
+    if outcome.lost {
+        return Err(STORE_FAILED);
+    }
+    if let Some(problem) = &session.problem {
+        // The problem is a fixed code the session owns as a `String`; this command's errors are
+        // `&'static str` codes, so the one small code string is leaked for the reply's lifetime.
+        return Err(Box::leak(problem.clone().into_boxed_str()));
+    }
+    Ok(())
 }
 
 /// Settles a run's session and gives the status the run leaves. The records the run wrote are its `applied` count.

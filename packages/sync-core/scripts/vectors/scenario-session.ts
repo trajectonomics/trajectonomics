@@ -16,14 +16,16 @@ export function clockStep(device: Device, nowMs: number): Verdict[] {
 }
 
 /**
- * The storage generation a relay response named (ADR 0002, decision 11). The first one is recorded. A
- * different one starts the device's sync again from seq 0, and drops the open sync and what waits or is
- * quarantined, because their seqs name other changes under the new generation. The records, the log, the
- * keys, the clock and the first-pull exemption are unchanged.
+ * The storage generation a relay response named (ADR 0002, decision 11): exactly 32 lowercase hex characters,
+ * as the relay writes it. A malformed one is refused as `bad-generation` and changes nothing: it is not
+ * recorded and does not restart. The first well-formed one is recorded. A different one starts the device's
+ * sync again from seq 0, and drops the open sync and what waits or is quarantined, because their seqs name
+ * other changes under the new generation. The records, the log, the keys, the clock and the first-pull
+ * exemption are unchanged.
  */
 export function generationStep(device: Device, generation: string): Verdict[] {
 	if (!/^[0-9a-f]{32}$/.test(generation)) {
-		throw new Error(`a scenario's generation is 32 lowercase hex: ${generation}`)
+		return [{ verdict: "refused", problem: "bad-generation" }]
 	}
 	if (device.generation === generation) return []
 	const first = device.generation === null

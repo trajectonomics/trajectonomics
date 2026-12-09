@@ -171,7 +171,7 @@ fn a_restored_relay_makes_each_device_pull_from_zero_and_push_again_what_it_lack
     let refused = first.run(Input::Generation {
         generation: Some("not-a-generation".to_string()),
     });
-    assert_eq!(problems(&refused), vec!["bad-generation".to_string()]);
+    assert_eq!(refused, vec![Output::refused(None, "bad-generation")]);
 
     // The first device starts again from seq 0, and asks for the log from 0. The log is the relay's own, so nothing
     // needs appending.

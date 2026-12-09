@@ -72,7 +72,7 @@ describe("housekeeping", () => {
 			tombstone("sync.ledger", "ledger"),
 		])
 		expect(written).toBeUndefined()
-		const departed = housekeep(session, new Set([spaceId]))
+		const departed = await housekeep(session, new Set([spaceId]))
 		expect(departed).toEqual([{ spaceId, reason: "other-device" }])
 		expect(ledgerSpaceOf(session.db)).toBe(personal)
 		expect(readSpace(session.db, spaceId)).toBeNull()
@@ -85,7 +85,7 @@ describe("housekeeping", () => {
 		if (stored === null) throw new Error("the fixture has no personal space")
 		const stray = "ef".repeat(16)
 		writeSpace(session.db, { ...stored, spaceId: stray, kind: "household" })
-		expect(housekeep(session, new Set())).toEqual([])
+		expect(await housekeep(session, new Set())).toEqual([])
 		expect(readSpace(session.db, stray)).toBeNull()
 	}, 60_000)
 })

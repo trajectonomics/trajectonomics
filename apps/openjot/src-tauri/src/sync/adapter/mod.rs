@@ -28,6 +28,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use rand_core::{OsRng, RngCore};
+use serde::Serialize;
 use zeroize::Zeroizing;
 
 use crate::sync::core::bytes::Random;
@@ -75,8 +76,58 @@ pub struct Session {
     pub notice: Option<String>,
     /// The fixed codes of the warnings the last run raised (a record too large to send, for one). They do not stop a run.
     pub warnings: Vec<String>,
+    /// What the last run's duties and departures did, reported on the status as the warnings are.
+    pub report: RunReport,
     /// When the last run finished, in ms since the Unix epoch.
     pub last_run_at: Option<i64>,
+}
+
+/// What one run did beyond syncing: the spaces it departed, and the duties it ran in each (the rotate
+/// after a leave, the owed re-signs, the month summaries). Only `resigned` is filled in this step; the
+/// other vectors arrive with their duties.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunReport {
+    pub departed: Vec<Departed>,
+    pub rotated: Vec<Rotated>,
+    pub resigned: Vec<Resigned>,
+    pub summaries: Vec<SummaryWrite>,
+}
+
+/// One space a run detached this device from, and why (`removed`, `left` or `other-device`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Departed {
+    pub space_id: String,
+    pub reason: String,
+}
+
+/// One rotate a run posted after a leave.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rotated {
+    pub space_id: String,
+    pub n: i64,
+}
+
+/// One owed re-sign a run finished: entry `n` of a space, and its counts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Resigned {
+    pub space_id: String,
+    pub entry: i64,
+    pub resigned: usize,
+    pub skipped: usize,
+    pub unreadable: usize,
+}
+
+/// The month summaries one run wrote in a space.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryWrite {
+    pub space_id: String,
+    pub written: usize,
+    pub deleted: usize,
 }
 
 /// One space this phone syncs: its engine state, and the epoch keys the phone has opened for it. Each space has its own keyring,
@@ -93,6 +144,8 @@ impl Session {
     /// ledger space, then every other accepted space, by space id. A space is accepted here when a `sync.joined`
     /// record in the personal space names it and this phone has a `sync_spaces` row for it. A space named only by
     /// a pending join (`sync_joins`) is never listed: a run never syncs a pending space.
+    /// A space whose saved engine state is deleted (its owner deleted it) is left out, so a run makes no relay call
+    /// for it (#1554, item 7).
     pub fn spaces_to_sync(&self) -> Vec<String> {
         let mut spaces = Vec::new();
         if self.spaces.contains_key(&self.ledger_space) {
@@ -123,6 +176,7 @@ impl Session {
         joined.sort();
         joined.dedup();
         spaces.extend(joined);
+        spaces.retain(|id| !self.space(id).is_some_and(|space| space.state.deleted));
         spaces
     }
 
@@ -144,6 +198,13 @@ impl Session {
     /// The ledger space's state and keys.
     pub fn ledger(&self) -> Option<&SyncedSpace> {
         self.space(&self.ledger_space)
+    }
+
+    /// Adds a warning to the run's warnings, once.
+    pub fn warn(&mut self, code: &str) {
+        if !self.warnings.iter().any(|known| known == code) {
+            self.warnings.push(code.to_string());
+        }
     }
 }
 

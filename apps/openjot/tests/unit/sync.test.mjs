@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { t } from "../../src/lib/i18n.ts";
 import {
+  addFailureStep,
   fixedCode,
   holdTap,
   normaliseGroup,
@@ -17,11 +18,13 @@ import {
   recoveryKeyLength,
   relayUrl,
   syncFailureWord,
+  turnOnFailureStep,
 } from "../../src/lib/sync.ts";
 
 test("a status reply that names only its state takes the default for every other field", () => {
   assert.deepEqual(parseSyncStatus({ state: "idle" }), {
     state: "idle",
+    ledgerSpace: null,
     problem: null,
     reason: null,
     held: [],
@@ -39,6 +42,7 @@ test("a status reply that names only its state takes the default for every other
 test("a full status reply keeps every field, the held counts and applied included", () => {
   const reply = {
     state: "held",
+    ledgerSpace: "space-1",
     problem: null,
     reason: null,
     held: [{ author: "local", count: 52, deleted: 40 }],
@@ -253,6 +257,9 @@ test("each failure code shows the words its screen gives it", () => {
     ["space-missing", "problem", "syncErrSpaceGone", true],
     ["space-deleted", "add", "syncErrSpaceGone", false],
     ["space-deleted", "problem", "syncErrSpaceGone", true],
+    ["bad-generation", "turn-on", "syncErrBadGeneration", false],
+    ["bad-generation", "add", "syncErrBadGeneration", false],
+    ["bad-generation", "problem", "syncErrBadGeneration", true],
     ["keys-corrupt", "add", "syncErrUntrusted", true],
     ["bad-log", "add", "syncErrUntrusted", true],
     ["space-not-yours", "add", "syncErrUntrusted", true],
@@ -277,6 +284,13 @@ test("each failure code shows the words its screen gives it", () => {
   ];
   for (const [code, screen, key, showCode] of expected) {
     assert.deepEqual(syncFailureWord(code, screen), { key, showCode }, `${code} on ${screen}`);
+  }
+});
+
+test("a bad generation lands on the server step, as relay-bad-reply does, for turn-on and for add", () => {
+  for (const code of ["relay-bad-reply", "bad-generation"]) {
+    assert.equal(turnOnFailureStep(code), "server", code);
+    assert.equal(addFailureStep(code), "server", code);
   }
 });
 

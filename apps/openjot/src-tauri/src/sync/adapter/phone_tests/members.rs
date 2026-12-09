@@ -1,0 +1,527 @@
+//! The log step's journey: an existing member learns of a later admit from its run's log read, and so
+//! can read what the new member wrote under the new epoch.
+
+use super::*;
+
+/// The note C writes under the new epoch, which the relay must never hold as text.
+const C_NOTE: &str = "cids note the relay must not read";
+
+#[test]
+fn a_member_learns_a_later_admit_from_the_log_step() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+    ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    ok0(&net, &b, "sync");
+    assert_eq!(snapshot(&b), snapshot(&a), "B settled in the household");
+
+    // A admits C from now on: the `add` starts a new epoch B does not hold yet.
+    let c = root.phone("c");
+    let invited = ok(
+        &net,
+        &a,
+        "invite",
+        &json!({"spaceId": household_id, "role": "writer", "history": "from-now"}),
+    );
+    let c_invite = invited["inviteId"]
+        .as_str()
+        .expect("an invite id")
+        .to_string();
+    let c_link = invited["link"]
+        .as_str()
+        .expect("the invitee's link")
+        .to_string();
+    turn_on_account(&net, &c, TOKEN_C);
+    let joined = ok(
+        &net,
+        &c,
+        "join-space",
+        &json!({"link": c_link, "myName": "Cid C"}),
+    );
+    let c_safety = joined["safetyCode"]
+        .as_str()
+        .expect("C's safety code")
+        .to_string();
+    ok(
+        &net,
+        &a,
+        "admit",
+        &json!({"inviteId": c_invite, "code": c_safety}),
+    );
+    ok0(&net, &a, "sync");
+
+    // C accepts, writes a record under the new epoch, and syncs.
+    ok(
+        &net,
+        &c,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    sql(
+        &net,
+        &c,
+        &format!(
+            "INSERT INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+               VALUES ('bank_test', 'Test Bank', 'x', 'bank', '999', '#111111', 1, 1);
+             INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
+               VALUES ('cat_test', 'Test cat', 'x', 'spending', 'x', '#222222', 0, 3, 0);
+             INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_c1', 'spending', 4321, 'THB', '2026-01-04', '08:30', 'bank_test', 'cat_test', 'Cafe', 'cafe',
+                 '{C_NOTE}', 'manual', 'ok', 1, 1, '2026-01-04T01:30:00.000Z', '2026-01-04T01:30:00.000Z');"
+        ),
+    );
+    ok0(&net, &c, "sync");
+
+    // B's run reads the household's whole log in its log step and adopts the new epoch, so its pull
+    // takes C's record. Before the log step, B held no epoch 2 keys and waited forever here.
+    net.clear_read_logs();
+    ok0(&net, &b, "sync");
+    assert!(
+        !net.read_logs_for(&[household_id.clone()]).is_empty(),
+        "B's run read the household log"
+    );
+    assert!(
+        snapshot(&b).contains(&format!("record|rec_c1|{C_NOTE}|4321")),
+        "C's record reached B: {:?}",
+        snapshot(&b)
+    );
+    assert!(
+        !contains(&net.stored_bytes(), C_NOTE),
+        "the relay holds C's note as text"
+    );
+}
+
+/// The note A writes while B's log read is refused, which the relay must never hold as text.
+const A_NOTE: &str = "anas note the relay must not read";
+
+#[test]
+fn the_log_step_stops_the_run_only_when_the_log_is_unreachable() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+    ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    ok0(&net, &b, "sync");
+
+    // A refused log read (403) keeps the stored log: B's pass goes on, and its pull still takes A's record.
+    sql(
+        &net,
+        &a,
+        &format!(
+            "INSERT INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+               VALUES ('bank_log', 'Log Bank', 'x', 'bank', '998', '#111111', 1, 1);
+             INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
+               VALUES ('cat_log', 'Log cat', 'x', 'spending', 'x', '#222222', 0, 3, 0);
+             INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_log', 'spending', 1234, 'THB', '2026-01-05', '09:30', 'bank_log', 'cat_log', 'Shop', 'shop',
+                 '{A_NOTE}', 'manual', 'ok', 1, 1, '2026-01-05T02:30:00.000Z', '2026-01-05T02:30:00.000Z');"
+        ),
+    );
+    ok0(&net, &a, "sync");
+    net.set_unreadable(&household_id, true);
+    let refused = ok0(&net, &b, "sync");
+    assert_ne!(
+        refused["status"]["state"], "problem",
+        "a refused log read does not stop the run: {}",
+        refused["status"]
+    );
+    assert!(
+        snapshot(&b).contains(&format!("record|rec_log|{A_NOTE}|1234")),
+        "the pull still ran: {:?}",
+        snapshot(&b)
+    );
+    net.set_unreadable(&household_id, false);
+
+    // An unreachable log stops the run, and the next run with the log back has no problem.
+    net.set_log_down(&household_id, true);
+    let stopped = ok0(&net, &b, "sync");
+    assert_eq!(
+        stopped["status"]["state"], "problem",
+        "{}",
+        stopped["status"]
+    );
+    assert_eq!(
+        stopped["status"]["problem"], "relay-unreachable",
+        "{}",
+        stopped["status"]
+    );
+    net.set_log_down(&household_id, false);
+    let again = ok0(&net, &b, "sync");
+    assert_ne!(again["status"]["state"], "problem", "{}", again["status"]);
+    assert!(
+        !contains(&net.stored_bytes(), A_NOTE),
+        "the relay holds A's note as text"
+    );
+}
+
+/// The note B writes in the household, which the relay must never hold as text.
+const B_NOTE: &str = "bob-needle-1357";
+
+/// A household with B admitted as a writer and settled in it, as A's phone holds it.
+fn household_with_b(root: &Root, net: &Net) -> (PathBuf, PathBuf, String) {
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(root, net);
+    admit_b(net, &a, &invite_id, &b_safety);
+    ok(
+        net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    ok0(net, &b, "sync");
+    ok0(net, &a, "sync");
+    (a, b, household_id)
+}
+
+/// B writes its needle record in the household ledger and syncs it to the relay.
+fn b_writes_bob_record(net: &Net, b: &Path) {
+    // B's ledger already holds A's bank and category from the household sync.
+    sql(
+        net,
+        b,
+        &format!(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_b1', 'spending', 1357, 'THB', '2026-01-05', '08:30', 'bank_test', 'cat_test', 'Cafe', 'cafe',
+                 '{B_NOTE}', 'manual', 'ok', 1, 1, '2026-01-05T01:30:00.000Z', '2026-01-05T01:30:00.000Z');"
+        ),
+    );
+    ok0(net, b, "sync");
+}
+
+/// The blind ids (base64url) the relay currently holds for one author in a space.
+fn blinds_by_author(net: &Net, space: &str, author: &str) -> std::collections::BTreeSet<String> {
+    let inner = net.inner.lock().unwrap();
+    let page = inner.spaces[space].relay.pull(0, 1000);
+    page["changes"]
+        .as_array()
+        .expect("a pull page of changes")
+        .iter()
+        .filter(|change| change["author"] == author)
+        .map(|change| {
+            change["blind_id"]
+                .as_str()
+                .expect("a blind id")
+                .to_string()
+        })
+        .collect()
+}
+
+/// How many entries the relay's log holds for a space.
+fn log_len(net: &Net, space: &str) -> usize {
+    net.inner.lock().unwrap().spaces[space].relay.log().len()
+}
+
+/// The owed re-sign list a phone's database holds for a space, as text.
+fn owed_json(dir: &Path, space: &str) -> String {
+    read(
+        dir,
+        &format!(
+            "SELECT COALESCE(resign_json, '<null>') FROM sync_spaces WHERE space_id = '{space}'"
+        ),
+    )
+    .into_iter()
+    .next()
+    .expect("the space's row")
+}
+
+#[test]
+fn remove_resigns_and_a_new_phone_of_the_remover_holds_the_records() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+
+    // B pushes a tag edit first, so its device record exists in the household before the baseline:
+    // the needle record below is then the one new blind id B authors.
+    sql(&net, &b, "UPDATE tags SET name = 'Trip B' WHERE id = 'tag_test'");
+    ok0(&net, &b, "sync");
+    ok0(&net, &a, "sync");
+    let bob_blinds_before = blinds_by_author(&net, &household_id, "acct-b");
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+    // B's record is the one new blind id B authored since (its device record kept its blind id).
+    let bob_blinds_after = blinds_by_author(&net, &household_id, "acct-b");
+    let new_blinds: Vec<&String> = bob_blinds_after.difference(&bob_blinds_before).collect();
+    assert_eq!(
+        new_blinds.len(),
+        1,
+        "B's record is the one new blind id since the baseline: {new_blinds:?} (before {bob_blinds_before:?}, after {bob_blinds_after:?})"
+    );
+    let bob_blind =
+        crate::sync::core::base64url::from_base64url(new_blinds[0]).expect("base64url blind id");
+
+    // The dry run lists B's transaction and writes no entry.
+    let log_before = log_len(&net, &household_id);
+    let dry = ok(
+        &net,
+        &a,
+        "remove",
+        &json!({"spaceId": household_id, "accountId": "acct-b", "dryRun": true}),
+    );
+    assert_eq!(dry["dryRun"], true, "{dry}");
+    assert_eq!(dry["spaceId"], household_id);
+    assert_eq!(dry["accountId"], "acct-b");
+    assert!(
+        dry["records"]
+            .as_array()
+            .expect("dry records")
+            .iter()
+            .any(|record| record
+                == &json!({"type": "ledger.transaction", "id": "rec_b1", "deleted": false})),
+        "the dry run lists B's transaction: {dry}"
+    );
+    assert_eq!(dry["skipped"], 0, "{dry}");
+    assert_eq!(dry["unreadable"], 0, "{dry}");
+    assert_eq!(log_len(&net, &household_id), log_before, "the dry run posts nothing");
+
+    // The real remove posts the entry and re-signs in the same command.
+    let removed = ok(
+        &net,
+        &a,
+        "remove",
+        &json!({"spaceId": household_id, "accountId": "acct-b"}),
+    );
+    assert_eq!(removed["spaceId"], household_id, "{removed}");
+    assert_eq!(removed["accountId"], "acct-b");
+    assert_eq!(removed["name"], "Bo B");
+    assert_eq!(removed["resign"]["entry"], removed["n"], "{removed}");
+    assert!(
+        removed["resign"]["resigned"].as_u64().is_some_and(|count| count >= 1),
+        "the remove re-signed at least B's record: {removed}"
+    );
+
+    // The relay's current change for B's blind id is now authored by A at the new epoch with cause = n.
+    let (current, stored) = {
+        let inner = net.inner.lock().unwrap();
+        let relay = &inner.spaces[&household_id].relay;
+        let current = relay.current(&bob_blind);
+        let pulled = relay.pull(0, 1000);
+        let stored = pulled["changes"]
+            .as_array()
+            .and_then(|changes| {
+                changes
+                    .iter()
+                    .find(|change| change["blind_id"] == new_blinds[0].as_str())
+                    .cloned()
+            });
+        (current, stored)
+    };
+    assert_eq!(
+        current.map(|(author, _head)| author),
+        Some("acct-a".to_string()),
+        "B's blind id is re-signed by A"
+    );
+    let stored = stored.expect("B's re-signed change is present on the relay");
+    assert_eq!(
+        stored["epoch"], removed["epoch"],
+        "the re-signed change carries the new epoch: {stored}"
+    );
+    assert_eq!(
+        stored["cause"], removed["n"],
+        "the re-signed change cites the remove entry as its cause: {stored}"
+    );
+
+    // A new phone of the remover's account holds B's records, re-signed.
+    let a2 = root.phone("a2");
+    ok(
+        &net,
+        &a2,
+        "add-phone",
+        &json!({"relayUrl": ORIGIN, "token": TOKEN_A, "password": PASSWORD}),
+    );
+    ok0(&net, &a2, "sync");
+    ok0(&net, &a2, "sync");
+    assert!(
+        snapshot(&a2).contains(&format!("record|rec_b1|{B_NOTE}|1357")),
+        "A's new phone holds B's record: {:?}",
+        snapshot(&a2)
+    );
+    assert_eq!(snapshot(&a2), snapshot(&a), "A's new phone matches A's rows");
+    assert!(
+        !contains(&net.stored_bytes(), B_NOTE),
+        "the relay holds B's note as text"
+    );
+}
+
+#[test]
+fn a_second_not_head_is_log_busy_and_owes_nothing() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+
+    let log_before = log_len(&net, &household_id);
+    net.set_not_head(&household_id, 2);
+    fails(
+        &net,
+        &a,
+        "remove",
+        &json!({"spaceId": household_id, "accountId": "acct-b"}),
+        "log-busy",
+    );
+    assert_eq!(
+        log_len(&net, &household_id),
+        log_before,
+        "a second not-head posts nothing"
+    );
+    assert_eq!(
+        owed_json(&a, &household_id),
+        "<null>",
+        "a second not-head owes nothing"
+    );
+
+    // One forced not-head still removes: the entry is re-drafted over the fresh head and re-signs.
+    net.set_not_head(&household_id, 1);
+    let removed = ok(
+        &net,
+        &a,
+        "remove",
+        &json!({"spaceId": household_id, "accountId": "acct-b"}),
+    );
+    assert_eq!(removed["resign"]["entry"], removed["n"], "{removed}");
+    assert!(
+        removed["resign"]["resigned"].as_u64().is_some_and(|count| count >= 1),
+        "the retried remove re-signed: {removed}"
+    );
+    assert_eq!(log_len(&net, &household_id), log_before + 1);
+    assert_eq!(owed_json(&a, &household_id), "<null>");
+}
+
+#[test]
+fn a_lost_append_reply_keeps_the_item_until_a_run_drops_it() {
+    // The entry landed but the reply was lost: the item is kept, and the next run re-signs it.
+    {
+        let root = Root::new();
+        let net = share_net();
+        let (a, b, household_id) = household_with_b(&root, &net);
+        b_writes_bob_record(&net, &b);
+        ok0(&net, &a, "sync");
+
+        let next_n = log_len(&net, &household_id);
+        net.set_lost_append_reply(&household_id, 1);
+        fails(
+            &net,
+            &a,
+            "remove",
+            &json!({"spaceId": household_id, "accountId": "acct-b"}),
+            "relay-unreachable",
+        );
+        assert_eq!(
+            log_len(&net, &household_id),
+            next_n + 1,
+            "the lost reply's entry landed on the relay"
+        );
+        assert!(
+            owed_json(&a, &household_id).contains(&format!("\"n\":{next_n}")),
+            "the item is kept after the lost reply: {}",
+            owed_json(&a, &household_id)
+        );
+
+        // A refused log read leaves the local log stale: the owed item must NOT be dropped on
+        // `entry-missing`, and the run warns `resign-incomplete` until the log can be read.
+        net.set_unreadable(&household_id, true);
+        let stale = ok0(&net, &a, "sync");
+        assert!(
+            stale["status"]["warnings"]
+                .as_array()
+                .is_some_and(|w| w.iter().any(|code| code == "resign-incomplete")),
+            "a stale log keeps the owed item and warns resign-incomplete: {stale}"
+        );
+        assert!(
+            owed_json(&a, &household_id).contains(&format!("\"n\":{next_n}")),
+            "the owed item stays on a stale log: {}",
+            owed_json(&a, &household_id)
+        );
+        net.set_unreadable(&household_id, false);
+
+        let synced = ok0(&net, &a, "sync");
+        let resigned = synced["status"]["duties"]["resigned"]
+            .as_array()
+            .expect("the run's resigned duties");
+        assert!(
+            resigned.iter().any(|done| done["entry"] == next_n
+                && done["resigned"].as_u64().is_some_and(|count| count >= 1)),
+            "the next run re-signed the kept item: {synced}"
+        );
+        assert_eq!(owed_json(&a, &household_id), "<null>", "the item is dropped once done");
+        assert!(
+            !contains(&net.stored_bytes(), B_NOTE),
+            "the relay holds B's note as text"
+        );
+    }
+
+    // The entry never landed: the item is kept, and the next run drops it without re-signing.
+    {
+        let root = Root::new();
+        let net = share_net();
+        let (a, b, household_id) = household_with_b(&root, &net);
+        b_writes_bob_record(&net, &b);
+        ok0(&net, &a, "sync");
+
+        let next_n = log_len(&net, &household_id);
+        net.set_unreachable_append(&household_id, 1);
+        fails(
+            &net,
+            &a,
+            "remove",
+            &json!({"spaceId": household_id, "accountId": "acct-b"}),
+            "relay-unreachable",
+        );
+        assert_eq!(
+            log_len(&net, &household_id),
+            next_n,
+            "the unreachable append stored nothing"
+        );
+        assert!(
+            owed_json(&a, &household_id).contains(&format!("\"n\":{next_n}")),
+            "the item is kept after the unreachable append: {}",
+            owed_json(&a, &household_id)
+        );
+
+        // A refused log read leaves the local log stale: the owed item must NOT be dropped on
+        // `entry-missing`, and the run warns `resign-incomplete` until the log can be read.
+        net.set_unreadable(&household_id, true);
+        let stale = ok0(&net, &a, "sync");
+        assert!(
+            stale["status"]["warnings"]
+                .as_array()
+                .is_some_and(|w| w.iter().any(|code| code == "resign-incomplete")),
+            "a stale log keeps the owed item and warns resign-incomplete: {stale}"
+        );
+        assert!(
+            owed_json(&a, &household_id).contains(&format!("\"n\":{next_n}")),
+            "the owed item stays on a stale log: {}",
+            owed_json(&a, &household_id)
+        );
+        net.set_unreadable(&household_id, false);
+
+        let synced = ok0(&net, &a, "sync");
+        assert_eq!(
+            synced["status"]["duties"]["resigned"],
+            json!([]),
+            "nothing re-signed for an entry that never landed: {synced}"
+        );
+        assert_eq!(
+            owed_json(&a, &household_id),
+            "<null>",
+            "the next run drops the item whose entry never landed"
+        );
+        assert_eq!(log_len(&net, &household_id), next_n);
+    }
+}
