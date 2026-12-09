@@ -19,6 +19,12 @@ name = "sync-step"
 path = "src/harness/sync_step.rs"
 required-features = ["sync-harness"]
 
+# A headless phone for the sync end-to-end journeys (#1383): one process, one command, one phone directory.
+[[bin]]
+name = "sync-phone"
+path = "src/harness/sync_phone.rs"
+required-features = ["sync-harness"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

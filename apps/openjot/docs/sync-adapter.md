@@ -32,7 +32,8 @@ sync/adapter/
 ├── keys.rs       the secrets in memory, and the keystore blob's format
 ├── driver.rs     one sync run
 ├── copy.rs       the daily copy
-└── commands.rs   the Tauri commands
+├── commands.rs   the Tauri commands, and the shared functions they and the headless phone both call
+└── phone.rs      the headless phone, `sync-phone` (feature `sync-harness` only; see its section)
 ```
 
 ## The JSON reader (`json.rs`)
@@ -280,6 +281,56 @@ All run with `cargo test --lib sync::adapter`, with no network:
   32 characters at least. Then run `cargo test --lib -- --ignored --exact` with the test's path, and `RELAY_URL`
   set to the relay's origin. The test removes nothing from the relay's directory; delete the scratch directory
   when done.
+
+## The headless phone (`sync-phone`)
+
+`sync-phone` is a second binary of the crate (`src/harness/sync_phone.rs`, built with `--features sync-harness`). It is the phone
+the sync end-to-end journeys drive (#1383). One process runs one command against one phone directory:
+
+```text
+sync-phone <dir> <command>      stdin: one JSON object; an empty stdin is {}
+```
+
+A phone directory holds `moojot.sqlite3`, opened with the app's own `init_db`, and `keystore`: the keystore blob's text, which
+stands in for what the Android Keystore seals. The daily copies go to `<dir>/sync-copies`, which is where `sync_now` puts them
+with the app data directory standing in for `<dir>`. Secrets come only on stdin, never in argv.
+
+- **Start of every command.** The database is opened, then the keys are unlocked as the app's boot does (`sync_unlock`,
+  `docs/sync-screens.md` section 6). A `keystore` that is there opens them. A missing one takes the restored-copy path, as a
+  database copied from another phone does. A `keystore` that is there but cannot be read stops the command with
+  `keystore-unreadable`, and the state is kept.
+- **stdout** is exactly one JSON line. Exit 0 is `{"ok":true, ...}`. Exit 1 is `{"ok":false,"error":"<code>"}`, where the code is
+  the adapter's own (`password-wrong`, `password-weak`, `bad-relay-url`, `account-has-sync`, `relay-unreachable`, ...) or one of
+  the headless phone's: `sql-failed`, `record-failed`, `delete-failed`, `post-failed`, `store-failed`, `keystore-failed`,
+  `keystore-unreadable`. Exit 2 is `{"ok":false,"error":"usage"}` for a bad command, unreadable stdin or a missing field, with
+  one line of reason on stderr. The reason names a field, never its value, and the stdin is never echoed.
+- **stderr** is for logs only. It never holds the password, the recovery key, the token, the keystore blob or a record.
+
+| Command | stdin | Reply, and what it does |
+|---|---|---|
+| `turn-on` | `{"relayUrl","token","password"}` | `{"ok":true,"recoveryKey"}`. `sync_turn_on`. Writes `keystore` atomically, mode 0600. The only reply that carries a secret. |
+| `add-phone` | `{"relayUrl","token","password"?,"recoveryKey"?}` | `{"ok":true}`. `sync_add_phone`. Writes `keystore`. |
+| `sync` | `{}` | `{"ok":true,"status"}`. `sync_now`: one run, then the status it leaves. |
+| `decide` | `{"approve":true\|false}` | `{"ok":true,"status"}`. `sync_decide_hold`. |
+| `status` | `{}` | `{"ok":true,"status"}`. `status_of`. |
+| `turn-off` | `{}` | `{"ok":true}`. `turn_off`, then `keystore` is removed. |
+| `sql` | `{"sql"}` | `{"ok":true}`. `execute_batch` on the phone's connection, so the sync triggers fire as they do for any write. |
+| `upsert-record` | a `RecordInput` | `{"ok":true,"id"}`. `db::upsert_record`, the engine's own write. The record sheet's save (`save_record`) goes through `save_typed_record`, which also replaces a card's placeholder; the phone does not. |
+| `delete-record` | `{"id"}` | `{"ok":true}`. `commands::delete_record_in_db`. |
+| `post-recurring` | `{"today":"YYYY-MM-DD"}` | `{"ok":true,"posted"}`. `db::post_due_recurring`. |
+| `device-id` | `{}` | `{"ok":true,"deviceId"}`: the open session's device id, or else the stored state's. `null` when neither has one, which is a restored copy until it is added back. |
+
+The `token` of `turn-on` and `add-phone` must be given as a key, and its value is text, `null` or `""` (no token). `password`
+and `recoveryKey` may be absent or `null`.
+
+`sync`, `decide`, `turn-on` and `add-phone` call the functions the Tauri commands call: `commands::run_command`,
+`turn_on_command` and `add_phone_command`. Those commands are the same ones `sync_now`, `sync_decide_hold`, `sync_turn_on` and
+`sync_add_phone` wrap, so a change to one reaches the other. The relay each command reaches is built from the origin and the
+token, as `HttpRelay::new` builds it in the app; the binary passes `HttpRelay::new`, and the tests pass an in-memory relay.
+
+`cargo test --lib sync::adapter::phone` runs the phone's flows in-process over `TestRelay`: two phones over one relay, the
+recovery key, a wrong or weak password, a copied database, the record and recurring commands, a held batch, turn-off, the
+usage exits and an unreadable keystore. No test touches the network.
 
 ## Decided where the design was silent (PR 5b)
 

@@ -633,11 +633,88 @@ fn finish_run(
     Ok(status)
 }
 
-fn relay_for(session: &Session) -> Result<HttpRelay, &'static str> {
-    HttpRelay::new(
-        &session.origin,
-        session.token.as_ref().map(|token| token.as_str()),
+/// An optional token or secret, wrapped at once. An empty text is no secret. [`turn_on_command`] and [`add_phone_command`] read
+/// every token and secret this way, so the app's commands and the headless phone (`phone.rs`) agree on them.
+fn given(text: Option<String>) -> Option<Zeroizing<String>> {
+    text.map(Zeroizing::new).filter(|text| !text.is_empty())
+}
+
+/// Turns Sync on through the relay `relay_of` builds for the origin and the token: `HttpRelay::new` in the app, a test relay in
+/// the tests and in the headless phone. `sync_turn_on` and `sync-phone turn-on` both call it, so the two cannot drift.
+pub(crate) async fn turn_on_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    relay_url: &str,
+    token: Option<String>,
+    password: Zeroizing<String>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<TurnOnReply, &'static str> {
+    let token = given(token);
+    let origin = origin_of(relay_url)?;
+    let relay = relay_of(&origin, secret_text(&token))?;
+    let mut slot = service.session.lock().await;
+    turn_on(
+        db,
+        &mut slot,
+        &relay,
+        &origin,
+        secret_text(&token),
+        &password,
     )
+    .await
+}
+
+/// Adds this phone through the relay `relay_of` builds, as [`turn_on_command`] does (`sync_add_phone` and `sync-phone add-phone`).
+pub(crate) async fn add_phone_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    relay_url: &str,
+    token: Option<String>,
+    password: Option<String>,
+    recovery_key: Option<String>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<KeystoreReply, &'static str> {
+    let token = given(token);
+    let password = given(password);
+    let recovery_key = given(recovery_key);
+    let origin = origin_of(relay_url)?;
+    let relay = relay_of(&origin, secret_text(&token))?;
+    let mut slot = service.session.lock().await;
+    add_phone(
+        db,
+        &mut slot,
+        &relay,
+        &origin,
+        secret_text(&token),
+        secret_text(&password),
+        secret_text(&recovery_key),
+    )
+    .await
+}
+
+/// One run over the open session, or none when no keys are open, then the status the run leaves. `decision` is `None` for a
+/// plain run (`sync_now`), or the person's `approve` for `sync_decide_hold`. `relay_of` builds the session's relay.
+pub(crate) async fn run_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    decision: Option<bool>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<Status, String> {
+    let mut slot = service.session.lock().await;
+    let run = match slot.as_mut() {
+        Some(session) => {
+            let relay =
+                relay_of(&session.origin, secret_text(&session.token)).map_err(str_error)?;
+            Some(match decision {
+                None => run_sync(db, service.copies.as_deref(), session, &relay).await,
+                Some(approve) => {
+                    run_decide(db, service.copies.as_deref(), session, &relay, approve).await
+                }
+            })
+        }
+        None => None,
+    };
+    finish_run(db, service, &mut slot, run)
 }
 
 /// The lost code of the last run that dropped its session, if one did and the keys are not open again.
@@ -670,19 +747,14 @@ pub async fn sync_turn_on(
     token: Option<String>,
     password: String,
 ) -> Result<TurnOnReply, String> {
-    // The password and the token are wrapped at once, so no plain copy of them outlives this call.
-    let password = Zeroizing::new(password);
-    let token = token.map(Zeroizing::new).filter(|text| !text.is_empty());
-    let origin = origin_of(&relay_url).map_err(str_error)?;
-    let relay = HttpRelay::new(&origin, secret_text(&token)).map_err(str_error)?;
-    let mut slot = service.session.lock().await;
-    turn_on(
+    // The password is wrapped at once, so no plain copy of it outlives this call.
+    turn_on_command(
         &db.0,
-        &mut slot,
-        &relay,
-        &origin,
-        secret_text(&token),
-        &password,
+        &service,
+        &relay_url,
+        token,
+        Zeroizing::new(password),
+        HttpRelay::new,
     )
     .await
     .map_err(str_error)
@@ -698,23 +770,14 @@ pub async fn sync_add_phone(
     password: Option<String>,
     recovery_key: Option<String>,
 ) -> Result<KeystoreReply, String> {
-    // The secrets are wrapped at once, so no plain copy of them outlives this call.
-    let token = token.map(Zeroizing::new).filter(|text| !text.is_empty());
-    let password = password.map(Zeroizing::new).filter(|text| !text.is_empty());
-    let recovery_key = recovery_key
-        .map(Zeroizing::new)
-        .filter(|text| !text.is_empty());
-    let origin = origin_of(&relay_url).map_err(str_error)?;
-    let relay = HttpRelay::new(&origin, secret_text(&token)).map_err(str_error)?;
-    let mut slot = service.session.lock().await;
-    add_phone(
+    add_phone_command(
         &db.0,
-        &mut slot,
-        &relay,
-        &origin,
-        secret_text(&token),
-        secret_text(&password),
-        secret_text(&recovery_key),
+        &service,
+        &relay_url,
+        token,
+        password,
+        recovery_key,
+        HttpRelay::new,
     )
     .await
     .map_err(str_error)
@@ -743,15 +806,7 @@ pub async fn sync_now(
     db: State<'_, DbState>,
     service: State<'_, SyncService>,
 ) -> Result<Status, String> {
-    let mut slot = service.session.lock().await;
-    let run = match slot.as_mut() {
-        Some(session) => {
-            let relay = relay_for(session).map_err(str_error)?;
-            Some(run_sync(&db.0, service.copies.as_deref(), session, &relay).await)
-        }
-        None => None,
-    };
-    finish_run(&db.0, &service, &mut slot, run)
+    run_command(&db.0, &service, None, HttpRelay::new).await
 }
 
 /// The person approves or denies the held changes, then a run (`sync_decide_hold`).
@@ -761,15 +816,7 @@ pub async fn sync_decide_hold(
     service: State<'_, SyncService>,
     approve: bool,
 ) -> Result<Status, String> {
-    let mut slot = service.session.lock().await;
-    let run = match slot.as_mut() {
-        Some(session) => {
-            let relay = relay_for(session).map_err(str_error)?;
-            Some(run_decide(&db.0, service.copies.as_deref(), session, &relay, approve).await)
-        }
-        None => None,
-    };
-    finish_run(&db.0, &service, &mut slot, run)
+    run_command(&db.0, &service, Some(approve), HttpRelay::new).await
 }
 
 /// Turns Sync off on this phone (`sync_turn_off`). The records, their clocks and the mapper's tables stay; the keys and the
