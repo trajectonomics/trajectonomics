@@ -174,6 +174,7 @@ pub(super) fn deletion(state: &mut EngineState, notice: &Value) -> Output {
             state.sync_seqs.clear();
             state.dirty.clear();
             state.push_marks.clear();
+            state.deleted = true;
             Output::applied(None)
         }
         DeletionCheck::Refused { problem, .. } => Output::refused(None, problem.as_str()),

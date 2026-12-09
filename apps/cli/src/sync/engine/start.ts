@@ -26,6 +26,7 @@ export function startEngine(start: EngineStart): EngineState {
 		clock: start.clock,
 		highestSeq: start.highestSeq,
 		firstPull: start.firstPull,
+		deleted: start.deleted ?? false,
 		bundle:
 			start.bundle === null
 				? undefined

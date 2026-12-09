@@ -449,6 +449,25 @@ fn a_saved_state_whose_known_heads_are_not_the_hashes_of_its_log_is_refused_on_l
 }
 
 #[test]
+fn a_deleted_saved_state_reloads_as_deleted_and_a_state_saved_before_the_field_as_not() {
+    let mut relay = TestRelay::default();
+    let owner = create_account(&mut relay, SEED);
+    let mut deleted_wire = saved(&owner);
+    deleted_wire["deleted"] = json!(true);
+    let deleted: EngineState =
+        serde_json::from_value(deleted_wire).expect("a deleted saved state loads");
+    assert!(deleted.deleted, "the saved state is deleted");
+    let mut old_wire = saved(&owner);
+    old_wire
+        .as_object_mut()
+        .expect("the saved state is an object")
+        .remove("deleted");
+    let old: EngineState =
+        serde_json::from_value(old_wire).expect("a state saved before the field existed loads");
+    assert!(!old.deleted, "a state saved before the field is not deleted");
+}
+
+#[test]
 fn a_written_envelope_of_another_length_is_refused_by_the_state_constructor() {
     let mut relay = TestRelay::default();
     let owner = create_account(&mut relay, SEED);

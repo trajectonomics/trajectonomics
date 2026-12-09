@@ -275,6 +275,9 @@ pub fn step(
     input: Input,
     env: &mut Env<'_>,
 ) -> Vec<Output> {
+    if state.deleted {
+        return deleted_outputs(input);
+    }
     match input {
         Input::Pull { response } => pull::pull(state, keys, &response, env.now_ms),
         Input::Log { entries } => steps::adopt_log(state, &entries),
@@ -311,5 +314,30 @@ pub fn step(
         Input::Recheck => recheck::recheck(state, keys, env.now_ms),
         Input::Compare => compare::compare(state, env.now_ms),
         Input::Generation { generation } => generation::generation(state, generation.as_deref()),
+    }
+}
+
+/// After the owner's notice, every relay input is warned `space-deleted` and changes nothing, a local
+/// edit is refused, the mapper's records are each refused `space-deleted`, and every other client input
+/// (prepare-push, approve, deny, recheck, compare, sync-now, push-abort) gives no output at all.
+fn deleted_outputs(input: Input) -> Vec<Output> {
+    match input {
+        Input::Edit { .. } => vec![Output::refused(None, "space-deleted")],
+        Input::LocalRecords { records } => records
+            .iter()
+            .map(|record| Output::LocalRefused {
+                record_type: record.record_type.clone(),
+                id: record.id.clone(),
+                problem: "space-deleted".to_string(),
+            })
+            .collect(),
+        Input::PreparePush
+        | Input::PushAbort
+        | Input::SyncNow
+        | Input::Approve
+        | Input::Deny
+        | Input::Recheck
+        | Input::Compare => Vec::new(),
+        _ => vec![Output::warned("space-deleted")],
     }
 }

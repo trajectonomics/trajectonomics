@@ -1,4 +1,5 @@
 import type { Definition } from "./scenario-definition"
+import { afterDeletionScenarios } from "./scenarios-step2-deletion"
 import { lateEnvelopeScenarios } from "./scenarios-step2-envelope"
 import { holdPageScenarios } from "./scenarios-step2-hold"
 import { pageScenarios } from "./scenarios-step2-pages"
@@ -17,5 +18,6 @@ export async function stepTwoScenarios(): Promise<Definition[]> {
 		...restoreScenarios(),
 		...pageScenarios(),
 		...holdPageScenarios(),
+		...afterDeletionScenarios(),
 	]
 }

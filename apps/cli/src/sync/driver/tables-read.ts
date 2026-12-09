@@ -44,6 +44,7 @@ export function readStored(db: Database, device: DeviceMeta, space: SpaceState):
 			clock: device.clock,
 			highestSeq: meta.highestSeq,
 			firstPull: meta.firstPull,
+			deleted: meta.deleted === true,
 			bundleVersion: device.bundleVersion,
 			held: pendingOf<Candidate>(pending, "held"),
 			quarantined: pendingOf<QuarantinedChange>(pending, "quarantined"),
