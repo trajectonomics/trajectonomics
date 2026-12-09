@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test"
+import { request as httpRequest } from "node:http"
 import { startProxy } from "./proxy"
 
-/** Longer than Bun's default 10 s idle timeout, which the proxy must not apply to a slow relay. */
-const SLOW_MS = 11_000
+/** A relay that takes a while to answer. The proxy's idle timeout is a defence this test does not reach (see proxy.ts). */
+const SLOW_MS = 3_000
 
 const hits: string[] = []
 const upstream = Bun.serve({
@@ -24,6 +25,24 @@ const upstreamUrl = `http://127.0.0.1:${upstream.port}`
 afterAll(() => upstream.stop(true))
 
 const decode = (bytes: Uint8Array | undefined): string => new TextDecoder().decode(bytes)
+
+/** One POST over `node:http`, which does not retry after a reset as Bun's `fetch` does, so a dropped connection fails. */
+function postOnce(url: string, body: string): Promise<{ status: number; text: string }> {
+	return new Promise((resolve, reject) => {
+		const headers = { "content-length": String(Buffer.byteLength(body)) }
+		const sent = httpRequest(url, { method: "POST", agent: false, headers }, (reply) => {
+			let text = ""
+			reply.setEncoding("utf8")
+			reply.on("data", (chunk: string) => {
+				text += chunk
+			})
+			reply.on("end", () => resolve({ status: reply.statusCode ?? 0, text }))
+			reply.on("error", reject)
+		})
+		sent.on("error", reject)
+		sent.end(body)
+	})
+}
 
 /** The first line a raw TCP exchange gives back, so a test can read a status line the fetch client would hide. */
 async function firstLine(port: number, request: string): Promise<string> {
@@ -75,11 +94,11 @@ describe("the recording proxy", () => {
 		await proxy.stop()
 	})
 
-	test("waits for a relay slower than Bun's default idle timeout", async () => {
+	test("passes a slow relay's answer through intact, to a client that never retries", async () => {
 		const proxy = startProxy(upstreamUrl)
-		const response = await fetch(`${proxy.url}/v1/slow`, { method: "POST", body: "slow" })
+		const response = await postOnce(`${proxy.url}/v1/slow`, "slow")
 		expect(response.status).toBe(200)
-		expect(await response.text()).toBe("echo:slow")
+		expect(response.text).toBe("echo:slow")
 		expect(proxy.records()[0]?.status).toBe(200)
 		await proxy.stop()
 	}, 30_000)

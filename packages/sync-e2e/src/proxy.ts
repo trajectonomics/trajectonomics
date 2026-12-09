@@ -25,8 +25,9 @@ export function startProxy(upstream: string): RecordingProxy {
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
-		// Bun closes a connection idle for 10 s by default. A phone waits 30 s for the relay (`relay.rs`), and a slow
-		// relay on a loaded machine must reach the phone as the relay answered it, not as a reset.
+		// Bun's default idle timeout is 10 s, and a phone waits 30 s for the relay (`relay.rs`). A review of #1533 saw a
+		// 12 s upstream reset through this proxy; the unit tests could not reproduce that, so this is a defence, not a
+		// tested fix. A slow relay on a loaded machine must reach the phone as the relay answered it.
 		idleTimeout: 120,
 		fetch: (request) => answer(request, state, ledger),
 	})
