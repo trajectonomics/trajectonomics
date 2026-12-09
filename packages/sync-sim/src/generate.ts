@@ -21,7 +21,7 @@ const WEIGHTS: ReadonlyArray<readonly [EventKind, number]> = [
 	["decide", 3],
 	["sync-device", 1],
 	["restore", 0.2],
-	["member", 1.2],
+	["member", 0.6],
 ]
 
 /**

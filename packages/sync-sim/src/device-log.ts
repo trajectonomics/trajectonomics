@@ -84,13 +84,6 @@ function keysMatch(sim: Sim, space: DeviceSpace, state: LogState): boolean {
 	return true
 }
 
-/** Holds every epoch the copy's log commits to, as a log read's envelopes leave a member. */
-export function holdLogEpochs(sim: Sim, space: DeviceSpace): void {
-	const state = logStateOf(sim, space)
-	if (state === undefined) return
-	for (const commitment of state.commitments) space.epochs.add(commitment.epoch)
-}
-
 /** The entry number whose hash is `head`, or -1 when the log holds no such entry. Hashes are kept as the log grows. */
 export function headNOf(space: DeviceSpace, head: Uint8Array): number {
 	while (space.heads.length < space.log.length) {
