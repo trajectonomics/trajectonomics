@@ -250,10 +250,7 @@ fn open_own_epoch_and_adopt(
 /// The space's own records this phone holds — its `sync.space` and every `sync.card`, tombstones aside — as share
 /// records with the same values, sorted by type then id. A `from-now` admit rewrites them under the new epoch (see
 /// `admit`), so the new member can read the space's name and the other members' names (ADR 0004, decision 4).
-fn rewritten_records(
-    session: &Session,
-    space_id: &str,
-) -> Result<Vec<ShareRecord>, &'static str> {
+fn rewritten_records(session: &Session, space_id: &str) -> Result<Vec<ShareRecord>, &'static str> {
     let space = session.space(space_id).ok_or(SPACE_UNKNOWN)?;
     let mut records: Vec<ShareRecord> = Vec::new();
     for record in &space.state.records {

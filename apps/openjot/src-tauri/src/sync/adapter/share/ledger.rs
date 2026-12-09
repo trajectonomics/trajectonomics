@@ -29,7 +29,6 @@ fn store_failed() -> Stop {
     Stop::Problem("store-failed".to_string())
 }
 
-
 /// Moves the ledger to `to` (ADR 0010, decision 7): in one database transaction the stored `ledger_space` and then
 /// the session's name the new space. Nothing is copied from the old space's engine state: the new space's state is
 /// the one `create_space` or `accept` made, which holds no ledger records, and the next run's `local-records` hands
@@ -110,8 +109,7 @@ pub(crate) async fn follow_pointer<R: RelayPort>(
         return Ok(false);
     }
     if session.spaces.contains_key(&space_id) {
-        switch_ledger(db, session, &space_id)
-            .map_err(|_| store_failed())?;
+        switch_ledger(db, session, &space_id).map_err(|_| store_failed())?;
         return Ok(true);
     }
     if space_id == personal_id {
@@ -153,8 +151,7 @@ pub(crate) async fn follow_pointer<R: RelayPort>(
     // all of it checks.
     let (state, keyring) = match latest_add_author(&whole.entries, &account) {
         Some(inviter) => {
-            let inviter_member =
-                member_of(&replayed, &inviter).ok_or_else(untrusted)?;
+            let inviter_member = member_of(&replayed, &inviter).ok_or_else(untrusted)?;
             let code = safety_code(
                 &from_hex(&inviter_member.public_keys.x25519).map_err(|_| untrusted())?,
                 &from_hex(&inviter_member.public_keys.ed25519).map_err(|_| untrusted())?,
@@ -219,8 +216,7 @@ pub(crate) async fn follow_pointer<R: RelayPort>(
                     .iter()
                     .find(|item| item.epoch == envelope.epoch)
                     .ok_or_else(untrusted)?;
-                let expected =
-                    from_hex(&commitment.key_commit).map_err(|_| untrusted())?;
+                let expected = from_hex(&commitment.key_commit).map_err(|_| untrusted())?;
                 let opened = crate::sync::core::envelope::open_envelope(
                     keyring.x25519_private(),
                     &account,
@@ -248,14 +244,13 @@ pub(crate) async fn follow_pointer<R: RelayPort>(
                 return Err(untrusted());
             }
             let device = to_hex(&device_bytes);
-            let clock = crate::sync::core::clock::format_clock(
-                &crate::sync::core::clock::ParsedClock {
+            let clock =
+                crate::sync::core::clock::format_clock(&crate::sync::core::clock::ParsedClock {
                     ms: 0,
                     counter: 0,
                     device: device.clone(),
-                },
-            )
-            .map_err(|_| untrusted())?;
+                })
+                .map_err(|_| untrusted())?;
             let mut state = EngineState::from_parts(crate::sync::engine::StateParts {
                 me: account.clone(),
                 space_id: space_id.clone(),
@@ -297,12 +292,10 @@ pub(crate) async fn follow_pointer<R: RelayPort>(
         )
         .map_err(|_| store_failed())?;
     }
-    session.spaces.insert(
-        space_id.clone(),
-        SyncedSpace { state, keyring },
-    );
-    switch_ledger(db, session, &space_id)
-        .map_err(|_| store_failed())?;
+    session
+        .spaces
+        .insert(space_id.clone(), SyncedSpace { state, keyring });
+    switch_ledger(db, session, &space_id).map_err(|_| store_failed())?;
     Ok(true)
 }
 

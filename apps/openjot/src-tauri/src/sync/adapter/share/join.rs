@@ -94,7 +94,12 @@ pub async fn accept<R: InviteRelay>(
             .waiting_json
             .as_deref()
             .and_then(|text| serde_json::from_str::<Value>(text).ok())
-            .and_then(|value| value.get("role").and_then(Value::as_str).map(str::to_string));
+            .and_then(|value| {
+                value
+                    .get("role")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            });
         if matches!(waiting_role.as_deref(), Some("owner" | "admin" | "writer")) {
             return Err(ALREADY_IN_HOUSEHOLD);
         }
@@ -152,7 +157,8 @@ pub async fn accept<R: InviteRelay>(
     let kind_text = if kept {
         let conn = db.lock().map_err(|_| STORE_FAILED)?;
         let row = store::load_space(&conn, space_id).map_err(|_| STORE_FAILED)?;
-        row.map(|row| row.kind).unwrap_or_else(|| "household".to_string())
+        row.map(|row| row.kind)
+            .unwrap_or_else(|| "household".to_string())
     } else {
         let mut probe_state = accepted.state.clone();
         let mut probe_keyring = Keyring::of_identity(&identity);

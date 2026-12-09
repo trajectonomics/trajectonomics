@@ -31,9 +31,9 @@ use crate::sync::core::bytes::to_hex;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_state::{PublicKeys, member_of};
 use crate::sync::engine::convert::to_serde;
+use crate::sync::engine::share::ShareRecord;
 use crate::sync::engine::share::create_space::create_space as share_create_space;
 use crate::sync::engine::share::members::members as share_members;
-use crate::sync::engine::share::ShareRecord;
 use crate::sync::engine::{Env, Input, Keyring, step};
 use crate::sync::store as sync_store;
 
@@ -515,7 +515,10 @@ mod tests {
             expires_at: 42,
         };
         let shown = format!("{reply:?}");
-        assert!(!shown.contains("the-secret"), "Debug shows the secret: {shown}");
+        assert!(
+            !shown.contains("the-secret"),
+            "Debug shows the secret: {shown}"
+        );
         assert!(shown.contains("InviteReply"), "{shown}");
     }
     use crate::sync::engine::Keyring;

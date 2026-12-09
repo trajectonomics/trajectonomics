@@ -5,9 +5,9 @@ use tauri::State;
 
 use super::*;
 use crate::db::DbState;
+use crate::sync::adapter::SyncService;
 use crate::sync::adapter::relay::HttpRelay;
 use crate::sync::adapter::relay_invites::InviteRelay;
-use crate::sync::adapter::SyncService;
 
 /// `sync_space_create` through the relay `relay_of` builds.
 pub(crate) async fn create_space_command<R: InviteRelay>(
