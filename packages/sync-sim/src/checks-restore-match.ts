@@ -12,7 +12,7 @@ import { addFailure, type ExpectedVersion, type RestoreEntry, type Sim } from ".
  */
 export function checkRestores(sim: Sim): void {
 	for (const device of sim.devices) {
-		for (const report of device.takeRestored()) matchReport(sim, report)
+		for (const report of device.takeRestored()) matchReport(sim, device.index, report)
 	}
 }
 
@@ -29,10 +29,23 @@ export function checkRestoresMissed(sim: Sim): void {
 	}
 }
 
-function matchReport(sim: Sim, report: RestoredReport): void {
-	const entries = sim.restores.filter(
+/**
+ * The entries a report may match, in the order it tries them: its own device's unmatched ones, then
+ * any other unmatched one, then those already matched (a clone's copy of an owed restore reports again).
+ * A device can owe two restores to the same tick one after the other, so a report never takes an
+ * entry another report has matched while one is left unmatched.
+ */
+function candidatesOf(sim: Sim, device: number, report: RestoredReport): RestoreEntry[] {
+	const named = sim.restores.filter(
 		(entry) => entry.space === report.space && entry.toTick === report.toTick,
 	)
+	const rank = (entry: RestoreEntry): number =>
+		entry.matched ? 2 : entry.device === device ? 0 : 1
+	return [...named].sort((a, b) => rank(a) - rank(b))
+}
+
+function matchReport(sim: Sim, device: number, report: RestoredReport): void {
+	const entries = candidatesOf(sim, device, report)
 	let problem = entries.length === 0 ? "no restore entry names this space and tick" : undefined
 	for (const entry of entries) {
 		problem = problemOf(entry, report.records)

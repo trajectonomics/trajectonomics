@@ -118,6 +118,20 @@ describe("the restore check", () => {
 		).toBe(true)
 	})
 
+	test("two restores of one device to the same tick each match their own report", () => {
+		const sim = twoVersions()
+		const first = entryOf(sim, 1)
+		const second = entryOf(sim, 1)
+		sim.restores.push(first, second)
+		report(sim, 1, [note("n-1", "one", FRESH, false)])
+		tickChecks(sim)
+		report(sim, 1, [note("n-1", "one", FRESH, false)])
+		tickChecks(sim)
+		expect([first.matched, second.matched]).toEqual([true, true])
+		finalChecks(sim)
+		expect(kindsOf(sim)).not.toContain("restore-missed")
+	})
+
 	test("an entry no report matched is restore-missed once settled", () => {
 		const sim = twoVersions()
 		sim.restores.push(entryOf(sim, 1))
