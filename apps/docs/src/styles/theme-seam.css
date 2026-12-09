@@ -142,6 +142,16 @@
 }
 
 /*
+ * The highlighted search result takes the secondary ground too, as the sidebar's active row does. On the
+ * accent fill its muted breadcrumb read at 1.47:1 (trajectonomics#1502); on the secondary ground it reads
+ * at 6.59:1.
+ */
+[role="dialog"] [role="option"][aria-selected="true"] {
+	background-color: var(--ds-color-secondary);
+	color: var(--ds-color-foreground);
+}
+
+/*
  * The shell draws no shadow. Keyboard focus on the header and sidebar controls is a ring on the
  * ring role, drawn with `outline` rather than `box-shadow`, because the removed soft shadow was
  * those links' only focus indicator. The home layout's header is in the list because the header
