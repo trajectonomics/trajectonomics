@@ -68,12 +68,19 @@ export function filterRowsByModels(
 }
 
 /**
- * The scoped keys in `known` an address entry answers to: itself when known, else every scoped
- * key whose pooled model matches the entry's pooled model, so a bare or raw-effort id from an
- * older address expands to the plans that name that model.
+ * The scoped keys in `known` an address entry answers to. A scoped entry (`plan:model`) stays
+ * inside its own plan: itself when known, else its pooled key on that plan when the plan names
+ * that model, else nothing, so a missing scoped key never selects another plan's model. A bare
+ * id from an older address expands to every scoped key whose pooled model matches it, so the
+ * plans that name that model all answer.
  */
 export function expandModelKey(id: string, known: ReadonlySet<string>): string[] {
 	if (known.has(id)) return [id]
-	const pooled = limitModelKey(pooledKeyOf(id))
+	const colon = id.indexOf(":")
+	if (colon !== -1) {
+		const scoped = scopedModelKey(id.slice(0, colon), id.slice(colon + 1))
+		return known.has(scoped) ? [scoped] : []
+	}
+	const pooled = limitModelKey(id)
 	return [...known].filter((candidate) => pooledKeyOf(candidate) === pooled)
 }

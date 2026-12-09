@@ -175,9 +175,9 @@ function togglePlan(plan: string): void {
 			<p class="filter-note">Models filter the Limits section.</p>
 		{/snippet}
 	</FilterMenu>
-	<label class="filter-option free-toggle">
-		<input type="checkbox" checked={showFree} onchange={(event) => onfree(event.currentTarget.checked)} />
-		<span>Include free models</span>
-	</label>
+	<div class="filter-option free-toggle">
+		<input id="include-free-models" type="checkbox" checked={showFree} onchange={(event) => onfree(event.currentTarget.checked)} />
+		<label for="include-free-models">Include free models</label>
+	</div>
 	<span class="filter-count">{count}</span>
 </div>

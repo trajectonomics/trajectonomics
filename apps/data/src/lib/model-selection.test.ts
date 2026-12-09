@@ -99,6 +99,21 @@ describe("known models", () => {
 		expect(knownModelSelection(new Set(["a"]), known)).toEqual(new Set(["claude:a", "cursor:a"]))
 	})
 
+	test("keeps a scoped id inside its own plan when that plan does not name the model", () => {
+		const scoped = new Set(["claude:a", "claude:claude-opus-5-5", "cursor:a"])
+		expect(
+			knownModelSelection(new Set(["antigravity:claude-opus-5-5", "claude:a"]), scoped),
+		).toEqual(new Set(["claude:a"]))
+		expect(knownModelSelection(new Set(["antigravity:claude-opus-5-5"]), scoped)).toBeNull()
+	})
+
+	test("pools a scoped raw effort id inside its own plan only", () => {
+		const scoped = new Set(["antigravity:gemini-4-neon", "claude:gemini-4-neon"])
+		expect(knownModelSelection(new Set(["antigravity:gemini-4-neon-high"]), scoped)).toEqual(
+			new Set(["antigravity:gemini-4-neon"]),
+		)
+	})
+
 	test("drops unknown ids and falls back to Default when none is known", () => {
 		expect(knownModelSelection(new Set(["claude:a", "gone"]), known)).toEqual(new Set(["claude:a"]))
 		expect(knownModelSelection(new Set(["gone"]), known)).toBeNull()

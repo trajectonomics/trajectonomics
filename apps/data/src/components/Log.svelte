@@ -59,7 +59,7 @@ const note = $derived(
 )
 const rows = $derived(state.usage === null ? [] : usageTable(usageRows))
 const liveHref = $derived(
-	`${LOG_PATH}${logViewSearch({ period: state.period, bucket: state.bucket }, null)}`,
+	`${LOG_PATH}${logViewSearch({ period: state.period, bucket: state.bucket }, null, state.includeFree)}`,
 )
 
 function apply(period: PeriodKey, bucket: BucketKind): void {
@@ -69,7 +69,7 @@ function apply(period: PeriodKey, bucket: BucketKind): void {
 	history.replaceState(
 		null,
 		"",
-		`${window.location.pathname}${logViewSearch(view, state.requestedAsOf)}`,
+		`${window.location.pathname}${logViewSearch(view, state.requestedAsOf, state.includeFree)}`,
 	)
 }
 
@@ -134,10 +134,10 @@ function chooseBucket(bucket: BucketKind): void {
 				{/each}
 			</div>
 		</fieldset>
-		<label class="filter-option free-toggle">
-			<input type="checkbox" checked={state.includeFree} onchange={(event) => state.setFree(event.currentTarget.checked)} />
-			<span>Include free models</span>
-		</label>
+		<div class="filter-option free-toggle">
+			<input id="log-include-free-models" type="checkbox" checked={state.includeFree} onchange={(event) => state.setFree(event.currentTarget.checked)} />
+			<label for="log-include-free-models">Include free models</label>
+		</div>
 	</div>
 
 	{#if state.status === "loading"}

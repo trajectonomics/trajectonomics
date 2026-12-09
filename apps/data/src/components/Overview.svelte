@@ -43,9 +43,12 @@ const days = $derived(overview.days)
 const usageRows = $derived(
 	filters.free ? (overview.usage?.rows ?? []) : withoutFreeModels(overview.usage?.rows ?? []),
 )
+// Limits, Value and the model filter never see free-model rows, tick on or off: their figures
+// answer to the peaks API, which excludes free routes. Only the usage totals and cache rows do.
+const paidRows = $derived(withoutFreeModels(overview.usage?.rows ?? []))
 const peaks = $derived(overview.peaks?.plans ?? [])
 const totals = $derived(
-	overview.usage === null || days === null ? [] : planTotals(usageRows, days.to),
+	overview.usage === null || days === null ? [] : planTotals(paidRows, days.to),
 )
 const chartDays = $derived(
 	days === null ? [] : daysFromCollection(overview.health?.collectingSince, days.days),
@@ -58,10 +61,10 @@ const weekBars = $derived(
 				planBars(
 					peaks,
 					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "sevenDays" },
-					usageRows,
+					paidRows,
 				),
 				"sevenDays",
-				usageRows,
+				paidRows,
 			),
 )
 const monthBars = $derived(
@@ -71,24 +74,24 @@ const monthBars = $derived(
 				planBars(
 					peaks,
 					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "thirtyDays" },
-					usageRows,
+					paidRows,
 				),
 				"thirtyDays",
-				usageRows,
+				paidRows,
 			),
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
-const modelIds = $derived(menuModels(usageRows, peaks))
+const modelIds = $derived(menuModels(paidRows, peaks))
 const modelChoice = $derived(knownModelSelection(filters.models, modelIds))
-const shownModels = $derived(resolvedModels(modelChoice, usageRows, peaks))
-const modelPreset = $derived(activeModelPreset(modelChoice, usageRows, peaks))
+const shownModels = $derived(resolvedModels(modelChoice, paidRows, peaks))
+const modelPreset = $derived(activeModelPreset(modelChoice, paidRows, peaks))
 const confidentModels = $derived(highConfidenceSelection(modelIds, peaks))
 
-const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups, peaks))
+const modelGroups = $derived(modelOptionGroups(paidRows, selectorGroups, peaks))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
-const valueDots = $derived(valuePoints(visibleWeek, usageRows))
+const valueDots = $derived(valuePoints(visibleWeek, paidRows))
 // The Cache and Tokens sections answer to the Plans filter only: the Models filter lists solo-bar
 // models for Limits, and feeding it here silently dropped models with no bar from the totals.
 const visibleTotals = $derived(
@@ -151,10 +154,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 						{modelPreset}
 						{confidentModels}
 						showFree={filters.free}
-						onfree={(free) => {
-							filters.setFree(free)
-							void overview.load(readAsOf(window.location.search), free)
-						}}
+						onfree={(free) => filters.setFree(free)}
 						count={barCountText(filters.barCount.visible, filters.barCount.total)}
 						onplans={filters.setPlans}
 						onmodels={filters.setModels}
@@ -167,10 +167,10 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					planSince={overview.health?.planSince ?? {}}
 					selection={shown}
 					modelSelection={shownModels}
-					rows={usageRows}
+					rows={paidRows}
 					onbarcount={filters.setBarCount}
 				/>
-				<ValueSection week={visibleWeek} rows={usageRows} />
+				<ValueSection week={visibleWeek} rows={paidRows} />
 				<TokensSection
 					totals={visibleTotals}
 					{cacheRows}

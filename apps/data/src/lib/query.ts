@@ -34,12 +34,16 @@ export function readLogView(search: string): LogView {
 	return { period, bucket: resolveBucket(period, wanted) }
 }
 
-/** The Log's address search: `asOf` kept, and a period or bucket left out when it is default. */
-export function logViewSearch(view: LogView, asOf: string | null): string {
+/**
+ * The Log's address search: `asOf` kept, a period or bucket left out when it is default, and
+ * `free=1` kept while the free-models tick is on, so switching the view keeps the tick shareable.
+ */
+export function logViewSearch(view: LogView, asOf: string | null, includeFree = false): string {
 	const params = new URLSearchParams()
 	if (asOf !== null) params.set("asOf", asOf)
 	if (view.period !== DEFAULT_PERIOD) params.set("period", view.period)
 	if (view.bucket !== resolveBucket(view.period, null)) params.set("by", view.bucket)
+	if (includeFree) params.set("free", "1")
 	const search = params.toString()
 	return search === "" ? "" : `?${search}`
 }
