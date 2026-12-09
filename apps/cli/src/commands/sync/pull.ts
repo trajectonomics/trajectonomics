@@ -6,7 +6,7 @@ import { PROGRAM_NAME } from "../../program-name"
 import { withSession } from "../../sync/command-support"
 import { pullCycle } from "../../sync/driver/cycle"
 import { cycleFields, pullOutput } from "../../sync/output/cycle"
-import { disagreeBlocks } from "../../sync/output/render"
+import { deletedBlocks, disagreeBlocks } from "../../sync/output/render"
 
 export const pull: Leaf = defineCommand({
 	name: "pull",
@@ -31,7 +31,7 @@ export const pull: Leaf = defineCommand({
 		"sync_busy",
 		"sync_copy_failed",
 	],
-	render: { blocks: disagreeBlocks },
+	render: { blocks: (data) => [...disagreeBlocks(data), ...deletedBlocks(data)] },
 	run: (_input, ctx) =>
 		withSession(ctx, async (session) => {
 			const cycle = await pullCycle(session)

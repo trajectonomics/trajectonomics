@@ -22,6 +22,7 @@ function outcomeOf(cycle: CycleSummary): Omit<CycleSummary, "attempts"> {
 		written: cycle.written,
 		review: cycle.review,
 		comparison: cycle.comparison,
+		deletedSpaces: cycle.deletedSpaces,
 	}
 }
 

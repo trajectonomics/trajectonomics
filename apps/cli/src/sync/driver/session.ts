@@ -48,7 +48,10 @@ export type Counts = {
 /** A record named by its type and id. */
 export type RecordRef = { readonly type: string; readonly id: string }
 
-/** What a pull cycle did (ADR-0095 §5 to §9): what it pulled and wrote, what it kept for review, and its device comparison. */
+/**
+ * What a pull cycle did (ADR-0095 §5 to §9): what it pulled and wrote, what it kept for review, its device comparison,
+ * and the spaces whose deletion by the owner this cycle accepted.
+ */
 export type CycleSummary = {
 	readonly attempts: number
 	readonly pulled: number
@@ -56,4 +59,5 @@ export type CycleSummary = {
 	readonly written: readonly RecordRef[]
 	readonly review: readonly (RecordRef & { readonly codes: readonly string[] })[]
 	readonly comparison: { readonly agree: number; readonly disagree: readonly string[] } | null
+	readonly deletedSpaces: readonly string[]
 }

@@ -21,6 +21,7 @@ export type CycleOutput = {
 	written: Ref[]
 	review: ReviewRef[]
 	comparison: Comparison | null
+	deleted_spaces: string[]
 }
 
 /** `sync pull`: the cycle, and the devices whose comparison disagreed. */
@@ -59,6 +60,11 @@ const cycleShape = {
 	comparison: comparisonSchema
 		.nullable()
 		.describe("This device's comparison with the others, or null when there was none."),
+	deleted_spaces: z
+		.array(z.string())
+		.describe(
+			"The spaces whose deletion by the owner this run accepted. Empty on every later run.",
+		),
 }
 
 export const cycleOutput: z.ZodType<CycleOutput> = z.strictObject(cycleShape)
@@ -75,6 +81,7 @@ export function cycleFields(cycle: CycleSummary): CycleOutput {
 			cycle.comparison === null
 				? null
 				: { agree: cycle.comparison.agree, disagree: [...cycle.comparison.disagree] },
+		deleted_spaces: [...cycle.deletedSpaces],
 	}
 }
 

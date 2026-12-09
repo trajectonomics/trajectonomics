@@ -30,6 +30,9 @@ export const statusOutput: z.ZodType<SyncStatus> = z.discriminatedUnion("setUp",
 		deviceId: z.string().nullable().describe("This device's id."),
 		generation: z.string().nullable().describe("The space's generation, as the relay reports it."),
 		highestSeq: z.number().int().describe("The highest change sequence this device has pulled."),
+		deleted: z
+			.boolean()
+			.describe("True when the owner deleted this space and sync for it has stopped."),
 		unpushed: countedRecords.describe("Records with an edit the relay has not seen."),
 		held: countedRecords.describe("Changes held for `sync approve`."),
 		quarantined: countedRecords.describe("Changes the checks quarantined."),
