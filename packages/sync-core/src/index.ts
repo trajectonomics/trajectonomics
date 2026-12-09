@@ -56,6 +56,7 @@ export {
 } from "./record"
 export type { RecordPlaintext } from "./record-plaintext"
 export { decodeRecoveryKey, encodeRecoveryKey, recoveryCheck } from "./recovery-key"
+export { stateHash } from "./state-hash"
 export {
 	ED25519_PUBLIC_BYTES,
 	ED25519_SEED_BYTES,

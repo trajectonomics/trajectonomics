@@ -2,7 +2,8 @@
 //! (root ADR 0008, layer 4). Each scenario's inputs are expanded over `log-fixtures.json` by the
 //! vectors' own expander, then its steps run in order on a fresh device. Every step's verdicts and the
 //! scenario's end state must equal what the reference device wrote (`scripts/vectors/scenario-device.ts`).
-//! A mismatch names the file, the step and both sides.
+//! A mismatch names the file, the step and both sides. A `time` step sets the clock the later steps read (the
+//! runner's environment): it gives no verdicts and runs no engine input.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -123,22 +124,28 @@ pub(super) fn start_of(start: &Value) -> Result<(EngineState, Keyring), String> 
     Ok((state, keys))
 }
 
-/// A scenario step as an [`Input`]: a client's edit, or the relay's message of the named kind.
+/// A scenario step as an [`Input`]: a client's edit or recheck, or the relay's message of the named kind. A `time`
+/// step is not an input (see [`is_clock_step`]).
 fn input_of(step: &Value) -> Result<Input, String> {
     let payload = |name: &str| step.get(name).cloned().unwrap_or(Value::Null);
     let text = |name: &str| {
         step.get(name)
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or_else(|| format!("an edit's {name} is not text"))
+            .ok_or_else(|| format!("a step's {name} is not text"))
     };
-    if step.get("client").is_some() {
-        return Ok(Input::Edit {
-            record_type: text("type")?,
-            id: text("id")?,
-            field: text("field")?,
-            value: payload("value"),
-        });
+    match step.get("client").and_then(Value::as_str) {
+        Some("edit") => {
+            return Ok(Input::Edit {
+                record_type: text("type")?,
+                id: text("id")?,
+                field: text("field")?,
+                value: payload("value"),
+            });
+        }
+        Some("recheck") => return Ok(Input::Recheck),
+        Some(other) => return Err(format!("there is no client step named {other:?}")),
+        None => {}
     }
     Ok(match step.get("relay").and_then(Value::as_str) {
         Some("pull") => Input::Pull {
@@ -159,8 +166,23 @@ fn input_of(step: &Value) -> Result<Input, String> {
         },
         Some("unavailable") => Input::Unavailable,
         Some("space-deleted") => Input::SpaceDeleted,
+        Some("generation") => Input::Generation {
+            generation: Some(text("generation")?),
+        },
         other => return Err(format!("there is no step named {other:?}")),
     })
+}
+
+/// True for a `time` step: the runner's clock moves, and no engine input runs.
+fn is_clock_step(step: &Value) -> bool {
+    step.get("client").and_then(Value::as_str) == Some("time")
+}
+
+/// The clock a `time` step sets for the steps after it (the runner's environment, not an engine input).
+fn clock_of(step: &Value) -> Result<u64, String> {
+    step.get("nowMs")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "a time step's nowMs is not a whole number".to_string())
 }
 
 /// A step's verdicts as the vectors write them: `{verdict, seq?, problem?}`. The other outputs (a request, a
@@ -220,9 +242,15 @@ fn run_scenario(name: &str, file: &Value) -> Result<usize, String> {
         ));
     }
     for (index, relay_step) in steps.iter().enumerate() {
-        let input =
-            input_of(relay_step).map_err(|error| format!("{name}: step {index}: {error}"))?;
-        let outputs = step(&mut state, &mut keys, input, &mut env);
+        let outputs = if is_clock_step(relay_step) {
+            env.now_ms = clock_of(relay_step)
+                .map_err(|error| format!("{name}: step {index}: {error}"))?;
+            Vec::new()
+        } else {
+            let input = input_of(relay_step)
+                .map_err(|error| format!("{name}: step {index}: {error}"))?;
+            step(&mut state, &mut keys, input, &mut env)
+        };
         let actual = verdicts_json(&outputs);
         if actual != expected_steps[index] {
             return Err(format!(
@@ -231,8 +259,10 @@ fn run_scenario(name: &str, file: &Value) -> Result<usize, String> {
             ));
         }
     }
-    let actual_state = serde_json::to_value(end_state(&state, &keys))
-        .map_err(|error| format!("{name}: end state: {error}"))?;
+    let actual_state = serde_json::to_value(
+        end_state(&state, &keys).map_err(|error| format!("{name}: end state: {error}"))?,
+    )
+    .map_err(|error| format!("{name}: end state: {error}"))?;
     if actual_state != file["expect"]["state"] {
         return Err(format!(
             "{name}: end state differs\n  expected {}\n  actual   {actual_state}",

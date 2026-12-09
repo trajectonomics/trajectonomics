@@ -159,6 +159,7 @@
         5,
         7
       ],
+      "waiting": [],
       "pending": [],
       "highestSeq": 7,
       "log": {
@@ -169,7 +170,8 @@
         1
       ],
       "bundleVersion": null,
-      "clock": "01a258199000000000000000000000a1"
+      "clock": "01a258199000000000000000000000a1",
+      "stateHash": "e83e4535c6bb2390c70c381a842c50e635ed58d8f29c23f9bdb29d42ba59a1a9"
     }
   }
 }
