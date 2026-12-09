@@ -382,8 +382,8 @@ async fn resume(
 
 /// Turns Sync on for an account (`sync_turn_on`): for one with no keys, or one whose keys reached the relay without a space
 /// (`resume`). The keys and the personal space go to the relay, and the phone keeps the state. Nothing is saved until the
-/// relay took both, and the account reads back as the bundle this call put. An account whose keys the relay holds back is
-/// `keys-held`: a phone that already uses Sync puts them back.
+/// relay took both; a read-back that shows another bundle saves nothing, and a read-back that fails does not stop the save.
+/// An account whose keys the relay holds back is `keys-held`: a phone that already uses Sync puts them back.
 pub async fn turn_on<R: RelayPort>(
     db: &Mutex<Connection>,
     slot: &mut Option<Session>,

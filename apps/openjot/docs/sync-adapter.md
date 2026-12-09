@@ -223,7 +223,7 @@ Every command returns a fixed error code on failure, never a relay's text, a tok
 |---|---|
 | `sync_status` | `off`, `locked`, `idle`, `syncing`, `held`, `problem` or `needs-setup`, with counts (held per author, each with its `deleted` count; waiting, quarantined, review flags), the last finished run's time and the relay's host. No data. `applied` is 0: a call that runs nothing wrote no record. |
 | `sync_turn_on { relay_url, token, password }` | `me` first, then by what the relay holds. **Keys and a space:** `account-has-sync`, and the screens offer "add this phone" instead. **Keys and no space** (an earlier turn-on stopped after `PUT /v1/me/keys`): the **resume**. The password must open the bundle the relay holds, or the command gives `password-wrong` and writes nothing. `setup::resume_turn_on` then makes a new recovery key, a new space and a bundle one version newer, under the same account root key and identity. **Keys held back** (`keys_held`, no keys): `keys-held`, because a phone that already uses Sync puts its keys back first. **No keys:** `setup::turn_on`. Then `put_keys` with the bundle (a `stale-version` refusal is `account-has-sync`), `create_space` with the genesis and its envelope, then `me` again: a bundle that is not the one it put (compared as canonical
-JSON) is `account-has-sync`, and nothing is saved. Then save. Returns `{ recovery_key, keystore_blob }`. Both key derivations run in `spawn_blocking`. |
+JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does not stop the turn-on. Then save. Returns `{ recovery_key, keystore_blob }`. Both key derivations run in `spawn_blocking`. |
 | `sync_add_phone { relay_url, token, password? , recovery_key? }` | `me`: `keys-held` when the relay holds the keys back, and then no other call is made; `no-sync-account` without keys; `space-missing` without a space. Then unlock with whichever secret was given, off the runtime; `read_log` with every page and envelope; `setup::join`; save. Returns `{ keystore_blob }`. |
 | `sync_unlock { keystore_blob }` | Opens the keys at start, or reports `needs-setup` (`restored-copy`). |
 | `sync_now` | One run: the account step (below), then the sync. Returns the status, with `applied`: the records the run wrote. |
@@ -322,7 +322,8 @@ Each decision is in the code, and the test that holds it is named where one does
   means another phone set the account up first, so this phone saves nothing and gives `account-has-sync`. A read-back
   that fails proves nothing, and the keys and the space are already on the relay, so the turn-on goes on, saves and
   gives the recovery key (`a_turn_on_whose_read_back_fails_still_saves_and_gives_the_recovery_key`); the two-phone check
-  is then skipped. The read-back narrows the race between two phones; it does not close it (see Deferred). (`a_turn_on_that_finds_another_bundle_after_its_create_saves_nothing`,
+  is then skipped. If another phone resumed the same account in that window, the recovery key shown here may not open
+  the bundle the account now holds (the account root key is the same). The read-back narrows the race between two phones; it does not close it (see Deferred). (`a_turn_on_that_finds_another_bundle_after_its_create_saves_nothing`,
   and its resumed form `a_resumed_turn_on_that_finds_another_bundle_after_its_create_saves_nothing`.)
 - **Key derivation and secrets.** Argon2id runs in `spawn_blocking` for `turn_on`, the resume and both unlocks, so no
   runtime thread waits on it. The password, the recovery key and the token are wrapped in `Zeroizing` as the command
