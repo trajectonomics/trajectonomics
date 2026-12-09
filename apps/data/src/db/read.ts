@@ -142,8 +142,8 @@ export async function readCollectingDays(
 	let collectingSince: string | null = null
 	for (const row of result.results) {
 		planSince[row.plan] = row.first_day
-		collectingSince =
-			collectingSince === null || row.first_day < collectingSince ? row.first_day : collectingSince
+		const current = collectingSince
+		if (current === null || row.first_day < current) collectingSince = row.first_day
 	}
 	return { collectingSince, planSince }
 }

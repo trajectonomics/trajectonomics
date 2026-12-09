@@ -17,8 +17,8 @@ export type UsageFilter = {
 	to: string | null
 	plan: string | null
 	model: string | null
-	/** Free-route (`-free`) models included; the reads leave them out unless asked. */
-	includeFree: boolean
+	/** Free-route (`-free`) models included when true; the reads leave them out unless asked. */
+	includeFree?: boolean
 }
 
 /** A validated usage query: filters plus the `asOf` the response reports. */

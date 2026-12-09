@@ -7,6 +7,8 @@ export type HourlyQuery = {
 	from: string
 	to: string
 	asOf: string
+	/** Free-route (`-free`) models included; the read leaves them out unless asked. */
+	includeFree: boolean
 }
 
 /** The result of reading the hourly query parameters. */
