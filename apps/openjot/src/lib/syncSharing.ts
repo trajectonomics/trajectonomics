@@ -138,6 +138,13 @@ export function isWholeCode(input: string): boolean {
   return codeDigits(input).length === SAFETY_CODE_DIGITS;
 }
 
+/** A typed code in the adapter's form: five groups of eight digits, one space apart (`bundle.rs`, `safety_code`). */
+export function canonicalCode(input: string): string {
+  const digits = codeDigits(input);
+  if (digits.length !== SAFETY_CODE_DIGITS) return input.trim();
+  return digits.match(/.{8}/g)?.join(" ") ?? digits;
+}
+
 /** Whether a typed code is the one the other phone shows. Empty input never matches. */
 export function codeMatches(typed: string, code: string): boolean {
   const digits = codeDigits(typed);

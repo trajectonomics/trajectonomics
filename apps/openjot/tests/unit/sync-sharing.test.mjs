@@ -9,6 +9,7 @@ import {
   canInvite,
   canLeave,
   canManageMembers,
+  canonicalCode,
   canRemove,
   codeDigits,
   codeMatches,
@@ -195,6 +196,9 @@ test("a safety code reads in groups of four digits, and a typed code is compared
   assert.equal(codeMatches(FORTY_DIGITS.replace(/ /g, ""), FORTY_DIGITS), true, "typed without spaces");
   assert.equal(codeMatches("0123 4567", FORTY_DIGITS), false);
   assert.equal(codeMatches("", ""), false, "an empty typed code never matches");
+  assert.equal(canonicalCode(FORTY_DIGITS.replace(/ /g, "")), FORTY_DIGITS, "typed as digits");
+  assert.equal(canonicalCode("0123 4567 1234 5678 2345 6789 3456 7890 4567 8901"), FORTY_DIGITS, "typed in fours");
+  assert.equal(canonicalCode("  12  "), "12", "a short code is only trimmed");
 });
 
 test("each failure code the screens name gets its own words in both languages", () => {

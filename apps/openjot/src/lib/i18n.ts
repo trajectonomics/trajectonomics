@@ -1002,6 +1002,7 @@ const en = {
   shareErrRelay: "Can't reach your server. Try again when you're online.",
   shareErrOther: "Sharing stopped. Your records are safe on this phone.",
   shareDone: "Done",
+  shareSave: "Save",
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -2006,6 +2007,7 @@ const th: Record<I18nKey, string> = {
   shareErrRelay: "เชื่อมต่อเซิร์ฟเวอร์ของคุณไม่ได้ ลองใหม่เมื่อออนไลน์",
   shareErrOther: "การแชร์หยุดทำงาน รายการของคุณยังปลอดภัยในโทรศัพท์นี้",
   shareDone: "เสร็จแล้ว",
+  shareSave: "บันทึก",
 };
 
 const dictionaries: Record<"en" | "th", Record<I18nKey, string>> = { en, th };

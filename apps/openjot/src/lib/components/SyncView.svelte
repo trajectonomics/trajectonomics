@@ -7,6 +7,7 @@
   import { get } from "svelte/store";
   import Icon from "./Icon.svelte";
   import SyncSetup from "./SyncSetup.svelte";
+  import SyncSharing from "./SyncSharing.svelte";
   import { countLabel } from "$lib/countLabel";
   import { t, type I18nKey, type Lang } from "$lib/i18n";
   import type { SyncController, SyncRunnerHandle, SyncState } from "$lib/syncController.ts";
@@ -382,5 +383,6 @@
         {@render turnOffBlock(false)}
       {/if}
     </section>
+    <SyncSharing {lang} />
   {/if}
 </div>
