@@ -338,6 +338,7 @@ Android killed the app, comes back to this screen. So "shown once" means "shown 
 | `account-has-sync` | password | `syncErrHasSync` | button **Add this phone** → `unlock`, address and token kept |
 | `password-weak` | password | `syncErrWeak` | |
 | `password-wrong` | password | `syncErrPassword` | |
+| `keys-held` | password | `syncErrKeysHeld` | the relay holds the keys back after a restore; a phone that already uses Sync puts them back |
 | `store-failed` | password | `syncErrStore` | |
 | `bad-relay-url` | server | `syncErrBadUrl` | |
 | `keys-not-saved` (the controller's own) | off | `syncErrKeys` | |

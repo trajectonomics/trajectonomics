@@ -243,6 +243,7 @@ test("each failure code shows the words its screen gives it", () => {
     ["password-wrong", "turn-on", "syncErrPassword", false],
     ["password-wrong", "add", "syncErrPassword", false],
     ["recovery-wrong", "add", "syncErrRecovery", false],
+    ["keys-held", "turn-on", "syncErrKeysHeld", false],
     ["keys-held", "add", "syncErrKeysHeld", false],
     ["space-missing", "add", "syncErrSpaceGone", false],
     ["space-missing", "problem", "syncErrSpaceGone", true],

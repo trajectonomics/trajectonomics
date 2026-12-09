@@ -351,7 +351,7 @@ const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>>
     { "turn-on": word("syncErrPassword"), add: word("syncErrPassword") },
   ],
   ["recovery-wrong", { add: word("syncErrRecovery") }],
-  ["keys-held", { add: word("syncErrKeysHeld") }],
+  ["keys-held", { "turn-on": word("syncErrKeysHeld"), add: word("syncErrKeysHeld") }],
   [
     "space-missing",
     { add: word("syncErrSpaceGone"), problem: word("syncErrSpaceGone", true) },
