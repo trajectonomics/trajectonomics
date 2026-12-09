@@ -4,6 +4,7 @@ import { type LogEntry, verifyEntry } from "./log-entry"
 import { planKeyChange, planLeave, planRemove, planRotate, planTransfer } from "./log-plan-more"
 import { isAdministrator, type Kind, ownerOnly, type Role, takesRightAway } from "./log-rules"
 import {
+	type Draft,
 	type LogState,
 	type Member,
 	memberOf,
@@ -48,12 +49,24 @@ export function planEntry(state: LogState, entry: LogEntry): Outcome {
 	return PLANS[entry.kind](state, entry, signer.role)
 }
 
+/**
+ * The per-kind rules of a draft, with no signature (ADR 0010, decision 5). The author's current role
+ * decides, and a refusal has the code a replay gives the same entry. `planEntry` runs these rules
+ * once the signature checks out, so a draft refused here is refused by a log too.
+ */
+export function planDraft(state: LogState, draft: Draft): Outcome {
+	if (draft.kind === "genesis") return "genesis-misplaced"
+	const role = memberOf(state, draft.author)?.role
+	if (role === undefined) return "unknown-author"
+	return PLANS[draft.kind](state, draft, role)
+}
+
 export function signedBy(entry: LogEntry, ed25519Hex: string): boolean {
 	return verifyEntry({ entry, publicKey: fromHex(ed25519Hex) })
 }
 
 /** Add: an owner or admin adds a member; only the owner adds an admin or emergency member. */
-function planAdd(state: LogState, entry: LogEntry, role: Role): Outcome {
+function planAdd(state: LogState, entry: Draft, role: Role): Outcome {
 	const granted = bodyRole(entry.body)
 	if (!isAdministrator(role) || (ownerOnly(granted) && role !== "owner")) return "forbidden"
 	const accountId = bodyText(entry.body, "account_id")
@@ -72,7 +85,7 @@ function planAdd(state: LogState, entry: LogEntry, role: Role): Outcome {
 }
 
 /** Set-role: an owner or admin changes a role; the owner's own role never changes here. */
-function planSetRole(state: LogState, entry: LogEntry, role: Role): Outcome {
+function planSetRole(state: LogState, entry: Draft, role: Role): Outcome {
 	const target = memberOf(state, bodyText(entry.body, "account_id"))
 	if (target === undefined) return "bad-target"
 	const granted = bodyRole(entry.body)

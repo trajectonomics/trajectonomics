@@ -1,5 +1,5 @@
-import type { LogEntry } from "./log-entry"
-import type { Role } from "./log-rules"
+import type { JsonObject } from "./jcs"
+import type { Kind, Role } from "./log-rules"
 import { compareUtf8 } from "./order"
 
 /** A member's two public identity keys, as lowercase hex. */
@@ -55,7 +55,13 @@ export type Plan = {
 
 export type Outcome = Plan | ReplayProblem
 
-export type Planner = (state: LogState, entry: LogEntry, role: Role) => Outcome
+/**
+ * A membership entry as the per-kind rules read it, before its signature: its author, its kind and its
+ * body. Every signed entry is one, so a replay and a draft check run the same rules (ADR 0010, decision 5).
+ */
+export type Draft = { readonly author: string; readonly kind: Kind; readonly body: JsonObject }
+
+export type Planner = (state: LogState, draft: Draft, role: Role) => Outcome
 
 export function memberOf(state: LogState, accountId: string): Member | undefined {
 	return state.members.find((member) => member.account_id === accountId)

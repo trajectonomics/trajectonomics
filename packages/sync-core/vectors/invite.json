@@ -1,0 +1,1604 @@
+{
+  "note": "Invites and join requests (ADR 0010, decisions 1 to 4). An invite id is the first 16 bytes of SHA-256 over the invite id label and the 32-byte secret. A join request's MAC and card are keyed by the secret and bound to the space, the invite, the account and the keys. A check answers the first thing wrong: its shape, then its MAC, then its card. An invite link is parsed from its fragment. A wire answer is ok, or the first code and field refused.",
+  "cases": [
+    {
+      "name": "invite id of a fixed secret",
+      "op": "invite-id",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849"
+      },
+      "outputs": {
+        "inviteId": "2efcb529686e58b11842b98d43758cfd"
+      },
+      "note": "The first 16 bytes of SHA-256 over the invite id label and the secret."
+    },
+    {
+      "name": "invite id of another secret",
+      "op": "invite-id",
+      "inputs": {
+        "secret": "cbaebce085a0c52e6d1e99f43e46a98c3c9439f092c521cee34fc61b50c79f5f"
+      },
+      "outputs": {
+        "inviteId": "aa31d909251eef7b9c4e2efcbf2b13ef"
+      },
+      "note": "A second secret, with its own id."
+    },
+    {
+      "name": "join request: a Thai name",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "สมชาย",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "note": "The name is NFC Thai text, 5 code points."
+    },
+    {
+      "name": "join request: a one-code-point name",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "A",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRCCZomP5YSmnxbus7xlin1-o706hcov79xw"
+        }
+      },
+      "note": "The shortest name the rule allows."
+    },
+    {
+      "name": "join request: a 64-code-point name",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRADa7yDuInL32YuFxfhiVj-TCMU8ShTFHDDqjrv8-m_To9igPnfSRhLbnBBuTZPi9vF7wFSh21Vm-g8mOG3SfHtS0CqQ0mWhS3EQpVBYJnpT_Y_do0VVO24"
+        }
+      },
+      "note": "The longest name the rule allows."
+    },
+    {
+      "name": "join request: a 65-code-point name",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "One code point over the limit."
+    },
+    {
+      "name": "join request: a control character",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "A\u0007B",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "U+0007 is in Cc."
+    },
+    {
+      "name": "join request: a right-to-left override",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "A‮B",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "U+202E is in Cf."
+    },
+    {
+      "name": "join request: a zero-width joiner",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "A‍B",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "U+200D is in Cf."
+    },
+    {
+      "name": "join request: a name that is not NFC",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "é",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "E followed by a combining acute is not the NFC form."
+    },
+    {
+      "name": "join request: a name with a leading space",
+      "op": "join-request-make",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": " A",
+        "random": "92a9cbdd31c27eb6bc0e98b37a68b18b61c06bd93471d4d6"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A name has no edge white space."
+    },
+    {
+      "name": "join request check: a valid request",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": true,
+        "accountId": "acc-bo",
+        "publicKeys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "name": "สมชาย",
+        "safetyCode": "10659232 75986396 20929354 69364610 47467715"
+      },
+      "note": "The name and the safety code come out of a valid request."
+    },
+    {
+      "name": "join request check: another secret",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "cbaebce085a0c52e6d1e99f43e46a98c3c9439f092c521cee34fc61b50c79f5f",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-mac"
+      },
+      "note": "The MAC is keyed by the secret."
+    },
+    {
+      "name": "join request check: a changed account id",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-dee",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-mac"
+      },
+      "note": "The MAC covers the account id."
+    },
+    {
+      "name": "join request check: a changed X25519 key",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "e8cdc73a675132be0a1df2c8871f41456e3e00eb99722637ed6f0fb32f2bcf11",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-mac"
+      },
+      "note": "The MAC covers the X25519 key."
+    },
+    {
+      "name": "join request check: a changed Ed25519 key",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "7ff937ca0cb5b39d38107c3c3c678b9e8c4f02e70630b25555cfd6fb2f3fd03f"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-mac"
+      },
+      "note": "The MAC covers the Ed25519 key."
+    },
+    {
+      "name": "join request check: another space",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "8af9d55b3dc11a28ba7db10441cb65f4",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-mac"
+      },
+      "note": "The MAC covers the space id."
+    },
+    {
+      "name": "join request check: a card from another request",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AW0w4LWbcG6Ty29OKTGYOkXnyaJHv5wqjdmldqsKviLeE1ftcdw_5atEo-VJOr15NZFLTy4ZtuSsZEbeogV2"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "The MAC is valid; the card's AAD names another account and keys."
+    },
+    {
+      "name": "join request check: a tampered card",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQw"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "A flipped ciphertext byte fails the AEAD."
+    },
+    {
+      "name": "join request check: a card with an extra key",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRCPUrG2tNTGsicbG3rs5BSPPhHmF2Iohs7QCmneOL0VO"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "The plaintext is not exactly name and v."
+    },
+    {
+      "name": "join request check: a card with v 2",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRCPUrG2tNTGsipcl5yKnrPCJwf4HT-gnzeFH"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "v must be 1."
+    },
+    {
+      "name": "join request check: a card with a name that is not NFC",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRAR3D2OjYWW0gtuZOOFywdT2V26ez9AMqDG96A"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "The name is checked as the join request's name."
+    },
+    {
+      "name": "join request check: a card with 65 code points",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRADa7yDuInL32YuFxfhiVj-TCMU8ShTFHDDqjrv8-m_To9igPnfSRhLbnBBuTZPi9vF7wFSh21Vm-g8mOG3SfHsR3iTEhn2qByAIgpq6tf7E2Rc6vo0lr6W8"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "One code point over the name limit."
+    },
+    {
+      "name": "join request check: a card with a control character",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRCDn-3G_cyTUmsbG0rs5BiPUAYvzok9Kkj3uNrmlQp6l"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "The escape is valid JSON, and U+0007 is in Cc."
+    },
+    {
+      "name": "join request check: a card with U+202E",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRCBZDu_NYT-0zsjeleRRpsaucTAJer1UmoQZdDYb"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "A bidirectional override is refused."
+    },
+    {
+      "name": "join request check: a card with U+200D",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRCBZDszNYT-0zsjeleT_HWhT486qprLOqi8umUld"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "A zero-width joiner is refused."
+    },
+    {
+      "name": "join request check: a card with keys out of order",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuaqx8NXX3rCADW62O1YVH5mpfBIIaXJWnymdF-fTtbKzim"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "The card must be the JCS form, so key order matters."
+    },
+    {
+      "name": "join request check: a card that is not UTF-8",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1itHoDfEHjPHtIuoL0oY3wcxPEs"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-card"
+      },
+      "note": "A plaintext that is not UTF-8 is refused before it is parsed."
+    },
+    {
+      "name": "join request check: a 31-byte mac",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "jZdrl-4LERxb8cY41UqGlYkVgthdjyTbjKNXAbXoFA",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-shape"
+      },
+      "note": "A MAC is 32 bytes."
+    },
+    {
+      "name": "join request check: a padded mac",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g=",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-shape"
+      },
+      "note": "The text is unpadded base64url."
+    },
+    {
+      "name": "join request check: a card of 385 bytes",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "992TujNrZF_Z12TOgx043YGKJ_eJ4Rtjvd2TND3TInD7CqpprxaUVYUI3p0yyzMp17Zt2KX7-P_Xx3Yn0bd8N86d47NtJj7itkCeyOdstqmo50Pq70Di2EAQS7L_q5c0GUgnL9_6kYYIjpXyW8iFyiGfpOoDSRDRdy6fbmRXuzDnnb7qEYvftvJu9utU3OdBIeLKpE7OUMEwW2A1kFyg4WZiAzCTCbmQE5_EvanODADLJhKnZpd8dkR7iumwgGfC2oYzX2eRMUmZX665cNwqk9A4mX5F1nStUIA71GI1coZ0Pd1dFuPOFfszNjgubO5rfpkebf8hsfP1OLLgo8xQPB6QFpc9q10W4Wt8p6-ctGR_9HyHIICn9dvZ6ytVzcl0ACO0aKqqSRPL-nyFo4jY75xBCEy8QE_go5llRL2M9NLTh_EPYm-n_kfZnpxSw98G_e0m3hdBVJxDeI7lRsJeX4scbvfelsN-OIhHF9R0oKKTpmx0QgfEjdTQ0LoYJlo_LA"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-shape"
+      },
+      "note": "A card is at most 384 bytes."
+    },
+    {
+      "name": "join request check: an extra field",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg",
+          "role": "admin"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-shape"
+      },
+      "note": "The request has exactly four fields."
+    },
+    {
+      "name": "join request check: not an object",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "request": null
+      },
+      "outputs": {
+        "ok": false,
+        "problem": "bad-shape"
+      },
+      "note": "Hostile input is one more refusal, never a throw."
+    },
+    {
+      "name": "invite link: the default relay is left out",
+      "op": "invite-link-format",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "genesis": "59b37e0b0ffed031ec8f5ed655107075de21f60711de820ed01a3010cf29416b",
+        "inviter": "acc-ana",
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849"
+      },
+      "outputs": {
+        "link": "https://trajectonomics.com/join#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "note": "No r for the default relay."
+    },
+    {
+      "name": "invite link: another relay is written",
+      "op": "invite-link-format",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "genesis": "59b37e0b0ffed031ec8f5ed655107075de21f60711de820ed01a3010cf29416b",
+        "inviter": "acc-ana",
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "relay": "https://relay.example.org"
+      },
+      "outputs": {
+        "link": "https://trajectonomics.com/join#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=https%3A%2F%2Frelay.example.org"
+      },
+      "note": "r names the inviter's relay."
+    },
+    {
+      "name": "invite link: an account id that needs percent-encoding",
+      "op": "invite-link-format",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "genesis": "59b37e0b0ffed031ec8f5ed655107075de21f60711de820ed01a3010cf29416b",
+        "inviter": "acc bo/1",
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849"
+      },
+      "outputs": {
+        "link": "https://trajectonomics.com/join#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc%20bo%2F1&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "note": "The space and slash are percent-encoded once."
+    },
+    {
+      "name": "invite link: a loopback relay with a port",
+      "op": "invite-link-format",
+      "inputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "genesis": "59b37e0b0ffed031ec8f5ed655107075de21f60711de820ed01a3010cf29416b",
+        "inviter": "acc-ana",
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "relay": "http://localhost:8787"
+      },
+      "outputs": {
+        "link": "https://trajectonomics.com/join#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=http%3A%2F%2Flocalhost%3A8787"
+      },
+      "note": "http is allowed to loopback with an explicit port."
+    },
+    {
+      "name": "invite link: parse a full link",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "https://trajectonomics.com/join#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "outputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "genesis": "59b37e0b0ffed031ec8f5ed655107075de21f60711de820ed01a3010cf29416b",
+        "inviter": "acc-ana",
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849"
+      },
+      "note": "Anything before the fragment is ignored."
+    },
+    {
+      "name": "invite link: parse a bare fragment with a relay",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&a=acc-ana&r=https%3A%2F%2Frelay.example.org&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs"
+      },
+      "outputs": {
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "genesis": "59b37e0b0ffed031ec8f5ed655107075de21f60711de820ed01a3010cf29416b",
+        "inviter": "acc-ana",
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "relay": "https://relay.example.org"
+      },
+      "note": "Keys in any order; r is decoded once."
+    },
+    {
+      "name": "invite link: refuse a missing key",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "k is required."
+    },
+    {
+      "name": "invite link: refuse a duplicate key",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "Each key appears once."
+    },
+    {
+      "name": "invite link: refuse an unknown key",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&x=1"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "No other key is allowed."
+    },
+    {
+      "name": "invite link: refuse an uppercase space id",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=D217BFB964594D4BA7EC4C4332E6E8EE&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "s is lowercase hex."
+    },
+    {
+      "name": "invite link: refuse a 31-byte genesis",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=9D_LnSEK-XIYptQOn4DxCrQlkAC1AbJpCrZfjvL-iw&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "g is 32 bytes."
+    },
+    {
+      "name": "invite link: refuse a non-canonical secret",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6EB"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The last character sets a padding bit, so the text is not the one spelling."
+    },
+    {
+      "name": "invite link: refuse r with a path",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=https%3A%2F%2Frelay.example.org%2Fv1"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A relay is an origin."
+    },
+    {
+      "name": "invite link: refuse r with an uppercase host",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=https%3A%2F%2FRelay.example.org"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The host is lowercase."
+    },
+    {
+      "name": "invite link: refuse r with the default https port",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=https%3A%2F%2Frelay.example.org%3A443"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "443 is the default for https."
+    },
+    {
+      "name": "invite link: refuse r equal to the default relay",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=https%3A%2F%2Fsync.trajectonomics.com"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The default relay is written by leaving r out."
+    },
+    {
+      "name": "invite link: refuse http to a public host",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=http%3A%2F%2Frelay.example.org%3A8787"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "http is only for loopback."
+    },
+    {
+      "name": "invite link: refuse http to loopback without a port",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&r=http%3A%2F%2Flocalhost"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A loopback http relay names its port."
+    },
+    {
+      "name": "invite link: refuse a bad percent escape",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=%E0%A4%A&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The escape is malformed."
+    },
+    {
+      "name": "invite link: refuse a missing account",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "a is required."
+    },
+    {
+      "name": "invite link: refuse a second fragment",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&a=acc-ana&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek#x"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A raw # is not a link."
+    },
+    {
+      "name": "invite create: a writer invite",
+      "op": "wire-invite-create",
+      "inputs": {
+        "invite_id": "2efcb529686e58b11842b98d43758cfd",
+        "role": "writer",
+        "expires_at": 1800000000000
+      },
+      "outputs": {
+        "ok": true,
+        "value": {
+          "invite_id": "2efcb529686e58b11842b98d43758cfd",
+          "role": "writer",
+          "expires_at": 1800000000000
+        }
+      },
+      "note": "The invite id is 32 lowercase hex characters."
+    },
+    {
+      "name": "invite create: emergency is not yet",
+      "op": "wire-invite-create",
+      "inputs": {
+        "invite_id": "2efcb529686e58b11842b98d43758cfd",
+        "role": "emergency",
+        "expires_at": 1800000000000
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-field",
+        "field": "role"
+      },
+      "note": "emergency waits for #1358."
+    },
+    {
+      "name": "invite create: an expiry of zero",
+      "op": "wire-invite-create",
+      "inputs": {
+        "invite_id": "2efcb529686e58b11842b98d43758cfd",
+        "role": "reader",
+        "expires_at": 0
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-integer",
+        "field": "expires_at"
+      },
+      "note": "The expiry is a positive integer."
+    },
+    {
+      "name": "invite create: an uppercase invite id",
+      "op": "wire-invite-create",
+      "inputs": {
+        "invite_id": "2EFCB529686E58B11842B98D43758CFD",
+        "role": "reader",
+        "expires_at": 5
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-encoding",
+        "field": "invite_id"
+      },
+      "note": "The id is lowercase."
+    },
+    {
+      "name": "invite create: an extra field",
+      "op": "wire-invite-create",
+      "inputs": {
+        "invite_id": "2efcb529686e58b11842b98d43758cfd",
+        "role": "reader",
+        "expires_at": 5,
+        "history": "all"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "unknown-field",
+        "field": "invite"
+      },
+      "note": "Exactly three fields."
+    },
+    {
+      "name": "join request: a valid message",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": true,
+        "value": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "note": "A request the device sends."
+    },
+    {
+      "name": "join request: a 31-byte mac",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "jZdrl-4LERxb8cY41UqGlYkVgthdjyTbjKNXAbXoFA",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-length",
+        "field": "mac"
+      },
+      "note": "The MAC length is checked before it is decoded."
+    },
+    {
+      "name": "join request: a padded mac",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g=",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-length",
+        "field": "mac"
+      },
+      "note": "The padding makes the text the wrong length."
+    },
+    {
+      "name": "join request: a card of 40 bytes",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "rqL6KE7UPg2n0nggAWjBXWH32vG86TFKi23L1bxstEqMb6qgKx8MNA"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-length",
+        "field": "card"
+      },
+      "note": "A card is at least 41 bytes."
+    },
+    {
+      "name": "join request: a card of 385 bytes",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "992TujNrZF_Z12TOgx043YGKJ_eJ4Rtjvd2TND3TInD7CqpprxaUVYUI3p0yyzMp17Zt2KX7-P_Xx3Yn0bd8N86d47NtJj7itkCeyOdstqmo50Pq70Di2EAQS7L_q5c0GUgnL9_6kYYIjpXyW8iFyiGfpOoDSRDRdy6fbmRXuzDnnb7qEYvftvJu9utU3OdBIeLKpE7OUMEwW2A1kFyg4WZiAzCTCbmQE5_EvanODADLJhKnZpd8dkR7iumwgGfC2oYzX2eRMUmZX665cNwqk9A4mX5F1nStUIA71GI1coZ0Pd1dFuPOFfszNjgubO5rfpkebf8hsfP1OLLgo8xQPB6QFpc9q10W4Wt8p6-ctGR_9HyHIICn9dvZ6ytVzcl0ACO0aKqqSRPL-nyFo4jY75xBCEy8QE_go5llRL2M9NLTh_EPYm-n_kfZnpxSw98G_e0m3hdBVJxDeI7lRsJeX4scbvfelsN-OIhHF9R0oKKTpmx0QgfEjdTQ0LoYJlo_LA"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-length",
+        "field": "card"
+      },
+      "note": "A card is at most 384 bytes."
+    },
+    {
+      "name": "join request: a card with suite byte 2",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "ApEcSz0btQy08Ky2IKH6QLpGMxhWPKrFNUQ-mATcSwYoWW2ck599YM-kijk-tCoxrmLj508XdbZyFQfaGw"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-field",
+        "field": "card"
+      },
+      "note": "The first byte is the suite byte 0x01."
+    },
+    {
+      "name": "join request: a card that is not canonical",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQB"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-encoding",
+        "field": "card"
+      },
+      "note": "The last character sets a padding bit."
+    },
+    {
+      "name": "join request: an uppercase public key",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301A687219629DDCF8FBC6003EAC3113B26A5B5512F2E9A41954236F376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-encoding",
+        "field": "x25519"
+      },
+      "note": "Keys are lowercase hex."
+    },
+    {
+      "name": "join request: an extra key in the keys",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3",
+          "kem": "00"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "unknown-field",
+        "field": "public_keys"
+      },
+      "note": "Exactly x25519 and ed25519."
+    },
+    {
+      "name": "join request: an empty account id",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-field",
+        "field": "account_id"
+      },
+      "note": "An account id is not empty."
+    },
+    {
+      "name": "join request: a missing mac",
+      "op": "wire-join-request",
+      "inputs": {
+        "account_id": "acc-bo",
+        "public_keys": {
+          "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+          "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+        },
+        "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "missing-field",
+        "field": "request"
+      },
+      "note": "All four fields are required."
+    },
+    {
+      "name": "invites response: no invites",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": []
+      },
+      "outputs": {
+        "ok": true,
+        "value": {
+          "invites": []
+        }
+      },
+      "note": "An empty list is a valid answer."
+    },
+    {
+      "name": "invites response: an invite with no request",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": [
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "writer",
+            "expires_at": 1800000000000,
+            "created_by": "acc-ana",
+            "request": null
+          }
+        ]
+      },
+      "outputs": {
+        "ok": true,
+        "value": {
+          "invites": [
+            {
+              "invite_id": "2efcb529686e58b11842b98d43758cfd",
+              "role": "writer",
+              "expires_at": 1800000000000,
+              "created_by": "acc-ana",
+              "request": null
+            }
+          ]
+        }
+      },
+      "note": "A listed invite awaiting its invitee."
+    },
+    {
+      "name": "invites response: an invite with a request",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": [
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "admin",
+            "expires_at": 1800000000000,
+            "created_by": "acc-ana",
+            "request": {
+              "account_id": "acc-bo",
+              "public_keys": {
+                "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+                "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+              },
+              "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+              "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg",
+              "received_at": 1799000000000
+            }
+          }
+        ]
+      },
+      "outputs": {
+        "ok": true,
+        "value": {
+          "invites": [
+            {
+              "invite_id": "2efcb529686e58b11842b98d43758cfd",
+              "role": "admin",
+              "expires_at": 1800000000000,
+              "created_by": "acc-ana",
+              "request": {
+                "account_id": "acc-bo",
+                "public_keys": {
+                  "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+                  "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+                },
+                "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+                "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg",
+                "received_at": 1799000000000
+              }
+            }
+          ]
+        }
+      },
+      "note": "A request with the relay's receipt time."
+    },
+    {
+      "name": "invites response: twenty-one invites",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": [
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          },
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": null
+          }
+        ]
+      },
+      "outputs": {
+        "ok": false,
+        "code": "too-many-invites",
+        "field": "invites"
+      },
+      "note": "A space holds at most 20 open invites."
+    },
+    {
+      "name": "invites response: invites is not a list",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": "none"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-field",
+        "field": "invites"
+      },
+      "note": "The field is an array."
+    },
+    {
+      "name": "invites response: a received time of zero",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": [
+          {
+            "invite_id": "2efcb529686e58b11842b98d43758cfd",
+            "role": "reader",
+            "expires_at": 5,
+            "created_by": "acc-ana",
+            "request": {
+              "account_id": "acc-bo",
+              "public_keys": {
+                "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+                "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+              },
+              "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+              "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg",
+              "received_at": 0
+            }
+          }
+        ]
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-integer",
+        "field": "received_at"
+      },
+      "note": "received_at is positive."
+    },
+    {
+      "name": "invites response: a null in the list",
+      "op": "wire-invites-response",
+      "inputs": {
+        "invites": [
+          null
+        ]
+      },
+      "outputs": {
+        "ok": false,
+        "code": "not-an-object",
+        "field": "invite"
+      },
+      "note": "Each entry is an object."
+    },
+    {
+      "name": "join status: pending",
+      "op": "wire-join-status",
+      "inputs": {
+        "status": "pending"
+      },
+      "outputs": {
+        "ok": true,
+        "value": {
+          "status": "pending"
+        }
+      },
+      "note": "The one status a waiting invitee sees."
+    },
+    {
+      "name": "join status: accepted is not a status",
+      "op": "wire-join-status",
+      "inputs": {
+        "status": "accepted"
+      },
+      "outputs": {
+        "ok": false,
+        "code": "bad-field",
+        "field": "status"
+      },
+      "note": "Only pending is listed."
+    },
+    {
+      "name": "join status: an extra field",
+      "op": "wire-join-status",
+      "inputs": {
+        "status": "pending",
+        "received_at": 1
+      },
+      "outputs": {
+        "ok": false,
+        "code": "unknown-field",
+        "field": "status"
+      },
+      "note": "Exactly one field."
+    }
+  ]
+}

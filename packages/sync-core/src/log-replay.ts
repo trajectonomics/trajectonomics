@@ -28,9 +28,9 @@ export function replayLog(entries: readonly LogEntry[], options: ReplayOptions):
 	if (entries.length === 0) return { ok: false, at: -1, problem: "no-genesis" }
 	let state: LogState | undefined
 	for (const [index, raw] of entries.entries()) {
-		const next = stepOf(state, raw, options.spaceId)
-		if (typeof next === "string") return { ok: false, at: positionOf(raw, index), problem: next }
-		state = next
+		const step = applyEntry(state, raw, options.spaceId)
+		if (!step.ok) return { ok: false, at: positionOf(raw, index), problem: step.problem }
+		state = step.state
 	}
 	const remembered = options.remembered
 	if (remembered !== undefined && !holds(entries, remembered)) {
@@ -44,19 +44,32 @@ function holds(entries: readonly LogEntry[], remembered: Remembered): boolean {
 	return entry !== undefined && toHex(entryHash(entry)) === remembered.head
 }
 
-function stepOf(
-	state: LogState | undefined,
-	raw: unknown,
-	spaceId: string,
-): LogState | ReplayProblem {
-	if (!entryShapeOk(raw)) return "bad-shape"
-	if (raw.space_id !== spaceId) return "wrong-space"
+/** What one entry's checks leave: the state after it, or the code that refuses it. */
+export type StepResult =
+	| { readonly ok: true; readonly state: LogState }
+	| { readonly ok: false; readonly problem: ReplayProblem }
+
+/**
+ * One entry's checks against the state before it, which `replayLog` runs for each entry in turn (ADR
+ * 0004, decisions 2 and 3): the shape, the space, the link to the head before it (`state` is
+ * `undefined` only for the genesis entry), the body, the author's role and signature, and the epoch,
+ * `key_commit` and `envelopes_hash` the kind requires. ADR 0010, decision 5 has `authorEntry` run each
+ * entry it writes through this function before it returns the entry.
+ */
+export function applyEntry(state: LogState | undefined, raw: unknown, spaceId: string): StepResult {
+	if (!entryShapeOk(raw)) return refused("bad-shape")
+	if (raw.space_id !== spaceId) return refused("wrong-space")
 	const link = linkProblem(state, raw)
-	if (link !== undefined) return link
-	if (!bodyIsValid(raw.kind, raw.body)) return "bad-body"
+	if (link !== undefined) return refused(link)
+	if (!bodyIsValid(raw.kind, raw.body)) return refused("bad-body")
 	const outcome = state === undefined ? planGenesis(raw) : planEntry(state, raw)
-	if (typeof outcome === "string") return outcome
-	return finish(outcome, raw)
+	if (typeof outcome === "string") return refused(outcome)
+	const next = finish(outcome, raw)
+	return typeof next === "string" ? refused(next) : { ok: true, state: next }
+}
+
+function refused(problem: ReplayProblem): { readonly ok: false; readonly problem: ReplayProblem } {
+	return { ok: false, problem }
 }
 
 function linkProblem(state: LogState | undefined, entry: LogEntry): ReplayProblem | undefined {

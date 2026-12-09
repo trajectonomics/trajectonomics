@@ -1,0 +1,80 @@
+import { ACCOUNT, HOUSEHOLD, OK, type Row, refused, SUMMARY } from "./share-fixtures"
+
+export const SPACE_ROWS: readonly Row[] = [
+	// sync.space (ADR 0010, decision 6): a household, or a summary space with its summaries.
+	["space: a household", "sync.space", "space", HOUSEHOLD, OK, "A name and a kind."],
+	[
+		"space: a summary space",
+		"sync.space",
+		"space",
+		SUMMARY,
+		OK,
+		"A summary space names the summaries it holds.",
+	],
+	[
+		"space: a summary space without summaries",
+		"sync.space",
+		"space",
+		{ kind: "summary", name: "Mom" },
+		refused(["bad-field", "summaries"]),
+		"A summary space needs its summaries.",
+	],
+	[
+		"space: a household with summaries",
+		"sync.space",
+		"space",
+		{ ...HOUSEHOLD, summaries: ["openjot.month-summary"] },
+		refused(["bad-field", "summaries"]),
+		"A household has no summaries.",
+	],
+	[
+		"space: a summary listed twice",
+		"sync.space",
+		"space",
+		{ kind: "summary", name: "Mom", summaries: ["openjot.month-summary", "openjot.month-summary"] },
+		refused(["bad-field", "summaries"]),
+		"Each summary once.",
+	],
+	[
+		"space: a summary that is not a summary type",
+		"sync.space",
+		"space",
+		{ kind: "summary", name: "Mom", summaries: ["sync.card"] },
+		refused(["bad-field", "summaries"]),
+		"Only the two summary types.",
+	],
+	[
+		"space: a control character in the name",
+		"sync.space",
+		"space",
+		{ ...HOUSEHOLD, name: "Ana\u0007" },
+		refused(["bad-field", "name"]),
+		"The name rule of decision 3.",
+	],
+	[
+		"space: an unknown kind",
+		"sync.space",
+		"space",
+		{ ...HOUSEHOLD, kind: "club" },
+		refused(["bad-field", "kind"]),
+		"Only household and summary.",
+	],
+	// sync.card: the member's name, under the member's account id.
+	["card: a member's name", "sync.card", ACCOUNT, { name: "Bo" }, OK, "Under the account id."],
+	[
+		"card: an empty account id",
+		"sync.card",
+		"",
+		{ name: "Bo" },
+		refused(["bad-field", "id"]),
+		"The id is a valid account id.",
+	],
+	[
+		"card: an empty name",
+		"sync.card",
+		ACCOUNT,
+		{ name: "" },
+		refused(["bad-field", "name"]),
+		"A name has one to 64 code points.",
+	],
+]

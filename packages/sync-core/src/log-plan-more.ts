@@ -1,7 +1,7 @@
 import { bodyKeys, bodyText } from "./log-body"
-import type { LogEntry } from "./log-entry"
 import { canReceiveOwnership, isAdministrator, type Role } from "./log-rules"
 import {
+	type Draft,
 	type LogState,
 	type Member,
 	memberOf,
@@ -13,7 +13,7 @@ import {
 } from "./log-state"
 
 /** Remove: the owner removes any member but the owner; an admin removes only a writer or reader (ADR 0004, decision 2). */
-export function planRemove(state: LogState, entry: LogEntry, role: Role): Outcome {
+export function planRemove(state: LogState, entry: Draft, role: Role): Outcome {
 	if (!isAdministrator(role)) return "forbidden"
 	const target = memberOf(state, bodyText(entry.body, "account_id"))
 	if (target === undefined) return "bad-target"
@@ -27,7 +27,7 @@ function mayRemove(role: Role, target: Role): boolean {
 }
 
 /** Leave: anyone may leave, except the owner, who must transfer first. The leaver waits for a rotate. */
-export function planLeave(state: LogState, entry: LogEntry, role: Role): Outcome {
+export function planLeave(state: LogState, entry: Draft, role: Role): Outcome {
 	if (role === "owner") return "forbidden"
 	const members = state.members.filter((member) => member.account_id !== entry.author)
 	const next = withLeft(withMembers(state, members), entry.author)
@@ -35,13 +35,13 @@ export function planLeave(state: LogState, entry: LogEntry, role: Role): Outcome
 }
 
 /** Rotate: an owner or admin starts a new epoch. */
-export function planRotate(state: LogState, _entry: LogEntry, role: Role): Outcome {
+export function planRotate(state: LogState, _entry: Draft, role: Role): Outcome {
 	if (!isAdministrator(role)) return "forbidden"
 	return { state, startsEpoch: true, envelopes: true }
 }
 
 /** Key-change: replaces a member's public keys, without a new epoch (ADR 0004, decisions 2 and 9). */
-export function planKeyChange(state: LogState, entry: LogEntry, role: Role): Outcome {
+export function planKeyChange(state: LogState, entry: Draft, role: Role): Outcome {
 	const target = memberOf(state, bodyText(entry.body, "account_id"))
 	if (target === undefined) return "bad-target"
 	if (!mayChangeKeys(entry.author, role, target)) return "forbidden"
@@ -64,7 +64,7 @@ function mayChangeKeys(author: string, role: Role, target: Member): boolean {
 }
 
 /** Transfer: the owner hands ownership to an admin, writer or reader, who becomes owner; the old owner becomes an admin. */
-export function planTransfer(state: LogState, entry: LogEntry, role: Role): Outcome {
+export function planTransfer(state: LogState, entry: Draft, role: Role): Outcome {
 	if (role !== "owner") return "forbidden"
 	const accountId = bodyText(entry.body, "account_id")
 	const target = memberOf(state, accountId)
