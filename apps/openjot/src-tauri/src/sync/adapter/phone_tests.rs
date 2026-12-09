@@ -2017,7 +2017,7 @@ fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
     ));
     for i in 0..5_u32 {
         let waiting = if i == 0 {
-            "'{\"inviterName\":null,\"inviterSafetyCode\":null,\"role\":\"writer\"}'"
+            "'{\"inviterName\":\"Ana A\",\"inviterSafetyCode\":null,\"role\":\"writer\"}'"
         } else {
             "NULL"
         };
@@ -2117,6 +2117,55 @@ fn an_old_join_with_no_add_is_dropped_after_its_scan() {
         )
         .unwrap();
     assert_eq!(joins, 0, "the scanned join with no add was dropped");
+}
+
+#[test]
+fn a_waiting_join_with_no_inviter_name_is_rescanned_and_finds_it_later() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b) = (root.phone("a"), root.phone("b"));
+    turn_on_account(&net, &a, TOKEN_A);
+    let created = ok(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "household", "name": "Household", "myName": "Ana A"}),
+    );
+    let household_id = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(&net, &a, "sync");
+    let invited = ok(
+        &net,
+        &a,
+        "invite",
+        &json!({"spaceId": household_id, "role": "writer", "history": "from-now"}),
+    );
+    let invite_id = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link = invited["link"].as_str().expect("a link").to_string();
+    let a_code = member_code(&net, &a, &household_id, "acct-a");
+    turn_on_account(&net, &b, TOKEN_B);
+    let joined = ok(
+        &net,
+        &b,
+        "join-space",
+        &json!({"link": link, "myName": "Bo B"}),
+    );
+    let b_safety = joined["safetyCode"].as_str().expect("B's safety code");
+    admit_b(&net, &a, &invite_id, b_safety);
+
+    // Ana has admitted Bo but not yet synced, so her rewritten card is not on the relay: Bo's scan learns the
+    // code and role, but no name.
+    ok0(&net, &b, "sync");
+    let waiting = space_view(&net, &b, &household_id)["waiting"].clone();
+    assert_eq!(waiting["inviterName"], Value::Null, "no name yet: {waiting}");
+    assert_eq!(waiting["inviterSafetyCode"], a_code);
+    assert_eq!(waiting["role"], "writer");
+
+    // Once Ana's card is pushed, Bo's next run rescans the nameless waiting join and stores the name.
+    ok0(&net, &a, "sync");
+    ok0(&net, &b, "sync");
+    let waiting = space_view(&net, &b, &household_id)["waiting"].clone();
+    assert_eq!(waiting["inviterName"], "Ana A", "the rescan found the name: {waiting}");
+    assert_eq!(waiting["inviterSafetyCode"], a_code);
 }
 
 #[test]

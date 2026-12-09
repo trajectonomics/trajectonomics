@@ -226,8 +226,10 @@ because they have no table yet, and a commit on such a space saves its state and
 pushed (step 6's trigger) is per space.
 
 **Pending joins.** At the start of the per-space part, at most three `sync_joins` rows are scanned, oldest first
-(a join already learned about is not scanned again and is never dropped by age, so the person can still accept
-or decline it however old the request is; a join older than seven days with nothing learned yet is scanned
+(a join already learned about is never dropped by age, so the person can still accept
+or decline it however old the request is, and once it has an inviter name it is not scanned again; one whose
+`inviterName` is still `null` — in a `from-now` admit this phone can scan before the inviter's rewritten card
+is pushed — is scanned again within the same cap, oldest first, until the name is found; a join older than seven days with nothing learned yet is scanned
 first through this same capped scan and dropped only when that scan finds no `add` for this account, and kept
 with its `waiting_json` when the scan finds one; every page read counts toward the run's pull budget). When
 an `add` naming this account under this account's keys is there, `waiting_json` stores the inviter's safety code

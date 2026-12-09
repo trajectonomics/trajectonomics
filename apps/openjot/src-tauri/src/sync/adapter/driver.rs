@@ -350,8 +350,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// Looks at the pending joins (`sync_joins`), at most three a run, oldest first: reads the space's whole log,
     /// and when an `add` naming this account with this account's keys is there, stores what the confirmation
     /// screen shows (`inviterName`, `inviterSafetyCode`, `role`) in `waiting_json`. A join already learned about
-    /// (`waiting_json` set) is never dropped by age and is not scanned again here: the person can still accept
-    /// or decline it, however old the request is. A join older than seven days with nothing learned yet is
+    /// (`waiting_json` set) is never dropped by age: the person can still accept or decline it, however old the
+    /// request is. One whose `inviterName` is still `null` is scanned again (in a `from-now` admit this phone
+    /// can scan before the inviter's rewritten card is pushed, so the name arrives only later); once a name is
+    /// stored it is not scanned again. A join older than seven days with nothing learned yet is
     /// scanned first, through this same capped scan, and dropped only when that scan finds no `add` for this
     /// account; when the scan finds one, `waiting_json` is stored as usual and the row is kept. Every page
     /// read counts toward this run's pull budget for now. The inviter's card name is read through an
@@ -367,14 +369,22 @@ impl<'a, R: RelayPort> Run<'a, R> {
             store::load_joins(&conn).unwrap_or_default()
         };
         let cutoff = now_ms() as i64 - 7 * 24 * 60 * 60 * 1000;
-        // A join a run already learned about (`waiting_json` set) is not scanned again, and never dropped by
-        // age. One run scans at most three joins, oldest first, whatever their age: an old join with nothing
-        // learned is among them (oldest first), so it is scanned before any drop is considered. Every page
-        // these scans read counts toward this run's pull budget.
+        // A join a run already learned about (`waiting_json` set) is never dropped by age, and is not scanned
+        // again once it has an inviter name. One whose `inviterName` is still `null` (or unreadable) is scanned
+        // again, so the name can arrive on a later run. One run scans at most three joins, oldest first,
+        // whatever their age: an old join with nothing learned is among them (oldest first), so it is scanned
+        // before any drop is considered. Every page these scans read counts toward this run's pull budget.
         let mut pending: Vec<JoinRow> = joins
             .into_iter()
             .filter(|join| {
-                join.waiting_json.is_none() && !self.session.spaces.contains_key(&join.space_id)
+                !self.session.spaces.contains_key(&join.space_id)
+                    && match &join.waiting_json {
+                        None => true,
+                        Some(text) => serde_json::from_str::<Value>(text)
+                            .ok()
+                            .and_then(|value| value.get("inviterName").cloned())
+                            .is_none_or(|name| name.is_null()),
+                    }
             })
             .collect();
         pending.sort_by_key(|join| join.requested_at.unwrap_or(0));
@@ -391,8 +401,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 }
                 None => {
                     // The scan found no `add` for this account. Only then may an older-than-seven-days join
-                    // be dropped; a fresh one simply keeps what it had for a later run.
-                    if join.requested_at.is_some_and(|at| at < cutoff)
+                    // with nothing learned yet be dropped; a fresh one, and a rescanned waiting one, simply
+                    // keeps what it had for a later run.
+                    if join.waiting_json.is_none()
+                        && join.requested_at.is_some_and(|at| at < cutoff)
                         && let Ok(conn) = self.db.lock()
                     {
                         let _ = store::drop_join(&conn, &join.space_id);
