@@ -212,12 +212,16 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
    writes this device's `sync.device` record and asks for it to be pushed, so that push goes out in the same
    run. A `devices-disagree` puts the status into `problem` with that code.
 
-**Several spaces in one run.** Steps 2 to 6 run once per space `Session::spaces_to_sync` names, in order: the
-personal space first, then the ledger space when it is a different space, then each space a `sync.joined` record
-in the personal space names that this phone holds a `sync_spaces` row for, by space id. Only the ledger space gets
-the mapper's `local-records` and `apply`: another space's records stay in its engine state only, because they have
-no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass pushed (step 6's
-trigger) is per space.
+**Several spaces in one run.** Steps 2 to 6 run once per space, in this order (`Session::spaces_to_sync` names
+the spaces): the ledger space first — whatever `ledger_space` is before this run follows any new pointer, so a
+device that just created a household pushes the household's records before the `sync.ledger` pointer record
+(ADR 0010, decision 7) — then the personal space when it differs from the ledger space, then the pointer is
+followed with what the personal pass brought (below), and finally every other accepted space, by space id: each
+space a `sync.joined` record in the personal space names that this phone holds a `sync_spaces` row for. When the
+pointer switches the ledger, the new ledger space syncs on the next run, not again in this one. Only the ledger
+space gets the mapper's `local-records` and `apply`: another space's records stay in its engine state only,
+because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
+pushed (step 6's trigger) is per space.
 
 **Pending joins.** At the start of the per-space part, each `sync_joins` row's space has its whole log read. When
 an `add` naming this account under this account's keys is there, `waiting_json` stores the inviter's safety code
@@ -234,9 +238,10 @@ naming this account (the code those checks compare is the inviter's own, read fr
 created the space has no such `add`, and `accept` refuses it for that, so that case repeats accept's checks in
 the adapter instead: the pointer's genesis hashes the log's first entry, the replay holds this account under its
 own keys vouched by itself, and every epoch's envelope opens. If the checks pass the row is kept and the ledger
-switches; if they refuse, the ledger stays and the run's problem is `space-untrusted`. The pointer is followed
-before the passes and again after them, because pulling the personal space in this run may have brought it; a
-switch after the passes starts another round, and the new ledger space passes again as the ledger.
+switches. If the space can't be read — it answers `403` or `410`, or its log does not check out — the ledger and
+the pointer stay as they are and the run goes on with the warning `ledger-space-unreadable` (ADR 0010, decision
+7); only an unreachable relay ends the run. The pointer is followed after the ledger and personal passes, with
+what pulling the personal space in this run brought.
 
 **Moving the ledger** (`share_commands::switch_ledger`). In one database transaction the stored `ledger_space`
 and then the session's name the new space. The new space's engine state is the one `create_space` or `accept`

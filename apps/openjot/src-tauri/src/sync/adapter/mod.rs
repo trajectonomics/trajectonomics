@@ -87,14 +87,21 @@ pub struct SyncedSpace {
 }
 
 impl Session {
-    /// The spaces one run syncs, in order (ADR 0010, decisions 6 and 7): the personal space first, then the ledger
-    /// space when it is a different space, then every space a `sync.joined` record in the personal space names that
-    /// this phone has a `sync_spaces` row for (that is, accepted here), by space id. A space named only by a pending
-    /// join (`sync_joins`) is never listed: a run never syncs a pending space.
+    /// The spaces one run syncs, in order (ADR 0010, decisions 6 and 7): the ledger space first (whatever
+    /// `ledger_space` is before this run follows any new pointer, so a device that just created a household pushes
+    /// the household's records before the pointer, decision 7), then the personal space when it differs from the
+    /// ledger space, then every other accepted space, by space id. A space is accepted here when a `sync.joined`
+    /// record in the personal space names it and this phone has a `sync_spaces` row for it. A space named only by
+    /// a pending join (`sync_joins`) is never listed: a run never syncs a pending space.
     pub fn spaces_to_sync(&self) -> Vec<String> {
-        let mut spaces = vec![self.personal_space.clone()];
-        if self.ledger_space != self.personal_space && self.spaces.contains_key(&self.ledger_space) {
+        let mut spaces = Vec::new();
+        if self.spaces.contains_key(&self.ledger_space) {
             spaces.push(self.ledger_space.clone());
+        }
+        if self.ledger_space != self.personal_space
+            && self.spaces.contains_key(&self.personal_space)
+        {
+            spaces.push(self.personal_space.clone());
         }
         let mut joined: Vec<String> = Vec::new();
         if let Some(personal) = self.space(&self.personal_space) {

@@ -1694,13 +1694,13 @@ mod tests {
         assert_eq!(
             session.spaces_to_sync(),
             vec![personal.clone(), joined_id.clone()],
-            "personal first, then each joined space this phone holds; the other held space and the unknown one are not synced"
+            "the ledger (here the personal space) first, then each joined space this phone holds; the other held space and the unknown one are not synced"
         );
         session.ledger_space = joined_id.clone();
         assert_eq!(
             session.spaces_to_sync(),
-            vec![personal, joined_id],
-            "personal first, then the ledger; the joined space is the ledger, listed once"
+            vec![joined_id, personal],
+            "the ledger first, then the personal space; the joined space is the ledger, listed once"
         );
     }
 }

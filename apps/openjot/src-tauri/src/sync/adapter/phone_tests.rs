@@ -109,6 +109,10 @@ struct NetInner {
     bundles: std::collections::BTreeMap<String, Value>,
     spaces: std::collections::BTreeMap<String, SpaceState>,
     order: Vec<String>,
+    /// Every space a push reached, in order (the push order a run made).
+    push_log: Vec<String>,
+    /// Spaces whose log read answers `403`, as a relay that refuses this device would.
+    unreadable: std::collections::BTreeSet<String>,
 }
 
 impl NetInner {
@@ -193,6 +197,26 @@ impl Net {
     /// How many calls reached the relay.
     fn calls(&self) -> usize {
         self.calls.lock().unwrap().len()
+    }
+
+    /// Every space a push reached, in order.
+    fn pushes(&self) -> Vec<String> {
+        self.inner.lock().unwrap().push_log.clone()
+    }
+
+    /// Forgets the pushes so far, so one run's push order can be read alone.
+    fn clear_pushes(&self) {
+        self.inner.lock().unwrap().push_log.clear();
+    }
+
+    /// Makes one space's log read answer `403` (or readable again).
+    fn set_unreadable(&self, space: &str, unreadable: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        if unreadable {
+            inner.unreadable.insert(space.to_string());
+        } else {
+            inner.unreadable.remove(space);
+        }
     }
 
     /// Every byte the relay stores, across its spaces.
@@ -313,6 +337,9 @@ impl RelayPort for Port {
     async fn read_log(&self, space: &str, after: Option<i64>) -> Result<Reply<LogPage>, Failure> {
         self.note("read_log");
         let inner = self.inner.lock().unwrap();
+        if inner.unreadable.contains(space) {
+            return Err(Failure::Unauthorized);
+        }
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
         Self::require_member(&inner, space, &self.account)?;
         let entries: Vec<JsonValue> = state
@@ -397,6 +424,7 @@ impl RelayPort for Port {
     async fn push(&self, space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
         self.note("push");
         let mut inner = self.inner.lock().unwrap();
+        inner.push_log.push(space.to_string());
         Self::require_member(&inner, space, &self.account)?;
         let generation = generation(&inner, space);
         let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
@@ -1560,6 +1588,112 @@ fn a_second_phone_of_the_creator_switches_its_ledger_by_the_pointer() {
     ok0(&net, &a2, "sync");
     let view = space_view(&net, &a2, &household_id);
     assert_eq!(view["ledger"], true, "the second phone's ledger is in the household");
+    // The pointer is followed after the passes, so the new ledger space itself syncs on the next run.
+    ok0(&net, &a2, "sync");
+    let view = space_view(&net, &a2, &household_id);
     assert_eq!(view["kind"], "household");
     assert_eq!(snapshot(&a2), snapshot(&a), "the second phone has the same rows");
+}
+
+#[test]
+fn an_unreadable_ledger_space_warns_and_the_run_still_pulls_the_personal_space() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, a2) = (root.phone("a"), root.phone("a2"));
+    turn_on_account(&net, &a, TOKEN_A);
+    sql(&net, &a, &format!("{BOOKS}{}", padding()));
+    ok0(&net, &a, "sync");
+    let created = ok(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "household", "name": "Household", "myName": "Ana A"}),
+    );
+    let household_id = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(&net, &a, "sync");
+
+    // The relay now refuses this device the household's log (403). A second phone of the account follows the
+    // pointer only to be refused: the ledger stays in the personal space, the run warns, and the personal space
+    // is still pulled (ADR 0010, decision 7).
+    net.set_unreadable(&household_id, true);
+    ok(
+        &net,
+        &a2,
+        "add-phone",
+        &json!({"relayUrl": ORIGIN, "token": TOKEN_A, "password": PASSWORD}),
+    );
+    let synced = ok0(&net, &a2, "sync");
+    let status = &synced["status"];
+    assert_ne!(status["state"], "problem", "{status}");
+    assert!(
+        status["warnings"]
+            .as_array()
+            .expect("warnings")
+            .iter()
+            .any(|warning| warning == "ledger-space-unreadable"),
+        "the warning: {status}"
+    );
+    // The household is listed only once kept; the stored ledger space says where the ledger stayed.
+    let conn = Connection::open(a2.join(DATABASE)).unwrap();
+    let ledger: String = conn
+        .query_row("SELECT ledger_space FROM sync_engine WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let personal_id = ok0(&net, &a2, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+    assert_eq!(ledger, personal_id, "the ledger stayed in the personal space");
+    assert!(
+        snapshot(&a2).contains(&format!("record|rec_spend|{MEMO}|98765")),
+        "the personal space was pulled all the same: {:?}",
+        snapshot(&a2)
+    );
+
+    // The pointer was kept: readable again, the next run follows it.
+    net.set_unreadable(&household_id, false);
+    ok0(&net, &a2, "sync");
+    assert_eq!(
+        space_view(&net, &a2, &household_id)["ledger"],
+        true,
+        "the kept pointer switches the ledger once the space can be read"
+    );
+}
+
+#[test]
+fn a_household_creator_pushes_the_household_before_the_pointer() {
+    let root = Root::new();
+    let net = share_net();
+    let a = root.phone("a");
+    turn_on_account(&net, &a, TOKEN_A);
+    sql(&net, &a, &format!("{BOOKS}{}", padding()));
+    ok0(&net, &a, "sync");
+    let created = ok(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "household", "name": "Household", "myName": "Ana A"}),
+    );
+    let household_id = created["spaceId"].as_str().expect("a space id").to_string();
+    let personal_id = ok0(&net, &a, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+
+    net.clear_pushes();
+    ok0(&net, &a, "sync");
+    let pushes = net.pushes();
+    let household_at = pushes
+        .iter()
+        .position(|space| space == &household_id)
+        .expect("the household was pushed to");
+    let personal_at = pushes
+        .iter()
+        .position(|space| space == &personal_id)
+        .expect("the personal space was pushed to");
+    assert!(
+        household_at < personal_at,
+        "the household's records go before the pointer in the personal space: {pushes:?}"
+    );
 }

@@ -269,38 +269,56 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.sync_spaces().await
     }
 
-    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order (the personal
-    /// space first). Before the passes, the pending joins are looked at, and a `sync.ledger` pointer another phone
-    /// of this account wrote is followed. After the passes the pointer is looked at again, because pulling the
-    /// personal space in this run may have brought it: a switch starts another round of passes, and the new ledger
-    /// space passes again as the ledger even when it already passed as an ordinary space. A problem in one space
+    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order (ADR 0010,
+    /// decision 7): the ledger space first (whatever `ledger_space` is before this run follows any new pointer, so
+    /// a device that just created a household pushes the household's records before the pointer), then the personal
+    /// space when it differs, then the `sync.ledger` pointer is followed with what the personal pass brought, and
+    /// finally every other accepted space, by space id. Before the passes, the pending joins are looked at. A
+    /// pointer the run cannot read does not stop it (see `handle_ledger_pointer`); when the pointer switches the
+    /// ledger, the new ledger space syncs on the next run, not again in this one. A problem in one space's pass
     /// ends the run: a relay or a store problem would meet the next space too.
     async fn sync_spaces(&mut self) -> Result<(), Stop> {
         self.scan_pending_joins().await;
-        self.handle_ledger_pointer().await?;
+        let ledger = self.session.ledger_space.clone();
+        let personal = self.session.personal_space.clone();
         let mut done: BTreeSet<String> = BTreeSet::new();
-        loop {
-            let todo: Vec<String> = self
-                .session
-                .spaces_to_sync()
-                .into_iter()
-                .filter(|space| !done.contains(space))
-                .collect();
-            if todo.is_empty() {
-                break;
-            }
-            for space in todo {
-                self.space = space.clone();
-                self.sync_pass().await?;
-                done.insert(space);
-            }
-            if self.handle_ledger_pointer().await? {
-                done.remove(&self.session.ledger_space.clone());
+        if self.session.spaces.contains_key(&ledger) {
+            self.space = ledger.clone();
+            self.sync_pass().await?;
+            done.insert(ledger.clone());
+        }
+        if personal != ledger && self.session.spaces.contains_key(&personal) {
+            self.space = personal.clone();
+            self.sync_pass().await?;
+            done.insert(personal);
+        }
+        self.handle_ledger_pointer().await?;
+        // Every other accepted space, by space id. The ledger the pointer just switched to is not among them: it
+        // syncs on the next run (and `spaces_to_sync` would now list it first, so it is excluded here too).
+        let switched_to = self.session.ledger_space.clone();
+        for space in self.session.spaces_to_sync() {
+            if done.contains(&space) || space == switched_to {
                 continue;
             }
-            break;
+            self.space = space.clone();
+            self.sync_pass().await?;
+            done.insert(space);
         }
         Ok(())
+    }
+
+    /// Follows the pointer, but never lets an unreadable ledger space stop the run (ADR 0010, decision 7: a ledger
+    /// space that can't be read leaves the pointer and the ledger as they are, with a warning). Only an
+    /// `Unreachable` failure ends the run; any other refusal adds `ledger-space-unreadable` to the run's warnings.
+    async fn handle_ledger_pointer(&mut self) -> Result<(), Stop> {
+        match self.follow_pointer().await {
+            Ok(_) => Ok(()),
+            Err(Stop::Problem(code)) if code == "space-untrusted" => {
+                self.warn("ledger-space-unreadable");
+                Ok(())
+            }
+            Err(stop) => Err(stop),
+        }
     }
 
     /// Follows the personal space's `sync.ledger` pointer when it names another space (another phone of this
@@ -309,9 +327,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// envelopes opened through `share::accept`'s checks with the pointer's genesis, the inviter being the author of
     /// the `add` naming this account (the code those checks compare is the inviter's own, read from the log: the
     /// person already confirmed on the phone that wrote the pointer). If the checks pass, the row is kept and the
-    /// ledger switches; if they refuse, the ledger stays and the run's problem is `space-untrusted`. Gives whether
-    /// the ledger switched.
-    async fn handle_ledger_pointer(&mut self) -> Result<bool, Stop> {
+    /// ledger switches; if they refuse, the ledger stays and the refusal is `space-untrusted`, which the caller
+    /// turns into the `ledger-space-unreadable` warning. Gives whether the ledger switched.
+    async fn follow_pointer(&mut self) -> Result<bool, Stop> {
         let personal_id = self.session.personal_space.clone();
         let Some(record) = self
             .session
