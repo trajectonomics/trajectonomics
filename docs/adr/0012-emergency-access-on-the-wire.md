@@ -5,13 +5,15 @@
 Accepted, 2026-12-10, by the #1358 thread under the owner's instruction of 2026-12-08 ("do it all,
 do not ask me to confirm, finish this work"). It builds
 [ADR 0005](0005-emergency-access-a-trusted-contact-and-a-printed-kit.md) on top of
+[ADR 0002](0002-sync-moves-encrypted-records-through-spaces.md),
 [ADR 0003](0003-sync-keys-root-identity-and-space-keys.md),
 [ADR 0004](0004-spaces-are-shared-through-a-signed-membership-log.md) and
 [ADR 0010](0010-sharing-on-the-wire-invites-the-ledger-space-and-summary-records.md), and fixes
 what ADR 0005 leaves to the implementation: the relay routes for trusted contacts and kits, kit
-challenge bytes, kit sessions, forced ARK and identity-key rotation, platform transactional emails,
-and the records emergency access adds. Choices marked **(reversible)** were made without the owner
-and are listed on #1358 so the owner can undo them.
+challenge bytes, kit sessions, `key-change` authoring and crash-safe forced rotation, non-owned
+space key-change requests, lapsed-plan handling, platform transactional emails, and the records
+emergency access adds. Choices marked **(reversible)** were made without the owner and are listed
+on #1358 so the owner can undo them.
 
 ## Context
 
@@ -38,6 +40,10 @@ fields.
      held, else `"from-now"`) and, whenever they create a new space later, appends an `add` entry
      with `role: "emergency"` using the contact's public keys from the owner's personal space log
      and seals epoch 1 to them.
+   - **Personal space with other members:** clients (`setup.rs` in OpenJot, `join-checks.ts` in
+     CLI) accept a personal space whose membership log includes other members (such as an
+     `emergency` contact or a kit holder added as `reader`), as long as `state.owner === accountId`
+     and the owner's key check passes (decision 5).
 
 2. **Emergency contact policy and waiting period on the relay.**
    - Emergency request state and waiting periods live **under each space** (`/v1/spaces/{id}/emergency/…`)
@@ -50,7 +56,7 @@ fields.
    |---|---|---|
    | `PUT /v1/spaces/{id}/emergency/{contact_id}` `{wait_days}` | Space owner | Sets `wait_days` (integer `1..30`) for a current `emergency` member (`400` out of range, `404` if not an `emergency` member). Answers `{contact_id, wait_days}` |
    | `GET /v1/spaces/{id}/emergency` | Space owner or current `emergency` member | For owner: `{contacts: [{contact_id, wait_days, status, requested_at, release_at, decided_at}]}`. For an `emergency` member: `{contact_id, wait_days, status, requested_at, release_at, decided_at}` for themselves only |
-   | `POST /v1/spaces/{id}/emergency/request` | Current `emergency` member | Starts or returns a release request. If already released (`status = "released"` or `status = "pending"` with `now >= release_at`), answers `{status: "released", ...}`. If already `pending` and `now < release_at`, answers the existing request idempotently without re-emailing. Otherwise creates `pending` with `requested_at = now`, `release_at = now + wait_days * 86_400_000`, emits the `"emergency-request"` email effect for the space owner, and answers `200 {status: "pending", requested_at, release_at, wait_days}` |
+   | `POST /v1/spaces/{id}/emergency/request` | Current `emergency` member | Starts or returns a release request. If already released (`status = "released"` or `status = "pending"` with `now >= release_at`), answers `{status: "released", ...}`. If already `pending` and `now < release_at`, answers the existing request idempotently without re-emailing. If `status = "denied"` and `now - decided_at < 86_400_000` (24-hour email cooldown), still creates the new `pending` request if requested, or if within 60 seconds returns `429` — specifically, a 24-hour email cooldown suppresses duplicate emails while allowing the request to be re-opened immediately **(reversible)**. Creates `pending` with `requested_at = now`, `release_at = now + wait_days * 86_400_000`, queues the `"emergency-request"` email effect for the space owner (unless within the 24-hour email cooldown after a denial), and answers `200 {status: "pending", requested_at, release_at, wait_days}` |
    | `POST /v1/spaces/{id}/emergency/{contact_id}/decide` `{decision: "deny" \| "allow"}` | Space owner | Acts on a `pending` request (`404` when none is pending; `409 already-released` if `now >= release_at` when denying). `"deny"` sets `status = "denied"`, `decided_at = now` and releases nothing (the contact may ask again later). `"allow"` sets `status = "released"`, `decided_at = now` and releases at once |
 
    - **Release rule:** an `emergency` member is released at time `now` if and only if their space
@@ -60,8 +66,17 @@ fields.
        and `pull` / `live` return `403 forbidden`.
      - After release: `GET /v1/spaces/{id}/log` serves the `emergency` member's held envelopes, and
        `pull` / `live` allow reading like a `reader`. `push` remains `403 forbidden`.
-     - When `remove`, `leave`, or `set-role` away from `emergency` is appended for that account, the
-       relay drops their held envelopes and deletes their emergency config and request in that space.
+     - On `remove` or `leave` for that account: the relay drops their held envelopes and deletes
+       their emergency config and request in that space.
+     - On `set-role` away from `emergency` (e.g. promoting to `reader`/`writer`/`admin`): the relay
+       clears only their emergency config and request, and **keeps** their held envelopes so they
+       retain history access across earlier epochs.
+   - **Contact reading released spaces (`sync.joined`):** `sync.joined`'s `kind` gains `"emergency"`
+     alongside `"household"` and `"summary"`. When a contact's device sees a space in `GET /v1/me`
+     with `role === "emergency"` (once released) or `role === "reader"` (after kit redemption) that
+     is not yet in `sync.joined`, the device offers it for confirmation and, once confirmed, writes
+     `sync.joined` with `kind: "emergency"`, `genesis`, and `inviter` (the space's owner at the
+     `add` entry). Emergency spaces are read-only and never move the contact's ledger.
    - **Contact rotating identity keys:** when an account holds `role: "emergency"` in any space,
      both clients warn before identity-key rotation that the owner's devices must approve the new
      key before emergency access covers it again (ADR 0005, decision 1).
@@ -70,13 +85,16 @@ fields.
    - A kit has a 32-byte random **kit key** (encoded as 56 Crockford base32 characters in 14 groups
      of 4 with a 24-bit SHA-256 check, reusing `encodeRecoveryKey` / `decodeRecoveryKey`), a
      16-byte random `kit_id` (32 lowercase hex characters), and a **name** (1–64 Unicode code
-     points, following ADR 0010's name rule; default `"Emergency kit"`).
+     points, following ADR 0010's name rule; default `"Emergency kit"`). The kit name is stored in
+     plaintext on the relay so the relay can include it in the kit-used email; this is recorded in
+     [ADR 0007](0007-sync-threat-model.md).
    - The **kit sign-in key** is an Ed25519 key pair whose 32-byte seed is
      `HKDF-SHA256(ikm = kit_key, salt = empty, info = utf8("trajectonomics sync v1 kit auth"), length = 32)`
      (ADR 0003, decision 3; ADR 0005, decision 3).
    - The owner's device adds an `EmergencyWrap` (`{kind: "emergency", kitId, sealed}`) to the
      account's `SignedKeyBundle` (`PUT /v1/me/keys`), keeping `KeyBundle`'s signed fields unchanged
-     so frozen vectors remain byte-identical, and registers the kit sign-in public key on the relay:
+     so existing bundle/wrap vectors remain byte-identical, and registers the kit sign-in public
+     key on the relay:
 
    | Call | Who | Does |
    |---|---|---|
@@ -88,84 +106,147 @@ fields.
      registered kit whose `kit_id` does not appear in the new bundle's `emergency` wraps. Cancelling
      a kit therefore removes its wrap from the bundle and drops its sign-in key atomically.
    - **Printable sheet & QR payload (reversible):** the QR code encodes
-     `https://trajectonomics.com/kit#a=<owner>&i=<kit_id>&k=<kit_key_b64url>` (and `&r=<relay>`
-     when the relay is not `https://sync.trajectonomics.com`), using the same fragment rules as
-     ADR 0010's `/join` link so the secret never reaches a server. The printed sheet also shows the
-     kit's name, the 56-character Crockford kit key in 14 groups of 4, the owner account id, kit id
+     `trajectonomics-kit:v1?a=<owner>&i=<kit_id>&k=<kit_key_b64url>` (and `&r=<relay>` when the
+     relay is not `https://sync.trajectonomics.com`). Using a custom scheme instead of `https://`
+     avoids putting a never-expiring kit key into synced browser history if scanned by a phone's
+     default camera. As in ADR 0010, a device refuses a kit whose `r` does not match its own relay
+     and never sends its sign-in token to a relay named by a kit. The printed sheet shows the kit's
+     name, the 56-character Crockford kit key in 14 groups of 4, the owner account id, the kit id
      (for manual entry without a camera), and plain-words instructions.
 
 4. **Using a printed kit: challenge, redemption and kit session.**
    - Challenges and kit sessions live on the owner's account store (`AccountObject` in the hosted
-     relay), routed by `owner` in the request body so no global index is needed **(reversible)**:
+     relay), routed by `owner` in the request body so no global index is needed **(reversible)**.
+   - Signed challenge bytes (all variable-length strings u16be length-prefixed per ADR 0003
+     decision 3):
+     `utf8("trajectonomics sync v1 kit auth") ‖ u16be(owner) ‖ u16be(kit_id) ‖ u16be(holder) ‖ u16be(challenge_id) ‖ nonce(32)`
+     where `challenge_id` is 32 lowercase hex characters (16 random bytes) and `nonce` is 32 random
+     bytes.
 
    | Call | Who | Does |
    |---|---|---|
-   | `POST /v1/emergency/kit/challenge` `{owner, kit_id, public_key}` | Any signed-in caller (holder) | If `owner` has `kit_used` active, returns `409 kit-blocked`. If `(owner, kit_id)` exists with matching `public_key`, generates a 32-byte random `nonce` and 16-byte `challenge_id` (TTL 5 minutes, bound to `holder = caller`), and returns `200 {challenge_id, nonce}` (both hex). Otherwise `404 not-found` |
-   | `POST /v1/emergency/kit/redeem` `{owner, kit_id, challenge_id, signature}` | Same signed-in holder | Verifies strict Ed25519 `signature` under the kit's `public_key` over `utf8("trajectonomics sync v1 kit auth") ‖ u16be(owner) ‖ u16be(kit_id) ‖ u16be(holder) ‖ u16be(challenge_id) ‖ nonce(32)`. Consumes the challenge, sets `kit_used = {kit_id, kit_name, holder, used_at: now}` on `owner` (blocking every other kit until rotation), creates a 15-minute kit session `{session_id, owner, holder, expires_at}`, emits the `"kit-used"` email effect for `owner`, and returns `200 {bundle, spaces, kit_session, expires_at}` where `spaces` lists the `space_id`s where `owner` holds role `"owner"` and `kit_session` is `"<owner>:<session_id>"` |
+   | `POST /v1/emergency/kit/challenge` `{owner, kit_id, public_key}` | Any signed-in caller (holder) | First checks that `(owner, kit_id)` exists with matching `public_key` (`404 not-found` otherwise, so callers without a valid kit key cannot probe account state). Next refuses with `409 keys-held` while `owner.keys_held` is true (a restore may have revived a cancelled kit). Next checks `owner.kit_used`: if active for a *different* `kit_id` or *different* `holder`, returns `409 kit-blocked`; if active for the **same** `(kit_id, holder)`, allows a fresh challenge so a lost response, timeout or partial `add` never locks out the legitimate holder. Generates a 32-byte random `nonce` and 16-byte `challenge_id` (TTL 5 minutes, bound to `holder = caller`), and returns `200 {challenge_id, nonce}` (both lowercase hex) |
+   | `POST /v1/emergency/kit/redeem` `{owner, kit_id, challenge_id, signature}` | Same signed-in holder | Atomically re-checks `keys_held` (`409 keys-held`), `kit_used` (`409 kit-blocked` if active for another kit or holder), challenge existence/ownership/expiry, and strict Ed25519 `signature` under the kit's `public_key` over the signed challenge bytes. Consumes the challenge. If `kit_used` was `null`, sets `kit_used = {kit_id, kit_name, holder, used_at: now}` (blocking every other kit and holder until rotation) and queues the `"kit-used"` email effect for `owner`; if `kit_used` already matched `(kit_id, holder)`, keeps the original `kit_used` without re-emailing. Creates a 15-minute kit session (`session_id` = 16 random bytes, 32 lowercase hex chars) and returns `200 {bundle, spaces, kit_session, expires_at}` where `spaces` lists the `space_id`s where `owner` holds role `"owner"` and `kit_session` is `"<owner>:<session_id>"` |
 
-   - **Kit session scope on space routes:** when a request carries header `X-Kit-Session: <owner>:<session_id>`
-     and `AccountStore(owner)` verifies that `session_id` belongs to `holder = caller` and has not
-     expired:
-     - `GET /v1/spaces/{id}/log` is permitted on spaces owned by `owner` and serves envelopes
-       addressed to `owner` (so the holder's device can unwrap the epoch keys using the owner's
-       identity key from the bundle).
-     - `POST /v1/spaces/{id}/log` is permitted on spaces owned by `owner` **only** for an `add`
-       entry whose `author === owner`, `body.account_id === caller`, and `body.role === "reader"`,
-       with envelopes sealed to `caller` (ADR 0005, decision 4.3). Any other entry kind, target or
-       role is `403 forbidden`.
+   - **Kit session routing & scope on space routes:**
+     - In the hosted Worker (`dispatch.ts`) and Bun server, when a request carries header
+       `X-Kit-Session: <owner>:<session_id>`, the router validates `(session_id, holder = caller, now)`
+       against `AccountObject(owner)` / `AccountStore(owner)` and passes the verified `kitOwner` into
+       `CoreRequest` / `SpaceObject` (which never calls `AccountObject` directly).
+     - When `kitOwner` is set and `meta.state.members.get(kitOwner)?.role === "owner"`:
+       - `GET /v1/spaces/{id}/log` is permitted and serves envelopes addressed to `kitOwner` (so
+         the holder can unwrap all epoch keys with the owner's X25519 key).
+       - `POST /v1/spaces/{id}/log` is permitted **only** for an entry signed by `kitOwner` that
+         grants `caller` role `"reader"`:
+         - `kind === "add"`, `body.account_id === caller`, `body.role === "reader"`, `body.history === "all"` (or `"from-now"` if an epoch key is missing), when `caller` is not yet a member; OR
+         - `kind === "set-role"`, `body.account_id === caller`, `body.role === "reader"`, when `caller` is already an `emergency` member of that space.
+       - Any other entry kind, target or role in a kit session returns `403 forbidden`. (Per ADR
+         0005 decision 4.3, this is an honest-client guard, not a cryptographic boundary: a holder
+         who holds the owner's identity keys can act as the owner on a custom client.)
+     - If `caller` is already a `reader`, `writer`, `admin` or `owner` in a space, the holder's app
+       skips that space.
    - From then on, the holder drops the owner's keys from memory and syncs those spaces as an
      ordinary `reader`.
 
-5. **Forced ARK and identity-key rotation (`key-change` authoring).**
-   - `GET /v1/me` includes `kit_used: {kit_id, kit_name, holder, used_at} | null`.
+5. **Forced ARK and identity-key rotation, `key-change` authoring, and non-owned spaces.**
+   - `GET /v1/me` adds `kit_used: {kit_id, kit_name, holder, used_at} | null`.
    - When `kit_used !== null`, the owner's devices block normal sync and require rotating the ARK
-     and identity keys on the next unlock (ADR 0003, decision 9; ADR 0005, decision 4.4).
-   - **Enabling `key-change` in `authorEntry`:** `packages/sync-core` and OpenJot's Rust core enable
-     `kind: "key-change"` in `authorEntry`. `sealAll` seals every epoch the author holds (in
-     ascending epoch order, requiring at least the current epoch) to the target's new X25519 key.
-     For the owner's own key change, the entry is signed by the **old** Ed25519 key (ADR 0004,
-     decision 9).
-   - **Rotation sequence on the owner's device:**
-     1. Draw a fresh 32-byte ARK and fresh `(newX25519, newEd25519)` identity keys.
-     2. Encrypt the new identity private keys under the new ARK; wrap the new ARK for the sync
-        password (re-entered) and a new 32-byte recovery key (shown once); include **no**
-        `emergency` wraps; sign the bundle (`version = oldVersion + 1`) with `newEd25519`.
-     3. For every space the owner owns:
-        - Append `key-change` (signed with `oldEd25519`) setting the owner's new public keys and
-          re-sealing all held epochs to `newX25519`.
-        - Append `rotate` (signed with `newEd25519`) starting a new epoch sealed to all current
-          members.
+     and identity keys on the next unlock (ADR 0003, decision 9; ADR 0005, decision 4.4). Before
+     the `rotate`, the rotation flow prompts the owner to review members and optionally remove the
+     kit holder (ADR 0005, decision 4).
+   - **Member epoch entitlement (`fromEpoch`) and `key-change` in `authorEntry`:**
+     - `Member` in `LogState` tracks `fromEpoch: number` (`1` for `genesis` and `add` with
+       `history: "all"`; `entry.epoch` for `add` with `history: "from-now"`).
+     - `packages/sync-core` and OpenJot's Rust core enable `kind: "key-change"` in `authorEntry`.
+       `sealAll` seals epochs `target.fromEpoch .. state.epoch` (intersected with epochs the author
+       holds, requiring `state.epoch` to be present, in ascending epoch order) to the target's new
+       X25519 key. A `from-now` member never receives earlier epochs on `key-change`.
+     - For the owner's own `key-change`, the entry is signed by the **old** Ed25519 key (ADR 0004,
+       decision 9).
+   - **Crash-safe rotation sequence on the owner's device:**
+     1. Draw a fresh 32-byte ARK and fresh `(newX25519, newEd25519)` identity keys; build
+        `newBundle` (`version = oldVersion + 1`, password wrap, new recovery key wrap, **no**
+        `emergency` wraps, signed with `newEd25519`).
+     2. **Durably stage** `pending_rotation` on disk (`oldKeys`, `newKeys`, `newBundle`, list of
+        owned `space_ids`) and show the new recovery key to the owner before mutating any remote
+        log. If the app crashes or loses network at any point, restart detects `pending_rotation`
+        and resumes idempotently.
+     3. For each owned space (skipping any step already committed in the space's log):
+        - Optionally `remove` the kit holder if the owner chose to.
+        - If the owner's current log key is still `oldEd25519`, append `key-change` (signed with
+          `oldEd25519`) setting `newPublicKeys` and re-sealing epochs `1..state.epoch` to
+          `newX25519`. Record the `key-change` entry number `kcN`.
+        - Append `rotate` (signed with `newEd25519`) starting a new epoch sealed to all remaining
+          members. (This also gives new devices a post-rotation entry signed by `newEd25519`.)
         - Re-sign the latest change of every record the owner authored in that space under the new
-          epoch and `newEd25519` (with `cause = rotate entry n`).
-     4. Upload the new bundle via `PUT /v1/me/keys`. When `PUT /v1/me/keys` receives a higher
-        `version` whose `publicKeys.ed25519` differs from the stored bundle's `ed25519`, the relay
-        clears `kit_used = null`, drops all kit registrations and invalidates all active kit
-        sessions. Uploading a bundle with the same `ed25519` key does **not** clear `kit_used`.
+          epoch and `newEd25519` with **`cause = kcN`** (the `key-change` entry's `n`, which
+          `cause.ts` accepts for the author's own records).
+     4. For each non-owned space where the person is `admin`, `writer`, `reader`, or `emergency`,
+        post `POST /v1/spaces/{id}/key-change-request` `{bundle: newBundle}` (below) so that
+        space's owner/admin can approve the new key.
+     5. Upload `newBundle` via `PUT /v1/me/keys`. When `PUT /v1/me/keys` receives a higher `version`
+        whose `publicKeys.ed25519` differs from the stored bundle's `ed25519`, the relay clears
+        `kit_used = null`, drops all kit registrations and invalidates all active kit sessions.
+        Uploading a bundle with the same `ed25519` key does **not** clear `kit_used`.
+     6. Commit `newKeys` as active locally and delete `pending_rotation`.
+   - **New devices joining & other devices updating pinned signing key after rotation:**
+     - **New device (`join-checks.ts` / `setup.rs`):** verifies that `replayedState.owner === accountId`,
+       `replayedState.members.get(accountId).public_keys.ed25519 === currentEd25519`, AND at least
+       one entry in the log (`genesis` itself, or a later entry such as `rotate`) was signed by
+       `currentEd25519`. A forged `genesis + key-change` without an entry signed by `currentEd25519`
+       is rejected.
+     - **Existing devices of the owner:** when an existing device with pinned `oldEd25519` pulls
+       its personal space log and replays a valid `key-change` for `owner` signed by `oldEd25519`
+       chaining from its remembered `log_head`, it advances its `trustedSigningKey` to
+       `newPublicKeys.ed25519`, verifies the newer bundle from `GET /v1/me` under that key, and
+       prompts the owner to unlock with the new sync password or recovery key.
+   - **Non-owned space key-change requests (ADR 0004, decision 9):**
 
-6. **Two transactional emails from `apps/auth` via service binding.**
-   - `apps/relay/wrangler.jsonc` adds a service binding `AUTH` (`service: "auth"`), optional in
-     `Env` so self-hosted Bun and offline tests work without it.
-   - `apps/auth` exposes an internal service-binding route `POST /internal/emergency-email` (reached
-     only via the `AUTH` service binding — refused on public hostnames, following `data-worker.ts`'s
-     `https://auth.internal/internal/…` pattern **(reversible)**).
-   - Request body:
+   | Call | Who | Does |
+   |---|---|---|
+   | `POST /v1/spaces/{id}/key-change-request` `{bundle}` | Any current member (`admin`, `writer`, `reader`, `emergency`) | Verifies `bundle` is a valid `SignedKeyBundle` for `caller` whose `publicKeys.ed25519` differs from the member's current log key, and stores `{account_id: caller, bundle, requested_at: now}`. Answers `200 {status: "pending"}` |
+   | `GET /v1/spaces/{id}/key-change-requests` | Space owner or admin | Lists pending requests: `{requests: [{account_id, bundle, requested_at}]}` |
+   | `DELETE /v1/spaces/{id}/key-change-requests/{account_id}` | Space owner or admin | Dismisses a pending request (`{deleted: true}`) |
+
+   - An owner/admin's device verifies the bundle, displays `"<name>'s safety code changed"` with
+     the new safety code for confirmation, and on approval writes `key-change` (which also clears
+     the pending request on the relay). The member's own device then sees the `key-change` and
+     re-signs their authored records with `cause = key-change entry n`.
+
+6. **Lapsed-plan rules (ADR 0002, decision 10).**
+   - During a plan lapse, `lapse.ts` allows:
+     - `GET /v1/spaces/{id}/emergency`, `POST /v1/spaces/{id}/emergency/request`,
+       `POST /v1/spaces/{id}/emergency/{contact_id}/decide`;
+     - `POST /v1/emergency/kit/challenge` and `POST /v1/emergency/kit/redeem`;
+     - kit-session `POST /v1/spaces/{id}/log` (`add` or `set-role` to `reader` for the kit holder).
+   - `SpaceObject`'s lapse deletion gate delays deletion while any `emergency` request is pending
+     or was released within the last 30 days, or while the owner's `kit_used` is active.
+
+7. **Two transactional emails from `apps/auth` via service binding.**
+   - `apps/relay/wrangler.jsonc` adds an optional service binding `AUTH` (`service: "auth"`).
+   - In the hosted relay, email effects are queued in the Durable Object outbox and retried on
+     failure (matching the existing outbox pattern in `SpaceObject` / `AccountObject`).
+   - `apps/auth` exposes `POST /internal/emergency-email` (refused on public hostnames, reachable
+     only via the `AUTH` service binding at `https://auth.internal/internal/emergency-email`
+     **(reversible)**):
      - `{kind: "emergency-request", owner_id, requester_id, wait_days, release_at}`
      - `{kind: "kit-used", owner_id, holder_id, kit_name, used_at}`
    - `apps/auth` looks up `owner_id`'s email (and `requester_id`/`holder_id`'s display name if
-     present, falling back to their account id) in D1 `user`, checks `marketingConsent.language` if
-     a row exists (default `"en"`), and sends via `env.EMAIL.send(...)` in EN or TH. Marketing
-     opt-in is **never** checked (ADR 0005). Email addresses are **never** logged.
-   - On a self-hosted Bun relay without a platform email service, the effect is a no-op (or captured
-     by a test hook in local E2E tests), and the notice appears in the person's apps (ADR 0005).
+     present, always including their account id alongside any user-controlled display name) in D1
+     `user`, checks `marketingConsent.language` if present (default `"en"`), and sends via
+     `env.EMAIL.send(...)` in EN or TH. Marketing opt-in is **never** checked (ADR 0005). Email
+     addresses are **never** logged.
+   - On a self-hosted Bun relay without a platform email service, the effect is a no-op (or
+     captured by a test hook in local E2E tests), and the notice appears in the person's apps.
 
-7. **Records emergency access adds** (encrypted in the owner's personal space):
+8. **Records emergency access adds** (encrypted in the owner's personal space):
 
    | Type | Id | Space | Fields |
    |---|---|---|---|
    | `sync.emergency` | Contact's `account_id` | Owner's personal space | `account_id`, `name` (contact's card name), `wait_days` (integer `1..30`), `all_spaces` (boolean), `space_ids` (array of 32-char hex space ids, empty when `all_spaces` is `true`) |
    | `sync.kit` | `kit_id` | Owner's personal space | `kit_id`, `name`, `created_at` (integer ms) |
 
-8. **Plain-words copy and Sync page FAQ.**
+9. **Plain-words copy and Sync page FAQ.**
    - Both OpenJot (EN & TH) and `openretire` carry ADR 0005 decision 5's plain-words explanations on
      setup screens.
    - `apps/site`'s Sync page FAQ answer on a lost password (`en-sync.ts` and `th-sync.ts`) updates
@@ -175,11 +256,14 @@ fields.
 ## Consequences
 
 - `packages/sync-core` and OpenJot's Rust core gain `kitAuth` derivation/challenge signing,
-  `key-change` authoring, `"emergency"` in `INVITE_ROLES`, emergency record validators, and shared
-  vectors without altering any frozen vector in `released-vectors.json`.
-- `apps/relay` gains `space_emergency`, `account_kits`, `kit_challenges`, `kit_sessions`, and
-  `kit_used` columns/tables in SQLite and Durable Objects, plus the optional `AUTH` service binding.
+  `fromEpoch` tracking and `key-change` authoring, `"emergency"` in `INVITE_ROLES` and
+  `sync.joined`, emergency record validators, and updated shared vectors (updating the two
+  pre-release refusal vectors `"emergency is not yet"` and `"key-change is refused"`).
+- `apps/relay` gains `space_emergency`, `space_key_change_requests`, `account_kits`,
+  `kit_challenges`, `kit_sessions`, and `kit_used` columns/tables in SQLite and Durable Objects,
+  lapse exceptions for emergency access, outbox email delivery, and the optional `AUTH` binding.
 - `apps/auth` gains `/internal/emergency-email` using its existing `EMAIL` binding and D1 `user`
   table.
-- Both clients support the full end-to-end trusted contact and printed kit lifecycles, including
-  forced ARK + identity-key rotation after kit use.
+- Both clients update their strict `/v1/me` parsers for `kit_used`, relax personal-space member
+  checks for `emergency`/`reader` members, and implement the full trusted contact, printed kit,
+  and crash-safe forced rotation flows.

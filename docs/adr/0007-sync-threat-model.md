@@ -20,7 +20,7 @@ position as we are.
    |---|---|
    | Account ids (the platform's `sub`), which spaces each account belongs to and with what role, and when members joined or left | Names, emails (the platform holds those, not the relay), invite cards |
    | For each space: how many records it has, their sizes, how often each blind id changes, push times, and the IP addresses that connect | Record types, ids, field names, amounts, accounts, categories, memos, payees, dates inside records |
-   | Key bundles: public keys and wrapped private keys | The sync password, the recovery key, kit keys, the ARK, any space key |
+   | Key bundles: public keys and wrapped private keys; emergency kit ids, sign-in public keys, kit names and trusted-contact waiting periods/requests | The sync password, the recovery key, kit keys, the ARK, any space key |
 
 2. **What each attacker can do, and what stops the rest:**
 
