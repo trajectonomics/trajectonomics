@@ -385,8 +385,8 @@ pub struct CreateReply {
     pub name: String,
 }
 
-/// What inviting answers.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// What inviting answers. The `link` carries the invite secret, so `Debug` leaves it out.
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InviteReply {
     pub link: String,
@@ -394,6 +394,17 @@ pub struct InviteReply {
     pub role: String,
     pub history: String,
     pub expires_at: i64,
+}
+
+impl std::fmt::Debug for InviteReply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InviteReply")
+            .field("invite_id", &self.invite_id)
+            .field("role", &self.role)
+            .field("history", &self.history)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What sending a join request answers.
@@ -663,7 +674,7 @@ pub async fn requests<R: InviteRelay>(
     let space_ids: Vec<String> = session
         .spaces
         .iter()
-        .filter(|(_, space)| space.state.administers(&account))
+        .filter(|(id, space)| **id != personal_id && space.state.administers(&account))
         .map(|(id, _)| id.clone())
         .collect();
     let mut views = Vec::new();
@@ -714,10 +725,10 @@ pub async fn requests<R: InviteRelay>(
                     history: None,
                 }),
                 RequestVerdict::Cleared { invite_id } => {
-                    relay
-                        .delete_join(&space_id, &invite_id)
-                        .await
-                        .map_err(|failure| code_of(&failure))?;
+                    // A request the relay will not clear is skipped; listing the rest goes on.
+                    if relay.delete_join(&space_id, &invite_id).await.is_err() {
+                        continue;
+                    }
                     views.push(RequestView {
                         invite_id,
                         space_id: space_id.clone(),
@@ -1527,6 +1538,20 @@ pub async fn sync_members(
 mod tests {
     use super::*;
     use crate::sync::adapter::store::{PERSONAL, Row};
+
+    #[test]
+    fn an_invite_reply_debug_never_shows_the_link_secret() {
+        let reply = InviteReply {
+            link: "https://trajectonomics.com/join#s=aa&k=the-secret".to_string(),
+            invite_id: "bb".repeat(16),
+            role: "writer".to_string(),
+            history: "all".to_string(),
+            expires_at: 42,
+        };
+        let shown = format!("{reply:?}");
+        assert!(!shown.contains("the-secret"), "Debug shows the secret: {shown}");
+        assert!(shown.contains("InviteReply"), "{shown}");
+    }
     use crate::sync::engine::Keyring;
     use crate::sync::engine::setup;
     use std::collections::BTreeMap;

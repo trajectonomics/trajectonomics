@@ -115,6 +115,10 @@ struct NetInner {
     read_log_spaces: Vec<String>,
     /// Spaces whose log read answers `403`, as a relay that refuses this device would.
     unreadable: std::collections::BTreeSet<String>,
+    /// Spaces whose invite listing fails.
+    fail_list_invites: std::collections::BTreeSet<String>,
+    /// Whether clearing a join request fails.
+    fail_delete_join: bool,
 }
 
 impl NetInner {
@@ -219,6 +223,28 @@ impl Net {
     /// Forgets the log reads so far, so one run's scans can be read alone.
     fn clear_read_logs(&self) {
         self.inner.lock().unwrap().read_log_spaces.clear();
+    }
+
+    /// Makes one space's invite listing fail (or succeed again).
+    fn set_list_invites_fails(&self, space: &str, fails: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        if fails {
+            inner.fail_list_invites.insert(space.to_string());
+        } else {
+            inner.fail_list_invites.remove(space);
+        }
+    }
+
+    /// Makes clearing a join request fail (or succeed again).
+    fn set_delete_join_fails(&self, fails: bool) {
+        self.inner.lock().unwrap().fail_delete_join = fails;
+    }
+
+    /// Replaces a waiting request's MAC with junk, so its verdict is `cleared`.
+    fn tamper_request(&self, space: &str, invite_id: &str) {
+        let mut inner = self.inner.lock().unwrap();
+        let request = inner.spaces.get_mut(space).unwrap().invites.get_mut(invite_id).unwrap().request.as_mut().expect("a waiting request");
+        request.mac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string();
     }
 
     /// Makes one space's log read answer `403` (or readable again).
@@ -516,6 +542,9 @@ impl InviteRelay for Port {
     async fn list_invites(&self, space: &str) -> Result<Reply<Vec<InviteListing>>, Failure> {
         self.note("list_invites");
         let inner = self.inner.lock().unwrap();
+        if inner.fail_list_invites.contains(space) {
+            return Err(Failure::Refused("relay-refused"));
+        }
         Self::require_admin(&inner, space, &self.account)?;
         let now = crate::sync::adapter::now_ms() as i64;
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
@@ -635,6 +664,9 @@ impl InviteRelay for Port {
     ) -> Result<Reply<()>, Failure> {
         self.note("delete_join");
         let mut inner = self.inner.lock().unwrap();
+        if inner.fail_delete_join {
+            return Err(Failure::Refused("relay-refused"));
+        }
         Self::require_admin(&inner, space, &self.account)?;
         let generation = generation(&inner, space);
         let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
@@ -2020,4 +2052,40 @@ fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
         .query_row("SELECT COUNT(*) FROM sync_joins", [], |row| row.get(0))
         .unwrap();
     assert_eq!(joins, 5, "the five fresh joins stay for later runs");
+}
+
+#[test]
+fn requests_skips_the_personal_space_and_a_request_it_cannot_clear() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, _b, household_id, invite_id, _link, _b_safety, _a_code) =
+        household_before_admit(&root, &net);
+    // B's waiting request no longer checks out, so its verdict is `cleared` and listing tries to clear it. The
+    // personal space's listing fails too: listing must skip the personal space entirely.
+    net.tamper_request(&household_id, &invite_id);
+    let personal_id = ok0(&net, &a, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+    net.set_list_invites_fails(&personal_id, true);
+    net.set_delete_join_fails(true);
+    let listed = ok0(&net, &a, "requests");
+    assert!(
+        listed["requests"]
+            .as_array()
+            .expect("a requests list")
+            .iter()
+            .all(|request| request["inviteId"] != invite_id),
+        "the uncleared request is skipped and the listing goes on: {listed}"
+    );
+
+    net.set_delete_join_fails(false);
+    let listed = ok0(&net, &a, "requests");
+    let cleared = listed["requests"]
+        .as_array()
+        .expect("a requests list")
+        .iter()
+        .find(|request| request["inviteId"] == invite_id)
+        .expect("the cleared request is listed once the clear goes through");
+    assert_eq!(cleared["status"], "cleared");
 }
