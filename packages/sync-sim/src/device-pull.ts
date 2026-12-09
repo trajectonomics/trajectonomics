@@ -5,7 +5,7 @@ import { headNOf, logStateOf } from "./device-log"
 import { sendRequest } from "./device-request"
 import type { Device, DeviceSpace } from "./device-types"
 import type { Reply } from "./relay"
-import type { Sim } from "./sim-types"
+import { addFailure, type Sim } from "./sim-types"
 
 /**
  * Sends a pull (ADR 0002, decision 5) from the device's cursor. A device with no log yet, or one whose
@@ -60,17 +60,39 @@ export function finishPull(
 		throw new Error(`pull refused with ${reply.status}: ${JSON.stringify(reply.body)}`)
 	const page = validatePullResponse(reply.body)
 	if (!page.ok) throw new Error(`pull page refused: ${page.code}`)
-	if (page.value.changes.some((change) => headNOf(space, change.log_head) === -1)) {
-		space.needsLog = true
-		startLogRead(sim, device, space, tick)
+	const unknown = page.value.changes.find((change) => headNOf(space, change.log_head) === -1)
+	if (unknown !== undefined) {
+		unknownHead(sim, device, space, unknown.seq, tick)
 		return
 	}
 	const state = logStateOf(sim, space)
 	if (state === undefined) return
 	processPage(sim, device, space, state, page.value.changes, space.cursor === 0, tick)
 	space.cursor = page.value.cursor
+	space.logRead = false
 	if (page.value.more) startPull(sim, device, space, tick)
 	else space.cleanEpoch = epoch
+}
+
+/**
+ * A page names a log head this log lacks. The first time, the device reads the log and pulls the same
+ * cursor again. A head still unknown right after a whole log read means the relay stores a change at a
+ * head its own log lacks: that is `unknown-head`, and the device stops reading the log for it.
+ */
+function unknownHead(
+	sim: Sim,
+	device: Device,
+	space: DeviceSpace,
+	seq: number,
+	tick: number,
+): void {
+	if (space.logRead) {
+		const detail = `space ${space.index} seq ${seq}: the change names a head the relay's log lacks`
+		addFailure(sim, "unknown-head", detail)
+		return
+	}
+	space.needsLog = true
+	startLogRead(sim, device, space, tick)
 }
 
 /**
@@ -94,6 +116,10 @@ export function finishLogRead(
 		last = entry.n
 	}
 	space.needsLog = false
-	if (body.more) startLogRead(sim, device, space, tick)
-	else startPull(sim, device, space, tick)
+	if (body.more) {
+		startLogRead(sim, device, space, tick)
+		return
+	}
+	space.logRead = true
+	startPull(sim, device, space, tick)
 }

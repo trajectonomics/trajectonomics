@@ -76,6 +76,8 @@ export type DeviceSpace = {
 	cleanEpoch: number | undefined
 	/** Set when a page names a log head this log lacks: the next pull is preceded by a log read (ADR 0004). */
 	needsLog: boolean
+	/** Set by a whole log read and cleared when the cursor moves: a head still unknown after it is the relay's fault. */
+	logRead: boolean
 	/** The space's `Sync-Generation`, from the first answer that carried one (relay ADR 0001, decision 5). */
 	generation: string | undefined
 	readonly waiting: Map<string, PulledChange>

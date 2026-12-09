@@ -5,9 +5,7 @@ import type { Reply } from "./relay"
 import { handleRelay } from "./relay-answer"
 import type { Sim } from "./sim-types"
 
-/** Test support: calls on a run's relay as a device would make them, at the run's tick. */
-
-let calls = 0
+/** Test support: calls on a run's relay as a device would make them, at the run's tick. The id is fixed: no test reads it back. */
 
 /** One request on a space of the run, as the account at `author` (its index), on `op` (push, pull or log). */
 export function callRelay(
@@ -21,12 +19,11 @@ export function callRelay(
 		readonly query?: Readonly<Record<string, string>>
 	},
 ): Reply {
-	calls += 1
 	const spaceId = sim.world.spaces[input.space ?? 0]?.spaceId ?? ""
 	return handleRelay(
 		sim.relay,
 		{
-			id: `test.${calls}`,
+			id: "test",
 			author: sim.world.accounts[input.author ?? 0]?.id ?? "",
 			method: input.method,
 			path: `/v1/spaces/${spaceId}/${input.op}`,

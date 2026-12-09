@@ -126,6 +126,12 @@ describe("a device's pull and its log read", () => {
 		)
 		expect(space.needsLog).toBe(false)
 		expect(lastRequest(sim)).toMatchObject({ body: { cursor: 4, limit: 50 } })
+		const again = device.outstanding?.id ?? ""
+		const page = { changes: [changeAtUnknownHead(sim, 5)], cursor: 5, more: false }
+		finishPull(sim, device, space, { id: again, status: 200, body: page, generation: null }, 0, 0)
+		expect(sim.failures.map((failure) => failure.kind)).toEqual(["unknown-head"])
+		expect(space.cursor).toBe(4)
+		expect(lastRequest(sim)).toMatchObject({ body: { cursor: 4, limit: 50 } })
 	})
 
 	test("a log answer that says more is read on from the last entry the device holds", () => {
