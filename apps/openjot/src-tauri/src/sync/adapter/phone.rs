@@ -340,7 +340,9 @@ fn device_id(
     slot: &Option<Session>,
 ) -> Result<Option<String>, &'static str> {
     if let Some(session) = slot {
-        return Ok(session.ledger().and_then(|space| space.state.device_id.clone()));
+        return Ok(session
+            .ledger()
+            .and_then(|space| space.state.device_id.clone()));
     }
     let conn = db.lock().map_err(|_| STORE_FAILED)?;
     let Some(row) = store::load(&conn).map_err(|_| STORE_FAILED)? else {
