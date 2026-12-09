@@ -954,7 +954,7 @@ fn an_approve_inside_an_open_sync_keeps_its_point_when_the_sync_aborts() {
 }
 
 #[test]
-fn a_quarantined_restore_counts_toward_the_hold_when_its_author_no_longer_administers_at_release() {
+fn a_quarantined_restore_from_a_writer_who_does_not_administer_counts_toward_the_hold_at_release() {
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);
     first.run(Input::LocalRecords {
@@ -1056,4 +1056,6 @@ fn a_quarantined_restore_by_an_account_that_writes_nothing_is_refused_at_release
     assert_eq!(refusals(&released), vec![(Some(9), "not-a-writer".to_string())]);
     assert_eq!(count(&released, VerdictKind::Held), 0);
     assert!(device.state.held.is_empty());
+    assert!(device.state.quarantined.is_empty());
+    assert!(device.state.quarantined_changes.is_empty());
 }

@@ -1,7 +1,7 @@
 {
   "id": "t7-writer-removed-mid-sync",
   "threat": "T7",
-  "description": "The relay buffers a writer's change, then serves a log that removes that writer before the sync's last page. bo's create waits in the sync while the page is not the last. When the log is adopted, bo holds no writing role at its head, so when the sync settles, his create is refused for good as not-a-writer: it is not applied, not counted in the hold and not kept waiting. ana's create, sent from another of her devices, applies.",
+  "description": "The relay buffers a writer's change, then serves a log that removes that writer before the sync's last page. bo's create waits in the sync while the page is not the last, and his clock-ahead create is quarantined (step 0). When the log is adopted, bo holds no writing role at its head (step 1), so when the sync settles, his buffered create is refused for good as not-a-writer: it is not applied, not counted in the hold and not kept waiting. ana's create, sent from another of her devices, applies (step 2). Once the clock catches up, the recheck releases bo's quarantined create and refuses it the same way (steps 3 and 4): a release settles against the log the device holds then.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -65,9 +65,18 @@
             "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
             "ciphertext": "Aalixtfj6ieewZ80AYJ_duY32SE5uRh5KvIDYm1s7s4PHjKBH7LRCF3gF3SaZUj7CyHyLPzd4raNjqK3IUzX2emteU2FaF9rQxNNvjWlIYkurlXtk8NbNTfSacTnbdexnKCdVZSKaRSrGOF6zTz66Ug3WmX2lwlZfTdzYtlgZfOwFxfgw6g6C-1BO5OUamr3lqV1Kn0_qdeDFwYLi1TObRmSRe8QS_WZIJBDPvpd9dxcHV8pF-wvn6UCgtrj11sLyLqWQr9dUHSGqJMOKpaJdjz9Op6-U_PgBg",
             "signature": "1sS620fjdoeSKqsu7t6I2k-sL_V6mv4zFimZ-4FKTOonuFpUVC7bCRMbEDRw8qKNuPwmxnAVAnaozZpyLKWdDw"
+          },
+          {
+            "seq": 6,
+            "blind_id": "0UFF7py1NZqb0QX-JZIMRw",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AdiNHa0-hN0VGanmGXmRxmB_KH7AUyThBB5bm3tWq8pCdhXW6J1W60MKtiXehY-JxsNig-P2lSmMXIOeVPLkXqIWWb7zIvypn6BZW9J8RmQ_aRcSGKgiWftJFprw9AG0NnrnAhKJEDjAseHkw1AU7-hKMeaztAdY1EMGKvPxvTGxIhG_CL6VLo2GJgBKQDzB40fSIaF4Hur7LCmjT1Iyr90t40CLsPFSWl5bIas4-U2Sg9dh19TgCx02apiy4goWEw3xeBuxPb7aPevFhXtKVKsR-OfqQbWtvg",
+            "signature": "p9IE_YMavRzO48C5r6tznc-sYZp2GDZzgF69_OvhPIisw4UYjYW35-gQAeDd7LgN6abgmc3He5R4eb2C6E4lDA"
           }
         ],
-        "cursor": 5,
+        "cursor": 6,
         "more": true
       }
     },
@@ -82,23 +91,36 @@
       "response": {
         "changes": [
           {
-            "seq": 6,
+            "seq": 7,
             "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
             "epoch": 1,
             "author": "acc-ana",
             "log_head": "rverTL5lVIHPHHaKA0lFM9bIapVIGxdVWjKXPhNBHxU",
-            "ciphertext": "AdiNHa0-hN0VGanmGXmRxmB_KH7AUyThBB5bm3tWq8pCdhXW6J1W60MKtiXehY-JxsNhguP2lSmMXIOeVPLkXqIWWb7zIvypn6BUW9J8RmQ_aRcSTv12Xv0dFprw9AG2YH6zVEOLRm3GsebnkVEU7-hKMeaztAdY1EMGKv7xvTGxIhG_COjAeoqAcgBKQDzB4RHWdfcpHLyuKimkTAAzr90t40CLsPFSWl5bLKs4-U2Sg9dh19TgCx02apiy4goWEw3xeBuxPb7ajvXluE2OKcSWadOsXzoO2A",
-            "signature": "PatO_EQlx0PUi-uvzZuOw8wCgZ_14xhUVX1doqh9c546o-GQ022PMkvTHoj6IhSywvufyEOawksdCCOSx9JSCw"
+            "ciphertext": "AbIdCpbzsy2Yn1rylGAyK1JV1rM1hQtV9764E9ZTE2bXBSShJ-cxiD2U7M9gPmiPqv0xKJLprjzVeImwWXV2uARL1TvWTp5WT7hHZCdDIW-px8NidNXCGxju8mZTsuZXykLDEEbcI45sLE3Dq84kbG0waqVRsKowZRTaLiTtzne3b3qiUV6JH9bIfT5s-tBx53WYnckrfFP9xA1qlIuJv0kX6AcXexyELnaDIXhLz6eoUuJ2MHM6ZxPnxBjnats84FNac8EdihRGiCg0U1Vk4-ZEnEFs079n2w",
+            "signature": "u405hOkmjZ-X3RIk0jQI-nkuC-IqFQIEjuo2-WJJZEL1XWqaNlv2rNz0rvJQP-87LywNo_sQ6kEY-OvSSRTVCw"
           }
         ],
-        "cursor": 6,
+        "cursor": 7,
         "more": false
       }
+    },
+    {
+      "client": "time",
+      "nowMs": 1796778000000
+    },
+    {
+      "client": "recheck"
     }
   ],
   "expect": {
     "steps": [
-      [],
+      [
+        {
+          "verdict": "refused",
+          "seq": 6,
+          "problem": "clock-ahead"
+        }
+      ],
       [
         {
           "verdict": "applied"
@@ -112,7 +134,15 @@
         },
         {
           "verdict": "applied",
-          "seq": 6
+          "seq": 7
+        }
+      ],
+      [],
+      [
+        {
+          "verdict": "refused",
+          "seq": 6,
+          "problem": "not-a-writer"
         }
       ]
     ],
@@ -165,7 +195,7 @@
       "quarantined": [],
       "waiting": [],
       "pending": [],
-      "highestSeq": 6,
+      "highestSeq": 7,
       "log": {
         "n": 2,
         "head": "aef7ab4cbe655481cf1c768a03494533d6c86a95481b17555a32973e13411f15"
