@@ -21,6 +21,7 @@ export type WireCode =
 	| "bad-envelope"
 	| "duplicate-envelope"
 	| "envelopes-mismatch"
+	| "too-many-invites"
 
 export type WireFailure = { readonly ok: false; readonly code: WireCode; readonly field: string }
 
@@ -91,4 +92,12 @@ export function lengthPrefixable(text: string): boolean {
 	} catch {
 		return false
 	}
+}
+
+/**
+ * An account id: a non-empty string that has a length-prefixed form (ADR 0003, decision 3). The
+ * format is otherwise open, since the log's own tests name accounts in plain words.
+ */
+export function isAccountId(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0 && lengthPrefixable(value)
 }

@@ -1,7 +1,7 @@
 import type { JsonObject } from "@trajectonomics/sync-core"
 import type { Output, Verdict } from "../engine"
 import type { ApplyResult } from "../store/apply"
-import type { Attempt } from "./attempt"
+import type { Attempt, SpaceAttempt } from "./attempt"
 import type { Counts, CycleSummary, RecordRef } from "./session"
 
 /** The device comparison a write reports (ADR-0095 §9). */
@@ -10,9 +10,16 @@ export type Comparison = NonNullable<Output["comparison"]>
 /** A cycle's summary before its attempt count is known. */
 export type Written = Omit<CycleSummary, "attempts">
 
-/** The applied values: the ones the comparison found (a join keeps none: the pull replaces its seeded row), then the written ones. */
-export function appliedOf(attempt: Attempt, result: ApplyResult): Map<string, JsonObject> {
-	const applied = new Map<string, JsonObject>(attempt.skipLocalEdits ? [] : attempt.before.applied)
+/**
+ * The applied values of one space: the ones the comparison found (a join keeps none: the pull replaces its seeded row),
+ * then the written ones.
+ */
+export function appliedOf(
+	attempt: Attempt,
+	space: SpaceAttempt,
+	result: ApplyResult,
+): Map<string, JsonObject> {
+	const applied = new Map<string, JsonObject>(attempt.skipLocalEdits ? [] : space.before.applied)
 	for (const [key, values] of result.applied) applied.set(key, values)
 	return applied
 }
@@ -25,17 +32,20 @@ export function reviewOf(result: ApplyResult): Map<string, string[] | null> {
 	return review
 }
 
-/** What a committed write reports: the pull's count, the verdicts, the records written and kept, and the comparison. */
+/**
+ * What a committed write reports: the changes pulled from every space, the verdicts of every space, the records the ledger
+ * wrote and kept, and the ledger's device comparison.
+ */
 export function summaryOf(
 	attempt: Attempt,
-	result: ApplyResult,
+	ledger: ApplyResult,
 	comparison: Comparison | undefined,
 ): Written {
 	return {
-		pulled: attempt.pulled,
-		verdicts: countsOf(attempt.feed.verdicts),
-		written: result.written.map(refOf),
-		review: [...result.review].map(([key, codes]) => ({ ...refOf(key), codes })),
+		pulled: attempt.spaces.reduce((sum, space) => sum + space.pulled, 0),
+		verdicts: countsOf(attempt.spaces.flatMap((space) => space.feed.verdicts)),
+		written: ledger.written.map(refOf),
+		review: [...ledger.review].map(([key, codes]) => ({ ...refOf(key), codes })),
 		comparison: comparison ?? null,
 	}
 }

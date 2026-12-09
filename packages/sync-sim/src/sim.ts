@@ -1,7 +1,7 @@
 import type { Random } from "@trajectonomics/sync-core"
 import { markerOf, SALT } from "./constants"
-import { createDevice } from "./device"
 import { newMemo } from "./memo"
+import { createModelDevice } from "./model-seam"
 import { newNetwork } from "./network"
 import { randomFrom, stream } from "./random"
 import { createRelay } from "./relay"
@@ -33,7 +33,7 @@ export function createSim(seed: number, bug: Bug | undefined): Sim {
 		net: newNetwork(seed),
 		nonce,
 		relay,
-		devices: world.devices.map((spec) => createDevice(world, spec, bug)),
+		devices: world.devices.map((spec) => createModelDevice(world, spec, bug)),
 		acked,
 		failures: [],
 		counts: {},

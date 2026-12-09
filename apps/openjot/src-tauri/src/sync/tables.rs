@@ -200,7 +200,11 @@ pub const DEVICE_ONLY: &[DeviceOnly] = &[
     },
     DeviceOnly {
         table: "sync_engine",
-        reason: "sync's own state: the engine state, the signed key bundle and the relay's origin on this phone; never a secret",
+        reason: "sync's own state: the device's row on this phone (the relay's origin, the signed key bundle, the ledger's space); never a secret",
+    },
+    DeviceOnly {
+        table: "sync_spaces",
+        reason: "sync's own state: each space's engine state on this phone; never a secret",
     },
 ];
 

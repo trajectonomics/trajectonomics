@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite"
 import { formatClock, type JsonObject, type RecordState, setField } from "@trajectonomics/sync-core"
 import { keyOf, localValues } from "./mapping"
-import type { StoredRecord } from "./tables"
+import type { StoredRecord } from "./tables-records"
 
 /** A device id in sync-core's clock format: 16 lowercase hex characters. */
 export const DEVICE = "00000000000000aa"

@@ -1,3 +1,4 @@
+import { authorFile } from "./author-file"
 import { basicCases } from "./cases-basic"
 import { mainCases } from "./cases-main"
 import { mergeFile } from "./cases-merge"
@@ -10,11 +11,13 @@ import { currenciesFile } from "./currencies-file"
 import { deletionFile } from "./deletion-file"
 import { linedJson } from "./format"
 import { holdFile } from "./hold-file"
+import { inviteFile } from "./invite-file"
 import { jsonFile } from "./json-file"
 import { ledgerFile } from "./ledger-file"
 import { LOG_DEFS } from "./log-defs"
 import { logFile } from "./log-file"
 import { scenarioFiles } from "./scenario-file"
+import { shareFile } from "./share-file"
 import { validityFile } from "./validity-file"
 import { wireFile } from "./wire-file"
 
@@ -31,6 +34,7 @@ const LINED = new Set([
 	"wire.json",
 	"ledger.json",
 	"merge.json",
+	"author.json",
 ])
 
 async function buildFiles(): Promise<Record<string, object>> {
@@ -58,6 +62,9 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"wire.json": await wireFile(),
 		"change.json": await changeFile(),
 		"deletion.json": await deletionFile(),
+		"invite.json": await inviteFile(),
+		"author.json": await authorFile(),
+		"share-records.json": await shareFile(),
 		...(await scenarioFiles()),
 	}
 }

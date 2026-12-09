@@ -1,0 +1,51 @@
+import { TIMEOUT_TICKS } from "./constants"
+import type { Device } from "./device"
+import { retryQuarantine } from "./device-apply"
+import { noteGeneration } from "./device-generation"
+import { finishLogRead, finishPull, startPull } from "./device-pull"
+import { finishPush, startPush } from "./device-push"
+import type { Reply } from "./relay"
+import type { Sim } from "./sim-types"
+
+/** The device's push or pull for a space, as the `push` and `pull` events send it. */
+export function syncOf(sim: Sim, device: Device, space: number, kind: "push" | "pull"): void {
+	const copy = device.spaces.get(space)
+	if (copy === undefined) return
+	if (kind === "push") startPush(sim, device, copy, sim.tick)
+	else startPull(sim, device, copy, sim.tick)
+}
+
+/** The id of the push in flight, or `undefined` when the request in flight is not a push. */
+export function pushIdOf(device: Device): string | undefined {
+	const request = device.outstanding
+	return request?.op === "push" ? request.id : undefined
+}
+
+/** A request that has waited past the timeout is dropped. */
+export function expireOf(sim: Sim, device: Device): void {
+	const sent = device.outstanding?.sent
+	if (sent !== undefined && sim.tick - sent >= TIMEOUT_TICKS) device.outstanding = undefined
+}
+
+/** A crash loses the request the device has in flight. */
+export function crashOf(device: Device): void {
+	device.outstanding = undefined
+}
+
+/** Each of the device's spaces retries its quarantined clocks. */
+export function retryOf(sim: Sim, device: Device): void {
+	for (const copy of device.spaces.values()) retryQuarantine(sim, device, copy, sim.tick)
+}
+
+/** An answer from the network takes effect when it is the answer to the request in flight. */
+export function receiveOf(sim: Sim, device: Device, reply: Reply): void {
+	const outstanding = device.outstanding
+	if (outstanding === undefined || outstanding.id !== reply.id) return
+	device.outstanding = undefined
+	const space = device.spaces.get(outstanding.space)
+	if (space === undefined) return
+	noteGeneration(sim, space, reply.generation)
+	if (outstanding.op === "push") finishPush(sim, space, outstanding, reply)
+	else if (outstanding.op === "log") finishLogRead(sim, device, space, reply, sim.tick)
+	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
+}

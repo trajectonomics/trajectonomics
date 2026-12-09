@@ -1,7 +1,8 @@
 import type { Database } from "bun:sqlite"
 
-/** The six sync tables of schema step 7 (ADR-0095 §3). */
+/** The sync tables of schema steps 7 and 8 (ADR-0095 §3). */
 const SYNC_TABLES: readonly string[] = [
+	"sync_device",
 	"sync_state",
 	"sync_record",
 	"sync_seq",

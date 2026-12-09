@@ -45,6 +45,7 @@ export {
 } from "./password"
 export { unwrapArkWithPassword, wrapArkWithPassword } from "./password-wrap"
 export * from "./public-ledger"
+export * from "./public-sharing"
 export * from "./public-spaces"
 export {
 	BLIND_ID_BYTES,

@@ -3,16 +3,19 @@ import { SyncError } from "../../src/index"
 import { expandInputs } from "../../src/vector-inputs"
 import type { Handler, Inputs, VectorCase } from "./helpers"
 import { LOG_DEFS } from "./log-defs"
+import { AUTHOR_OPS } from "./ops-author"
 import { BUNDLE_OPS } from "./ops-bundle"
 import { CHANGE_OPS } from "./ops-change"
 import { DELETION_OPS } from "./ops-deletion"
 import { ENVELOPE_OPS } from "./ops-envelope"
 import { HOLD_OPS } from "./ops-hold"
+import { INVITE_OPS } from "./ops-invite"
 import { JSON_OPS } from "./ops-json"
 import { KEY_OPS } from "./ops-keys"
 import { LEDGER_OPS } from "./ops-ledger"
 import { MERGE_OPS } from "./ops-merge"
 import { RECORD_OPS } from "./ops-records"
+import { SHARE_OPS } from "./ops-share"
 import { SPACE_OPS } from "./ops-spaces"
 import { WRAP_OPS } from "./ops-wraps"
 
@@ -29,6 +32,9 @@ const OPS: Record<string, Handler> = {
 	...LEDGER_OPS,
 	...SPACE_OPS,
 	...DELETION_OPS,
+	...INVITE_OPS,
+	...AUTHOR_OPS,
+	...SHARE_OPS,
 }
 
 /** Runs one operation. A `SyncError` is part of the expected output, so it becomes `{ error }`. */

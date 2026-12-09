@@ -28,7 +28,8 @@ sync/adapter/
 │                 behind one Mutex, so one sync runs at a time
 ├── json.rs       the one reader for JSON from a relay
 ├── relay.rs      RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
-├── store.rs      the device-only table sync_engine: engine state, bundle, relay URL, account id
+├── store.rs      the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
+│                 and sync_spaces (one engine state per space)
 ├── keys.rs       the secrets in memory, and the keystore blob's format
 ├── driver.rs     one sync run
 ├── copy.rs       the daily copy
@@ -114,9 +115,11 @@ The tests use a `RelayPort` over the engine's in-memory `TestRelay`. Make that r
 
 ## What is stored (`store.rs`)
 
-- **A new device-only table**, `sync_engine`, with one row: the engine state JSON, the signed bundle
-  JSON, the relay URL, the account id and the time of the last finished run. Register it in
-  `tables.rs` `DEVICE_ONLY` and list it in `docs/sync-tables.md`.
+- **Two device-only tables.** `sync_engine` has one row: the signed bundle JSON, the relay URL, the
+  account id, the time of the last finished run and `ledger_space`, the space whose records map to
+  OpenJot's tables. `sync_spaces` has one row per space the phone syncs, with that space's engine
+  state JSON (#1357). Both are registered in `tables.rs` `DEVICE_ONLY` and listed in
+  `docs/sync-tables.md`. An older `sync_engine.engine_json` moves to `sync_spaces` on start.
 - **No secret goes in SQLite.** The relay token and the account root key (ARK) live only in the
   keystore blob.
 
@@ -172,7 +175,7 @@ killed during a push leaves that batch unknown, so its records stay dirty until 
      - **`Apply { records }`:** lock the database, `BEGIN IMMEDIATE`, then `mapper::apply` and
        `mapper::retry_held`. Save the engine state in the same transaction, then `COMMIT`. The
        in-memory state becomes the new one only after the commit. If the commit fails, reload the
-       state from `sync_engine` and stop the run with `store-failed`. So a crash never leaves the
+       state from `sync_spaces` and stop the run with `store-failed`. So a crash never leaves the
        cursor ahead of the rows it covers, or the rows ahead of a cursor that would bring them again.
        Applying twice is harmless, because `apply` is idempotent. In the same transaction the device's clock
        advances past every incoming clock (`advance_clock`), so a later local write is never older than a record

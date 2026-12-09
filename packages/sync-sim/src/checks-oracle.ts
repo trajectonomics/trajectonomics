@@ -4,7 +4,7 @@ import {
 	mergeRecords,
 	type RecordState,
 } from "@trajectonomics/sync-core"
-import { keyOf } from "./device-types"
+import { keyOf } from "./record-key"
 import { addFailure, type Sim } from "./sim-types"
 
 /** A copy of a space's state, by label: the relay's rows or a device's records. */
