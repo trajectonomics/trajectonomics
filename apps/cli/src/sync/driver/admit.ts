@@ -1,5 +1,6 @@
 import { type AppError, fail, isAppError } from "../../errors"
 import { relayError } from "../relay/failure"
+import { readSpace } from "../store/tables"
 import { type Admitted, admitted } from "./admit-write"
 import { pullCycle } from "./cycle"
 import { checkListed, type InviteRecord, inviteRecordOf, type Verified } from "./invite-records"
@@ -22,8 +23,9 @@ export async function admitRequest(
 	const invite = inviteRecordOf(session, input.inviteId)
 	if (invite === undefined || invite === "malformed") return fail("sync_request_unknown")
 	if (invite === "gone") return fail("sync_invite_expired")
-	const storedDeleted = await deletedRefusal(session, invite.spaceId)
-	if (storedDeleted !== undefined) return storedDeleted
+	// A space this device holds as deleted makes no relay call; one it does not hold yet is left to the pull.
+	if (readSpace(session.db, invite.spaceId)?.meta.deleted === true)
+		return fail("sync_space_deleted")
 	const pulled = await pullCycle(session)
 	if (isAppError(pulled)) return pulled
 	const manager = await managerRefusal(session, invite)
@@ -32,17 +34,6 @@ export async function admitRequest(
 	if (isAppError(verified)) return verified
 	if (!codeMatches(input.code, verified.safetyCode)) return fail("sync_code_mismatch")
 	return admitted(session, invite, verified)
-}
-
-/**
- * The refusal for a space this device already holds as deleted by its owner, checked before the pull so a deleted
- * space makes no relay call at all from `admit`. A space this device does not hold yet loads as an error here and
- * is left to the pull, which starts it when the space is named, exactly as before.
- */
-async function deletedRefusal(session: Session, spaceId: string): Promise<AppError | undefined> {
-	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
-	if (isAppError(loaded)) return undefined
-	return loaded.state.deleted ? fail("sync_space_deleted") : undefined
 }
 
 /** Owners and admins manage an invite, and only an owner grants the `admin` role (ADR 0004, decision 2). */

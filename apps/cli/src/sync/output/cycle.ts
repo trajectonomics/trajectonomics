@@ -76,7 +76,7 @@ const cycleShape = {
 	deleted_spaces: z
 		.array(z.string())
 		.describe(
-			"The deleted spaces this run reports because no earlier pull or push had reported them. Empty once reported.",
+			"The spaces their owner deleted that no earlier pull or push had reported. Only sync pull and sync push report them; other commands give an empty list.",
 		),
 }
 
