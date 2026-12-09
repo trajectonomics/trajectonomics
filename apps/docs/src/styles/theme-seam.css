@@ -144,11 +144,14 @@
 /*
  * The highlighted search result takes the secondary ground too, as the sidebar's active row does. On the
  * accent fill its muted breadcrumb read at 1.47:1 (trajectonomics#1502); on the secondary ground it reads
- * at 6.59:1.
+ * at 6.59:1. The secondary ground is only 1.08:1 against the other rows, so an inset ring on the ring
+ * role marks the row at 3:1 or more (WCAG 1.4.11).
  */
 [role="dialog"] [role="option"][aria-selected="true"] {
 	background-color: var(--ds-color-secondary);
 	color: var(--ds-color-foreground);
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: -2px;
 }
 
 /*
