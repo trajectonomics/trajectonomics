@@ -158,7 +158,8 @@ jobs:
         # Scale 1 is the default budget. The targets without Argon2 take about 16 CPU-minutes at scale 1 on
         # prameubuntu (measured 16.1 on 2026-12-08, #1419 PR 3), which leaves room under the 100-minute limit on
         # a slower runner. The Argon2 targets stay out (SYNC_FUZZ_ARGON2 is unset): they take about 160
-        # CPU-minutes at scale 1, and password-open's answers differ from the oracle's.
+        # CPU-minutes at scale 1. Run them by hand with SYNC_FUZZ_ARGON2=1 (password-open alone: differences=0
+        # in 530 s on 2026-12-09).
         env:
           SYNC_FUZZ_SEED: ${{ inputs.seed || format('nightly-{0}-{1}', github.run_id, github.run_attempt) }}
           SYNC_FUZZ_SCALE: "1"
