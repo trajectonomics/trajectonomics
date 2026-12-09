@@ -322,7 +322,11 @@ envelope is (root ADR 0008, decision 2). The network, the clock, randomness, SQL
 - **A new storage generation** (the relay was restored): the device pulls from `seq` 0, appends the
   log entries the relay lacks, puts its bundle back when `GET /v1/me` answers `keys_held`, and
   marks for push every record whose version the relay lacks. That pull is not a first pull, so the
-  hold applies (root ADR 0002, decision 11).
+  hold applies (root ADR 0002, decision 11). The device also drops its open sync and its held,
+  quarantined and waiting changes, because their `seq`s name other changes under the new
+  generation; the pull from 0 brings back whichever of them the restored relay still holds, as
+  OpenJot does. The first generation a device sees is only recorded. The vector
+  `t2-relay-restored-from-backup` pins each of these (#1428).
 
 ## Considered options
 

@@ -1,21 +1,8 @@
 import { fixedHex } from "./helpers"
 import type { Definition } from "./scenario-definition"
-import {
-	baseStart,
-	clockAt,
-	deviceOf,
-	FIVE,
-	headAt,
-	NOW_MS,
-	pullOf,
-	txnFields,
-} from "./scenario-helpers"
+import { baseStart, FIVE, headAt, NOW_MS, pullOf, txnFields } from "./scenario-helpers"
 import { builderFor } from "./scenario-wire"
-
-const DAY_MS = 86_400_000
-
-/** A delete: the change sets `deleted` at a clock of its own. */
-const deleteFields = (by: string) => ({ deleted: [true, clockAt(NOW_MS - 30_000, deviceOf(by))] })
+import { deleteFields, openStateSteps } from "./scenarios-step2-restore-open"
 
 /** The T2 row (ADR 0002, decision 11): a relay restored from a backup answers under a new storage generation. */
 export function restoreScenarios(): Definition[] {
@@ -28,20 +15,12 @@ export function restoreScenarios(): Definition[] {
 			id: "t2-relay-restored-from-backup",
 			threat: "T2",
 			description:
-				"The relay is restored from a backup and answers under a new storage generation, so its seqs and cursors are behind the device's. The device starts its sync again from seq 0 and drops its open state, including the clock-ahead change quarantined in step 1, whose seq names another change now (steps 2 and 3). An older version of a record and a create still apply. The restart is not a first pull, so the hold applies: two deletes over seven records are held (step 4). Nothing the restored relay lacks is read as deleted.",
+				"The relay is restored from a backup and answers under a new storage generation, so its seqs and cursors are behind the device's. The first generation the device sees is only recorded: a page that goes back is still a rollback (step 1). Before the restore the device holds open state of every kind: a quarantined clock-ahead change, a change waiting for epoch 2's keys, two held deletes (step 2) and an open sync (step 3). The new generation (step 4) starts the sync again from seq 0 and drops all of it, because each seq names another change now: the open sync's change never settles (step 5) and the end state has nothing held, quarantined, waiting or pending except what the restored relay serves. An older version of a record and a create still apply (step 5). The restart is not a first pull, so the hold applies: two deletes over seven records are held (step 6). Nothing the restored relay lacks is read as deleted.",
 			start: baseStart({ records: FIVE }),
 			steps: [
 				{ relay: "generation", generation: generation1 },
-				pullOf([
-					restored.change({
-						by: "bo",
-						seq: 5,
-						head,
-						id: "t9",
-						fields: txnFields(900, "later", NOW_MS + 2 * DAY_MS, "bo"),
-					}),
-					restored.honest(6, "bo", head, { id: "t6" }),
-				]),
+				pullOf([], 3),
+				...openStateSteps(restored, head),
 				{ relay: "generation", generation: generation2 },
 				pullOf(
 					[
@@ -63,10 +42,15 @@ export function restoreScenarios(): Definition[] {
 			],
 			verdicts: [
 				[],
+				[{ verdict: "warned", problem: "rolled-back" }],
 				[
 					{ verdict: "refused", seq: 5, problem: "clock-ahead" },
 					{ verdict: "applied", seq: 6 },
+					{ verdict: "refused", seq: 7, problem: "unknown-epoch" },
+					{ verdict: "held", seq: 8 },
+					{ verdict: "held", seq: 9 },
 				],
+				[],
 				[],
 				[
 					{ verdict: "applied", seq: 1 },
