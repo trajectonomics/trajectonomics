@@ -17,7 +17,12 @@ use super::vectors::{PENDING_OPS, run_case};
 /// oracle-only ops answer as their TypeScript targets do: `envelopes` and `record-plaintext`. An op this crate does
 /// not mirror yet (`PENDING_OPS`) answers `{unmirrored}`: there is nothing to compare, and the driver says so.
 pub fn answer(op: &str, inputs: &JsonValue) -> JsonValue {
-    if PENDING_OPS.contains(&op) {
+    answer_with(op, inputs, PENDING_OPS)
+}
+
+/// [`answer`] with the pending list named, so a test can reach the unmirrored path while [`PENDING_OPS`] is empty.
+pub fn answer_with(op: &str, inputs: &JsonValue, pending: &[&str]) -> JsonValue {
+    if pending.contains(&op) {
         return object(vec![("unmirrored", text(op))]);
     }
     match op {
@@ -279,5 +284,165 @@ mod tests {
         ]);
         let back = parse(&to_json_line(&value)).expect("the writer's line parses");
         assert_eq!(to_json_line(&back), to_json_line(&value));
+    }
+
+    fn inputs(text: &str) -> JsonValue {
+        parse(text).expect("the test's inputs parse")
+    }
+
+    fn member<'a>(value: &'a JsonValue, name: &str) -> &'a JsonValue {
+        value.get(name).unwrap_or_else(|| panic!("`{name}` is present"))
+    }
+
+    #[test]
+    fn a_handled_op_answers_as_run_case_answers() {
+        let given = inputs(r#"{"name":"identity"}"#);
+        assert_eq!(answer("label", &given), run_case("label", &given));
+        assert_eq!(
+            answer_with("label", &given, &[]),
+            run_case("label", &given)
+        );
+    }
+
+    #[test]
+    fn a_pending_op_answers_unmirrored_and_nothing_else() {
+        let given = inputs(r#"{"name":"identity"}"#);
+        let expected = object(vec![("unmirrored", text("share-record"))]);
+        assert_eq!(
+            answer_with("share-record", &given, &["share-record"]),
+            expected
+        );
+        // The pending check comes first, even for an op the oracle handles itself.
+        assert_eq!(
+            answer_with("envelopes", &given, &["envelopes"]),
+            object(vec![("unmirrored", text("envelopes"))])
+        );
+    }
+
+    #[test]
+    fn a_valid_envelope_list_answers_its_hash() {
+        let sealed = "ab".repeat(113);
+        let given = inputs(&format!(
+            r#"{{"envelopes":[{{"recipient":"acc-ana","epoch":1,"sealed":"{sealed}"}}]}}"#
+        ));
+        let want = envelopes_hash(&[Envelope {
+            recipient: "acc-ana".to_string(),
+            epoch: 1,
+            sealed: vec![0xab; 113],
+        }])
+        .unwrap();
+        let reply = envelopes_answer(&given);
+        assert_eq!(member(&reply, "valid"), &JsonValue::Bool(true));
+        assert_eq!(member(&reply, "hash"), &text(&to_hex(&want)));
+        assert_eq!(answer("envelopes", &given), reply);
+        // A missing list is an empty one, which hashes as the empty list does.
+        let empty = envelopes_answer(&inputs("{}"));
+        assert_eq!(member(&empty, "valid"), &JsonValue::Bool(true));
+        assert_eq!(
+            member(&empty, "hash"),
+            &text(&to_hex(&envelopes_hash(&[]).unwrap()))
+        );
+    }
+
+    #[test]
+    fn a_list_with_a_non_envelope_entry_answers_bad_envelope() {
+        for given in [
+            r#"{"envelopes":[{"recipient":"","epoch":1,"sealed":"00"}]}"#,
+            r#"{"envelopes":[{"epoch":1,"sealed":"00"}]}"#,
+            r#"{"envelopes":[{"recipient":"acc-ana","epoch":1.5,"sealed":"00"}]}"#,
+            r#"{"envelopes":[{"recipient":"acc-ana","epoch":-1,"sealed":"00"}]}"#,
+            r#"{"envelopes":[{"recipient":"acc-ana","epoch":4294967296,"sealed":"00"}]}"#,
+        ] {
+            let reply = envelopes_answer(&inputs(given));
+            assert_eq!(member(&reply, "valid"), &JsonValue::Bool(false), "{given}");
+            assert_eq!(
+                member(&reply, "hashError"),
+                &text("bad-envelope"),
+                "{given}"
+            );
+        }
+    }
+
+    #[test]
+    fn envelopes_that_cannot_be_hashed_name_the_hash_refusal() {
+        // A duplicate (recipient, epoch): every entry is a wire envelope, so the list reaches the hash.
+        let duplicate = r#"{"envelopes":[
+            {"recipient":"acc-ana","epoch":1,"sealed":"00"},
+            {"recipient":"acc-ana","epoch":1,"sealed":"11"}
+        ]}"#;
+        let reply = envelopes_answer(&inputs(duplicate));
+        assert_eq!(member(&reply, "valid"), &JsonValue::Bool(false));
+        assert_eq!(member(&reply, "hashError"), &text("invalid-input"));
+        // A sealed value of the wrong length is invalid for the same reason.
+        let short = r#"{"envelopes":[{"recipient":"acc-ana","epoch":1,"sealed":"00"}]}"#;
+        let reply = envelopes_answer(&inputs(short));
+        assert_eq!(member(&reply, "hashError"), &text("invalid-input"));
+    }
+
+    #[test]
+    fn envelopes_with_a_sealed_value_that_is_not_hex_answer_the_error() {
+        let given = r#"{"envelopes":[{"recipient":"acc-ana","epoch":1,"sealed":"zz"}]}"#;
+        assert_eq!(
+            envelopes_answer(&inputs(given)),
+            object(vec![("error", text("invalid-input"))])
+        );
+    }
+
+    #[test]
+    fn a_valid_record_plaintext_answers_the_record() {
+        let record =
+            r#"{"device":"dev-1","fields":{},"id":"acct-cash","type":"account","v":1}"#;
+        let given = inputs(&format!(r#"{{"text":{record:?}}}"#));
+        let reply = record_plaintext_answer(&given);
+        assert_eq!(member(&reply, "ok"), &JsonValue::Bool(true));
+        let record = member(&reply, "record");
+        assert_eq!(member(record, "type"), &text("account"));
+        assert_eq!(member(record, "id"), &text("acct-cash"));
+        assert_eq!(member(record, "device"), &text("dev-1"));
+        assert_eq!(member(record, "v"), &JsonValue::Int(1));
+        assert_eq!(answer("record-plaintext", &given), reply);
+    }
+
+    #[test]
+    fn a_refused_record_plaintext_answers_its_error_code() {
+        for given in [
+            r#"{"text":"not json"}"#,
+            r#"{"text":"{}"}"#,
+            r#"{"text":"{\"device\":\"d\",\"fields\":{},\"id\":\"i\",\"type\":\"t\",\"v\":2}"}"#,
+        ] {
+            assert_eq!(
+                record_plaintext_answer(&inputs(given)),
+                object(vec![("error", text("invalid-plaintext"))]),
+                "{given}"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "an envelope that passed wire_envelope has a text recipient")]
+    fn to_envelope_requires_the_recipient_wire_envelope_checked() {
+        let entry = inputs(r#"{"epoch":1,"sealed":"00"}"#);
+        let _ = to_envelope(&entry);
+    }
+
+    #[test]
+    #[should_panic(expected = "an envelope that passed wire_envelope has an integer epoch")]
+    fn to_envelope_requires_the_integer_epoch_wire_envelope_checked() {
+        let entry = inputs(r#"{"recipient":"acc-ana","epoch":"1","sealed":"00"}"#);
+        let _ = to_envelope(&entry);
+    }
+
+    #[test]
+    fn to_envelope_refuses_a_sealed_value_that_is_not_present_text_or_hex() {
+        // The oracle's sealed values are hex (`from_hex`), as `hexEnvelopes` writes them.
+        for given in [
+            r#"{"recipient":"acc-ana","epoch":1}"#,
+            r#"{"recipient":"acc-ana","epoch":1,"sealed":7}"#,
+            r#"{"recipient":"acc-ana","epoch":1,"sealed":"zz"}"#,
+            r#"{"recipient":"acc-ana","epoch":1,"sealed":"0"}"#,
+        ] {
+            let error = to_envelope(&inputs(given)).unwrap_err();
+            assert_eq!(error.code, SyncErrorCode::InvalidInput, "{given}");
+        }
     }
 }

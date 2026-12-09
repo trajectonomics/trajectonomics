@@ -172,7 +172,7 @@ fn check_millis(now_ms: u64) -> Result<(), ClockError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sync::core::jcs::JsonValue;
+    use crate::sync::core::jcs::{JsonValue, canonicalize};
 
     const VECTORS: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -189,33 +189,14 @@ mod tests {
         cases
             .iter()
             .filter(|c| matches!(c.get("op"), Some(JsonValue::Str(found)) if found == op))
-            .map(to_serde)
+            .map(|case| {
+                // Canonicalize with the crate's JCS, then read it back as serde. A clock case holds
+                // no ill-formed text and no float, so canonicalizing it cannot refuse.
+                let canonical =
+                    canonicalize(case).expect("a clock case holds no ill-formed text");
+                serde_json::from_str(&canonical).expect("canonical JSON parses")
+            })
             .collect()
-    }
-
-    /// A harness value as the serde value these assertions read. A clock case holds no ill-formed text;
-    /// one outside them is read lossily, as only its presence matters there.
-    fn to_serde(value: &JsonValue) -> serde_json::Value {
-        match value {
-            JsonValue::Null => serde_json::Value::Null,
-            JsonValue::Bool(flag) => serde_json::Value::Bool(*flag),
-            JsonValue::Int(number) => serde_json::Value::Number((*number).into()),
-            JsonValue::Float(number) => serde_json::Number::from_f64(*number)
-                .map_or(serde_json::Value::Null, serde_json::Value::Number),
-            JsonValue::Str(text) => serde_json::Value::String(text.clone()),
-            JsonValue::IllFormed(units) => {
-                serde_json::Value::String(String::from_utf16_lossy(units))
-            }
-            JsonValue::Array(items) => {
-                serde_json::Value::Array(items.iter().map(to_serde).collect())
-            }
-            JsonValue::Object(members) => serde_json::Value::Object(
-                members
-                    .iter()
-                    .map(|(name, item)| (name.clone(), to_serde(item)))
-                    .collect(),
-            ),
-        }
     }
 
     #[test]
