@@ -34,6 +34,7 @@ object SyncKeystore {
     private const val KEY_RECOVERY = "recovery"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val TAG_BITS = 128
+    private const val GCM_IV_BYTES = 12
     private const val SEPARATOR = ":"
     private const val TAG = "SyncKeystore"
 
@@ -118,7 +119,8 @@ object SyncKeystore {
         if (sealedRecovery != null) {
             val recovery = try {
                 openValue(sealedRecovery)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                Log.w(TAG, "recovery key did not open: ${t.javaClass.name}")
                 null
             }
             if (recovery != null) json.put("recoveryKey", recovery)
@@ -128,16 +130,23 @@ object SyncKeystore {
 
     /** The blob and the recovery key, each sealed and read back. Null when either one fails. */
     private fun sealBoth(blob: String, recoveryKey: String): SealedKeys? {
-        val sealedBlob = seal(blob) ?: return null
+        // One key for both values, so a key made between the two can never split them.
+        val key = try {
+            keyForSealing()
+        } catch (t: Throwable) {
+            Log.w(TAG, "no key to seal with: ${t.javaClass.name}")
+            return null
+        }
+        val sealedBlob = seal(blob, key) ?: return null
         if (recoveryKey.isEmpty()) return SealedKeys(sealedBlob, null)
-        val sealedRecovery = seal(recoveryKey) ?: return null
+        val sealedRecovery = seal(recoveryKey, key) ?: return null
         return SealedKeys(sealedBlob, sealedRecovery)
     }
 
     /** `iv:cipher` for [text], kept only when it opens to [text] again. Null when it does not. */
-    private fun seal(text: String): String? = try {
+    private fun seal(text: String, key: SecretKey): String? = try {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, keyForSealing())
+        cipher.init(Cipher.ENCRYPT_MODE, key)
         val iv = cipher.iv
         val encrypted = cipher.doFinal(text.toByteArray(Charsets.UTF_8))
         val sealed = encode(iv) + SEPARATOR + encode(encrypted)
@@ -157,6 +166,8 @@ object SyncKeystore {
         if (parts.size != 2 || parts[0].isEmpty() || parts[1].isEmpty()) return null
         val iv = decode(parts[0]) ?: return null
         val encrypted = decode(parts[1]) ?: return null
+        // GCM's IV is 12 bytes. Any other length is a damaged value, not a fault.
+        if (iv.size != GCM_IV_BYTES) return null
         val key = existingKey() ?: return null
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -169,10 +180,17 @@ object SyncKeystore {
         }
     }
 
-    /** The key the values are sealed with. Null when its alias is gone. It is never made here. */
+    /**
+     * The key the values are sealed with. Null when its alias is gone. It is never made here.
+     *
+     * `getKey`, not `getEntry`: from Android 12, `getEntry` answers null for any Keystore failure,
+     * so a passing fault would read as a lost key and boot would drop the sync state. `getKey`
+     * answers null only when the key is not found and throws otherwise, which `load` reports as
+     * `error`. Before Android 12 a failed daemon call can still look like a missing key.
+     */
     private fun existingKey(): SecretKey? {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        return (store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        return store.getKey(KEY_ALIAS, null) as? SecretKey
     }
 
     /** The key the values are sealed with, made when its alias is missing. */
