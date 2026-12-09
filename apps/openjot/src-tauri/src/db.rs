@@ -2306,6 +2306,15 @@ pub fn recurring_posting_id(rule_id: &str, due: NaiveDate) -> String {
     stable_uuid_v8("openjot.recurring-posting", &[rule_id, date.as_str()])
 }
 
+/// The start of `day` in the phone's local offset, in the form the app stamps times with (`2026-12-09T00:00:00+07:00`).
+/// `None` when the local clock has no midnight that day.
+fn local_day_start(day: NaiveDate) -> Option<String> {
+    day.and_hms_opt(0, 0, 0)?
+        .and_local_timezone(Local)
+        .earliest()
+        .map(|start| start.to_rfc3339())
+}
+
 /// A posting exists when its record is live, or when this phone deleted it: a posting the person
 /// deleted is never posted again here (ADR 0023).
 fn posting_exists(conn: &Connection, id: &str) -> Result<bool, String> {
@@ -2320,8 +2329,11 @@ fn posting_exists(conn: &Connection, id: &str) -> Result<bool, String> {
 
 /// Posts a record for every occurrence of an active recurring rule dated on or
 /// before `today`, catching up on missed runs, and moves each rule's
-/// `next_run_date` past `today`. Everything happens in one transaction, so a
-/// second call posts nothing new. Returns the number of records posted.
+/// `next_run_date` past `today`. Each posting's `created_at` is its due day's
+/// start (`local_day_start`), so the same rule on two phones stamps one value
+/// and a balance check made that day already includes it (ADR 0009).
+/// Everything happens in one transaction, so a second call posts nothing new.
+/// Returns the number of records posted.
 pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, String> {
     let tx = conn
         .unchecked_transaction()
@@ -2387,6 +2399,9 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                 due = next_occurrence(due, &rule.frequency, rule.day_of_month);
                 continue;
             }
+            // The posting is dated its due day's start, not the time it is posted (ADR 0009): a check made that day
+            // already has the rent in it. `updated_at` is the time it was posted.
+            let created_at = local_day_start(due).unwrap_or_else(|| now.clone());
             let post = || -> Result<(), String> {
                 tx.execute(
                     "INSERT INTO records (
@@ -2394,7 +2409,7 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                         account_id, category_id, payee_raw, payee_normalized, note,
                         source, parse_status, is_reviewed, recurring_rule_id, created_at, updated_at,
                         pocket_id, to_account_id, to_pocket_id, counts_as_income
-                     ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?11,
+                     ) VALUES (?1, ?2, ?3, 'THB', ?4, NULL, ?5, ?6, ?7, ?8, ?9, 'recurring', 'ok', 1, ?10, ?11, ?16,
                                ?12, ?13, ?14, ?15)
                      ON CONFLICT(id) DO NOTHING",
                     params![
@@ -2408,11 +2423,12 @@ pub fn post_due_recurring(conn: &Connection, today: NaiveDate) -> Result<usize, 
                         payee_norm,
                         rule.note,
                         rule.id,
-                        now,
+                        created_at,
                         rule.pocket_id,
                         rule.to_account_id,
                         rule.to_pocket_id,
-                        if rule.counts_as_income { 1 } else { 0 }
+                        if rule.counts_as_income { 1 } else { 0 },
+                        now
                     ],
                 )
                 .map_err(|e| format!("post recurring record: {e}"))?;
@@ -2786,6 +2802,105 @@ mod tests {
             count_rows(&conn, "SELECT COUNT(*) FROM records WHERE recurring_rule_id = 'rule'"),
             1
         );
+        cleanup(&path);
+    }
+
+    /// A cash rent of 5,000 whose first posting is due on `first_due`, then every `frequency`.
+    fn add_cash_rent(conn: &Connection, first_due: &str, frequency: &str) {
+        conn.execute(
+            "INSERT INTO recurring_rules (id, kind, amount_satang, account_id, payee_raw, tag_ids, frequency,
+                                          next_run_date, active, counts_as_income)
+             VALUES ('rule_rent', 'spending', 500000, 'cash', 'Landlord', '[]', ?1, ?2, 1, 1)",
+            params![frequency, first_due],
+        )
+        .unwrap();
+    }
+
+    /// The local offset's `hour`:00 on `day`, in the form the app stamps a time with.
+    fn local_at(day: NaiveDate, hour: u32) -> String {
+        day.and_hms_opt(hour, 0, 0)
+            .unwrap()
+            .and_local_timezone(Local)
+            .earliest()
+            .unwrap()
+            .to_rfc3339()
+    }
+
+    /// The cash wallet checked at `satang` at 10:00 local on `day`.
+    fn cash_checked_on(conn: &Connection, day: NaiveDate, satang: i64) {
+        insert_anchor(conn, "cash", satang, &day.to_string(), &local_at(day, 10));
+    }
+
+    /// The `created_at` of the rent posting the rule made for `due`.
+    fn posting_created_at(conn: &Connection, due: NaiveDate) -> String {
+        conn.query_row(
+            "SELECT created_at FROM records WHERE id = ?1",
+            params![recurring_posting_id("rule_rent", due)],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    /// The check is made at 10:00 on the due day and the rent is posted after it. The rent is dated the day's start, so
+    /// the check already has it in and the wallet keeps the checked amount.
+    #[test]
+    fn a_recurring_posting_is_dated_its_due_day_start_so_a_check_that_day_has_it() {
+        let (conn, path) = temp_db();
+        let due = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+        add_cash_rent(&conn, "2026-01-15", "monthly");
+        cash_checked_on(&conn, due, 1_000_000);
+
+        assert_eq!(
+            post_due_recurring(&conn, due).expect("post due recurring"),
+            1
+        );
+
+        assert_eq!(balance_of(&conn, "cash"), Some(1_000_000));
+        assert_eq!(posting_created_at(&conn, due), local_at(due, 0));
+        cleanup(&path);
+    }
+
+    /// The due day is three days back and the check was made on it. Spending on a later day counts against the check;
+    /// the rent, dated its own due day, does not.
+    #[test]
+    fn a_catch_up_posting_is_dated_its_due_day_so_only_later_movements_count() {
+        let (conn, path) = temp_db();
+        let due = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+        add_cash_rent(&conn, "2026-01-15", "monthly");
+        cash_checked_on(&conn, due, 1_000_000);
+        save_typed_record(
+            &conn,
+            &typed("spending", None, 200_000, "2026-01-18", Some("cash"), None),
+        )
+        .expect("save spending after the check");
+
+        assert_eq!(
+            post_due_recurring(&conn, due + Duration::days(3)).expect("catch up"),
+            1
+        );
+
+        assert_eq!(balance_of(&conn, "cash"), Some(800_000));
+        assert_eq!(posting_created_at(&conn, due), local_at(due, 0));
+        cleanup(&path);
+    }
+
+    /// Several due days caught up in one run are each dated their own day's start.
+    #[test]
+    fn each_catch_up_posting_is_dated_its_own_due_day() {
+        let (conn, path) = temp_db();
+        add_cash_rent(&conn, "2026-01-15", "weekly");
+        let today = NaiveDate::from_ymd_opt(2026, 1, 29).unwrap();
+
+        assert_eq!(post_due_recurring(&conn, today).expect("catch up"), 3);
+
+        for day in [15, 22, 29] {
+            let due = NaiveDate::from_ymd_opt(2026, 1, day).unwrap();
+            assert_eq!(
+                posting_created_at(&conn, due),
+                local_at(due, 0),
+                "due {due}"
+            );
+        }
         cleanup(&path);
     }
 

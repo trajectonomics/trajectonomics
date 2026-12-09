@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use chrono::NaiveDate;
+use chrono::{Local, NaiveDate};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::account;
@@ -1847,12 +1847,12 @@ fn with_transaction(shared: Vec<RecordState>, tx: RecordState) -> Vec<RecordStat
 }
 
 #[test]
-fn two_phones_that_post_the_same_due_rule_send_their_own_created_at_and_flag_nothing() {
+fn two_phones_that_post_the_same_due_rule_send_the_same_created_at_and_flag_nothing() {
     let (scratch_a, scratch_b) = (Scratch::new(), Scratch::new());
     let mut a = init_db(&scratch_a.0).expect("phone A");
     let mut b = init_db(&scratch_b.0).expect("phone B");
     let id = post_rent(&a);
-    // B posts a few milliseconds later, so the two phones stamp different wall clocks.
+    // B posts a few milliseconds later, so the two phones' wall clocks differ. The stamp does not follow them.
     std::thread::sleep(std::time::Duration::from_millis(5));
     post_rent(&b);
     let from_a = listed_records(&a).unwrap();
@@ -1872,19 +1872,76 @@ fn two_phones_that_post_the_same_due_rule_send_their_own_created_at_and_flag_not
         .fields
         .remove("openjot.created_at")
         .expect("B sends it");
+    let due_day_start = local_midnight(NaiveDate::from_ymd_opt(2026, 11, 1).unwrap());
     assert_eq!(
         sent_a,
-        (text(&stamps(&a, &id).0), super::ZERO_CLOCK.to_string())
+        (text(&due_day_start), super::ZERO_CLOCK.to_string()),
+        "A sends the due day's start"
     );
-    assert_eq!(
-        sent_b,
-        (text(&stamps(&b, &id).0), super::ZERO_CLOCK.to_string())
-    );
-    assert_ne!(sent_a, sent_b, "each phone keeps its own created_at");
+    assert_eq!(sent_b, sent_a, "B sends the same stamp");
+    assert_eq!(stamps(&a, &id).0, due_day_start, "A's row keeps it");
+    assert_eq!(stamps(&b, &id).0, due_day_start, "B's row keeps it");
     assert_eq!(posting_a, posting_b, "the rest of the posting is the same");
     assert!(
         !posting_a.fields.contains_key("openjot.updated_at"),
         "updated_at is not sent"
+    );
+}
+
+/// A day in milliseconds.
+const DAY_MS: i64 = 86_400_000;
+
+/// The local midnight of `day`, which is how a recurring posting is dated (ADR 0009).
+fn local_midnight(day: NaiveDate) -> String {
+    day.and_hms_opt(0, 0, 0)
+        .unwrap()
+        .and_local_timezone(Local)
+        .earliest()
+        .unwrap()
+        .to_rfc3339()
+}
+
+/// The `created_at` a phone that has never had A's rent gives the new row, when A sends `received` in place of its stamp
+/// at the zero clock.
+fn new_row_created_at(received: JsonValue) -> String {
+    let scratch_a = Scratch::new();
+    let a = init_db(&scratch_a.0).expect("phone A");
+    let id = post_rent(&a);
+    let posting = one(&listed_records(&a).unwrap(), "ledger.transaction", &id);
+    let sent = with_field(&posting, "openjot.created_at", received, super::ZERO_CLOCK);
+    let scratch_b = Scratch::new();
+    let mut b = init_db(&scratch_b.0).expect("phone B");
+    let report = apply_to(&mut b, &[sent]);
+    assert_eq!(report.held, 0, "{:?}", held_reasons(&b));
+    stamps(&b, &id).0
+}
+
+#[test]
+fn a_new_row_does_not_take_a_received_created_at_that_is_not_a_timestamp() {
+    assert_eq!(
+        new_row_created_at(text("garbage")),
+        timestamp_of(NOW as i64)
+    );
+}
+
+#[test]
+fn a_new_row_does_not_take_a_received_created_at_more_than_a_day_after_the_apply() {
+    let two_days_ahead = timestamp_of(NOW as i64 + 2 * DAY_MS);
+    assert_eq!(
+        new_row_created_at(text(&two_days_ahead)),
+        timestamp_of(NOW as i64)
+    );
+}
+
+#[test]
+fn a_new_row_takes_a_received_created_at_that_is_within_a_day_of_the_apply() {
+    let due_day_start = local_midnight(NaiveDate::from_ymd_opt(2027, 1, 14).unwrap());
+    assert_eq!(new_row_created_at(text(&due_day_start)), due_day_start);
+    let a_day_ahead = timestamp_of(NOW as i64 + DAY_MS);
+    assert_eq!(
+        new_row_created_at(text(&a_day_ahead)),
+        a_day_ahead,
+        "a value exactly a day ahead is kept"
     );
 }
 

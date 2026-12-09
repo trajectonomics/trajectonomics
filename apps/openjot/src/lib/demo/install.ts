@@ -169,6 +169,9 @@ export function installDemo(): void {
   // "finds" Nok (no picture) with no request leaving the page.
   let platformName: string | null = null;
   let photoPickSeq = 0;
+  // Sync's Keystore, in memory: the two strings stay in this page, as the real Keystore keeps them,
+  // so a reload starts with none.
+  let keystore: { blob: string; recoveryKey?: string } | null = null;
 
   window.MooJotAndroid = {
     isAndroidNative: () => true,
@@ -253,5 +256,22 @@ export function installDemo(): void {
     updateState: () => JSON.stringify({ state: "none" }),
     startUpdate: () => {},
     completeUpdate: () => {},
+    // Sync's Keystore stand-in. The Demo never turns Sync on, so these only answer the bridge.
+    syncSaveKeys: (blob: string, recoveryKey: string) => {
+      keystore = recoveryKey === "" ? { blob } : { blob, recoveryKey };
+      return true;
+    },
+    syncLoadKeys: () =>
+      keystore === null
+        ? JSON.stringify({ state: "none" })
+        : JSON.stringify({ state: "ok", ...keystore }),
+    syncForgetRecoveryKey: () => {
+      if (keystore !== null) keystore = { blob: keystore.blob };
+      return true;
+    },
+    syncClearKeys: () => {
+      keystore = null;
+      return true;
+    },
   };
 }
