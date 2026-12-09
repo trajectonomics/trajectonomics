@@ -12,6 +12,12 @@ const WRITES = new Set<PropertyKey>([
 	"deleteSpace",
 	"dropLog",
 	"prune",
+	"putInvite",
+	"deleteInvite",
+	"setJoinRequest",
+	"clearJoinRequest",
+	"dropInvitesOf",
+	"dropExpiredInvites",
 ])
 
 /** A store for a space another object owns: every read is empty, and every write throws. */
