@@ -18,6 +18,7 @@ pub(crate) mod convert;
 pub mod end_state;
 pub mod keyring;
 pub mod setup;
+pub mod share;
 pub mod state;
 
 mod compare;
