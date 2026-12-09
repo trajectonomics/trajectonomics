@@ -7,7 +7,7 @@ use super::create_space::{CreatedSpace, create_space};
 use super::invite::{INVITE_LIFETIME_MS, Invitation, invite};
 use super::join_request::{JoinStart, join_request};
 use super::support::{
-    ANA, BO, CY, NOW, RELAY, clock, entry_of, env, identity, public_keys, refusal,
+    ANA, BO, CY, NOW, RELAY, clock, entry_of, env, hold_records, identity, public_keys, refusal,
 };
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bundle::safety_code;
@@ -24,11 +24,12 @@ use crate::sync::engine::exchange_tests::SeededRandom;
 use crate::sync::engine::setup::turn_on;
 use crate::sync::engine::state::EngineState;
 
-/// A household `ANA` owns, made from the owner identity with the given seed.
+/// A household `ANA` owns, made from the owner identity with the given seed. Its records are held in its
+/// state, as the adapter writes them, so `invite` knows its kind.
 fn household(seed: u64) -> CreatedSpace {
     let owner = identity(seed);
     let mut rng = SeededRandom::new(seed + 100);
-    create_space(
+    let mut created = create_space(
         ANA,
         &owner,
         "household",
@@ -37,7 +38,9 @@ fn household(seed: u64) -> CreatedSpace {
         None,
         &mut env(&mut rng),
     )
-    .expect("a household")
+    .expect("a household");
+    hold_records(&mut created);
+    created
 }
 
 /// The personal space of `ANA`, whose state holds the `sync.invite` records the inviter keeps.

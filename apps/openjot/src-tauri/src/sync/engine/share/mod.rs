@@ -29,6 +29,7 @@ mod round_tests;
 mod support;
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use zeroize::Zeroizing;
 
@@ -110,11 +111,20 @@ impl History {
 
 /// A sharing record an operation writes: its type, its id and its values (ADR 0010, decision 6). It has passed
 /// `validate_share_record`, so the adapter writes it as it is.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ShareRecord {
     pub record_type: String,
     pub id: String,
     pub values: JsonObject,
+}
+
+impl fmt::Debug for ShareRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ShareRecord")
+            .field("record_type", &self.record_type)
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ShareRecord {
@@ -143,11 +153,12 @@ impl ShareRecord {
     }
 }
 
-/// The space kind a state names, from its `sync.space` record. A space whose record has not arrived is a household,
-/// and a record with any other kind is refused (ADR 0010, decision 6).
+/// The space kind a state names, from its `sync.space` record. A space with no such record is `space-unknown`:
+/// the only reader is `invite`, which must not guess a kind (or invite into the personal space, which has none).
+/// A record with any other kind is refused (ADR 0010, decision 6).
 fn kind_of(state: &EngineState) -> ShareResult<&'static str> {
     let Some(record) = state.record(SPACE_TYPE, SPACE_ID) else {
-        return Ok("household");
+        return Err(ShareError::new("space-unknown"));
     };
     match record.fields.get("kind") {
         Some((JsonValue::Str(text), _)) => kind_name(text).ok_or(ShareError::new("bad-kind")),
@@ -165,8 +176,15 @@ fn kind_name(text: &str) -> Option<&'static str> {
 }
 
 /// True when a typed safety code names the same digits as the expected one. Only the digits count, so the spaces the
-/// code is written with are ignored (ADR 0004, decision 5).
+/// code is written with are ignored (ADR 0004, decision 5). The typed text may hold nothing else: any character that
+/// is neither an ASCII digit nor white space never matches.
 fn code_matches(typed: &str, expected: &str) -> bool {
+    if !typed
+        .chars()
+        .all(|c| c.is_ascii_digit() || c.is_whitespace())
+    {
+        return false;
+    }
     let digits = |text: &str| {
         text.chars()
             .filter(char::is_ascii_digit)
@@ -209,4 +227,16 @@ fn request_json(request: &JoinRequest) -> JsonValue {
         ("mac", JsonValue::Str(request.mac.clone())),
         ("card", JsonValue::Str(request.card.clone())),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::code_matches;
+
+    #[test]
+    fn a_typed_code_of_digits_and_white_space_only_can_match() {
+        assert!(code_matches("1234 5678", "12345678"));
+        assert!(!code_matches("1234x5678", "12345678"));
+        assert!(!code_matches("12ab34", "1234"));
+    }
 }

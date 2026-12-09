@@ -92,9 +92,18 @@ impl InviteRelay for HttpRelay {
                 Some(body),
             )
             .await?;
+        // A 403 here refuses the caller by role, not by token (ADR 0010, decision 4).
+        if answer.status == 403 {
+            return Err(Failure::Refused("not-allowed"));
+        }
         let reply = read_invite_ok(&answer, false)?;
+        let created = read_created_invite(&reply)?;
+        // The reply must name the invite that was registered, not another.
+        if body.get("invite_id").and_then(Value::as_str) != Some(created.invite_id.as_str()) {
+            return Err(Failure::Refused("relay-bad-reply"));
+        }
         Ok(Reply {
-            body: read_created_invite(&reply)?,
+            body: created,
             generation: answer.generation,
         })
     }
@@ -107,6 +116,9 @@ impl InviteRelay for HttpRelay {
                 None,
             )
             .await?;
+        if answer.status == 403 {
+            return Err(Failure::Refused("not-allowed"));
+        }
         let reply = read_invite_ok(&answer, false)?;
         let listing = validate_invites_response(Some(&reply))
             .map_err(|_| Failure::Refused("relay-bad-reply"))?;
@@ -124,6 +136,9 @@ impl InviteRelay for HttpRelay {
                 None,
             )
             .await?;
+        if answer.status == 403 {
+            return Err(Failure::Refused("not-allowed"));
+        }
         let reply = read_invite_ok(&answer, true)?;
         read_deleted(&reply)?;
         Ok(Reply {
@@ -552,6 +567,38 @@ mod tests {
                 "GET",
                 format!("/v1/spaces/{SPACE}/invites/{INVITE}/join").as_str()
             )
+        );
+    }
+
+    #[test]
+    fn a_registration_reply_naming_another_invite_is_refused() {
+        let body =
+            json!({ "invite_id": INVITE, "role": "writer", "expires_at": 1_800_000_000_000i64 });
+        let reply = json!({ "invite_id": "ffffffffffffffffffffffffffffffff", "expires_at": 5 });
+        let (origin, _) = serve(vec![http("200 OK", &reply.to_string())]);
+        assert_eq!(
+            block(relay_over(&origin).create_invite(SPACE, &body)).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+    }
+
+    #[test]
+    fn a_forbidden_on_create_list_and_delete_invite_is_not_allowed() {
+        let forbidden = http("403 Forbidden", r#"{"error":"forbidden"}"#);
+        let (origin, _) = serve(vec![forbidden.clone(), forbidden.clone(), forbidden]);
+        let relay = relay_over(&origin);
+        let body = json!({ "invite_id": INVITE, "role": "writer", "expires_at": 5 });
+        assert_eq!(
+            block(relay.create_invite(SPACE, &body)).err(),
+            Some(Failure::Refused("not-allowed"))
+        );
+        assert_eq!(
+            block(relay.list_invites(SPACE)).err(),
+            Some(Failure::Refused("not-allowed"))
+        );
+        assert_eq!(
+            block(relay.delete_invite(SPACE, INVITE)).err(),
+            Some(Failure::Refused("not-allowed"))
         );
     }
 }

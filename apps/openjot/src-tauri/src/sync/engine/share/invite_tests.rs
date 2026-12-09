@@ -14,12 +14,14 @@ use crate::sync::core::wire_invite_fields::InviteRole;
 use crate::sync::engine::Env;
 use crate::sync::engine::exchange_tests::SeededRandom;
 use crate::sync::engine::keyring::Keyring;
+use crate::sync::engine::setup::turn_on;
 
-/// A household that `ANA` owns, made from the owner identity with the given seed.
+/// A household that `ANA` owns, made from the owner identity with the given seed. Its records are held in its
+/// state, as the adapter writes them, so `invite` knows its kind.
 fn household(seed: u64) -> CreatedSpace {
     let owner = identity(seed);
     let mut rng = SeededRandom::new(seed + 100);
-    create_space(
+    let mut created = create_space(
         ANA,
         &owner,
         "household",
@@ -28,7 +30,9 @@ fn household(seed: u64) -> CreatedSpace {
         None,
         &mut env(&mut rng),
     )
-    .expect("a household")
+    .expect("a household");
+    hold_records(&mut created);
+    created
 }
 
 /// The value of one field of an invite record.
@@ -267,5 +271,50 @@ fn an_invite_whose_expiry_the_clock_cannot_hold_is_refused() {
             &mut at_the_edge,
         )),
         "bad-time"
+    );
+}
+
+#[test]
+fn inviting_into_a_space_with_no_space_record_is_space_unknown() {
+    // A household whose records the adapter has not written into its state yet.
+    let owner = identity(8);
+    let mut rng = SeededRandom::new(28);
+    let unwritten = create_space(
+        ANA,
+        &owner,
+        "household",
+        "Home",
+        "Ana",
+        None,
+        &mut env(&mut rng),
+    )
+    .expect("a household");
+    assert_eq!(
+        refusal(invite(
+            &unwritten.state,
+            &unwritten.keyring,
+            ANA,
+            None,
+            None,
+            RELAY,
+            &mut env(&mut rng),
+        )),
+        "space-unknown"
+    );
+
+    // The personal space has no `sync.space` record either, so it refuses the same way.
+    let personal = turn_on(ANA, "a passphrase of enough length", &mut env(&mut rng))
+        .expect("a personal space");
+    assert_eq!(
+        refusal(invite(
+            &personal.state,
+            &personal.keyring,
+            ANA,
+            None,
+            None,
+            RELAY,
+            &mut env(&mut rng),
+        )),
+        "space-unknown"
     );
 }

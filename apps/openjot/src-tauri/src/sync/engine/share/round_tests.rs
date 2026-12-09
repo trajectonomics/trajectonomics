@@ -89,7 +89,7 @@ fn personal_state(seed: u64) -> EngineState {
 fn a_household_round_admits_a_writer_and_both_sides_list_both_members() {
     let ana = identity(1);
     let mut ana_rng = SeededRandom::new(101);
-    let created: CreatedSpace = create_space(
+    let mut created: CreatedSpace = create_space(
         ANA,
         &ana,
         "household",
@@ -99,6 +99,7 @@ fn a_household_round_admits_a_writer_and_both_sides_list_both_members() {
         &mut env(&mut ana_rng),
     )
     .expect("A makes a household");
+    hold_records(&mut created);
     let mut personal = personal_state(102);
 
     // A invites B as a writer, with the whole history.
@@ -314,7 +315,7 @@ fn a_summary_round_adds_a_reader_who_cannot_write() {
 fn an_admin_invites_writers_but_only_the_owner_invites_an_admin() {
     let ana = identity(5);
     let mut rng = SeededRandom::new(121);
-    let created = create_space(
+    let mut created = create_space(
         ANA,
         &ana,
         "household",
@@ -324,6 +325,7 @@ fn an_admin_invites_writers_but_only_the_owner_invites_an_admin() {
         &mut env(&mut rng),
     )
     .expect("A makes a household");
+    hold_records(&mut created);
     let mut personal = personal_state(122);
 
     // The owner invites CY as an admin, and CY joins.
@@ -381,9 +383,15 @@ fn an_admin_invites_writers_but_only_the_owner_invites_an_admin() {
     assert_eq!(accepted.role, Role::Admin);
     assert!(accepted.writes);
 
+    // The admin's device holds the space record a pull brought, so it knows the kind.
+    let mut cy_state = accepted.state;
+    for record in &created.records {
+        cy_state.put_record(as_record(record));
+    }
+
     // The admin invites a writer, and may not invite another admin.
     let writer = invite(
-        &accepted.state,
+        &cy_state,
         &accepted.keyring,
         CY,
         None,
@@ -404,7 +412,7 @@ fn an_admin_invites_writers_but_only_the_owner_invites_an_admin() {
     );
     assert_eq!(
         refusal(invite(
-            &accepted.state,
+            &cy_state,
             &accepted.keyring,
             CY,
             Some(InviteRole::Admin),

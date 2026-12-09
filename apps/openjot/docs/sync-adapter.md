@@ -266,11 +266,11 @@ A refusal is a fixed code, never a message, a secret or a record. A record the s
 |---|---|---|
 | `new_space` (`new_space.rs`) | The genesis entry, the keys and the device id of a new space. | `bad-state` |
 | `create_space` (`create_space.rs`) | A household or summary space: its `sync.space` and `sync.card` records, and the creator's `sync.joined`, for the caller to write. A summary space defaults to `openretire.plan-summary`; a household ignores summaries. | `bad-kind`, `bad-name` (a name is 1–64 code points after NFC and trimming, with no forbidden category) |
-| `invite` (`invite.rs`) | One invite, from an administrator: its link (valid for seven days) and its `sync.invite` record. The role defaults to `writer` in a household and `reader` in a summary; the history to `all` when the keys for every epoch are held, else `from-now`. | `not-allowed` (not an administrator; an administrator invite from anyone but the owner; a summary role other than `reader`), `missing-epoch-key` (history `all` without every epoch's key), `bad-time`, `bad-state`, `bad-kind` |
+| `invite` (`invite.rs`) | One invite, from an administrator: its link (valid for seven days) and its `sync.invite` record. The role defaults to `writer` in a household and `reader` in a summary; the history to `all` when the keys for every epoch are held, else `from-now`. | `not-allowed` (not an administrator; an administrator invite from anyone but the owner; a summary role other than `reader`), `missing-epoch-key` (history `all` without every epoch's key), `bad-time`, `bad-state`, `bad-kind`, `space-unknown` (the state holds no `sync.space` record) |
 | `join_request` (`join_request.rs`) | The invitee's side of a link: the join request, its body for the relay, the safety code to read out, and the pending join to keep. | `link-invalid`, `relay-mismatch` (the link names another relay; a link without one names the default), `bad-name`, `bad-time` |
 | `check_requests` (`check_requests.rs`) | The inviter's side: each open invite's join request gets a verdict. `Ready` checks out; `Expired` (now is at or past the invite's expiry); `Cleared` (its MAC or card no longer checks out); `Unknown` (no invite record on this device, or the check failed). | none: a verdict, not a refusal |
 | `admit` (`admit.rs`) | Admits a `Ready` request: the `add` entry with its envelopes, and the invitee's `sync.card`. Nothing is made until the typed code matches. | `code-mismatch`, `space-mismatch`, `not-set-up`, and the log's own code when it refuses the entry |
-| `accept` (`accept.rs`) | The invitee's device takes the space: checks the log against the link's genesis and inviter, opens the envelopes addressed to it, and builds its state and keys. | `bad-kind`, `space-untrusted` (the space, its log, its genesis, this account's membership or its inviter does not check out), `code-mismatch` (the inviter is not in the log, or the typed code's digits differ), `envelope-not-for-account`, `unknown-epoch`, the core's code for an envelope that does not open, `bad-state` |
+| `accept` (`accept.rs`) | The invitee's device takes the space: checks the log against the link's genesis and inviter, opens the envelopes addressed to it, and builds its state and keys. | `bad-kind`, `space-untrusted` (the space, its log, its genesis, this account's membership or its inviter does not check out, or the inviter is no longer in the log), `code-mismatch` (the typed code's digits differ), `missing-epoch-key` (the opened envelopes do not hold every epoch from the latest `add`'s first to the head's), `envelope-not-for-account`, `unknown-epoch`, the core's code for an envelope that does not open, `bad-state` |
 | `members` (`members.rs`) | The members, sorted by account id, each with its role, its name from the `sync.card` on this device, its safety code and whether it is the caller. | `space-untrusted` (a stored key is not hex; the replayed log has already checked the keys) |
 
 The invite routes check a body before they send it and a reply after it arrives (ADR 0010, decision 4):
@@ -286,8 +286,10 @@ The invite routes check a body before they send it and a reply after it arrives 
 
 "The space's failure" is the space routes' own mapping (`failure_of`), which `create_invite` and `list_invites`
 also take for a 404. A 404 is `invite-missing` only on a route that names an invite. The four 409 words and
-`account-not-caller` are ADR 0010's. `apps/relay` builds no invite routes yet (its route test expects a 404 on
-them), so no test here checks these routes against a server.
+`account-not-caller` are ADR 0010's. A 403 on `create_invite`, `list_invites` or `delete_invite` is `not-allowed`.
+`apps/relay` builds the invite routes (#1536 merged them under `apps/relay/src/core/invites.ts`,
+`apps/relay/src/core/join.ts` and `apps/relay/src/core/route.ts`); the client's paths, 409 words and reply shapes
+were checked against them by reading. No test here checks these routes against a server.
 
 Tests: `cargo test --lib sync::engine::share` runs each operation with its refusals, the hostile cases (a changed
 MAC or card, a genesis, inviter or space that does not match, a log that does not replay, a link to another

@@ -10,10 +10,11 @@ use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::clock::{ParsedClock, format_clock};
 use crate::sync::core::identity::Identity;
 use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::log_body::{body_text, member};
 use crate::sync::core::log_entry::entry_hash;
 use crate::sync::core::log_envelopes::Envelope;
 use crate::sync::core::log_replay::{ReplayOptions, replay_log};
-use crate::sync::core::log_rules::{Role, can_write};
+use crate::sync::core::log_rules::{Kind, Role, can_write};
 use crate::sync::core::log_shape::entry_shape;
 use crate::sync::core::log_state::{LogState, Member, PublicKeys, member_of};
 use crate::sync::core::record::SPACE_ID_BYTES;
@@ -47,9 +48,9 @@ pub struct Accepted {
 /// caller passes `None` for a space whose record has not arrived, which is a `household`. `env` supplies the device id the
 /// space's clock uses, as `join` does.
 ///
-/// A log the device cannot trust is `space-untrusted`. A code that does not match the inviter's current key is
-/// `code-mismatch`, which includes an inviter who no longer holds a place in the log. An envelope that does not open
-/// is the envelope's own code.
+/// A log the device cannot trust is `space-untrusted`, as is an inviter who no longer holds a place in it. A code
+/// that does not match the inviter's current key is `code-mismatch`. An envelope that does not open is the envelope's
+/// own code. Keys the latest `add` for this account did not give are `missing-epoch-key`.
 pub fn accept(
     log: &[JsonValue],
     envelopes: &[Envelope],
@@ -102,6 +103,12 @@ pub fn accept(
         &replayed.commitments,
         envelopes,
     )?;
+    // The latest `add` for this account gives every epoch from its first to the head's (ADR 0010, decision 5):
+    // a hostile relay withholding an envelope must not leave a joined space the device cannot read.
+    let first = first_epoch_for(log, account_id, &replayed).ok_or(untrusted)?;
+    if (first..=replayed.epoch).any(|epoch| keyring.epoch(epoch).is_none()) {
+        return Err(ShareError::new("missing-epoch-key"));
+    }
     let device = device_id(&mut *env.random)?;
     let clock = format_clock(&ParsedClock {
         ms: 0,
@@ -153,10 +160,36 @@ fn genesis_is(log: &[JsonValue], genesis: &str) -> bool {
         .is_some_and(|hash| to_base64url(&hash) == genesis)
 }
 
-/// The safety code of the inviter as the log's current keys give it. An inviter who is no longer a member has no key to
-/// read, so no code can match it.
+/// The first epoch the latest `add` naming `account_id` gives it: 1 for a `history: "all"` add, otherwise the epoch
+/// that add started (the replayed epoch just after it). `None` when no `add` names the account.
+fn first_epoch_for(log: &[JsonValue], account_id: &str, replayed: &LogState) -> Option<i64> {
+    let (index, history_all) = log.iter().enumerate().rev().find_map(|(index, raw)| {
+        let entry = entry_shape(raw)?;
+        if entry.kind != Kind::Add || body_text(&entry.body, "account_id") != account_id {
+            return None;
+        }
+        let history_all =
+            matches!(member(&entry.body, "history"), Some(JsonValue::Str(text)) if text == "all");
+        Some((index, history_all))
+    })?;
+    if history_all {
+        return Some(1);
+    }
+    replay_log(
+        &log[..=index],
+        &ReplayOptions {
+            space_id: replayed.space_id.clone(),
+            remembered: None,
+        },
+    )
+    .ok()
+    .map(|state| state.epoch)
+}
+
+/// The safety code of the inviter as the log's current keys give it. An inviter who is no longer a member makes the
+/// space untrusted: the log that vouches for this account no longer vouches for its inviter.
 fn inviter_code(replayed: &LogState, inviter: &str) -> ShareResult<String> {
-    let member: &Member = member_of(replayed, inviter).ok_or(ShareError::new("code-mismatch"))?;
+    let member: &Member = member_of(replayed, inviter).ok_or(ShareError::new("space-untrusted"))?;
     let x25519 = from_hex(&member.public_keys.x25519).map_err(sync_failure)?;
     let ed25519 = from_hex(&member.public_keys.ed25519).map_err(sync_failure)?;
     safety_code(&x25519, &ed25519).map_err(sync_failure)

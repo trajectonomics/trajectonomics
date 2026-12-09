@@ -3,6 +3,8 @@
 //! from the relay, so a relay cannot raise the role an invite grants. A request that fails its MAC or card is `cleared`, and
 //! the adapter deletes it so the invite can take another.
 
+use zeroize::Zeroizing;
+
 use super::{History, INVITE_TYPE, request_json};
 use crate::sync::core::base64url::from_base64url;
 use crate::sync::core::invite::{JoinCheck, check_join_request};
@@ -119,7 +121,7 @@ fn check_one(
 
 /// An invite's record as the device keeps it, read field by field. A field of the wrong shape makes the record unreadable.
 struct InviteRecord {
-    secret: Vec<u8>,
+    secret: Zeroizing<Vec<u8>>,
     space_id: String,
     role: InviteRole,
     history: History,
@@ -143,7 +145,7 @@ impl InviteRecord {
             _ => return None,
         };
         Some(Self {
-            secret,
+            secret: Zeroizing::new(secret),
             space_id: space_id.to_string(),
             role,
             history,
