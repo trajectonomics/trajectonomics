@@ -14,6 +14,7 @@ import { pull } from "./pull"
 import { push } from "./push"
 import { remove } from "./remove"
 import { requests } from "./requests"
+import { setRole } from "./set-role"
 import { space } from "./space"
 import { spaces } from "./spaces"
 import { status } from "./status"
@@ -36,6 +37,7 @@ export const sync: Group = defineGroup({
 		push,
 		remove,
 		requests,
+		setRole,
 		space,
 		spaces,
 		status,
