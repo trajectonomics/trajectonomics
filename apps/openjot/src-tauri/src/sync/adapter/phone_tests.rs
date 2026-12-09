@@ -13,6 +13,9 @@ use crate::db::recurring_posting_id;
 use crate::sync::adapter::phone::{DATABASE, KEYSTORE, Outcome, run};
 use crate::sync::adapter::relay::{Failure, LogEnvelope, LogPage, Me, RelayPort, Reply};
 use crate::sync::adapter::relay_invites::{CreatedInvite, InviteRelay};
+use crate::sync::core::base64url::from_base64url;
+use crate::sync::core::bytes::to_hex;
+use crate::sync::core::cause::{CauseClaim, CauseMark, check_cause};
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_replay::{ReplayOptions, replay_log};
 use crate::sync::core::log_rules::Role;
@@ -22,6 +25,12 @@ use crate::sync::core::wire_invite_fields::InviteRole;
 use crate::sync::core::wire_join::{JoinRequest, PendingRequest, validate_join_request};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::engine::test_relay::{Refusal, TestRelay};
+
+/// Who may pull and who may push, as the relay's `ACCESS` table lists them (`apps/relay/src/core/handle.ts`).
+const PULL_ROLES: [Role; 4] = [Role::Owner, Role::Admin, Role::Writer, Role::Reader];
+const PUSH_ROLES: [Role; 3] = [Role::Owner, Role::Admin, Role::Writer];
+
+mod members;
 
 const ORIGIN: &str = "https://relay.test";
 const TOKEN: &str = "relay-token";
@@ -127,6 +136,8 @@ struct NetInner {
     fail_pull: std::collections::BTreeMap<String, Failure>,
     /// Whether clearing a join request fails.
     fail_delete_join: bool,
+    /// A space's next appends that answer `not-head` regardless, for the count left.
+    not_head_forced: std::collections::BTreeMap<String, usize>,
 }
 
 impl NetInner {
@@ -148,6 +159,43 @@ impl NetInner {
     fn role_of(&self, space: &str, account: &str) -> Option<Role> {
         self.log_state(space)
             .and_then(|state| member_of(&state, account).map(|member| member.role))
+    }
+
+    /// Whether the account was ever a member: the genesis author, or named by an `add` (the relay's
+    /// `ever` access for a log read; a stranger learns nothing, a former member may still read the log).
+    fn ever_member(&self, space: &str, account: &str) -> bool {
+        let Some(state) = self.spaces.get(space) else {
+            return false;
+        };
+        let entries = state.relay.log();
+        entries
+            .first()
+            .is_some_and(|entry| entry["author"].as_str() == Some(account))
+            || entries.iter().any(|entry| {
+                entry["kind"] == "add" && entry["body"]["account_id"].as_str() == Some(account)
+            })
+    }
+
+    /// The head each prefix of a space's log leaves, by head hex: the map a cause claim's head numbers
+    /// are read from (the relay's `headN`).
+    fn heads_of(&self, space: &str) -> std::collections::BTreeMap<String, i64> {
+        let mut heads = std::collections::BTreeMap::new();
+        let Some(state) = self.spaces.get(space) else {
+            return heads;
+        };
+        let entries: Vec<JsonValue> = state.relay.log().iter().map(from_serde).collect();
+        for end in 1..=entries.len() {
+            if let Ok(replayed) = replay_log(
+                &entries[..end],
+                &ReplayOptions {
+                    space_id: space.to_string(),
+                    remembered: None,
+                },
+            ) {
+                heads.insert(replayed.head, replayed.n);
+            }
+        }
+        heads
     }
 
     fn generation_of(&self, space: &str) -> Option<String> {
@@ -248,6 +296,15 @@ impl Net {
         self.inner.lock().unwrap().read_log_spaces.clone()
     }
 
+    /// The log reads for the given spaces, in order. A run now also reads each shared space's whole
+    /// log in its pass (the log step), so a pending-join scan assertion filters to the pending ids.
+    fn read_logs_for(&self, space_ids: &[String]) -> Vec<String> {
+        self.read_logs()
+            .into_iter()
+            .filter(|space| space_ids.contains(space))
+            .collect()
+    }
+
     /// Forgets the log reads so far, so one run's scans can be read alone.
     fn clear_read_logs(&self) {
         self.inner.lock().unwrap().read_log_spaces.clear();
@@ -298,6 +355,16 @@ impl Net {
         }
     }
 
+    /// Forces the next `times` appends to one space to answer `not-head`, ahead of the log's own check.
+    #[allow(dead_code, reason = "E2c-2's journeys force a not-head")]
+    fn set_not_head(&self, space: &str, times: usize) {
+        self.inner
+            .lock()
+            .unwrap()
+            .not_head_forced
+            .insert(space.to_string(), times);
+    }
+
     /// Makes one space's log read fail as unreachable (or reachable again).
     fn set_log_down(&self, space: &str, down: bool) {
         let mut inner = self.inner.lock().unwrap();
@@ -334,10 +401,28 @@ impl Port {
         self.calls.lock().unwrap().push(call);
     }
 
-    /// The caller must be a member of the space: what every space route but the join route answers otherwise.
-    fn require_member(inner: &NetInner, space: &str, account: &str) -> Result<(), Failure> {
+    /// The caller must be a current member of the space (the relay's `any` access for a pull or an
+    /// append): a former member is unauthorized, a stranger learns nothing (`space-missing`).
+    fn require_current(inner: &NetInner, space: &str, account: &str) -> Result<Role, Failure> {
         match inner.role_of(space, account) {
-            Some(_) => Ok(()),
+            Some(role) => Ok(role),
+            None if inner.ever_member(space, account) => Err(Failure::Unauthorized),
+            None => Err(Failure::SpaceMissing),
+        }
+    }
+
+    /// The caller must hold one of `roles`, the relay's `ACCESS` list for a pull or a push: a member with
+    /// another role or a former member is unauthorized, and a stranger learns nothing (`space-missing`).
+    fn require_role(
+        inner: &NetInner,
+        space: &str,
+        account: &str,
+        roles: &[Role],
+    ) -> Result<(), Failure> {
+        match inner.role_of(space, account) {
+            Some(role) if roles.contains(&role) => Ok(()),
+            Some(_) => Err(Failure::Unauthorized),
+            None if inner.ever_member(space, account) => Err(Failure::Unauthorized),
             None => Err(Failure::SpaceMissing),
         }
     }
@@ -445,7 +530,10 @@ impl RelayPort for Port {
             return Err(Failure::Unreachable);
         }
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
-        Self::require_member(&inner, space, &self.account)?;
+        // A log read admits ever-members (a former member may still read it); a stranger gets space-missing.
+        if !inner.ever_member(space, &self.account) {
+            return Err(Failure::SpaceMissing);
+        }
         let entries: Vec<JsonValue> = state
             .relay
             .log()
@@ -483,7 +571,25 @@ impl RelayPort for Port {
     async fn append_log(&self, space: &str, body: &Value) -> Result<Reply<()>, Failure> {
         self.note("append_log");
         let mut inner = self.inner.lock().unwrap();
-        Self::require_member(&inner, space, &self.account)?;
+        Self::require_current(&inner, space, &self.account)?;
+        let forced = {
+            let left = inner.not_head_forced.entry(space.to_string()).or_insert(0);
+            if *left > 0 {
+                *left -= 1;
+                true
+            } else {
+                false
+            }
+        };
+        if forced {
+            return Err(Failure::Refused("not-head"));
+        }
+        let head_n = inner.log_state(space).map(|state| state.n + 1);
+        if let (Some(want), Some(got)) = (head_n, body["entry"]["n"].as_i64())
+            && got != want
+        {
+            return Err(Failure::Refused("not-head"));
+        }
         let generation = generation(&inner, space);
         let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
         state
@@ -521,7 +627,8 @@ impl RelayPort for Port {
             return Err(failure.clone());
         }
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
-        Self::require_member(&inner, space, &self.account)?;
+        // A pull admits an owner, admin, writer or reader; anyone else is unauthorized or a stranger.
+        Self::require_role(&inner, space, &self.account, &PULL_ROLES)?;
         let page = state.relay.pull(cursor, limit);
         Ok(Reply {
             body: from_serde(&page),
@@ -533,7 +640,86 @@ impl RelayPort for Port {
         self.note("push");
         let mut inner = self.inner.lock().unwrap();
         inner.push_log.push(space.to_string());
-        Self::require_member(&inner, space, &self.account)?;
+        if !inner.spaces.contains_key(space) {
+            return Err(Failure::SpaceMissing);
+        }
+        // Only an owner, admin or writer may push; anyone else is unauthorized or a stranger.
+        Self::require_role(&inner, space, &self.account, &PUSH_ROLES)?;
+        // In the real relay's order (`push.ts`): every change's epoch, then the stale check, then the causes.
+        let changes = body["changes"].as_array().cloned().unwrap_or_default();
+        let head_epoch = inner.log_state(space).map(|state| state.epoch);
+        if let Some(index) = changes
+            .iter()
+            .position(|change| change["epoch"].as_i64() != head_epoch)
+        {
+            return Err(Failure::Rejected {
+                problem: "wrong-epoch",
+                index: Some(index),
+            });
+        }
+        let stale = inner.spaces[space].relay.stale_ids(body);
+        if !stale.is_empty() {
+            return Err(Failure::Stale(stale));
+        }
+        // The log is replayed only when a change claims a cause, as the real relay loads its entries.
+        if changes
+            .iter()
+            .any(|change| change.get("cause").is_some_and(|cause| !cause.is_null()))
+        {
+            let heads = inner.heads_of(space);
+            let entries: Vec<JsonValue> = inner.spaces[space]
+                .relay
+                .log()
+                .iter()
+                .map(from_serde)
+                .collect();
+            for (index, change) in changes.iter().enumerate() {
+                let rejected = |problem: &'static str| Failure::Rejected {
+                    problem,
+                    index: Some(index),
+                };
+                let Some(cause) = change.get("cause").filter(|cause| !cause.is_null()) else {
+                    continue;
+                };
+                let mark = match cause {
+                    Value::String(text) if text == "restore" => CauseMark::Restore,
+                    Value::Number(number) => number
+                        .as_f64()
+                        .map_or(CauseMark::Other, CauseMark::Entry),
+                    _ => CauseMark::Other,
+                };
+                let blind = from_base64url(change["blind_id"].as_str().unwrap_or_default())
+                    .unwrap_or_default();
+                let new_head_n = from_base64url(change["log_head"].as_str().unwrap_or_default())
+                    .and_then(|head| heads.get(&to_hex(&head)).copied());
+                let previous = inner.spaces[space].relay.current(&blind);
+                let claim = match (new_head_n, previous) {
+                    (Some(new_head_n), Some((author, head))) => heads
+                        .get(&to_hex(&head))
+                        .map(|previous_head_n| CauseClaim {
+                            cause: mark,
+                            pusher: self.account.clone(),
+                            previous_author: author,
+                            previous_head_n: Some(*previous_head_n as f64),
+                            new_head_n: Some(new_head_n as f64),
+                        }),
+                    (Some(new_head_n), None) if mark == CauseMark::Restore => {
+                        Some(CauseClaim {
+                            cause: mark,
+                            pusher: self.account.clone(),
+                            previous_author: self.account.clone(),
+                            previous_head_n: Some(0.0),
+                            new_head_n: Some(new_head_n as f64),
+                        })
+                    }
+                    _ => None,
+                };
+                let passes = claim.is_some_and(|claim| check_cause(&claim, &entries));
+                if !passes {
+                    return Err(rejected("cause-refused"));
+                }
+            }
+        }
         let generation = generation(&inner, space);
         let state = inner.spaces.get_mut(space).ok_or(Failure::SpaceMissing)?;
         match state.relay.push(&self.account.clone(), body) {
@@ -2207,7 +2393,7 @@ fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
 
     net.clear_read_logs();
     ok0(&net, &b, "sync");
-    let scanned = net.read_logs();
+    let scanned = net.read_logs_for(&[space(0xf0), space(0xa1), space(0xa2)]);
     assert_eq!(
         scanned,
         vec![space(0xf0), space(0xa1), space(0xa2)],
@@ -2279,7 +2465,7 @@ fn an_old_join_with_no_add_is_dropped_after_its_scan() {
     net.clear_read_logs();
     ok0(&net, &b, "sync");
     assert_eq!(
-        net.read_logs(),
+        net.read_logs_for(&[household_id.clone()]),
         vec![household_id.clone()],
         "the old join was scanned before it was dropped"
     );
@@ -2418,7 +2604,7 @@ fn the_pending_join_scans_stop_at_their_own_page_budget_and_the_passes_still_run
         "the run finished its passes: {synced}"
     );
     assert_eq!(
-        net.read_logs(),
+        net.read_logs_for(&[endless.clone(), second.clone(), third.clone()]),
         vec![endless.clone(); 20],
         "the scans stopped at their own 20-page budget, before the other joins"
     );
@@ -2438,7 +2624,7 @@ fn the_pending_join_scans_stop_at_their_own_page_budget_and_the_passes_still_run
     net.clear_read_logs();
     ok0(&net, &b, "sync");
     assert_eq!(
-        net.read_logs(),
+        net.read_logs_for(&[endless.clone(), second.clone(), third.clone()]),
         vec![endless, second, third],
         "the remaining joins were scanned on the next run"
     );
