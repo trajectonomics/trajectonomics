@@ -26,6 +26,13 @@ name = "sync-phone"
 path = "src/harness/sync_phone.rs"
 required-features = ["sync-harness"]
 
+# The oracle of the sync differential (#1419, PR 3): one request per line in, one answer per line out, for
+# `packages/sync-core`'s `bun run differential`. Built in the dev profile, so a panic unwinds into its reply.
+[[bin]]
+name = "sync-oracle"
+path = "src/harness/sync_oracle.rs"
+required-features = ["sync-harness"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -76,6 +83,27 @@ opt-level = 3
 
 # A symbol-heavy 100-character password takes about 16 s to score in an unoptimised build, 0.9 s optimised.
 [profile.dev.package.zxcvbn]
+opt-level = 3
+
+# The sync crypto (ADR 0024: signatures, AEAD and HPKE) runs unoptimised in the dev profile. With these six crates at
+# opt-level 3, nine of the sync differential's targets run 1.7x as many mutants per CPU second (31.7 to 54.2 on 1,502
+# mutants, #1419 PR 3); the app's own code stays unoptimised.
+[profile.dev.package.curve25519-dalek]
+opt-level = 3
+
+[profile.dev.package.ed25519-dalek]
+opt-level = 3
+
+[profile.dev.package.x25519-dalek]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.chacha20poly1305]
+opt-level = 3
+
+[profile.dev.package.hpke]
 opt-level = 3
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]

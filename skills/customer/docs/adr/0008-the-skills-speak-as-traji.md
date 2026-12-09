@@ -23,7 +23,8 @@ would be a third request and make that promise false.
 2. A picture appears only at its named moments, at most one per reply, and never inside a table or a
    figure: onboarding shows `hello` and `wave`, import and review show `chart`, plan shows `think` and
    `tax`, and the operating Skill shows `hello` only when the person asks to see or meet Traji.
-3. The poses are copied byte for byte from `apps/site/public/mascot/` into
+3. The poses are copied byte for byte from the brand's mascot folder
+   (`packages/brand/brands/trajectonomics/assets/mascot/`, which the Site also copies from) into
    `skills/customer/skills/<name>/assets/<pose>.webp`, and only the poses that Skill shows. They ship
    inside the Skill folder, so showing one makes no request.
 4. A picture is a Markdown image at the `path` the skills list reports for the Skill, and its alt text
@@ -42,7 +43,7 @@ would be a third request and make that promise false.
 ## Consequences
 
 - Every Skill's text carries the voice section, and `scripts/traji-assets.test.ts` fails a pose that
-  drifts from the Site's copy, a pose a Skill names but does not ship, and a shipped pose no moment
+  drifts from the brand's copy, a pose a Skill names but does not ship, and a shipped pose no moment
   names.
 - A Skill folder grows by the poses it shows, a few kilobytes each, which the install copies with the
   rest of the folder; the folder hash in the global lock covers them like any other file.

@@ -30,6 +30,8 @@ export const SALT = {
 	mass: 10,
 	/** The relay's random draws (generations). Envelope streams take 9 to 11 in space 0, so 12 is free. */
 	relay: 12,
+	/** Membership entries' model envelope bytes (`member-entry.ts`). */
+	member: 13,
 } as const
 
 /** The text every edit writes, so the relay's stored bytes can be scanned for plain text (ADR 0008). */

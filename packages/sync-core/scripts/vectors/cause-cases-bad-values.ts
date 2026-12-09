@@ -45,5 +45,15 @@ export async function causeBadValueCases(): Promise<VectorCase[]> {
 			13,
 			"A cause is a number or restore. valid false.",
 		),
+		causeCase(
+			"a pusher with a lone surrogate is refused, not a failed check",
+			"cause-14",
+			7,
+			"acc-\ud800",
+			"acc-cam",
+			6,
+			13,
+			"The pusher decodes as text before the check runs: a lone surrogate is invalid-input, so the answer is an error, not valid false.",
+		),
 	])
 }

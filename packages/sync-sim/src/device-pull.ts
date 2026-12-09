@@ -1,11 +1,19 @@
-import { type LogEntry, validatePullResponse } from "@trajectonomics/sync-core"
+import { type LogEntry, type PulledChange, validatePullResponse } from "@trajectonomics/sync-core"
 import { PULL_LIMIT } from "./constants"
 import { processPage } from "./device-apply"
 import { headNOf, logStateOf } from "./device-log"
+import {
+	appendLogEntries,
+	checkRefusalExplained,
+	holdEnvelopesOf,
+	refuseStaleLog,
+	startLogRead,
+} from "./device-logread"
 import { sendRequest } from "./device-request"
 import type { Device, DeviceSpace } from "./device-types"
 import type { Reply } from "./relay"
-import { addFailure, type Sim } from "./sim-types"
+import type { Sim } from "./sim-types"
+import { hexOf } from "./wire"
 
 /**
  * Sends a pull (ADR 0002, decision 5) from the device's cursor. A device with no log yet, or one whose
@@ -28,25 +36,10 @@ export function startPull(sim: Sim, device: Device, space: DeviceSpace, tick: nu
 }
 
 /**
- * Sends a log read (relay ADR 0001, decision 4): the entries after the device's last one, or every
- * entry when it has none. The envelopes it would carry are not read: the devices take keys from the world.
- */
-function startLogRead(sim: Sim, device: Device, space: DeviceSpace, tick: number): void {
-	const last = space.log.at(-1)
-	sendRequest(sim, device, space, tick, {
-		op: "log",
-		method: "GET",
-		path: "log",
-		query: last === undefined ? {} : { after: String(last.n) },
-		keys: [],
-		snapshot: new Map(),
-	})
-}
-
-/**
  * Takes a pull answer. A page that names a log head this log lacks is dropped without moving the
- * cursor, and the log is read before the same cursor is pulled again. Any other page runs through the
- * checks, the cursor advances with it, and a page with `more` sends the next pull at once.
+ * cursor, and the log is read before the same cursor is pulled again. A 403 is a stale-log refusal:
+ * the page is dropped and the log is read. Any other page runs through the checks, the cursor
+ * advances with it, and a page with `more` sends the next pull at once.
  */
 export function finishPull(
 	sim: Sim,
@@ -56,48 +49,53 @@ export function finishPull(
 	tick: number,
 	epoch: number,
 ): void {
+	if (reply.status === 403) {
+		refuseStaleLog(sim, device, space)
+		return
+	}
 	if (reply.status !== 200)
 		throw new Error(`pull refused with ${reply.status}: ${JSON.stringify(reply.body)}`)
 	const page = validatePullResponse(reply.body)
 	if (!page.ok) throw new Error(`pull page refused: ${page.code}`)
 	const unknown = page.value.changes.find((change) => headNOf(space, change.log_head) === -1)
 	if (unknown !== undefined) {
-		unknownHead(sim, device, space, unknown.seq, tick)
+		unknownHead(sim, device, space, unknown, tick)
 		return
 	}
 	const state = logStateOf(sim, space)
 	if (state === undefined) return
 	processPage(sim, device, space, state, page.value.changes, space.cursor === 0, tick)
 	space.cursor = page.value.cursor
-	space.logRead = false
 	if (page.value.more) startPull(sim, device, space, tick)
 	else space.cleanEpoch = epoch
 }
 
 /**
- * A page names a log head this log lacks. The first time, the device reads the log and pulls the same
- * cursor again. A head still unknown right after a whole log read means the relay stores a change at a
- * head its own log lacks: that is `unknown-head`, and the device stops reading the log for it.
+ * A page names a log head this log lacks: the device reads the log and pulls the same cursor again.
+ * The log keeps growing while it runs, so a later entry may be the one the page names: only a whole
+ * read that added nothing proves the relay stores a change at a head its own log lacks
+ * (`checkRefusalExplained` records `unknown-head` then, and the head is dropped for good).
  */
 function unknownHead(
 	sim: Sim,
 	device: Device,
 	space: DeviceSpace,
-	seq: number,
+	change: PulledChange,
 	tick: number,
 ): void {
-	if (space.logRead) {
-		const detail = `space ${space.index} seq ${seq}: the change names a head the relay's log lacks`
-		addFailure(sim, "unknown-head", detail)
-		return
-	}
+	const head = hexOf(change.log_head)
+	if (space.deadHead === head) return
 	space.needsLog = true
+	space.refusedAt = space.log.length
+	space.refusedHead = head
 	startLogRead(sim, device, space, tick)
 }
 
 /**
- * Takes a log read's answer: appends each entry past the device's last one, then reads on while the
- * relay has more, and sends the pull once the log is whole. The cursor is not moved by a log read.
+ * Takes a log read's answer: appends each entry past the device's last one and holds the epochs of
+ * the envelopes addressed to this device's account, then reads on while the relay has more, and sends
+ * the pull once the log is whole. The cursor is not moved by a log read. A completed read after a
+ * stale-log refusal that left the log where it was throws: the refusal has no cause in the log.
  */
 export function finishLogRead(
 	sim: Sim,
@@ -108,18 +106,18 @@ export function finishLogRead(
 ): void {
 	if (reply.status !== 200)
 		throw new Error(`log read refused with ${reply.status}: ${JSON.stringify(reply.body)}`)
-	const body = reply.body as { readonly entries: readonly LogEntry[]; readonly more: boolean }
-	let last = space.log.at(-1)?.n ?? -1
-	for (const entry of body.entries) {
-		if (entry.n <= last) continue
-		space.log.push(entry)
-		last = entry.n
+	const body = reply.body as {
+		readonly entries: readonly LogEntry[]
+		readonly envelopes?: readonly { readonly recipient: string; readonly epoch: number }[]
+		readonly more: boolean
 	}
+	appendLogEntries(space, body.entries)
+	holdEnvelopesOf(sim, device, space, body.envelopes ?? [])
 	space.needsLog = false
 	if (body.more) {
 		startLogRead(sim, device, space, tick)
 		return
 	}
-	space.logRead = true
+	checkRefusalExplained(sim, space)
 	startPull(sim, device, space, tick)
 }

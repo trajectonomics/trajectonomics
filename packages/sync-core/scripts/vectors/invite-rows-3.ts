@@ -1,6 +1,6 @@
 import { tampered } from "./invite-builders"
 import type { Row } from "./invite-check"
-import { OTHER_SECRET, OTHER_SPACE, SECRET } from "./invite-fixtures"
+import { OTHER_SECRET, OTHER_SPACE, SECRET, SPACE } from "./invite-fixtures"
 import { base, cardWith, checkInputs, otherCard, valid, validCard } from "./invite-values"
 import { accountOf, publicKeysOf } from "./log-people"
 
@@ -51,6 +51,13 @@ export const INVITE_ROWS_3: readonly Row[] = [
 		checkInputs(valid, SECRET, OTHER_SPACE),
 		{ ok: false, problem: "bad-mac" },
 		"The MAC covers the space id.",
+	],
+	[
+		"join request check: a space id with a lone surrogate",
+		"join-request-check",
+		checkInputs(valid, SECRET, `${SPACE.slice(0, 31)}\ud800`),
+		{ error: "invalid-input" },
+		"The space id decodes as text before the check runs: a lone surrogate is invalid-input, not bad-shape.",
 	],
 	[
 		"join request check: a card from another request",

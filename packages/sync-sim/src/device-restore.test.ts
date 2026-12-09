@@ -7,7 +7,7 @@ import { finishRestore, toMsOf } from "./device-restore-restamp"
 import { selectKeptRows } from "./device-restore-select"
 import type { HistoryRow } from "./device-restore-types"
 import type { DeviceSpace } from "./device-types"
-import { aSim, logOf, modelOf, signedChange } from "./fixture"
+import { aSim, grantEpochs, logOf, modelOf, signedChange } from "./fixture"
 import { keyOf } from "./record-key"
 import { startTick } from "./sim-tick"
 
@@ -29,6 +29,7 @@ function ready(sim: ReturnType<typeof aSim>, index: number): DeviceSpace {
 	const space = modelOf(sim, index).spaces.get(0)
 	if (space === undefined) throw new Error(`device ${index} is not in space 0`)
 	space.log.push(...logOf(sim, 0))
+	grantEpochs(sim, space)
 	return space
 }
 

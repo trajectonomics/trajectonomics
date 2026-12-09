@@ -10,6 +10,7 @@ import {
 } from "@trajectonomics/sync-core"
 import { keyOf } from "./device-types"
 import { signMemo } from "./memo"
+import { modelOf } from "./model-seam"
 import { storeOf } from "./relay"
 import { createSim } from "./sim"
 import type { Sim } from "./sim-types"
@@ -106,5 +107,5 @@ export function logOf(sim: Sim, space: number): LogEntry[] {
 	return [...(sim.world.spaces[space]?.log ?? [])]
 }
 
-export { modelOf } from "./model-seam"
-export { keyOf }
+export { grantEpochs } from "./fixture-epochs"
+export { keyOf, modelOf }

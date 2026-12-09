@@ -10,6 +10,7 @@ import type { Bug } from "./types"
 import type { DeviceSpec, World } from "./world"
 import { startingRole } from "./world"
 
+export type { Report } from "./device-hold"
 export {
 	type Decoded,
 	type Device,
@@ -18,7 +19,6 @@ export {
 	type HeldPull,
 	keyOf,
 	type Outstanding,
-	type Report,
 	type Sealed,
 } from "./device-types"
 
@@ -43,8 +43,11 @@ export function emptySpace(index: number, spaceId: string): DeviceSpace {
 		cursor: 0,
 		cleanEpoch: undefined,
 		needsLog: false,
-		logRead: false,
+		refusedHead: undefined,
+		deadHead: undefined,
 		generation: undefined,
+		epochs: new Set(),
+		refusedAt: undefined,
 		waiting: new Map(),
 		quarantine: [],
 		restore: undefined,

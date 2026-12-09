@@ -67,6 +67,8 @@ function simulate(
 function statsOf(sim: Sim, report: FinalReport | undefined): Stats {
 	return {
 		events: { ...sim.counts },
+		appended: { ...sim.appended },
+		membersLost: sim.membersLost,
 		faults: { ...sim.net.stats },
 		holds: sim.devices.reduce((sum, device) => sum + device.holdsDetected, 0),
 		quarantines: sim.devices.reduce((sum, device) => sum + device.quarantines, 0),
