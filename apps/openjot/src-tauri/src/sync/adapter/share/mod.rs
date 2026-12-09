@@ -20,6 +20,7 @@ pub mod members;
 pub mod owed;
 pub mod records;
 pub mod resign;
+pub mod summaries;
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -46,12 +47,14 @@ pub(crate) use entry::adopt_whole_log;
 pub(crate) use commands::{
     accept_command, admit_command, create_space_command, decline_command, invite_command,
     join_space_command, leave_command, remove_command, requests_command, set_role_command,
+    shared_command, summaries_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
 pub use join::{accept, join_space};
 pub use ledger::{ledger_is_empty, switch_ledger};
 pub use members::{LeaveReply, RemoveOutcome, SetRoleReply, leave, remove, set_role};
 pub use records::{delete_share_record, write_share_records};
+pub use summaries::{SharedSpaceView, SummariesReply, set_summaries, shared_spaces};
 
 const STORE_FAILED: &str = "store-failed";
 const NO_SYNC_ACCOUNT: &str = "no-sync-account";
