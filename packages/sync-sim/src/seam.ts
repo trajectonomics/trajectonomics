@@ -1,4 +1,5 @@
 import type { Clock, JsonValue, LogState, RecordState } from "@trajectonomics/sync-core"
+import type { RestoredReport } from "./device-restore-types"
 import type { Reply } from "./relay"
 import type { Sim } from "./sim-types"
 
@@ -40,6 +41,13 @@ export interface SimDevice {
 	sync(sim: Sim, space: number, kind: "push" | "pull"): void
 	/** Writes the device's own `sync.device` record for a space. */
 	noteDevice(sim: Sim, space: number): void
+	/**
+	 * Takes an owner restore of a space to `toTick`, stepping it at once when nothing is in flight.
+	 * True when the device took it: it holds the space and owes no restore there.
+	 */
+	restore(sim: Sim, space: number, toTick: number): boolean
+	/** The reports of the restores this device has finished, clearing them as it hands them over. */
+	takeRestored(): readonly RestoredReport[]
 	/** Whether a request is in flight. */
 	busy(): boolean
 	dirtyCount(space: number): number

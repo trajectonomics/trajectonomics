@@ -1,8 +1,9 @@
-import { shouldHold } from "@trajectonomics/sync-core"
+import { type RecordState, shouldHold } from "@trajectonomics/sync-core"
 import { classify, heldCount, incomingOf, isHeld, isSync } from "./device-classify"
 import { clockOne } from "./device-decode"
 import type { Decoded, Device, DeviceSpace, HeldChange } from "./device-types"
 import type { Sim } from "./sim-types"
+import { b64 } from "./wire"
 
 /** A change that passed every check, ready to apply or hold. */
 export type Prepared = HeldChange & {
@@ -20,7 +21,12 @@ export function admit(
 	decoded: readonly Decoded[],
 	firstPull: boolean,
 	tick: number,
+	collect?: Map<string, RecordState>,
 ): void {
+	// A restore pull collects each decoded version by blind id, for the re-stamp to take.
+	if (collect !== undefined) {
+		for (const item of decoded) collect.set(b64(item.change.blind_id), item.incoming)
+	}
 	const prepared = decoded.flatMap((item) => {
 		const clock = clockOne(device, space, item, tick)
 		return clock === undefined ? [] : [classify(sim, device, space, item, clock)]

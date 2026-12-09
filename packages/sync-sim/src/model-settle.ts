@@ -4,6 +4,7 @@ import { decide } from "./device-hold"
 import { logStateOf } from "./device-log"
 import { startPull } from "./device-pull"
 import { startPush } from "./device-push"
+import { stepRestore } from "./device-restore"
 import { chance } from "./random"
 import { roleIn, writes } from "./roles"
 import { accountOf, type Sim } from "./sim-types"
@@ -16,13 +17,26 @@ import { accountOf, type Sim } from "./sim-types"
  */
 export function actOn(sim: Sim, device: Device, mayPush: boolean): boolean {
 	if (!device.online || device.outstanding !== undefined) return false
-	for (const space of [...device.spaces.values()].sort((a, b) => a.index - b.index)) {
+	const ordered = [...device.spaces.values()].sort((a, b) => a.index - b.index)
+	if (steppedRestore(sim, device, ordered)) return false
+	for (const space of ordered) {
 		if (space.cleanEpoch !== sim.epoch) {
 			startPull(sim, device, space, sim.tick)
 			return false
 		}
 		if (mayPush && pushable(sim, device, space)) {
 			startPush(sim, device, space, sim.tick)
+			return true
+		}
+	}
+	return false
+}
+
+/** Steps the first owed restore, before anything else. True when one was owed (stepped or waiting). */
+function steppedRestore(sim: Sim, device: Device, ordered: readonly DeviceSpace[]): boolean {
+	for (const space of ordered) {
+		if (space.restore !== undefined) {
+			stepRestore(sim, device, space)
 			return true
 		}
 	}
@@ -49,6 +63,7 @@ export function drainedOf(sim: Sim, device: Device): boolean {
 	if (device.outstanding !== undefined) return false
 	return [...device.spaces.values()].every(
 		(space) =>
+			space.restore === undefined &&
 			space.cleanEpoch === sim.epoch &&
 			(isBlocked(space) || space.dirty.size === 0 || !isWriter(sim, device, space.index)),
 	)

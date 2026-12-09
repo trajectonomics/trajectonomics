@@ -1,6 +1,7 @@
 import type { Clock, RecordState } from "@trajectonomics/sync-core"
 import type { Device } from "./device"
 import { editLocal } from "./device-edit"
+import { stepRestore } from "./device-restore"
 import { keyOf } from "./record-key"
 import type { FieldEdits } from "./seam"
 import type { Sim } from "./sim-types"
@@ -22,6 +23,10 @@ export function editOf(
 export function noteDeviceOf(sim: Sim, device: Device, space: number): void {
 	const copy = device.spaces.get(space)
 	if (copy === undefined) return
+	if (copy.restore !== undefined) {
+		stepRestore(sim, device, copy)
+		return
+	}
 	editLocal(device, copy, sim.tick, "sync.device", device.id, [["point", copy.cursor]])
 }
 
