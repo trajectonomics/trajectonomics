@@ -27,6 +27,8 @@ use crate::sync::core::clock::{Receive, is_clock, receive};
 use crate::sync::core::errors::SyncError;
 use crate::sync::core::hold::{Incoming, PullState, should_hold};
 use crate::sync::core::jcs::{JsonObject, JsonValue, canonicalize};
+use crate::sync::core::log_rules::can_write;
+use crate::sync::core::log_state::member_of;
 use crate::sync::core::merge::{FieldValue, RecordState, merge_records};
 use crate::sync::core::record::{DecryptInput, decrypt_record};
 use crate::sync::core::record_plaintext::{RecordPlaintext, from_serde};
@@ -486,19 +488,29 @@ fn deletes(fields: &Fields) -> bool {
     matches!(fields.get("deleted"), Some((JsonValue::Bool(true), _)))
 }
 
-/// Settles a list of candidates as one sync: holds the authors whose changes are too many, and applies or holds
-/// each in the order given. It returns the verdicts, and the records that applying changed, in the order they were
-/// last changed. The pull's open sync and a recheck both settle this way.
+/// Settles a list of candidates as one sync. A candidate whose author writes nothing at the log's current head is
+/// refused for good as `not-a-writer`: a log adopted mid-sync may have removed the author since the change was checked
+/// (rule 1, `scenario-pull.ts`'s `settleCandidates`), so it is neither held, applied nor counted. The authors whose
+/// changes are too many are held, and each other candidate is applied or held in the order given. It returns the
+/// verdicts, and the records that applying changed, in the order they were last changed. The pull's open sync and a
+/// recheck both settle this way.
 pub(super) fn settle(
     state: &mut EngineState,
     list: Vec<Candidate>,
     now_ms: u64,
 ) -> (Vec<Output>, Vec<RecordKey>) {
-    let held = held_authors(state, &list);
+    let writers: Vec<Candidate> = list
+        .iter()
+        .filter(|candidate| writes_now(state, &candidate.author))
+        .cloned()
+        .collect();
+    let held = held_authors(state, &writers);
     let mut verdicts = Vec::with_capacity(list.len());
     let mut changed = Vec::new();
     for candidate in list {
-        if held.contains(&candidate.author) {
+        if !writes_now(state, &candidate.author) {
+            verdicts.push(Output::refused(Some(candidate.seq), NOT_A_WRITER));
+        } else if held.contains(&candidate.author) {
             state.held.push(candidate.seq);
             verdicts.push(Output::held(candidate.seq));
             state.held_changes.push(candidate);
@@ -509,6 +521,11 @@ pub(super) fn settle(
         }
     }
     (verdicts, changed)
+}
+
+/// True when the author writes at the log's current head: an owner, an admin or a writer (ADR 0004, decision 1).
+fn writes_now(state: &EngineState, author: &str) -> bool {
+    member_of(&state.log_state, author).is_some_and(|member| can_write(member.role))
 }
 
 /// The authors whose changes the hold keeps, from one sync's candidates (`shouldHold`). A `sync.*` record never

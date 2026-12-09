@@ -19,6 +19,7 @@ export type WireChange = {
 	readonly log_head: string
 	readonly ciphertext: string
 	readonly signature: string
+	readonly cause?: number | "restore"
 }
 
 /** One change as a writer makes it. The overrides break one part of it on purpose. */
@@ -31,6 +32,8 @@ export type ChangeSpec = {
 	readonly signer?: string
 	readonly epoch?: number
 	readonly spaceId?: string
+	/** The change's cause (ADR 0002, decision 5). It is signed, and sent as the wire change's `cause` when set. */
+	readonly cause?: number | "restore"
 	/** Sign and send under this record's blind id, while the ciphertext keeps its own (AAD). */
 	readonly signBlind?: { readonly type: string; readonly id: string }
 	/** Replace the wire blind id after signing, so the signature no longer covers it. */
@@ -65,7 +68,7 @@ export function sealChange(scenarioId: string, spec: ChangeSpec): WireChange {
 		logHead: fromHex(spec.head),
 		blindId: signed,
 		ciphertext: record.ciphertext,
-		cause: undefined,
+		cause: spec.cause,
 	})
 	const sent = spec.flipLast ? fromHex(flipLastByte(toHex(record.ciphertext))) : record.ciphertext
 	const wire = spec.wireBlind === undefined ? signed : blindOf(epoch, spec.wireBlind)
@@ -77,6 +80,7 @@ export function sealChange(scenarioId: string, spec: ChangeSpec): WireChange {
 		log_head: toBase64url(fromHex(spec.head)),
 		ciphertext: toBase64url(sent),
 		signature: toBase64url(signature),
+		...(spec.cause === undefined ? {} : { cause: spec.cause }),
 	}
 }
 

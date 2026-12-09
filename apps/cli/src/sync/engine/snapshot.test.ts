@@ -88,4 +88,26 @@ describe("snapshot round trip", () => {
 		})
 		expect(endStateOf(restored).bundleVersion).toBe(3)
 	})
+
+	test("a held or quarantined change keeps its cause through a snapshot, and an older snapshot without one still loads", () => {
+		const base = baseStart()
+		const record = memo("t1", "restored", LATER)
+		const held = { seq: 5, author: ANA, kind: "change" as const, record, cause: "restore" as const }
+		const quarantined = { seq: 6, author: ANA, blind: "ab", record, cause: 4 }
+		const start = startEngine({ ...base, held: [held], quarantined: [quarantined] })
+		const snapshot = JSON.parse(JSON.stringify(snapshotOf(start))) as EngineSnapshot
+		expect(snapshot.held).toEqual([held])
+		expect(snapshot.quarantined).toEqual([quarantined])
+		const restored = startFromSnapshot(snapshot, secretsOf(base))
+		expect(restored.held).toEqual([held])
+		expect(snapshotOf(restored)).toEqual(snapshotOf(start))
+
+		const older: EngineSnapshot = {
+			...snapshot,
+			held: [{ seq: 5, author: ANA, kind: "change", record }],
+		}
+		const loaded = startFromSnapshot(older, secretsOf(base)).held
+		expect(loaded).toEqual([{ seq: 5, author: ANA, kind: "change", record }])
+		expect("cause" in (loaded[0] ?? {})).toBe(false)
+	})
 })

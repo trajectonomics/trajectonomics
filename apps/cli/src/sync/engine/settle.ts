@@ -1,20 +1,54 @@
-import { shouldHold } from "@trajectonomics/sync-core"
+import {
+	canWrite,
+	checkCause,
+	type Incoming,
+	memberOf,
+	shouldHold,
+} from "@trajectonomics/sync-core"
 import { applyRecord, isUnchanged } from "./apply"
 import type { Working } from "./state"
 import type { Candidate, Deps, Verdict } from "./types"
 
 /**
- * Settles candidates as one sync: holds the authors whose changes are too many, then applies or holds
- * each in the order given. A candidate that would leave its record as it is is left out of the count.
+ * Settles candidates as one sync. A candidate whose author holds no writing role at the device's current log
+ * head is refused for good as `not-a-writer`: a log adopted mid-sync may have removed the author since the change
+ * was checked (rule 1). It is neither held nor applied, and it is not counted. The authors whose changes are too
+ * many are then held, and each remaining candidate is applied or held in the order given. A candidate that would
+ * leave its record as it is is left out of the count. A candidate counts as a `restore` only when `checkCause`
+ * passes it, and a numeric cause is never passed, so it counts like no cause (rule 2).
  */
 export function settleList(d: Working, ctx: Deps, list: readonly Candidate[]): Verdict[] {
 	const incoming = list
+		.filter((candidate) => writesNow(d, candidate.author))
 		.filter((candidate) => !isUnchanged(d, candidate))
-		.map(({ author, kind }) => ({ author, kind }))
+		.map((candidate) => holdEntry(d, candidate))
 	const held = new Set(
 		shouldHold({ heldRecordCount: d.records.size, incoming, firstPull: d.firstPull }),
 	)
-	return list.map((candidate) => settleOne(d, ctx, candidate, held))
+	return list.map((candidate) =>
+		writesNow(d, candidate.author) ? settleOne(d, ctx, candidate, held) : refuse(candidate),
+	)
+}
+
+/** True when the author holds a writing role at the device's current log head (rule 1). */
+function writesNow(d: Working, author: string): boolean {
+	const role = memberOf(d.logState, author)?.role
+	return role !== undefined && canWrite(role)
+}
+
+/** The candidate as the hold reads it. Its cause is passed on only as `"restore"`, and only when `checkCause` passes it (rule 2). */
+function holdEntry(d: Working, { author, kind, cause }: Candidate): Incoming {
+	const restore =
+		cause === "restore" &&
+		checkCause(
+			{ cause, pusher: author, previousAuthor: author, previousHeadN: 0, newHeadN: 0 },
+			d.entries,
+		)
+	return restore ? { author, kind, cause: "restore" } : { author, kind }
+}
+
+function refuse({ seq }: Candidate): Verdict {
+	return { verdict: "refused", seq, problem: "not-a-writer" }
 }
 
 /** Closes the sync that a `more: false` page ends: settles it, clears the first-pull exemption and ends a restore. */
