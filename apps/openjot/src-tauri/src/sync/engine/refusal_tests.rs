@@ -1122,7 +1122,7 @@ fn a_generation_that_is_absent_or_malformed_changes_nothing() {
         owner.run(Input::Generation {
             generation: Some("F".repeat(32)),
         }),
-        vec![Output::problem("bad-generation")]
+        vec![Output::refused(None, "bad-generation")]
     );
     assert_eq!(owner.state, before);
 }

@@ -19,6 +19,7 @@ use crate::sync::core::wire_invite::{
     InviteListing, validate_invite_create, validate_invites_response, validate_join_status,
 };
 use crate::sync::core::wire_join::validate_join_request;
+use crate::sync::engine::state::is_generation_hex;
 
 /// The invite the relay stored for a registration: its id, and the expiry the relay kept, which is the earlier of the
 /// requested expiry and seven days from the relay's clock (ADR 0010, decision 4).
@@ -224,9 +225,16 @@ fn invite_failure_of(answer: &Answer, names_invite: bool) -> Failure {
     failure_of(answer.status, &answer.bytes, true, false)
 }
 
-/// The JSON of a 2xx answer, read by `json.rs`, or the failure the answer's status gives.
+/// The JSON of a 2xx answer, read by `json.rs`, or the failure the answer's status gives. A 2xx whose present
+/// generation is malformed is refused as a whole with `bad-generation`, as in `read_ok`; a non-2xx answer is
+/// read by its status alone, and its generation is ignored.
 fn read_invite_ok(answer: &Answer, names_invite: bool) -> Result<JsonValue, Failure> {
     if (200..=299).contains(&answer.status) {
+        if let Some(generation) = &answer.generation
+            && !is_generation_hex(generation)
+        {
+            return Err(Failure::Refused("bad-generation"));
+        }
         return read_relay_json(&answer.bytes).map_err(Failure::Refused);
     }
     Err(invite_failure_of(answer, names_invite))

@@ -10,14 +10,35 @@ const DAY_MS = 86_400_000
 
 describe("storage generation", () => {
 	test("a new generation restarts from seq 0, marks what the relay lacks, and is not a rolled-back pull", async () => {
-		const start = { ...baseStart(), generation: "aa", lastAppliedSeq: 4 }
-		const restored = await run(startEngine(start), { relay: "generation", generation: "bb" })
+		const start = { ...baseStart(), generation: "aa".repeat(16), lastAppliedSeq: 4 }
+		const restored = await run(startEngine(start), {
+			relay: "generation",
+			generation: "bb".repeat(16),
+		})
 		expect(restored[0].highestSeq).toBe(0)
 		expect(restored[0].lastAppliedSeq).toBe(0)
 		const [after, out] = await run(restored[0], { relay: "pull", response: pageOf([], false, 0) })
 		expect(out.verdicts).toEqual([])
 		expect([...after.dirty.values()].map((record) => record.id).sort()).toEqual(["t1", "t2"])
 		expect(after.restore).toBeUndefined()
+	})
+
+	test("a malformed generation is refused, and the recorded one is unchanged", async () => {
+		const recorded = "aa".repeat(16)
+		const start = { ...baseStart(), generation: recorded, lastAppliedSeq: 4 }
+		for (const malformed of [
+			recorded.toUpperCase(),
+			"bb".repeat(16).slice(0, 31),
+			"g".repeat(32),
+		]) {
+			const [after, out] = await run(startEngine(start), {
+				relay: "generation",
+				generation: malformed,
+			})
+			expect(out.verdicts).toEqual([{ verdict: "refused", problem: "bad-generation" }])
+			expect(after.generation).toBe(recorded)
+			expect(after.highestSeq).toBe(4)
+		}
 	})
 })
 

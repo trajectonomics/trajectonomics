@@ -14,14 +14,16 @@ use super::Request;
 use super::state::{EngineState, RecordKey, is_generation_hex};
 use super::steps::mark_dirty;
 
-/// The generation a relay response named (`None` when it named none). A generation the device has not recorded
-/// yet is only recorded, as the CLI does; a different one restarts the device's sync from seq 0.
+/// The generation a relay response named (`None` when it named none): exactly 32 lowercase hex characters, as
+/// the relay writes it. A generation the device has not recorded yet is only recorded, as the CLI does; a
+/// different one restarts the device's sync from seq 0. A malformed one is refused as `bad-generation` and
+/// changes nothing: it is not recorded and does not restart.
 pub(super) fn generation(state: &mut EngineState, generation: Option<&str>) -> Vec<Output> {
     let Some(text) = generation else {
         return Vec::new();
     };
     if !is_generation_hex(text) {
-        return vec![Output::problem("bad-generation")];
+        return vec![Output::refused(None, "bad-generation")];
     }
     match state.generation.as_deref() {
         None => {

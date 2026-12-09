@@ -50,23 +50,35 @@ describe("relay transport", () => {
 		expect(outcome).toEqual({ ok: false, code: "sync_relay_unreachable" })
 	})
 
-	it("reads the Sync-Generation header as lowercase hex, and drops one that is not hex", async () => {
-		const answer = (generation: string) =>
+	it("reads the Sync-Generation header exactly as sent, and refuses a 2xx whose present header is malformed", async () => {
+		const answer = (generation?: string) =>
 			recordingFetch(
 				() =>
 					new Response('{"version":1}', {
 						status: 200,
-						headers: { "Sync-Generation": generation },
+						headers: generation === undefined ? {} : { "Sync-Generation": generation },
 					}),
 			).fetcher
-		const withHex = await relayClient({ origin: ORIGIN, fetcher: answer("ABCDEF0123") }).putKeys(
+		const wellFormed = "ab".repeat(16)
+		const withHex = await relayClient({ origin: ORIGIN, fetcher: answer(wellFormed) }).putKeys(
 			signedTestBundle(),
 		)
-		const notHex = await relayClient({ origin: ORIGIN, fetcher: answer("not-hex") }).putKeys(
+		expect(withHex.ok && withHex.generation).toBe(wellFormed)
+		for (const malformed of [wellFormed.toUpperCase(), wellFormed.slice(0, 31), "g".repeat(32)]) {
+			const refused = await relayClient({ origin: ORIGIN, fetcher: answer(malformed) }).putKeys(
+				signedTestBundle(),
+			)
+			expect(refused).toMatchObject({
+				ok: false,
+				code: "sync_relay_refused",
+				status: 200,
+				error: "bad-generation",
+			})
+		}
+		const absent = await relayClient({ origin: ORIGIN, fetcher: answer() }).putKeys(
 			signedTestBundle(),
 		)
-		expect(withHex.ok && withHex.generation).toBe("abcdef0123")
-		expect(notHex.ok && notHex.generation).toBe(null)
+		expect(absent.ok && absent.generation).toBe(null)
 	})
 
 	it("refuses a 2xx body that is not JSON as a bad-response refusal", async () => {

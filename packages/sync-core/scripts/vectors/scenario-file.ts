@@ -19,6 +19,7 @@ import { relayScenarios } from "./scenarios-relay"
 import { rollbackScenarios } from "./scenarios-rollback"
 import { splitScenarios } from "./scenarios-split"
 import { stepTwoScenarios } from "./scenarios-step2"
+import { generationScenarios } from "./scenarios-step3-generation"
 import { UNTESTED, UNTESTED_NOTE } from "./scenarios-untested"
 import { writerScenarios } from "./scenarios-writers"
 
@@ -40,6 +41,7 @@ async function definitions(): Promise<Definition[]> {
 		...echoScenarios(),
 		...clockScenarios(),
 		...(await stepTwoScenarios()),
+		...generationScenarios(),
 	]
 }
 

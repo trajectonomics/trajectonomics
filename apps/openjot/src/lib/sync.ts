@@ -360,6 +360,14 @@ const FAILURE_WORDS: ReadonlyMap<string, Partial<Record<SyncFailure, SyncWord>>>
     "space-deleted",
     { add: word("syncErrSpaceGone"), problem: word("syncErrSpaceGone", true) },
   ],
+  [
+    "bad-generation",
+    {
+      "turn-on": word("syncErrBadGeneration"),
+      add: word("syncErrBadGeneration"),
+      problem: word("syncErrBadGeneration", true),
+    },
+  ],
   ["keys-corrupt", { add: UNTRUSTED_WORD }],
   ["bad-log", { add: UNTRUSTED_WORD }],
   ["space-not-yours", { add: UNTRUSTED_WORD }],
