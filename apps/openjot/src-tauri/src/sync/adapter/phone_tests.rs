@@ -2005,7 +2005,7 @@ fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
     turn_on_account(&net, &b, TOKEN_B);
 
     // Five pending joins (spaces the relay has never heard of, so a scan reads the log and learns nothing),
-    // the oldest already waiting, plus one older than seven days whose invite has expired.
+    // the oldest already waiting, plus one older than seven days with nothing learned yet.
     let day = 24 * 60 * 60 * 1000_i64;
     let now = crate::sync::adapter::now_ms() as i64;
     let space = |i: u32| format!("{i:032x}");
@@ -2035,8 +2035,8 @@ fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
     let scanned = net.read_logs();
     assert_eq!(
         scanned,
-        vec![space(0xa1), space(0xa2), space(0xa3)],
-        "at most three scans, oldest first, and the waiting join was not scanned again"
+        vec![space(0xf0), space(0xa1), space(0xa2)],
+        "at most three scans, oldest first; the waiting join was not scanned again, and the old join was scanned first"
     );
 
     let conn = Connection::open(b.join(DATABASE)).unwrap();
@@ -2047,11 +2047,76 @@ fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(expired, 0, "the expired join was dropped");
+    assert_eq!(expired, 0, "the old join was dropped after its scan found no add");
     let joins: i64 = conn
         .query_row("SELECT COUNT(*) FROM sync_joins", [], |row| row.get(0))
         .unwrap();
     assert_eq!(joins, 5, "the five fresh joins stay for later runs");
+}
+
+#[test]
+fn a_waiting_join_older_than_seven_days_survives_a_run_and_can_still_accept() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+    // B's run learns the waiting details, then the request is eight days old.
+    ok0(&net, &b, "sync");
+    let day = 24 * 60 * 60 * 1000_i64;
+    let eight_days_ago = crate::sync::adapter::now_ms() as i64 - 8 * day;
+    sql(
+        &net,
+        &b,
+        &format!("UPDATE sync_joins SET requested_at = {eight_days_ago} WHERE space_id = '{household_id}'"),
+    );
+
+    ok0(&net, &b, "sync");
+    let view = space_view(&net, &b, &household_id);
+    assert_eq!(
+        view["waiting"]["inviterName"], "Ana A",
+        "the learned waiting join survived the run: {view}"
+    );
+    let accepted = ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    assert_eq!(accepted["ledger"], true, "accept still succeeds: {accepted}");
+}
+
+#[test]
+fn an_old_join_with_no_add_is_dropped_after_its_scan() {
+    let root = Root::new();
+    let net = share_net();
+    let (_a, b, household_id, _invite_id, _link, _b_safety, _a_code) =
+        household_before_admit(&root, &net);
+    // Bo asked on day 0 and was never admitted. The request is eight days old.
+    let day = 24 * 60 * 60 * 1000_i64;
+    let eight_days_ago = crate::sync::adapter::now_ms() as i64 - 8 * day;
+    sql(
+        &net,
+        &b,
+        &format!("UPDATE sync_joins SET requested_at = {eight_days_ago} WHERE space_id = '{household_id}'"),
+    );
+
+    net.clear_read_logs();
+    ok0(&net, &b, "sync");
+    assert_eq!(
+        net.read_logs(),
+        vec![household_id.clone()],
+        "the old join was scanned before it was dropped"
+    );
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+    let joins: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [&household_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(joins, 0, "the scanned join with no add was dropped");
 }
 
 #[test]

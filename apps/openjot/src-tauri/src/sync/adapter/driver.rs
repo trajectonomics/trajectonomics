@@ -350,8 +350,11 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// Looks at the pending joins (`sync_joins`), at most three a run, oldest first: reads the space's whole log,
     /// and when an `add` naming this account with this account's keys is there, stores what the confirmation
     /// screen shows (`inviterName`, `inviterSafetyCode`, `role`) in `waiting_json`. A join already learned about
-    /// (`waiting_json` set) is not scanned again, and a join older than seven days is dropped, its invite having
-    /// expired; every page read counts toward this run's pull budget. The inviter's card name is read through an
+    /// (`waiting_json` set) is never dropped by age and is not scanned again here: the person can still accept
+    /// or decline it, however old the request is. A join older than seven days with nothing learned yet is
+    /// scanned first, through this same capped scan, and dropped only when that scan finds no `add` for this
+    /// account; when the scan finds one, `waiting_json` is stored as usual and the row is kept. Every page
+    /// read counts toward this run's pull budget for now. The inviter's card name is read through an
     /// ephemeral accept and pull when that checks out, else it stays `null`. A run never syncs a pending space and
     /// never trusts it before `sync_accept`: nothing here is kept, written to the space, or switched. Best effort
     /// per join: a space the relay will not show (declined, or not yet admitted) keeps what it had, and never
@@ -363,21 +366,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
             };
             store::load_joins(&conn).unwrap_or_default()
         };
-        // A join older than the invite's seven days can never be admitted: drop it instead of scanning it.
         let cutoff = now_ms() as i64 - 7 * 24 * 60 * 60 * 1000;
-        let mut fresh: Vec<JoinRow> = Vec::new();
-        for join in joins {
-            if join.requested_at.is_some_and(|at| at < cutoff) {
-                if let Ok(conn) = self.db.lock() {
-                    let _ = store::drop_join(&conn, &join.space_id);
-                }
-                continue;
-            }
-            fresh.push(join);
-        }
-        // A join a run already learned about (`waiting_json` set) is not scanned again, and one run scans at
-        // most three joins, oldest first. Every page these scans read counts toward this run's pull budget.
-        let mut pending: Vec<JoinRow> = fresh
+        // A join a run already learned about (`waiting_json` set) is not scanned again, and never dropped by
+        // age. One run scans at most three joins, oldest first, whatever their age: an old join with nothing
+        // learned is among them (oldest first), so it is scanned before any drop is considered. Every page
+        // these scans read counts toward this run's pull budget.
+        let mut pending: Vec<JoinRow> = joins
             .into_iter()
             .filter(|join| {
                 join.waiting_json.is_none() && !self.session.spaces.contains_key(&join.space_id)
@@ -388,12 +382,22 @@ impl<'a, R: RelayPort> Run<'a, R> {
             if self.pages > MAX_PULL_PAGES {
                 break;
             }
-            let Some(waiting) = self.pending_waiting(&join).await else {
-                continue;
-            };
-            join.waiting_json = Some(waiting);
-            if let Ok(conn) = self.db.lock() {
-                let _ = store::put_join(&conn, &join);
+            match self.pending_waiting(&join).await {
+                Some(waiting) => {
+                    join.waiting_json = Some(waiting);
+                    if let Ok(conn) = self.db.lock() {
+                        let _ = store::put_join(&conn, &join);
+                    }
+                }
+                None => {
+                    // The scan found no `add` for this account. Only then may an older-than-seven-days join
+                    // be dropped; a fresh one simply keeps what it had for a later run.
+                    if join.requested_at.is_some_and(|at| at < cutoff)
+                        && let Ok(conn) = self.db.lock()
+                    {
+                        let _ = store::drop_join(&conn, &join.space_id);
+                    }
+                }
             }
         }
     }
