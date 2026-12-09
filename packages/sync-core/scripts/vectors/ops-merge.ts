@@ -1,15 +1,17 @@
+import { isWellFormed } from "../../src/bytes"
 import type { JsonObject, JsonValue } from "../../src/index"
 import {
 	mergeRecords,
 	parseClock,
 	type RecordState,
 	receive,
+	SyncError,
 	setField,
 	stateHash,
 	tick,
 	toHex,
 } from "../../src/index"
-import { type Handler, num, str } from "./helpers"
+import { type Handler, num, stateOf, str, text } from "./helpers"
 
 /** The hybrid logical clock and the field merge (ADR 0006, decision 5). */
 export const MERGE_OPS: Record<string, Handler> = {
@@ -25,18 +27,24 @@ export const MERGE_OPS: Record<string, Handler> = {
 			: { accepted: false, reason: result.reason }
 	},
 	"merge-records": (inputs) => {
-		const result = mergeRecords(inputs["a"] as RecordState, inputs["b"] as RecordState)
+		const result = mergeRecords(stateOf(inputs, "a"), stateOf(inputs, "b"))
 		return result as unknown as JsonObject
 	},
 	"state-hash": (inputs) => ({
 		hashHex: toHex(stateHash(inputs["records"] as RecordState[])),
 	}),
-	"set-field": (inputs) => ({
-		state: setField(
-			inputs["state"] as RecordState,
-			inputs["name"] as string,
-			inputs["value"] as JsonValue,
-			inputs["clock"] as string,
-		) as unknown as JsonObject,
-	}),
+	"set-field": (inputs) => {
+		// Rust `set_field_op`'s order: the state, then the clock's text, then the name and the value.
+		const state = stateOf(inputs, "state")
+		const clock = inputs["clock"]
+		if (clock === undefined) throw new SyncError("invalid-input", 'input "clock" must be present')
+		if (typeof clock !== "string" || !isWellFormed(clock))
+			throw new SyncError("invalid-clock", "a clock is text")
+		const name = text(inputs, "name")
+		if (inputs["value"] === undefined)
+			throw new SyncError("invalid-input", 'input "value" must be present')
+		return {
+			state: setField(state, name, inputs["value"] as JsonValue, clock) as unknown as JsonObject,
+		}
+	},
 }
