@@ -44,6 +44,7 @@ export type MeterHour = MeterSums & {
  * its separate `3p-*` pool are left out of Antigravity's meter hours.
  */
 function countsTowardPlanMeter(plan: string, model: string): boolean {
+	if (model.toLowerCase().endsWith("-free")) return false
 	if (plan !== "antigravity") return true
 	const lower = model.toLowerCase()
 	return lower.startsWith("gemini-") || lower === "unknown-gemini"

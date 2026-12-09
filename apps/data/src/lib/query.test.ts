@@ -46,6 +46,14 @@ describe("the log view address", () => {
 		expect(logViewSearch({ period: "90d", bucket: "week" }, null)).toBe("?period=90d")
 	})
 
+	test("keeps free=1 while the free-models tick is on", () => {
+		expect(logViewSearch({ period: "30d", bucket: "day" }, null, true)).toBe("?free=1")
+		expect(logViewSearch({ period: "3d", bucket: "day" }, "2026-11-24", true)).toBe(
+			"?asOf=2026-11-24&period=3d&by=day&free=1",
+		)
+		expect(logViewSearch({ period: "3d", bucket: "day" }, null, false)).toBe("?period=3d&by=day")
+	})
+
 	test("names a bucket that is not the period's default", () => {
 		expect(logViewSearch({ period: "3d", bucket: "day" }, null)).toBe("?period=3d&by=day")
 		expect(logViewSearch({ period: "wtd", bucket: "hour" }, "2026-11-24")).toBe(

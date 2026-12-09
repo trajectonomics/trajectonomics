@@ -19,6 +19,7 @@ export function spaceMetaOf(
 		highestSeq: state.highestSeq,
 		log: { n: state.remembered.n, head: state.remembered.head },
 		firstPull: state.firstPull,
+		deleted: state.deleted,
 		lastAppliedSeq: state.lastAppliedSeq,
 		cleanSincePush: state.cleanSincePush,
 		comparison: comparison === undefined ? (previous?.comparison ?? null) : comparison,
@@ -27,6 +28,7 @@ export function spaceMetaOf(
 		logState: state.logState as unknown as JsonObject,
 		sync: state.sync as unknown as JsonObject[],
 		restore: state.restore === undefined ? null : [...state.restore].sort(compareUtf8),
+		resign: previous?.resign ?? [],
 	}
 }
 

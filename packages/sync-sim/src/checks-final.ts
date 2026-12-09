@@ -1,6 +1,7 @@
 import { stateHash, toHex } from "@trajectonomics/sync-core"
 import { unbalancedTransaction } from "./checks-ledger"
 import { checkOracle, type View } from "./checks-oracle"
+import { checkRestoresMissed } from "./checks-restore-match"
 import { storeOf } from "./relay"
 import { decodeChange } from "./relay-decode"
 import { roleIn, writes } from "./roles"
@@ -42,6 +43,7 @@ export function finalChecks(sim: Sim): FinalReport {
 		}
 	}
 	for (const device of sim.devices) device.checkHolds(sim)
+	checkRestoresMissed(sim)
 	return { hashes, convergent, excluded }
 }
 

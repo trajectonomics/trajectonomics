@@ -13,6 +13,19 @@ import type { World } from "./world"
  */
 export type Acked = { readonly space: number; readonly state: RecordState }
 
+/** One record at `toTick`, as the checker computes it from the relay's store, with that record's floor. */
+export type ExpectedVersion = { readonly state: RecordState; readonly floor: string }
+
+/** A restore a device took, recorded at its event with the expected versions, until a report matches it. */
+export type RestoreEntry = {
+	readonly device: number
+	readonly space: number
+	readonly toTick: number
+	readonly atTick: number
+	readonly expected: readonly ExpectedVersion[]
+	matched: boolean
+}
+
 /** Everything one run holds. Devices and the relay reach the world, the network and the stream of nonces through it. */
 export type Sim = {
 	readonly seed: number
@@ -25,6 +38,8 @@ export type Sim = {
 	readonly relay: Relay
 	readonly devices: SimDevice[]
 	readonly acked: Acked[]
+	readonly restores: RestoreEntry[]
+	restoresMatched: number
 	readonly failures: Failure[]
 	readonly counts: Record<string, number>
 	realTies: number

@@ -22,7 +22,12 @@ export async function handleUsageHourly(
 	const parsed = parseHourlyQuery(new URL(request.url), context.nowMs)
 	if (!parsed.ok) return cachedInvalid(context.cache, key, parsed.error)
 	try {
-		const rows = await readHourly(env.DB, parsed.query.from, parsed.query.to)
+		const rows = await readHourly(
+			env.DB,
+			parsed.query.from,
+			parsed.query.to,
+			parsed.query.includeFree,
+		)
 		const body = hourlyPayload(parsed.query, rows)
 		return await cachedFresh(context.cache, key, hourlyStaleCacheKey(request), body)
 	} catch (error) {

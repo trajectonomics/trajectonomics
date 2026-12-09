@@ -24,6 +24,14 @@ import { relayRestore } from "./relay-restore"
  * default categories, both named "Other", joins from OpenRetire, but `sync join` holds `cat_other_spend` for
  * review with `account_name_taken`, because CLI account names are unique across types. `openjotAndCli` renames
  * `cat_other_in` to "Other income" by default, as a workaround, so the journeys above run around it.
+ *
+ * `offline-edits-in-both-apps-converge`, `offline-same-field-openjot-later-wins` and
+ * `offline-same-field-openretire-later-wins` (in this folder) are left out until #1562.
+ *
+ * `openretire-status-lists-an-offline-edit` (in this folder) is left out until #1563: while offline after
+ * its memo edit and a failed push, `sync status` must list `ledger.transaction rec_conv` as unpushed, but
+ * the CLI records local edits only at a successful cycle commit, so the dirty-based status cannot list the
+ * edit yet.
  */
 export const journeys: readonly Journey[] = [
 	recoveryKeyAndSecondPhone,

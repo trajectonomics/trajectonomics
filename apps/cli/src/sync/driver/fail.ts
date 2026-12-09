@@ -35,3 +35,8 @@ export function staleOf<T>(reply: RelayReply<T>): readonly string[] | undefined 
 	const stale = (reply.detail as { readonly stale?: unknown } | null)?.stale
 	return Array.isArray(stale) && stale.every((id) => typeof id === "string") ? stale : undefined
 }
+
+/** Whether a relay reply is a refusal with this status, whatever its `error` word (relay ADR 0001). */
+export function isStatus<T>(reply: RelayReply<T>, status: number): boolean {
+	return !reply.ok && reply.code === "sync_relay_refused" && reply.status === status
+}

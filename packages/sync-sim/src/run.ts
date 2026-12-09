@@ -72,6 +72,7 @@ function statsOf(sim: Sim, report: FinalReport | undefined): Stats {
 		quarantines: sim.devices.reduce((sum, device) => sum + device.quarantines, 0),
 		conflicts: sim.relay.counts.conflicts,
 		realTies: sim.realTies,
+		restores: sim.restoresMatched,
 		convergent: report?.convergent ?? 0,
 		excluded: report?.excluded ?? 0,
 	}

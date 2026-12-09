@@ -57,6 +57,8 @@ export type Device = {
 	nowMs: number
 	highestSeq: number
 	firstPull: boolean
+	/** True once the owner's deletion notice has been accepted: the space is ended. */
+	deleted: boolean
 	/** The storage generation the relay last named, or null before the first one. */
 	generation: string | null
 	bundle:
@@ -90,6 +92,7 @@ export function startDevice(start: Start): Device {
 		nowMs: start.nowMs,
 		highestSeq: start.highestSeq,
 		firstPull: start.firstPull,
+		deleted: false,
 		generation: null,
 		bundle:
 			bundle === null

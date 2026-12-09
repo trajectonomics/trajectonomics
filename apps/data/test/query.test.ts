@@ -19,10 +19,24 @@ describe("parseUsageQuery", () => {
 		expect(result).toEqual({
 			ok: true,
 			query: {
-				filter: { series: SERIES, from: "2026-10-26", to: "2026-11-25", plan: null, model: null },
+				filter: {
+					series: SERIES,
+					from: "2026-10-26",
+					to: "2026-11-25",
+					plan: null,
+					model: null,
+					includeFree: false,
+				},
 				asOf: "2026-11-25",
 			},
 		})
+	})
+
+	test("includes free models only when free=1", () => {
+		const on = parse("?free=1")
+		const off = parse("?free=0")
+		expect(on.ok && on.query.filter.includeFree).toBe(true)
+		expect(off.ok && off.query.filter.includeFree).toBe(false)
 	})
 
 	test("reads a 30-day window ending today when only from is given", () => {
@@ -35,6 +49,7 @@ describe("parseUsageQuery", () => {
 			to: "2026-11-25",
 			plan: null,
 			model: null,
+			includeFree: false,
 		})
 		expect(result.query.asOf).toBe("2026-11-25")
 	})
@@ -49,6 +64,7 @@ describe("parseUsageQuery", () => {
 			to: "2026-11-20",
 			plan: null,
 			model: null,
+			includeFree: false,
 		})
 		expect(result.query.asOf).toBe("2026-11-25")
 	})
@@ -72,6 +88,7 @@ describe("parseUsageQuery", () => {
 			to: "2026-11-20",
 			plan: "claude",
 			model: "claude-opus-5-5",
+			includeFree: false,
 		})
 		expect(result.query.asOf).toBe("2026-11-25")
 	})

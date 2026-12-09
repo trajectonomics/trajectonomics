@@ -116,7 +116,7 @@ describe("a household through backup and restore", () => {
 			',"household":null,"tax":null,"notes":null,"main":false,"unstated":null}',
 		)
 		const version2 = withoutTxTombstones(noHousehold)
-			.replace('"schemaVersion":8', '"schemaVersion":2')
+			.replace('"schemaVersion":9', '"schemaVersion":2')
 			.replaceAll(alone, "}")
 		const store = mustOpen(ledgerHome())
 		expect(must(importJsonl(version2, store))).toEqual({

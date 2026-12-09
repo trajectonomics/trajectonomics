@@ -6,12 +6,13 @@ import { OverviewState } from "../client/overview.svelte"
 import { cacheRateRows } from "../lib/cache-rate"
 import { daysFromCollection } from "../lib/collecting"
 import { barCountText } from "../lib/filter-summary"
+import { withoutFreeModels } from "../lib/free-models"
+import { highConfidenceSelection } from "../lib/model-confidence"
 import { modelOptionGroups } from "../lib/model-options"
 import {
 	activeModelPreset,
-	filterRowsByModels,
 	knownModelSelection,
-	knownModels,
+	menuModels,
 	resolvedModels,
 } from "../lib/model-selection"
 import { planBars } from "../lib/plan-bars"
@@ -25,6 +26,7 @@ import { cachePoints, valuePoints } from "../lib/value-points"
 import { weeklyFigures } from "../lib/weekly"
 import FilterBar from "./FilterBar.svelte"
 import FreshnessLine from "./FreshnessLine.svelte"
+import InfoTip from "./InfoTip.svelte"
 import PlanSection from "./PlanSection.svelte"
 import SectionNav from "./SectionNav.svelte"
 import TokensSection from "./TokensSection.svelte"
@@ -34,14 +36,19 @@ const overview = new OverviewState()
 const filters = new FilterState(typeof window === "undefined" ? "" : window.location.search)
 
 $effect(() => {
-	void overview.load(readAsOf(window.location.search))
+	void overview.load(readAsOf(window.location.search), filters.free)
 })
 
 const days = $derived(overview.days)
-const usageRows = $derived(overview.usage?.rows ?? [])
+const usageRows = $derived(
+	filters.free ? (overview.usage?.rows ?? []) : withoutFreeModels(overview.usage?.rows ?? []),
+)
+// Limits, Value and the model filter never see free-model rows, tick on or off: their figures
+// answer to the peaks API, which excludes free routes. Only the usage totals and cache rows do.
+const paidRows = $derived(withoutFreeModels(overview.usage?.rows ?? []))
 const peaks = $derived(overview.peaks?.plans ?? [])
 const totals = $derived(
-	overview.usage === null || days === null ? [] : planTotals(usageRows, days.to),
+	overview.usage === null || days === null ? [] : planTotals(paidRows, days.to),
 )
 const chartDays = $derived(
 	days === null ? [] : daysFromCollection(overview.health?.collectingSince, days.days),
@@ -54,10 +61,10 @@ const weekBars = $derived(
 				planBars(
 					peaks,
 					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "sevenDays" },
-					usageRows,
+					paidRows,
 				),
 				"sevenDays",
-				usageRows,
+				paidRows,
 			),
 )
 const monthBars = $derived(
@@ -67,36 +74,48 @@ const monthBars = $derived(
 				planBars(
 					peaks,
 					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "thirtyDays" },
-					usageRows,
+					paidRows,
 				),
 				"thirtyDays",
-				usageRows,
+				paidRows,
 			),
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
-const modelIds = $derived(knownModels(usageRows))
+const modelIds = $derived(menuModels(paidRows, peaks))
 const modelChoice = $derived(knownModelSelection(filters.models, modelIds))
-const shownModels = $derived(resolvedModels(modelChoice, usageRows))
-const modelPreset = $derived(activeModelPreset(modelChoice, usageRows))
-const modelRows = $derived(filterRowsByModels(usageRows, shownModels))
-const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups))
+const shownModels = $derived(resolvedModels(modelChoice, paidRows, peaks))
+const modelPreset = $derived(activeModelPreset(modelChoice, paidRows, peaks))
+const confidentModels = $derived(highConfidenceSelection(modelIds, peaks))
+
+const modelGroups = $derived(modelOptionGroups(paidRows, selectorGroups, peaks))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
-const valueDots = $derived(valuePoints(visibleWeek, usageRows))
+const valueDots = $derived(valuePoints(visibleWeek, paidRows))
+// The Cache and Tokens sections answer to the Plans filter only: the Models filter lists solo-bar
+// models for Limits, and feeding it here silently dropped models with no bar from the totals.
 const visibleTotals = $derived(
 	days === null
 		? []
-		: planTotals(modelRows, days.to).filter((total) => planVisible(shown, total.plan)),
+		: planTotals(usageRows, days.to).filter((total) => planVisible(shown, total.plan)),
 )
-const cacheRows = $derived(cacheRateRows(visibleTotals, modelRows))
+const cacheRows = $derived(cacheRateRows(visibleTotals, usageRows))
 const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 </script>
 
 <section class="overview" aria-labelledby="overview-title">
 	<header class="masthead">
-		<p class="meta-label">Measured by us</p>
-		<h1 id="overview-title" class="masthead-title">Trajectonomics Data</h1>
+		<div class="masthead-badge-row">
+			<h1 id="overview-title" class="measured-badge">Measured by Trajectonomics</h1>
+			<InfoTip label="About this data">
+				<p><strong>My real daily usage, not a lab benchmark.</strong></p>
+				<p>
+					Every number here comes from my real coding sessions across these subscriptions.
+					Limits defaults to what you can get using <strong>one model alone</strong>; switch to
+					<strong>My real mix</strong> to see my actual mixed-model quota.
+				</p>
+			</InfoTip>
+		</div>
 	</header>
 
 	<FreshnessLine
@@ -106,15 +125,6 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 		methodVersion={overview.usage?.methodVersion ?? null}
 		liveHref={DATA_PATH}
 	/>
-
-	<aside class="usage-disclaimer" aria-label="About this data">
-		<p class="usage-disclaimer-title">My real daily usage, not a lab benchmark.</p>
-		<p class="usage-disclaimer-body">
-			Every number here comes from my real coding sessions across these subscriptions. Limits
-			defaults to what you can get using <strong>one model alone</strong>; switch to
-			<strong>My real mix</strong> to see my actual mixed-model quota.
-		</p>
-	</aside>
 
 	{#if overview.status === "loading"}
 		<div class="state-panel" role="status">
@@ -142,6 +152,9 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 						selection={shown}
 						modelSelection={shownModels}
 						{modelPreset}
+						{confidentModels}
+						showFree={filters.free}
+						onfree={(free) => filters.setFree(free)}
 						count={barCountText(filters.barCount.visible, filters.barCount.total)}
 						onplans={filters.setPlans}
 						onmodels={filters.setModels}
@@ -154,10 +167,10 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					planSince={overview.health?.planSince ?? {}}
 					selection={shown}
 					modelSelection={shownModels}
-					rows={usageRows}
+					rows={paidRows}
 					onbarcount={filters.setBarCount}
 				/>
-				<ValueSection week={visibleWeek} rows={usageRows} />
+				<ValueSection week={visibleWeek} rows={paidRows} />
 				<TokensSection
 					totals={visibleTotals}
 					{cacheRows}

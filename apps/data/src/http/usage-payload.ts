@@ -33,5 +33,5 @@ function toApiRow(row: RollupDbRow): ApiRow {
 
 /** The JSON body of a successful read. */
 export function usagePayload(asOf: string, series: string, rows: RollupDbRow[]) {
-	return { asOf, methodVersion: 1, series, rows: rows.map(toApiRow) }
+	return { asOf, methodVersion: 2, series, rows: rows.map(toApiRow) }
 }

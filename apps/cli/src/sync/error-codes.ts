@@ -1,10 +1,13 @@
+import { membersErrorCodes } from "./error-codes-members"
+import { sharingErrorCodes } from "./error-codes-share"
+
 /**
  * The codes the sync modules raise (openretire ADR-0095), kept beside the modules that raise them so
  * the one registry table stays inside its file-size budget. The exit class follows ADR-0010: 1 for
  * a file or check this CLI could not trust, 2 for input the rules refuse, 3 for a refusal by a key
  * or by the relay.
  */
-export const syncErrorCodes = {
+export const coreErrorCodes = {
 	sync_keys_corrupt: {
 		exit: 1,
 		message: "The sync keys file, or the key bundle in it, is not one this CLI wrote.",
@@ -84,6 +87,15 @@ export const syncErrorCodes = {
 		message: "Sync is set up for this ledger, but its sync keys file is missing.",
 	},
 } as const
+
+/** Every code the sync modules raise: the core registry above, the sharing codes and the membership codes. */
+export const syncErrorCodes: typeof coreErrorCodes &
+	typeof sharingErrorCodes &
+	typeof membersErrorCodes = {
+	...coreErrorCodes,
+	...sharingErrorCodes,
+	...membersErrorCodes,
+}
 
 /** Every code the sync modules raise. The store never raises them, so its contract test excludes them. */
 export type SyncRaised = keyof typeof syncErrorCodes

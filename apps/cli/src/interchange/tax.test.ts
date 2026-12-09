@@ -67,7 +67,7 @@ describe("a tax profile through backup and restore", () => {
 	it("restores a version 3 backup, which has no tax column, with every profile null", async () => {
 		const current = await goldenWithoutNotes()
 		const version3 = withoutTxTombstones(current)
-			.replace('"schemaVersion":8', '"schemaVersion":3')
+			.replace('"schemaVersion":9', '"schemaVersion":3')
 			.replaceAll(',"tax":null,"notes":null,"main":false,"unstated":null}', "}")
 		const store = mustOpen(ledgerHome())
 		expect(must(importJsonl(version3, store))).toEqual({

@@ -22,7 +22,7 @@ function toApiRow(row: HourlyDbRow): ApiRow {
 export function hourlyPayload(query: HourlyQuery, rows: HourlyDbRow[]) {
 	return {
 		asOf: query.asOf,
-		methodVersion: 1,
+		methodVersion: 2,
 		series: "measured-by-us",
 		from: query.from,
 		to: query.to,

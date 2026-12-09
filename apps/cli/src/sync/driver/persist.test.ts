@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test"
+import { fromHex, signDeletionNotice } from "@trajectonomics/sync-core"
 import { isAppError } from "../../errors"
-import { snapshotOf } from "../engine"
+import { snapshotOf, startFromSnapshot } from "../engine"
 import type { Candidate } from "../engine/types"
+import { readDevice, readSpace } from "../store/tables"
 import { feed, newFeed } from "./feed"
-import { type Loaded, loadEngine } from "./load"
+import { type Loaded, loadEngine, secretsOf } from "./load"
 import { persistEngine } from "./persist"
 import { emptyRelay } from "./relay-stubs-testing"
 import { saveEngine } from "./save"
 import { depsOf, type Session } from "./session"
 import { setUpLocal } from "./session-testing"
+import { readStored } from "./tables-read"
 
 async function deviceAndLoad(): Promise<{ readonly session: Session; readonly loaded: Loaded }> {
 	const session = await setUpLocal(emptyRelay())
@@ -59,6 +62,33 @@ describe("persist round trip", () => {
 		const again = await loadEngine(session.db, session.keys, depsOf(session))
 		if (isAppError(again)) throw new Error(JSON.stringify(again.body))
 		expect(again.state.held).toEqual([held])
+	})
+
+	test("an accepted owner's deletion notice survives a persist and a read back", async () => {
+		const { session, loaded } = await deviceAndLoad()
+		const notice = signDeletionNotice({
+			spaceId: fromHex(loaded.state.spaceId),
+			logHead: fromHex(loaded.state.logState.head),
+			ed25519Seed: fromHex(session.keys.ed25519Seed),
+		})
+		const f = newFeed(loaded.state, depsOf(session))
+		const out = await feed(f, { relay: "deletion", notice })
+		expect(out.verdicts).toEqual([{ verdict: "applied" }])
+		expect(f.state.deleted).toBe(true)
+		persistEngine(session.db, f.state, loaded, {})
+		const device = readDevice(session.db)
+		const space = readSpace(session.db, f.state.spaceId)
+		if (device === null || space === null) throw new Error("the persisted space is missing")
+		const restored = startFromSnapshot(
+			readStored(session.db, device, space).snapshot,
+			secretsOf(session.keys),
+		)
+		expect(restored.deleted).toBe(true)
+		const pull = await feed(newFeed(restored, depsOf(session)), {
+			relay: "pull",
+			response: { changes: [], cursor: 0, more: false },
+		})
+		expect(pull.verdicts).toEqual([{ verdict: "warned", problem: "space-deleted" }])
 	})
 
 	test("a persist never runs while a push is in flight", async () => {

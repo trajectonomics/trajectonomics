@@ -11,11 +11,13 @@ import { depsOf, type Session } from "./session"
 export type JoinStart = { readonly state: EngineState; readonly accepted: readonly Accepted[] }
 
 /**
- * The state a join starts from (ADR-0095 §2 and §3): the relay's log from genesis, a first pull, and the
- * envelopes addressed to this account opened through the engine. Nothing is written until the join's write.
+ * The state a join starts from (ADR-0095 §2 and §3): the space's log from genesis, a first pull, and the envelopes
+ * addressed to this account opened through the engine. Nothing is written until the join's write. The space is the
+ * personal one for `sync join`, and any other space a device starts from its whole log (ADR-0010, decisions 2 and 7).
  */
 export async function startJoined(
 	session: Session,
+	spaceId: string,
 	whole: WholeLog,
 	version: number,
 ): Promise<JoinStart | AppError> {
@@ -23,7 +25,7 @@ export async function startJoined(
 	const state = startEngine({
 		me: keys.accountId,
 		x25519: keys.x25519Private,
-		spaceId: keys.spaceId,
+		spaceId,
 		log: whole.entries,
 		keys: [],
 		records: [],

@@ -1,9 +1,10 @@
+import { limitModelKey } from "../core/limit-model-key"
 import { sumNullable, sumOf } from "./sum"
 import type { UsageRow } from "./types"
 
 /** One model's tokens over the window, with its cache reads counted apart. */
 export type ModelTotal = {
-	/** The model id exactly as the usage data gives it. */
+	/** The pooled model key: effort variants merged, so `gemini-4-neon-high` and `-medium` are one model. */
 	model: string
 	/** Tokens without cache reads. */
 	tokens: number
@@ -12,14 +13,15 @@ export type ModelTotal = {
 	cacheReadShare: number | null
 }
 
-/** One plan's models over the window, ranked by tokens without cache reads. */
+/** One plan's pooled models over the window, ranked by tokens without cache reads. */
 export function planModels(rows: readonly UsageRow[], plan: string): ModelTotal[] {
 	const groups = new Map<string, UsageRow[]>()
 	for (const row of rows) {
 		if (row.plan !== plan) continue
-		const group = groups.get(row.model) ?? []
+		const key = limitModelKey(row.model)
+		const group = groups.get(key) ?? []
 		group.push(row)
-		groups.set(row.model, group)
+		groups.set(key, group)
 	}
 	return [...groups.entries()]
 		.map(([model, group]) => modelTotal(model, group))

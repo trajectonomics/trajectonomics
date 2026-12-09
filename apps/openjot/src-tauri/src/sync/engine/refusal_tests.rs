@@ -10,18 +10,18 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::exchange_tests::{
-    ACCOUNT, DAY_MS, Device, NOW_MS, SEED, blind_of, clock_at, count, create_account, edit,
-    join_device, notes, owner_change, owner_seed_and_head, problems, pulled, push_body, refusals,
-    snapshot, verdicts, wire_record,
+    ACCOUNT, DAY_MS, Device, NOW_MS, SEED, SeededRandom, blind_of, clock_at, count, create_account,
+    edit, join_device, notes, owner_change, owner_seed_and_head, problems, pulled, push_body,
+    refusals, snapshot, verdicts, wire_record,
 };
 use super::generation_tests::{learn, rotate};
 use super::hold_tests::{join_without_envelopes, note_field, run_at};
 use super::state::{
-    Candidate, ChangeKind, EngineState, InFlight, PushMark, RecordKey, RecordWire, StateParts,
-    Waiting,
+    Candidate, ChangeKind, EngineState, EngineStateWire, InFlight, PushMark, RecordKey, RecordWire,
+    StateParts, Waiting,
 };
 use super::test_relay::TestRelay;
-use super::{Input, Output, Request, VerdictKind};
+use super::{Env, Input, Output, Request, VerdictKind, step};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::to_hex;
 use crate::sync::core::jcs::{JsonObject, JsonValue};
@@ -446,6 +446,81 @@ fn a_saved_state_whose_known_heads_are_not_the_hashes_of_its_log_is_refused_on_l
         refused_on_load(wire),
         "knownHeads are not the hashes of the log's entries"
     );
+}
+
+#[test]
+fn a_deleted_saved_state_reloads_as_deleted_and_a_state_saved_before_the_field_as_not() {
+    let mut relay = TestRelay::default();
+    let owner = create_account(&mut relay, SEED);
+    let mut deleted_wire = saved(&owner);
+    deleted_wire["deleted"] = json!(true);
+    let deleted: EngineState =
+        serde_json::from_value(deleted_wire).expect("a deleted saved state loads");
+    assert!(deleted.deleted, "the saved state is deleted");
+    let mut old_wire = saved(&owner);
+    old_wire
+        .as_object_mut()
+        .expect("the saved state is an object")
+        .remove("deleted");
+    let old: EngineState =
+        serde_json::from_value(old_wire).expect("a state saved before the field existed loads");
+    assert!(!old.deleted, "a state saved before the field is not deleted");
+}
+
+#[test]
+fn a_deleted_state_saved_through_the_wire_form_reloads_deleted_and_warns_on_a_pull() {
+    let mut relay = TestRelay::default();
+    let mut owner = create_account(&mut relay, SEED);
+    owner.state.deleted = true;
+    let wire = EngineStateWire::from(owner.state.clone());
+    let text = serde_json::to_string(&wire).expect("the deleted state as JSON");
+    let mut restored: EngineState =
+        serde_json::from_str(&text).expect("the saved deleted state loads");
+    assert!(restored.deleted, "the reloaded state is still deleted");
+    let mut random = SeededRandom::new(SEED);
+    let mut env = Env {
+        now_ms: NOW_MS,
+        random: &mut random,
+    };
+    let outputs = step(
+        &mut restored,
+        &mut owner.keys,
+        Input::Pull {
+            response: json!({"changes": [], "cursor": 0, "more": false}),
+        },
+        &mut env,
+    );
+    assert_eq!(outputs, vec![Output::warned("space-deleted")]);
+}
+
+#[test]
+fn local_records_on_a_deleted_state_are_each_refused_and_change_nothing() {
+    let mut relay = TestRelay::default();
+    let mut owner = create_account(&mut relay, SEED);
+    owner.run(Input::LocalRecords {
+        records: notes(1, "title", "kept"),
+    });
+    owner.state.deleted = true;
+    let before = owner.state.clone();
+    let outputs = owner.run(Input::LocalRecords {
+        records: notes(2, "title", "later"),
+    });
+    assert_eq!(
+        outputs,
+        vec![
+            Output::LocalRefused {
+                record_type: "note".to_string(),
+                id: "n0000".to_string(),
+                problem: "space-deleted".to_string(),
+            },
+            Output::LocalRefused {
+                record_type: "note".to_string(),
+                id: "n0001".to_string(),
+                problem: "space-deleted".to_string(),
+            },
+        ]
+    );
+    assert_eq!(owner.state, before, "a refused local-records batch changes nothing");
 }
 
 #[test]

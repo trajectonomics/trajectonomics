@@ -33,7 +33,9 @@ export function cliDevice(state: WorldState, name: string, cliBin: string | unde
 	const proxy = startProxy(state.relay.url)
 	const setup: CliSetup = {
 		name,
-		cli: new Cli({ home, trajHome }, cliBin, state.sink.url),
+		cli: new Cli({ home, trajHome }, cliBin, state.sink.url, () =>
+			state.needles.map((needle) => needle.text),
+		),
 		proxy,
 		relayUrl: proxy.url,
 	}

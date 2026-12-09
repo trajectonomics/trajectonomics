@@ -18,20 +18,25 @@ export type CliFailure = {
 /** Options one CLI run: what to feed stdin, and the token to send as `TRAJ_SYNC_TOKEN`. */
 export type CliRunOptions = { readonly stdin?: string; readonly token?: string }
 
+/** The needle texts a failure message must never quote: the world's live needles, when it gives them. */
+export type NeedleTexts = () => readonly string[]
+
 /** One `openretire` device: a scratch `HOME` and `TRAJ_HOME`, the binary, and the sink behind its proxies. */
 export class Cli {
 	readonly home: string
 	readonly trajHome: string
 	readonly #bin: string
 	readonly #sinkUrl: string
+	readonly #needleTexts: NeedleTexts | undefined
 	#stdout = ""
 	#stderr = ""
 
-	constructor(device: CliDevice, bin: string, sinkUrl: string) {
+	constructor(device: CliDevice, bin: string, sinkUrl: string, needleTexts?: NeedleTexts) {
 		this.home = device.home
 		this.trajHome = device.trajHome
 		this.#bin = bin
 		this.#sinkUrl = sinkUrl
+		this.#needleTexts = needleTexts
 	}
 
 	/** Everything the CLI has printed on stdout, for the privacy search. */
@@ -42,11 +47,6 @@ export class Cli {
 	/** Everything the CLI has printed on stderr, for the privacy search. */
 	stderr(): string {
 		return this.#stderr
-	}
-
-	/** Everything the CLI has printed so far, both streams. */
-	log(): string {
-		return `${this.#stdout}${this.#stderr}`
 	}
 
 	/** Runs one command that must succeed, and returns its parsed stdout JSON. */
@@ -66,14 +66,29 @@ export class Cli {
 	/** Runs one command that must fail, and returns its exit code and parsed error body. */
 	async fail(args: readonly string[], opts: CliRunOptions = {}): Promise<CliFailure> {
 		const result = await this.#run(args, opts)
-		const parsed: unknown = JSON.parse(result.stderr.trim())
+		const parsed = parseJson(result.stderr)
 		const error = isRecord(parsed) && isRecord(parsed["error"]) ? parsed["error"] : undefined
 		const code = error?.["code"]
 		if (result.exit === 0 || typeof code !== "string")
 			throw new Error(
-				`openretire ${args.join(" ")} was expected to fail with an error code, exited ${result.exit}: ${result.stderr.trim()}`,
+				`openretire ${args.join(" ")} was expected to fail with an error code, exited ${result.exit}: ${this.#stderrDetail(result.stderr)}`,
 			)
 		return { exit: result.exit, error: error as CliFailure["error"] }
+	}
+
+	/**
+	 * What a failure message may quote from stderr: its first 200 characters, but only when the whole
+	 * of stderr holds no needle (a needle cut at the boundary would otherwise show its first half).
+	 * Otherwise it names only stderr's length, so a memo or a secret in stderr can never reach a
+	 * report through this error.
+	 */
+	#stderrDetail(stderr: string): string {
+		const text = stderr.trim()
+		const needles = this.#needleTexts?.() ?? []
+		if (text !== "" && needles.every((needle) => needle === "" || !text.includes(needle))) {
+			return text.slice(0, 200)
+		}
+		return `stderr holds ${Buffer.byteLength(text)} bytes`
 	}
 
 	async #run(args: readonly string[], opts: CliRunOptions) {
@@ -90,4 +105,15 @@ export class Cli {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+/** The JSON `text` holds, or `undefined` when it holds none (empty stderr included), never a throw. */
+function parseJson(text: string): unknown {
+	const trimmed = text.trim()
+	if (trimmed === "") return undefined
+	try {
+		return JSON.parse(trimmed) as unknown
+	} catch {
+		return undefined
+	}
 }
