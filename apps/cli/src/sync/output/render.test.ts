@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { renderResult } from "../../render"
 import type { CycleSummary } from "../driver/session"
 import { cycleFields, pullOutput, pushOutput } from "./cycle"
-import { DELETED_SPACE_LINE, deletedBlocks, disagreeBlocks } from "./render"
+import { deletedBlocks, deletedSpaceLine, disagreeBlocks } from "./render"
 
 /** A cycle summary with the given spaces deleted this run. */
 function summaryOf(deletedSpaces: readonly string[]): CycleSummary {
@@ -26,12 +26,18 @@ function pullHuman(deletedSpaces: readonly string[]): string {
 }
 
 describe("the deleted-space line", () => {
-	test("is printed once for a space deleted this run, and not when none was", () => {
-		expect(deletedBlocks({ deleted_spaces: ["space-1"] })).toEqual([DELETED_SPACE_LINE])
+	test("is printed once per space deleted this run, naming it, and not when none was", () => {
+		expect(deletedSpaceLine("space-1")).toBe(
+			"The owner deleted synced space space-1, so sync for it has stopped. Nothing more is sent to or pulled from the relay.",
+		)
+		expect(deletedBlocks({ deleted_spaces: ["space-1", "space-2"] })).toEqual([
+			deletedSpaceLine("space-1"),
+			deletedSpaceLine("space-2"),
+		])
 		expect(deletedBlocks({ deleted_spaces: [] })).toEqual([])
 		const shown = pullHuman(["space-1"])
-		expect(shown.split(DELETED_SPACE_LINE).length - 1).toBe(1)
-		expect(pullHuman([])).not.toContain(DELETED_SPACE_LINE)
+		expect(shown.split(deletedSpaceLine("space-1")).length - 1).toBe(1)
+		expect(pullHuman([])).not.toContain(deletedSpaceLine("space-1"))
 	})
 
 	test("the pull and push outputs carry deleted_spaces", () => {

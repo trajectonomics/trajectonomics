@@ -44,11 +44,7 @@ export async function pushLeaf(session: Session): Promise<PushSummary | AppError
 	if (failure !== undefined) return failure
 	const last = await pullCycle(session)
 	if (isAppError(last)) return last
-	return {
-		pushed: counts.pushed,
-		rounds: roundsOf(counts),
-		cycle: { ...last, deletedSpaces: merged(first.deletedSpaces, last.deletedSpaces) },
-	}
+	return { pushed: counts.pushed, rounds: roundsOf(counts), cycle: last }
 }
 
 /** Runs rounds in each space still pending, in turn, until every space is done or one round fails. */
@@ -62,11 +58,6 @@ async function roundsInEverySpace(session: Session, counts: Counts): Promise<App
 		}
 	}
 	return undefined
-}
-
-/** The spaces whose deletion either of a push's cycles accepted, in the order they were found. */
-function merged(first: readonly string[], last: readonly string[]): readonly string[] {
-	return [...first, ...last.filter((spaceId) => !first.includes(spaceId))]
 }
 
 /**

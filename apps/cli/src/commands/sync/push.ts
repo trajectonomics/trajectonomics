@@ -5,6 +5,7 @@ import { isAppError } from "../../errors"
 import { PROGRAM_NAME } from "../../program-name"
 import { withSession } from "../../sync/command-support"
 import { pushLeaf } from "../../sync/driver/push"
+import { takeDeletedSpaces } from "../../sync/driver/session"
 import { cycleFields, pushOutput } from "../../sync/output/cycle"
 import { deletedBlocks } from "../../sync/output/render"
 
@@ -39,6 +40,11 @@ export const push: Leaf = defineCommand({
 		withSession(ctx, async (session) => {
 			const pushed = await pushLeaf(session)
 			if (isAppError(pushed)) return pushed
-			return ok({ pushed: pushed.pushed, rounds: pushed.rounds, ...cycleFields(pushed.cycle) })
+			return ok({
+				pushed: pushed.pushed,
+				rounds: pushed.rounds,
+				...cycleFields(pushed.cycle),
+				deleted_spaces: takeDeletedSpaces(session),
+			})
 		}),
 })

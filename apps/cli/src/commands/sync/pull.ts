@@ -5,6 +5,7 @@ import { isAppError } from "../../errors"
 import { PROGRAM_NAME } from "../../program-name"
 import { withSession } from "../../sync/command-support"
 import { pullCycle } from "../../sync/driver/cycle"
+import { takeDeletedSpaces } from "../../sync/driver/session"
 import { cycleFields, pullOutput } from "../../sync/output/cycle"
 import { deletedBlocks, disagreeBlocks } from "../../sync/output/render"
 
@@ -36,6 +37,10 @@ export const pull: Leaf = defineCommand({
 		withSession(ctx, async (session) => {
 			const cycle = await pullCycle(session)
 			if (isAppError(cycle)) return cycle
-			return ok({ ...cycleFields(cycle), disagree: [...(cycle.comparison?.disagree ?? [])] })
+			return ok({
+				...cycleFields(cycle),
+				deleted_spaces: takeDeletedSpaces(session),
+				disagree: [...(cycle.comparison?.disagree ?? [])],
+			})
 		}),
 })

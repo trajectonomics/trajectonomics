@@ -22,6 +22,8 @@ export async function admitRequest(
 	const invite = inviteRecordOf(session, input.inviteId)
 	if (invite === undefined || invite === "malformed") return fail("sync_request_unknown")
 	if (invite === "gone") return fail("sync_invite_expired")
+	const storedDeleted = await deletedRefusal(session, invite.spaceId)
+	if (storedDeleted !== undefined) return storedDeleted
 	const pulled = await pullCycle(session)
 	if (isAppError(pulled)) return pulled
 	const manager = await managerRefusal(session, invite)
@@ -32,6 +34,16 @@ export async function admitRequest(
 	return admitted(session, invite, verified)
 }
 
+/**
+ * The refusal for a space this device already holds as deleted by its owner, checked before the pull so a deleted
+ * space makes no relay call at all from `admit`.
+ */
+async function deletedRefusal(session: Session, spaceId: string): Promise<AppError | undefined> {
+	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
+	if (isAppError(loaded)) return loaded
+	return loaded.state.deleted ? fail("sync_space_deleted") : undefined
+}
+
 /** Owners and admins manage an invite, and only an owner grants the `admin` role (ADR 0004, decision 2). */
 async function managerRefusal(
 	session: Session,
@@ -39,6 +51,7 @@ async function managerRefusal(
 ): Promise<AppError | undefined> {
 	const loaded = await loadSpace(session.db, invite.spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return fail("sync_space_deleted")
 	if (!managerOf(loaded.state.logState, session.keys.accountId)) return fail("sync_not_allowed")
 	const owner = loaded.state.logState.owner === session.keys.accountId
 	return invite.role === "admin" && !owner ? fail("sync_not_allowed") : undefined

@@ -18,13 +18,14 @@ export function disagreeBlocks(data: Record<string, unknown>): string[] {
 	return [`devices-disagree: ${devices.map(String).join(", ")}`]
 }
 
-/** The line a run prints once for each space whose deletion it accepted. */
-export const DELETED_SPACE_LINE: string =
-	"The owner deleted this synced space, so sync for it has stopped. Nothing more is sent to or pulled from the relay."
+/** The line a run prints once for each space whose deletion it accepted, naming that space. */
+export function deletedSpaceLine(spaceId: string): string {
+	return `The owner deleted synced space ${spaceId}, so sync for it has stopped. Nothing more is sent to or pulled from the relay.`
+}
 
 /** Human blocks for `sync pull` and `sync push`: one line per space deleted this run, and no line on later runs. */
 export function deletedBlocks(data: Record<string, unknown>): string[] {
 	const spaces = data["deleted_spaces"]
 	if (!Array.isArray(spaces) || spaces.length === 0) return []
-	return spaces.map(() => DELETED_SPACE_LINE)
+	return spaces.map((spaceId) => deletedSpaceLine(String(spaceId)))
 }

@@ -1,10 +1,12 @@
 import { toBase64url } from "@trajectonomics/sync-core"
+import { isAppError } from "../../errors"
 import type { Captured } from "../../test-support"
 import { cryptoRandom } from "../random"
-import { readDevice, writeDevice } from "../store/tables"
+import { readDevice, readSpace, writeDevice, writeSpace } from "../store/tables"
 import { admitRequest } from "./admit"
 import { inviteTo } from "./invite-create"
 import { emptyRelay } from "./relay-stubs-testing"
+import { ownedRelay } from "./share-fixtures.test-support"
 import { editSpace } from "./shared"
 import { createSpace } from "./space-create"
 import { personalSpaceOf } from "./spaces"
@@ -18,6 +20,7 @@ type InviteRaised =
 	| "sync_no_such_space"
 	| "sync_not_allowed"
 	| "sync_request_unknown"
+	| "sync_space_deleted"
 
 /** One real trigger for each code in `InviteRaised`, through the driver call that raises it. */
 export function inviteTriggers(probed: Probe): Record<InviteRaised, () => Promise<Captured>> {
@@ -74,5 +77,19 @@ export function inviteTriggers(probed: Probe): Record<InviteRaised, () => Promis
 		sync_request_unknown: probed(async () =>
 			admitRequest(await device(emptyRelay()), { inviteId: "cd".repeat(16), code: "0" }),
 		),
+		sync_space_deleted: probed(async () => {
+			const session = await device(ownedRelay())
+			const made = await createSpace(session, {
+				kind: "summary",
+				name: "Plan",
+				myName: "Me",
+				summaries: [],
+			})
+			if (isAppError(made)) throw new Error("the fixture's summary did not found")
+			const row = readSpace(session.db, made.spaceId)
+			if (row === null) throw new Error("the fixture's summary has no sync state")
+			writeSpace(session.db, { ...row, meta: { ...row.meta, deleted: true } })
+			return inviteTo(session, { spaceId: made.spaceId })
+		}),
 	}
 }

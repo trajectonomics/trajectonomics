@@ -23,7 +23,13 @@ export async function commitAttempt(
 	attempt: Attempt,
 ): Promise<Written | "retry" | AppError> {
 	await session.hooks?.beforeCommit?.()
-	return immediate(session.db, () => settle(session, attempt))
+	const done = await immediate(session.db, () => settle(session, attempt))
+	// Only a committed write records a deletion on the session, so an inner pull that committed one is never lost
+	// when its caller drops the cycle summary.
+	if (done !== "retry" && !isAppError(done)) {
+		for (const spaceId of done.deletedSpaces) session.deletedSpaces.add(spaceId)
+	}
+	return done
 }
 
 /** One space's part of a write: what its apply gave, and its device comparison. */

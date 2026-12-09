@@ -17,14 +17,27 @@ export type Session = {
 	readonly relay: RelayClient
 	readonly now: () => number
 	readonly random: Random
+	/**
+	 * The spaces whose deletion by the owner a committed write in this run accepted, including inner pulls whose
+	 * summaries their caller drops. A run that renders `deleted_spaces` reports and clears it at its end; every
+	 * other command leaves it as it is, and the stored deletion is what `sync status` then shows.
+	 */
+	readonly deletedSpaces: Set<string>
 	readonly hooks?: { readonly beforeCommit?: () => void | Promise<void> }
 }
 
 /** What a command provides before this device's keys are known: the database, the relay and the clock. */
-export type Ambient = Omit<Session, "keys">
+export type Ambient = Omit<Session, "keys" | "deletedSpaces">
 
 export function sessionOf(ambient: Ambient, keys: KeysFile): Session {
-	return { ...ambient, keys }
+	return { ...ambient, keys, deletedSpaces: new Set() }
+}
+
+/** The spaces deleted this run, sorted, with the record cleared so a later report on this session names none. */
+export function takeDeletedSpaces(session: Session): string[] {
+	const taken = [...session.deletedSpaces].sort()
+	session.deletedSpaces.clear()
+	return taken
 }
 
 /** The engine's clock and randomness for one step, read from the session's clock now. */
