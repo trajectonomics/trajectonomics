@@ -256,3 +256,32 @@ fn every_scenario_gives_the_reference_verdicts_and_end_state() {
         "every scenario file, except untested.json, must run"
     );
 }
+
+/// A malformed step is named, never run: an unknown client step, an edit or a generation without its text, and a
+/// `time` step whose `nowMs` is not a whole number, which a replay reports with the scenario and the step.
+#[test]
+fn a_malformed_step_is_named_and_not_run() {
+    let named = |step: Value| input_of(&step).unwrap_err();
+    assert_eq!(
+        named(json!({ "client": "fly" })),
+        "there is no client step named \"fly\""
+    );
+    assert_eq!(
+        named(json!({ "client": "edit", "id": "t1" })),
+        "a step's type is not text"
+    );
+    assert_eq!(
+        named(json!({ "relay": "generation" })),
+        "a step's generation is not text"
+    );
+    assert!(is_clock_step(&json!({ "client": "time", "nowMs": 5 })));
+    assert!(!is_clock_step(&json!({ "client": "recheck" })));
+    let mut file = read_scenario("t10-clock-ahead-released.json");
+    file["steps"] = json!([{ "client": "time", "nowMs": -1 }]);
+    file["expect"]["steps"] = json!([[]]);
+    let error = run_scenario("bad-time.json", &file).unwrap_err();
+    assert_eq!(
+        error,
+        "bad-time.json: step 0: a time step's nowMs is not a whole number"
+    );
+}

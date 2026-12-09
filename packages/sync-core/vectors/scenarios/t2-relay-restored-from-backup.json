@@ -1,7 +1,7 @@
 {
   "id": "t2-relay-restored-from-backup",
   "threat": "T2",
-  "description": "The relay is restored from a backup and answers under a new storage generation, so its seqs and cursors are behind the device's. The device starts its sync again from seq 0 and drops its open state, including the clock-ahead change quarantined in step 1, whose seq names another change now (steps 2 and 3). An older version of a record and a create still apply. The restart is not a first pull, so the hold applies: two deletes over seven records are held (step 4). Nothing the restored relay lacks is read as deleted.",
+  "description": "The relay is restored from a backup and answers under a new storage generation, so its seqs and cursors are behind the device's. The first generation the device sees is only recorded: a page that goes back is still a rollback (step 1). Before the restore the device holds open state of every kind: a quarantined clock-ahead change, a change waiting for epoch 2's keys, two held deletes (step 2) and an open sync (step 3). The new generation (step 4) starts the sync again from seq 0 and drops all of it, because each seq names another change now: the open sync's change never settles (step 5) and the end state has nothing held, quarantined, waiting or pending except what the restored relay serves. An older version of a record and a create still apply (step 5). The restart is not a first pull, so the hold applies: two deletes over seven records are held (step 6). Nothing the restored relay lacks is read as deleted.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -102,6 +102,14 @@
     {
       "relay": "pull",
       "response": {
+        "changes": [],
+        "cursor": 3,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
         "changes": [
           {
             "seq": 5,
@@ -120,10 +128,55 @@
             "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
             "ciphertext": "AUDeA-tSlVK_2YdrFcGne8c3wVLsT7QfzVVXehsBCvJK_Aesu9teicMGydK41JB37b5BHnwt6DHV5CQ0oplg3MZgelORGw9hDpuVgWHkae9ALmHEuogBF6zu3Y-RlCv82W8JOq4TpZxvcbiqrVt70uO_3-ov7L9VMm9WI0fDu5VvljQijrF09T42I5_8jszGbTpLZQ676QOtf2WvT9o8ICnVuCZ4WwfSWfmN__aMSrgqii7kAs3scn8k_Hi0IAeWxt9lIJ-t6_T9h3lIhhA-SXeQOSIo6Umpzw5wS8E",
             "signature": "scW3FXTAyceTZxqGNFGkkOJPFh37w9NYqA7btwpM6O3x6jygQTsnMKxdMdTWEWb_gXuNpfTcOQBxj3694qPJBA"
+          },
+          {
+            "seq": 7,
+            "blind_id": "JI4nnex7fi2ONK-8q1-tUA",
+            "epoch": 2,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Ab7026nNBoWhYc_uElZJwbCD4uYecUbckypfXhaMHttCxLEg9ixGNsE3FkYudk8a_gMiyahxDbhUoUNBlx06UtcpT5YHpPvboKyL1RJoNJ7x2eUOmz6iGk0syLuhSefgkguewodzuZUS6WFXAJVG8jCUMjYXjvFA-Guqz07xDZTnseQeBqb4wurNohqcmLgcPsYGGKaustlYvCkl5uS41R_A6bMncIvefxypIf4sTIqY4pdPZlIy05nnn79vdiXMcrfgyseJ-LgY-lvy8iZSFFMfV8MBLb_WxpcuAMgcUxI",
+            "signature": "p3druXGChSNxzJhHZKBc4OnsoNVg6WCCIKWNVxqtm3vlNVrmhb4rEh6ZDXHqLG8yBG9SygovpKFOgxV9emCRBQ"
+          },
+          {
+            "seq": 8,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AWWcMANmZ4BZmLQAQymKZAtDPdGMbfCmE_Da0sZWnfeKMhEizYRU32RWOlTYL1oAIoYjF9rPuyKEYwfvbTMDQzxcorbl9I4wejr3vWQz4GBFO7kjwEvm_8S7CMViu2IjHWz9GSIZ7dW8VP_D37DmKE5D7FV1NeSaq6DHQaAF6xI1SNNYlfXeeiEsTuR79ZkPnA0U9HWFsnXVy4GCiTK75njuJ972DFLDDd8",
+            "signature": "hiSih6hhBF4UjMl2G1iC9mlzKVP-mTToPkH5LbXhrCeelbI8MkJWV-fnrw3xF_W6Q2QCTdVAnrQYVEiYezQmDg"
+          },
+          {
+            "seq": 9,
+            "blind_id": "w-5j61V4GjqOWcj3OuNNHg",
+            "epoch": 1,
+            "author": "acc-ana",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AU8-86kHH8VPYOcpNvpRzYYZaP3mP4CBZpy9zCcWs353RSxAvnqKZgRCrpILBiZ9aAGG3sltE_M4TGQFtxjiZiRSEtcKaP5bM8-iHIVVtZdHGEHdaMQuXYhyYR7RwHGUDLENND_Zw-aUx7jQqtnnXGv4HKxRWuuzuRBBsQHWJBfMCJrwCgmUcSQc7cFQ57o_HLPZ--L6XTFl-dQgubnzIc9Q97WyyhPszHE",
+            "signature": "wu83jsim3teoESQY18K6127MKj0K5oEiorpqNiH8J3LQ-I_CX58WqPw6RJ2FsaUzAtzLPF38m7DRmNGSidBkDg"
           }
         ],
-        "cursor": 6,
+        "cursor": 9,
         "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 10,
+            "blind_id": "v0CMpkyjpNV5LmbIzGkYLQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "AYStdQ1EGblill-XN6X0sxmZ-CDFtUNToENx0tO9xlr7BQy05y7UImw32x9iaXu0Knq4KxQOE6r-kEnzJeLdFqZI8pKkAvjtB29PwNC5MtkL3QU77sE80nTMP-M8crlM3Ie1WY6zyUXpCpteUvqyiL_-CMwSRRT_dVAVYSLyjibWR_uL6JX39JedXOL3y0mETwgmSy-xhSi6wonzkezvEUNQQo7Ih7ht731PPws2Gk79YqMG_9ITjwRtXYyzfZpFetQAnaKakzTC2_wyayAD4YOaGBKzkekC37RmZJEX",
+            "signature": "A7dVatHR8BFnuGLz3KKeUGE8SQhrYthT5qV3XCIbAiKCUy0c4VoE8eYP8W1-WmXVuJnHEE9l19DXwNuIpWjYCA"
+          }
+        ],
+        "cursor": 10,
+        "more": true
       }
     },
     {
@@ -190,6 +243,12 @@
       [],
       [
         {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ],
+      [
+        {
           "verdict": "refused",
           "seq": 5,
           "problem": "clock-ahead"
@@ -197,8 +256,22 @@
         {
           "verdict": "applied",
           "seq": 6
+        },
+        {
+          "verdict": "refused",
+          "seq": 7,
+          "problem": "unknown-epoch"
+        },
+        {
+          "verdict": "held",
+          "seq": 8
+        },
+        {
+          "verdict": "held",
+          "seq": 9
         }
       ],
+      [],
       [],
       [
         {

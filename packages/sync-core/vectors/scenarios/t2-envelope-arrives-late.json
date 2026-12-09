@@ -1,7 +1,7 @@
 {
   "id": "t2-envelope-arrives-late",
   "threat": "T2",
-  "description": "The relay delays the envelope that carries epoch 2's keys, so a change at epoch 2 arrives before its keys. The device refuses it as unknown-epoch but keeps it waiting, not for good (step 0). A recheck before the envelope comes releases nothing and keeps it waiting (step 1). The envelope opens the epoch (step 2), and the next recheck applies the waiting change (step 3). The epoch 1 change on the same page was applied at once.",
+  "description": "The relay delays the envelope that carries epoch 2's keys, so a change at epoch 2 arrives before its keys. The device refuses it as unknown-epoch but keeps it waiting, not for good (step 0). A recheck before the envelope comes releases nothing and keeps it waiting (step 1). The envelope opens the epoch (step 2), and the next recheck applies the waiting change (step 3). The epoch 1 change on the same page was applied at once. A change at epoch 3, whose keys never come, is still waiting at the end, so the end state pins the waiting list.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -74,9 +74,18 @@
             "log_head": "rverTL5lVIHPHHaKA0lFM9bIapVIGxdVWjKXPhNBHxU",
             "ciphertext": "AeLHHYkGdaxP-NrHNcltDx2VG_X2V7cUOBV-gt3J_C0E4yaV69NP7HwJ61nkSYVZ195lRS-CD4qipTZgRvnlUKP1tCG9eAWAGZrOob3otfB3KfuxK7RMQKXjXQMENoxsPFCyf3sr3YoB5jsnjREgkm3miz3WrO1HWhSml0JL10BkdqwXU0esy1vyvqdmsPqPMLXlXtQkjJmEwJnGF2bdO8WzueiepxMc4HO1-XI0IZka5JAQ0bK1DXrvot7_TMgTzcAPkAu_qx65vQ-xsKGFYlun9_ve7KmMRWhTt-WaU0g",
             "signature": "abklMd4Ihy8jd-oXzcLNstoqLQgxOmou2vH_CAg1r1N5H0xxcO31jyGy8VbW_vyO_CrgoQt9l5IaPkJGpTsfBQ"
+          },
+          {
+            "seq": 7,
+            "blind_id": "ooZ_WF8OsXKyb8rf0RygFA",
+            "epoch": 3,
+            "author": "acc-ana",
+            "log_head": "rverTL5lVIHPHHaKA0lFM9bIapVIGxdVWjKXPhNBHxU",
+            "ciphertext": "AUqRsZYIon3HhVYWnv1BRjwTVmhPG9TVyknlq_PXmjYAT0NGUyILWDkIrSKCel3rSHPFP8-Jjz2tD1L7zhCv0e4xyy3Ed48xIFFwDIbwMjXTN5Y2l9JrZkFUkx38e9O_O2YsYMCebTndZjGG3EpDsMObiUfmDffW-BIvoofNPvRYvu-RmKoUBNnDxAePa-NZNy-jhXLLvcbwrcp1TXuSU91GDepyMxb3xkQ_2L1_gXyIkkAfqc7nek1a30fXBJm55ETG1OvEWc9rRG028GHXJ1ZVz-NJWeUwWIcESzYkJQlDSw",
+            "signature": "6A_b3nE7mDPeTZV1aNhFtWwmIuwI4XSpthtoSx8zTIGwK89YwkIwW4MlWBZLpDrKEHomCx07lPEYMwzWj2ZCBw"
           }
         ],
-        "cursor": 6,
+        "cursor": 7,
         "more": false
       }
     },
@@ -103,6 +112,11 @@
         {
           "verdict": "applied",
           "seq": 6
+        },
+        {
+          "verdict": "refused",
+          "seq": 7,
+          "problem": "unknown-epoch"
         }
       ],
       [],
@@ -179,9 +193,11 @@
       ],
       "held": [],
       "quarantined": [],
-      "waiting": [],
+      "waiting": [
+        7
+      ],
       "pending": [],
-      "highestSeq": 6,
+      "highestSeq": 7,
       "log": {
         "n": 2,
         "head": "aef7ab4cbe655481cf1c768a03494533d6c86a95481b17555a32973e13411f15"
