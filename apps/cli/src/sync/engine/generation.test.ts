@@ -55,8 +55,8 @@ describe("a new generation drops the push-side state", () => {
 	})
 
 	test("after a new generation, the next finished sync marks dirty every record the relay did not return", async () => {
-		const start = { ...baseStart(), generation: "aa", lastAppliedSeq: 4 }
-		const restored = await run(startEngine(start), { relay: "generation", generation: "bb" })
+		const start = { ...baseStart(), generation: GEN_A, lastAppliedSeq: 4 }
+		const restored = await run(startEngine(start), { relay: "generation", generation: GEN_B })
 		expect(restored[0].highestSeq).toBe(0)
 		expect(restored[0].lastAppliedSeq).toBe(0)
 		const [after, out] = await run(restored[0], { relay: "pull", response: pageOf([], false, 0) })
