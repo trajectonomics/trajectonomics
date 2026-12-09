@@ -20,6 +20,15 @@ function row(overrides: Partial<UsageRow> = {}): UsageRow {
 }
 
 describe("the usage table", () => {
+	test("merges a model's effort variants into one pooled row", () => {
+		const rows = usageTable([
+			row({ plan: "antigravity", model: "gemini-4-neon-high", tokensTotal: 100 }),
+			row({ plan: "antigravity", model: "gemini-4-neon-medium", tokensTotal: 50 }),
+		])
+		expect(rows).toHaveLength(1)
+		expect(rows[0]).toMatchObject({ model: "gemini-4-neon", tokensTotal: 150 })
+	})
+
 	test("sums one plan and model across the window", () => {
 		const rows = usageTable([row(), row({ day: "2026-11-25", tokensTotal: 50, requests: 2 })])
 		expect(rows).toHaveLength(1)

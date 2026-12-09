@@ -14,6 +14,7 @@ import { listFiles, listRecentFiles, readLines } from "./stores/files"
 import { readGrokUsageFiles } from "./stores/grok"
 import { openOpenCodeDatabase, readOpenCodeRows } from "./stores/opencode"
 import type { CollectorContext, UsageRow } from "./types"
+import { isFreeModel } from "./usage-filter"
 
 /** Options for one collector run. */
 export type CollectOptions = {
@@ -90,6 +91,7 @@ export function collectUsage(options: CollectOptions): UsageRow[] {
 	const sinceDay = options.since === null ? null : bucketStartUtc(options.since, "day")
 	return sortUsageRows(
 		rows.filter((row) => {
+			if (isFreeModel(row.model)) return false
 			const boundary = row.granularity === "day" ? sinceDay : sinceHour
 			return boundary === null || row.hourUtc >= boundary
 		}),

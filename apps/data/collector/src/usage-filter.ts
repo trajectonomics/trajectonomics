@@ -15,3 +15,19 @@ export function dropOpenCodeBefore(rows: readonly UsageRow[], cutoffIso: string)
 		return !fromOpenCode || Date.parse(row.hourUtc) > cutoffMs
 	})
 }
+
+/**
+ * Whether a model id is a free route: its id, without any provider prefix, ends in `-free`, as
+ * OpenCode names its free variants (`hy4-flash-free`). Free models carry no subscription quota
+ * to measure, so the collector neither sends nor counts them.
+ */
+export function isFreeModel(model: string): boolean {
+	const slash = model.lastIndexOf("/")
+	const id = (slash === -1 ? model : model.slice(slash + 1)).toLowerCase()
+	return id.endsWith("-free")
+}
+
+/** Drops usage rows for free models. */
+export function dropFreeModels(rows: readonly UsageRow[]): UsageRow[] {
+	return rows.filter((row) => !isFreeModel(row.model))
+}

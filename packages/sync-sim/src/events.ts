@@ -30,6 +30,7 @@ export type Event =
 			readonly second: number
 			readonly values: readonly [string, string]
 	  })
+	| (OnDevice<"restore"> & OnSpace<"restore"> & { readonly toTick: number })
 	| (OnDevice<"push"> & OnSpace<"push">)
 	| (OnDevice<"pull"> & OnSpace<"pull">)
 	| (OnDevice<"sync-device"> & OnSpace<"sync-device">)
@@ -49,6 +50,7 @@ export type EventOf<K extends EventKind> = Extract<Event, { readonly kind: K }>
 export const EVENT_KINDS: readonly EventKind[] = [
 	"edit",
 	"tie",
+	"restore",
 	"push",
 	"pull",
 	"offline",

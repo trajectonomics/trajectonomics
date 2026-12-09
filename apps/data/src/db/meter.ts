@@ -19,6 +19,7 @@ export async function readMeterHours(db: D1Database, asOf: string): Promise<Mete
 		 FROM usage_hourly
 		 JOIN contributor ON contributor.id = usage_hourly.contributor_id
 		 WHERE contributor.kind = 'org' AND usage_hourly.granularity = 'hour'
+		   AND LOWER(usage_hourly.model) NOT LIKE '%-free'
 		   AND usage_hourly.hour_utc < ?
 		 GROUP BY usage_hourly.plan, usage_hourly.hour_utc, usage_hourly.model
 		 ORDER BY usage_hourly.hour_utc, usage_hourly.plan, usage_hourly.model`

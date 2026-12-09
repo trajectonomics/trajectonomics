@@ -20,7 +20,7 @@ describe("GET /api/usage", () => {
 		expect(response.status).toBe(200)
 		const body = (await response.json()) as UsageBody
 		expect(body.asOf).toBe("2026-11-25")
-		expect(body.methodVersion).toBe(1)
+		expect(body.methodVersion).toBe(2)
 		expect(body.series).toBe("measured-by-us")
 		expect(body.rows).toHaveLength(1)
 		expect(Object.keys(body.rows[0] ?? {}).sort()).toEqual([
@@ -35,6 +35,18 @@ describe("GET /api/usage", () => {
 			"tokensIn",
 			"tokensOut",
 			"tokensTotal",
+		])
+	})
+
+	test("leaves free-route model rows out of the rollups", async () => {
+		const context = harness()
+		await seed(context, [usageRow(), usageRow({ model: "hy4-flash-free", plan: "opencode-go" })])
+		const body = (await (await read(context, "/api/usage")).json()) as UsageBody
+		expect(body.rows.map((row) => row["model"])).toEqual(["claude-opus-5-5"])
+		const withFree = (await (await read(context, "/api/usage?free=1")).json()) as UsageBody
+		expect(withFree.rows.map((row) => row["model"]).sort()).toEqual([
+			"claude-opus-5-5",
+			"hy4-flash-free",
 		])
 	})
 

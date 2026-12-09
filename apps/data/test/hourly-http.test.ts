@@ -64,7 +64,7 @@ describe("GET /api/usage/hourly", () => {
 		).json()) as HourlyBody
 		expect(body).toMatchObject({
 			asOf: "2026-11-25",
-			methodVersion: 1,
+			methodVersion: 2,
 			series: "measured-by-us",
 			from: "2026-11-24",
 			to: "2026-11-24",
@@ -73,6 +73,38 @@ describe("GET /api/usage/hourly", () => {
 			{ hourUtc: "2026-11-24T10:00:00.000Z", plan: "claude", tokensTotal: 175, requests: 3 },
 			{ hourUtc: "2026-11-24T11:00:00.000Z", plan: "claude", tokensTotal: 5, requests: 1 },
 		])
+	})
+
+	test("leaves free-route model hours out of the plan totals", async () => {
+		const context = harness()
+		await seed(context, [
+			withTotal(700, {
+				plan: "opencode-go",
+				model: "deepseek-v4.1-flash",
+				hourUtc: "2026-11-24T10:00:00.000Z",
+			}),
+			withTotal(2_500_000, {
+				plan: "opencode-go",
+				model: "hy4-flash-free",
+				hourUtc: "2026-11-24T10:00:00.000Z",
+			}),
+			withTotal(900, {
+				plan: "opencode-go",
+				model: "opencode-go/hy4-flash-free",
+				hourUtc: "2026-11-24T11:00:00.000Z",
+			}),
+		])
+		const body = (await (
+			await read(context, "/api/usage/hourly?from=2026-11-24&to=2026-11-24")
+		).json()) as HourlyBody
+		expect(body.rows).toEqual([
+			{ hourUtc: "2026-11-24T10:00:00.000Z", plan: "opencode-go", tokensTotal: 700, requests: 1 },
+		])
+		const withFree = (await (
+			await read(context, "/api/usage/hourly?from=2026-11-24&to=2026-11-24&free=1")
+		).json()) as HourlyBody
+		const ten = withFree.rows.find((row) => row.hourUtc.endsWith("T10:00:00.000Z"))
+		expect(ten).toMatchObject({ tokensTotal: 2_500_700, requests: 2 })
 	})
 
 	test("carries no model, machine or contributor key", async () => {

@@ -35,6 +35,8 @@ export function createSim(seed: number, bug: Bug | undefined): Sim {
 		relay,
 		devices: world.devices.map((spec) => createModelDevice(world, spec, bug)),
 		acked,
+		restores: [],
+		restoresMatched: 0,
 		failures: [],
 		counts: {},
 		realTies: 0,
