@@ -58,6 +58,12 @@ describe("a CLI device's haystacks", () => {
 		expect(leaksIn(setup, PASSWORD)).toEqual(["cli c trajhome sync/keys.json"])
 	})
 
+	test("keys.json skips the token itself, not any secret labelled as the relay token", () => {
+		const other: Needle = { label: TOKEN.label, text: "other-token-TAG", kind: "secret" }
+		const setup = setupWith({ "sync/keys.json": `${TOKEN.text} ${other.text}` })
+		expect(leaksIn(setup, other)).toEqual(["cli c trajhome sync/keys.json"])
+	})
+
 	test("every other file under TRAJ_HOME, and under HOME, skips nothing", () => {
 		const setup = setupWith({ "notes.txt": MEMO.text })
 		writeFileSync(join(setup.cli.home, "cache.txt"), MEMO.text)

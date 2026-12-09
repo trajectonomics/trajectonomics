@@ -16,7 +16,11 @@ export function phoneProjection(setup: PhoneSetup, ids: readonly string[]): Proj
 	return projection
 }
 
-/** One phone record as a projection entry, its legs built as the sync mapper builds them. */
+/**
+ * One phone record as a projection entry, its legs built as the sync mapper builds them. It covers
+ * spending records whose wallet is an account: a record with a pocket (`pocket_id`, which
+ * `sync-mapper.md` puts before `account_id`) is not projected yet.
+ */
 function phoneEntry(setup: PhoneSetup, id: string): ProjectionEntry {
 	const [row] = rows(
 		setup.phone.dbPath,

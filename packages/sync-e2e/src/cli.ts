@@ -77,16 +77,18 @@ export class Cli {
 	}
 
 	/**
-	 * What a failure message may quote from stderr: its first 200 bytes, but only when they hold
-	 * no needle. Otherwise it names only stderr's length, so a memo or a secret in stderr can
-	 * never reach a report through this error.
+	 * What a failure message may quote from stderr: its first 200 characters, but only when the whole
+	 * of stderr holds no needle (a needle cut at the boundary would otherwise show its first half).
+	 * Otherwise it names only stderr's length, so a memo or a secret in stderr can never reach a
+	 * report through this error.
 	 */
 	#stderrDetail(stderr: string): string {
-		const bytes = Buffer.from(stderr.trim())
-		const slice = bytes.subarray(0, 200).toString("utf8")
+		const text = stderr.trim()
 		const needles = this.#needleTexts?.() ?? []
-		if (slice !== "" && needles.every((text) => text === "" || !slice.includes(text))) return slice
-		return `stderr holds ${bytes.length} bytes`
+		if (text !== "" && needles.every((needle) => needle === "" || !text.includes(needle))) {
+			return text.slice(0, 200)
+		}
+		return `stderr holds ${Buffer.byteLength(text)} bytes`
 	}
 
 	async #run(args: readonly string[], opts: CliRunOptions) {
