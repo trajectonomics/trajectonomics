@@ -948,7 +948,9 @@ pub async fn decline<R: InviteRelay>(
 /// against the remembered join and the typed code, and its state and keyring are kept as a `sync_spaces` row. The
 /// space's kind is read from its `sync.space` record, pulled read-only into the accepted state (nothing is kept when
 /// the accept refuses). Joining a household with a writing role moves the ledger here, which needs an empty ledger
-/// (`join-needs-empty-ledger`, and nothing is kept) and writes `sync.ledger` last.
+/// (`join-needs-empty-ledger`, and nothing is kept) and writes `sync.ledger` last. A writing role when the ledger
+/// is already in another household is `already-in-household`, refused before any relay call when the join's learned
+/// role already says so.
 pub async fn accept<R: InviteRelay>(
     db: &Mutex<Connection>,
     session: &mut Session,
@@ -961,6 +963,19 @@ pub async fn accept<R: InviteRelay>(
         store::load_join(&conn, space_id).map_err(|_| STORE_FAILED)?
     }
     .ok_or(JOIN_MISSING)?;
+    // A second household is refused before any relay call (ADR 0010, decision 7: one ledger space per account).
+    // The role a run learned about this join (`waiting_json`) already says whether accepting would move the
+    // ledger; the authoritative check below repeats this once the log itself is read.
+    if session.ledger_space != session.personal_space && session.ledger_space != space_id {
+        let waiting_role = join_row
+            .waiting_json
+            .as_deref()
+            .and_then(|text| serde_json::from_str::<Value>(text).ok())
+            .and_then(|value| value.get("role").and_then(Value::as_str).map(str::to_string));
+        if matches!(waiting_role.as_deref(), Some("owner" | "admin" | "writer")) {
+            return Err(ALREADY_IN_HOUSEHOLD);
+        }
+    }
     let join = PendingJoin {
         space_id: space_id.to_string(),
         invite_id: join_row.invite_id.clone().ok_or(JOIN_MISSING)?,
@@ -1026,6 +1041,13 @@ pub async fn accept<R: InviteRelay>(
         Some(kind @ ("household" | "summary")) => kind.to_string(),
         Some(_) => return Err("bad-kind"),
     };
+    if kind_text == "household"
+        && writes
+        && session.ledger_space != session.personal_space
+        && session.ledger_space != space_id
+    {
+        return Err(ALREADY_IN_HOUSEHOLD);
+    }
     if kind_text == "household" && writes {
         let empty = {
             let conn = db.lock().map_err(|_| STORE_FAILED)?;

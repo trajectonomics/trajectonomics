@@ -1697,3 +1697,102 @@ fn a_household_creator_pushes_the_household_before_the_pointer() {
         "the household's records go before the pointer in the personal space: {pushes:?}"
     );
 }
+
+#[test]
+fn accept_refuses_a_second_household_before_any_relay_call() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household1_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+    ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household1_id, "code": a_code}),
+    );
+    ok0(&net, &b, "sync");
+    assert_eq!(space_view(&net, &b, &household1_id)["ledger"], true);
+
+    // C creates a second household and admits B as a writer.
+    let c = root.phone("c");
+    turn_on_account(&net, &c, TOKEN_C);
+    let created = ok(
+        &net,
+        &c,
+        "space-create",
+        &json!({"kind": "household", "name": "Second", "myName": "Cid C"}),
+    );
+    let household2_id = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(&net, &c, "sync");
+    let invited = ok(
+        &net,
+        &c,
+        "invite",
+        &json!({"spaceId": household2_id, "role": "writer"}),
+    );
+    let invite2 = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link2 = invited["link"].as_str().expect("a link").to_string();
+    let joined = ok(
+        &net,
+        &b,
+        "join-space",
+        &json!({"link": link2, "myName": "Bo B"}),
+    );
+    let c_code = member_code(&net, &c, &household2_id, "acct-c");
+    ok(
+        &net,
+        &c,
+        "admit",
+        &json!({
+            "inviteId": invite2,
+            "code": joined["safetyCode"].as_str().expect("B's safety code"),
+        }),
+    );
+    // B's run learns the writer role for the join; accepting must then refuse before the relay is touched.
+    ok0(&net, &b, "sync");
+    let calls_before = net.calls();
+    fails(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household2_id, "code": c_code}),
+        "already-in-household",
+    );
+    assert_eq!(net.calls(), calls_before, "no relay call was made");
+
+    // Nothing was kept: no space row, no `sync.joined`, and the join row stays.
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+    let spaces: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_spaces WHERE space_id = ?1",
+            [&household2_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(spaces, 0, "no sync_spaces row was kept");
+    let joins: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [&household2_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(joins, 1, "the sync_joins row stays");
+    let personal_id = ok0(&net, &b, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+    let engine_json: String = conn
+        .query_row(
+            "SELECT engine_json FROM sync_spaces WHERE space_id = ?1",
+            [&personal_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let personal: crate::sync::engine::EngineState = serde_json::from_str(&engine_json).unwrap();
+    assert!(
+        personal.record("sync.joined", &household2_id).is_none(),
+        "no sync.joined was written"
+    );
+}
