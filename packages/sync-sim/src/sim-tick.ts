@@ -1,10 +1,12 @@
 import { TIMEOUT_TICKS } from "./constants"
 import { retryQuarantine } from "./device-apply"
-import { finishPull } from "./device-pull"
+import { noteGeneration } from "./device-generation"
+import { finishLogRead, finishPull } from "./device-pull"
 import { finishPush } from "./device-push"
 import type { Device } from "./device-types"
 import { count, due, send } from "./network"
-import { handleRelay, type Request } from "./relay"
+import type { Reply, Request } from "./relay"
+import { handleRelay } from "./relay-answer"
 import type { Sim } from "./sim-types"
 import { decodeWire, encodeWire } from "./wire"
 
@@ -41,10 +43,8 @@ function deliver(sim: Sim): void {
 
 /** The relay answers a request. The answer travels back with the same fate rules, so a dropped one is an ack lost after the write. */
 function answer(sim: Sim, device: number, body: string): void {
-	const request = decodeWire(body) as Request
-	const reply = handleRelay(sim.relay, request, sim.tick)
-	const wire = encodeWire({ id: request.id, status: reply.status, body: reply.body })
-	send(sim.net, sim.tick, device, "down", wire)
+	const reply = handleRelay(sim.relay, decodeWire(body) as Request, sim.tick)
+	send(sim.net, sim.tick, device, "down", encodeWire(reply))
 }
 
 function receiveAt(sim: Sim, index: number, body: string): void {
@@ -54,16 +54,14 @@ function receiveAt(sim: Sim, index: number, body: string): void {
 		count(sim.net, "lost")
 		return
 	}
-	const reply = decodeWire(body) as {
-		readonly id: string
-		readonly status: number
-		readonly body: unknown
-	}
+	const reply = decodeWire(body) as Reply
 	const outstanding = device.outstanding
 	if (outstanding === undefined || outstanding.id !== reply.id) return
 	device.outstanding = undefined
 	const space = device.spaces.get(outstanding.space)
 	if (space === undefined) return
+	noteGeneration(sim, space, reply.generation)
 	if (outstanding.op === "push") finishPush(sim, space, outstanding, reply)
+	else if (outstanding.op === "log") finishLogRead(sim, device, space, reply, sim.tick)
 	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
 }

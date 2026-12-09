@@ -1,4 +1,4 @@
-import { type LogEntry, type Role, toHex } from "@trajectonomics/sync-core"
+import { type Envelope, type LogEntry, type Role, toHex } from "@trajectonomics/sync-core"
 import { SALT } from "./constants"
 import { type Account, makeAccount } from "./identities"
 import { buildSpaceLog, type Member } from "./initial-log"
@@ -13,6 +13,8 @@ export type SpaceSpec = {
 	readonly owner: number
 	readonly members: readonly Member[]
 	readonly log: readonly LogEntry[]
+	/** The envelopes each entry of `log` carries, in the same order: the relay is set up with these bytes. */
+	readonly envelopes: readonly (readonly Envelope[])[]
 }
 
 /** Everything a run is born with: accounts, devices, spaces and their genesis logs (ADR 0004). */
@@ -62,8 +64,9 @@ function makeSpace(input: {
 		.filter(() => index === 0 || chance(rng, 2 / 3))
 		.map((account): Member => ({ account: account.index, role: pick(rng, WRITER_ROLES) }))
 	const members: Member[] = [{ account: owner, role: "owner" }, ...others]
-	const log = buildSpaceLog({ seed, space: index, members, accounts, keyring })
-	return { index, spaceId: toHex(keyring.spaceId(index)), owner, members, log }
+	const built = buildSpaceLog({ seed, space: index, members, accounts, keyring })
+	const spaceId = toHex(keyring.spaceId(index))
+	return { index, spaceId, owner, members, log: built.log, envelopes: built.envelopes }
 }
 
 /** The role an account holds in a space at genesis, or `undefined` if it does not belong there. */

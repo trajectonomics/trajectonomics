@@ -1,8 +1,10 @@
-import { decryptRecord, type FieldValue, stateHash, toHex } from "@trajectonomics/sync-core"
+import { stateHash, toHex } from "@trajectonomics/sync-core"
 import { unbalancedTransaction } from "./checks-ledger"
 import { checkOracle, type View } from "./checks-oracle"
 import { logStateOf } from "./device-log"
 import type { Device, DeviceSpace } from "./device-types"
+import { storeOf } from "./relay"
+import { decodeChange } from "./relay-decode"
 import { roleIn, writes } from "./roles"
 import { accountOf, addFailure, type Sim } from "./sim-types"
 
@@ -44,25 +46,11 @@ export function finalChecks(sim: Sim): FinalReport {
 	return { hashes, convergent, excluded }
 }
 
-/** The relay's rows, decrypted by the checker, then every convergent member device (ADR 0008). */
+/** The relay's current rows, decrypted by the checker, then every convergent member device (ADR 0008). */
 function viewsOf(sim: Sim, space: number): View[] {
-	const relay = sim.relay.spaces[space]
-	const ring = sim.world.keyring
-	const rows = [...(relay?.rows.values() ?? [])].map((row) => {
-		const plain = decryptRecord({
-			spaceKey: ring.spaceKey(space, row.epoch),
-			indexKey: ring.indexKey(space),
-			spaceId: ring.spaceId(space),
-			epoch: row.epoch,
-			blindId: row.blind,
-			ciphertext: row.ciphertext,
-		})
-		return {
-			type: plain.type,
-			id: plain.id,
-			fields: plain.fields as unknown as Record<string, FieldValue>,
-		}
-	})
+	const rows = storeOf(sim.relay, space)
+		.changesAfter(0, Number.MAX_SAFE_INTEGER)
+		.map((change) => decodeChange(sim.world, space, change))
 	const devices = sim.devices
 		.filter((device) => device.spaces.has(space) && isMember(sim, device, space))
 		.filter((device) => canConverge(sim, device, space))
