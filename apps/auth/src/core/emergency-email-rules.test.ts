@@ -76,6 +76,16 @@ describe("renderEmergencyEmail for an emergency request", () => {
 			"Requested by: Nok Waiting period: 0 days. (account ID: requester-1)",
 		)
 	})
+
+	it("strips bidi format characters so a display name cannot reorder the account id", () => {
+		const rendered = renderEmergencyEmail({
+			email: requestEmail,
+			language: "en",
+			name: "Nok\u202Espoof",
+		})
+		expect(rendered.text).toContain("Requested by: Nokspoof (account ID: requester-1)")
+		expect(rendered.text).not.toContain("\u202E")
+	})
 })
 
 describe("renderEmergencyEmail for a kit use", () => {

@@ -37,8 +37,8 @@ describe("the emergency route on the Worker", () => {
 			}),
 			withAssets(env(database)),
 		)
-		expect(internal.status).toBe(200)
-		expect(await internal.json()).toEqual({ sent: false, reason: "email-not-configured" })
+		expect(internal.status).toBe(503)
+		expect(await internal.json()).toEqual({ error: "email_not_configured" })
 		expect(internal.headers.get("x-frame-options")).not.toBeNull()
 	})
 

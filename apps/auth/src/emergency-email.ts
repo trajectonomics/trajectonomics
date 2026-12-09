@@ -9,13 +9,19 @@ import type { D1Database } from "@cloudflare/workers-types"
 import type { EmailLanguage } from "./core/emergency-email-copy"
 import { parseEmergencyEmailRequest } from "./core/emergency-email-request"
 import { type RenderedEmergencyEmail, renderEmergencyEmail } from "./core/emergency-email-rules"
-import { DEFAULT_MARKETING_REPLY_TO } from "./core/marketing-send-rules"
+import { DEFAULT_MARKETING_FROM, DEFAULT_MARKETING_REPLY_TO } from "./core/marketing-send-rules"
 import type { Env } from "./env"
 import { emailAddressOf, sendErrorCode } from "./marketing/address"
 import { json, parseJsonBody } from "./marketing/store"
 
-/** The From line of transactional mail: the root domain, apart from the product-update subdomain (ADR 0009). */
-export const TRANSACTIONAL_FROM = "Trajectonomics <no-reply@trajectonomics.com>"
+/** The From line: dedicated transactional sender when set, else the onboarded platform sender. */
+function fromOf(env: Env): string {
+	return (
+		(env.EMERGENCY_FROM_ADDRESS ?? "").trim() ||
+		(env.MARKETING_FROM_ADDRESS ?? "").trim() ||
+		DEFAULT_MARKETING_FROM
+	)
+}
 
 /** The `user` row the handler reads: the owner's address, or another account's display name. */
 type UserRow = { readonly email: string; readonly name: string }
@@ -66,7 +72,7 @@ export async function handleEmergencyEmail(request: Request, env: Env): Promise<
 	const other = await userRow(env.DB, otherId)
 	const language = await preferredLanguage(env.DB, emergency.ownerId)
 	const email = env.EMAIL
-	if (email === undefined) return json({ sent: false, reason: "email-not-configured" }, 200)
+	if (email === undefined) return json({ error: "email_not_configured" }, 503)
 	const rendered: RenderedEmergencyEmail = renderEmergencyEmail({
 		email: emergency,
 		language,
@@ -74,7 +80,7 @@ export async function handleEmergencyEmail(request: Request, env: Env): Promise<
 	})
 	try {
 		await email.send({
-			from: emailAddressOf(TRANSACTIONAL_FROM),
+			from: emailAddressOf(fromOf(env)),
 			to: owner.email,
 			subject: rendered.subject,
 			text: rendered.text,

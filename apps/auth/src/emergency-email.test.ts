@@ -88,15 +88,15 @@ describe("POST /internal/emergency-email", () => {
 		expect(blank.status).toBe(404)
 	})
 
-	it("answers 200 without sending when the email binding is absent (local development)", async () => {
+	it("answers 503 without sending when the email binding is absent", async () => {
 		const database = migratedSqlite()
 		insertUser(database, "owner")
 		const response = await handleEmergencyEmail(post(emergencyBody), env(database))
-		expect(response.status).toBe(200)
-		expect(await bodyOf(response)).toEqual({ sent: false, reason: "email-not-configured" })
+		expect(response.status).toBe(503)
+		expect(await bodyOf(response)).toEqual({ error: "email_not_configured" })
 	})
 
-	it("sends an emergency request to the owner from the transactional sender", async () => {
+	it("sends an emergency request to the owner from the onboarded sender, or EMERGENCY_FROM_ADDRESS", async () => {
 		const database = migratedSqlite()
 		insertUser(database, "owner", "owner@example.test")
 		insertUser(database, "requester", "requester@example.test")
@@ -110,10 +110,25 @@ describe("POST /internal/emergency-email", () => {
 		expect(mail.sent).toHaveLength(1)
 		const [message] = mail.sent
 		expect(message?.to).toBe("owner@example.test")
-		expect(message?.from).toEqual({ name: "Trajectonomics", email: "no-reply@trajectonomics.com" })
+		expect(message?.from).toEqual({
+			name: "Trajectonomics",
+			email: "release@updates.trajectonomics.com",
+		})
 		expect(message?.replyTo).toEqual("hello@trajectonomics.com")
 		expect(message?.subject).toBe("Someone asked for emergency access to your data")
 		expect(message?.text).toContain("requester (account ID: requester)")
+
+		const customMail = mailbox()
+		const customEnv = {
+			...env(database, { email: customMail.binding }),
+			EMERGENCY_FROM_ADDRESS: "Trajectonomics <security@trajectonomics.com>",
+		}
+		const customRes = await handleEmergencyEmail(post(emergencyBody), customEnv)
+		expect(customRes.status).toBe(200)
+		expect(customMail.sent[0]?.from).toEqual({
+			name: "Trajectonomics",
+			email: "security@trajectonomics.com",
+		})
 	})
 
 	it("sends a kit-used email with the holder's display name when it has one", async () => {

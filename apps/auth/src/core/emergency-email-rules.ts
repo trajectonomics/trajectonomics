@@ -21,10 +21,13 @@ export type RenderEmergencyEmailInput = {
 	readonly name: string | undefined
 }
 
-/** A display name or kit name on one line, so a newline in it cannot forge a line of the email. */
+/** A display name, kit name or id on one line, with control and bidi format characters stripped. */
 function oneLine(value: string | undefined): string | undefined {
 	if (value === undefined) return undefined
-	const collapsed = value.replace(/\s+/g, " ").trim()
+	const collapsed = value
+		.replace(/\s+/g, " ")
+		.replace(/\p{Cc}|\p{Cf}/gu, "")
+		.trim()
 	return collapsed === "" ? undefined : collapsed
 }
 
@@ -45,7 +48,7 @@ export function renderEmergencyEmail(input: RenderEmergencyEmailInput): Rendered
 	const copy = COPY[input.language]
 	const name = oneLine(input.name)
 	if (input.email.kind === "emergency-request") {
-		const who = copy.identify(input.email.requesterId, name)
+		const who = copy.identify(oneLine(input.email.requesterId) ?? input.email.requesterId, name)
 		const paragraphs = copy.requestBody({
 			who,
 			waitDays: input.email.waitDays,
@@ -53,7 +56,7 @@ export function renderEmergencyEmail(input: RenderEmergencyEmailInput): Rendered
 		})
 		return compose(copy.requestSubject, paragraphs)
 	}
-	const who = copy.identify(input.email.holderId, name)
+	const who = copy.identify(oneLine(input.email.holderId) ?? input.email.holderId, name)
 	const paragraphs = copy.kitBody({
 		kitName: oneLine(input.email.kitName) ?? "",
 		who,
