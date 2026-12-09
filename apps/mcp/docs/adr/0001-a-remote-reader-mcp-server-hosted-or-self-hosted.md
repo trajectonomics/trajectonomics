@@ -66,3 +66,24 @@ well, or an MCP alone suffices.
   `join-unsupported-in-none-mode`, and a space admitted under platform mode whose relay is
   later flipped to `none` syncs its log but decrypts nothing, which the `spaces` tool
   reports as problems.
+- Key custody is the hosted design's weakest point (review finding, 2026-12-09): one
+  identity keypair and one relay token serve every admitted space, and each person's cache
+  holds decrypted records and epoch keys as plain JSON in Durable Object storage. Leaking
+  the Worker's env secrets (identity and relay token together) lets the holder pull and
+  open every space the MCP is a member of; a Cloudflare-account compromise reads every
+  cache directly. Customers cannot cross into each other's data (token to own object to
+  own grants), so this is operator trust with a fleet-wide blast radius, not a user-facing
+  hole. Fixes in increasing strength: rotate the shared identity (next bullet); keep the
+  secrets where operators cannot dump them (still one identity); or give each person's
+  object its own identity keypair, minted in the object, so a leak is one person. The last
+  is the real fix and wants its own ADR before any code.
+- Identity rotation is possible but limited: mint a new pair, have each owner admit the new
+  identity and remove the old member (the removal rotates the epoch, sealing fresh keys to
+  the new identity). That stops future exposure; epoch keys already sealed to the old
+  private key stay openable by whoever leaked it, so rotation after a leak does not
+  un-leak past epochs, and already-synced records must be treated as exposed. Bearer-token
+  rotation is per person and immediate (`MCP_TOKENS`), but manual in v1.
+- Cache wipes are lazy: removal and deletion are detected on the next sync (decision 6 has
+  no background poller), so a removed server that is never called again keeps its last
+  cache until it is called or its object is deleted. Accepted for v1; a periodic sweep is
+  the follow-up if it matters.
