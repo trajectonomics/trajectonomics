@@ -122,6 +122,11 @@ enum Request {
         account_id: String,
         role: String,
     },
+    Summaries {
+        space_id: String,
+        summaries: Vec<String>,
+    },
+    Shared,
 }
 
 /// Runs one command on the phone in `dir`, with `stdin` as its input: `sync-phone <dir> <command>`. `relay_of` builds the relay
@@ -308,6 +313,17 @@ fn parse(command: &str, stdin: &str) -> Result<Request, String> {
                 role: text(&input, "role")?,
             })
         }
+        "summaries" => {
+            let input = object(stdin)?;
+            Ok(Request::Summaries {
+                space_id: text(&input, "spaceId")?,
+                summaries: required_summaries(&input)?,
+            })
+        }
+        "shared" => {
+            object(stdin)?;
+            Ok(Request::Shared)
+        }
         _ => Err("unknown command".to_string()),
     }
 }
@@ -357,6 +373,11 @@ fn summaries(input: &Map<String, Value>) -> Result<Option<Vec<String>>, String> 
         }
         Some(_) => Err("summaries is not a list of text".to_string()),
     }
+}
+
+/// The summary types `summaries` must name: a list, even an empty one. A missing list is a usage error.
+fn required_summaries(input: &Map<String, Value>) -> Result<Vec<String>, String> {
+    summaries(input)?.ok_or_else(|| "summaries is missing".to_string())
 }
 
 /// The relay's token: its key must be there, and its value is text or `null`. An empty text is no token, as the screens send it.
@@ -609,6 +630,23 @@ fn execute<R: InviteRelay>(
                 ("newEpoch", json!(reply.new_epoch)),
                 value_field("resign", &reply.resign)?,
             ]
+        }
+        Request::Summaries {
+            space_id,
+            summaries,
+        } => {
+            let reply = block_on(share_commands::summaries_command(
+                &db, &service, space_id, summaries, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("summaries", json!(reply.summaries)),
+                ("deleted", json!(reply.deleted)),
+            ]
+        }
+        Request::Shared => {
+            let list = block_on(share_commands::shared_command(&service))?;
+            vec![value_field("shared", &list)?]
         }
     };
     Ok(fields)
