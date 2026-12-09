@@ -2,7 +2,7 @@
 //! must not: the account root key (ARK) and the relay's token. The app seals it in the platform's key store (PR 6), and
 //! hands it back to `sync_unlock` at every start. Its text is base64url, and every secret in it is `Zeroizing`.
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use zeroize::Zeroizing;
 
 use crate::sync::core::base64url::{from_base64url, to_base64url};
@@ -32,9 +32,24 @@ pub struct Blob {
 #[serde(deny_unknown_fields)]
 struct BlobWire {
     v: i64,
-    ark: String,
-    token: Option<String>,
+    #[serde(deserialize_with = "secret_text")]
+    ark: Zeroizing<String>,
+    #[serde(default, deserialize_with = "optional_secret_text")]
+    token: Option<Zeroizing<String>>,
     device_id: String,
+}
+
+/// A secret's text, wrapped as it is read: `Zeroizing` has no `Deserialize` of its own without zeroize's `serde` feature,
+/// which the crate does not enable. The plain `String` exists only inside this call.
+fn secret_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Zeroizing<String>, D::Error> {
+    String::deserialize(deserializer).map(Zeroizing::new)
+}
+
+/// [`secret_text`] for a field that may be `null`.
+fn optional_secret_text<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Zeroizing<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(|text| text.map(Zeroizing::new))
 }
 
 impl Blob {
@@ -69,10 +84,7 @@ impl Blob {
             .ok_or(KEYS_UNREADABLE)?;
         Ok(Blob {
             ark: Zeroizing::new(ark),
-            token: wire
-                .token
-                .filter(|token| !token.is_empty())
-                .map(Zeroizing::new),
+            token: wire.token.filter(|token| !token.is_empty()),
             device_id: wire.device_id,
         })
     }

@@ -60,6 +60,9 @@ pub struct Me {
     pub account_id: String,
     /// The signed key bundle the account has, or `None` before its keys are put.
     pub keys: Option<Value>,
+    /// True when the relay holds the account's keys back after a restore. A device that has the keys puts its bundle back
+    /// first (ADR 0002, decision 11).
+    pub keys_held: bool,
     /// The spaces the account is a member of, by id (hex).
     pub spaces: Vec<String>,
 }
@@ -204,9 +207,18 @@ fn failure_of(status: u16, bytes: &[u8], in_space: bool, push: bool) -> Failure 
         404 if in_space => Failure::SpaceMissing,
         410 => Failure::SpaceDeleted,
         409 if push => stale_of(bytes),
+        // A key bundle the relay already holds is at least as new as the one sent (ADR 0002, decision 11).
+        409 if error_word_is(bytes, "stale-version") => Failure::Refused("stale-version"),
         500..=599 => Failure::Unreachable,
         _ => Failure::Refused("relay-refused"),
     }
+}
+
+/// True when a reply's body names this error word. The word is compared and never kept: the failure it gives carries a
+/// fixed code.
+fn error_word_is(bytes: &[u8], word: &str) -> bool {
+    read_relay_json(bytes)
+        .is_ok_and(|body| matches!(body.get("error"), Some(JsonValue::Str(text)) if text == word))
 }
 
 /// The blind ids a 409 names, or a refusal when its body names none.
@@ -388,9 +400,10 @@ fn read_me(body: &JsonValue, generation: Option<String>) -> Result<Reply<Me>, Fa
         Some(bundle) if check_bundle(bundle) => Some(to_serde(bundle)),
         _ => return Err(bad),
     };
-    if !matches!(body.get("keys_held"), Some(JsonValue::Bool(_))) {
-        return Err(bad);
-    }
+    let keys_held = match body.get("keys_held") {
+        Some(JsonValue::Bool(held)) => *held,
+        _ => return Err(bad),
+    };
     let JsonValue::Array(items) = field(body, "spaces")? else {
         return Err(bad);
     };
@@ -410,6 +423,7 @@ fn read_me(body: &JsonValue, generation: Option<String>) -> Result<Reply<Me>, Fa
         body: Me {
             account_id,
             keys,
+            keys_held,
             spaces,
         },
         generation,
@@ -607,42 +621,59 @@ impl RelayPort for HttpRelay {
     }
 }
 
-/// The relay origin a text names, checked as the CLI checks `--relay`: `https`, or `http` on a loopback host with a
-/// port. No path other than `/`, no query, no fragment, no user info and no whitespace. The text is never echoed.
+/// The relay origin a text names, checked the way the screens' `relayUrl` (`apps/openjot/src/lib/sync.ts`) checks it:
+/// `https` with a host the URL parser takes, or `http` on a home host (loopback, or a private IPv4 address) with an
+/// explicit port. The path is empty or `/`, and the text has no whitespace, query, fragment or user info. The screens
+/// trim the text and add its scheme before they send it, so this takes the text as it arrives: no trimming and no
+/// default scheme. Every refusal is `bad-relay-url`, and the text is never echoed.
 pub fn origin_of(text: &str) -> Result<String, &'static str> {
     const BAD: &str = "bad-relay-url";
     if text.is_empty()
-        || text.chars().any(char::is_whitespace)
-        || text.contains('?')
-        || text.contains('#')
+        || text
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '?' | '#' | '@'))
     {
         return Err(BAD);
     }
     let (scheme, rest) = text.split_once("://").ok_or(BAD)?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return Err(BAD);
+    }
     let (authority, path) = match rest.find('/') {
         Some(at) => rest.split_at(at),
         None => (rest, ""),
     };
-    if !(path.is_empty() || path == "/") || authority.is_empty() || authority.contains('@') {
+    if !(path.is_empty() || path == "/") {
         return Err(BAD);
     }
-    let scheme = scheme.to_ascii_lowercase();
     let authority = authority.to_ascii_lowercase();
     let (host, port) = split_port(&authority).ok_or(BAD)?;
-    if host.is_empty() {
+    if host.is_empty() || !host.chars().all(host_character) {
         return Err(BAD);
     }
-    match scheme.as_str() {
-        "https" => Ok(format!("https://{authority}")),
-        "http" if port.is_some() && matches!(host, "127.0.0.1" | "localhost" | "[::1]") => {
-            Ok(format!("http://{authority}"))
-        }
-        _ => Err(BAD),
+    if scheme == "http" && (port.is_none() || !is_home_host(host)) {
+        return Err(BAD);
+    }
+    let origin = format!("{scheme}://{authority}");
+    reqwest::Url::parse(&origin).map_err(|_| BAD)?;
+    Ok(origin)
+}
+
+/// A character of a host: an ASCII letter, digit, `.`, `_`, `:`, `[`, `]` or `-`, or a non-ASCII character that is
+/// neither whitespace nor a control character. Whether the name is a host is for `reqwest::Url::parse` to say.
+fn host_character(c: char) -> bool {
+    if c.is_ascii() {
+        c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '[' | ']' | '-')
+    } else {
+        !c.is_whitespace() && !c.is_control()
     }
 }
 
-/// The host and the port of an authority. An IPv6 host is in brackets. A port must be digits.
+/// The host and the port of an authority, or `None` for any other shape. An IPv6 host is in brackets, and only nothing
+/// or `:` and digits may follow it. Any other host has at most one `:`, and a port after it is digits.
 fn split_port(authority: &str) -> Option<(&str, Option<&str>)> {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     if authority.starts_with('[') {
         let close = authority.find(']')?;
         let host = &authority[..=close];
@@ -650,16 +681,23 @@ fn split_port(authority: &str) -> Option<(&str, Option<&str>)> {
             "" => Some((host, None)),
             rest => {
                 let port = rest.strip_prefix(':')?;
-                (!port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
-                    .then_some((host, Some(port)))
+                digits(port).then_some((host, Some(port)))
             }
         };
     }
-    match authority.rsplit_once(':') {
-        Some((host, port)) => (!port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
-            .then_some((host, Some(port))),
+    match authority.split_once(':') {
         None => Some((authority, None)),
+        Some((host, port)) => (!port.contains(':') && digits(port)).then_some((host, Some(port))),
     }
+}
+
+/// Whether `http` may name this host: loopback (exactly `127.0.0.1`, `localhost` or `[::1]`), or an IPv4 address in
+/// 10/8, 172.16/12 or 192.168/16. `is_loopback` is not used, because it takes all of 127/8.
+fn is_home_host(host: &str) -> bool {
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]")
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_private())
 }
 
 /// The host part of an origin, for the status: the authority without the scheme.
@@ -674,9 +712,13 @@ pub fn host_of(origin: &str) -> String {
 mod tests {
     use super::*;
     use crate::sync::engine::setup;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
-    fn an_origin_is_https_or_loopback_http_with_a_port_and_nothing_else() {
+    fn an_origin_is_https_or_http_on_a_home_host_with_a_port_and_nothing_else() {
         assert_eq!(
             origin_of("https://sync.example.com"),
             Ok("https://sync.example.com".to_string())
@@ -711,6 +753,87 @@ mod tests {
             "https://sync.example.com:port",
         ] {
             assert_eq!(origin_of(refused), Err("bad-relay-url"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn origin_of_takes_the_addresses_the_screens_take_and_refuses_the_rest() {
+        for (typed, origin) in [
+            ("http://10.0.2.2:8787", "http://10.0.2.2:8787"),
+            ("http://10.255.255.255:8787/", "http://10.255.255.255:8787"),
+            ("http://192.168.1.5:8787", "http://192.168.1.5:8787"),
+            ("http://172.16.0.5:8787", "http://172.16.0.5:8787"),
+            ("http://172.31.255.255:80", "http://172.31.255.255:80"),
+            ("http://[::1]:8787", "http://[::1]:8787"),
+            ("http://LOCALHOST:8787", "http://localhost:8787"),
+            ("HTTP://LOCALHOST:8787", "http://localhost:8787"),
+            ("https://sync.example.com", "https://sync.example.com"),
+            (
+                "https://sync.example.com:443/",
+                "https://sync.example.com:443",
+            ),
+            ("https://ตัวอย่าง.com", "https://ตัวอย่าง.com"),
+        ] {
+            assert_eq!(origin_of(typed), Ok(origin.to_string()), "{typed}");
+        }
+        for refused in [
+            "",
+            "   ",
+            "ftp://host",
+            "http://172.15.0.1:80",
+            "http://172.32.0.1:80",
+            "http://nas.local:8787",
+            "http://nas.home.arpa:8787",
+            "http://localhost",
+            "http://10.0.2.2",
+            "http://[::1]",
+            "http://8.8.8.8:80",
+            "http://100.64.0.9:8787",
+            "http://127.0.0.2:80",
+            "http://010.0.0.1:80",
+            "http://0x7f.0.0.1:8787",
+            "http://999.0.0.1:8787",
+            "https://example.com/sync",
+            "https://example.com//",
+            "https://host:99999",
+            "https://999.0.0.1",
+            "https://a:b:8787",
+            "https://:8787",
+            "https://host:",
+            "https://[::1",
+            "https://[::1]x",
+            "https://user@host",
+            "https://host?x",
+            "https://host#x",
+            "https://sync\\admin",
+            "https://sync%41.example.com",
+        ] {
+            assert_eq!(origin_of(refused), Err("bad-relay-url"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn split_port_takes_one_colon_and_brackets_an_ipv6_host() {
+        assert_eq!(
+            split_port("sync.example.com"),
+            Some(("sync.example.com", None))
+        );
+        assert_eq!(
+            split_port("sync.example.com:443"),
+            Some(("sync.example.com", Some("443")))
+        );
+        assert_eq!(split_port("[::1]"), Some(("[::1]", None)));
+        assert_eq!(split_port("[::1]:8787"), Some(("[::1]", Some("8787"))));
+        for refused in [
+            "a:b:8787",
+            "a::8787",
+            "a:",
+            "a:+1",
+            "[::1",
+            "[::1]8787",
+            "[::1]:",
+        ] {
+            assert_eq!(split_port(refused), None, "{refused}");
         }
     }
 
@@ -842,5 +965,144 @@ mod tests {
         assert!(read_created(&from_serde(&json!({ "generation": "ab" }))).is_err());
         assert!(read_seqs(&from_serde(&json!({ "seqs": [1, 2] }))).is_ok());
         assert!(read_seqs(&from_serde(&json!({ "seqs": [1], "x": 2 }))).is_err());
+    }
+
+    /// A loopback server that answers each connection with the next canned reply, and counts the connections it accepted.
+    /// It serves as many connections as it has replies, so a request the client sends again (after a redirect, say) is
+    /// counted and never answered.
+    fn serve(replies: Vec<Vec<u8>>) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        let origin = format!(
+            "http://{}",
+            listener.local_addr().expect("the port's address")
+        );
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&accepted);
+        std::thread::spawn(move || {
+            for reply in replies {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                counter.fetch_add(1, Ordering::SeqCst);
+                let mut head = Vec::new();
+                let mut chunk = [0u8; 1024];
+                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => head.extend_from_slice(&chunk[..n]),
+                    }
+                }
+                // The client may stop reading early, as it does for a body over the cap, so a failed write is not a failure.
+                let _ = stream.write_all(&reply);
+            }
+        });
+        (origin, accepted)
+    }
+
+    /// One HTTP/1.1 answer that closes its connection, with a status line and a body.
+    fn http(status: &str, body: &[u8]) -> Vec<u8> {
+        let mut reply = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
+        reply.extend_from_slice(body);
+        reply
+    }
+
+    /// `GET /v1/me` against a loopback server.
+    fn me_over(origin: &str) -> Result<Reply<Me>, Failure> {
+        let relay = HttpRelay::new(origin, Some("relay-token")).expect("an HTTP client");
+        tauri::async_runtime::block_on(relay.me())
+    }
+
+    #[test]
+    fn a_me_reply_says_whether_the_relay_holds_the_keys_back() {
+        let held = br#"{"account_id":"acct_x","generation":null,"keys":null,"keys_held":true,"spaces":[]}"#;
+        let (origin, _) = serve(vec![http("200 OK", held)]);
+        let me = me_over(&origin).expect("a strict reply is read");
+        assert!(me.body.keys_held);
+        assert!(me.body.keys.is_none());
+    }
+
+    #[test]
+    fn an_unauthorized_or_forbidden_answer_is_the_unauthorized_failure() {
+        for status in ["401 Unauthorized", "403 Forbidden"] {
+            let (origin, accepted) = serve(vec![http(status, br#"{"error":"unauthorized"}"#)]);
+            assert_eq!(
+                me_over(&origin).err(),
+                Some(Failure::Unauthorized),
+                "{status}"
+            );
+            assert_eq!(accepted.load(Ordering::SeqCst), 1, "{status}");
+        }
+    }
+
+    #[test]
+    fn a_server_error_is_unreachable_over_http() {
+        let (origin, _) = serve(vec![http("503 Service Unavailable", b"")]);
+        assert_eq!(me_over(&origin).err(), Some(Failure::Unreachable));
+    }
+
+    #[test]
+    fn a_redirect_is_refused_and_not_followed() {
+        let redirect = b"HTTP/1.1 302 Found\r\nLocation: /v1/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (origin, accepted) = serve(vec![redirect.to_vec()]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-refused"))
+        );
+        assert_eq!(
+            accepted.load(Ordering::SeqCst),
+            1,
+            "the client sent one request"
+        );
+    }
+
+    #[test]
+    fn a_reply_over_the_body_cap_is_refused_before_it_is_read_whole() {
+        let body = vec![b' '; crate::sync::adapter::json::MAX_BODY_BYTES + 1];
+        let (origin, _) = serve(vec![http("200 OK", &body)]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+    }
+
+    #[test]
+    fn a_malformed_or_non_strict_reply_is_a_bad_reply_over_http() {
+        let malformed = br#"{"account_id":"acct_x",}"#;
+        let (origin, _) = serve(vec![http("200 OK", malformed)]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+        let non_strict = br#"{"account_id":"acct_x","generation":null,"keys":null,"keys_held":false,"spaces":[],"extra":1}"#;
+        let (origin, _) = serve(vec![http("200 OK", non_strict)]);
+        assert_eq!(
+            me_over(&origin).err(),
+            Some(Failure::Refused("relay-bad-reply"))
+        );
+    }
+
+    #[test]
+    fn a_key_put_refused_as_stale_is_the_stale_version_code_and_other_conflicts_are_not() {
+        assert_eq!(
+            failure_of(
+                409,
+                br#"{"error":"stale-version","version":2}"#,
+                false,
+                false
+            ),
+            Failure::Refused("stale-version")
+        );
+        assert_eq!(
+            failure_of(409, br#"{"error":"space-exists"}"#, false, false),
+            Failure::Refused("relay-refused")
+        );
+        assert_eq!(
+            failure_of(409, b"not json", false, false),
+            Failure::Refused("relay-refused")
+        );
     }
 }

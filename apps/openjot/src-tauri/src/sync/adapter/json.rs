@@ -242,4 +242,36 @@ mod tests {
             ])
         );
     }
+
+    #[test]
+    fn number_edges_read_as_javascript_reads_them() {
+        // Negative zero is zero, and the safe range's ends are integers.
+        assert_eq!(read_relay_json(b"-0").unwrap(), JsonValue::Int(0));
+        assert_eq!(
+            read_relay_json(b"-9007199254740991").unwrap(),
+            JsonValue::Int(-9007199254740991)
+        );
+        // 2^53 is past the safe range, and so is an unsigned integer past it: both are floats.
+        assert_eq!(
+            read_relay_json(b"9007199254740992").unwrap(),
+            JsonValue::Float(9007199254740992.0)
+        );
+        assert_eq!(
+            read_relay_json(b"18446744073709551615").unwrap(),
+            JsonValue::Float(18446744073709551616.0)
+        );
+    }
+
+    #[test]
+    fn a_non_string_key_and_other_non_json_are_refused() {
+        let bodies: [&[u8]; 6] = [b"{1:2}", b"[1,]", b"{\"a\":1,}", b"NaN", b"01", b"{'a':1}"];
+        for body in bodies {
+            assert_eq!(
+                read_relay_json(body),
+                Err("relay-bad-reply"),
+                "{}",
+                String::from_utf8_lossy(body)
+            );
+        }
+    }
 }
