@@ -3,6 +3,7 @@ import { authorRow, type Row } from "./author-check"
 import { rowsOne } from "./author-rows-1"
 import { rowsTwo } from "./author-rows-2"
 import { rowsThree } from "./author-rows-3"
+import { rowsFour } from "./author-rows-4"
 import { add, grow, leave } from "./author-steps"
 import type { VectorCase, VectorFile } from "./helpers"
 
@@ -20,7 +21,12 @@ export async function authorFile(): Promise<VectorFile> {
 		],
 	)
 	const teamLeft = await grow(team, [leave("bo")])
-	const cases: Row[] = [...rowsOne(team), ...rowsTwo(team), ...rowsThree(team, teamLeft)]
+	const cases: Row[] = [
+		...rowsOne(team),
+		...rowsTwo(team),
+		...rowsThree(team, teamLeft),
+		...rowsFour(team),
+	]
 	const rows: VectorCase[] = []
 	for (const row of cases) rows.push(await authorRow(row))
 	return {

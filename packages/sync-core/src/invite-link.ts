@@ -108,10 +108,19 @@ function keyOf(text: string, key: string): Uint8Array {
 	return bytes
 }
 
+/**
+ * Decodes `a` or `r` once, and requires the one spelling `encodeURIComponent` gives, so a link has one
+ * form. Text that holds a lone surrogate can't be encoded, and is refused like a bad escape.
+ */
 function decodeOnce(text: string, key: string): string {
+	let decoded: string
+	let encoded: string
 	try {
-		return decodeURIComponent(text)
+		decoded = decodeURIComponent(text)
+		encoded = encodeURIComponent(decoded)
 	} catch {
-		return refuse(`${key} has a malformed percent escape`)
+		return refuse(`${key} has a malformed percent escape or a lone surrogate`)
 	}
+	if (encoded !== text) refuse(`${key} is not encoded as encodeURIComponent encodes it`)
+	return decoded
 }

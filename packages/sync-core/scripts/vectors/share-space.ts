@@ -20,6 +20,14 @@ export const SPACE_ROWS: readonly Row[] = [
 		"A summary space needs its summaries.",
 	],
 	[
+		"space: a summary space with every summary switched off",
+		"sync.space",
+		"space",
+		{ kind: "summary", name: "Mom", summaries: [] },
+		OK,
+		"Switching every summary off leaves the list empty, not missing.",
+	],
+	[
 		"space: a household with summaries",
 		"sync.space",
 		"space",

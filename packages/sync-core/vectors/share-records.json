@@ -60,6 +60,23 @@
       "note": "A summary space needs its summaries."
     },
     {
+      "name": "space: a summary space with every summary switched off",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "summary",
+          "name": "Mom",
+          "summaries": []
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "Switching every summary off leaves the list empty, not missing."
+    },
+    {
       "name": "space: a household with summaries",
       "op": "share-record",
       "inputs": {
@@ -235,6 +252,132 @@
         ]
       },
       "note": "A name has one to 64 code points."
+    },
+    {
+      "name": "card: refuse a name with a line separator",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo Ana"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "Zl is refused."
+    },
+    {
+      "name": "card: refuse a name with a paragraph separator",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo Ana"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "Zp is refused."
+    },
+    {
+      "name": "card: refuse a name with a private-use character",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "Co is refused."
+    },
+    {
+      "name": "card: refuse a name with a zero-width space",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo​"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "U+200B is Cf, so it is refused."
+    },
+    {
+      "name": "card: refuse a name with a no-break space at its edge",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": " Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "A name has no white space at either edge, NBSP included."
+    },
+    {
+      "name": "card: refuse a name with an ideographic space at its edge",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo　"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "U+3000 is white space at the edge."
     },
     {
       "name": "invite: a writer invite",

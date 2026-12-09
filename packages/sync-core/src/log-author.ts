@@ -1,7 +1,7 @@
 import { fromHex, type Random, toHex } from "./bytes"
 import { keyCommit } from "./envelope"
 import type { JsonObject } from "./jcs"
-import { heldFor, sealAll } from "./log-author-seal"
+import { heldFor, type Sealed, sealAll } from "./log-author-seal"
 import { checkDraft } from "./log-draft"
 import { type LogEntry, signEntry, type UnsignedEntry } from "./log-entry"
 import { type Envelope, envelopesHash } from "./log-envelopes"
@@ -37,7 +37,9 @@ export type Authored =
  * Writes the next membership entry of `state` (ADR 0010, decision 5). The draft's rules run first, so a
  * refused draft draws no random bytes. Then the draws happen in a fixed order: the new space key (32
  * bytes) when the entry starts an epoch, then one 32-byte draw per envelope, the recipients in UTF-8
- * order of account id and each one's epochs ascending. Then the signature. Before it returns, the entry
+ * order of account id and each one's epochs ascending. Only an entry that seals (one that starts an
+ * epoch, or an `add` with history all) needs epoch keys, so a member can `leave` before its device has
+ * the newest envelope. Then the signature. Before it returns, the entry
  * runs through `applyEntry` on `state`, so an entry the log would refuse is refused here with the log's
  * own code. A `key-change` is refused with `forbidden` and draws nothing: writing one needs the
  * identity-key rotation that ADR 0010 defers (decision 9).
@@ -47,18 +49,22 @@ export async function authorEntry(input: AuthorInput): Promise<Authored> {
 	if (kind === "key-change") return { ok: false, problem: "forbidden" }
 	const draft = checkDraft(state, { author: author.accountId, kind, body })
 	if (!draft.ok) return { ok: false, problem: draft.problem }
-	const held = heldFor(input.epochKeys, state, kind === "add" && body["history"] === "all")
-	if (held === undefined) return { ok: false, problem: "missing-epoch-key" }
+	const addsAll = kind === "add" && body["history"] === "all"
 	const epoch = draft.plan.startsEpoch ? state.epoch + 1 : state.epoch
-	const sealed = await sealAll({
-		random: input.random,
-		state,
-		plan: draft.plan,
-		kind,
-		body,
-		held,
-		epoch,
-	})
+	let sealed: Sealed = { envelopes: [] }
+	if (draft.plan.startsEpoch || addsAll) {
+		const held = heldFor(input.epochKeys, state, addsAll)
+		if (held === undefined) return { ok: false, problem: "missing-epoch-key" }
+		sealed = await sealAll({
+			random: input.random,
+			state,
+			plan: draft.plan,
+			kind,
+			body,
+			held,
+			epoch,
+		})
+	}
 	const unsigned = unsignedFor({ state, author, kind, body, epoch, plan: draft.plan, ...sealed })
 	const entry = signEntry({ entry: unsigned, ed25519Seed: author.signingSeed })
 	const check = applyEntry(state, entry, state.space_id)

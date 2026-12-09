@@ -27,7 +27,8 @@ spell out.
    **(reversible)**.
    - `s` is the space id, exactly 32 lowercase hex characters. `g` is the base64url (no padding) of
      the SHA-256 entry hash of the space's `genesis`. `a` is the inviter's account id and `r` the
-     relay origin, each percent-encoded with `encodeURIComponent` and decoded exactly once. `k` is
+     relay origin, each percent-encoded with `encodeURIComponent` and decoded exactly once; the
+     encoded text must be exactly what `encodeURIComponent` writes, so a link has one spelling. `k` is
      the base64url of the secret.
    - A parser takes the whole link or the fragment alone, ignores anything before `#`, and requires
      each key once with no other key, in any order. `k` and `g` must decode to exactly 32 bytes and
@@ -105,6 +106,8 @@ spell out.
    - `add` with `history: all` seals every epoch so far to the new member. It fails with
      `missing-epoch-key` when the author's device lacks an epoch's keys, so an invite's `history` is
      `all` only when the inviting account holds every epoch's keys, and `from-now` otherwise.
+     Only an entry that seals needs epoch keys: a `leave`, a `transfer` or a `set-role` that takes
+     nothing away needs none, so a member can leave before its device has the newest envelope.
    - **`key-change` is not written yet.** It needs identity-key rotation (decision 9), and sealing
      only the current epoch would leave a member who joined with `history: all` unable to open the
      older epochs under the new key. The rotation issue decides which epochs it seals.
@@ -120,13 +123,13 @@ spell out.
 
    | Type | Id | Space | Fields |
    |---|---|---|---|
-   | `sync.space` | `space` | The shared space | `name` (a name, decision 3), `kind` (`household` or `summary`), and for a summary space `summaries`: the switched-on types, each once, from `openjot.month-summary` and `openretire.plan-summary` |
+   | `sync.space` | `space` | The shared space | `name` (a name, decision 3), `kind` (`household` or `summary`), and for a summary space `summaries`: the switched-on types, each once (empty when every one is off), from `openjot.month-summary` and `openretire.plan-summary` |
    | `sync.card` | The member's account id | The shared space | `name` |
    | `sync.invite` | `invite_id` | The inviter's personal space | `space_id`, `secret` (base64url), `role`, `history` (`all` or `from-now`), `expires_at` (integer ms) |
    | `sync.joined` | The space id | The person's personal space | `genesis` (base64url of its genesis entry hash), `inviter` (the account whose `add` brought this account in, or this account for a space it created), `kind` (`household` or `summary`) |
    | `sync.ledger` | `ledger` | The person's personal space | `space_id` and `genesis` (base64url of its genesis entry hash): the household space that holds this account's ledger |
-   | `openjot.month-summary` | `YYYY-MM` | A summary space | `month` (equal to the id), `currency` (ISO 4217), `income` and `spending` (amounts in that currency, ADR 0006's format), `categories`: at most 50 `[name, amount]` pairs, largest first |
-   | `openretire.plan-summary` | `plan` | A summary space | `as_of` (`YYYY-MM-DD`), `currency`, `net_worth`, and optionally `stop_work` (`YYYY-MM-DD`) and `safety_net_months` (a decimal string) |
+   | `openjot.month-summary` | `YYYY-MM` | A summary space | `month` (equal to the id), `currency` (ISO 4217), `income` and `spending` (amounts in that currency, ADR 0006's format), `categories`: at most 50 `[name, amount]` pairs, each name once, largest first and equal amounts in UTF-8 order of name |
+   | `openretire.plan-summary` | `plan` | A summary space | `as_of` (`YYYY-MM-DD`), `currency`, `net_worth`, and optionally `stop_work` (`YYYY-MM-DD`) and `safety_net_months` (a non-negative decimal string with at most two fraction digits) |
 
    - The space's creator writes `sync.space` and its own `sync.card`. The device that approves a
      join writes the new member's `sync.card` from the card it checked, so a reader, who can't

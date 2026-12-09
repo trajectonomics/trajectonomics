@@ -6,12 +6,14 @@ import { INVITE_ROWS } from "./share-invite"
 import { JOINED_ROWS } from "./share-joined"
 import { MONTH_ROWS_A } from "./share-month-a"
 import { MONTH_ROWS_B } from "./share-month-b"
+import { NAME_ROWS } from "./share-names"
 import { PLAN_ROWS } from "./share-plan"
 import { SPACE_ROWS } from "./share-space"
 
 /** Every sharing record case, in the order the file lists them. */
 const ROWS: readonly Row[] = [
 	...SPACE_ROWS,
+	...NAME_ROWS,
 	...INVITE_ROWS,
 	...JOINED_ROWS,
 	...MONTH_ROWS_A,

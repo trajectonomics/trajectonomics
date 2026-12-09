@@ -72,3 +72,30 @@ describe("invite secrets (ADR 0010, decision 1)", () => {
 		expect(drawn).toEqual(new Uint8Array(32).fill(5))
 	})
 })
+
+describe("the caller's own inputs (review of #1526)", () => {
+	test("a request is never made for an empty account id", () => {
+		expect(() =>
+			makeJoinRequest({
+				secret,
+				spaceId: SPACE,
+				accountId: "",
+				publicKeys: keys,
+				name: "Bo",
+				random,
+			}),
+		).toThrow(SyncError)
+	})
+
+	test("a bad space id or secret is a problem, not a throw", () => {
+		const request = requestFor("Bo")
+		expect(checkJoinRequest({ secret, spaceId: "zz", request })).toEqual({
+			ok: false,
+			problem: "bad-shape",
+		})
+		expect(checkJoinRequest({ secret: secret.subarray(1), spaceId: SPACE, request })).toEqual({
+			ok: false,
+			problem: "bad-shape",
+		})
+	})
+})

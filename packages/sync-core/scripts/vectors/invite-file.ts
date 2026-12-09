@@ -11,6 +11,7 @@ import { INVITE_ROWS_8 } from "./invite-rows-8"
 import { INVITE_ROWS_9 } from "./invite-rows-9"
 import { INVITE_ROWS_10 } from "./invite-rows-10"
 import { INVITE_ROWS_11 } from "./invite-rows-11"
+import { INVITE_ROWS_12 } from "./invite-rows-12"
 
 /** The invite file: the id, the join request's make, check and shape, the link's format and parse, and the invite messages. */
 export async function inviteFile(): Promise<VectorFile> {
@@ -28,6 +29,7 @@ export async function inviteFile(): Promise<VectorFile> {
 			...INVITE_ROWS_9,
 			...INVITE_ROWS_10,
 			...INVITE_ROWS_11,
+			...INVITE_ROWS_12,
 		]),
 	}
 }

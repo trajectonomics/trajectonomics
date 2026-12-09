@@ -9,6 +9,7 @@ import { hexOfLength } from "./log-entry"
 import type { PublicKeys } from "./log-state"
 import { isShareName } from "./share-name"
 import { seal } from "./suite"
+import { isAccountId } from "./wire-fields"
 import { type JoinRequest, validateJoinRequest } from "./wire-join"
 
 /** The outcome of checking a join request: the verified invitee, or the first thing wrong with it. */
@@ -37,6 +38,7 @@ export function makeJoinRequest(input: {
 }): JoinRequest {
 	if (hexOfLength(input.spaceId, 16) === undefined)
 		refuse("a space id is 32 lowercase hex characters")
+	if (!isAccountId(input.accountId)) refuse("an account id is a non-empty string the log can hold")
 	requireKey(input.publicKeys.x25519, "X25519 public key")
 	requireKey(input.publicKeys.ed25519, "Ed25519 public key")
 	if (!isShareName(input.name))
@@ -72,7 +74,7 @@ export function checkJoinRequest(input: {
 	readonly request: unknown
 }): JoinCheck {
 	const shape = validateJoinRequest(input.request)
-	if (!shape.ok) return { ok: false, problem: "bad-shape" }
+	if (!shape.ok || !callerInputsOk(input)) return { ok: false, problem: "bad-shape" }
 	const request = shape.value
 	const binding = joinBinding({
 		spaceId: input.spaceId,
@@ -101,4 +103,9 @@ function refuse(message: string): never {
 
 function requireKey(hex: string, name: string): void {
 	if (hexOfLength(hex, 32) === undefined) refuse(`${name} is 32 bytes of lowercase hex`)
+}
+
+/** The caller's own inputs: a space id of 32 lowercase hex characters and a 32-byte secret, so a bad one is a problem, not a throw. */
+function callerInputsOk(input: { readonly secret: Uint8Array; readonly spaceId: string }): boolean {
+	return hexOfLength(input.spaceId, 16) !== undefined && input.secret.length === 32
 }

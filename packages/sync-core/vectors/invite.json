@@ -1599,6 +1599,72 @@
         "field": "status"
       },
       "note": "Exactly one field."
+    },
+    {
+      "name": "invite link: refuse an a with a needless escape",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc%2Dbo"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "encodeURIComponent leaves - alone, so %2D is a second spelling."
+    },
+    {
+      "name": "invite link: refuse an r written without escapes",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc-ana&r=https://relay.example.org"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "encodeURIComponent escapes : and /."
+    },
+    {
+      "name": "invite link: refuse lowercase percent hex",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc-ana&r=https%3a%2f%2frelay.example.org"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "encodeURIComponent writes uppercase hex."
+    },
+    {
+      "name": "invite link: refuse r with a trailing slash",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc-ana&r=https%3A%2F%2Frelay.example.org%2F"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "An origin has no path, not even /."
+    },
+    {
+      "name": "invite link: refuse r with user info",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc-ana&r=https%3A%2F%2Fbo%40relay.example.org"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "An origin has no user info."
+    },
+    {
+      "name": "invite link: refuse r with a port above 65535",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc-ana&r=https%3A%2F%2Frelay.example.org%3A65536"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A port is at most 65535."
     }
   ]
 }

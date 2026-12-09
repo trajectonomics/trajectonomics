@@ -57,7 +57,7 @@ export function planProblems(id: string, values: JsonObject): Problem[] {
 
 /** A summary space's `summaries`: a non-empty list of the summary types, each once. */
 export function summariesOk(value: JsonValue | undefined): boolean {
-	if (!Array.isArray(value) || value.length === 0) return false
+	if (!Array.isArray(value)) return false
 	const known = value.filter((item) => typeof item === "string" && SUMMARY_TYPES.includes(item))
 	return known.length === value.length && new Set(known).size === known.length
 }
