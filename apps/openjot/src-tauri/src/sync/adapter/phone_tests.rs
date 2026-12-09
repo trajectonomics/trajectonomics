@@ -1991,6 +1991,112 @@ fn accept_resumes_after_a_failure_halfway() {
 }
 
 #[test]
+fn accept_resumes_after_a_failure_after_switching_the_ledger() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id, invite_id, _link, b_safety, a_code) =
+        household_before_admit(&root, &net);
+    admit_b(&net, &a, &invite_id, &b_safety);
+
+    // The pointer write fails after `switch_ledger` succeeded: saving the personal space's state is blocked
+    // exactly when the state it would save holds a `sync.ledger` record. The ledger has moved, the join row
+    // must survive, and no pointer may reach the database.
+    sql(
+        &net,
+        &b,
+        "CREATE TRIGGER block_pointer BEFORE UPDATE OF engine_json ON sync_spaces
+         WHEN NEW.engine_json LIKE '%sync.ledger%'
+         BEGIN SELECT RAISE(ABORT, 'blocked'); END;",
+    );
+    fails(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+        "store-failed",
+    );
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+    let ledger: String = conn
+        .query_row("SELECT ledger_space FROM sync_engine WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(ledger, household_id, "the ledger switched before the failure");
+    let joins: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [&household_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(joins, 1, "the join row survived the failure");
+    let personal_id: String = conn
+        .query_row(
+            "SELECT space_id FROM sync_spaces WHERE kind = 'personal'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let engine_json: String = conn
+        .query_row(
+            "SELECT engine_json FROM sync_spaces WHERE space_id = ?1",
+            [&personal_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let personal: crate::sync::engine::EngineState = serde_json::from_str(&engine_json).unwrap();
+    assert!(
+        personal.record("sync.ledger", "ledger").is_none(),
+        "no pointer reached the database"
+    );
+
+    // The retry writes the pointer once, leaves the ledger where the first attempt put it, and drops the join.
+    sql(&net, &b, "DROP TRIGGER block_pointer;");
+    let accepted = ok(
+        &net,
+        &b,
+        "accept",
+        &json!({"spaceId": household_id, "code": a_code}),
+    );
+    assert_eq!(accepted["ledger"], true);
+    let ledger: String = conn
+        .query_row("SELECT ledger_space FROM sync_engine WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(ledger, household_id, "the ledger stayed where the first attempt put it");
+    let joins: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [&household_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(joins, 0, "the retry dropped the join row last");
+    let engine_json: String = conn
+        .query_row(
+            "SELECT engine_json FROM sync_spaces WHERE space_id = ?1",
+            [&personal_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let personal: crate::sync::engine::EngineState = serde_json::from_str(&engine_json).unwrap();
+    let pointers: Vec<_> = personal
+        .records
+        .iter()
+        .filter(|record| record.record_type == "sync.ledger" && record.id == "ledger")
+        .collect();
+    assert_eq!(pointers.len(), 1, "the pointer was written once across both attempts");
+    assert!(matches!(
+        pointers[0].fields.get("space_id"),
+        Some((JsonValue::Str(named), _)) if named == &household_id
+    ));
+
+    ok0(&net, &b, "sync");
+    assert_eq!(snapshot(&b), snapshot(&a), "B's ledger tables are A's");
+}
+
+#[test]
 fn a_from_now_admit_rewrites_the_spaces_own_records_for_the_new_member() {
     let root = Root::new();
     let net = share_net();
