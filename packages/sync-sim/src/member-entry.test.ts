@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { Envelope } from "@trajectonomics/sync-core"
-import { finishAppend } from "./device-member"
+import { finishAppend, memberOf } from "./device-member"
 import type { Device, DeviceSpace } from "./device-types"
 import type { EventOf } from "./events"
 import { aSim, grantEpochs, logOf, modelOf } from "./fixture"
@@ -105,6 +105,28 @@ describe("the membership entry builder", () => {
 			[target.id, 2],
 		])
 		appended(sim, device, space, made, 1)
+	})
+
+	test("a device lacking the current epoch does not author: missing-key, no request, member false", () => {
+		const sim = aSim(3)
+		const { device, space } = ownerAt(sim, 0, 0)
+		space.epochs.delete(1)
+		expect(memberOf(sim, device, member(0, 0, { op: "rotate" }))).toBe(false)
+		expect(device.outstanding).toBeUndefined()
+		expect(sim.failures.map((failure) => failure.kind)).toEqual(["missing-key"])
+		expect(sim.failures[0]?.detail).toContain("epoch 1")
+	})
+
+	test("an add with history all lacking a past epoch does not author, likewise", () => {
+		const sim = aSim(4)
+		const { device, space } = ownerAt(sim, 1, 1)
+		appended(sim, device, space, built(sim, device, space, member(1, 1, { op: "rotate" })), 1)
+		space.epochs.delete(1)
+		const event = member(1, 1, { op: "add", target: 0, role: "writer" })
+		expect(memberOf(sim, device, event)).toBe(false)
+		expect(device.outstanding).toBeUndefined()
+		expect(sim.failures.map((failure) => failure.kind)).toEqual(["missing-key"])
+		expect(sim.failures[0]?.detail).toContain("epoch 1")
 	})
 
 	test("a set-role from admin to writer starts an epoch, and the relay accepts it", () => {

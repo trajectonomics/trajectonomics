@@ -1,5 +1,5 @@
 import { canonicalize, type JsonValue, type RecordState } from "@trajectonomics/sync-core"
-import { logStateOf } from "./device-log"
+import { keysFor, logStateOf } from "./device-log"
 import { refuseStaleLog, startLogRead } from "./device-logread"
 import { sendRequest } from "./device-request"
 import { encodeChange } from "./device-seal"
@@ -22,7 +22,7 @@ export function startPush(sim: Sim, device: Device, space: DeviceSpace, tick: nu
 	const state = logStateOf(sim, space)
 	const account = accountOf(sim, device)
 	if (state === undefined || !writes(roleIn(state, account.id))) return
-	if (!space.epochs.has(state.epoch)) {
+	if (keysFor(sim, space, state.epoch) === undefined) {
 		addFailure(
 			sim,
 			"missing-key",

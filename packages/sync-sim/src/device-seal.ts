@@ -53,15 +53,14 @@ export function encodeChange(sim: Sim, change: Change): Record<string, unknown> 
 	}
 }
 
-/** Encrypts a record, checks the ciphertext decrypts (ADR 0008, decision 6), and signs the change. */
+/**
+ * Encrypts a record, checks the ciphertext decrypts (ADR 0008, decision 6), and signs the change.
+ * Its only caller is `startPush`, which already refused an unheld epoch as `missing-key`, so the
+ * epoch's keys are held here.
+ */
 function sealRecord(sim: Sim, change: Change, cause: "restore" | undefined): Sealed {
 	const { device, space, state, account, record } = change
-	const keys = keysFor(sim, space, state.epoch)
-	if (keys === undefined) {
-		throw new Error(
-			`device ${device.index} space ${space.index} epoch ${state.epoch}: no held epoch key`,
-		)
-	}
+	const keys = keysFor(sim, space, state.epoch)!
 	const encrypted = encryptRecord({
 		spaceKey: keys.spaceKey,
 		indexKey: keys.indexKey,

@@ -1,4 +1,10 @@
-import { type Envelope, keyCommit, SEALED_BYTES, toHex } from "@trajectonomics/sync-core"
+import {
+	compareUtf8,
+	type Envelope,
+	keyCommit,
+	SEALED_BYTES,
+	toHex,
+} from "@trajectonomics/sync-core"
 import { SALT } from "./constants"
 import type { EventOf } from "./events"
 import { bytesFrom, mix, seeded } from "./random"
@@ -25,7 +31,7 @@ export function envelopesFor(
 ): Envelope[] {
 	if (plan.startsEpoch) {
 		return [...plan.state.members]
-			.sort((a, b) => (a.account_id < b.account_id ? -1 : a.account_id > b.account_id ? 1 : 0))
+			.sort((a, b) => compareUtf8(a.account_id, b.account_id))
 			.map((member) => envelopeFor(sim, space, n, member.account_id, epoch))
 	}
 	if (event.op !== "add" || event.target === undefined) return []

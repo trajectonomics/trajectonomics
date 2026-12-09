@@ -46,6 +46,8 @@ function allowedFor(sim: Sim, space: number): Map<string, Set<number>> {
 	const entries = storeOf(sim.relay, space).logEntries(-1, Number.MAX_SAFE_INTEGER)
 	const fresh = cached === undefined || entries.length < cached.length
 	const folded = foldEntries(
+		sim,
+		space,
 		entries,
 		fresh ? 0 : cached.length,
 		fresh ? undefined : cached.state,
@@ -66,8 +68,14 @@ function cacheOf(sim: Sim): Map<number, EpochCache> {
 	return bySpace
 }
 
-/** Folds the entries from `from`, applying each to the state before it and recording what it allows. */
+/**
+ * Folds the entries from `from`, applying each to the state before it and recording what it allows.
+ * An entry that does not replay is `relay-log-does-not-replay` and stops the fold: a broken relay
+ * log must not hide behind the epochs allowed so far.
+ */
 function foldEntries(
+	sim: Sim,
+	space: number,
 	entries: readonly LogEntry[],
 	from: number,
 	state: LogState | undefined,
@@ -77,7 +85,10 @@ function foldEntries(
 	for (let index = from; index < entries.length; index++) {
 		const entry = entries[index] as LogEntry
 		const step = applyEntry(current, entry, current?.space_id ?? entry.space_id)
-		if (!step.ok) break
+		if (!step.ok) {
+			addFailure(sim, "relay-log-does-not-replay", `space ${space} entry ${index}: ${step.problem}`)
+			break
+		}
 		recordAllowed(allowed, entry, current?.epoch ?? 0, step.state)
 		current = step.state
 	}
