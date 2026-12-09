@@ -306,7 +306,7 @@
           ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
           : shown === 'syncing'
             ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
-            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}"
+            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}"
         aria-hidden="true"
       >
         <Icon
