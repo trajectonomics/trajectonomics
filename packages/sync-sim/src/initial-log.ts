@@ -20,6 +20,9 @@ import { bytesFrom, stream } from "./random"
 /** A member of a space at genesis: the owner first, then the others in account order. */
 export type Member = { readonly account: number; readonly role: Role }
 
+/** A space's log: each entry, and the one envelope it carries, in order (the envelopes its `envelopes_hash` covers). */
+export type SpaceLog = { readonly log: LogEntry[]; readonly envelopes: Envelope[][] }
+
 /**
  * A space's signed membership log: the genesis entry the owner signs, then one `add` per other
  * member, all in epoch 1 (ADR 0004). Each entry is signed by its author's key and chained to the one
@@ -32,15 +35,18 @@ export function buildSpaceLog(input: {
 	readonly members: readonly Member[]
 	readonly accounts: readonly Account[]
 	readonly keyring: Keyring
-}): LogEntry[] {
-	const entries: LogEntry[] = []
+}): SpaceLog {
+	const log: LogEntry[] = []
+	const envelopes: Envelope[][] = []
 	for (const [index, member] of input.members.entries()) {
 		const account = input.accounts[member.account] as Account
 		const owner = input.accounts[input.members[0]?.account ?? 0] as Account
 		const kind = index === 0 ? "genesis" : "add"
-		entries.push(entryFor({ ...input, entries, kind, account, owner, role: member.role }))
+		const built = entryFor({ ...input, entries: log, kind, account, owner, role: member.role })
+		log.push(built.entry)
+		envelopes.push([built.envelope])
 	}
-	return entries
+	return { log, envelopes }
 }
 
 function entryFor(input: {
@@ -52,7 +58,7 @@ function entryFor(input: {
 	readonly owner: Account
 	readonly role: Role
 	readonly keyring: Keyring
-}): LogEntry {
+}): { readonly entry: LogEntry; readonly envelope: Envelope } {
 	const genesis = input.kind === "genesis"
 	const last = input.entries.at(-1)
 	const body: JsonObject = genesis
@@ -64,6 +70,7 @@ function entryFor(input: {
 				history: "all",
 			}
 	const spaceId = input.keyring.spaceId(input.space)
+	const envelope = envelopeFor(input)
 	const unsigned: UnsignedEntry = {
 		space_id: toHex(spaceId),
 		n: input.entries.length,
@@ -84,9 +91,9 @@ function entryFor(input: {
 					),
 				}
 			: {}),
-		envelopes_hash: toHex(envelopesHash([envelopeFor(input)])),
+		envelopes_hash: toHex(envelopesHash([envelope])),
 	}
-	return signEntry({ entry: unsigned, ed25519Seed: input.owner.ed25519 })
+	return { entry: signEntry({ entry: unsigned, ed25519Seed: input.owner.ed25519 }), envelope }
 }
 
 function envelopeFor(input: {

@@ -383,6 +383,7 @@
       "name": "@trajectonomics/sync-sim",
       "version": "0.0.0-development",
       "dependencies": {
+        "@trajectonomics/relay": "workspace:*",
         "@trajectonomics/sync-core": "workspace:*",
       },
       "devDependencies": {

@@ -1,9 +1,9 @@
 /*
- * The auth origin's pages, in the brand's documented order: the dark Theme CSS, the type and the
+ * The auth origin's pages, in the brand's documented order: the light Theme CSS, the type and the
  * shared header frame, then the page's own styles. Every colour is a --ds-* role, and every build
- * ships the dark Theme only (Site ADR 0043).
+ * ships the light Theme only (Site ADR 0048).
  */
-@import "@trajectonomics/brand/current/dark.css";
+@import "@trajectonomics/brand/current/light.css";
 @import "@trajectonomics/brand/typography.css";
 @import "@trajectonomics/brand/header.css";
 @import "./fonts.css";
@@ -34,8 +34,8 @@ body {
 	margin: 0;
 }
 
-[data-theme="dark"] {
-	color-scheme: dark;
+[data-theme="light"] {
+	color-scheme: light;
 }
 
 :root {

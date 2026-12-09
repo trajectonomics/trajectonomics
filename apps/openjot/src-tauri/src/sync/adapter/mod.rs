@@ -12,9 +12,13 @@ pub mod json;
 pub mod keys;
 pub mod passphrase;
 pub mod password;
+#[cfg(any(test, feature = "sync-harness"))]
+pub mod phone;
 pub mod relay;
 pub mod store;
 
+#[cfg(test)]
+mod phone_tests;
 #[cfg(test)]
 mod tests;
 

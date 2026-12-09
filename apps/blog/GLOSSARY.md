@@ -116,7 +116,7 @@ The product documentation at `/docs/` on the Site, which the header's Docs link 
 
 ## Shell
 
-The header, the dark footer and the Not-found page that every page sits inside.
+The header, the footer and the Not-found page that every page sits inside.
 
 ## Not-found Page
 

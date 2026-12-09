@@ -24,6 +24,7 @@ instead of the shader ground behind the copy.
   ([the blog](../../../blog/docs/adr/0008-the-blog-ships-the-dark-theme-only.md),
   [the data site](../../../data/docs/adr/0021-the-data-site-ships-the-dark-theme-only.md) and
   [auth](../../../auth/docs/adr/0005-the-auth-pages-ship-the-dark-theme-only.md)) still apply to them.
+  > Amended 2026-12-08: the blog, the data site and auth moved to the light Theme in their own changes (blog ADR 0010, data ADR 0023, auth ADR 0011); the docs move in their own change, and the Dashboard keeps the dark Theme.
 - **The org home's hero drops the shader ground.** The hero shows both live apps instead: the
   OpenRetire Dashboard in the right column, with the OpenJot phone in front of its lower-right
   corner. [ADR 0035](./0035-the-hero-is-the-live-demo.md) records the amendment.
