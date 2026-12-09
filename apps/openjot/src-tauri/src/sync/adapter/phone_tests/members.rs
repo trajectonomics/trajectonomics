@@ -525,3 +525,121 @@ fn a_lost_append_reply_keeps_the_item_until_a_run_drops_it() {
         assert_eq!(log_len(&net, &household_id), next_n);
     }
 }
+
+/// The note A writes after B has left, which the relay must never hold as text and B must never read.
+const A_AFTER_LEAVE_NOTE: &str = "anna-after-leave-2468";
+
+#[test]
+fn leaving_a_household_moves_the_ledger_home_and_an_admins_next_sync_rotates_and_resigns() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+
+    // B leaves: its ledger comes home to its personal space with its rows, and the household is gone from its spaces.
+    let left = ok(&net, &b, "leave", &json!({"spaceId": household_id}));
+    assert_eq!(left["spaceId"], household_id, "{left}");
+    assert_eq!(left["kind"], "household", "{left}");
+    assert_eq!(left["ledgerMoved"], true, "{left}");
+    assert!(left["n"].as_i64().is_some_and(|n| n > 0), "{left}");
+    assert!(
+        snapshot(&b).contains(&format!("record|rec_b1|{B_NOTE}|1357")),
+        "B's ledger holds its own rows after the move: {:?}",
+        snapshot(&b)
+    );
+    let listed = ok0(&net, &b, "spaces");
+    let spaces = listed["spaces"].as_array().expect("the spaces");
+    assert!(
+        !spaces.iter().any(|space| space["spaceId"] == household_id),
+        "the household is gone from B's spaces: {listed}"
+    );
+    assert!(
+        spaces.iter().any(|space| space["ledger"] == true),
+        "B's ledger is on a space B still holds: {listed}"
+    );
+
+    // A's next sync posts the rotate B's leave owes, and re-signs B's record under the new epoch.
+    let synced = ok0(&net, &a, "sync");
+    assert!(
+        synced["status"]["duties"]["rotated"]
+            .as_array()
+            .is_some_and(|rotated| !rotated.is_empty()),
+        "A's sync posts the rotate: {synced}"
+    );
+    assert!(
+        synced["status"]["duties"]["resigned"]
+            .as_array()
+            .is_some_and(|resigned| !resigned.is_empty()),
+        "A's sync re-signs B's record: {synced}"
+    );
+
+    // A writes a note after the rotation. B, no longer in the household, cannot read it, and the relay holds it nowhere as text.
+    sql(
+        &net,
+        &a,
+        &format!(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_a2', 'spending', 2468, 'THB', '2026-01-06', '09:00', 'bank_test', 'cat_test', 'Shop', 'shop',
+                 '{A_AFTER_LEAVE_NOTE}', 'manual', 'ok', 1, 1, '2026-01-06T02:00:00.000Z', '2026-01-06T02:00:00.000Z');"
+        ),
+    );
+    ok0(&net, &a, "sync");
+    ok0(&net, &b, "sync");
+    assert!(
+        !snapshot(&b)
+            .iter()
+            .any(|row| row.contains(A_AFTER_LEAVE_NOTE)),
+        "B cannot read A's note after it left: {:?}",
+        snapshot(&b)
+    );
+    assert!(
+        !contains(&net.stored_bytes(), A_AFTER_LEAVE_NOTE),
+        "the relay holds A's note as text"
+    );
+}
+
+#[test]
+fn a_removed_members_next_sync_detaches_the_space_and_moves_the_ledger_home() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+
+    // A removes B from the household.
+    ok(
+        &net,
+        &a,
+        "remove",
+        &json!({"spaceId": household_id, "accountId": "acct-b"}),
+    );
+
+    // B's next sync reads the household's log, sees the removal, and detaches the household: its ledger goes home with its rows.
+    let synced = ok0(&net, &b, "sync");
+    let departed = synced["status"]["departed"]
+        .as_array()
+        .expect("the departed spaces");
+    assert!(
+        departed
+            .iter()
+            .any(|gone| gone == &json!({"spaceId": household_id, "reason": "removed"})),
+        "B's status names the household as removed: {synced}"
+    );
+    assert!(
+        snapshot(&b).contains(&format!("record|rec_b1|{B_NOTE}|1357")),
+        "B's rows remain intact on its personal space: {:?}",
+        snapshot(&b)
+    );
+    let listed = ok0(&net, &b, "spaces");
+    let spaces = listed["spaces"].as_array().expect("the spaces");
+    assert!(
+        !spaces.iter().any(|space| space["spaceId"] == household_id),
+        "the household is gone from B's spaces: {listed}"
+    );
+    assert!(
+        spaces.iter().any(|space| space["ledger"] == true),
+        "B's ledger is on a space B still holds: {listed}"
+    );
+}
