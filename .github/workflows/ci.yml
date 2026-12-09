@@ -11,8 +11,9 @@ name: CI
 # across a matrix by bun's own `--shard`:
 #
 #   Plan                  decides whether the web jobs run (a pull request that does not affect
-#                         apps/web or apps/cli skips them) and whether the auth browser job runs (a
-#                         pull request that does not affect apps/auth skips it)
+#                         apps/web or apps/cli skips them), whether the auth browser job runs (a
+#                         pull request that does not affect apps/auth skips it) and whether the sync
+#                         end-to-end journeys run (only a change to the sync stack runs them)
 #   Check packages        every other package, `turbo run check` without @trajectonomics/web
 #   Check web             the web package's lint, typecheck, `./src` tests and build
 #   Check web scripts N   one shard of the web package's `./scripts` tests
@@ -20,6 +21,12 @@ name: CI
 #                         width, and three pages in print (apps/web/browser, web ADR 0026)
 #   Check auth browser    a headless Chromium over the built auth pages and the local Worker: every
 #                         page and the sign-in, consent, device and deletion flows (apps/auth/e2e)
+#   Check sync end-to-end
+#                         the sync journeys (sync-e2e.yml, a reusable workflow): a real relay and headless
+#                         phones behind recording proxies, and a privacy search after each journey. It runs
+#                         on a change to the sync stack (apps/relay, packages/sync-core, packages/sync-e2e,
+#                         the sync-phone crate in apps/openjot/src-tauri, bun.lock) or to ci.yml, sync-e2e.yml or
+#                         .github/actions/, and nightly
 #   Check                 the required check: fails when any job above failed. Branch protection
 #                         requires this name, so keep it.
 #
@@ -47,6 +54,7 @@ jobs:
     outputs:
       web: ${{ steps.web.outputs.run }}
       auth: ${{ steps.auth.outputs.run }}
+      sync: ${{ steps.sync.outputs.run }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +117,42 @@ jobs:
             fi
           fi
           echo "Run the auth browser job: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      # The sync end-to-end journeys (sync-e2e.yml) build sync-core and the sync-phone crate, then run real phones
+      # against a real relay, so they run only for a change to that stack or to the workflows that run them. A push
+      # to main compares with the commit it moved from. A run started by hand always runs them.
+      - name: Decide whether the sync end-to-end journeys run
+        id: sync
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          sync_paths='^(apps/openjot/src-tauri/|apps/relay/|packages/sync-core/|packages/sync-e2e/|bun\.lock$|\.github/workflows/(ci|sync-e2e)\.yml$|\.github/actions/)'
+          run=true
+          if [ "$EVENT_NAME" = pull_request ] || [ "$EVENT_NAME" = merge_group ]; then
+            run=false
+            changed=$(git diff --name-only "$TURBO_SCM_BASE" HEAD)
+            # A here-string, not a pipe, as in the steps above.
+            if grep -qE "$sync_paths" <<< "$changed"; then
+              run=true
+            fi
+          elif [ "$EVENT_NAME" = push ]; then
+            run=false
+            # A branch that is created has no older commit (BEFORE is all zeros), and a force push may have
+            # dropped the commit it replaced. With nothing to compare, the journeys run.
+            if [ -z "${BEFORE//0/}" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+              run=true
+            else
+              changed=$(git diff --name-only "$BEFORE" HEAD)
+              if grep -qE "$sync_paths" <<< "$changed"; then
+                run=true
+              fi
+            fi
+          fi
+          echo "Run the sync end-to-end journeys: $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
   packages:
@@ -427,6 +471,14 @@ jobs:
             apps/auth/test-results/
           retention-days: 7
 
+  # The sync end-to-end journeys (#1383), defined once in sync-e2e.yml. That file also runs on its own schedule
+  # and by hand; here it runs when the step "Decide whether the sync end-to-end journeys run" in Plan says so.
+  sync-e2e:
+    name: Check sync end-to-end
+    needs: plan
+    if: needs.plan.outputs.sync == 'true'
+    uses: ./.github/workflows/sync-e2e.yml
+
   check:
     name: Check
     # Branch protection requires this name. It runs after every job in `needs`, whatever they did
@@ -435,7 +487,7 @@ jobs:
     # judged without editing the script: it must succeed, and may be skipped only when `Plan` said
     # to skip its jobs.
     if: always()
-    needs: [plan, packages, web, web-scripts, web-browser, auth-e2e]
+    needs: [plan, packages, web, web-scripts, web-browser, auth-e2e, sync-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -444,13 +496,14 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           WEB_REQUIRED: ${{ needs.plan.outputs.web }}
           AUTH_REQUIRED: ${{ needs.plan.outputs.auth }}
+          SYNC_REQUIRED: ${{ needs.plan.outputs.sync }}
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<< "$NEEDS"
           # The Plan output that gates a job: a job it gates may be skipped only when it is not
           # `true`. `plan` and `packages` are gated by no output, so they may never be skipped.
-          jq -e --arg web "$WEB_REQUIRED" --arg auth "$AUTH_REQUIRED" '
-            def planned: {web: $web, "web-scripts": $web, "web-browser": $web, "auth-e2e": $auth}[.key];
+          jq -e --arg web "$WEB_REQUIRED" --arg auth "$AUTH_REQUIRED" --arg sync "$SYNC_REQUIRED" '
+            def planned: {web: $web, "web-scripts": $web, "web-browser": $web, "auth-e2e": $auth, "sync-e2e": $sync}[.key];
             to_entries | all(.value.result == "success"
               or (.value.result == "skipped" and (planned // "true") != "true"))' \
             <<< "$NEEDS" > /dev/null || { echo "::error::A CI job did not pass."; exit 1; }
