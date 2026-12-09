@@ -38,6 +38,11 @@ export type AttemptOptions = {
 	readonly skipLocalEdits?: boolean
 	/** Envelopes accepted before this attempt, which its write keeps. They belong to the ledger's space. */
 	readonly carried?: readonly Accepted[]
+	/**
+	 * Every record of the ledger's space is applied to the ledger's rows, not only the ones this attempt changed. A space that
+	 * has just become the ledger holds records it pulled before, which no write has applied yet (ADR-0010, decision 7).
+	 */
+	readonly reapplyAll?: boolean
 }
 
 /**
@@ -57,7 +62,8 @@ export async function runAttempt(
 	if (learned !== undefined) return learned
 	const pulled = await pullAll(session, parts)
 	if (pulled !== undefined) return pulled
-	for (const part of parts) addReviewed(part.feed, part.loaded)
+	for (const part of parts)
+		addReviewed(part.feed, part.loaded, options.reapplyAll === true && part.loaded.ledger)
 	const copied = copyIfWriting(session, parts)
 	if (copied !== undefined) return copied
 	return { skipLocalEdits: skip, spaces: parts.map((part) => spaceOf(part, options.carried ?? [])) }

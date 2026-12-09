@@ -5,7 +5,7 @@ import { type RelayReply, send, type Transport } from "./transport"
 /** Sends one request and decodes its answer with `decode`. A request with no answer is `sync_relay_unreachable`. */
 export async function call<T>(
 	transport: Transport,
-	method: "GET" | "POST" | "PUT",
+	method: "GET" | "POST" | "PUT" | "DELETE",
 	path: string,
 	body: unknown,
 	decode: (json: unknown) => Decoded<T>,

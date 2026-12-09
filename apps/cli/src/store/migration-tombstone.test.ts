@@ -28,6 +28,7 @@ describe("schema version 7: the tombstone and the sync tables (cli ADR-0095 §3 
 		expect(tables).toEqual([
 			"sync_device",
 			"sync_envelope",
+			"sync_join",
 			"sync_log",
 			"sync_pending",
 			"sync_record",

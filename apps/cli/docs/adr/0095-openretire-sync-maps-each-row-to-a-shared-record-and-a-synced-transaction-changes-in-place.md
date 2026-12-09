@@ -110,6 +110,13 @@ version seen, and `ledgerSpace`, the space whose records map to the ledger's row
 one row per space with its `kind`, and the other five tables gain `space_id` at the front of their
 keys. The table below names each table's contents per space.
 
+Schema step 9 (#1357, root ADR 0010, decision 2) adds `sync_join`, one row per space this device has asked to join
+from an invite link and not yet accepted or given up: `space_id` (its primary key), `invite_id`, `genesis` (the
+base64url of the genesis entry's hash, as the link carries it), `inviter` (the account the link names), and
+`requested_at` (integer ms). The accepting `sync accept` checks the space's log against its `genesis` and `inviter`
+before it writes anything, and deletes the row last when the join finishes. The table is device-only state, like
+every sync table: it is never exported.
+
 | Table | Holds |
 |---|---|
 | `sync_state` | One row per space (`SpaceMeta`, and its `kind`): the space id, the storage generation, the highest `seq` pulled, the remembered log head (`n` and hash), the log heads the device has accepted (`knownHeads`), the membership log's state (`logState`), whether the next pull is a first pull, the last applied `seq`, whether the device is clean since its last push, the last device comparison, a deletion notice if the space is gone (`gone`), the candidates for sync-only records (`sync`), and a restore in progress (`restore`, which ends by pushing again every record the relay did not return) |

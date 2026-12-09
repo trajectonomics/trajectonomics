@@ -1,5 +1,8 @@
 import type {
 	Envelope,
+	InviteCreate,
+	InviteListing,
+	JoinRequest,
 	LogEntry,
 	PullResponse,
 	PushAccepted,
@@ -8,6 +11,16 @@ import type {
 } from "@trajectonomics/sync-core"
 import { signedBundleSchema } from "../wire-schemas"
 import { call, decoderOf } from "./call"
+import {
+	type CreatedInvite,
+	createInvite,
+	type Deleted,
+	deleteInvite,
+	deleteJoin,
+	joinInvite,
+	joinStatus,
+	listInvites,
+} from "./invite-calls"
 import { appendLog, createSpace, type LogPage, readLog } from "./log-calls"
 import {
 	type AppendedReply,
@@ -55,6 +68,22 @@ export type RelayClient = {
 	pull(spaceId: string, cursor: number, limit: number): Promise<RelayReply<PullResponse>>
 	/** Pushes changes, each against the `base_seq` this device last saw for its record. */
 	push(spaceId: string, changes: readonly PushChange[]): Promise<RelayReply<PushAccepted>>
+	/** Registers an invite under a space (ADR 0010, decision 4). Only an owner or admin may. */
+	createInvite(spaceId: string, body: InviteCreate): Promise<RelayReply<CreatedInvite>>
+	/** The open invites of a space, each with the join request that waits on it, if any. */
+	listInvites(spaceId: string): Promise<RelayReply<{ readonly invites: readonly InviteListing[] }>>
+	/** Declines or cancels an invite. */
+	deleteInvite(spaceId: string, inviteId: string): Promise<RelayReply<Deleted>>
+	/** Stores this account's join request for an invite. */
+	joinInvite(
+		spaceId: string,
+		inviteId: string,
+		request: JoinRequest,
+	): Promise<RelayReply<{ readonly status: "pending" }>>
+	/** Whether this account's own join request still waits. */
+	joinStatus(spaceId: string, inviteId: string): Promise<RelayReply<{ readonly status: "pending" }>>
+	/** Clears a pending join request and keeps the invite. */
+	deleteJoin(spaceId: string, inviteId: string): Promise<RelayReply<Deleted>>
 }
 
 /**
@@ -79,5 +108,11 @@ export function relayClient(options: RelayClientOptions): RelayClient {
 		appendLog: (spaceId, entry, envelopes) => appendLog(transport, spaceId, entry, envelopes),
 		pull: (spaceId, cursor, limit) => pull(transport, spaceId, cursor, limit),
 		push: (spaceId, changes) => push(transport, spaceId, changes),
+		createInvite: (spaceId, body) => createInvite(transport, spaceId, body),
+		listInvites: (spaceId) => listInvites(transport, spaceId),
+		deleteInvite: (spaceId, inviteId) => deleteInvite(transport, spaceId, inviteId),
+		joinInvite: (spaceId, inviteId, request) => joinInvite(transport, spaceId, inviteId, request),
+		joinStatus: (spaceId, inviteId) => joinStatus(transport, spaceId, inviteId),
+		deleteJoin: (spaceId, inviteId) => deleteJoin(transport, spaceId, inviteId),
 	}
 }

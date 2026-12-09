@@ -1,4 +1,4 @@
-{"record":"header","formatVersion":1,"schemaVersion":8}
+{"record":"header","formatVersion":1,"schemaVersion":9}
 {"record":"entity","id":"00000000-0000-7000-8000-000000000001","name":"ส่วนตัว","version":2,"createdAt":"1970-01-01T00:00:00.000Z","updatedAt":"2026-01-01T08:00:00.000Z","deletedAt":null}
 {"record":"account","id":"0194a000-0001-7000-8000-000000000001","entityId":"00000000-0000-7000-8000-000000000001","name":"ธนาคารกสิกร","type":"asset","currency":"THB","parentId":"0194a000-0009-7000-8000-000000000009","archivedAt":null,"version":1,"createdAt":"2026-01-01T09:00:01.001Z","updatedAt":"2026-01-01T09:00:01.001Z","deletedAt":null}
 {"record":"account","id":"0194a000-0002-7000-8000-000000000002","entityId":"00000000-0000-7000-8000-000000000001","name":"Salary","type":"income","currency":"THB","parentId":null,"archivedAt":null,"version":1,"createdAt":"2026-01-01T09:00:02.002Z","updatedAt":"2026-01-01T09:00:02.002Z","deletedAt":null}
