@@ -1661,6 +1661,11 @@ export const scenes = [
     await openSync(page);
     await page.waitForText("Can't reach your server. Changes stay on this phone and sync later.", "p");
   } },
+  // The owner deleted the synced space: sync has stopped, and the person is told once (#1554, item 7).
+  { name: "sync-deleted", fixture: { android: "granted", sync: "deleted" }, run: async (page) => {
+    await openSync(page);
+    await page.waitForText("Sync has stopped: the owner deleted this synced space.", "p");
+  } },
   // A phone restored from a copy: add it again.
   { name: "sync-restored", fixture: { android: "granted", sync: "restored" }, run: async (page) => {
     await openSync(page);

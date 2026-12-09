@@ -846,6 +846,8 @@ function pageFixture(config) {
         return { ...common, ...kept, state: "held", held: [{ author: "local", count: 52, deleted: 40 }] };
       case "problem":
         return { ...common, ...kept, state: "problem", problem: "relay-unreachable", waiting: 3 };
+      case "deleted":
+        return { ...common, ...kept, state: "deleted", ledgerSpace: "0123456789abcdef0123456789abcdef" };
       case "restored":
         return { ...common, lastRunAt: null, relayHost: null, state: "needs-setup", reason: "restored-copy" };
       default:
