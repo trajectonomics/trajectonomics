@@ -1,5 +1,6 @@
 import type { Definition } from "./scenario-definition"
 import { exemptionScenarios } from "./scenarios-step3-firstpull"
+import { heldScenarios } from "./scenarios-step3-held"
 import { recheckScenarios } from "./scenarios-step3-recheck"
 import { supersedeScenarios } from "./scenarios-step3-supersede"
 import { waitingSupersedeScenarios } from "./scenarios-step3-supersede-waiting"
@@ -13,6 +14,7 @@ export async function stepThreeScenarios(): Promise<Definition[]> {
 	return [
 		...supersedeScenarios(),
 		...waitingSupersedeScenarios(),
+		...heldScenarios(),
 		...(await recheckScenarios()),
 		...exemptionScenarios(),
 	]

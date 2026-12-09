@@ -39,7 +39,7 @@ const t1Change = (start: EngineStart, head: string) =>
 	})
 
 describe("a new generation drops the push-side state", () => {
-	test("relaySeqs: a restart clears the seqs a pull set, so the next push bases on 0", async () => {
+	test("a push after a new generation bases each change on seq 0", async () => {
 		const start = withDirtyT1({ ...baseStart(), generation: GEN_A, records: [] })
 		const withRecords = { ...start, records: sixRecords(baseStart()) }
 		const state = startEngine(withRecords)
@@ -54,7 +54,7 @@ describe("a new generation drops the push-side state", () => {
 		expect(push.push?.changes[0]?.base_seq).toBe(0)
 	})
 
-	test("restore: the next finished sync marks dirty every record the relay did not return", async () => {
+	test("after a new generation, the next finished sync marks dirty every record the relay did not return", async () => {
 		const start = { ...baseStart(), generation: "aa", lastAppliedSeq: 4 }
 		const restored = await run(startEngine(start), { relay: "generation", generation: "bb" })
 		expect(restored[0].highestSeq).toBe(0)
@@ -65,7 +65,7 @@ describe("a new generation drops the push-side state", () => {
 		expect(after.restore).toBeUndefined()
 	})
 
-	test("batch: a batch prepared before the restart is dropped, so its answer is refused", async () => {
+	test("a batch sent before a new generation is not accepted after it", async () => {
 		const start = withDirtyT1({ ...baseStart(), generation: GEN_A })
 		const [prepared] = await run(startEngine(start), { client: "prepare-push" })
 		expect(prepared.batch).toBeDefined()
@@ -75,7 +75,7 @@ describe("a new generation drops the push-side state", () => {
 		expect(out.verdicts).toEqual([{ verdict: "refused", problem: "bad-push-response" }])
 	})
 
-	test("cleanSincePush: true after a finished sync, false after the restart", async () => {
+	test("a new generation means the next push needs a clean pull first", async () => {
 		const start = { ...baseStart(), generation: GEN_A }
 		const withRecords = { ...start, records: sixRecords(baseStart()) }
 		const state = startEngine(withRecords)

@@ -1,7 +1,7 @@
 {
   "id": "t10-waiting-change-turns-clock-ahead",
   "threat": "T10",
-  "description": "The relay delays epoch 2's envelope, so two epoch-2 changes are refused as unknown-epoch but kept waiting (step 0). The envelope arrives (step 1). At the next recheck (step 2) the on-time change applies, while the change whose clock is two days ahead moves to the quarantine with no verdict: a recheck verdicts only a change that leaves the parked state for good, and this one only moved from waiting to the quarantine. Once time catches up (step 3), a further recheck releases and applies it (step 4).",
+  "description": "The relay delays epoch 2's envelope, so two epoch-2 changes are refused as unknown-epoch but kept waiting (step 0). The envelope arrives (step 1). At the next recheck (step 2) the on-time change applies, while the change whose clock is two days ahead moves to the quarantine with no verdict: a recheck verdicts only a change that leaves the parked state for good, and this one only moved from waiting to the quarantine. The scenario ends there, so the end state pins that seq 5 is quarantined and nothing is waiting, which tells quarantined from kept waiting. A release from the quarantine is already pinned by t10-clock-ahead-released.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -87,13 +87,6 @@
     },
     {
       "client": "recheck"
-    },
-    {
-      "client": "time",
-      "nowMs": 1796778000000
-    },
-    {
-      "client": "recheck"
     }
   ],
   "expect": {
@@ -119,13 +112,6 @@
         {
           "verdict": "applied",
           "seq": 6
-        }
-      ],
-      [],
-      [
-        {
-          "verdict": "applied",
-          "seq": 5
         }
       ]
     ],
@@ -172,24 +158,12 @@
               "01a252f2bed0000000000000000000a1"
             ]
           }
-        },
-        {
-          "type": "transaction",
-          "id": "t9",
-          "fields": {
-            "amount": [
-              900,
-              "01a25d3fec00000000000000000000a1"
-            ],
-            "memo": [
-              "ahead",
-              "01a25d3fec00000000000000000000a1"
-            ]
-          }
         }
       ],
       "held": [],
-      "quarantined": [],
+      "quarantined": [
+        5
+      ],
       "waiting": [],
       "pending": [],
       "highestSeq": 6,
@@ -202,8 +176,8 @@
         2
       ],
       "bundleVersion": null,
-      "clock": "01a25d3fec00000000000000000000a1",
-      "stateHash": "9e72e10be04ad218708ad0627971e33ff23553dd45fff5e49489484fd5f22cf0"
+      "clock": "01a252f2bed0000000000000000000a1",
+      "stateHash": "5febcf42f38be3021f790f36040b1fdf441f1ecdbc1097ac5daf485a60fca5ec"
     }
   }
 }

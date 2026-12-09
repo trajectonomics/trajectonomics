@@ -15,7 +15,7 @@ export async function recheckScenarios(): Promise<Definition[]> {
 			id: "t10-waiting-change-turns-clock-ahead",
 			threat: "T10",
 			description:
-				"The relay delays epoch 2's envelope, so two epoch-2 changes are refused as unknown-epoch but kept waiting (step 0). The envelope arrives (step 1). At the next recheck (step 2) the on-time change applies, while the change whose clock is two days ahead moves to the quarantine with no verdict: a recheck verdicts only a change that leaves the parked state for good, and this one only moved from waiting to the quarantine. Once time catches up (step 3), a further recheck releases and applies it (step 4).",
+				"The relay delays epoch 2's envelope, so two epoch-2 changes are refused as unknown-epoch but kept waiting (step 0). The envelope arrives (step 1). At the next recheck (step 2) the on-time change applies, while the change whose clock is two days ahead moves to the quarantine with no verdict: a recheck verdicts only a change that leaves the parked state for good, and this one only moved from waiting to the quarantine. The scenario ends there, so the end state pins that seq 5 is quarantined and nothing is waiting, which tells quarantined from kept waiting. A release from the quarantine is already pinned by t10-clock-ahead-released.",
 			start: baseStart({ log: { log: "scenario-bo-removed" }, keys: [epochKeys(1)] }),
 			steps: [
 				pullOf([
@@ -38,8 +38,6 @@ export async function recheckScenarios(): Promise<Definition[]> {
 				]),
 				{ relay: "envelope", epoch: 2, envelope: envelope2 },
 				{ client: "recheck" },
-				{ client: "time", nowMs: NOW_MS + DAY_MS + 3_600_000 },
-				{ client: "recheck" },
 			],
 			verdicts: [
 				[
@@ -48,8 +46,6 @@ export async function recheckScenarios(): Promise<Definition[]> {
 				],
 				[{ verdict: "applied" }],
 				[{ verdict: "applied", seq: 6 }],
-				[],
-				[{ verdict: "applied", seq: 5 }],
 			],
 			keeps: ["t1", "t2"],
 		},
