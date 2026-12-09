@@ -63,6 +63,10 @@ export const sharingErrorCodes = {
 		exit: 2,
 		message: "This device holds no join request with that id.",
 	},
+	sync_space_deleted: {
+		exit: 3,
+		message: "The owner deleted this space, so it no longer syncs.",
+	},
 	sync_space_unreadable: {
 		exit: 3,
 		message: "The space's name cannot be read by this account yet, so pull again later.",

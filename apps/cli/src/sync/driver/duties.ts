@@ -10,7 +10,8 @@ import { spacesToSync } from "./spaces"
  * Runs the re-signs owed on every space this device syncs (cli ADR-0095 §10), in entry order per space. An owed
  * item runs only when its entry is held, this account wrote it, it still owes a re-sign, and this account still
  * administers the space at the head; a finished re-sign is dropped, and any other item is dropped as never
- * landed or no longer this account's to run. A failed re-sign stops the run and keeps its item.
+ * landed or no longer this account's to run. A space its owner deleted runs none: its items are dropped with no
+ * relay call (#1554, item 7). A failed re-sign stops the run and keeps its item.
  */
 export async function runDuties(session: Session): Promise<readonly ResignedDuty[] | AppError> {
 	const duties: ResignedDuty[] = []
@@ -42,6 +43,7 @@ async function dutiesInSpace(
 }
 
 function owedRun(loaded: Loaded, me: string, n: number): boolean {
+	if (loaded.state.deleted) return false
 	const logState = loaded.state.logState
 	const entry = loaded.state.entries.find((candidate) => candidate.n === n)
 	if (entry === undefined || entry.author !== me) return false

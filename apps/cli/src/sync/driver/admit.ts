@@ -1,5 +1,6 @@
 import { type AppError, fail, isAppError } from "../../errors"
 import { relayError } from "../relay/failure"
+import { readSpace } from "../store/tables"
 import { type Admitted, admitted } from "./admit-write"
 import { pullCycle } from "./cycle"
 import { checkListed, type InviteRecord, inviteRecordOf, type Verified } from "./invite-records"
@@ -22,6 +23,9 @@ export async function admitRequest(
 	const invite = inviteRecordOf(session, input.inviteId)
 	if (invite === undefined || invite === "malformed") return fail("sync_request_unknown")
 	if (invite === "gone") return fail("sync_invite_expired")
+	// A space this device holds as deleted makes no relay call; one it does not hold yet is left to the pull.
+	if (readSpace(session.db, invite.spaceId)?.meta.deleted === true)
+		return fail("sync_space_deleted")
 	const pulled = await pullCycle(session)
 	if (isAppError(pulled)) return pulled
 	const manager = await managerRefusal(session, invite)
@@ -39,6 +43,7 @@ async function managerRefusal(
 ): Promise<AppError | undefined> {
 	const loaded = await loadSpace(session.db, invite.spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return fail("sync_space_deleted")
 	if (!managerOf(loaded.state.logState, session.keys.accountId)) return fail("sync_not_allowed")
 	const owner = loaded.state.logState.owner === session.keys.accountId
 	return invite.role === "admin" && !owner ? fail("sync_not_allowed") : undefined

@@ -31,7 +31,7 @@ export function settleList(d: Working, ctx: Deps, list: readonly Candidate[]): V
 }
 
 /** True when the author holds a writing role at the device's current log head (rule 1). */
-function writesNow(d: Working, author: string): boolean {
+export function writesNow(d: Working, author: string): boolean {
 	const role = memberOf(d.logState, author)?.role
 	return role !== undefined && canWrite(role)
 }

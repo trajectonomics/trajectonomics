@@ -37,16 +37,15 @@ export async function acceptSpace(
 ): Promise<Accepted | AppError> {
 	const join = readJoin(session.db, input.spaceId)
 	if (join === null) return fail("sync_join_unknown")
+	if (readSpace(session.db, input.spaceId)?.meta.deleted === true) return fail("sync_space_deleted")
 	const whole = await joinLog(session, input.spaceId)
 	if (isAppError(whole)) return whole
 	const refused = logRefusal(session, join, whole, input.code)
 	if (refused !== undefined) return refused
 	const keyRefused = await keyRefusal(session, input.spaceId, whole)
 	if (keyRefused !== undefined) return keyRefused
-	if (readSpace(session.db, input.spaceId) === null) {
-		const started = await startSpace(session, input.spaceId, PROVISIONAL_KIND, whole)
-		if (started !== undefined) return started
-	}
+	const started = await startIfNeeded(session, input.spaceId, whole)
+	if (started !== undefined) return started
 	const synced = await pullCycle(session)
 	if (isAppError(synced)) return synced
 	const facts = spaceFacts(session, input.spaceId)
@@ -54,6 +53,16 @@ export async function acceptSpace(
 	const role = await roleOf(session, input.spaceId)
 	if (isAppError(role)) return role
 	return finishJoin(session, join, { ...facts, role })
+}
+
+/** Starts the space when this device holds no sync state for it yet, or undefined when it already does. */
+async function startIfNeeded(
+	session: Session,
+	spaceId: string,
+	whole: WholeLog,
+): Promise<AppError | undefined> {
+	if (readSpace(session.db, spaceId) !== null) return undefined
+	return startSpace(session, spaceId, PROVISIONAL_KIND, whole)
 }
 
 /**

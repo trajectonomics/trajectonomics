@@ -1,0 +1,92 @@
+name: openjot-ios
+# OpenJot iOS build check, for testing only: generates the iOS project and builds
+# a debug simulator app on a macOS runner, then uploads the .app as an artifact.
+# It proves the Rust engine and the frontend compile for iOS; it is not a release
+# path (openjot-release.yml owns releases) and needs no signing identity or Apple
+# Developer account, because simulator builds are not signed for distribution.
+# Run it by hand (workflow_dispatch) or from a pull request that touches the app.
+# A local Mac can do the same with apps/openjot/scripts/ios-setup.sh build;
+# see apps/openjot/docs/release/ios-testing.md.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/openjot/**"
+      - "packages/brand/**"
+      - "packages/language/**"
+      - "bun.lock"
+      - ".github/workflows/openjot-ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openjot-ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator:
+    name: iOS simulator build (test)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Xcode and simulators on this runner
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | sed -n '1,25p'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: apps/openjot/src-tauri
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build the brand package
+        run: bunx turbo run build --filter=@trajectonomics/brand
+
+      - name: Generate the iOS project
+        working-directory: apps/openjot
+        env:
+          CI: "true"
+        run: bun run tauri ios init
+
+      # --debug keeps the release profile's LTO (codegen-units = 1 in
+      # src-tauri/Cargo.toml) out of a compile check; the simulator target
+      # needs no signing identity.
+      - name: Build the simulator app
+        working-directory: apps/openjot
+        env:
+          CI: "true"
+        run: bun run tauri ios build --debug --target aarch64-sim
+
+      - name: Stage the app bundle
+        working-directory: apps/openjot
+        run: |
+          app_path="$(find src-tauri/gen -name '*.app' -maxdepth 7 | head -1)"
+          echo "app: $app_path"
+          test -n "$app_path"
+          mkdir -p "$RUNNER_TEMP/openjot-ios-app"
+          cp -R "$app_path" "$RUNNER_TEMP/openjot-ios-app/OpenJot.app"
+
+      - name: Upload the simulator app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openjot-ios-simulator-app
+          path: ${{ runner.temp }}/openjot-ios-app
+          if-no-files-found: error

@@ -32,6 +32,7 @@ export const remove: Leaf = defineCommand({
 		"sync_not_set_up",
 		"sync_no_such_space",
 		"sync_personal_space",
+		"sync_space_deleted",
 		"invalid_input",
 		"sync_no_such_member",
 		"sync_not_allowed",

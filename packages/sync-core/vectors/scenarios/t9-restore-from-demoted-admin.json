@@ -1,0 +1,293 @@
+{
+  "id": "t9-restore-from-demoted-admin",
+  "threat": "T9",
+  "description": "al is an admin, so his whole-sync restores of t1 and t2 pass checkCause, skip the hold and apply (step 0). His restores of t3 and t4 arrive on a page with more to come and wait in the open sync (step 1). A log then demotes al to a writer (step 2). When the last page settles the sync (step 3), checkCause runs against that log: al no longer administers, so the buffered restores count toward the hold like any change, and two of them over five records are held. Without checking the cause at settle, the demoted admin's buffered restores would still skip the hold and apply. The settled restores stand: t1 and t2 are restored, and t3, t4 and t5 are kept at their start versions.",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-al"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            100,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m1",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            200,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m2",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t3",
+        "fields": {
+          "amount": [
+            300,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m3",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t4",
+        "fields": {
+          "amount": [
+            400,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m4",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t5",
+        "fields": {
+          "amount": [
+            500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "m5",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "zMxQtmCS8Fb64COIxdY9HQ",
+            "epoch": 1,
+            "author": "acc-al",
+            "log_head": "KoQaSFe4OXD125BgcMzcUUVxr6XWQpwOG9t2JUuHwLc",
+            "ciphertext": "AaDO_acpRLUpV7adJtE6sITWSKuBawpHMv4tsH07yplDtyf1bp5ZryrUcXNWtyBSZ6Im5womEfzPGqwx8jhKWjSZcrEMqZXdjpoAP17FNDsSxsD69jv0GsRNQ7QASd5eJul0Kf6kb160umH6_E1_7p69qV3Jph1FDmi7349iXpJFz55DrURbmvaBM_OP7zHmBwTeVDTT6O5WUiSlgBT5wdcts4MccQjKUvRlB7kjpkLlhdMskj9OuUkhQiPQF6Kc60S2p5Ow074e0aeIpcr-SkDCKkthzZov7ChF1srq92k",
+            "signature": "uhXkgP4OoLZdvob_gnokMtWv8nk6VdAYiu75n42ojeIh5UAwYtpMzZffCy2TyxFuQxmpnrikyoth6d1s6NIjAw",
+            "cause": "restore"
+          },
+          {
+            "seq": 6,
+            "blind_id": "Vz07CuCXVzimgpJd2TMocA",
+            "epoch": 1,
+            "author": "acc-al",
+            "log_head": "KoQaSFe4OXD125BgcMzcUUVxr6XWQpwOG9t2JUuHwLc",
+            "ciphertext": "AUWmuyqRJw70P72epDREduKHWEzkMQM0aW7pjz73_DMEUTL3rVDl6beiCuZnHU6xj9m9hHP39PbwP_g1qETQ_HvGDg_W2u8zkfOkctq1_OTHnlLeHpVLqv9FJ-Y-Pb2fpwdHvw7fdKLW2DQYxuBji3zEeczv_KIhbxdjSofVWr9V3-9jxGyo8v8fHvTycsV-wHB0pc7hPomy4A91LpKDdGgHgiXmiKzbG0zpuNOGd9emYkttpNme1kT9RZd7jXtJ5o3XIBIPYoz294-nr9PgrHPshDByli7jdaoPVoa-r4s",
+            "signature": "juTMy01NIx0C_tl4hGdIQWbsrgbnR1KppQRgWLLMPoxtRzlhd6yEVh3WEYM-IzdLN2T99IPHBQlc-YVdDYiyCA",
+            "cause": "restore"
+          }
+        ],
+        "cursor": 6,
+        "more": false
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 7,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-al",
+            "log_head": "KoQaSFe4OXD125BgcMzcUUVxr6XWQpwOG9t2JUuHwLc",
+            "ciphertext": "ASU8Ora94eAXuCwMIFe1AdA6PAHi0OesLSTGXZimt4FiTogDCjEzEWi_tGLYXUyo3FfFzY8Iu5TFEJRCBHiz1X8qN9LldjZDY23Zh7HlYrjD1g2AnGAOzWQ210Q3y81nTRZgRzv75UMBBpElDxOnItVlSfSGRgyXr_gq7C2ombZ8Ikf5dSM3e7674WRaxxl0PF5NxCkVPpfavmNuYaAveuBInq9TBv-QSfJd26Md8tIT_fWECKmStGgesgmS1_6IOz8do4msWQmYwrXthCVvEYmtijizWUj2tx0Q7CXqCnQ",
+            "signature": "VRLOKlktQ_kms1hIUTRgmd4eE8VsIJOiMn6he6NCyexELWyAomQNMLojSgb7zvpgF8SVYWUaYL0ZMBzq0tPADg",
+            "cause": "restore"
+          },
+          {
+            "seq": 8,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
+            "epoch": 1,
+            "author": "acc-al",
+            "log_head": "KoQaSFe4OXD125BgcMzcUUVxr6XWQpwOG9t2JUuHwLc",
+            "ciphertext": "AeN8e1ZuvNHv_jFNIXqPS8yEXRCLtb5OulIHQPF_1_23m83XFw9lXj5QfU_nc9zZRM7CL52wCFFQnOaWATIAXiy2IRPkGqM3OlC5gK2GRKgpIrwjyTNFge8UkGKYRJh3_xwlkXPcMWg6LY-JO98VU0DSZxIdrTh-mpVZMUZEFXnlzjx47DVUTHDF8fjC2NnWSSimh_BZCyM0oBle2O2SEVwJr1eIMtsBDcJfUXFrec3_6CuyQMOQjh5GNLuAffj_ameyyx26oP_K8KX9UQi1GbhCf_V0FmQA-RZ0ZW6pHeE",
+            "signature": "6MlvwrcsURPUw-4DdRh9X_Z2SkuxST6Hd5gjc3_1LPK330ZEhcF3d9CX2QbsrFWh1VVOeGex_HBfNyg4PKYuCw",
+            "cause": "restore"
+          }
+        ],
+        "cursor": 8,
+        "more": true
+      }
+    },
+    {
+      "relay": "log",
+      "entries": {
+        "log": "scenario-al-demoted"
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [],
+        "cursor": 8,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [
+        {
+          "verdict": "applied",
+          "seq": 5
+        },
+        {
+          "verdict": "applied",
+          "seq": 6
+        }
+      ],
+      [],
+      [
+        {
+          "verdict": "applied"
+        }
+      ],
+      [
+        {
+          "verdict": "held",
+          "seq": 7
+        },
+        {
+          "verdict": "held",
+          "seq": 8
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1100,
+              "01a252f2bed00000d071737ff7ff40cd"
+            ],
+            "memo": [
+              "restored",
+              "01a252f2bed00000d071737ff7ff40cd"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              1200,
+              "01a252f2bed00000d071737ff7ff40cd"
+            ],
+            "memo": [
+              "restored",
+              "01a252f2bed00000d071737ff7ff40cd"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              300,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m3",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t4",
+          "fields": {
+            "amount": [
+              400,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m4",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t5",
+          "fields": {
+            "amount": [
+              500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "m5",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        }
+      ],
+      "held": [
+        7,
+        8
+      ],
+      "quarantined": [],
+      "waiting": [],
+      "pending": [],
+      "highestSeq": 8,
+      "log": {
+        "n": 2,
+        "head": "8ac33c9437607ba11b2573e90d9cb9bd6cd93069f509255487cc82a4d590c791"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1",
+      "stateHash": "805c978eebb601106b02c209d2904cb2c0f58602fd29104d4b5344d9084ebde3"
+    }
+  }
+}

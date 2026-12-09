@@ -57,12 +57,15 @@ export async function loadSpace(
 	} catch {
 		return fail("sync_keys_corrupt")
 	}
-	for (const [epoch, sealed] of readEnvelopes(db, spaceId)) {
-		const [next, out] = await step(state, { relay: "envelope", epoch, envelope: sealed }, deps)
-		if (out.verdicts.length !== 1 || out.verdicts[0]?.verdict !== "applied") {
-			return fail("sync_keys_corrupt")
+	// A deleted space's engine warns on every relay input and needs no keys, so its stored envelopes are not opened.
+	if (!state.deleted) {
+		for (const [epoch, sealed] of readEnvelopes(db, spaceId)) {
+			const [next, out] = await step(state, { relay: "envelope", epoch, envelope: sealed }, deps)
+			if (out.verdicts.length !== 1 || out.verdicts[0]?.verdict !== "applied") {
+				return fail("sync_keys_corrupt")
+			}
+			state = next
 		}
-		state = next
 	}
 	const byKey = new Map(stored.records.map((record) => [keyOf(record.type, record.id), record]))
 	return {

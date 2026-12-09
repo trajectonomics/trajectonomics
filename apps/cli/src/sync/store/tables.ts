@@ -33,6 +33,8 @@ export type SpaceMeta = {
 	firstPull: boolean
 	/** True once the owner's deletion notice has ended the space. Absent in a row saved before it existed. */
 	deleted?: boolean
+	/** True once a pull or push has told the person the owner deleted this space. Absent in an older row: false then. */
+	deletedTold: boolean
 	lastAppliedSeq: number
 	cleanSincePush: boolean
 	comparison: JsonObject | null
@@ -86,13 +88,39 @@ export function readSpace(db: Database, spaceId: string): SpaceState | null {
 		)
 		.get(spaceId)
 	if (row === null) return null
-	const meta = JSON.parse(row.meta) as Omit<SpaceMeta, "rev"> & { readonly rev?: number }
-	return { spaceId, kind: row.kind, meta: { ...meta, rev: meta.rev ?? 0 } }
+	const meta = JSON.parse(row.meta) as Omit<SpaceMeta, "rev" | "deletedTold"> & {
+		readonly rev?: number
+		readonly deletedTold?: boolean
+	}
+	return {
+		spaceId,
+		kind: row.kind,
+		meta: { ...meta, rev: meta.rev ?? 0, deletedTold: meta.deletedTold ?? false },
+	}
 }
 
 /** The rev of a space's stored sync state, or 0 when none is stored: a write checks it inside its transaction. */
 export function storedRev(db: Database, spaceId: string): number {
 	return readSpace(db, spaceId)?.meta.rev ?? 0
+}
+
+/** The spaces whose owner's deletion no pull or push has told the person about yet, in id order. */
+export function untoldDeletedSpaces(db: Database): string[] {
+	return listSpaces(db).filter((spaceId) => {
+		const meta = readSpace(db, spaceId)?.meta
+		return meta?.deleted === true && meta.deletedTold !== true
+	})
+}
+
+/**
+ * Marks the given spaces as told about their owner's deletion. It runs inside the caller's write transaction, and
+ * a later persist keeps the flag from the row it re-reads there, so no rev counts up for this alone.
+ */
+export function markDeletedTold(db: Database, spaceIds: readonly string[]): void {
+	for (const spaceId of spaceIds) {
+		const row = readSpace(db, spaceId)
+		if (row !== null) writeSpace(db, { ...row, meta: { ...row.meta, deletedTold: true } })
+	}
 }
 
 export function writeSpace(db: Database, state: SpaceState): void {
