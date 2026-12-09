@@ -55,7 +55,8 @@ export interface SimDevice {
 	restore(sim: Sim, space: number, toTick: number): boolean
 	/**
 	 * Appends the membership entry a `member` event names, through the relay. True when the device
-	 * took it: it is online, idle, holds the space and owes no restore there.
+	 * took it: it is online, idle, holds the space and owes no restore there. False also when the
+	 * draft is refused or an epoch key authoring needs is not held (`missing-key`).
 	 */
 	member(sim: Sim, event: EventOf<"member">): boolean
 	/** Takes a copy of a space it has none of (an `add` joined it), as an empty copy. */

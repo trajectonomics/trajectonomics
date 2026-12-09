@@ -109,6 +109,23 @@ describe("the key-after-leave check", () => {
 	})
 })
 
+describe("a relay log that does not replay", () => {
+	test("is reported as relay-log-does-not-replay instead of folding silently", () => {
+		const sim = aSim(3)
+		sim.net.faults = false
+		withGenesis(sim, 2)
+		const head = storeOf(sim.relay, 0).meta()?.state
+		const dup = logOf(sim, 0)[0]
+		if (head === undefined || dup === undefined) throw new Error("no head or genesis entry")
+		const at = logOf(sim, 0).length
+		// Straight into the store through the storage port: the relay core would refuse this entry.
+		storeOf(sim.relay, 0).appendLog(dup, [], head)
+		checkKeys(sim)
+		expect(sim.failures.map((failure) => failure.kind)).toEqual(["relay-log-does-not-replay"])
+		expect(sim.failures[0]?.detail).toBe(`space 0 entry ${at}: bad-n`)
+	})
+})
+
 describe("the membership-copies check", () => {
 	test("a member with no copy once settled is not-joined", () => {
 		const sim = aSim(3)

@@ -4,6 +4,7 @@ import {
 	envelopesHash,
 	type JsonObject,
 	type LogEntry,
+	type LogState,
 	signEntry,
 	toHex,
 	type UnsignedEntry,
@@ -13,7 +14,7 @@ import type { Device, DeviceSpace } from "./device-types"
 import type { EventOf } from "./events"
 import type { Account } from "./identities"
 import { envelopesFor, keyCommitHex } from "./member-seal"
-import { accountOf, type Sim } from "./sim-types"
+import { accountOf, addFailure, type Sim } from "./sim-types"
 
 /** A built membership entry and the envelopes it carries, as the relay's `POST …/log` takes them. */
 export type BuiltEntry = {
@@ -23,8 +24,9 @@ export type BuiltEntry = {
 
 /**
  * Builds the next membership entry from a device's own head: sync-core's `checkDraft` plans it (a
- * refused draft is a no-op), the epoch and envelopes follow that plan as `sealAll` shapes them
- * (`member-seal.ts`), and the device signs it with its account's Ed25519 key.
+ * refused draft is a no-op), a needed epoch the device does not hold is `missing-key` (no entry),
+ * the epoch and envelopes follow that plan as `sealAll` shapes them (`member-seal.ts`), and the
+ * device signs it with its account's Ed25519 key.
  */
 export function buildMemberEntry(
 	sim: Sim,
@@ -39,6 +41,11 @@ export function buildMemberEntry(
 	if (body === undefined) return undefined
 	const draft = checkDraft(state, { author: author.id, kind: event.op, body })
 	if (!draft.ok) return undefined
+	const missing = missingEpoch(space, state, event.op === "add" && body["history"] === "all")
+	if (missing !== undefined) {
+		addFailure(sim, "missing-key", `device ${device.index} space ${space.index} epoch ${missing}`)
+		return undefined
+	}
 	const plan = draft.plan
 	const epoch = state.epoch + (plan.startsEpoch ? 1 : 0)
 	const n = state.n + 1
@@ -55,6 +62,19 @@ export function buildMemberEntry(
 		...(plan.envelopes ? { envelopes_hash: toHex(envelopesHash(envelopes)) } : {}),
 	}
 	return { entry: signEntry({ entry: unsigned, ed25519Seed: author.ed25519 }), envelopes }
+}
+
+/**
+ * The first epoch the device does not hold that authoring needs, as sync-core's `authorEntry`
+ * refuses without the keys `heldFor` needs: the current epoch always, and for an `add` with
+ * history all every epoch in `1..state.epoch`.
+ */
+function missingEpoch(space: DeviceSpace, state: LogState, addsAll: boolean): number | undefined {
+	const first = addsAll ? 1 : state.epoch
+	for (let epoch = first; epoch <= state.epoch; epoch++) {
+		if (!space.epochs.has(epoch)) return epoch
+	}
+	return undefined
 }
 
 /** The body of an `add`, `set-role` or `rotate`; `remove` and `key-change` are not drawn yet. */
