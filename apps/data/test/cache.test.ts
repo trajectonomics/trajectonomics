@@ -49,14 +49,14 @@ describe("hourlyCacheKey", () => {
 			get("/api/usage/hourly?to=2026-11-24&from=2026-11-20&foo=bar&asOf=2026-11-21&by=hour"),
 		)
 		expect(key.url).toBe(
-			"https://trajectonomics.com/data/api/usage/hourly?asOf=2026-11-21&from=2026-11-20&to=2026-11-24",
+			"https://trajectonomics.com/data/api/usage/hourly?asOf=2026-11-21&from=2026-11-20&to=2026-11-24&shape=2",
 		)
 	})
 
 	test("gives the stale copy its own key", () => {
 		const request = get("/api/usage/hourly?from=2026-11-24")
 		expect(hourlyStaleCacheKey(request).url).toBe(
-			"https://trajectonomics.com/data/api/usage/hourly?from=2026-11-24&__stale=1",
+			"https://trajectonomics.com/data/api/usage/hourly?from=2026-11-24&shape=2&__stale=1",
 		)
 		expect(hourlyStaleCacheKey(request).url).not.toBe(hourlyCacheKey(request).url)
 	})

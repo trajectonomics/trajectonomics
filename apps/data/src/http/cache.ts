@@ -62,14 +62,27 @@ export function usageStaleCacheKey(request: Request): Request {
 	return staleKey(normalizedReadUrl(request, USAGE_PARAMS))
 }
 
+/**
+ * The shape of the hourly body. Shape 2 leaves free-route (`-free`) models out of the hourly
+ * sums, matching the collector and the site, so a cached body from shape 1, whose plan totals
+ * still included free-model hours, is never served after this change.
+ */
+export const HOURLY_SHAPE = "2"
+
+function hourlyUrl(request: Request): URL {
+	const url = normalizedReadUrl(request, HOURLY_PARAMS)
+	url.searchParams.set("shape", HOURLY_SHAPE)
+	return url
+}
+
 /** The cache key for an hourly read: the canonical URL, its window in a fixed order. */
 export function hourlyCacheKey(request: Request): Request {
-	return new Request(normalizedReadUrl(request, HOURLY_PARAMS).toString())
+	return new Request(hourlyUrl(request).toString())
 }
 
 /** The key the hourly read's stale copy lives under. */
 export function hourlyStaleCacheKey(request: Request): Request {
-	return staleKey(normalizedReadUrl(request, HOURLY_PARAMS))
+	return staleKey(hourlyUrl(request))
 }
 
 /**
