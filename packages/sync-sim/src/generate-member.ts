@@ -33,6 +33,7 @@ export function chooseMember(sim: Sim, rng: () => number): Event | undefined {
 		(member) => member.role !== "owner" && allowedRoles(member.role).length > 0,
 	)
 	const op = weightedOp(rng, outsiders.length > 0, movable.length > 0)
+	if (op === undefined) return undefined
 	return eventOf(sim, rng, device, space, op, outsiders, movable)
 }
 
@@ -53,19 +54,24 @@ function allowedRoles(current: Role): Role[] {
 	)
 }
 
-function weightedOp(rng: () => number, outsiders: boolean, movable: boolean): MemberOp {
+/**
+ * The op, drawn by weight out of at least 1: an `add` (6, only while an outsider exists), a
+ * `set-role` (0.2, only while a member's role can move) and a `rotate` (0.2). The rest of the draw
+ * is no op, so a space with nothing but a rotate to draw does not rotate on every member event.
+ */
+function weightedOp(rng: () => number, outsiders: boolean, movable: boolean): MemberOp | undefined {
 	const weights: ReadonlyArray<readonly [MemberOp, number]> = [
 		["add", outsiders ? 6 : 0],
-		["set-role", movable ? 1 : 0],
-		["rotate", 0.3],
+		["set-role", movable ? 0.2 : 0],
+		["rotate", 0.2],
 	]
 	const total = weights.reduce((sum, [, weight]) => sum + weight, 0)
-	let draw = rng() * total
+	let draw = rng() * Math.max(total, 1)
 	for (const [op, weight] of weights) {
 		draw -= weight
 		if (draw < 0) return op
 	}
-	return "rotate"
+	return undefined
 }
 
 function eventOf(
