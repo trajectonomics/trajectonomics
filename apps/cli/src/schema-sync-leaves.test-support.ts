@@ -1,0 +1,21 @@
+/** The sync leaves the schema listing names, in the listing's order, between `sync`'s neighbours. */
+export const SYNC_LEAF_NAMES: readonly string[] = [
+	"sync accept",
+	"sync admit",
+	"sync approve",
+	"sync decline",
+	"sync init",
+	"sync invite",
+	"sync join",
+	"sync join-space",
+	"sync leave",
+	"sync members",
+	"sync pull",
+	"sync push",
+	"sync remove",
+	"sync requests",
+	"sync set-role",
+	"sync shared",
+	"sync space create",
+	"sync space summaries",
+]
