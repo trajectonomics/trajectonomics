@@ -41,7 +41,12 @@ export function buildMemberEntry(
 	if (body === undefined) return undefined
 	const draft = checkDraft(state, { author: author.id, kind: event.op, body })
 	if (!draft.ok) return undefined
-	const missing = missingEpoch(space, state, event.op === "add" && body["history"] === "all")
+	const missing = missingEpoch(
+		space,
+		state,
+		draft.plan.startsEpoch,
+		event.op === "add" && body["history"] === "all",
+	)
 	if (missing !== undefined) {
 		addFailure(sim, "missing-key", `device ${device.index} space ${space.index} epoch ${missing}`)
 		return undefined
@@ -66,10 +71,17 @@ export function buildMemberEntry(
 
 /**
  * The first epoch the device does not hold that authoring needs, as sync-core's `authorEntry`
- * refuses without the keys `heldFor` needs: the current epoch always, and for an `add` with
- * history all every epoch in `1..state.epoch`.
+ * refuses without the keys `heldFor` needs. Only an entry that seals needs keys: one that starts an
+ * epoch needs the current epoch, and an `add` with history all every epoch in `1..state.epoch`. Any
+ * other entry (a grant, say) needs none, so a device without the newest envelope still authors it.
  */
-function missingEpoch(space: DeviceSpace, state: LogState, addsAll: boolean): number | undefined {
+function missingEpoch(
+	space: DeviceSpace,
+	state: LogState,
+	startsEpoch: boolean,
+	addsAll: boolean,
+): number | undefined {
+	if (!startsEpoch && !addsAll) return undefined
 	const first = addsAll ? 1 : state.epoch
 	for (let epoch = first; epoch <= state.epoch; epoch++) {
 		if (!space.epochs.has(epoch)) return epoch

@@ -161,4 +161,15 @@ describe("the membership entry builder", () => {
 		expect(made.envelopes).toEqual([])
 		appended(sim, device, space, made, 0)
 	})
+
+	test("a grant seals nothing, so a device without the current epoch still authors it", () => {
+		const sim = aSim(3)
+		const { device, space } = ownerAt(sim, 0, 0)
+		space.epochs.delete(1)
+		const event = member(0, 0, { op: "set-role", target: 2, role: "admin" })
+		const made = built(sim, device, space, event)
+		expect(made.entry.epoch).toBe(1)
+		expect(sim.failures).toEqual([])
+		appended(sim, device, space, made, 0)
+	})
 })
