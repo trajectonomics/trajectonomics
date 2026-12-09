@@ -2741,6 +2741,14 @@ fn a_pending_op_is_listed_and_an_unknown_op_is_still_reported() {
     assert_eq!(unlisted.len(), 2, "{unlisted:?}");
 }
 
+/// An op listed in both would be skipped silently, because the replay checks the pending list first.
+#[test]
+fn no_op_is_both_handled_and_pending() {
+    for op in PENDING_OPS {
+        assert!(!HANDLED_OPS.contains(op), "`{op}` is in both HANDLED_OPS and PENDING_OPS");
+    }
+}
+
 #[test]
 fn the_replay_skips_and_counts_a_pending_ops_cases() {
     // `labels.json` holds only `label` cases.
