@@ -1,9 +1,9 @@
 import type { Random, RecordState } from "@trajectonomics/sync-core"
-import type { Device } from "./device"
 import type { Account } from "./identities"
 import type { Memo } from "./memo"
 import type { Network } from "./network"
 import type { Relay } from "./relay"
+import type { SimDevice } from "./seam"
 import type { Bug, Failure } from "./types"
 import type { World } from "./world"
 
@@ -23,7 +23,7 @@ export type Sim = {
 	readonly net: Network
 	readonly nonce: Random
 	readonly relay: Relay
-	readonly devices: Device[]
+	readonly devices: SimDevice[]
 	readonly acked: Acked[]
 	readonly failures: Failure[]
 	readonly counts: Record<string, number>
@@ -41,6 +41,6 @@ export function addFailure(sim: Sim, kind: string, detail: string): void {
 }
 
 /** The account a device signs for. A device always has one, since the world draws it from the accounts. */
-export function accountOf(sim: Sim, device: Device): Account {
+export function accountOf(sim: Sim, device: { readonly account: number }): Account {
 	return sim.world.accounts[device.account] as Account
 }

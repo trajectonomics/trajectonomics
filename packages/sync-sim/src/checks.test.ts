@@ -7,7 +7,7 @@ import { BASE_MS } from "./constants"
 import { editLocal } from "./device-edit"
 import { logStateOf } from "./device-log"
 import { keyOf } from "./device-types"
-import { aSim, logOf, recordOf } from "./fixture"
+import { aSim, logOf, modelOf, recordOf } from "./fixture"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
 
@@ -16,7 +16,9 @@ const CLOCK = formatClock({ ms: BASE_MS + 60_000, counter: 0, device: "012345678
 /** Gives every device its genesis log, so each one is a member that replays. */
 function withLogs(sim: Sim): void {
 	for (const device of sim.devices) {
-		for (const space of device.spaces.values()) space.log.push(...logOf(sim, space.index))
+		for (const space of modelOf(sim, device.index).spaces.values()) {
+			space.log.push(...logOf(sim, space.index))
+		}
 	}
 }
 
@@ -28,9 +30,8 @@ describe("the per-tick checks", () => {
 	test("a device that applied a change from an author who does not write is reported", () => {
 		const sim = aSim(1)
 		withLogs(sim)
-		const device = sim.devices[0]
-		const space = device?.spaces.get(0)
-		if (device === undefined || space === undefined) throw new Error("no device")
+		const space = modelOf(sim, 0).spaces.get(0)
+		if (space === undefined) throw new Error("no space")
 		logStateOf(sim, space)
 		space.authorOf.set(keyOf("note", "n-1"), { author: "acc-42", headN: 0 })
 		tickChecks(sim)
@@ -47,7 +48,7 @@ describe("the per-tick checks", () => {
 	test("a log that stops replaying is reported", () => {
 		const sim = aSim(1)
 		withLogs(sim)
-		const space = sim.devices[0]?.spaces.get(0)
+		const space = modelOf(sim, 0).spaces.get(0)
 		if (space === undefined) throw new Error("no space")
 		const broken = logOf(sim, 0)
 		const genesis = broken[0]
@@ -64,9 +65,9 @@ describe("the checks once settled", () => {
 	test("two copies of one space that hold different records diverge", () => {
 		const sim = aSim(1)
 		withLogs(sim)
-		const device = sim.devices[1]
-		const space = device?.spaces.get(0)
-		if (device === undefined || space === undefined) throw new Error("no device")
+		const device = modelOf(sim, 1)
+		const space = device.spaces.get(0)
+		if (space === undefined) throw new Error("no space")
 		startTick(sim)
 		editLocal(device, space, sim.tick, "note", "n-1", [["body", "only here"]])
 		finalChecks(sim)
@@ -86,8 +87,7 @@ describe("the checks once settled", () => {
 		withLogs(sim)
 		const newer = formatClock({ ms: BASE_MS + 90_000, counter: 0, device: "0123456789abcdef" })
 		sim.acked.push({ space: 0, state: recordOf("note", "n-1", { body: ["newer", newer] }) })
-		const device = sim.devices[0]
-		const space = device?.spaces.get(0)
+		const space = modelOf(sim, 0).spaces.get(0)
 		if (space === undefined) throw new Error("no space")
 		space.records.set(keyOf("note", "n-1"), recordOf("note", "n-1", { body: ["older", CLOCK] }))
 		finalChecks(sim)
@@ -97,8 +97,7 @@ describe("the checks once settled", () => {
 	test("a hold that was detected but never reported is flagged", () => {
 		const sim = aSim(1)
 		withLogs(sim)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		device.holdsDetected = 1
 		finalChecks(sim)
 		expect(failuresOf(sim)).toContain("hold-not-reported")

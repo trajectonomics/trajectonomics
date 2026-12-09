@@ -8,7 +8,7 @@ import { editLocal } from "./device-edit"
 import { logStateOf } from "./device-log"
 import type { DeviceSpace } from "./device-types"
 import { executeEvent } from "./execute"
-import { aSim, keyOf, logOf, recordOf, signedChange } from "./fixture"
+import { aSim, keyOf, logOf, modelOf, recordOf, signedChange } from "./fixture"
 import { newMemo, replayMemo } from "./memo"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
@@ -17,12 +17,14 @@ import { buildWorld } from "./world"
 /** Every device gets its genesis log, so each one is a member that replays. */
 function withLogs(sim: Sim): void {
 	for (const device of sim.devices) {
-		for (const space of device.spaces.values()) space.log.push(...logOf(sim, space.index))
+		for (const space of modelOf(sim, device.index).spaces.values()) {
+			space.log.push(...logOf(sim, space.index))
+		}
 	}
 }
 
 function spaceOf(sim: Sim, device: number): DeviceSpace {
-	const space = sim.devices[device]?.spaces.get(0)
+	const space = modelOf(sim, device).spaces.get(0)
 	if (space === undefined) throw new Error(`device ${device} is not in space 0`)
 	return space
 }
@@ -54,8 +56,7 @@ describe("the checks catch what the review planted", () => {
 	test("a held change that reached the record anyway is counted as a silent apply", () => {
 		const sim = aSim(1)
 		withLogs(sim)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		const space = spaceOf(sim, 0)
 		const key = keyOf("note", "n-1")
 		const held = {
@@ -89,8 +90,7 @@ describe("the checks catch what the review planted", () => {
 	test("a pulled version that changes nothing here is never held", () => {
 		const sim = aSim(1)
 		withLogs(sim)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		const space = spaceOf(sim, 0)
 		startTick(sim)
 		for (let index = 1; index <= 5; index++) {
