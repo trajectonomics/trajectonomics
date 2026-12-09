@@ -68,7 +68,7 @@ describe("notes and the main plan through backup and restore (cli ADR-0071)", ()
 	it("restores a schema 4 backup, which has neither, with no notes and no main plan", async () => {
 		const current = await goldenWithoutNotes()
 		const version4 = withoutTxTombstones(current)
-			.replace('"schemaVersion":7', '"schemaVersion":4')
+			.replace('"schemaVersion":8', '"schemaVersion":4')
 			.replaceAll(',"notes":null,"main":false,"unstated":null}', "}")
 		const store = mustOpen(ledgerHome())
 		expect(must(importJsonl(version4, store))).toMatchObject({ scenario: 3 })

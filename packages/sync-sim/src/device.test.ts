@@ -8,7 +8,7 @@ import { logStateOf } from "./device-log"
 import { startPull } from "./device-pull"
 import { startPush } from "./device-push"
 import { type DeviceSpace, keyOf } from "./device-types"
-import { aSim, logOf, signedChange } from "./fixture"
+import { aSim, logOf, modelOf, signedChange } from "./fixture"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
 import { buildWorld } from "./world"
@@ -18,7 +18,7 @@ const AT = (ms: number) => formatClock({ ms, counter: 0, device: "00112233445566
 
 /** A device's copy of space 0, with the genesis log it would have pulled. */
 function ready(sim: Sim, index: number): DeviceSpace {
-	const space = sim.devices[index]?.spaces.get(0)
+	const space = modelOf(sim, index).spaces.get(0)
 	if (space === undefined) throw new Error(`device ${index} is not in space 0`)
 	space.log.push(...logOf(sim, 0))
 	return space
@@ -40,8 +40,7 @@ function deleteOf(sim: Sim, index: number, deletedAt: string): PulledChange {
 describe("a device", () => {
 	test("a push from one device reaches another through the relay", () => {
 		const sim = aSim(SEED)
-		const [alice, bob] = [sim.devices[0], sim.devices[1]]
-		if (alice === undefined || bob === undefined) throw new Error("the world needs two devices")
+		const [alice, bob] = [modelOf(sim, 0), modelOf(sim, 1)]
 		const aliceSpace = ready(sim, 0)
 		const bobSpace = ready(sim, 1)
 		startTick(sim)
@@ -57,8 +56,7 @@ describe("a device", () => {
 
 	test("a pull that deletes most of a device's records is held, and approving it applies it", () => {
 		const sim = aSim(SEED)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		const space = ready(sim, 0)
 		startTick(sim)
 		for (let index = 1; index <= 5; index++) {
@@ -79,8 +77,7 @@ describe("a device", () => {
 
 	test("denying a hold re-stamps the device's own version and marks it to push as a restore for an owner", () => {
 		const sim = aSim(SEED)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		const space = ready(sim, 0)
 		startTick(sim)
 		for (let index = 1; index <= 5; index++) {
@@ -101,8 +98,7 @@ describe("a device", () => {
 
 	test("a first pull holds nothing, however many records it changes", () => {
 		const sim = aSim(SEED)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		const space = ready(sim, 0)
 		startTick(sim)
 		for (let index = 1; index <= 5; index++) {
@@ -118,8 +114,7 @@ describe("a device", () => {
 
 	test("a change whose clock is over a day ahead waits in quarantine, then is let in once time passes it", () => {
 		const sim = aSim(SEED)
-		const device = sim.devices[0]
-		if (device === undefined) throw new Error("no device")
+		const device = modelOf(sim, 0)
 		const space = ready(sim, 0)
 		startTick(sim)
 		const future = signedChange(sim, 0, 0, {

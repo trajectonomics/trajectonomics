@@ -114,5 +114,4 @@ export type Device = {
 	merge: typeof mergeRecords
 }
 
-/** A record in a device's state, keyed by its type and id. */
-export const keyOf = (type: string, id: string): string => `${type}\u0000${id}`
+export { keyOf } from "./record-key"

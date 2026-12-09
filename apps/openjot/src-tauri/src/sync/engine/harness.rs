@@ -1,42 +1,226 @@
-//! The stdio harness's library side (OpenJot ADR 0024, decision 9; root ADR 0008, decision 2). One JSON
-//! request in, one step run, one JSON reply out, on one line. The binary `sync-step` is a thin wrapper that
-//! reads stdin and writes stdout, so the tests drive this same function in-process.
+//! The stdio harness's library side (OpenJot ADR 0024, decision 9; root ADR 0008, decision 2). The binary
+//! `sync-step` is a thin wrapper that reads stdin and writes stdout, so the tests drive these same functions
+//! in-process. Every request is one JSON object on one line, and its reply is one line.
 //!
-//! The request is `{state, keyring, input, env: {nowMs, random}}`. `state` is the state's JSON form,
-//! `input` is an [`Input`], and `random` is the hex of a fixed random stream (empty when the step draws
-//! none). `keyring` carries the device's secrets, so the harness is a test tool, never a path the app
-//! ships. The reply is `{state, keyring, outputs}`.
+//! A one-shot request is `{state, keyring, input, env: {nowMs, random}}`. `state` is the state's JSON form,
+//! `input` is an [`Input`], and `random` is the hex of a fixed random stream (empty when the step draws none).
+//! The reply is `{state, keyring, outputs}`. `keyring` carries the device's secrets, so the harness is a test
+//! tool, never a path the app ships.
+//!
+//! A session (`sync-step --lines`) keeps devices between requests, each under a handle, so a simulator does not
+//! send the state back for every step:
+//! - `{start}` replies `{state, keyring}` for the device a scenario's start describes. The start may also carry
+//!   the account's `signer` (`{accountId, ed25519Seed}`), the device's `deviceId` and the storage `generation`.
+//! - `{load, state, keyring}` keeps that device under the handle `load`, replacing any device already there.
+//! - `{handle, input, env}` runs a step on the device under the handle and replies `{outputs}`. It adds `state`
+//!   only when the step changed the state, and `keyring` only when it changed the keyring.
+//! - `{drop}` forgets the device under the handle. Dropping a handle that is not loaded is also fine.
+//!
+//! A malformed request, and a step on a handle that is not loaded, gets `{error}`, and the session goes on.
 
-use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::io::{BufRead, Write};
 
-use super::state::EngineState;
-use super::{Env, Input, Keyring, step};
-use crate::sync::core::bytes::FixedRandom;
+use serde::Serialize;
+use serde_json::{Map, Value, json};
+
+use super::state::{BundleState, EngineState, RecordWire, StateParts};
+use super::{Env, Input, Keyring, Output, step};
+use crate::sync::core::bytes::{FixedRandom, from_hex, to_hex};
+use crate::sync::core::ed25519::{ed25519_public_key, x25519_public_key};
+use crate::sync::core::record_plaintext::from_serde;
 
 /// The largest time a JavaScript number holds exactly, 2^53 − 1 milliseconds.
 const MAX_SAFE_MS: u64 = (1 << 53) - 1;
 
-/// Runs one step from its JSON request and returns the reply, on one line. A malformed request is an `Err`
-/// that names the part that is wrong. A hostile relay message in `input` is not an error: it gets verdicts.
+/// Runs one request that is not a session operation: a `start`, which replies `{state, keyring}`, or a one-shot
+/// step, which replies `{state, keyring, outputs}`. A malformed request is an `Err` that names the part that is
+/// wrong. A hostile relay message in `input` is not an error: it gets verdicts.
 pub fn run_step_json(input: &str) -> Result<String, String> {
+    let object = request_object(input)?;
+    if object.contains_key("start") {
+        return start_reply(&object);
+    }
+    one_shot_reply(&object)
+}
+
+/// The devices a session holds, each under its handle. [`Session::answer`] replies to each request line, and never
+/// panics: a malformed request gets an `{error}` reply, and nothing the session holds changes.
+#[derive(Default)]
+pub struct Session {
+    devices: HashMap<String, (EngineState, Keyring)>,
+}
+
+impl Session {
+    /// Answers one request line with one reply line, which is JSON with no line break in it.
+    pub fn answer(&mut self, line: &str) -> String {
+        match self.respond(line) {
+            Ok(reply) => reply,
+            Err(message) => json!({ "error": message }).to_string(),
+        }
+    }
+
+    fn respond(&mut self, line: &str) -> Result<String, String> {
+        if line.trim().is_empty() {
+            return Err("the line is empty".to_string());
+        }
+        let object = request_object(line)?;
+        if object.contains_key("start") {
+            start_reply(&object)
+        } else if object.contains_key("load") {
+            self.load(&object)
+        } else if object.contains_key("handle") {
+            self.handle(&object)
+        } else if object.contains_key("drop") {
+            self.drop_device(&object)
+        } else {
+            one_shot_reply(&object)
+        }
+    }
+
+    /// `{load, state, keyring}`: keeps the device under the handle, replacing any device already there.
+    fn load(&mut self, object: &Map<String, Value>) -> Result<String, String> {
+        only_fields(object, "load", &["load", "state", "keyring"])?;
+        let handle = handle_of(object, "load")?;
+        let state = state_of(field(object, "state")?)?;
+        let keys = Keyring::from_json(field(object, "keyring")?)?;
+        self.devices.insert(handle, (state, keys));
+        Ok(json!({ "ok": true }).to_string())
+    }
+
+    /// `{handle, input, env}`: runs one step on the device under the handle. The reply has `state` only when the
+    /// step changed the state, and `keyring` only when it changed the keyring. A request that does not parse runs
+    /// no step, so it changes nothing.
+    fn handle(&mut self, object: &Map<String, Value>) -> Result<String, String> {
+        only_fields(object, "handle", &["handle", "input", "env"])?;
+        let handle = handle_of(object, "handle")?;
+        let (state, keys) = self
+            .devices
+            .get_mut(&handle)
+            .ok_or_else(|| format!("no device is loaded under the handle `{handle}`"))?;
+        let state_before = state.clone();
+        let keys_before = keys.to_json();
+        let outputs = step_with(state, keys, field(object, "input")?, field(object, "env")?)?;
+        let mut reply = Map::new();
+        reply.insert("outputs".to_string(), value_of(&outputs)?);
+        if *state != state_before {
+            reply.insert("state".to_string(), value_of(&*state)?);
+        }
+        if keys.to_json() != keys_before {
+            reply.insert("keyring".to_string(), keys.to_json());
+        }
+        line_of(&Value::Object(reply))
+    }
+
+    /// `{drop}`: forgets the device under the handle. Dropping a handle that is not loaded is also fine.
+    fn drop_device(&mut self, object: &Map<String, Value>) -> Result<String, String> {
+        only_fields(object, "drop", &["drop"])?;
+        self.devices.remove(&handle_of(object, "drop")?);
+        Ok(json!({ "ok": true }).to_string())
+    }
+}
+
+/// The reply to a `start`: the state and keyring its start describes. A `start` takes no other field.
+fn start_reply(object: &Map<String, Value>) -> Result<String, String> {
+    only_fields(object, "start", &["start"])?;
+    let (state, keys) = start_of(field(object, "start")?)?;
+    line_of(&json!({ "state": value_of(&state)?, "keyring": keys.to_json() }))
+}
+
+/// The reply to a one-shot request: `{state, keyring, outputs}`, as the harness has always written it. Fields the
+/// reply does not read are ignored, as they always were.
+fn one_shot_reply(object: &Map<String, Value>) -> Result<String, String> {
+    let mut state = state_of(field(object, "state")?)?;
+    let mut keys = Keyring::from_json(field(object, "keyring")?)?;
+    let outputs = step_with(
+        &mut state,
+        &mut keys,
+        field(object, "input")?,
+        field(object, "env")?,
+    )?;
+    line_of(&json!({
+        "state": value_of(&state)?,
+        "keyring": keys.to_json(),
+        "outputs": value_of(&outputs)?,
+    }))
+}
+
+/// The request as a JSON object, or an error that says why it is not one.
+fn request_object(text: &str) -> Result<Map<String, Value>, String> {
     let request: Value =
-        serde_json::from_str(input).map_err(|error| format!("the input is not JSON: {error}"))?;
-    let object = request
-        .as_object()
-        .ok_or_else(|| "the input is not a JSON object".to_string())?;
-    let part = |name: &str| {
-        object
-            .get(name)
-            .ok_or_else(|| format!("the input has no `{name}`"))
-    };
-    let mut state: EngineState = serde_json::from_value(part("state")?.clone())
-        .map_err(|error| format!("state: {error}"))?;
-    let mut keys = Keyring::from_json(part("keyring")?)?;
-    let input: Input = serde_json::from_value(part("input")?.clone())
-        .map_err(|error| format!("input: {error}"))?;
-    let env = part("env")?
+        serde_json::from_str(text).map_err(|error| format!("the input is not JSON: {error}"))?;
+    match request {
+        Value::Object(object) => Ok(object),
+        _ => Err("the input is not a JSON object".to_string()),
+    }
+}
+
+/// Refuses a request that carries a field its kind does not take, so a `start` with a `state` is an error.
+fn only_fields(object: &Map<String, Value>, kind: &str, allowed: &[&str]) -> Result<(), String> {
+    match object.keys().find(|key| !allowed.contains(&key.as_str())) {
+        Some(extra) => Err(format!("a {kind} request does not take `{extra}`")),
+        None => Ok(()),
+    }
+}
+
+/// The field a request must carry.
+fn field<'a>(object: &'a Map<String, Value>, name: &str) -> Result<&'a Value, String> {
+    object
+        .get(name)
+        .ok_or_else(|| format!("the input has no `{name}`"))
+}
+
+/// The handle a request names under `key`: text that is not empty.
+fn handle_of(object: &Map<String, Value>, key: &str) -> Result<String, String> {
+    match field(object, key)?.as_str() {
+        Some(handle) if !handle.is_empty() => Ok(handle.to_string()),
+        _ => Err(format!("`{key}` must be a handle: text that is not empty")),
+    }
+}
+
+/// A state in its JSON form.
+fn state_of(value: &Value) -> Result<EngineState, String> {
+    serde_json::from_value(value.clone()).map_err(|error| format!("state: {error}"))
+}
+
+/// A value in its JSON form. The engine's types always serialize, so the error is only for a bug.
+fn value_of<T: Serialize>(value: &T) -> Result<Value, String> {
+    serde_json::to_value(value).map_err(|error| error.to_string())
+}
+
+/// A reply as one line of JSON.
+fn line_of(value: &Value) -> Result<String, String> {
+    serde_json::to_string(value).map_err(|error| error.to_string())
+}
+
+/// Runs one step on the state and the keys, which change in place. The input and the env are parsed first, so a
+/// request that does not parse runs no step.
+fn step_with(
+    state: &mut EngineState,
+    keys: &mut Keyring,
+    input: &Value,
+    env: &Value,
+) -> Result<Vec<Output>, String> {
+    let input: Input =
+        serde_json::from_value(input.clone()).map_err(|error| format!("input: {error}"))?;
+    let env = env
         .as_object()
         .ok_or_else(|| "env is not a JSON object".to_string())?;
+    let (now_ms, mut random) = env_of(env)?;
+    Ok(step(
+        state,
+        keys,
+        input,
+        &mut Env {
+            now_ms,
+            random: &mut random,
+        },
+    ))
+}
+
+/// A step's clock and random stream, from its `env`. `nowMs` is a whole number of milliseconds that a JavaScript
+/// number holds exactly. `random` is hex text, empty or missing for a step that draws no random bytes.
+fn env_of(env: &Map<String, Value>) -> Result<(u64, FixedRandom), String> {
     let now_ms = env
         .get("nowMs")
         .and_then(Value::as_u64)
@@ -47,28 +231,174 @@ pub fn run_step_json(input: &str) -> Result<String, String> {
         Some(Value::String(hex)) => hex.as_str(),
         Some(_) => return Err("env.random is not hex text".to_string()),
     };
-    let mut random = FixedRandom::from_hex(random_hex)
+    let random = FixedRandom::from_hex(random_hex)
         .map_err(|error| format!("env.random: {}", error.message))?;
-    let outputs = step(
-        &mut state,
-        &mut keys,
-        input,
-        &mut Env {
-            now_ms,
-            random: &mut random,
-        },
-    );
-    let reply = json!({
-        "state": serde_json::to_value(&state).map_err(|error| error.to_string())?,
-        "keyring": keys.to_json(),
-        "outputs": outputs,
+    Ok((now_ms, random))
+}
+
+/// The device a start describes: its replayed log, records, clock and keys (`startDevice`), with the device id and
+/// the storage generation the start gives. The scenario tests and the harness both build a device this way.
+pub(super) fn start_of(start: &Value) -> Result<(EngineState, Keyring), String> {
+    if !start.is_object() {
+        return Err("start is not a JSON object".to_string());
+    }
+    let text = |name: &str| {
+        start
+            .get(name)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| format!("start.{name} is not text"))
+    };
+    let integer = |name: &str| {
+        start
+            .get(name)
+            .and_then(Value::as_i64)
+            .ok_or_else(|| format!("start.{name} is not a whole number"))
+    };
+    let log = start
+        .get("log")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "start.log is not an array".to_string())?
+        .iter()
+        .map(from_serde)
+        .collect();
+    let records = start
+        .get("records")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "start.records is not an array".to_string())?
+        .iter()
+        .map(|record| {
+            serde_json::from_value::<RecordWire>(record.clone())
+                .map(RecordWire::into_record)
+                .map_err(|error| error.to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let bundle = match start.get("bundle") {
+        None | Some(Value::Null) => None,
+        Some(bundle) => Some(BundleState {
+            account_id: bundle
+                .get("accountId")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "start.bundle.accountId is not text".to_string())?
+                .to_string(),
+            trusted_signing_key: from_hex(
+                bundle
+                    .get("trustedSigningKey")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "start.bundle.trustedSigningKey is not text".to_string())?,
+            )
+            .map_err(|error| error.message)?,
+            last_seen_version: bundle
+                .get("lastSeenVersion")
+                .and_then(Value::as_i64)
+                .ok_or_else(|| "start.bundle.lastSeenVersion is not a whole number".to_string())?,
+        }),
+    };
+    let state = EngineState::from_parts(StateParts {
+        me: text("me")?,
+        space_id: text("spaceId")?,
+        log,
+        remembered: None,
+        records,
+        clock: text("clock")?,
+        highest_seq: integer("highestSeq")?,
+        first_pull: start
+            .get("firstPull")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| "start.firstPull is not a boolean".to_string())?,
+        bundle,
+        held: Vec::new(),
+        quarantined: Vec::new(),
+        pending: Vec::new(),
+        device_id: optional_text(start, "deviceId")?,
+        generation: optional_text(start, "generation")?,
+        ..StateParts::default()
+    })?;
+    let keys = keyring_of(start)?;
+    Ok((state, keys))
+}
+
+/// A text field that may be absent or null: `None` for either, `Some` for text, and an error for anything else.
+fn optional_text(start: &Value, name: &str) -> Result<Option<String>, String> {
+    match start.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text.clone())),
+        Some(_) => Err(format!("start.{name} is not text or null")),
+    }
+}
+
+/// The text of a field of a JSON object, or an error that names the field.
+fn text_of<'a>(object: &'a Value, name: &str) -> Result<&'a str, String> {
+    object
+        .get(name)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{name} is not text"))
+}
+
+/// The keyring a start describes: its X25519 private key, its epoch keys and, when the start has a `signer`, the
+/// account's identity. The identity's public keys are derived here from the private keys with the core's own
+/// functions, so a start carries secrets only.
+fn keyring_of(start: &Value) -> Result<Keyring, String> {
+    let mut keyring = json!({
+        "x25519": start.get("x25519").cloned().unwrap_or(Value::Null),
+        "keys": start.get("keys").cloned().unwrap_or(Value::Null),
     });
-    serde_json::to_string(&reply).map_err(|error| error.to_string())
+    if let Some(signer) = start.get("signer").filter(|signer| !signer.is_null()) {
+        let signer_text =
+            |name: &str| text_of(signer, name).map_err(|e| format!("start.signer: {e}"));
+        if signer_text("accountId")? != text_of(start, "me")? {
+            return Err("start.signer.accountId is not start.me".to_string());
+        }
+        let seed_hex = signer_text("ed25519Seed")?;
+        let seed = from_hex(seed_hex)
+            .map_err(|error| format!("start.signer.ed25519Seed: {}", error.message))?;
+        let ed25519_public = ed25519_public_key(&seed)
+            .map_err(|error| format!("start.signer.ed25519Seed: {}", error.message))?;
+        let x25519_private = from_hex(text_of(start, "x25519")?)
+            .map_err(|error| format!("start.x25519: {}", error.message))?;
+        let x25519_public = x25519_public_key(&x25519_private)
+            .map_err(|error| format!("start.x25519: {}", error.message))?;
+        keyring["identity"] = json!({
+            "ed25519Seed": seed_hex,
+            "ed25519Public": to_hex(&ed25519_public),
+            "x25519Public": to_hex(&x25519_public),
+        });
+    }
+    Keyring::from_json(&keyring)
+}
+
+/// Serves a session over a stream: one request per line in, one reply per line out, flushed after each reply, until
+/// the input ends. A line that is not UTF-8, or that is malformed, gets an `{error}` reply and the loop goes on, so
+/// only a failure to read or write the stream ends it.
+pub fn run_lines<R: BufRead, W: Write>(mut input: R, mut output: W) -> std::io::Result<()> {
+    let mut session = Session::default();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input.read_until(b'\n', &mut line)? == 0 {
+            return Ok(());
+        }
+        if line.last() == Some(&b'\n') {
+            line.pop();
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+        }
+        let reply = match std::str::from_utf8(&line) {
+            Ok(text) => session.answer(text),
+            Err(error) => json!({ "error": format!("the line is not UTF-8: {error}") }).to_string(),
+        };
+        output.write_all(reply.as_bytes())?;
+        output.write_all(b"\n")?;
+        output.flush()?;
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::scenarios::{expanded, read_scenario, start_of};
+    use std::io::Cursor;
+
+    use super::super::scenarios::{expanded, read_scenario};
     use super::*;
 
     /// A request for one step of a scenario, built from its expanded start.
@@ -362,5 +692,274 @@ mod tests {
         assert!(state.held.is_empty());
         assert!(state.pending.is_empty());
         assert!(state.quarantined.is_empty());
+    }
+
+    /// The start of a scenario, with the account `me` as its signer and a device id, as a set-up device has, and
+    /// the storage generation `generation`.
+    fn set_up_start(scenario: &Value, generation: Value) -> Value {
+        let mut start = scenario["start"].clone();
+        start["signer"] = json!({ "accountId": start["me"], "ed25519Seed": "44".repeat(32) });
+        start["deviceId"] = json!("0123456789abcdef");
+        start["generation"] = generation;
+        start
+    }
+
+    /// A reply, parsed. A reply that is not JSON fails the test.
+    fn parsed(reply: &str) -> Value {
+        serde_json::from_str(reply).expect("the reply is JSON")
+    }
+
+    /// The message of an error reply. Any other reply fails the test.
+    fn error_of(reply: &str) -> String {
+        parsed(reply)["error"]
+            .as_str()
+            .unwrap_or_else(|| panic!("expected an error reply, got {reply}"))
+            .to_string()
+    }
+
+    /// The request that keeps a started device under `handle`.
+    fn load_request(handle: &str, started: &Value) -> String {
+        json!({ "load": handle, "state": started["state"], "keyring": started["keyring"] })
+            .to_string()
+    }
+
+    #[test]
+    fn a_start_gives_the_state_and_keyring_that_a_one_shot_step_runs_on() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let start = &scenario["start"];
+        let started = parsed(&run_step_json(&json!({ "start": start }).to_string()).unwrap());
+        assert!(started["state"].is_object(), "{started}");
+        assert!(started["keyring"].is_object(), "{started}");
+        assert!(started.get("outputs").is_none(), "a start runs no step");
+
+        let request = json!({
+            "state": started["state"],
+            "keyring": started["keyring"],
+            "input": { "step": "sync-now" },
+            "env": { "nowMs": start["nowMs"], "random": "" },
+        });
+        let reply = parsed(&run_step_json(&request.to_string()).unwrap());
+        assert_eq!(
+            reply["outputs"],
+            json!([{ "kind": "request", "request": { "request": "pull", "cursor": start["highestSeq"] } }]),
+        );
+        assert_eq!(
+            reply["state"], started["state"],
+            "a sync request changes no state"
+        );
+        assert_eq!(reply["keyring"], started["keyring"]);
+    }
+
+    #[test]
+    fn a_device_set_up_with_a_signer_and_a_device_id_edits_and_sends_a_push() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let start = set_up_start(&scenario, Value::Null);
+        let now_ms = start["nowMs"].clone();
+        let mut session = Session::default();
+        let started = parsed(&session.answer(&json!({ "start": start }).to_string()));
+        assert_eq!(started["state"]["deviceId"], json!("0123456789abcdef"));
+        let loaded = session.answer(&load_request("ana", &started));
+        assert_eq!(parsed(&loaded), json!({ "ok": true }));
+
+        let edit = json!({
+            "handle": "ana",
+            "input": { "step": "edit", "type": "transaction", "id": "t1", "field": "memo", "value": "lunch" },
+            "env": { "nowMs": now_ms, "random": "" },
+        });
+        let edited = parsed(&session.answer(&edit.to_string()));
+        assert_eq!(
+            edited["outputs"],
+            json!([{ "kind": "verdict", "verdict": "applied" }])
+        );
+        assert!(edited["state"].is_object(), "an edit changes the state");
+        assert!(
+            edited.get("keyring").is_none(),
+            "an edit leaves the keyring as it was"
+        );
+
+        // One record is dirty, so the batch draws one 24-byte nonce for it.
+        let push = json!({
+            "handle": "ana",
+            "input": { "step": "prepare-push" },
+            "env": { "nowMs": now_ms, "random": "ab".repeat(24) },
+        });
+        let pushed = parsed(&session.answer(&push.to_string()));
+        assert!(
+            pushed["state"].is_object(),
+            "a batch in flight changes the state"
+        );
+        let sent = pushed["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|output| output["request"]["request"] == "push");
+        assert!(sent, "a push request is among the outputs: {pushed}");
+    }
+
+    #[test]
+    fn a_start_with_a_foreign_signer_a_bad_id_a_bad_generation_or_a_state_is_refused() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let answer =
+            |start: Value| Session::default().answer(&json!({ "start": start }).to_string());
+
+        let mut other_account = set_up_start(&scenario, Value::Null);
+        other_account["signer"]["accountId"] = json!("acc-someone-else");
+        assert!(error_of(&answer(other_account)).contains("accountId"));
+
+        let mut upper_device = set_up_start(&scenario, Value::Null);
+        upper_device["deviceId"] = json!("0123456789ABCDEF");
+        assert!(error_of(&answer(upper_device)).contains("device id"));
+
+        let bad_generation = set_up_start(&scenario, json!("not-hex"));
+        assert!(error_of(&answer(bad_generation)).contains("generation"));
+        let number_generation = set_up_start(&scenario, json!(7));
+        assert!(error_of(&answer(number_generation)).contains("generation"));
+        assert!(error_of(&answer(json!(5))).contains("not a JSON object"));
+
+        let with_state = json!({ "start": scenario["start"], "state": {} });
+        assert!(
+            run_step_json(&with_state.to_string())
+                .unwrap_err()
+                .contains("`state`")
+        );
+        let mut session = Session::default();
+        assert!(error_of(&session.answer(&with_state.to_string())).contains("`state`"));
+        let with_input = json!({ "start": scenario["start"], "input": { "step": "unavailable" } });
+        assert!(error_of(&session.answer(&with_input.to_string())).contains("`input`"));
+    }
+
+    #[test]
+    fn run_lines_answers_each_line_in_order_and_goes_on_past_the_bad_ones() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let start = &scenario["start"];
+        let one_step = request_for(start, json!({ "step": "unavailable" }));
+        let mut input = Vec::new();
+        input.extend_from_slice(format!("{}\n", json!({ "start": start })).as_bytes());
+        input.extend_from_slice(b"{\n");
+        input.extend_from_slice(b"\n");
+        input.extend_from_slice(b"\xff\xfe\n");
+        input.extend_from_slice(format!("{one_step}\r\n").as_bytes());
+        let mut output = Vec::new();
+        run_lines(Cursor::new(input), &mut output).expect("the input ends cleanly");
+        let text = String::from_utf8(output).unwrap();
+        let replies: Vec<&str> = text.lines().collect();
+        assert_eq!(replies.len(), 5, "{text}");
+        assert!(parsed(replies[0])["state"].is_object());
+        assert!(error_of(replies[1]).contains("not JSON"));
+        assert!(error_of(replies[2]).contains("empty"));
+        assert!(error_of(replies[3]).contains("UTF-8"));
+        assert!(parsed(replies[4])["outputs"].is_array());
+    }
+
+    #[test]
+    fn a_handle_step_gives_the_outputs_and_state_that_the_one_shot_step_gives() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let start = &scenario["start"];
+        let input = json!({ "step": "pull", "response": scenario["steps"][0]["response"] });
+        let request = request_for(start, input.clone());
+        let one_shot = parsed(&run_step_json(&request.to_string()).unwrap());
+
+        let mut session = Session::default();
+        let started = parsed(&session.answer(&json!({ "start": start }).to_string()));
+        session.answer(&load_request("d", &started));
+        let stepping = json!({ "handle": "d", "input": input, "env": request["env"] });
+        let stepped = parsed(&session.answer(&stepping.to_string()));
+        assert_eq!(stepped["outputs"], one_shot["outputs"]);
+        let state_changed = one_shot["state"] != started["state"];
+        let keyring_changed = one_shot["keyring"] != started["keyring"];
+        assert_eq!(stepped.get("state").is_some(), state_changed);
+        assert_eq!(stepped.get("keyring").is_some(), keyring_changed);
+        assert_eq!(
+            stepped.get("state").unwrap_or(&started["state"]),
+            &one_shot["state"]
+        );
+        assert_eq!(
+            stepped.get("keyring").unwrap_or(&started["keyring"]),
+            &one_shot["keyring"]
+        );
+
+        let unchanged = json!({
+            "handle": "d",
+            "input": { "step": "unavailable" },
+            "env": { "nowMs": start["nowMs"], "random": "" },
+        });
+        assert_eq!(
+            parsed(&session.answer(&unchanged.to_string())),
+            json!({ "outputs": [{ "kind": "verdict", "verdict": "warned", "problem": "unavailable" }] }),
+            "a step that changes nothing replies with its outputs only",
+        );
+    }
+
+    #[test]
+    fn a_handle_step_that_opens_a_key_replies_with_the_keyring() {
+        let file = read_scenario("t5-envelope-key-not-committed.json");
+        let scenario = expanded(&file).unwrap();
+        let start = &scenario["start"];
+        let first = &scenario["steps"][0];
+        let input =
+            json!({ "step": "envelope", "epoch": first["epoch"], "envelope": first["envelope"] });
+        let env = json!({ "nowMs": start["nowMs"], "random": "" });
+
+        let mut session = Session::default();
+        let started = parsed(&session.answer(&json!({ "start": start }).to_string()));
+        session.answer(&load_request("d", &started));
+        let opened = parsed(
+            &session.answer(&json!({ "handle": "d", "input": input, "env": env }).to_string()),
+        );
+        assert_eq!(
+            opened["outputs"],
+            json!([{ "kind": "verdict", "verdict": "applied" }])
+        );
+        assert_eq!(opened["keyring"]["keys"][0]["epoch"], json!(1), "{opened}");
+
+        let one_shot = parsed(&run_step_json(&request_for(start, input).to_string()).unwrap());
+        assert_eq!(opened["keyring"], one_shot["keyring"]);
+    }
+
+    #[test]
+    fn a_step_on_a_handle_never_loaded_or_dropped_is_an_error_and_a_drop_is_always_ok() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let start = &scenario["start"];
+        let step_on = |handle: &str| {
+            json!({
+                "handle": handle,
+                "input": { "step": "unavailable" },
+                "env": { "nowMs": start["nowMs"], "random": "" },
+            })
+            .to_string()
+        };
+        let mut session = Session::default();
+        assert!(error_of(&session.answer(&step_on("never"))).contains("`never`"));
+
+        let started = parsed(&session.answer(&json!({ "start": start }).to_string()));
+        session.answer(&load_request("d", &started));
+        assert!(parsed(&session.answer(&step_on("d")))["outputs"].is_array());
+        let dropped = session.answer(&json!({ "drop": "d" }).to_string());
+        assert_eq!(parsed(&dropped), json!({ "ok": true }));
+        assert!(error_of(&session.answer(&step_on("d"))).contains("`d`"));
+        let unknown = session.answer(&json!({ "drop": "never" }).to_string());
+        assert_eq!(parsed(&unknown), json!({ "ok": true }));
+    }
+
+    #[test]
+    fn a_signer_gives_the_identity_the_public_keys_the_core_derives() {
+        let file = read_scenario("t10-clock-ahead.json");
+        let scenario = expanded(&file).unwrap();
+        let start = set_up_start(&scenario, Value::Null);
+        let (_state, keys) = start_of(&start).unwrap();
+        let keyring = keys.to_json();
+        let identity = &keyring["identity"];
+        assert_eq!(identity["ed25519Seed"], json!("44".repeat(32)));
+        let ed25519_public = ed25519_public_key(&[0x44; 32]).unwrap();
+        assert_eq!(identity["ed25519Public"], json!(to_hex(&ed25519_public)));
+        let x25519_private = from_hex(start["x25519"].as_str().unwrap()).unwrap();
+        let x25519_public = x25519_public_key(&x25519_private).unwrap();
+        assert_eq!(identity["x25519Public"], json!(to_hex(&x25519_public)));
     }
 }

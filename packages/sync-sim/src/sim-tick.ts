@@ -1,12 +1,7 @@
-import { TIMEOUT_TICKS } from "./constants"
-import { retryQuarantine } from "./device-apply"
-import { noteGeneration } from "./device-generation"
-import { finishLogRead, finishPull } from "./device-pull"
-import { finishPush } from "./device-push"
-import type { Device } from "./device-types"
 import { count, due, send } from "./network"
 import type { Reply, Request } from "./relay"
 import { handleRelay } from "./relay-answer"
+import type { SimDevice } from "./seam"
 import type { Sim } from "./sim-types"
 import { decodeWire, encodeWire } from "./wire"
 
@@ -20,18 +15,17 @@ export function startTick(sim: Sim): void {
 	deliver(sim)
 	for (const device of sim.devices) {
 		if (!device.online) continue
-		for (const space of device.spaces.values()) retryQuarantine(sim, device, space, sim.tick)
+		device.retry(sim)
 	}
 }
 
 /** A crashed device comes back on its tick, and a request older than the timeout is dropped. */
-function restartOrTimeOut(sim: Sim, device: Device): void {
+function restartOrTimeOut(sim: Sim, device: SimDevice): void {
 	if (device.restartAt === sim.tick) {
 		device.online = true
 		device.restartAt = undefined
 	}
-	const sent = device.outstanding?.sent
-	if (sent !== undefined && sim.tick - sent >= TIMEOUT_TICKS) device.outstanding = undefined
+	device.expire(sim)
 }
 
 function deliver(sim: Sim): void {
@@ -54,14 +48,5 @@ function receiveAt(sim: Sim, index: number, body: string): void {
 		count(sim.net, "lost")
 		return
 	}
-	const reply = decodeWire(body) as Reply
-	const outstanding = device.outstanding
-	if (outstanding === undefined || outstanding.id !== reply.id) return
-	device.outstanding = undefined
-	const space = device.spaces.get(outstanding.space)
-	if (space === undefined) return
-	noteGeneration(sim, space, reply.generation)
-	if (outstanding.op === "push") finishPush(sim, space, outstanding, reply)
-	else if (outstanding.op === "log") finishLogRead(sim, device, space, reply, sim.tick)
-	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
+	device.receive(sim, decodeWire(body) as Reply)
 }

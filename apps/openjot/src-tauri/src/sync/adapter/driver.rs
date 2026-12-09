@@ -2,7 +2,8 @@
 //! asks for. It runs the engine on the in-memory state, and after every step it saves the state and writes what the step
 //! settled in one `IMMEDIATE` transaction. A failed commit reloads the state the database holds and stops the run with
 //! `store-failed`, so a crash never leaves the cursor ahead of the rows it covers. When the state cannot be read back either,
-//! the run reports that its session must be dropped. No database lock is held across a relay call.
+//! the run reports that its session must be dropped. No database lock is held across a relay call. Each space the session
+//! holds has its own engine state and keys; the run syncs them in turn, and only the ledger space's records reach the mapper.
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -122,6 +123,9 @@ pub struct Run<'a, R: RelayPort> {
     db: &'a Mutex<Connection>,
     relay: &'a R,
     session: &'a mut Session,
+    /// The space the engine steps and the relay calls of this part of the run work on. A run moves through the session's
+    /// spaces in turn (`sync_spaces`), and starts on the ledger space.
+    space: String,
     copies: Option<&'a Path>,
     random: OsRandom,
     appends_open: bool,
@@ -150,10 +154,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
         session: &'a mut Session,
         copies: Option<&'a Path>,
     ) -> Self {
+        let space = session.ledger_space.clone();
         Run {
             db,
             relay,
             session,
+            space,
             copies,
             random: OsRandom,
             appends_open: false,
@@ -179,19 +185,31 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.applied
     }
 
-    /// One full sync: the account step, then the sync itself (`sync_pass`). A run starts with no warnings, so a run that stops
-    /// at the account step does not show the last run's.
+    /// One full sync: the account step, then the sync of each space the session holds (`sync_spaces`). A run starts with no
+    /// warnings, so a run that stops at the account step does not show the last run's.
     pub async fn sync(&mut self) -> Result<(), Stop> {
         self.session.warnings.clear();
         self.me_step().await?;
-        self.sync_pass().await
+        self.sync_spaces().await
+    }
+
+    /// The per-space part of a run, once for each space the session syncs, in `spaces_to_sync` order. A problem in one space
+    /// ends the run: a relay or a store problem would meet the next space too.
+    async fn sync_spaces(&mut self) -> Result<(), Stop> {
+        for space in self.session.spaces_to_sync() {
+            self.space = space;
+            self.sync_pass().await?;
+        }
+        Ok(())
     }
 
     /// The account step, the first thing every run does (`docs/sync-adapter.md`, "The account step"). It reads `GET /v1/me`.
     /// When the relay holds the account's keys back after a restore, it puts the phone's bundle back (ADR 0002, decision 11).
     /// A `stale-version` refusal means the relay already holds a bundle at least as new, and the run goes on. Any other failure
-    /// stops the run with its code.
+    /// stops the run with its code. The account step reads the storage generation the ledger space holds, so it runs on that
+    /// space.
     async fn me_step(&mut self) -> Result<(), Stop> {
+        self.space = self.session.ledger_space.clone();
         let reply = self.relay.me().await.map_err(stop_of)?;
         let outputs = if self.changed(reply.generation.as_deref()) {
             self.restart(reply.generation)?
@@ -285,7 +303,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// Prepares and sends batches while records need pushing. The loop ends when no batch was sent, so a record that cannot
     /// be pushed yet (held, waiting or quarantined) cannot keep it going.
     async fn push_loop(&mut self) -> Result<(), Stop> {
-        while !self.session.state.dirty.is_empty() {
+        while !self.dirty_empty() {
             let sent_before = self.batches;
             let outputs = self.prepare()?;
             self.drain(outputs).await?;
@@ -318,6 +336,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
         Ok(kept)
     }
 
+    /// True when the current space has no record waiting to be pushed.
+    fn dirty_empty(&self) -> bool {
+        self.session
+            .space(&self.space)
+            .is_none_or(|space| space.state.dirty.is_empty())
+    }
+
     /// Adds a warning to the session's status, once.
     fn warn(&mut self, code: &str) {
         if !self.session.warnings.iter().any(|known| known == code) {
@@ -336,7 +361,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         let outputs = self.step(input)?;
         self.drain(outputs).await?;
         self.me_step().await?;
-        self.sync_pass().await
+        self.sync_spaces().await
     }
 
     /// Records how the run ended: its problem, if any, and when it finished.
@@ -365,8 +390,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.session.notice = written.err().map(|_| "copy-failed".to_string());
     }
 
-    /// Lists the records the mapper holds, and sends them. The rows it skipped are flagged, with their reasons.
+    /// Lists the records the mapper holds, and sends them. The rows it skipped are flagged, with their reasons. Only the ledger
+    /// space's records come from the mapper, so another space gets none of them.
     async fn record_local(&mut self) -> Result<(), Stop> {
+        if self.space != self.session.ledger_space {
+            return Ok(());
+        }
         let listed = {
             let conn = self.db.lock().map_err(|_| store_failed())?;
             mapper::list_records(&conn).map_err(|_| store_failed())?
@@ -396,21 +425,31 @@ impl<'a, R: RelayPort> Run<'a, R> {
     }
 
     fn step_with(&mut self, input: Input, flags: &[Flag]) -> Result<Vec<Output>, Stop> {
-        let session = &mut *self.session;
+        let space = self.space.clone();
+        let Some(current) = self.session.space_mut(&space) else {
+            return Err(store_failed());
+        };
         let mut env = Env {
             now_ms: now_ms(),
             random: &mut self.random,
         };
-        let outputs = step(&mut session.state, &mut session.keyring, input, &mut env);
-        self.persist(&outputs, flags)?;
+        let outputs = step(&mut current.state, &mut current.keyring, input, &mut env);
+        let saved = serde_json::to_string(&current.state).map_err(|_| store_failed())?;
+        self.persist(&space, &outputs, flags, &saved)?;
         Ok(outputs)
     }
 
-    /// Writes what a step settled in one transaction with the saved state. A failure reloads the state the database holds;
-    /// when that fails too, the run is marked lost.
-    fn persist(&mut self, outputs: &[Output], flags: &[Flag]) -> Result<(), Stop> {
-        let saved = serde_json::to_string(&self.session.state).map_err(|_| store_failed())?;
-        match commit(self.db, outputs, flags, &saved, now_ms()) {
+    /// Writes what a step settled in one transaction with the saved state of the space it ran on. A failure reloads that
+    /// space's state the database holds; when that fails too, the run is marked lost.
+    fn persist(
+        &mut self,
+        space: &str,
+        outputs: &[Output],
+        flags: &[Flag],
+        saved: &str,
+    ) -> Result<(), Stop> {
+        let mapped = space == self.session.ledger_space;
+        match commit(self.db, space, mapped, outputs, flags, saved, now_ms()) {
             Ok(written) => {
                 self.applied += written;
                 Ok(())
@@ -424,13 +463,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
         }
     }
 
-    /// Puts the engine state the database holds back in memory, after a commit failed. Gives false when that state cannot
-    /// be read back. The session is then dropped, so no later commit can save a state ahead of its rows.
+    /// Puts the engine state the database holds for the current space back in memory, after a commit failed. Gives false when
+    /// that state cannot be read back. The session is then dropped, so no later commit can save a state ahead of its rows.
     fn reload(&mut self) -> bool {
         let Ok(conn) = self.db.lock() else {
             return false;
         };
-        let Ok(Some(row)) = store::load(&conn) else {
+        let Ok(Some(row)) = store::load_space(&conn, &self.space) else {
             return false;
         };
         let Some(state) = row
@@ -439,7 +478,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
         else {
             return false;
         };
-        self.session.state = state;
+        let Some(current) = self.session.space_mut(&self.space) else {
+            return false;
+        };
+        current.state = state;
         true
     }
 
@@ -509,8 +551,12 @@ impl<'a, R: RelayPort> Run<'a, R> {
 
     /// True when a reply names a storage generation other than the one the engine holds (a relay restored from a backup).
     fn changed(&self, generation: Option<&str>) -> bool {
+        let known = self
+            .session
+            .space(&self.space)
+            .and_then(|space| space.state.generation.as_deref());
         matches!(
-            (self.session.state.generation.as_deref(), generation),
+            (known, generation),
             (Some(known), Some(named)) if known != named
         )
     }
@@ -534,7 +580,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             return Err(Stop::Quiet);
         }
         let relay = self.relay;
-        let space = self.session.state.space_id.clone();
+        let space = self.space.clone();
         let reply = match relay.pull(&space, cursor, PULL_LIMIT).await {
             Ok(reply) => reply,
             Err(failure) => return Err(self.fail(failure)),
@@ -552,7 +598,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
     async fn push_batch(&mut self, body: Value) -> Result<Vec<Output>, Stop> {
         self.batches += 1;
         let relay = self.relay;
-        let space = self.session.state.space_id.clone();
+        let space = self.space.clone();
         match relay.push(&space, &body).await {
             Ok(reply) => {
                 if self.changed(reply.generation.as_deref()) {
@@ -592,7 +638,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
         }
         self.appends_open = true;
         let relay = self.relay;
-        let space = self.session.state.space_id.clone();
+        let space = self.space.clone();
         let body = json!({
             "entry": entry,
             "envelopes": serde_json::to_value(&envelopes).unwrap_or(Value::Null),
@@ -610,7 +656,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
 
     async fn fetch_log(&mut self) -> Result<Vec<Output>, Stop> {
         let relay = self.relay;
-        let space = self.session.state.space_id.clone();
+        let space = self.space.clone();
         let whole = match read_whole_log(relay, &space).await {
             Ok(whole) => whole,
             Err(failure) => return Err(self.fail(failure)),
@@ -645,15 +691,25 @@ impl<'a, R: RelayPort> Run<'a, R> {
     }
 }
 
-/// Writes what a step settled, and the state, in one `IMMEDIATE` transaction. Gives the records the mapper wrote, which the
-/// run counts as applied once the commit has gone through.
+/// Writes what a step settled, and the state of the space it ran on, in one `IMMEDIATE` transaction. Gives the records the
+/// mapper wrote, which the run counts as applied once the commit has gone through. Only the ledger space is `mapped`: a step
+/// on any other space that settles records, or flags them, fails the commit, since the mapper cannot take them, and the run
+/// stops with `store-failed` rather than drop them.
 fn commit(
     db: &Mutex<Connection>,
+    space: &str,
+    mapped: bool,
     outputs: &[Output],
     flags: &[Flag],
     saved: &str,
     now: u64,
 ) -> Result<usize, String> {
+    let settles = outputs
+        .iter()
+        .any(|output| matches!(output, Output::Apply { .. } | Output::LocalRefused { .. }));
+    if !mapped && (settles || !flags.is_empty()) {
+        return Err(format!("the space {space} has no mapper"));
+    }
     let mut conn = db
         .lock()
         .map_err(|_| "the database lock is poisoned".to_string())?;
@@ -683,7 +739,7 @@ fn commit(
     for flag in flags {
         side::flag_review(&tx, &flag.record_type, &flag.id, &flag.reason)?;
     }
-    store::save_state(&tx, saved)?;
+    store::save_state(&tx, space, saved)?;
     tx.commit().map_err(|e| format!("commit: {e}"))?;
     Ok(written)
 }
@@ -726,6 +782,7 @@ fn store_failed() -> Stop {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::adapter::SyncedSpace;
     use crate::sync::adapter::relay::{LogPage, Me};
     use crate::sync::core::clock::tick;
     use crate::sync::core::merge::set_field;
@@ -1005,12 +1062,19 @@ mod tests {
             random: &mut random,
         };
         let turn = setup::turn_on("acct_driver", "correct horse battery", &mut env).unwrap();
+        let ledger = turn.state.space_id.clone();
         Session {
             account_id: "acct_driver".to_string(),
             origin: "https://relay.test".to_string(),
             token: None,
-            state: turn.state,
-            keyring: turn.keyring,
+            ledger_space: ledger.clone(),
+            spaces: BTreeMap::from([(
+                ledger,
+                SyncedSpace {
+                    state: turn.state,
+                    keyring: turn.keyring,
+                },
+            )]),
             problem: None,
             notice: None,
             warnings: Vec::new(),
@@ -1018,20 +1082,39 @@ mod tests {
         }
     }
 
-    /// A database with the one row Sync keeps: a commit saves the state into it.
+    /// The ledger space's engine state, which a test reads or changes.
+    fn ledger_state(session: &mut Session) -> &mut EngineState {
+        let ledger = session.ledger_space.clone();
+        &mut session.spaces.get_mut(&ledger).unwrap().state
+    }
+
+    /// A database with the rows Sync keeps for the session: the device's row, and the ledger space's row, which a commit saves
+    /// the state into.
     fn database_with_a_row(session: &Session) -> Mutex<Connection> {
         let db = Mutex::new(crate::db::init_db(Path::new(":memory:")).unwrap());
-        store::put(
-            &db.lock().unwrap(),
-            &store::Row {
-                relay_url: "https://relay.test".to_string(),
-                account_id: session.account_id.clone(),
-                engine_json: None,
-                bundle_json: None,
-                last_run_at: None,
-            },
-        )
-        .unwrap();
+        {
+            let conn = db.lock().unwrap();
+            store::put(
+                &conn,
+                &store::Row {
+                    relay_url: "https://relay.test".to_string(),
+                    account_id: session.account_id.clone(),
+                    bundle_json: None,
+                    last_run_at: None,
+                    ledger_space: Some(session.ledger_space.clone()),
+                },
+            )
+            .unwrap();
+            store::put_space(
+                &conn,
+                &store::SpaceRow {
+                    space_id: session.ledger_space.clone(),
+                    kind: store::PERSONAL.to_string(),
+                    engine_json: None,
+                },
+            )
+            .unwrap();
+        }
         db
     }
 
@@ -1046,7 +1129,7 @@ mod tests {
     fn a_relay_that_stays_behind_ends_the_run_after_one_round_of_appends() {
         let mut session = fresh_session();
         let relay = Behind {
-            log: session.state.log.clone(),
+            log: session.ledger().unwrap().state.log.clone(),
             appends: Mutex::new(0),
         };
         let db = database_with_a_row(&session);
@@ -1069,7 +1152,7 @@ mod tests {
     fn a_superseded_verdict_is_not_flagged_and_stops_nothing() {
         let mut session = fresh_session();
         let relay = Behind {
-            log: session.state.log.clone(),
+            log: session.ledger().unwrap().state.log.clone(),
             appends: Mutex::new(0),
         };
         let db = Mutex::new(crate::db::init_db(Path::new(":memory:")).unwrap());
@@ -1179,7 +1262,7 @@ mod tests {
             })
             .unwrap();
         assert!(!edited.is_empty());
-        assert!(!run.session.state.dirty.is_empty());
+        assert!(!run.session.ledger().unwrap().state.dirty.is_empty());
         let outcome =
             tauri::async_runtime::block_on(run.drain(vec![Output::request(Request::PushReady)]));
         assert_eq!(outcome, Ok(()));
@@ -1276,14 +1359,14 @@ mod tests {
     #[test]
     fn a_comparison_that_disagrees_sends_its_device_push_before_the_run_stops() {
         let mut session = fresh_session();
-        session.state.generation = Some(GENERATION.to_string());
+        ledger_state(&mut session).generation = Some(GENERATION.to_string());
         // Another device of the account, at this point and generation, holds a state hash this device does not hold.
         let other = other_device(
-            &session.state,
+            ledger_state(&mut session),
             "dev_other",
             "a state this device does not hold",
         );
-        session.state.put_record(other);
+        ledger_state(&mut session).put_record(other);
         let relay = Accepting {
             batches: Mutex::new(0),
         };
@@ -1302,7 +1385,7 @@ mod tests {
             "the device record's batch is sent in this run, not the next"
         );
         assert!(
-            run.session.state.dirty.is_empty(),
+            run.session.ledger().unwrap().state.dirty.is_empty(),
             "the relay accepted the batch, so nothing is left to push"
         );
     }

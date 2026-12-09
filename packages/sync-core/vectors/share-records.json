@@ -1,0 +1,1873 @@
+{
+  "note": "Sharing records (ADR 0010, decision 6). A record's values have exactly the fields its type names, each of its type, and the rules that tie a field to its id or to another field: dates are real calendar dates, amounts parse in their currency's minor units, and a category list is at most 50 largest-first pairs with names once each. A valid record gives ok; a refused one gives each problem, in the order the checks run.",
+  "cases": [
+    {
+      "name": "space: a household",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "household",
+          "name": "Ana and Bo"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "A name and a kind."
+    },
+    {
+      "name": "space: a summary space",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "summary",
+          "name": "Summary for Mom",
+          "summaries": [
+            "openjot.month-summary",
+            "openretire.plan-summary"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "A summary space names the summaries it holds."
+    },
+    {
+      "name": "space: a summary space without summaries",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "summary",
+          "name": "Mom"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "summaries"
+          }
+        ]
+      },
+      "note": "A summary space needs its summaries."
+    },
+    {
+      "name": "space: a summary space with every summary switched off",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "summary",
+          "name": "Mom",
+          "summaries": []
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "Switching every summary off leaves the list empty, not missing."
+    },
+    {
+      "name": "space: a household with summaries",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "household",
+          "name": "Ana and Bo",
+          "summaries": [
+            "openjot.month-summary"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "summaries"
+          }
+        ]
+      },
+      "note": "A household has no summaries."
+    },
+    {
+      "name": "space: a summary listed twice",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "summary",
+          "name": "Mom",
+          "summaries": [
+            "openjot.month-summary",
+            "openjot.month-summary"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "summaries"
+          }
+        ]
+      },
+      "note": "Each summary once."
+    },
+    {
+      "name": "space: a summary that is not a summary type",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "summary",
+          "name": "Mom",
+          "summaries": [
+            "sync.card"
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "summaries"
+          }
+        ]
+      },
+      "note": "Only the two summary types."
+    },
+    {
+      "name": "space: a control character in the name",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "household",
+          "name": "Ana\u0007"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "The name rule of decision 3."
+    },
+    {
+      "name": "space: an unknown kind",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.space",
+        "id": "space",
+        "values": {
+          "kind": "club",
+          "name": "Ana and Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "kind"
+          }
+        ]
+      },
+      "note": "Only household and summary."
+    },
+    {
+      "name": "card: a member's name",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "Under the account id."
+    },
+    {
+      "name": "card: an empty account id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "",
+        "values": {
+          "name": "Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The id is a valid account id."
+    },
+    {
+      "name": "card: an empty name",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": ""
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "A name has one to 64 code points."
+    },
+    {
+      "name": "card: refuse a name with a line separator",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo Ana"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "Zl is refused."
+    },
+    {
+      "name": "card: refuse a name with a paragraph separator",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo Ana"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "Zp is refused."
+    },
+    {
+      "name": "card: refuse a name with a private-use character",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "Co is refused."
+    },
+    {
+      "name": "card: refuse a name with a zero-width space",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo​"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "U+200B is Cf, so it is refused."
+    },
+    {
+      "name": "card: refuse a name with a no-break space at its edge",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": " Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "A name has no white space at either edge, NBSP included."
+    },
+    {
+      "name": "card: refuse a name with an ideographic space at its edge",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.card",
+        "id": "acc-bo",
+        "values": {
+          "name": "Bo　"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "name"
+          }
+        ]
+      },
+      "note": "U+3000 is white space at the edge."
+    },
+    {
+      "name": "invite: a writer invite",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "2efcb529686e58b11842b98d43758cfd",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "secret": "xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek",
+          "role": "writer",
+          "history": "all",
+          "expires_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The id is the id of the secret."
+    },
+    {
+      "name": "invite: an id that is not the secret's",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "00000000000000000000000000000000",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "secret": "xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek",
+          "role": "writer",
+          "history": "all",
+          "expires_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The id must equal inviteIdOf(secret)."
+    },
+    {
+      "name": "invite: a 31-byte secret",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "2efcb529686e58b11842b98d43758cfd",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "secret": "m8thoxGMxD8CJsYHxvSu414LVndnvJlamwOIxhiEmg",
+          "role": "writer",
+          "history": "all",
+          "expires_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "secret"
+          }
+        ]
+      },
+      "note": "A secret is 32 bytes."
+    },
+    {
+      "name": "invite: the emergency role",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "2efcb529686e58b11842b98d43758cfd",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "secret": "xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek",
+          "role": "emergency",
+          "history": "all",
+          "expires_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "role"
+          }
+        ]
+      },
+      "note": "emergency waits for #1358."
+    },
+    {
+      "name": "invite: an unknown history",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "2efcb529686e58b11842b98d43758cfd",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "secret": "xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek",
+          "role": "writer",
+          "history": "some",
+          "expires_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "history"
+          }
+        ]
+      },
+      "note": "all or from-now."
+    },
+    {
+      "name": "invite: an expiry of zero",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "2efcb529686e58b11842b98d43758cfd",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "secret": "xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek",
+          "role": "writer",
+          "history": "all",
+          "expires_at": 0
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "expires_at"
+          }
+        ]
+      },
+      "note": "A positive integer of milliseconds."
+    },
+    {
+      "name": "invite: an uppercase space id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.invite",
+        "id": "2efcb529686e58b11842b98d43758cfd",
+        "values": {
+          "space_id": "D217BFB964594D4BA7EC4C4332E6E8EE",
+          "secret": "xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek",
+          "role": "writer",
+          "history": "all",
+          "expires_at": 1800000000000
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "space_id"
+          }
+        ]
+      },
+      "note": "The space id is lowercase hex."
+    },
+    {
+      "name": "ledger: the pointer to a household",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.ledger",
+        "id": "ledger",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The space id and the genesis hash."
+    },
+    {
+      "name": "ledger: an id other than ledger",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.ledger",
+        "id": "household",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The record is named ledger."
+    },
+    {
+      "name": "ledger: a non-canonical genesis",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.ledger",
+        "id": "ledger",
+        "values": {
+          "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWB"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "genesis"
+          }
+        ]
+      },
+      "note": "The genesis is canonical base64url of 32 bytes."
+    },
+    {
+      "name": "joined: a household the person confirmed",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The genesis hash, the inviter and the kind."
+    },
+    {
+      "name": "joined: a summary space",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "summary"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "A summary space is a kind too."
+    },
+    {
+      "name": "joined: the id is a space id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "ledger",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The record is named by its space id, 32 lowercase hex."
+    },
+    {
+      "name": "joined: the genesis is canonical base64url of 32 bytes",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWB",
+          "inviter": "acc-bo",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "genesis"
+          }
+        ]
+      },
+      "note": "A non-canonical last character is refused."
+    },
+    {
+      "name": "joined: the inviter is an account id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "inviter"
+          }
+        ]
+      },
+      "note": "An empty account id is refused."
+    },
+    {
+      "name": "joined: the kind is household or summary",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "personal"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "kind"
+          }
+        ]
+      },
+      "note": "The personal space is never joined."
+    },
+    {
+      "name": "joined: no other field",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "household",
+          "role": "writer"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "role"
+          }
+        ]
+      },
+      "note": "The role comes from the log, not from the record."
+    },
+    {
+      "name": "month: a summary of November",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "Categories largest first, ties in name order."
+    },
+    {
+      "name": "month: a month that is not a month",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-13",
+        "values": {
+          "month": "2026-13",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "Months run 01 to 12."
+    },
+    {
+      "name": "month: a month field that differs from the id",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-10",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "month"
+          }
+        ]
+      },
+      "note": "The month equals the id."
+    },
+    {
+      "name": "month: an unknown currency",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "XYZ",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "unknown-currency",
+            "field": "currency"
+          }
+        ]
+      },
+      "note": "The currency is an ISO 4217 code."
+    },
+    {
+      "name": "month: an amount with too many digits",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "1.234",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-amount",
+            "field": "income"
+          }
+        ]
+      },
+      "note": "THB has two minor digits."
+    },
+    {
+      "name": "month: an amount that is a number",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": 500,
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-amount",
+            "field": "spending"
+          }
+        ]
+      },
+      "note": "Amounts are strings."
+    },
+    {
+      "name": "month: a yen amount with a fraction",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "JPY",
+          "income": "100.5",
+          "spending": "1",
+          "categories": [
+            [
+              "Food",
+              "12000"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-amount",
+            "field": "income"
+          }
+        ]
+      },
+      "note": "JPY has no minor digits."
+    },
+    {
+      "name": "month: categories out of order",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Food",
+              "12000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "categories"
+          }
+        ]
+      },
+      "note": "Largest first."
+    },
+    {
+      "name": "month: a category named twice",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Food",
+              "1.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "categories"
+          }
+        ]
+      },
+      "note": "Each name once."
+    },
+    {
+      "name": "month: fifty categories",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Category 00",
+              "1.00"
+            ],
+            [
+              "Category 01",
+              "1.00"
+            ],
+            [
+              "Category 02",
+              "1.00"
+            ],
+            [
+              "Category 03",
+              "1.00"
+            ],
+            [
+              "Category 04",
+              "1.00"
+            ],
+            [
+              "Category 05",
+              "1.00"
+            ],
+            [
+              "Category 06",
+              "1.00"
+            ],
+            [
+              "Category 07",
+              "1.00"
+            ],
+            [
+              "Category 08",
+              "1.00"
+            ],
+            [
+              "Category 09",
+              "1.00"
+            ],
+            [
+              "Category 10",
+              "1.00"
+            ],
+            [
+              "Category 11",
+              "1.00"
+            ],
+            [
+              "Category 12",
+              "1.00"
+            ],
+            [
+              "Category 13",
+              "1.00"
+            ],
+            [
+              "Category 14",
+              "1.00"
+            ],
+            [
+              "Category 15",
+              "1.00"
+            ],
+            [
+              "Category 16",
+              "1.00"
+            ],
+            [
+              "Category 17",
+              "1.00"
+            ],
+            [
+              "Category 18",
+              "1.00"
+            ],
+            [
+              "Category 19",
+              "1.00"
+            ],
+            [
+              "Category 20",
+              "1.00"
+            ],
+            [
+              "Category 21",
+              "1.00"
+            ],
+            [
+              "Category 22",
+              "1.00"
+            ],
+            [
+              "Category 23",
+              "1.00"
+            ],
+            [
+              "Category 24",
+              "1.00"
+            ],
+            [
+              "Category 25",
+              "1.00"
+            ],
+            [
+              "Category 26",
+              "1.00"
+            ],
+            [
+              "Category 27",
+              "1.00"
+            ],
+            [
+              "Category 28",
+              "1.00"
+            ],
+            [
+              "Category 29",
+              "1.00"
+            ],
+            [
+              "Category 30",
+              "1.00"
+            ],
+            [
+              "Category 31",
+              "1.00"
+            ],
+            [
+              "Category 32",
+              "1.00"
+            ],
+            [
+              "Category 33",
+              "1.00"
+            ],
+            [
+              "Category 34",
+              "1.00"
+            ],
+            [
+              "Category 35",
+              "1.00"
+            ],
+            [
+              "Category 36",
+              "1.00"
+            ],
+            [
+              "Category 37",
+              "1.00"
+            ],
+            [
+              "Category 38",
+              "1.00"
+            ],
+            [
+              "Category 39",
+              "1.00"
+            ],
+            [
+              "Category 40",
+              "1.00"
+            ],
+            [
+              "Category 41",
+              "1.00"
+            ],
+            [
+              "Category 42",
+              "1.00"
+            ],
+            [
+              "Category 43",
+              "1.00"
+            ],
+            [
+              "Category 44",
+              "1.00"
+            ],
+            [
+              "Category 45",
+              "1.00"
+            ],
+            [
+              "Category 46",
+              "1.00"
+            ],
+            [
+              "Category 47",
+              "1.00"
+            ],
+            [
+              "Category 48",
+              "1.00"
+            ],
+            [
+              "Category 49",
+              "1.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The most categories a month holds."
+    },
+    {
+      "name": "month: fifty-one categories",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Category 00",
+              "1.00"
+            ],
+            [
+              "Category 01",
+              "1.00"
+            ],
+            [
+              "Category 02",
+              "1.00"
+            ],
+            [
+              "Category 03",
+              "1.00"
+            ],
+            [
+              "Category 04",
+              "1.00"
+            ],
+            [
+              "Category 05",
+              "1.00"
+            ],
+            [
+              "Category 06",
+              "1.00"
+            ],
+            [
+              "Category 07",
+              "1.00"
+            ],
+            [
+              "Category 08",
+              "1.00"
+            ],
+            [
+              "Category 09",
+              "1.00"
+            ],
+            [
+              "Category 10",
+              "1.00"
+            ],
+            [
+              "Category 11",
+              "1.00"
+            ],
+            [
+              "Category 12",
+              "1.00"
+            ],
+            [
+              "Category 13",
+              "1.00"
+            ],
+            [
+              "Category 14",
+              "1.00"
+            ],
+            [
+              "Category 15",
+              "1.00"
+            ],
+            [
+              "Category 16",
+              "1.00"
+            ],
+            [
+              "Category 17",
+              "1.00"
+            ],
+            [
+              "Category 18",
+              "1.00"
+            ],
+            [
+              "Category 19",
+              "1.00"
+            ],
+            [
+              "Category 20",
+              "1.00"
+            ],
+            [
+              "Category 21",
+              "1.00"
+            ],
+            [
+              "Category 22",
+              "1.00"
+            ],
+            [
+              "Category 23",
+              "1.00"
+            ],
+            [
+              "Category 24",
+              "1.00"
+            ],
+            [
+              "Category 25",
+              "1.00"
+            ],
+            [
+              "Category 26",
+              "1.00"
+            ],
+            [
+              "Category 27",
+              "1.00"
+            ],
+            [
+              "Category 28",
+              "1.00"
+            ],
+            [
+              "Category 29",
+              "1.00"
+            ],
+            [
+              "Category 30",
+              "1.00"
+            ],
+            [
+              "Category 31",
+              "1.00"
+            ],
+            [
+              "Category 32",
+              "1.00"
+            ],
+            [
+              "Category 33",
+              "1.00"
+            ],
+            [
+              "Category 34",
+              "1.00"
+            ],
+            [
+              "Category 35",
+              "1.00"
+            ],
+            [
+              "Category 36",
+              "1.00"
+            ],
+            [
+              "Category 37",
+              "1.00"
+            ],
+            [
+              "Category 38",
+              "1.00"
+            ],
+            [
+              "Category 39",
+              "1.00"
+            ],
+            [
+              "Category 40",
+              "1.00"
+            ],
+            [
+              "Category 41",
+              "1.00"
+            ],
+            [
+              "Category 42",
+              "1.00"
+            ],
+            [
+              "Category 43",
+              "1.00"
+            ],
+            [
+              "Category 44",
+              "1.00"
+            ],
+            [
+              "Category 45",
+              "1.00"
+            ],
+            [
+              "Category 46",
+              "1.00"
+            ],
+            [
+              "Category 47",
+              "1.00"
+            ],
+            [
+              "Category 48",
+              "1.00"
+            ],
+            [
+              "Category 49",
+              "1.00"
+            ],
+            [
+              "Category 50",
+              "1.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "categories"
+          }
+        ]
+      },
+      "note": "At most 50 pairs."
+    },
+    {
+      "name": "month: an extra field",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": "THB",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ],
+          "note": "x"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "note"
+          }
+        ]
+      },
+      "note": "Exactly the fields the type names."
+    },
+    {
+      "name": "month: a missing currency",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "currency"
+          }
+        ]
+      },
+      "note": "A missing currency is a missing field."
+    },
+    {
+      "name": "month: a currency that is not text",
+      "op": "share-record",
+      "inputs": {
+        "type": "openjot.month-summary",
+        "id": "2026-11",
+        "values": {
+          "month": "2026-11",
+          "currency": 840,
+          "income": "50000.00",
+          "spending": "32000.50",
+          "categories": [
+            [
+              "Food",
+              "12000.00"
+            ],
+            [
+              "Rent",
+              "10000.00"
+            ],
+            [
+              "Transport",
+              "10000.00"
+            ]
+          ]
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "currency"
+          }
+        ]
+      },
+      "note": "The currency is text."
+    },
+    {
+      "name": "plan: a plan with its optional fields",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "6.5"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "stop_work and safety_net_months are optional."
+    },
+    {
+      "name": "plan: only the required fields",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "USD",
+          "net_worth": "10.00"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The two optional fields may be left out."
+    },
+    {
+      "name": "plan: a leap day",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2024-02-29",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "6.5"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "2024 is a leap year."
+    },
+    {
+      "name": "plan: a day that is not in February",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-02-30",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "6.5"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "as_of"
+          }
+        ]
+      },
+      "note": "The calendar has 28 days in 2026's February."
+    },
+    {
+      "name": "plan: a stop-work date without zeros",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-6-1",
+          "safety_net_months": "6.5"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "stop_work"
+          }
+        ]
+      },
+      "note": "Dates are YYYY-MM-DD."
+    },
+    {
+      "name": "plan: negative safety-net months",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "-1"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "safety_net_months"
+          }
+        ]
+      },
+      "note": "Non-negative."
+    },
+    {
+      "name": "plan: three fraction digits",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "6.123"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "safety_net_months"
+          }
+        ]
+      },
+      "note": "At most two fraction digits."
+    },
+    {
+      "name": "plan: a net worth with too many digits",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "plan",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "THB",
+          "net_worth": "1.234",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "6.5"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-amount",
+            "field": "net_worth"
+          }
+        ]
+      },
+      "note": "THB has two minor digits."
+    },
+    {
+      "name": "plan: an id other than plan",
+      "op": "share-record",
+      "inputs": {
+        "type": "openretire.plan-summary",
+        "id": "net",
+        "values": {
+          "as_of": "2026-11-30",
+          "currency": "THB",
+          "net_worth": "1234567.89",
+          "stop_work": "2045-06-01",
+          "safety_net_months": "6.5"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The record is named plan."
+    },
+    {
+      "name": "share: an unknown type",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.unknown",
+        "id": "x",
+        "values": {
+          "kind": "household",
+          "name": "Ana and Bo"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "type"
+          }
+        ]
+      },
+      "note": "Only the six sharing types."
+    }
+  ]
+}

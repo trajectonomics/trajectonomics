@@ -1,4 +1,4 @@
-import type { StoredRecord } from "../store/tables"
+import type { StoredRecord } from "../store/tables-records"
 
 /**
  * A record stored with exactly the code `too-large`, which this push round does not hold, has its code cleared
