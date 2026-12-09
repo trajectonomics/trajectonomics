@@ -1,7 +1,8 @@
 import { SITE_HOME_URL, SITE_NAME } from "./site"
+import type { BreadcrumbListNode, FaqPageNode } from "./structured-data-hub"
 
 /** The vocabulary every block states its keys come from. */
-const CONTEXT = "https://schema.org"
+export const CONTEXT = "https://schema.org"
 
 /** The Organization that publishes the blog and writes its Posts: the author and the publisher both. */
 export interface OrganizationNode {
@@ -65,8 +66,8 @@ export interface WebSiteNode {
 	readonly publisher: OrganizationNode
 }
 
-/** Any node a page states in its Structured data. */
-export type JsonLdNode = BlogPostingNode | WebSiteNode
+/** Any node a page states in its Structured data: a Post, the front page, a trail or a FAQ. */
+export type JsonLdNode = BlogPostingNode | WebSiteNode | BreadcrumbListNode | FaqPageNode
 
 /** A `BlogPosting` node for one Post page. */
 export function blogPosting(input: BlogPostingInput): BlogPostingNode {

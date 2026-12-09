@@ -3,7 +3,7 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
 import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
-import { openJotPrivacyPolicyUrl, openJotTermsUrl } from "../../lib/site/openjot"
+import { openJotGuidesUrl, openJotPrivacyPolicyUrl, openJotTermsUrl } from "../../lib/site/openjot"
 import OpenJotSignup from "./OpenJotSignup.astro"
 
 interface Props {
@@ -50,6 +50,8 @@ const { dictionary, language } = Astro.props
 			<a class="openjot-link" href={openJotPrivacyPolicyUrl(language)}>{dictionary.privacyPolicyLink}</a>
 			<span aria-hidden="true"> · </span>
 			<a class="openjot-link" href={openJotTermsUrl(language)}>{dictionary.termsLink}</a>
+			<span aria-hidden="true"> · </span>
+			<a class="openjot-link" href={openJotGuidesUrl(language)}>{dictionary.guidesLink}</a>
 		</p>
 	</div>
 </section>

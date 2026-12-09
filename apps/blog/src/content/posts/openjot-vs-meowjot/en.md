@@ -1,6 +1,6 @@
 ---
 title: "OpenJot vs MeowJot: Thai bank-slip expense trackers"
-description: "Both OpenJot and MeowJot read payment slips from 20 Thai banking apps. Here is how they differ on price, sign-up, privacy, credit card statements, CSV export and platform support."
+description: "OpenJot and MeowJot both read slips from 20 Thai banking apps. How they differ on price, sign-up, privacy, credit cards, CSV export and platforms."
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28

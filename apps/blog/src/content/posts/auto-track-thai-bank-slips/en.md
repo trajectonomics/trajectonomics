@@ -1,6 +1,6 @@
 ---
 title: Auto-track Thai bank slips on Android, for free
-description: OpenJot reads the slips from 20 Thai banking and e-wallet apps, from K PLUS to TrueMoney, and logs each expense for you. Here is which apps it knows, which albums it scans by default, and what, if anything, can leave your phone.
+description: OpenJot reads slips from 20 Thai banking and e-wallet apps, from K PLUS to TrueMoney, and logs each expense. Which apps it knows, and what can leave your phone.
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07

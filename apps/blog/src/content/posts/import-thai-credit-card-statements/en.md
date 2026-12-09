@@ -1,6 +1,6 @@
 ---
 title: Import Thai credit card PDF statements on Android, for free
-description: OpenJot imports password-protected PDF statements from KBank, CardX (SCB), KTC, Krungsri, Bangkok Bank, ttb, UOB and AEON locally on your phone, without saving your password or duplicating re-imported lines.
+description: Import password-protected credit card PDFs from KBank, KTC, Krungsri, UOB and 4 more Thai issuers into OpenJot, with no saved password and no duplicates.
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07

@@ -7,7 +7,9 @@ script answers the old blog host with a permanent redirect to the new address
 ([ADR 0004](./docs/adr/0004-the-blog-is-served-under-the-sites-host.md)). It is never published to npm.
 
 **Status:** the Shell, the front page (with Post Type, Post Language and Product filters), the Post
-page, English and Thai Language Trees, permanent redirects for moved Posts, and the first Posts.
+page, English and Thai Language Trees, a hub page per Product (`/blog/openjot/`,
+[ADR 0011](./docs/adr/0011-the-blog-has-a-hub-page-per-product.md)), permanent redirects for moved
+Posts, and the first Posts.
 The compare template and the first Compare Page (`traj` vs vanilla agents) follow.
 
 ## Write a Post

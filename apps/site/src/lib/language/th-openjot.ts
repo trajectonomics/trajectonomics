@@ -29,6 +29,7 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	supportedApps: OPENJOT_SUPPORTED_APPS,
 	privacyPolicyLink: "นโยบายความเป็นส่วนตัว",
 	termsLink: "ข้อตกลงการใช้งาน",
+	guidesLink: "คู่มือ OpenJot",
 	...THAI_OPENJOT_TESTERS,
 	...THAI_OPENJOT_TESTER_PROGRESS,
 })

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { type BlogPostingInput, blogPosting, serializeJsonLd, website } from "./structured-data"
+import { breadcrumbList, faqPage } from "./structured-data-hub"
 
 const POST: BlogPostingInput = {
 	headline: "A guide to traj",
@@ -72,5 +73,75 @@ describe("the WebSite the front page states", () => {
 			name: "Trajectonomics",
 			url: "https://trajectonomics.com/",
 		})
+	})
+})
+
+describe("the BreadcrumbList a trail states", () => {
+	const node = breadcrumbList([
+		{ name: "Blog", url: "https://trajectonomics.com/blog/" },
+		{ name: "OpenJot", url: "https://trajectonomics.com/blog/openjot/" },
+		{
+			name: "Budget from payday",
+			url: "https://trajectonomics.com/blog/guides/budget-from-payday/",
+		},
+	])
+
+	test("lists each step in order, counting positions from one", () => {
+		expect(node["@type"]).toBe("BreadcrumbList")
+		expect(node.itemListElement.map((item) => item.position)).toEqual([1, 2, 3])
+		expect(node.itemListElement.map((item) => item.name)).toEqual([
+			"Blog",
+			"OpenJot",
+			"Budget from payday",
+		])
+		expect(node.itemListElement[1]).toEqual({
+			"@type": "ListItem",
+			position: 2,
+			name: "OpenJot",
+			item: "https://trajectonomics.com/blog/openjot/",
+		})
+	})
+
+	test("is frozen, so a caller cannot change what the page states", () => {
+		expect(Object.isFrozen(node)).toBe(true)
+		expect(Object.isFrozen(node.itemListElement)).toBe(true)
+	})
+
+	test("refuses a trail with no step, which no page states", () => {
+		expect(() => breadcrumbList([])).toThrow("a trail has at least one step")
+	})
+})
+
+describe("the FAQPage a page states", () => {
+	const node = faqPage([
+		{ question: "What happened to MooJot?", answer: "MooJot is now OpenJot." },
+		{ question: "Does it cost anything?", answer: "No. There are no ads." },
+	])
+
+	test("states one Question per question, in the order the page shows them", () => {
+		expect(node["@type"]).toBe("FAQPage")
+		expect(node.mainEntity.map((entry) => entry.name)).toEqual([
+			"What happened to MooJot?",
+			"Does it cost anything?",
+		])
+	})
+
+	test("gives each Question its answer as an Answer's plain text", () => {
+		expect(node.mainEntity[0]).toEqual({
+			"@type": "Question",
+			name: "What happened to MooJot?",
+			acceptedAnswer: { "@type": "Answer", text: "MooJot is now OpenJot." },
+		})
+	})
+
+	test("escapes a `<` in an answer, so the block cannot close its script element", () => {
+		const written = serializeJsonLd(faqPage([{ question: "Q?", answer: "a </script> b" }]))
+		expect(written).not.toContain("</script>")
+		expect(JSON.parse(written).mainEntity[0].acceptedAnswer.text).toBe("a </script> b")
+	})
+
+	test("is frozen, so a caller cannot change what the page states", () => {
+		expect(Object.isFrozen(node)).toBe(true)
+		expect(Object.isFrozen(node.mainEntity)).toBe(true)
 	})
 })

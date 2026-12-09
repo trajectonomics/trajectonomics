@@ -27,6 +27,12 @@ describe("the Dictionaries", () => {
 		}
 	})
 
+	test("every Interface Language suffixes a Post's title with the organisation's name alone", () => {
+		for (const language of LANGUAGES) {
+			expect(dictionaryFor(language).postTitleSuffix).toBe("Trajectonomics")
+		}
+	})
+
 	test("Thai is never the English word", () => {
 		expect(dictionaryFor("th").frontHeading).not.toBe(dictionaryFor("en").frontHeading)
 		expect(dictionaryFor("th").byline).not.toBe(dictionaryFor("en").byline)

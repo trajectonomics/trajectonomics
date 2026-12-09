@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> Amended on 2026-12-09: the line under the strip also links the blog's OpenJot guides (`/blog/openjot/`), which hold the FAQ that left this page.
+
 # The OpenJot page is one hero and one strip
 
 On 2026-12-08 the owner asked for the OpenJot page to be very simple, with the minimum of text. After
