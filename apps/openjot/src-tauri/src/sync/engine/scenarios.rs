@@ -67,6 +67,7 @@ fn input_of(step: &Value) -> Result<Input, String> {
             });
         }
         Some("recheck") => return Ok(Input::Recheck),
+        Some("approve") => return Ok(Input::Approve),
         Some(other) => return Err(format!("there is no client step named {other:?}")),
         None => {}
     }
