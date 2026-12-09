@@ -168,6 +168,7 @@ pub fn code_of(failure: &Failure) -> &'static str {
         Failure::SpaceDeleted => "space-deleted",
         Failure::Unreachable => "relay-unreachable",
         Failure::Stale(_) => "relay-bad-reply",
+        Failure::Rejected { .. } => "relay-refused",
         Failure::Refused(code) => code,
     }
 }
