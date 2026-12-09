@@ -15,7 +15,7 @@ import { authorOf } from "./shared"
 export type { AppendedEntry }
 
 /** A draft's or authored entry's refusal, as the failure a membership leaf raises (cli ADR-0095 §10). */
-function entryRefusal(problem: string, kind: Kind): AppError {
+export function entryRefusal(problem: string, kind: Kind): AppError {
 	if (problem === "forbidden") return fail("sync_not_allowed")
 	if (problem === "bad-target" || problem === "unknown-author") return fail("sync_no_such_member")
 	if (problem === "missing-epoch-key") return fail("sync_missing_epoch_key")

@@ -1,8 +1,8 @@
-import { memberOf } from "@trajectonomics/sync-core"
+import { checkDraft, memberOf } from "@trajectonomics/sync-core"
 import { type AppError, fail, isAppError } from "../../errors"
 import { readSpace, syncEnabled } from "../store/tables"
 import { loadSpace } from "./load"
-import { appendEntry } from "./member-entry"
+import { appendEntry, entryRefusal } from "./member-entry"
 import { dryRun, type RemoveDryRun } from "./member-remove-dry"
 import { pushLeaf } from "./push"
 import { textField } from "./record-values"
@@ -31,9 +31,10 @@ export type RemoveOutcome = Removed | RemoveDryRun
 
 /**
  * Removes a member from a space (cli ADR-0095 §10): refuses in order not-set-up, no such space, the personal
- * space, itself (the caller leaves instead), and no such member; then pushes, posts the `remove`, and pushes
- * again so the re-sign it owes runs as a duty. With `dryRun`, it pulls, scans and classifies what the re-sign
- * would vouch for, and writes nothing.
+ * space, itself (the caller leaves instead), no such member, and any refusal the log's own rule gives (a role
+ * that may not remove them is `sync_not_allowed`), the dry run included; then pushes, posts the `remove`, and
+ * pushes again so the re-sign it owes runs as a duty. With `dryRun`, it pulls, scans and classifies what the
+ * re-sign would vouch for; it writes no entry and pushes nothing, though its pull updates this device's copy.
  */
 export async function removeMember(
 	session: Session,
@@ -84,6 +85,13 @@ async function preflight(
 	}
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
-	if (memberOf(loaded.state.logState, accountId) === undefined) return fail("sync_no_such_member")
+	const logState = loaded.state.logState
+	if (memberOf(logState, accountId) === undefined) return fail("sync_no_such_member")
+	const draft = checkDraft(logState, {
+		author: session.keys.accountId,
+		kind: "remove",
+		body: { account_id: accountId },
+	})
+	if (!draft.ok) return entryRefusal(draft.problem, "remove")
 	return { name: textField(liveRecord(session.db, spaceId, "sync.card", accountId), "name") }
 }

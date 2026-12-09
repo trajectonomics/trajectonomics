@@ -394,7 +394,7 @@ idempotent: a re-signed blind's author is now this account, so a rerun's scan dr
 
 **Dry run (D16).** `sync remove --dry-run` runs the scan and classification with the member as the only target,
 `n` the next entry number and the cutoff the current `highestSeq`, and lists (by type, then id) what the
-re-sign would vouch for, with the skipped and unreadable counts. It writes nothing.
+re-sign would vouch for, with the skipped and unreadable counts. It posts no entry and pushes nothing; its pull still updates this device's copy of the space. It refuses as the real run does, so a role that may not remove the member gets `sync_not_allowed` there too.
 
 ## Considered options
 

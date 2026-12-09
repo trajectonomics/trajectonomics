@@ -95,6 +95,30 @@ describe("the re-sign duty, through the driver", () => {
 		expect(removed.resign).toEqual({ entry: 2, resigned: 1, skipped: 0, unreadable: 1 })
 	}, 60_000)
 
+	test("a lost reply to the remove keeps the re-sign owed, and the next push runs it", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		await seedBob(pack, fixture, 1)
+		const post = pack.relay.appendLog.bind(pack.relay)
+		Object.assign(pack.relay, {
+			appendLog: async (...args: Parameters<typeof post>) => {
+				await post(...args)
+				return { ok: false, code: "sync_relay_unreachable" } as const
+			},
+		})
+		const lost = await removeMember(fixture.session, {
+			spaceId: fixture.spaceId,
+			accountId: "bob",
+		})
+		expect(isAppError(lost) ? lost.body.code : undefined).toBe("sync_relay_unreachable")
+		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toHaveLength(1)
+		const resumed = must(await pushLeaf(fixture.session))
+		expect(resumed.duties).toEqual([
+			{ spaceId: fixture.spaceId, entry: 2, resigned: 1, skipped: 0, unreadable: 0 },
+		])
+		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toEqual([])
+	}, 60_000)
+
 	test("an item whose post never landed is dropped", async () => {
 		const pack = relayPack()
 		const { session, spaceId } = await householdWithBob(pack)

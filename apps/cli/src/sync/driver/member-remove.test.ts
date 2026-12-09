@@ -131,6 +131,8 @@ describe("sync remove refusals", () => {
 		const { session, spaceId } = await adminSpace()
 		const out = await removeMember(session, { spaceId, accountId: "cy" })
 		expect(codeOf(out)).toBe("sync_not_allowed")
+		const dry = await removeMember(session, { spaceId, accountId: "cy", dryRun: true })
+		expect(codeOf(dry)).toBe("sync_not_allowed")
 	}, 60_000)
 })
 

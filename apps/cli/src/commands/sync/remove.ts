@@ -11,7 +11,7 @@ export const remove: Leaf = defineCommand({
 	name: "remove",
 	summary: "Remove a member from a space, and re-sign what they wrote",
 	description:
-		"Posts a remove entry to the space's membership log, then re-signs the removed member's changes under the new epoch with that entry as their cause, so the space stays readable without them. With --dry-run, it only lists what the re-sign would vouch for and writes nothing. To leave a space yourself, use sync leave.",
+		"Posts a remove entry to the space's membership log, then re-signs the removed member's changes under the new epoch with that entry as their cause, so the space stays readable without them. With --dry-run, it only lists what the re-sign would vouch for: it posts no entry and pushes nothing. To leave a space yourself, use sync leave.",
 	positionals: [],
 	input: z.strictObject({
 		space: z.string().min(1).describe("The space's id, as sync spaces lists it."),
@@ -19,7 +19,7 @@ export const remove: Leaf = defineCommand({
 		dryRun: z
 			.boolean()
 			.optional()
-			.describe("Report what the re-sign would vouch for, and write nothing."),
+			.describe("Report what the re-sign would vouch for; post no entry and push nothing."),
 	}),
 	output: removeOutput,
 	examples: [
