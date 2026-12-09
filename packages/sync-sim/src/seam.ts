@@ -1,4 +1,5 @@
 import type { Clock, JsonValue, LogState, RecordState } from "@trajectonomics/sync-core"
+import type { EventOf } from "./events"
 import type { Reply } from "./relay"
 import type { Sim } from "./sim-types"
 
@@ -52,6 +53,17 @@ export interface SimDevice {
 	 * True when the device took it: it holds the space and owes no restore there.
 	 */
 	restore(sim: Sim, space: number, toTick: number): boolean
+	/**
+	 * Appends the membership entry a `member` event names, through the relay. True when the device
+	 * took it: it is online, idle, holds the space and owes no restore there.
+	 */
+	member(sim: Sim, event: EventOf<"member">): boolean
+	/** Takes a copy of a space it has none of (an `add` joined it), as an empty copy. */
+	join(sim: Sim, space: number): void
+	/** The epochs whose keys this device holds for a space, ascending. */
+	epochsOf(space: number): readonly number[]
+	/** Whether the device owes a restore in a space. */
+	owesRestore(space: number): boolean
 	/** The reports of the restores this device has finished, clearing them as it hands them over. */
 	takeRestored(): readonly RestoredReport[]
 	/** Whether a request is in flight. */

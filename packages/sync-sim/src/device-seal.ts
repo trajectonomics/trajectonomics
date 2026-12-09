@@ -10,6 +10,7 @@ import { keysFor } from "./device-log"
 import type { Device, DeviceSpace, Sealed } from "./device-types"
 import type { Account } from "./identities"
 import { signMemo } from "./memo"
+import { administers, roleIn } from "./roles"
 import type { Sim } from "./sim-types"
 import { b64 } from "./wire"
 
@@ -29,8 +30,9 @@ export type Change = {
  * its last push reuses that sealed form: the signature does not cover `base_seq`, so the bytes stand.
  */
 export function encodeChange(sim: Sim, change: Change): Record<string, unknown> {
-	const { space, state, key } = change
-	const cause = space.dirty.get(key) === true ? "restore" : undefined
+	const { space, state, account, key } = change
+	const cause =
+		space.dirty.get(key) === true && administers(roleIn(state, account.id)) ? "restore" : undefined
 	const known = space.sealed.get(key)
 	const reuse =
 		known !== undefined &&
@@ -54,7 +56,12 @@ export function encodeChange(sim: Sim, change: Change): Record<string, unknown> 
 /** Encrypts a record, checks the ciphertext decrypts (ADR 0008, decision 6), and signs the change. */
 function sealRecord(sim: Sim, change: Change, cause: "restore" | undefined): Sealed {
 	const { device, space, state, account, record } = change
-	const keys = keysFor(sim, space.index, state.epoch)
+	const keys = keysFor(sim, space, state.epoch)
+	if (keys === undefined) {
+		throw new Error(
+			`device ${device.index} space ${space.index} epoch ${state.epoch}: no held epoch key`,
+		)
+	}
 	const encrypted = encryptRecord({
 		spaceKey: keys.spaceKey,
 		indexKey: keys.indexKey,

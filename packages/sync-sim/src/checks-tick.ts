@@ -1,3 +1,4 @@
+import { checkKeys } from "./checks-keys"
 import { checkRestores } from "./checks-restore-match"
 import { addFailure, type Sim } from "./sim-types"
 
@@ -11,5 +12,6 @@ export function tickChecks(sim: Sim): void {
 	const leak = sim.relay.leaks[0]
 	if (leak !== undefined) addFailure(sim, "marker-at-relay", leak)
 	for (const device of sim.devices) device.checkTick(sim)
+	checkKeys(sim)
 	checkRestores(sim)
 }

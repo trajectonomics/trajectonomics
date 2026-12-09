@@ -1,4 +1,4 @@
-import type { JsonValue } from "@trajectonomics/sync-core"
+import type { JsonValue, Role } from "@trajectonomics/sync-core"
 
 /**
  * One event a tick runs: plain JSON, with its tick and kind and every choice it makes (the record, the
@@ -17,6 +17,9 @@ export type Edit =
 			readonly legs: readonly Leg[]
 	  }
 
+/** The membership ops a `member` event may write (ADR 0004, decision 2). This PR draws only the first three. */
+export type MemberOp = "add" | "set-role" | "rotate" | "remove" | "key-change"
+
 type Base<K extends string> = { readonly tick: number; readonly kind: K }
 type OnDevice<K extends string> = Base<K> & { readonly device: number }
 type OnSpace<K extends string> = Base<K> & { readonly space: number }
@@ -31,6 +34,15 @@ export type Event =
 			readonly values: readonly [string, string]
 	  })
 	| (OnDevice<"restore"> & OnSpace<"restore"> & { readonly toTick: number })
+	| (OnDevice<"member"> &
+			OnSpace<"member"> & {
+				readonly op: MemberOp
+				/** The account the op names, as an index: none for `rotate`. */
+				readonly target?: number
+				readonly role?: Role
+				/** The target account's key generation, for `key-change` (drawn from PR 3). */
+				readonly generation?: number
+			})
 	| (OnDevice<"push"> & OnSpace<"push">)
 	| (OnDevice<"pull"> & OnSpace<"pull">)
 	| (OnDevice<"sync-device"> & OnSpace<"sync-device">)
@@ -51,6 +63,7 @@ export const EVENT_KINDS: readonly EventKind[] = [
 	"edit",
 	"tie",
 	"restore",
+	"member",
 	"push",
 	"pull",
 	"offline",

@@ -2,6 +2,7 @@ import { TIMEOUT_TICKS } from "./constants"
 import type { Device } from "./device"
 import { retryQuarantine } from "./device-apply"
 import { noteGeneration } from "./device-generation"
+import { finishAppend } from "./device-member"
 import { finishLogRead, finishPull, startPull } from "./device-pull"
 import { finishPush, startPush } from "./device-push"
 import { finishHistory, stepRestore } from "./device-restore"
@@ -53,9 +54,10 @@ export function receiveOf(sim: Sim, device: Device, reply: Reply): void {
 	const space = device.spaces.get(outstanding.space)
 	if (space === undefined) return
 	noteGeneration(sim, space, reply.generation)
-	if (outstanding.op === "push") finishPush(sim, space, outstanding, reply)
+	if (outstanding.op === "push") finishPush(sim, device, space, outstanding, reply)
 	else if (outstanding.op === "log") finishLogRead(sim, device, space, reply, sim.tick)
-	else if (outstanding.op === "history") finishHistory(space, reply)
+	else if (outstanding.op === "history") finishHistory(sim, device, space, reply)
+	else if (outstanding.op === "append") finishAppend(sim, device, space, outstanding, reply)
 	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
 	const owed = space.restore
 	if (outstanding.op === "pull" && owed?.phase === "pull" && device.outstanding === undefined) {

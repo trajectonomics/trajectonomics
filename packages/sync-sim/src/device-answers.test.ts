@@ -4,7 +4,7 @@ import { noteGeneration } from "./device-generation"
 import { finishLogRead, finishPull, startPull } from "./device-pull"
 import { finishPush, startPush } from "./device-push"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
-import { aSim, logOf, modelOf } from "./fixture"
+import { aSim, grantEpochs, logOf, modelOf } from "./fixture"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
 
@@ -16,6 +16,7 @@ function writer(sim: Sim): { readonly device: Device; readonly space: DeviceSpac
 	const space = device.spaces.get(0)
 	if (space === undefined) throw new Error("device 0 is not in space 0")
 	space.log.push(...logOf(sim, 0))
+	grantEpochs(sim, space)
 	return { device, space }
 }
 
@@ -40,8 +41,8 @@ describe("a device's answers to a push", () => {
 		(status) => {
 			const sim = aSim(SEED)
 			sim.net.faults = false
-			const { space, sent } = pushing(sim)
-			finishPush(sim, space, sent, {
+			const { device, space, sent } = pushing(sim)
+			finishPush(sim, device, space, sent, {
 				id: sent.id,
 				status,
 				body: { error: "refused" },
@@ -56,9 +57,9 @@ describe("a device's answers to a push", () => {
 	test("a push refused with any other status throws, so a real refusal shows as an exception", () => {
 		const sim = aSim(SEED)
 		sim.net.faults = false
-		const { space, sent } = pushing(sim)
+		const { device, space, sent } = pushing(sim)
 		const answer = { id: sent.id, status: 400, body: { error: "bad-request" }, generation: null }
-		expect(() => finishPush(sim, space, sent, answer)).toThrow("push refused with 400")
+		expect(() => finishPush(sim, device, space, sent, answer)).toThrow("push refused with 400")
 	})
 
 	test("a pull and a log read answered other than 200 throw", () => {
