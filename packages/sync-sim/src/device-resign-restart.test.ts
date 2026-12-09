@@ -8,6 +8,7 @@ import { finishResignPush } from "./device-resign-push"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
 import type { EventOf } from "./events"
 import { aSim, grantEpochs, logOf, modelOf } from "./fixture"
+import { crashOf } from "./model-tick"
 import { storeOf as relayStore } from "./relay"
 import { decodeChange } from "./relay-decode"
 import { startTick } from "./sim-tick"
@@ -93,6 +94,37 @@ function removing(): {
 }
 
 describe("the re-sign scan's lost and refused answers", () => {
+	test("an append whose answer is lost still owes the re-sign, learned from the log", () => {
+		const sim = aSim(SEED)
+		sim.net.faults = false
+		const victim = withLog(sim, 1)
+		const owner = withLog(sim, 0)
+		startTick(sim)
+		editLocal(victim.device, victim.space, sim.tick, "note", "n-1", [["body", "victim-1"]])
+		startPush(sim, victim.device, victim.space, sim.tick)
+		drain(sim, 1)
+		const relay = relayStore(sim.relay, 0)
+		const beforeN = relay.meta()?.state?.n ?? 0
+		expect(memberOf(sim, owner.device, ev(0, { op: "remove", target: 1 }))).toBe(true)
+		// Step until the relay accepted the append, then lose answer + slot (a crash).
+		for (let step = 0; step < 120 && (relay.meta()?.state?.n ?? 0) <= beforeN; step++) {
+			startTick(sim)
+		}
+		const sent = owner.device.outstanding
+		if (sent?.op !== "append") throw new Error("the append was not accepted with its answer lost")
+		sim.net.queue = sim.net.queue.filter(
+			(message) => !(message.dir === "down" && message.body.includes(`"id":"${sent.id}"`)),
+		)
+		crashOf(owner.device)
+		sim.devices[0]?.sync(sim, 0, "pull")
+		drain(sim, 0)
+		const entry = owner.space.log.find((candidate) => candidate.kind === "remove")?.n
+		const row = rowOf(sim, "n-1")
+		expect(row.author).toBe("acc-0")
+		expect(row.cause).toBe(entry)
+		expect(sim.failures).toEqual([])
+	})
+
 	test("a push that is never answered restarts the scan and still re-signs the row", () => {
 		const { sim, owner, sent } = removing()
 		// The push is lost before it reaches the relay: its queued message goes, and the

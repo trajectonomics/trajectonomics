@@ -33,14 +33,30 @@ export function pushIdOf(device: Device): string | undefined {
 	return request?.op === "push" ? request.id : undefined
 }
 
+/**
+ * An append whose answer never arrives leaves its outcome unknown at the device: the relay may
+ * have accepted it. The copy marks `needsLog`, so its next sync reads the log and learns the
+ * entry — and owes the re-sign for its own remove/demotion entries there — before anything else.
+ */
+function markAppendUnknown(device: Device): void {
+	const request = device.outstanding
+	if (request?.op !== "append") return
+	const copy = device.spaces.get(request.space)
+	if (copy !== undefined) copy.needsLog = true
+}
+
 /** A request that has waited past the timeout is dropped. */
 export function expireOf(sim: Sim, device: Device): void {
 	const sent = device.outstanding?.sent
-	if (sent !== undefined && sim.tick - sent >= TIMEOUT_TICKS) device.outstanding = undefined
+	if (sent !== undefined && sim.tick - sent >= TIMEOUT_TICKS) {
+		markAppendUnknown(device)
+		device.outstanding = undefined
+	}
 }
 
 /** A crash loses the request the device has in flight. */
 export function crashOf(device: Device): void {
+	markAppendUnknown(device)
 	device.outstanding = undefined
 }
 

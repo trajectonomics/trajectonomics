@@ -23,7 +23,7 @@ export function actOn(sim: Sim, device: Device, mayPush: boolean): boolean {
 	if (steppedResign(sim, device, ordered)) return false
 	if (steppedRestore(sim, device, ordered)) return false
 	for (const space of ordered) {
-		if (space.cleanEpoch !== sim.epoch) {
+		if (pullOwed(sim, space)) {
 			startPull(sim, device, space, sim.tick)
 			return false
 		}
@@ -33,6 +33,11 @@ export function actOn(sim: Sim, device: Device, mayPush: boolean): boolean {
 		}
 	}
 	return false
+}
+
+/** A pull is owed when the last pull is not clean since the latest push, or a log read is owed. */
+function pullOwed(sim: Sim, space: DeviceSpace): boolean {
+	return space.cleanEpoch !== sim.epoch || space.needsLog
 }
 
 /** Steps the first owed re-sign, before anything else. True when one was owed (stepped or waiting). */
@@ -73,9 +78,10 @@ function isWriter(sim: Sim, device: Device, index: number): boolean {
 }
 
 /**
- * The device's part of the drained check: nothing in flight, no re-sign owed, and every writer's
- * dirty records pushed. A dirty record blocked by a waiting change counts as blocked, not unpushed:
- * it stays dirty for the re-sign that supersedes the waiting change.
+ * The device's part of the drained check: nothing in flight, no re-sign owed, no log read owed
+ * (`needsLog` — an unanswered append's outcome is unknown until the log is read, however clean the
+ * pull), and every writer's dirty records pushed. A dirty record blocked by a waiting change
+ * counts as blocked, not unpushed: it stays dirty for the re-sign that supersedes the waiting change.
  */
 export function drainedOf(sim: Sim, device: Device): boolean {
 	if (device.outstanding !== undefined) return false
@@ -83,6 +89,7 @@ export function drainedOf(sim: Sim, device: Device): boolean {
 		(space) =>
 			(space.restore === undefined || waitsOnClock(space)) &&
 			space.resign.length === 0 &&
+			!space.needsLog &&
 			space.cleanEpoch === sim.epoch &&
 			(isBlocked(space) || !pushableDirty(sim, space) || !isWriter(sim, device, space.index)),
 	)

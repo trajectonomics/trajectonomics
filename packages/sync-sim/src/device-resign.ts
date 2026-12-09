@@ -1,7 +1,8 @@
-import { type LogEntry, type LogState, memberOf, resignTargets } from "@trajectonomics/sync-core"
+import { type LogEntry, type LogState, memberOf } from "@trajectonomics/sync-core"
 import { raiseGeneration } from "./account-keys"
 import { logStateOf } from "./device-log"
 import { startLogRead } from "./device-logread"
+import { oweOwnEntries } from "./device-resign-owe"
 import { finishResignPage } from "./device-resign-page"
 import { sendScanPull } from "./device-resign-pull"
 import { finishResignPush } from "./device-resign-push"
@@ -10,18 +11,6 @@ import type { Device, DeviceSpace, Outstanding } from "./device-types"
 import type { Reply } from "./relay"
 import { roleIn, writes } from "./roles"
 import { accountOf, type Sim } from "./sim-types"
-
-/**
- * What an accepted `remove`, or a `set-role` that takes writing away, obliges its author to
- * re-sign: the targets sync-core's `resignTargets` names from the state before the entry. A
- * `rotate` owes nothing here: it re-signs only leavers, and the sim never draws `leave`, so its
- * pending-rotation set is always empty.
- */
-export function oweForAppend(space: DeviceSpace, entry: LogEntry, stateBefore: LogState): void {
-	if (entry.kind !== "remove" && entry.kind !== "set-role") return
-	const targets = resignTargets(stateBefore, entry)
-	if (targets.length > 0) oweResign(space, entry.n, targets, "remove")
-}
 
 /**
  * The key-changes in a batch of newly read entries that replaced this device's own account's
@@ -38,6 +27,7 @@ export function noteKeyChanges(
 ): void {
 	for (const entry of entries) raiseGeneration(sim, entry)
 	const mine = accountOf(sim, device).id
+	oweOwnEntries(sim, space, mine, entries)
 	const before =
 		stateBefore === undefined ? undefined : memberOf(stateBefore, mine)?.public_keys.ed25519
 	const replaced = replacedKeyEntries(entries, mine, before)
