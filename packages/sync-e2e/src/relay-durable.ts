@@ -2,13 +2,9 @@ import { cpSync, existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { randomHex } from "./random"
 import type { Backup, Relay, RestoreScope } from "./relay"
+import { spaceIdsOf } from "./relay-api"
 import { DurableChild } from "./relay-durable-child"
-import {
-	markRestored,
-	replaceAllStorage,
-	replaceSpaceObject,
-	spaceIdsOf,
-} from "./relay-durable-restore"
+import { markRestored, replaceAllStorage, replaceSpaceObject } from "./relay-durable-restore"
 import { makeTempDir } from "./temp"
 
 export type DurableRelayOptions = {
@@ -61,6 +57,7 @@ export async function startDurableRelay(options: DurableRelayOptions): Promise<R
 		},
 		restore: (backup, scope) => restoreDurable(child, options, adminToken, backup, scope),
 		restoresOneSpace: true,
+		secrets: () => [{ label: "admin token", text: adminToken }],
 	}
 }
 

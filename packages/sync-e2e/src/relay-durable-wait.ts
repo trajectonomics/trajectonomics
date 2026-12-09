@@ -13,8 +13,19 @@ export function killGroup(proc: ChildProcess, signal: NodeJS.Signals | number): 
 	}
 }
 
-/** A promise for a child's exit code. */
+/** Whether a child has already exited, by its exit code or the signal that killed it. */
+export function hasExited(proc: ChildProcess): boolean {
+	return proc.exitCode !== null || proc.signalCode !== null
+}
+
+/**
+ * A promise for a child's exit code. Taken after the child exited, it resolves at once instead of waiting
+ * for an `exit` event that has already fired; `DurableChild` also takes it at spawn, so `stop` never
+ * depends on when it is called.
+ */
 export function exitedOf(proc: ChildProcess): Promise<number> {
+	if (proc.exitCode !== null) return Promise.resolve(proc.exitCode)
+	if (proc.signalCode !== null) return Promise.resolve(-1)
 	return new Promise((resolve) => proc.once("exit", (code) => resolve(code ?? -1)))
 }
 

@@ -29,4 +29,6 @@ export type Relay = {
 	restore(backup: Backup, scope: RestoreScope): Promise<void>
 	/** Whether `restore` can put back one space without the rest (`false` for the self-hosted relay). */
 	readonly restoresOneSpace: boolean
+	/** Secrets the relay holds, which the world registers as privacy needles. Absent when it holds none. */
+	secrets?(): readonly { readonly label: string; readonly text: string }[]
 }

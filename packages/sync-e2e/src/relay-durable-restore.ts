@@ -15,6 +15,12 @@ export function replaceAllStorage(storageDir: string, backupDir: string): void {
 export function replaceSpaceObject(storageDir: string, backupDir: string): void {
 	const live = spaceObjectSet(storageDir)
 	const saved = spaceObjectSet(backupDir)
+	if (live.hash !== saved.hash) {
+		throw new Error(
+			`the live space object ${live.hash} does not match the backup's ${saved.hash}; ` +
+				"refusing to copy its files under another name",
+		)
+	}
 	for (const file of objectFiles(live.folder, live.hash)) rmSync(file, { force: true })
 	for (const file of objectFiles(saved.folder, saved.hash)) {
 		cpSync(file, join(live.folder, file.slice(saved.folder.length + 1)))
@@ -52,18 +58,6 @@ function findDir(dir: string, matches: (name: string) => boolean): string | unde
 		if (hit !== undefined) return hit
 	}
 	return undefined
-}
-
-/** The space ids `GET /v1/me` lists for the bearer token's account. */
-export async function spaceIdsOf(url: string, token: string): Promise<string[]> {
-	const response = await fetch(`${url}/v1/me`, { headers: { authorization: `Bearer ${token}` } })
-	if (!response.ok) throw new Error(`GET /v1/me answered ${response.status}`)
-	const body = (await response.json()) as { spaces?: unknown }
-	const spaces = Array.isArray(body.spaces) ? body.spaces : []
-	return spaces.flatMap((entry) => {
-		const id = (entry as { space_id?: unknown }).space_id
-		return typeof id === "string" ? [id] : []
-	})
 }
 
 /**

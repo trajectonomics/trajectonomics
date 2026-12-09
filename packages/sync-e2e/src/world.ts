@@ -56,6 +56,7 @@ export async function createWorld(options: WorldOptions): Promise<World> {
 			needles: [
 				{ label: "relay token", text: token },
 				{ label: "sync password", text: password },
+				...(relay.secrets?.() ?? []),
 			],
 			memos: [],
 			keep: process.env["SYNC_E2E_KEEP"] === "1",
@@ -97,11 +98,10 @@ function worldOf(
 		},
 		memo: (text) => {
 			memoCount += 1
-			const value = `${text} ${randomTag(12)}`
-			const needle: Needle = { label: `memo #${memoCount}`, text: value }
+			const needle: Needle = { label: `memo #${memoCount}`, text: `${text} ${randomTag(12)}` }
 			state.needles.push(needle)
 			state.memos.push(needle)
-			return value
+			return needle.text
 		},
 		amount: (minorUnits) => {
 			amountCount += 1

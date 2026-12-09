@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { track, untrack } from "./children"
-import { exitedOf, exitedWithin, killGroup, waitUntil } from "./relay-durable-wait"
+import { exitedOf, exitedWithin, hasExited, killGroup, waitUntil } from "./relay-durable-wait"
 import { LogBuffer } from "./relay-env"
 import { freePort, RELAY_WRANGLER_CONFIG, varArgs, wranglerBin } from "./wrangler"
 
@@ -23,6 +23,7 @@ export class DurableChild {
 	readonly logs: LogBuffer = new LogBuffer()
 	#settings: DurableSettings
 	#proc: ChildProcess | undefined
+	#exited: Promise<number> | undefined
 	#port: number | undefined
 	#killable: { kill(signal?: NodeJS.Signals | number): void } | undefined
 
@@ -64,6 +65,9 @@ export class DurableChild {
 			detached: true,
 		})
 		this.#proc = proc
+		// Taken at spawn, before anything can await: an `exit` listener attached later in `stop` would
+		// never fire for a wrangler that crashed on its own, and `stop` would hang.
+		this.#exited = exitedOf(proc)
 		const killable = {
 			kill: (signal?: NodeJS.Signals | number) => killGroup(proc, signal ?? "SIGKILL"),
 		}
@@ -81,16 +85,22 @@ export class DurableChild {
 		}
 	}
 
-	/** Stops the process group with SIGTERM, then SIGKILL after a grace period, and awaits the exit. */
+	/**
+	 * Stops the process group with SIGTERM, then SIGKILL after a grace period, and awaits the exit taken at
+	 * spawn. A child that already exited stops at once: its `exit` event has fired, so nothing is awaited.
+	 */
 	async stop(): Promise<void> {
 		const proc = this.#proc
 		if (proc === undefined) return
 		this.#proc = undefined
-		const exited = exitedOf(proc)
+		const exited = this.#exited
+		this.#exited = undefined
+		const killable = this.#killable
+		this.#killable = undefined
+		if (killable !== undefined) untrack(killable)
+		if (hasExited(proc) || exited === undefined) return
 		killGroup(proc, "SIGTERM")
 		if ((await exitedWithin(exited, STOP_GRACE_MS)) === undefined) killGroup(proc, "SIGKILL")
 		await exited
-		if (this.#killable !== undefined) untrack(this.#killable)
-		this.#killable = undefined
 	}
 }
