@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::sync::adapter::copy;
 use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay::{Failure, LogEnvelope, PULL_LIMIT, RelayPort, Reply};
+use crate::sync::adapter::share::detach::{detach_space, tombstoned_spaces};
 use crate::sync::adapter::share::ledger::latest_add_author;
 use crate::sync::adapter::store::{self, JoinRow};
 use crate::sync::adapter::{OsRandom, RunReport, Session, now_ms};
@@ -28,7 +29,7 @@ use crate::sync::core::log_state::member_of;
 use crate::sync::core::merge::RecordState;
 use crate::sync::engine::convert::to_serde;
 use crate::sync::engine::share::accept::accept as share_accept;
-use crate::sync::engine::share::depart::writes_in;
+use crate::sync::engine::share::depart::{departure_of, writes_in};
 use crate::sync::engine::share::join_request::PendingJoin;
 use crate::sync::engine::state::EnvelopeWire;
 use crate::sync::engine::{EngineState, Env, Input, Keyring, Output, RecordWire, Request, step};
@@ -320,6 +321,9 @@ pub struct Run<'a, R: RelayPort> {
     checking_deleted: bool,
     /// Records this run wrote into the database: the mapper's written count, summed over the run's commits.
     applied: usize,
+    /// True once this run detached a space after the personal space's last pass: the tombstones and any ledger moved home
+    /// are in the personal space's state but not pushed yet, so the run makes one more personal pass.
+    personal_stale: bool,
 }
 
 /// What one pending-join scan came to. `BudgetSpent` and `Unknown` are no answer at all — the scan did not finish,
@@ -361,6 +365,7 @@ impl<'a, R: RelayPort> Run<'a, R> {
             lost: false,
             checking_deleted: false,
             applied: 0,
+            personal_stale: false,
         }
     }
 
@@ -403,6 +408,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// pass that learns mid-run that its space was deleted ends only that pass, and the run goes on.
     async fn sync_spaces(&mut self) -> Result<(), Stop> {
         self.scan_pending_joins().await;
+        // A space another device of the account detached is detached before any pass runs on it (cli ADR 0095, section 11).
+        self.detach_tombstoned()?;
         let ledger = self.session.ledger_space.clone();
         let personal = self.session.personal_space.clone();
         let mut done: BTreeSet<String> = BTreeSet::new();
@@ -425,14 +432,18 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 Err(_) if self.space_deleted() => {}
                 Err(stop) => return Err(stop),
             }
-            done.insert(personal);
+            done.insert(personal.clone());
         }
         self.handle_ledger_pointer().await?;
         // Every other accepted space, by space id. The ledger the pointer just switched to is not among them: it
         // syncs on the next run (and `spaces_to_sync` would now list it first, so it is excluded here too).
         let switched_to = self.session.ledger_space.clone();
         for space in self.session.spaces_to_sync() {
-            if done.contains(&space) || space == switched_to {
+            // A space an earlier pass in this run detached is no longer held, and is not synced again.
+            if done.contains(&space)
+                || space == switched_to
+                || !self.session.spaces.contains_key(&space)
+            {
                 continue;
             }
             self.space = space.clone();
@@ -443,7 +454,36 @@ impl<'a, R: RelayPort> Run<'a, R> {
             }
             done.insert(space);
         }
+        // A departure after the personal pass wrote its tombstones and any moved ledger rows into the personal space: this
+        // one more personal pass sends them, and detaches the spaces another device of the account tombstoned.
+        self.detach_tombstoned()?;
+        if self.personal_stale && self.session.spaces.contains_key(&personal) {
+            self.space = personal;
+            self.sync_pass().await?;
+        }
         Ok(())
+    }
+
+    /// Detaches every space this phone holds that the personal space has tombstoned a `sync.joined` for (cli ADR 0095, section
+    /// 11): another device of the account left it or detached it, and that tombstone reached this phone. Reported as `other-device`.
+    fn detach_tombstoned(&mut self) -> Result<(), Stop> {
+        for space in tombstoned_spaces(self.session) {
+            self.depart(&space, "other-device")?;
+        }
+        Ok(())
+    }
+
+    /// Detaches one departed or tombstoned space (cli ADR 0095, section 11), then marks the personal space as needing a pass: the
+    /// detach wrote its tombstones, and any ledger it moved home, into the personal space. A store failure drops the session,
+    /// since the state the run holds may then be ahead of the database.
+    fn depart(&mut self, space: &str, reason: &'static str) -> Result<(), Stop> {
+        self.personal_stale = true;
+        detach_space(self.db, self.session, space, reason).map_err(|code| {
+            if code == STORE_FAILED {
+                self.lost = true;
+            }
+            Stop::Problem(code.to_string())
+        })
     }
 
     /// Follows the pointer, but never lets an unreadable ledger space stop the run (ADR 0010, decision 7: a ledger
@@ -724,11 +764,27 @@ impl<'a, R: RelayPort> Run<'a, R> {
     async fn sync_pass(&mut self) -> Result<(), Stop> {
         // Whether this pass pushed is per space: the settle-and-compare step follows only this space's push.
         self.pushed = false;
+        // A personal pass pushes whatever a departure earlier in this run wrote into the personal space.
+        if self.space == self.session.personal_space {
+            self.personal_stale = false;
+        }
         // A batch an earlier run sent and never settled (the app was killed during the push) is unknown here. Its records
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
         self.daily_copy();
         let log_fresh = self.log_step().await?;
+        // A departure is read off the log that this step adopted (cli ADR 0095, section 11). The space is detached, and this pass
+        // ends with no recheck, pull, duties, push or comparison on it.
+        if log_fresh && self.space != self.session.personal_space {
+            let reason = self
+                .session
+                .space(&self.space)
+                .and_then(|synced| departure_of(&synced.state, &self.session.personal_space));
+            if let Some(reason) = reason {
+                let space = self.space.clone();
+                return self.depart(&space, reason);
+            }
+        }
         let outputs = self.step(Input::Recheck)?;
         self.drain(outputs).await?;
         self.record_local().await?;

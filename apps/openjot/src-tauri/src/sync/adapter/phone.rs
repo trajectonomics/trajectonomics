@@ -114,6 +114,9 @@ enum Request {
         account_id: String,
         dry_run: bool,
     },
+    Leave {
+        space_id: String,
+    },
 }
 
 /// Runs one command on the phone in `dir`, with `stdin` as its input: `sync-phone <dir> <command>`. `relay_of` builds the relay
@@ -289,6 +292,9 @@ fn parse(command: &str, stdin: &str) -> Result<Request, String> {
                 dry_run,
             })
         }
+        "leave" => Ok(Request::Leave {
+            space_id: text(&object(stdin)?, "spaceId")?,
+        }),
         _ => Err("unknown command".to_string()),
     }
 }
@@ -561,6 +567,17 @@ fn execute<R: InviteRelay>(
                     ("unreadable", json!(reply.unreadable)),
                 ],
             }
+        }
+        Request::Leave { space_id } => {
+            let reply = block_on(share_commands::leave_command(
+                &db, &service, space_id, relay_of,
+            ))?;
+            vec![
+                ("spaceId", json!(reply.space_id)),
+                ("kind", json!(reply.kind)),
+                ("n", json!(reply.n)),
+                ("ledgerMoved", json!(reply.ledger_moved)),
+            ]
         }
     };
     Ok(fields)

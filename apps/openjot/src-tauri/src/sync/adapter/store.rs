@@ -299,6 +299,37 @@ pub fn drop_join(conn: &Connection, space_id: &str) -> Result<(), String> {
         .map_err(|e| format!("drop the join: {e}"))
 }
 
+/// Drops one departed space's rows in one transaction: its `sync_spaces` row, which holds its engine state and its owed
+/// re-sign list (`resign_json`), and any pending join it had (cli ADR 0095, section 11).
+pub fn drop_space_rows(tx: &Transaction<'_>, space_id: &str) -> Result<(), String> {
+    tx.execute(
+        "DELETE FROM sync_spaces WHERE space_id = ?1",
+        params![space_id],
+    )
+    .map_err(|e| format!("drop the space: {e}"))?;
+    tx.execute(
+        "DELETE FROM sync_joins WHERE space_id = ?1",
+        params![space_id],
+    )
+    .map_err(|e| format!("drop the join: {e}"))?;
+    Ok(())
+}
+
+/// Names the space the ledger syncs with, in the device's row (ADR 0010, decision 7), inside the caller's transaction.
+pub fn set_ledger_space(tx: &Transaction<'_>, space_id: &str) -> Result<(), String> {
+    let changed = tx
+        .execute(
+            "UPDATE sync_engine SET ledger_space = ?1 WHERE id = 1",
+            params![space_id],
+        )
+        .map_err(|e| format!("move the ledger: {e}"))?;
+    if changed == 1 {
+        Ok(())
+    } else {
+        Err("move the ledger: no sync_engine row".to_string())
+    }
+}
+
 fn space_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SpaceRow> {
     Ok(SpaceRow {
         space_id: row.get(0)?,

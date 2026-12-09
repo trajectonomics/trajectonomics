@@ -10,6 +10,7 @@
 //! `join` joins and accepts, and `commands` holds the Tauri wrappers both callers share.
 
 pub mod commands;
+pub mod detach;
 pub mod duties;
 pub mod entry;
 pub mod invites;
@@ -44,12 +45,12 @@ pub(crate) use entry::adopt_whole_log;
 
 pub(crate) use commands::{
     accept_command, admit_command, create_space_command, decline_command, invite_command,
-    join_space_command, remove_command, requests_command,
+    join_space_command, leave_command, remove_command, requests_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
-pub use members::{RemoveOutcome, remove};
 pub use join::{accept, join_space};
 pub use ledger::{ledger_is_empty, switch_ledger};
+pub use members::{LeaveReply, RemoveOutcome, leave, remove};
 pub use records::{delete_share_record, write_share_records};
 
 const STORE_FAILED: &str = "store-failed";
@@ -64,6 +65,8 @@ const BAD_RECORD: &str = "bad-record";
 const NOT_SET_UP: &str = "not-set-up";
 const PERSONAL_SPACE: &str = "personal-space";
 const MEMBER_UNKNOWN: &str = "member-unknown";
+const NOT_A_MEMBER: &str = "not-a-member";
+const OWNER_CANNOT_LEAVE: &str = "owner-cannot-leave";
 const REMOVE_SELF: &str = "remove-self";
 const ALREADY_IN_HOUSEHOLD: &str = "already-in-household";
 const JOIN_NEEDS_EMPTY_LEDGER: &str = "join-needs-empty-ledger";

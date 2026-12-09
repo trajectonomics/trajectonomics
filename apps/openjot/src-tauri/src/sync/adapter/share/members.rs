@@ -3,6 +3,9 @@
 //! owes runs as a duty in the same command. The dry run writes no entry and pushes no re-sign: it runs
 //! one sync, then scans and classifies what the re-sign would vouch for, with the member as the only
 //! target at the next entry number and the current highest seq as cutoff.
+//!
+//! Leaving a space (`sync_leave`; cli ADR 0095, section 11) is the member's own side of the same story: one sync, the `leave`
+//! entry, the detach (which moves the ledger home when the space held it), and one more sync for the personal space.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -10,15 +13,17 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use serde::Serialize;
 
+use super::detach::detach_space;
 use super::entry::{Append, append_entry};
 use super::resign::{ResignSummary, scan};
 use super::*;
 use crate::sync::adapter::Session;
 use crate::sync::adapter::commands::{run_inside, run_sync};
 use crate::sync::adapter::relay::RelayPort;
+use crate::sync::adapter::store;
 use crate::sync::core::jcs::{JsonObject, JsonValue};
 use crate::sync::core::log_draft::check_draft;
-use crate::sync::core::log_rules::Kind;
+use crate::sync::core::log_rules::{Kind, Role};
 use crate::sync::core::log_state::{Draft, LogState, member_of};
 use crate::sync::core::order::compare_utf8;
 use crate::sync::engine::share::entry::entry_code;
@@ -233,4 +238,108 @@ async fn dry_run_remove<R: RelayPort>(
         skipped,
         unreadable,
     }))
+}
+
+/// What leaving a space answers (`sync_leave`): the space, its kind, the number of the `leave` entry (the space's log head when this
+/// account had already been removed, so no entry was posted), and whether the ledger moved home with the leave.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeaveReply {
+    pub space_id: String,
+    pub kind: String,
+    pub n: i64,
+    pub ledger_moved: bool,
+}
+
+/// What the leave preflight reads from the stored state.
+struct LeaveCheck {
+    kind: String,
+    ledger_moved: bool,
+    /// The space's log head before leaving: the number a reply gives when no `leave` entry is posted.
+    n: i64,
+}
+
+/// The leave preflight (cli ADR 0095, section 11), from the stored state: the space is held, it is not the personal space, this
+/// account is a member, and this account is not the owner, who may not leave.
+fn leave_preflight(
+    db: &Mutex<Connection>,
+    session: &Session,
+    space_id: &str,
+) -> Result<LeaveCheck, &'static str> {
+    let space = session.space(space_id).ok_or(SPACE_UNKNOWN)?;
+    if space_id == session.personal_space {
+        return Err(PERSONAL_SPACE);
+    }
+    let member = member_of(&space.state.log_state, &session.account_id).ok_or(NOT_A_MEMBER)?;
+    if member.role == Role::Owner {
+        return Err(OWNER_CANNOT_LEAVE);
+    }
+    let kind = {
+        let conn = db.lock().map_err(|_| STORE_FAILED)?;
+        store::load_space(&conn, space_id)
+            .map_err(|_| STORE_FAILED)?
+            .ok_or(SPACE_UNKNOWN)?
+            .kind
+    };
+    Ok(LeaveCheck {
+        kind,
+        ledger_moved: session.ledger_space == space_id,
+        n: space.state.log_state.n,
+    })
+}
+
+/// Leaves a space (`sync_leave`; cli ADR 0095, section 11): the preflight from the stored state; one sync, so this account's last
+/// edits go out while it still can; the `leave` entry; the detach, which moves the ledger home when the space held it; and one more
+/// sync, so the personal space's tombstones and moved rows go out too. An account removed meanwhile still detaches (the detach is
+/// idempotent), and a space the sync above already detached is not detached again.
+pub async fn leave<R: RelayPort>(
+    db: &Mutex<Connection>,
+    copies: Option<&Path>,
+    session: &mut Session,
+    relay: &R,
+    space_id: &str,
+) -> Result<LeaveReply, &'static str> {
+    let checked = leave_preflight(db, session, space_id)?;
+    run_inside(db, copies, session, relay).await?;
+    let n = if session.space(space_id).is_none() {
+        // The run above already saw our removal and detached the space.
+        checked.n
+    } else {
+        let me = session.account_id.clone();
+        let body: JsonObject = Vec::new();
+        let wanted = move |state: &LogState| {
+            member_of(state, &me).is_some_and(|member| member.role != Role::Owner)
+        };
+        match append_entry(db, session, relay, space_id, Kind::Leave, &body, wanted).await {
+            Ok(Append::Done(appended)) => appended.n,
+            Ok(Append::Skipped) => {
+                // The refreshed log no longer wants a leave from this account: it was removed, or it owns the space now.
+                let owner = session
+                    .space(space_id)
+                    .and_then(|space| member_of(&space.state.log_state, &session.account_id))
+                    .is_some_and(|member| member.role == Role::Owner);
+                if owner {
+                    return Err(OWNER_CANNOT_LEAVE);
+                }
+                checked.n
+            }
+            // The draft found no member for this account: it was removed meanwhile.
+            Err(code) if code == MEMBER_UNKNOWN || code == NOT_A_MEMBER => checked.n,
+            Err(code) => return Err(code),
+        }
+    };
+    // The run above detaches the space when the log showed this account removed, so the space may already be gone.
+    if session.space(space_id).is_some() {
+        detach_space(db, session, space_id, "left")?;
+    }
+    let outcome = run_sync(db, copies, session, relay).await;
+    if outcome.lost {
+        return Err(STORE_FAILED);
+    }
+    Ok(LeaveReply {
+        space_id: space_id.to_string(),
+        kind: checked.kind,
+        n,
+        ledger_moved: checked.ledger_moved,
+    })
 }
