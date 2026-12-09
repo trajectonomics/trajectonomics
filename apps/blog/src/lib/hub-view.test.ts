@@ -72,7 +72,7 @@ describe("the Thai hub's view", () => {
 	test("says the copy verbatim, title, description, heading and intro", () => {
 		expect(view.title).toBe("คู่มือ OpenJot แอปจดรายรับรายจ่ายฟรี อ่านสลิปให้เอง · Trajectonomics")
 		expect(view.description).toBe(
-			"รวมคู่มือ OpenJot แอป Android ฟรีที่อ่านสลิปธนาคารไทยแล้วจดรายรับรายจ่ายให้เอง ตั้งแต่ติดตั้ง ตั้งงบ นำเข้าบิลบัตรเครดิต ไปจนถึงเทียบกับแอปอื่น",
+			"รวมคู่มือ OpenJot แอป Android ฟรีที่อ่านสลิปธนาคารไทยแล้วจดรายรับรายจ่ายให้เอง ตั้งแต่ติดตั้ง ตั้งงบ นำเข้าใบแจ้งยอดบัตรเครดิต ไปจนถึงเทียบกับแอปอื่น",
 		)
 		expect(view.heading).toBe("คู่มือ OpenJot แอปจดรายรับรายจ่ายที่อ่านสลิปให้เอง")
 		expect(view.intro).toBe(
