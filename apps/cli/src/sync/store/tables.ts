@@ -43,7 +43,12 @@ export type SpaceMeta = {
 	logState: JsonObject
 	sync: JsonObject[]
 	restore: string[] | null
+	/** The re-signs owed on this space, written before their entry is posted (cli ADR-0095 §10). Absent in a row saved before it existed. */
+	resign?: readonly ResignOwed[]
 }
+
+/** A re-sign this device owes for one log entry: its number, and the relay `seq` cutoff it vouches up to. */
+export type ResignOwed = { readonly n: number; readonly cutoff: number }
 
 /** One space's `sync_state` row. */
 export type SpaceState = { spaceId: string; kind: SpaceKind; meta: SpaceMeta }

@@ -41,6 +41,7 @@ export const accept: Leaf = defineCommand({
 		"sync_keys_missing",
 		"sync_busy",
 		"sync_push_conflict",
+		"sync_resign_refused",
 		"sync_copy_failed",
 		"sync_self_check_failed",
 		"sync_not_set_up",

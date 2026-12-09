@@ -30,6 +30,7 @@ export function spaceMetaOf(
 		logState: state.logState as unknown as JsonObject,
 		sync: state.sync as unknown as JsonObject[],
 		restore: state.restore === undefined ? null : [...state.restore].sort(compareUtf8),
+		resign: previous?.resign ?? [],
 	}
 }
 

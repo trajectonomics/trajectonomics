@@ -27,8 +27,21 @@ export type CycleOutput = {
 /** `sync pull`: the cycle, and the devices whose comparison disagreed. */
 export type PullOutput = CycleOutput & { disagree: string[] }
 
-/** `sync push`: the records pushed and the rounds that took, then the last cycle. */
-export type PushOutput = CycleOutput & { pushed: number; rounds: number }
+/** One re-sign duty a push ran: its space and entry, and what it resigned, skipped and found unreadable. */
+export type DutyOutput = {
+	spaceId: string
+	entry: number
+	resigned: number
+	skipped: number
+	unreadable: number
+}
+
+/** `sync push`: the records pushed, the rounds that took, the re-sign duties run, then the last cycle. */
+export type PushOutput = CycleOutput & {
+	pushed: number
+	rounds: number
+	duties: { resigned: DutyOutput[] }
+}
 
 const refSchema = z.strictObject({
 	type: z.string().describe("The record's type, such as account or transaction."),
@@ -96,8 +109,21 @@ export const pullOutput: z.ZodType<PullOutput> = z.strictObject({
 	disagree: z.array(z.string()).describe("Device ids that disagree with this device's comparison."),
 })
 
+const dutySchema = z.strictObject({
+	spaceId: z.string().describe("The space whose entry owed the re-sign."),
+	entry: z.number().int().describe("The membership entry number the re-sign vouches under."),
+	resigned: z.number().int().describe("Changes re-signed and accepted by the relay."),
+	skipped: z.number().int().describe("Changes skipped because this device holds them pending."),
+	unreadable: z.number().int().describe("Changes this device could not read or the relay refused."),
+})
+
 export const pushOutput: z.ZodType<PushOutput> = z.strictObject({
 	...cycleShape,
 	pushed: z.number().int().describe("How many records were pushed."),
 	rounds: z.number().int().describe("How many rounds of prepare, push and answer ran."),
+	duties: z
+		.strictObject({
+			resigned: z.array(dutySchema).describe("The re-sign duties this push ran, in entry order."),
+		})
+		.describe("The re-sign duties owed on this device's spaces."),
 })

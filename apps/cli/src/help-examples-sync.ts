@@ -44,6 +44,7 @@ export const SYNC_SETUPS: Record<string, Setup> = {
 	"sync requests": SYNCED,
 	"sync invite": SYNCED,
 	"sync members": SYNCED,
+	"sync remove": SYNCED,
 	"sync accept": SYNCED,
 	"sync admit": SYNCED,
 	"sync decline": SYNCED,
@@ -62,6 +63,7 @@ export const SYNC_STDIN: Record<string, string> = {
 export const SYNC_EXIT: Record<string, number> = {
 	[`${PROGRAM_NAME} sync invite --space 0123456789abcdef0123456789abcdef`]: 2,
 	[`${PROGRAM_NAME} sync members --space 0123456789abcdef0123456789abcdef`]: 2,
+	[`${PROGRAM_NAME} sync remove --space 0123456789abcdef0123456789abcdef --member acct-1 --json`]: 2,
 	[`${PROGRAM_NAME} sync accept 0123456789abcdef0123456789abcdef --code 000000`]: 2,
 	[`${PROGRAM_NAME} sync admit 0123456789abcdef0123456789abcdef --code 000000`]: 2,
 	[`${PROGRAM_NAME} sync decline 0123456789abcdef0123456789abcdef`]: 2,

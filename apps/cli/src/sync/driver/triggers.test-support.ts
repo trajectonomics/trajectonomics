@@ -10,6 +10,7 @@ import { emptyRelay } from "./relay-stubs-testing"
 import type { Session } from "./session"
 import { makeKeys, otherWriterAddsAccount } from "./session-testing"
 import { type KeyRaised, keyTriggers } from "./triggers-keys.test-support"
+import { type MembersRaised, membersTriggers } from "./triggers-members.test-support"
 import { type SharingRaised, shareTriggers } from "./triggers-share.test-support"
 import { device, fresh, NOW, type Probe } from "./triggers-shared.test-support"
 import { type TrustRaised, trustTriggers } from "./triggers-trust.test-support"
@@ -18,7 +19,7 @@ import { type TrustRaised, trustTriggers } from "./triggers-trust.test-support"
 type PullRaised = "sync_not_set_up" | "sync_busy" | "sync_push_conflict" | "sync_copy_failed"
 
 /** The codes the driver raises: each one's trigger reaches it through the real path (ADR-0095 §1 to §10). */
-export type DriverRaised = KeyRaised | TrustRaised | SharingRaised | PullRaised
+export type DriverRaised = KeyRaised | TrustRaised | SharingRaised | MembersRaised | PullRaised
 
 /** One trigger per driver code: a real driver call that fails the way the code describes. */
 export function driverTriggers(probed: Probe): Record<DriverRaised, () => Promise<Captured>> {
@@ -26,6 +27,7 @@ export function driverTriggers(probed: Probe): Record<DriverRaised, () => Promis
 		...keyTriggers(probed),
 		...trustTriggers(probed),
 		...shareTriggers(probed),
+		...membersTriggers(probed),
 		sync_not_set_up: probed(async () => {
 			const session = {
 				...fresh(emptyRelay()),
