@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { readConfig } from "./config"
-import { StdioOracle } from "./differential-oracle"
+import { type Oracle, StdioOracle } from "./differential-oracle"
 import { runDifferential } from "./differential-run"
 import { loadVectors } from "./vectors"
 
@@ -25,11 +25,18 @@ export function oracleBinOf(env: Env): string {
 	return bin
 }
 
-/** Runs the differential under the environment's configuration. Returns the exit code: 1 on any difference. */
-export async function main(env: Env = process.env): Promise<number> {
+/**
+ * Runs the differential under the environment's configuration. Returns the exit code: 1 on any difference.
+ * An injected oracle (a test's stub) replaces the stdio one, and its `bin` is then only the name the
+ * reproduction lines print, so the environment need not name a real binary.
+ */
+export async function main(
+	env: Env = process.env,
+	injected?: { readonly oracle: Oracle; readonly bin: string },
+): Promise<number> {
 	const config = readConfig(env)
-	const bin = oracleBinOf(env)
-	const oracle = new StdioOracle(bin)
+	const bin = injected?.bin ?? oracleBinOf(env)
+	const oracle = injected?.oracle ?? new StdioOracle(bin)
 	try {
 		const summary = await runDifferential({ config, vectors: loadVectors(), oracle, bin })
 		if (summary.differenceCounts.size > 0) {

@@ -1,9 +1,13 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { canon } from "./canon"
-import { oracleBinOf } from "./differential"
+import { readConfig } from "./config"
+import { main, oracleBinOf } from "./differential"
 import { isJsonValue, rustAnswerOf, unmirroredOf } from "./differential-answers"
 import { linesOf } from "./differential-lines"
+import type { Oracle } from "./differential-oracle"
 import { reproduceOf } from "./differential-report"
+import { runDifferential } from "./differential-run"
+import { loadVectors } from "./vectors"
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 
@@ -83,5 +87,51 @@ describe("the differential's configuration and reproduction", () => {
 		expect(reproduceOf({ ...site, argon2: true })).toStartWith(
 			"SYNC_FUZZ_ARGON2=1 SYNC_FUZZ_SEED='s 1' ",
 		)
+	})
+})
+
+/** An oracle that answers every request wrongly: `clock-parse` answers are a clock's parts or an error, never this. */
+const wrongOracle: Oracle = {
+	ask: async () => ({ kind: "line", text: '{"plantedDifference":true}' }),
+	close: () => {},
+}
+
+/** Runs `run` with `console.log` captured, restoring it afterwards whatever happens. */
+async function withCapturedLog<T>(run: () => Promise<T>): Promise<{ result: T; lines: string[] }> {
+	const lines: string[] = []
+	const logged = spyOn(console, "log").mockImplementation((line: unknown) => {
+		lines.push(String(line))
+	})
+	try {
+		return { result: await run(), lines }
+	} finally {
+		logged.mockRestore()
+	}
+}
+
+describe("a planted difference fails the run", () => {
+	test("runDifferential counts every wrong answer in full and prints at most five differences", async () => {
+		const config = readConfig({ SYNC_FUZZ_ONLY: "clock-parse", SYNC_FUZZ_SCALE: "0.05" })
+		const { result: summary, lines } = await withCapturedLog(() =>
+			runDifferential({ config, vectors: loadVectors(), oracle: wrongOracle, bin: "stub-oracle" }),
+		)
+		expect(summary.differences).toBeGreaterThan(0)
+		expect(summary.differenceCounts.get("clock-parse")).toBe(summary.differences)
+		expect(summary.differenceCounts.get("clock-parse")).toBe(summary.mutants)
+		// Each printed difference is a JSON record line followed by its `reproduce:` line.
+		const records = lines.filter((line) => line.startsWith("{"))
+		const reproduces = lines.filter((line) => line.startsWith("reproduce:"))
+		expect(records.length).toBeLessThanOrEqual(5)
+		expect(reproduces.length).toBe(records.length)
+	})
+
+	test("main returns non-zero when differences exist, with the oracle injected", async () => {
+		const env = { SYNC_FUZZ_ONLY: "clock-parse", SYNC_FUZZ_SCALE: "0.05" }
+		const { result: code, lines } = await withCapturedLog(() =>
+			main(env, { oracle: wrongOracle, bin: "stub-oracle" }),
+		)
+		expect(code).toBe(1)
+		expect(lines.join("\n")).toContain("differences by target: clock-parse=")
+		expect(lines.join("\n")).toContain("differences=")
 	})
 })
