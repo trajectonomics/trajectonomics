@@ -991,3 +991,234 @@ fn a_reader_promoted_back_keeps_its_ledger_home_and_bad_role_changes_are_refused
         "the refusals post no entry"
     );
 }
+
+/// The books of a summary journey's owner: one account and one spending category, written before the first sync.
+const SUMMARY_BOOKS: &str = "
+INSERT INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+  VALUES ('acct_summary', 'Summary bank', 'ธนาคาร', 'bank', '999', '#111111', 0, 1);
+INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
+  VALUES ('cat_summary_food', 'Summary food', 'อาหาร', 'spending', 'x', '#222222', 0, 1, 0);
+";
+
+/// A note the owner writes on its records: it must never reach the relay as text.
+const SUMMARY_NOTE: &str = "summary-note the relay must not read";
+
+/// Writes one record through the app's own record writer (`upsert-record`) into the owner's account, and gives its id.
+fn write_summary_record(
+    net: &Net,
+    dir: &Path,
+    kind: &str,
+    minor: i64,
+    date: &str,
+    category: Option<&str>,
+) -> String {
+    let saved = ok(
+        net,
+        dir,
+        "upsert-record",
+        &json!({
+            "kind": kind,
+            "amountSatang": minor,
+            "localDate": date,
+            "accountId": "acct_summary",
+            "categoryId": category,
+            "note": SUMMARY_NOTE,
+            "tagIds": [],
+        }),
+    );
+    saved["id"].as_str().expect("a record id").to_string()
+}
+
+/// The summary spaces a phone reads (`shared`).
+fn shared_views(net: &Net, dir: &Path) -> Vec<Value> {
+    ok0(net, dir, "shared")["shared"]
+        .as_array()
+        .expect("a shared list")
+        .clone()
+}
+
+#[test]
+fn a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_changes() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, c) = (root.phone("a"), root.phone("c"));
+    turn_on_account(&net, &a, TOKEN_A);
+    sql(&net, &a, SUMMARY_BOOKS);
+    ok0(&net, &a, "sync");
+    let created = ok(
+        &net,
+        &a,
+        "space-create",
+        &json!({"kind": "summary", "name": "Summary", "myName": "Ana A"}),
+    );
+    let space = created["spaceId"].as_str().expect("a space id").to_string();
+    ok0(&net, &a, "sync");
+    // The plan summary is on by default: switching to the month summary takes it off, and no plan record exists to delete.
+    let switched = ok(
+        &net,
+        &a,
+        "summaries",
+        &json!({"spaceId": space, "summaries": ["openjot.month-summary"]}),
+    );
+    assert_eq!(switched["summaries"], json!(["openjot.month-summary"]));
+    assert_eq!(switched["deleted"], 0);
+    assert_eq!(space_view(&net, &a, &space)["kind"], "summary");
+
+    // A invites C as a reader, C joins by the link, and A admits C with C's safety code.
+    let invited = ok(
+        &net,
+        &a,
+        "invite",
+        &json!({"spaceId": space, "role": "reader"}),
+    );
+    let invite_id = invited["inviteId"].as_str().expect("an invite id").to_string();
+    let link = invited["link"].as_str().expect("a link").to_string();
+    turn_on_account(&net, &c, TOKEN_C);
+    let joined = ok(
+        &net,
+        &c,
+        "join-space",
+        &json!({"link": link, "myName": "Cora C"}),
+    );
+    let c_safety = joined["safetyCode"]
+        .as_str()
+        .expect("a safety code")
+        .to_string();
+    let requests = ok0(&net, &a, "requests");
+    let ready = requests["requests"]
+        .as_array()
+        .expect("a requests list")
+        .iter()
+        .find(|request| request["inviteId"] == invite_id)
+        .expect("C's request waits")
+        .clone();
+    assert_eq!(ready["status"], "ready");
+    assert_eq!(ready["name"], "Cora C");
+    ok(
+        &net,
+        &a,
+        "admit",
+        &json!({"inviteId": invite_id, "code": c_safety}),
+    );
+    let a_code = member_code(&net, &a, &space, "acct-a");
+    ok(
+        &net,
+        &c,
+        "accept",
+        &json!({"spaceId": space, "code": a_code}),
+    );
+    ok0(&net, &c, "sync");
+    ok0(&net, &a, "sync");
+
+    // C reads the space as a reader with no month yet. A reads no shared space, and C cannot change the summaries.
+    let views = shared_views(&net, &c);
+    assert_eq!(views.len(), 1);
+    assert_eq!(views[0]["spaceId"], space.as_str());
+    assert_eq!(views[0]["name"], "Summary");
+    assert_eq!(
+        views[0]["owner"],
+        json!({"accountId": "acct-a", "name": "Ana A"})
+    );
+    assert_eq!(views[0]["role"], "reader");
+    assert_eq!(views[0]["months"], json!([]));
+    assert_eq!(shared_views(&net, &a), Vec::<Value>::new());
+    fails(
+        &net,
+        &c,
+        "summaries",
+        &json!({"spaceId": space, "summaries": []}),
+        "not-allowed",
+    );
+    fails(
+        &net,
+        &a,
+        "summaries",
+        &json!({"spaceId": space, "summaries": ["sync.card"]}),
+        "bad-summary",
+    );
+    fails(
+        &net,
+        &a,
+        "summaries",
+        &json!({"spaceId": "no-such-space", "summaries": []}),
+        "space-unknown",
+    );
+    let personal = personal_space_id(&net, &a, &space);
+    fails(
+        &net,
+        &a,
+        "summaries",
+        &json!({"spaceId": personal, "summaries": []}),
+        "not-summary-space",
+    );
+
+    // A writes this month's spending and income, and syncs: Duty 3 writes one month summary, and the status reports it.
+    let month = crate::sync::adapter::share::summaries::current_month();
+    write_summary_record(
+        &net,
+        &a,
+        "spending",
+        98_765,
+        &format!("{month}-02"),
+        Some("cat_summary_food"),
+    );
+    write_summary_record(&net, &a, "income", 150_000, &format!("{month}-01"), None);
+    let synced = ok0(&net, &a, "sync");
+    assert_eq!(
+        synced["status"]["duties"]["summaries"],
+        json!([{"spaceId": space, "written": 1, "deleted": 0}])
+    );
+    ok0(&net, &c, "sync");
+    let views = shared_views(&net, &c);
+    assert_eq!(views[0]["invalid"], 0);
+    assert_eq!(
+        views[0]["months"],
+        json!([{
+            "month": month,
+            "currency": "THB",
+            "income": "1500.00",
+            "spending": "987.65",
+            "categories": [{"name": "Summary food", "amount": "987.65"}]
+        }])
+    );
+
+    // A adds another spending: the next sync writes the month again, and a sync with no change writes nothing.
+    write_summary_record(
+        &net,
+        &a,
+        "spending",
+        12_345,
+        &format!("{month}-03"),
+        Some("cat_summary_food"),
+    );
+    let changed = ok0(&net, &a, "sync");
+    assert_eq!(
+        changed["status"]["duties"]["summaries"],
+        json!([{"spaceId": space, "written": 1, "deleted": 0}])
+    );
+    let unchanged = ok0(&net, &a, "sync");
+    assert_eq!(unchanged["status"]["duties"]["summaries"], json!([]));
+    // Not asserted here: the reader's view of this update. A reader's run holds the owner's change to its only month record
+    // (ADR 0002, decision 4), and a summary space has no approval path (`decide` and the status are ledger-only).
+
+    // A switches the month summaries off: its record is tombstoned, and nothing is written after. The reader's view of the
+    // removal is not asserted here, for the same reason as the update above.
+    let off = ok(
+        &net,
+        &a,
+        "summaries",
+        &json!({"spaceId": space, "summaries": []}),
+    );
+    assert_eq!(off["summaries"], json!([]));
+    assert_eq!(off["deleted"], 1);
+    let after_off = ok0(&net, &a, "sync");
+    assert_eq!(after_off["status"]["duties"]["summaries"], json!([]));
+
+    // The relay holds no note, category name or summary amount as text.
+    for needle in [SUMMARY_NOTE, "Summary food", "987.65", "1111.10", "1500.00"] {
+        assert!(
+            !contains(&net.stored_bytes(), needle),
+            "the relay holds {needle} as text"
+        );
+    }
+}
