@@ -55,18 +55,18 @@ describe("device comparison after a restore", () => {
 			fields: {
 				point: [0, BASE_CLOCK],
 				state_hash: ["00", BASE_CLOCK],
-				generation: ["aa", BASE_CLOCK],
+				generation: ["aa".repeat(16), BASE_CLOCK],
 			},
 		}
 		const state = startEngine({
 			...base,
 			records: [...base.records, own],
-			generation: "bb",
+			generation: "bb".repeat(16),
 			cleanSincePush: true,
 		})
 		const [written, out] = await run(state, { client: "compare" })
 		const rewritten = out.changed.find((record) => record.type === "sync.device")
-		expect(rewritten?.fields["generation"]?.[0]).toBe("bb")
+		expect(rewritten?.fields["generation"]?.[0]).toBe("bb".repeat(16))
 		expect(written.dirty.size).toBe(1)
 	})
 })

@@ -85,7 +85,7 @@ function requestInit(transport: Transport, method: string, body: unknown): Reque
 	}
 }
 
-/** The `Sync-Generation` header as lowercase hex, or null when it is absent or is not hex. */
+/** The `Sync-Generation` header exactly as sent, or null when it is absent. Nothing is lowercased or filtered. */
 function generationOf(header: string | null): string | null {
-	return header !== null && /^[0-9a-fA-F]+$/.test(header) ? header.toLowerCase() : null
+	return header
 }
