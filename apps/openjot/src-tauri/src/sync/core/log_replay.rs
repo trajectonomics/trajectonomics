@@ -49,7 +49,7 @@ pub fn replay_log(
     }
     let mut state: Option<LogState> = None;
     for (index, raw) in entries.iter().enumerate() {
-        match step(state.as_ref(), raw, &options.space_id) {
+        match apply_entry(state.as_ref(), raw, &options.space_id) {
             Ok(next) => state = Some(next),
             Err(problem) => {
                 return Err(ReplayFailure {
@@ -73,12 +73,15 @@ pub fn replay_log(
     })
 }
 
-/// The state after one entry, or the problem it has.
-fn step(
-    state: Option<&LogState>,
-    raw: &JsonValue,
-    space_id: &str,
-) -> Result<LogState, ReplayProblem> {
+/// What one entry's checks leave: the state after it, or the problem that refuses it (TypeScript `StepResult`).
+pub type StepResult = Result<LogState, ReplayProblem>;
+
+/// One entry's checks against the state before it, which [`replay_log`] runs for each entry in turn (ADR
+/// 0004, decisions 2 and 3): the shape, the space, the link to the head before it (`state` is `None` only
+/// for the genesis entry), the body, the author's role and signature, and the epoch, `key_commit` and
+/// `envelopes_hash` the kind requires. ADR 0010, decision 5 has `author_entry` run each entry it writes
+/// through this function before it returns the entry.
+pub fn apply_entry(state: Option<&LogState>, raw: &JsonValue, space_id: &str) -> StepResult {
     let entry = entry_shape(raw).ok_or(ReplayProblem::BadShape)?;
     if entry.space_id != space_id {
         return Err(ReplayProblem::WrongSpace);

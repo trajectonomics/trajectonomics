@@ -2,7 +2,8 @@
 //! decisions 2 and 3). Members are kept in UTF-8 order of account id, so the state is the same on
 //! every device.
 
-use super::log_rules::Role;
+use super::jcs::JsonObject;
+use super::log_rules::{Kind, Role};
 use super::order::compare_utf8;
 
 /// A member's two public identity keys, as lowercase hex.
@@ -97,6 +98,16 @@ pub struct Plan {
 
 /// An entry's plan, or the problem that rejects it.
 pub type Outcome = Result<Plan, ReplayProblem>;
+
+/// A membership entry as the per-kind rules read it, before its signature: its author, its kind and its
+/// body. Every signed entry is one, so a replay and a draft check run the same rules (ADR 0010, decision 5).
+/// The fields borrow, so a replay checks an entry without copying its body.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Draft<'a> {
+    pub author: &'a str,
+    pub kind: Kind,
+    pub body: &'a JsonObject,
+}
 
 /// The member with an account id, or `None` for a non-member.
 pub fn member_of<'a>(state: &'a LogState, account_id: &str) -> Option<&'a Member> {
