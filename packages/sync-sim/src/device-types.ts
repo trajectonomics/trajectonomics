@@ -8,7 +8,9 @@ import type {
 	RecordState,
 	Remembered,
 } from "@trajectonomics/sync-core"
+import type { Decoded } from "./device-decode"
 import type { Report } from "./device-hold"
+import type { OwedResign } from "./device-resign-types"
 import type { OwedRestore, RestoredReport } from "./device-restore-types"
 
 /** A record's wire form for one epoch, log head and cause, and the signature over it (ADR 0003). */
@@ -27,13 +29,6 @@ export type Sealed = {
 		readonly ciphertext: string
 		readonly signature: string
 	}
-}
-
-/** A change whose signature verified and whose record decrypted, its clocks not yet checked. */
-export type Decoded = {
-	readonly change: PulledChange
-	readonly key: string
-	readonly incoming: RecordState
 }
 
 /** A change held back for the person (ADR 0002, decision 4), with its decrypted version. */
@@ -85,6 +80,8 @@ export type DeviceSpace = {
 	quarantine: Decoded[]
 	/** The owner restore owed in this space, or `undefined` when none is. */
 	restore: OwedRestore | undefined
+	/** The re-signs owed in this space, in the order they were owed: only the first is stepped. */
+	resign: OwedResign[]
 	held: HeldPull[]
 	readonly reports: Report[]
 }
@@ -92,7 +89,7 @@ export type DeviceSpace = {
 /** The one request a device has in flight (ADR 0002): it times out after a few ticks. A log read is its own request. */
 export type Outstanding = {
 	readonly id: string
-	readonly op: "push" | "pull" | "log" | "history" | "append"
+	readonly op: "push" | "pull" | "log" | "history" | "append" | "resign"
 	readonly space: number
 	readonly sent: number
 	readonly keys: readonly string[]
@@ -118,6 +115,8 @@ export type Device = {
 	restoredReports: RestoredReport[]
 	sequence: number
 	holdsDetected: number
+	/** Reports handed over over the device's life, kept after a copy is evicted with its reports. */
+	holdReports: number
 	silentApplies: number
 	quarantines: number
 	merge: typeof mergeRecords

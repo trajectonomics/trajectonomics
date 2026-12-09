@@ -10,7 +10,15 @@ import {
 	receive,
 	toHex,
 } from "@trajectonomics/sync-core"
-import { type Decoded, type Device, type DeviceSpace, keyOf, nowOf } from "./device"
+import { type Device, type DeviceSpace, keyOf, nowOf } from "./device"
+
+/** A change whose signature verified and whose record decrypted, its clocks not yet checked. */
+export type Decoded = {
+	readonly change: PulledChange
+	readonly key: string
+	readonly incoming: RecordState
+}
+
 import { keysFor } from "./device-log"
 import { type ChangeFields, verifyMemo } from "./memo"
 import { addFailure, type Sim } from "./sim-types"
@@ -26,6 +34,11 @@ export function decodeOne(
 	state: LogState,
 	change: PulledChange,
 ): Decoded | undefined {
+	// A waiting change is superseded by any pulled change at a higher `seq` for the same blind id,
+	// whatever that change's fate: the older one is dropped before this one is judged.
+	const waiting = space.waiting.get(toHex(change.blind_id))
+	if (waiting !== undefined && waiting.seq < change.seq)
+		space.waiting.delete(toHex(change.blind_id))
 	const fields: ChangeFields = {
 		spaceId: sim.world.keyring.spaceId(space.index),
 		author: change.author,

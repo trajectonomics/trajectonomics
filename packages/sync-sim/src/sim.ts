@@ -1,5 +1,6 @@
 import type { LogEntry, Random } from "@trajectonomics/sync-core"
 import { markerOf, SALT } from "./constants"
+import { evictedOf } from "./evict"
 import { newMemo } from "./memo"
 import { createModelDevice } from "./model-seam"
 import { newNetwork } from "./network"
@@ -25,7 +26,10 @@ export function createSim(seed: number, bug: Bug | undefined): Sim {
 		world,
 		marker,
 		...(bug === undefined ? {} : { bug }),
-		onAccept: (space, change) => acked.push({ space, state: decodeChange(world, space, change) }),
+		onAccept: (space, change) => {
+			acked.push({ space, state: decodeChange(world, space, change) })
+			if (typeof change.cause === "number" && ref.sim !== undefined) ref.sim.resigned += 1
+		},
 		onAppend: (space, entry) => onAppendOf(ref, world, devices, appended, space, entry),
 	})
 	const nonce: Random = randomFrom(stream(seed, SALT.nonces))
@@ -45,7 +49,12 @@ export function createSim(seed: number, bug: Bug | undefined): Sim {
 		failures: [],
 		counts: {},
 		appended,
+		keyGenerations: world.accounts.map(() => 0),
 		membersLost: 0,
+		evictions: 0,
+		resigned: 0,
+		approveRefused: 0,
+		evicted: () => undefined,
 		realTies: 0,
 		clones: 0,
 		texts: 0,
@@ -53,6 +62,7 @@ export function createSim(seed: number, bug: Bug | undefined): Sim {
 		epoch: 0,
 	}
 	ref.sim = sim
+	sim.evicted = (device, space) => evictedOf(sim, device, space)
 	return sim
 }
 

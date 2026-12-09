@@ -3,6 +3,7 @@ import { admit } from "./device-admit"
 import { decodeOne } from "./device-decode"
 import { logStateOf } from "./device-log"
 import type { Device, DeviceSpace } from "./device-types"
+import { roleIn, writes } from "./roles"
 import type { Sim } from "./sim-types"
 
 export { applyOne, type Prepared } from "./device-admit"
@@ -26,10 +27,18 @@ export function processPage(
 	admit(sim, device, space, decoded, firstPull, tick)
 }
 
-/** Re-checks the clocks of the changes the clock check refused, once a day has passed for them (ADR 0006). */
+/**
+ * Re-checks the clocks of the changes the clock check refused, once a day has passed for them
+ * (ADR 0006). The author is re-checked against the current head, as the engines re-check a
+ * quarantined change: one whose author no longer writes is dropped, not applied — it reaches the
+ * device again, re-signed, through the re-sign or an ordinary pull.
+ */
 export function retryQuarantine(sim: Sim, device: Device, space: DeviceSpace, tick: number): void {
 	if (space.quarantine.length === 0) return
+	const state = logStateOf(sim, space)
 	const pending = space.quarantine
 	space.quarantine = []
-	if (logStateOf(sim, space) !== undefined) admit(sim, device, space, pending, false, tick)
+	if (state === undefined) return
+	const writable = pending.filter((item) => writes(roleIn(state, item.change.author)))
+	admit(sim, device, space, writable, false, tick)
 }

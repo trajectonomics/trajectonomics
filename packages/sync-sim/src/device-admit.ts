@@ -1,7 +1,8 @@
 import { shouldHold } from "@trajectonomics/sync-core"
 import { classify, heldCount, incomingOf, isHeld, isSync } from "./device-classify"
+import type { Decoded } from "./device-decode"
 import { clockOne } from "./device-decode"
-import type { Decoded, Device, DeviceSpace, HeldChange } from "./device-types"
+import type { Device, DeviceSpace, HeldChange } from "./device-types"
 import type { Sim } from "./sim-types"
 
 /** A change that passed every check, ready to apply or hold. */
@@ -49,6 +50,7 @@ export function admit(
 	for (const [author, group] of groups) {
 		space.held.push({ tick, author, changes: group })
 		space.reports.push({ tick, space: space.index, author, count: group.length })
+		device.holdReports += 1
 	}
 }
 
@@ -89,6 +91,10 @@ export function applyOne(device: Device, space: DeviceSpace, item: HeldChange): 
 	const next = local === undefined ? item.incoming : device.merge(local, item.incoming).state
 	space.records.set(item.key, next)
 	space.baseSeq.set(item.key, Math.max(space.baseSeq.get(item.key) ?? 0, item.seq))
-	space.authorOf.set(item.key, { author: item.author, headN: item.headN })
+	// The head recorded is the one the device applied at (its log's last entry now), not the head
+	// the author signed at (`item.headN`): the checker judges the author there, so a change first
+	// applied after its author was removed or demoted is reported even though it was signed while
+	// the author wrote.
+	space.authorOf.set(item.key, { author: item.author, headN: space.log.length - 1 })
 	appliedChanges.add(item)
 }

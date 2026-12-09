@@ -6,6 +6,7 @@ import {
 	type LogState,
 	type RecordState,
 } from "@trajectonomics/sync-core"
+import { signingKeysOf } from "./account-keys"
 import { keysFor } from "./device-log"
 import type { Device, DeviceSpace, Sealed } from "./device-types"
 import type { Account } from "./identities"
@@ -79,7 +80,11 @@ function sealRecord(sim: Sim, change: Change, cause: "restore" | undefined): Sea
 		ciphertext: encrypted.ciphertext,
 	})
 	const logHead = fromHex(state.head)
-	const signature = signMemo(sim.memo, account.ed25519, account.ed25519Public, {
+	const signing = signingKeysOf(sim, account, state)
+	if (signing === undefined) {
+		throw new Error(`device ${device.index} has no signing key generation for space ${space.index}`)
+	}
+	const signature = signMemo(sim.memo, signing.ed25519, signing.ed25519Public, {
 		spaceId: keys.spaceId,
 		author: account.id,
 		epoch: state.epoch,

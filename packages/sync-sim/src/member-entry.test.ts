@@ -117,6 +117,17 @@ describe("the membership entry builder", () => {
 		expect(sim.failures[0]?.detail).toContain("epoch 1")
 	})
 
+	test("a key-change lacking the current epoch does not author, and raises no generation", () => {
+		const sim = aSim(3)
+		const { device, space } = ownerAt(sim, 0, 0)
+		space.epochs.delete(1)
+		const event = member(0, 0, { op: "key-change", target: 1, generation: 1 })
+		expect(memberOf(sim, device, event)).toBe(false)
+		expect(device.outstanding).toBeUndefined()
+		expect(sim.failures.map((failure) => failure.kind)).toEqual(["missing-key"])
+		expect(sim.keyGenerations[1] ?? 0).toBe(0)
+	})
+
 	test("an add with history all lacking a past epoch does not author, likewise", () => {
 		const sim = aSim(4)
 		const { device, space } = ownerAt(sim, 1, 1)

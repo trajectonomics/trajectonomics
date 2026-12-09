@@ -9,9 +9,16 @@ import type { World } from "./world"
 
 /**
  * One version of a record the oracle expects to survive (ADR 0008): every version the relay
- * acknowledged, and every writer's local edit from the moment it is made.
+ * acknowledged, and every writer's local edit from the moment it is made. A local edit (made
+ * before any push) is tagged with the device that made it and `local: true`, so eviction can
+ * withdraw exactly that device's unacknowledged edits; relay-acknowledged entries carry no tag.
  */
-export type Acked = { readonly space: number; readonly state: RecordState }
+export type Acked = {
+	readonly space: number
+	readonly state: RecordState
+	readonly device?: number
+	readonly local?: boolean
+}
 
 /** One record at `toTick`, as the checker computes it from the relay's store, with that record's floor. */
 export type ExpectedVersion = { readonly state: RecordState; readonly floor: string }
@@ -44,8 +51,18 @@ export type Sim = {
 	readonly counts: Record<string, number>
 	/** Membership entries of each kind appended after setup, counted by the relay's append hook. */
 	readonly appended: Record<string, number>
+	/** The newest key generation of each account, by account index: raised by the executor from a `key-change` event. */
+	readonly keyGenerations: number[]
 	/** Appends refused `409 not-head`, whose events were dropped. */
 	membersLost: number
+	/** Copies a device has dropped on learning its account is no longer a member of the space. */
+	evictions: number
+	/** Changes the relay accepted with a numeric cause (re-signs), counted at acceptance. */
+	resigned: number
+	/** Held changes an approve refused because their author no longer writes at the device's head. */
+	approveRefused: number
+	/** Drops one device's copy of a space, and withdraws its local-edit oracle entries there. */
+	evicted(device: SimDevice, space: number): void
 	realTies: number
 	clones: number
 	texts: number

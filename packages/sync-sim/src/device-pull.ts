@@ -1,19 +1,21 @@
-import { type LogEntry, type PulledChange, validatePullResponse } from "@trajectonomics/sync-core"
+import { type LogEntry, validatePullResponse } from "@trajectonomics/sync-core"
 import { PULL_LIMIT } from "./constants"
 import { processPage } from "./device-apply"
 import { headNOf, logStateOf } from "./device-log"
 import {
 	appendLogEntries,
 	checkRefusalExplained,
+	evictIfRemoved,
 	holdEnvelopesOf,
 	refuseStaleLog,
 	startLogRead,
 } from "./device-logread"
 import { sendRequest } from "./device-request"
+import { noteKeyChanges } from "./device-resign"
 import type { Device, DeviceSpace } from "./device-types"
+import { unknownHead } from "./device-unknown-head"
 import type { Reply } from "./relay"
 import type { Sim } from "./sim-types"
-import { hexOf } from "./wire"
 
 /**
  * Sends a pull (ADR 0002, decision 5) from the device's cursor. A device with no log yet, or one whose
@@ -71,31 +73,12 @@ export function finishPull(
 }
 
 /**
- * A page names a log head this log lacks: the device reads the log and pulls the same cursor again.
- * The log keeps growing while it runs, so a later entry may be the one the page names: only a whole
- * read that added nothing proves the relay stores a change at a head its own log lacks
- * (`checkRefusalExplained` records `unknown-head` then, and the head is dropped for good).
- */
-function unknownHead(
-	sim: Sim,
-	device: Device,
-	space: DeviceSpace,
-	change: PulledChange,
-	tick: number,
-): void {
-	const head = hexOf(change.log_head)
-	if (space.deadHead === head) return
-	space.needsLog = true
-	space.refusedAt = space.log.length
-	space.refusedHead = head
-	startLogRead(sim, device, space, tick)
-}
-
-/**
  * Takes a log read's answer: appends each entry past the device's last one and holds the epochs of
  * the envelopes addressed to this device's account, then reads on while the relay has more, and sends
- * the pull once the log is whole. The cursor is not moved by a log read. A completed read after a
- * stale-log refusal that left the log where it was throws: the refusal has no cause in the log.
+ * the pull once the log is whole. A key-change of this account in the entries read owes a re-sign.
+ * A whole read whose head no longer lists this account evicts the copy instead of pulling. The
+ * cursor is not moved by a log read. A completed read after a stale-log refusal that left the log
+ * where it was throws: the refusal has no cause in the log.
  */
 export function finishLogRead(
 	sim: Sim,
@@ -111,13 +94,23 @@ export function finishLogRead(
 		readonly envelopes?: readonly { readonly recipient: string; readonly epoch: number }[]
 		readonly more: boolean
 	}
+	const before = logStateOf(sim, space)
+	const last = space.log.at(-1)?.n ?? -1
 	appendLogEntries(space, body.entries)
 	holdEnvelopesOf(sim, device, space, body.envelopes ?? [])
+	noteKeyChanges(
+		sim,
+		device,
+		space,
+		body.entries.filter((entry) => entry.n > last),
+		before,
+	)
 	space.needsLog = false
 	if (body.more) {
 		startLogRead(sim, device, space, tick)
 		return
 	}
 	checkRefusalExplained(sim, space)
+	if (evictIfRemoved(sim, device, space)) return
 	startPull(sim, device, space, tick)
 }

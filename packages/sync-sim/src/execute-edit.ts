@@ -19,7 +19,7 @@ export function executeEdit(sim: Sim, event: EventOf<"edit">): void {
 function expectEdit(sim: Sim, device: SimDevice, space: number, type: string, id: string): void {
 	const record = device.recordOf(space, type, id)
 	if (record !== undefined && writerIn(sim, device, space)) {
-		sim.acked.push({ space, state: record })
+		sim.acked.push({ space, state: record, device: device.index, local: true })
 	}
 }
 
