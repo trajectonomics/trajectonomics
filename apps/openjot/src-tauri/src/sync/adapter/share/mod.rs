@@ -31,7 +31,7 @@ use crate::sync::adapter::driver::code_of;
 use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay_invites::InviteRelay;
 use crate::sync::adapter::store::{self, JoinRow, SpaceRow};
-use crate::sync::adapter::{OsRandom, RunReport, Session, SyncedSpace, now_ms};
+use crate::sync::adapter::{OsRandom, Session, SyncedSpace, now_ms};
 use crate::sync::core::bytes::to_hex;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_state::{PublicKeys, member_of};
@@ -40,7 +40,6 @@ use crate::sync::engine::share::create_space::create_space as share_create_space
 use crate::sync::engine::share::members::members as share_members;
 use crate::sync::engine::{Env, Input, Keyring};
 
-use crate::sync::store as sync_store;
 pub(crate) use entry::adopt_whole_log;
 
 pub(crate) use commands::{
@@ -493,9 +492,9 @@ mod tests {
 
     /// A database with the adapter's tables and one device row naming `ledger`, and the sync side tables.
     fn memory_with_ledger(ledger: &str) -> Mutex<Connection> {
-        let mut conn = Connection::open_in_memory().unwrap();
+        let conn = Connection::open_in_memory().unwrap();
         store::create_table(&conn).unwrap();
-        sync_store::install(&conn).unwrap();
+        crate::sync::store::install(&conn).unwrap();
         store::put(
             &conn,
             &Row {
