@@ -10,6 +10,7 @@ import { currenciesFile } from "./currencies-file"
 import { deletionFile } from "./deletion-file"
 import { linedJson } from "./format"
 import { holdFile } from "./hold-file"
+import { jsonFile } from "./json-file"
 import { ledgerFile } from "./ledger-file"
 import { LOG_DEFS } from "./log-defs"
 import { logFile } from "./log-file"
@@ -45,6 +46,7 @@ async function buildFiles(): Promise<Record<string, object>> {
 		"merge.json": await mergeFile(),
 		"ledger.json": await ledgerFile(),
 		"hold.json": await holdFile(),
+		"json.json": await jsonFile(),
 		"currencies.json": currenciesFile(),
 		"log-fixtures.json": {
 			note: "The named membership logs (ADR 0004): a prefix (from, take) plus its own entries. An entry is signed, null, or {log, at} with an optional patch, deep-merged. Cases name a log with {log: name}.",

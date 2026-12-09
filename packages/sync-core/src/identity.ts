@@ -1,4 +1,4 @@
-import { concat, drawBytes, expectLength, fromHex, type Random, toHex, utf8 } from "./bytes"
+import { concat, drawBytes, expectLength, fromLowerHex, type Random, toHex, utf8 } from "./bytes"
 import { ed25519PublicKey, x25519PublicKey } from "./ed25519"
 import { LABELS } from "./labels"
 import { ED25519_SEED_BYTES, open, seal, X25519_BYTES } from "./suite"
@@ -55,7 +55,11 @@ export function openIdentity(input: {
 	expectLength("account root key", input.ark, ARK_BYTES)
 	const plaintext = expectLength(
 		"identity keys",
-		open({ key: input.ark, sealed: fromHex(input.encryptedIdentity), aad: utf8(LABELS.identity) }),
+		open({
+			key: input.ark,
+			sealed: fromLowerHex(input.encryptedIdentity),
+			aad: utf8(LABELS.identity),
+		}),
 		X25519_BYTES + ED25519_SEED_BYTES,
 	)
 	const x25519Private = plaintext.slice(0, X25519_BYTES)

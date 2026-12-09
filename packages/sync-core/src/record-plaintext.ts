@@ -2,6 +2,7 @@ import { bytesToUtf8 } from "@noble/ciphers/utils.js"
 import { equalBytes, utf8 } from "./bytes"
 import { SyncError } from "./errors"
 import { canonicalize, type JsonObject, type JsonValue } from "./jcs"
+import { readJson } from "./json-read"
 
 /** The plaintext of a record, after decryption (ADR 0003, decision 4). */
 export type RecordPlaintext = {
@@ -16,17 +17,19 @@ const MEMBERS = ["device", "fields", "id", "type", "v"]
 
 /**
  * Parses a decrypted record. Decryption accepts exactly what encryption writes: the bytes must be
- * UTF-8, the JSON must have exactly the five members of a record, and re-canonicalising it must
- * give back the same bytes. That last check refuses a float (`1.0`, `1e2`), a number outside the
- * safe integers, a lone-surrogate escape, extra whitespace and unsorted keys.
+ * UTF-8, the text must be read under the one JSON reading rule (ADR 0010, decision 1), the value
+ * must have exactly the five members of a record, and re-canonicalising it must give back the same
+ * bytes. A text the reading rule refuses, such as one nested past 64 levels, is `invalid-plaintext`
+ * here too (ADR 0010, decision 3). The final check refuses a float (`1.0`, `1e2`), a number outside
+ * the safe integers, `-0`, a repeated member name, extra whitespace and unsorted keys.
  */
 export function parseRecord(bytes: Uint8Array): RecordPlaintext {
 	const text = decodeUtf8(bytes)
 	let value: unknown
 	try {
-		value = JSON.parse(text)
+		value = readJson(text)
 	} catch {
-		throw invalidPlaintext("the record plaintext is not JSON")
+		throw invalidPlaintext("the record plaintext is not JSON the reading rule accepts")
 	}
 	if (!isRecordShape(value)) {
 		throw invalidPlaintext("the record plaintext does not have the record's five members")

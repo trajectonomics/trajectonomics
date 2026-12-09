@@ -8,6 +8,7 @@ import { CHANGE_OPS } from "./ops-change"
 import { DELETION_OPS } from "./ops-deletion"
 import { ENVELOPE_OPS } from "./ops-envelope"
 import { HOLD_OPS } from "./ops-hold"
+import { JSON_OPS } from "./ops-json"
 import { KEY_OPS } from "./ops-keys"
 import { LEDGER_OPS } from "./ops-ledger"
 import { MERGE_OPS } from "./ops-merge"
@@ -16,6 +17,7 @@ import { SPACE_OPS } from "./ops-spaces"
 import { WRAP_OPS } from "./ops-wraps"
 
 const OPS: Record<string, Handler> = {
+	...JSON_OPS,
 	...KEY_OPS,
 	...WRAP_OPS,
 	...BUNDLE_OPS,

@@ -2,6 +2,7 @@ import { type JsonObject, toHex } from "../../src/index"
 import type { BasicResult } from "./cases-basic"
 import type { MainResult } from "./cases-main"
 import { guardCases } from "./cases-negative-guards"
+import { hexNegatives } from "./cases-negative-hex"
 import type { RecoveryResult } from "./cases-recovery"
 import { FIX, RFC8032_PUBLIC, SMALL } from "./fixtures"
 import { fixed, type VectorCase } from "./helpers"
@@ -95,5 +96,6 @@ export async function keyNegatives(
 		],
 		["JCS refuses a non-integer", "jcs", { value: 0.5 }],
 	])
-	return [...cases, ...(await guardCases(bundleInputs, bundleSigned, wrapSuite1))]
+	const guards = await guardCases(bundleInputs, bundleSigned, wrapSuite1)
+	return [...cases, ...guards, ...(await hexNegatives(bundleInputs, bundleSigned, wrapSmall))]
 }
