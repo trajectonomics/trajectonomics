@@ -44,7 +44,7 @@ not, PR 6 changes the adapter to match.
 | `syncUnlock(keystoreBlob)` | `sync_unlock` | `SyncStatus` |
 | `syncNow()` | `sync_now` | `SyncStatus` |
 | `syncDecideHold(approve)` | `sync_decide_hold` | `SyncStatus` |
-| `syncTurnOff()` | `sync_turn_off` | nothing |
+| `syncTurnOff()` | `sync_turn_off` | `SyncStatus` (`off`) |
 | `syncCheckPassword(password)` **(new)** | `sync_check_password` | `{ length, score, ok }` |
 | `syncGeneratePassphrase()` **(new)** | `sync_generate_passphrase` | a string of six words |
 
@@ -74,15 +74,20 @@ Serialised in camelCase (`#[serde(rename_all = "camelCase")]`):
 | `relayHost` | the relay's host, without its scheme; `null` when there is none |
 | `notice` | a fixed notice: `copy-failed` when today's safety copy failed; else `null` |
 | `warnings` | the fixed codes of the last run's warnings, such as `too-large` (a record too big to send). A warning does not stop a run |
-| `applied` | records this call wrote into the database; `0` from `sync_status` |
+| `applied` | records this call wrote into the database; `0` from `sync_status` (new in PR 6a-2, #1509, with `held[].deleted`) |
 
 ### Other rules
 
 - **A failed command rejects with one fixed code as a string.** The codes the screens know are in
-  [section 8](#error-words). Three codes the adapter's design does not name are needed:
+  [section 8](#error-words). PR 6a-2 (#1509) adds the adapter's side of these:
   - `no-sync-account`: `sync_add_phone` finds no key bundle on the relay;
   - `keys-held`: `GET /v1/me` says `keys_held: true` (root ADR 0002, decision 11);
-  - `password-check-failed`: the blocking thread of `sync_check_password` failed (the password rule, below).
+  - `password-wrong`: a resumed turn-on whose password does not open the account's keys (section 2);
+  - `password-check-failed`: the blocking thread of `sync_check_password` failed (the password rule, below);
+  - `random-length`: the OS random source gave too few bytes for the passphrase.
+- **The relay address.** PR 6a-2 (#1509) also changes the adapter's `origin_of` to the rule in section 2,
+  so `http://10.0.2.2:8787` (the emulator proof's address) is accepted. Before it, `origin_of` allows `http`
+  only to loopback.
 - **Every sync command is async** (`#[tauri::command(async)]` or `async fn`). A plain command runs
   on Android's main thread, and Argon2id or a relay call would freeze the app.
 - **`sync_unlock` with `""`** means the keys could not be read. When a `sync_engine` row exists it
@@ -241,7 +246,8 @@ stops if it returned `true`. Until the controller has booted, the sub-page shows
   Token input: `type="password"` with the eye (`eye`, `eye-off`), same last three attributes.
 - `relayUrl(input)` in `sync.ts`: trim; add `https://` when there is no scheme; refuse a user name,
   password, query, fragment or a path other than `/` (`syncUrlInvalid`); drop a trailing `/`. The
-  adapter's `origin_of` applies the same rule, so an address the screen takes is never refused later.
+  adapter's `origin_of` applies the same rule from PR 6a-2 (#1509), so an address the screen takes is
+  never refused later. The screens send `relayUrl(x).url`, never the typed text.
 - `https:` takes any host. `http:` is accepted only with an explicit port, and only to a loopback host
   (`127.0.0.1`, `localhost`, `[::1]`) or a private IPv4 literal (`10.0.0.0/8`, `172.16.0.0/12`,
   `192.168.0.0/16`). A name such as `nas.local` needs `https:`. Any other `http:` is
@@ -333,14 +339,17 @@ Android killed the app, comes back to this screen. So "shown once" means "shown 
 | `password-weak` | password | `syncErrWeak` | |
 | `password-wrong` | password | `syncErrPassword` | |
 | `store-failed` | password | `syncErrStore` | |
+| `bad-relay-url` | server | `syncErrBadUrl` | |
 | `keys-not-saved` (the controller's own) | off | `syncErrKeys` | |
+| `keys-not-forgotten` (the controller's own) | recovery key | `syncErrForget` | the key stays on the check step and no run starts |
 | `demo` | password | `syncErrDemo` | |
 | anything else | password | `syncErrOther` + `syncErrCode` | |
 
-`password-wrong` is new in this table. A turn-on that resumes a half-finished setup (the account has keys
-but no space, because an earlier turn-on stopped between its two relay calls; see
-[sync-adapter.md](sync-adapter.md), Deferred) must open those keys with the typed password first. When it
-does not, the turn-on stops on the password step with `password-wrong`.
+`password-wrong` is new in this table. A turn-on that finds the account has keys but no space (an earlier
+turn-on stopped between its two relay calls) resumes it, in PR 6a-2 (#1509): it opens those keys with the
+typed password, makes a new recovery key (the first was never shown), puts bundle version + 1 and creates
+the space. The recovery-key step then shows the new key as usual. When the password does not open the
+keys, the turn-on stops on the password step with `password-wrong`.
 
 ## 3. Add this phone
 
@@ -370,7 +379,7 @@ Step 1 is the Server step. Step 2:
 
 | Code | Screen | Words |
 |---|---|---|
-| `relay-unreachable`, `relay-unauthorized`, `relay-bad-reply` | server | as for Turn on |
+| `relay-unreachable`, `relay-unauthorized`, `relay-bad-reply`, `bad-relay-url` | server | as for Turn on |
 | `no-sync-account` | unlock | `syncErrNoSync` |
 | `password-wrong` | unlock | `syncErrPassword` |
 | `recovery-wrong` | unlock | `syncErrRecovery` |
@@ -654,6 +663,8 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 
 | Key | EN | TH |
 |---|---|---|
+| `syncErrBadUrl` | That address doesn't work for Sync. Use https://, or http:// with a port on your home network. | ที่อยู่นี้ใช้กับซิงค์ไม่ได้ ใช้ https:// หรือ http:// พร้อมพอร์ตในเครือข่ายบ้าน |
+| `syncErrForget` | Couldn't update the keys on this phone. Try again. | อัปเดตกุญแจในเครื่องนี้ไม่ได้ ลองใหม่ |
 | `syncErrNoServer` | Can't reach your server. Check the address and your connection. | ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจที่อยู่และอินเทอร์เน็ต |
 | `syncErrUnreachable` | Can't reach your server. Changes stay on this phone and sync later. | ติดต่อเซิร์ฟเวอร์ไม่ได้ การเปลี่ยนแปลงยังอยู่ในเครื่องและจะซิงค์ภายหลัง |
 | `syncErrToken` | Your server refused the token. | เซิร์ฟเวอร์ไม่รับโทเคนนี้ |
@@ -805,7 +816,7 @@ New option `sync`: `"off"` (default), `"idle"`, `"held"`, `"problem"`, `"restore
 
 - `handlers`: `sync_status`, `sync_now`, `sync_unlock`, `sync_decide_hold` return the option's
   status; `sync_turn_on` returns the fixed recovery key above and `keystoreBlob: "fixture"`;
-  `sync_add_phone` returns `{ keystoreBlob: "fixture" }`; `sync_turn_off` returns null;
+  `sync_add_phone` returns `{ keystoreBlob: "fixture" }`; `sync_turn_off` returns the `off` status;
   `sync_check_password` and `sync_generate_passphrase` answer like the Demo.
 - Statuses: `lastRunAt` is the fixed now minus two minutes, `relayHost` `"sync.example.com"`;
   `held` is `[{ author: "local", count: 52, deleted: 40 }]`; `problem` is `relay-unreachable` with

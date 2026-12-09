@@ -38,7 +38,9 @@ pub struct PasswordCheck {
 /// zxcvbn 3.1.2 reads only the first 100 characters of its input (a guard of its own against long input), so a longer
 /// password is scored on that prefix.
 pub fn check(password: &str) -> PasswordCheck {
-    let nfc: String = password.nfc().collect();
+    // Zeroed when it goes, and sized up front (NFC grows a string at most threefold) so no reallocation leaves a copy.
+    let mut nfc = Zeroizing::new(String::with_capacity(password.len() * 3));
+    nfc.extend(password.nfc());
     let length = nfc.chars().count();
     let score = if length > MAX_PASSWORD_CHARACTERS {
         0

@@ -76,7 +76,7 @@ This file is generated, not edited by hand. To regenerate it after a dependency 
 release APK and run: node tools/third-party-notices.mjs --apk path/to/openjot-android-arm64.apk (see
 docs/release/android.md).
 
-Components: 585 Rust crates, 37 web packages, 102 Android/Java libraries, 2 native-library entries, 1 model, plus OpenJot itself.
+Components: 585 Rust crates, 37 web packages, 102 Android/Java libraries, 2 native-library entries, 1 model, 1 word list, plus OpenJot itself.
 
 ==============================================================================
 PART 1. COMPONENTS
@@ -880,8 +880,10 @@ AksonOCR-Lite Thai/English text-line recognizer (rec.onnx, rec_charset.json) Hug
 ------------------------------------------------------------------------------
 Word lists (bundled into the Rust sync code) - 1
 ------------------------------------------------------------------------------
-Electronic Frontier Foundation; word list by Joseph Bonneau. The dice numbers are removed from the
-file; the words are unchanged.
+Electronic Frontier Foundation; word list by Joseph Bonneau, from
+https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). The dice numbers are removed from the file; the words
+are unchanged.
 
 EFF large word list (the sync passphrase's words; the dice numbers are removed) 2016-07-18 * -
     CC-BY-4.0 [L359]

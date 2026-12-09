@@ -264,7 +264,7 @@ Each decision is in the code, and the test that holds it is named where one does
   counted), `waiting`, `quarantined`, `reviewFlags`, `lastRunAt`, `relayHost`, `notice` and `warnings` (a run's warnings, by fixed code). While a run holds the
   session, `sync_status` answers `syncing` without waiting for it.
 - **Fixed codes.** A command fails with one of: `bad-relay-url`, `password-weak`, `account-has-sync`,
-  `sync-already-on`, `no-sync-account`, `space-missing`, `secret-missing`, `store-failed`, `password-check-failed`, the relay's codes
+  `sync-already-on`, `no-sync-account`, `space-missing`, `secret-missing`, `store-failed`, `password-check-failed`, `random-length`, the relay's codes
   (`relay.rs`) and the setup's codes (`setup.rs`: `password-wrong`, `recovery-wrong`, `keys-corrupt`,
   `space-not-yours` and the rest). A relay's text never reaches an error.
 - **Password.** `password.rs` holds the CLI's rule (`apps/cli/src/sync/keys/password.ts`): the password is normalised to

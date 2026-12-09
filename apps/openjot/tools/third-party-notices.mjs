@@ -723,7 +723,7 @@ const ECOSYSTEMS = [
   ["android", "Android and Java/Kotlin libraries (classes.dex and resources)", ["The Google ML Kit and Google Play services libraries are proprietary; the open-source notices they ship are reproduced in Part 2."]],
   ["native", "Native libraries", []],
   ["model", "OCR model", []],
-  ["wordlist", "Word lists (bundled into the Rust sync code)", ["Electronic Frontier Foundation; word list by Joseph Bonneau. The dice numbers are removed from the file; the words are unchanged."]],
+  ["wordlist", "Word lists (bundled into the Rust sync code)", ["Electronic Frontier Foundation; word list by Joseph Bonneau, from https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The dice numbers are removed from the file; the words are unchanged."]],
 ];
 
 async function resolveFallbacks(cacheDir, components, warnings) {
@@ -835,7 +835,7 @@ export function render(components, warnings = []) {
     "",
     wrap("This file is generated, not edited by hand. To regenerate it after a dependency change, build the release APK and run: node tools/third-party-notices.mjs --apk path/to/openjot-android-arm64.apk (see docs/release/android.md)."),
     "",
-    `Components: ${counts.rust} Rust crates, ${counts.npm} web packages, ${counts.android} Android/Java libraries, ${counts.native} native-library entries, ${counts.model} model, plus OpenJot itself.`,
+    `Components: ${counts.rust} Rust crates, ${counts.npm} web packages, ${counts.android} Android/Java libraries, ${counts.native} native-library entries, ${counts.model} model, ${counts.wordlist} word list, plus OpenJot itself.`,
     "",
     RULE,
     "PART 1. COMPONENTS",

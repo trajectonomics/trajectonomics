@@ -67,5 +67,9 @@ opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 
+# A symbol-heavy 100-character password takes about 16 s to score in an unoptimised build, 0.9 s optimised.
+[profile.dev.package.zxcvbn]
+opt-level = 3
+
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-biometric = "2"
