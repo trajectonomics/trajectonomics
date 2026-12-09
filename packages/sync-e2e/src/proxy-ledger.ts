@@ -8,6 +8,10 @@ export type Exchange = {
 	readonly status: number
 	readonly requestBody: Uint8Array
 	readonly responseBody: Uint8Array
+	/** The request line and every header but `Authorization`, which holds the token by design. */
+	readonly requestHead: Uint8Array
+	/** The status line and the reply's headers. */
+	readonly responseHead: Uint8Array
 	readonly fault?: string
 }
 
@@ -24,6 +28,7 @@ export function record(
 	status: number,
 	responseBody: Uint8Array,
 	fault?: string,
+	responseHeaders: Headers = new Headers(),
 ): void {
 	ledger.exchanges.push({
 		method: sent.method,
@@ -31,6 +36,15 @@ export function record(
 		status,
 		requestBody: sent.body,
 		responseBody,
+		requestHead: head(`${sent.method} ${sent.path}`, sent.headers),
+		responseHead: head(String(status), responseHeaders),
 		...(fault === undefined ? {} : { fault }),
 	})
+}
+
+/** A first line and the headers, one per line, as bytes to search. `Authorization` is left out. */
+function head(first: string, headers: Headers): Uint8Array {
+	const lines = [first]
+	for (const [name, value] of headers) if (name !== "authorization") lines.push(`${name}: ${value}`)
+	return new TextEncoder().encode(lines.join("\n"))
 }

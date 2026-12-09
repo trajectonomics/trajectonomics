@@ -43,6 +43,15 @@ describe("the privacy search", () => {
 		])
 	})
 
+	test("an amount whose cents end in zero is also searched as a JSON number would print it", () => {
+		expect(amountNeedles(123456750, "amount #4").map((needle) => needle.text)).toContain(
+			"1234567.5",
+		)
+		expect(amountNeedles(123456700, "amount #5").map((needle) => needle.text)).not.toContain(
+			"1234567",
+		)
+	})
+
 	test("a short amount has no minor-unit needle, since its digits could match by chance", () => {
 		expect(amountNeedles(12345, "amount #2").map((needle) => needle.text)).toEqual(["123.45"])
 	})

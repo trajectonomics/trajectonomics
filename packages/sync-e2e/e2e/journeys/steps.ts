@@ -13,7 +13,10 @@ export const RECORD_ID = "rec_spend"
 /** A recovery key as `sync/core/recovery_key.rs` writes it: 56 Crockford base32 characters in 14 groups of four. */
 const RECOVERY_KEY = /^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){13}$/
 
-/** Longer than the clock's resolution, so an edit made after it is later on any clock. */
+/**
+ * A field's clock is milliseconds, then a counter (`apps/openjot/src-tauri/src/sync/clock.rs`). Over a second apart, an
+ * edit is later on every phone's clock even on a loaded machine.
+ */
 const LATER_MS = 1100
 
 /** What the seed wrote: the note and the amount the search must not find outside a phone. */
@@ -47,6 +50,8 @@ export async function twoPhones(world: World): Promise<Pair> {
 	const key = await a.phone.turnOn(a.relayUrl, world.token, world.password)
 	expect(key).toMatch(RECOVERY_KEY)
 	world.secret("recovery key", key)
+	world.secret("recovery key without dashes", key.replaceAll("-", ""))
+	world.secret("recovery key in lowercase", key.toLowerCase())
 	expect((await a.phone.sync()).state).toBe("idle")
 	const b = world.phone("b")
 	await b.phone.addPhone(b.relayUrl, world.token, { password: world.password })

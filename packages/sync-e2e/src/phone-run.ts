@@ -1,3 +1,4 @@
+import { track, untrack } from "./children"
 import { inheritedEnv } from "./env"
 
 /** What one `sync-phone` run gave: its exit code, its one-line reply if it gave one, and its stderr. */
@@ -27,7 +28,10 @@ export function phoneEnv(
 	return env
 }
 
-/** Runs `sync-phone <dir> <command>` with `input` as its one JSON object on stdin. */
+/** A phone command that runs longer than this is killed: a run waits at most 30 s on each relay call. */
+const PHONE_TIMEOUT_MS = 180_000
+
+/** Runs `sync-phone <dir> <command>` with `input` as its one JSON object on stdin. It is killed after `PHONE_TIMEOUT_MS`. */
 export async function runPhone(
 	bin: string,
 	dir: string,
@@ -40,13 +44,19 @@ export async function runPhone(
 		stdout: "pipe",
 		stderr: "pipe",
 		env,
+		timeout: PHONE_TIMEOUT_MS,
 	})
-	const [stdout, stderr, exit] = await Promise.all([
-		new Response(proc.stdout).text(),
-		new Response(proc.stderr).text(),
-		proc.exited,
-	])
-	return { exit, reply: replyOf(stdout), stderr }
+	track(proc)
+	try {
+		const [stdout, stderr, exit] = await Promise.all([
+			new Response(proc.stdout).text(),
+			new Response(proc.stderr).text(),
+			proc.exited,
+		])
+		return { exit, reply: replyOf(stdout), stderr }
+	} finally {
+		untrack(proc)
+	}
 }
 
 /** The reply's JSON object, or nothing when stdout is not one. */

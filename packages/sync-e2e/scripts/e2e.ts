@@ -98,7 +98,14 @@ async function main(): Promise<number> {
 		return 1
 	}
 	return run(
-		[process.execPath, "test", "--timeout", JOURNEY_TIMEOUT_MS, `e2e/${relay}.test.ts`],
+		[
+			process.execPath,
+			"test",
+			"--timeout",
+			JOURNEY_TIMEOUT_MS,
+			"e2e/sink.test.ts",
+			`e2e/${relay}.test.ts`,
+		],
 		PACKAGE,
 		envWith({ SYNC_PHONE_BIN: phone.path }),
 	)

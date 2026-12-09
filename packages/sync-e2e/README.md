@@ -1,6 +1,6 @@
 # `@trajectonomics/sync-e2e`
 
-The sync end-to-end journeys for #1383. Each journey runs a real self-hosted relay as a process, two or more headless `sync-phone` phones (each behind its own recording proxy), and a sink that catches any traffic that is not for the relay. After every journey, a privacy search checks that no memo, amount, password, recovery key or token is readable outside the phones. It is test-only and private. The working notes for agents are in [AGENTS.md](AGENTS.md).
+The sync end-to-end journeys for #1383. Each journey runs a real self-hosted relay as a process, two or more headless `sync-phone` phones (each behind its own recording proxy), and a sink that catches any request the phone binary sends anywhere but the relay. The sink sees what `sync-phone` sends through its proxy-aware HTTP client (`reqwest` honours `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`); the app's own telemetry is not in that binary, so it is not covered here. After every journey, a privacy search checks that no memo, amount, password, recovery key or token is readable outside the phones. It is test-only and private. The working notes for agents are in [AGENTS.md](AGENTS.md).
 
 ```sh
 bun run check      # lint, typecheck and the unit tests (fast; no relay, no binary)

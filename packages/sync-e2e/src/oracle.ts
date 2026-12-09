@@ -21,7 +21,7 @@ export type Comparison = {
  * The clients never grade themselves, so the check reads the files directly.
  */
 export function compare(dbA: string, dbB: string): Comparison {
-	return withDb(dbA, (a) => withDb(dbB, (b) => compareOpen(a, b)))
+	return withDb(dbA, (a) => withDb(dbB, (b) => compareOpen(a, b), true), true)
 }
 
 function compareOpen(a: Database, b: Database): Comparison {
@@ -29,6 +29,12 @@ function compareOpen(a: Database, b: Database): Comparison {
 	let differing = 0
 	for (const table of TABLES) {
 		const columns = keptColumns(a, table)
+		const columnsB = keptColumns(b, table)
+		if (columns.join() !== columnsB.join()) {
+			report.push(`${table}: the columns differ: A ${columns.join(",")} B ${columnsB.join(",")}`)
+			differing += 1
+			continue
+		}
 		const keysA = rowKeys(a, table, columns)
 		const keysB = rowKeys(b, table, columns)
 		const { onlyA, onlyB } = multisetDiff(keysA, keysB)

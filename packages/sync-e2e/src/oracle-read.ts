@@ -32,10 +32,18 @@ export const SKIP: Readonly<Record<string, ReadonlySet<string>>> = {
 	slips: new Set(["media_store_id", "image_path"]),
 }
 
-/** Runs `use` on a handle. A path is opened read-only and closed afterwards; a handle is used as it is. */
-export function withDb<T>(db: string | Database, use: (handle: Database) => T): T {
+/**
+ * Runs `use` on a handle. A path is opened read-only and closed afterwards; a handle is used as it is. The oracle opens
+ * with `safeIntegers`, so two 64-bit values past 2^53 never read as the same JavaScript number; a journey's `rows` reads
+ * plain numbers.
+ */
+export function withDb<T>(
+	db: string | Database,
+	use: (handle: Database) => T,
+	safeIntegers = false,
+): T {
 	if (typeof db !== "string") return use(db)
-	const handle = new Database(db, { readonly: true })
+	const handle = new Database(db, { readonly: true, safeIntegers })
 	try {
 		return use(handle)
 	} finally {
@@ -82,5 +90,6 @@ export function rowKeys(db: Database, table: string, columns: readonly string[])
 }
 
 function keyPart(value: unknown): unknown {
+	if (typeof value === "bigint") return { int: value.toString() }
 	return value instanceof Uint8Array ? { blob: Buffer.from(value).toString("hex") } : value
 }

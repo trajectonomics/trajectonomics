@@ -25,6 +25,9 @@ export function startProxy(upstream: string): RecordingProxy {
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
+		// Bun closes a connection idle for 10 s by default. A phone waits 30 s for the relay (`relay.rs`), and a slow
+		// relay on a loaded machine must reach the phone as the relay answered it, not as a reset.
+		idleTimeout: 120,
 		fetch: (request) => answer(request, state, ledger),
 	})
 	return {
@@ -80,10 +83,10 @@ async function relay(
 	}
 	if (mode === "lose-reply") {
 		// The relay acted on the request, so its reply is recorded; the phone sees a 502 and must retry.
-		record(ledger, sent, reply.status, reply.body, "lost-reply")
+		record(ledger, sent, reply.status, reply.body, "lost-reply", reply.headers)
 		return new Response(EMPTY, { status: 502 })
 	}
-	record(ledger, sent, reply.status, reply.body)
+	record(ledger, sent, reply.status, reply.body, undefined, reply.headers)
 	const bodiless = reply.status === 204 || reply.status === 304
 	return new Response(bodiless ? null : reply.body, {
 		status: reply.status,

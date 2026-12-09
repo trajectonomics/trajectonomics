@@ -43,16 +43,22 @@ async function differentFields(a: PhoneSetup, b: PhoneSetup, world: World): Prom
 	expectSame(a, b)
 }
 
-/** A sets the note, then B, offline, sets it later: the later edit wins, field by field (root ADR 0006). */
+/**
+ * Both phones offline: A sets the note, then B sets it later. B comes back and pushes first; A comes back and pushes its
+ * older edit last. The later edit still wins, field by field (root ADR 0006), so the order of arrival does not decide it.
+ */
 async function sameField(a: PhoneSetup, b: PhoneSetup, world: World): Promise<void> {
+	a.proxy.setOffline(true)
 	b.proxy.setOffline(true)
 	await setNote(a, RECORD_ID, world.memo("Set on A, the earlier edit"))
-	expectNoProblem(await a.phone.sync(), "A")
 	await later()
 	const laterNote = world.memo("Set on B, the later edit")
 	await setNote(b, RECORD_ID, laterNote)
+	expect((await a.phone.sync()).problem).toBe("relay-unreachable")
 	expect((await b.phone.sync()).problem).toBe("relay-unreachable")
 	b.proxy.setOffline(false)
+	expectNoProblem(await b.phone.sync(), "B")
+	a.proxy.setOffline(false)
 	await syncBoth(a, b)
 	expect(noteAndAmount(a, RECORD_ID).note).toBe(laterNote)
 	expect(noteAndAmount(b, RECORD_ID).note).toBe(laterNote)

@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs"
-import { basename } from "node:path"
+import { databaseHaystacks, emptyProblems, haystacksOf } from "./haystacks"
 import type { Phone } from "./phone"
-import { filesUnder, findLeaks, type Haystack, type Needle } from "./privacy"
+import { findLeaks, type Needle } from "./privacy"
 import type { RecordingProxy } from "./proxy"
 import type { BunRelay } from "./relay-bun"
 import type { Sink } from "./sink"
@@ -33,7 +32,12 @@ export type WorldState = {
 export async function finishWorld(state: WorldState): Promise<void> {
 	try {
 		await state.relay.stop()
-		const problems = [...leakProblems(state), ...sinkProblems(state), ...controlProblems(state)]
+		const problems = [
+			...emptyProblems(state),
+			...leakProblems(state),
+			...sinkProblems(state),
+			...controlProblems(state),
+		]
 		if (problems.length > 0)
 			throw new Error(`the privacy search failed:\n  ${problems.join("\n  ")}`)
 	} finally {
@@ -66,40 +70,6 @@ function controlProblems(state: WorldState): string[] {
 	const found = state.phones.some((setup) => findLeaks([memo], databaseHaystacks(setup)).length > 0)
 	if (found) return []
 	return [`the control: "${memo.label}" is in no phone database, so the search cannot be trusted`]
-}
-
-function haystacksOf(state: WorldState): Haystack[] {
-	return [
-		...filesUnder(state.relay.storageDir, "relay storage: "),
-		...state.relay.backupFiles().map(
-			(file): Haystack => ({
-				label: `relay backup ${basename(file)}`,
-				bytes: readFileSync(file),
-			}),
-		),
-		{ label: "relay logs", bytes: Buffer.from(state.relay.logs()) },
-		...state.phones.flatMap((setup) => [
-			{ label: `phone ${setup.name} stderr`, bytes: Buffer.from(setup.phone.log()) },
-			...proxyHaystacks(setup),
-		]),
-		...state.sink
-			.records()
-			.map((bytes, index): Haystack => ({ label: `sink connection ${index + 1}`, bytes })),
-	]
-}
-
-/** The bodies a proxy recorded, both ways. Headers are left out: the token is in `Authorization` by design. */
-function proxyHaystacks(setup: PhoneSetup): Haystack[] {
-	return setup.proxy.records().flatMap((exchange, index) => [
-		{ label: `proxy ${setup.name} exchange ${index + 1} request`, bytes: exchange.requestBody },
-		{ label: `proxy ${setup.name} exchange ${index + 1} reply`, bytes: exchange.responseBody },
-	])
-}
-
-function databaseHaystacks(setup: PhoneSetup): Haystack[] {
-	return filesUnder(setup.phone.dir, `phone ${setup.name} `).filter((file) =>
-		file.label.includes("moojot.sqlite3"),
-	)
 }
 
 async function closeWorld(state: WorldState): Promise<void> {

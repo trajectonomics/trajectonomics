@@ -42,8 +42,8 @@ function listFiles(dir: string): string[] {
 
 /**
  * The text an amount in minor units can take in a leak: decimal (`1234567.89`), with thousands commas
- * (`1,234,567.89`), and the minor units themselves when they have nine digits or more, so a base64
- * run cannot match them by chance.
+ * (`1,234,567.89`), as a JSON number without its trailing zero (`1234567.5`), and the minor units
+ * themselves when they have nine digits or more, so a base64 run cannot match them by chance.
  */
 export function amountNeedles(minorUnits: number, label: string): Needle[] {
 	if (!Number.isSafeInteger(minorUnits) || minorUnits < 0) {
@@ -55,6 +55,11 @@ export function amountNeedles(minorUnits: number, label: string): Needle[] {
 	const grouped = `${String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}`
 	const needles: Needle[] = [{ label: `${label} as decimal`, text: decimal }]
 	if (grouped !== decimal) needles.push({ label: `${label} with commas`, text: grouped })
+	// A JSON number drops a trailing zero (`1234567.5`). A whole amount loses its point entirely, and seven digits alone
+	// would match base64 by chance, so that form is covered only by the minor units below.
+	if (cents.endsWith("0") && cents !== "00") {
+		needles.push({ label: `${label} as a JSON number`, text: `${whole}.${cents[0]}` })
+	}
 	const digits = String(minorUnits)
 	if (digits.length >= 9) needles.push({ label: `${label} in minor units`, text: digits })
 	return needles

@@ -1,6 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { startProxy } from "./proxy"
 
+/** Longer than Bun's default 10 s idle timeout, which the proxy must not apply to a slow relay. */
+const SLOW_MS = 11_000
+
 const hits: string[] = []
 const upstream = Bun.serve({
 	hostname: "127.0.0.1",
@@ -8,7 +11,12 @@ const upstream = Bun.serve({
 	async fetch(request) {
 		const body = await request.text()
 		hits.push(`${request.method} ${new URL(request.url).pathname} ${body}`)
-		return new Response(`echo:${body}`, { status: 200, headers: { "Sync-Generation": "7" } })
+		if (body === "slow") await Bun.sleep(SLOW_MS)
+		const saw = request.headers.get("authorization") ?? ""
+		return new Response(`echo:${body}`, {
+			status: 200,
+			headers: { "Sync-Generation": "7", "X-Saw-Authorization": saw },
+		})
 	},
 })
 const upstreamUrl = `http://127.0.0.1:${upstream.port}`
@@ -53,6 +61,7 @@ describe("the recording proxy", () => {
 		})
 		expect(response.status).toBe(200)
 		expect(response.headers.get("sync-generation")).toBe("7")
+		expect(response.headers.get("x-saw-authorization")).toBe("Bearer t")
 		expect(await response.text()).toBe("echo:hello")
 		const [record] = proxy.records()
 		expect(record?.status).toBe(200)
@@ -60,8 +69,20 @@ describe("the recording proxy", () => {
 		expect(decode(record?.requestBody)).toBe("hello")
 		expect(decode(record?.responseBody)).toBe("echo:hello")
 		expect(record?.fault).toBeUndefined()
+		expect(decode(record?.requestHead)).toContain("POST /v1/spaces/s/push")
+		expect(decode(record?.requestHead)).not.toContain("Bearer t")
+		expect(decode(record?.responseHead)).toContain("sync-generation: 7")
 		await proxy.stop()
 	})
+
+	test("waits for a relay slower than Bun's default idle timeout", async () => {
+		const proxy = startProxy(upstreamUrl)
+		const response = await fetch(`${proxy.url}/v1/slow`, { method: "POST", body: "slow" })
+		expect(response.status).toBe(200)
+		expect(await response.text()).toBe("echo:slow")
+		expect(proxy.records()[0]?.status).toBe(200)
+		await proxy.stop()
+	}, 30_000)
 
 	test("refuse answers 503 without reaching the upstream, and fires once", async () => {
 		const before = hits.length
