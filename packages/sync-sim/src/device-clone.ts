@@ -32,6 +32,7 @@ function copySpace(space: DeviceSpace): DeviceSpace {
 		dirty: new Map(space.dirty),
 		authorOf: new Map(space.authorOf),
 		sealed: new Map(space.sealed),
+		epochs: new Set(space.epochs),
 		waiting: new Map(space.waiting),
 		quarantine: [...space.quarantine],
 		restore: undefined,

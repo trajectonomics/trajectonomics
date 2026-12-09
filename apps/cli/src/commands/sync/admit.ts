@@ -27,6 +27,7 @@ export const admit: Leaf = defineCommand({
 	errorCodes: [
 		"sync_request_unknown",
 		"sync_invite_expired",
+		"sync_space_deleted",
 		"sync_not_allowed",
 		"sync_request_invalid",
 		"sync_code_mismatch",
@@ -38,6 +39,7 @@ export const admit: Leaf = defineCommand({
 		"sync_busy",
 		"sync_push_conflict",
 		"sync_resign_refused",
+		"sync_missing_epoch_key",
 		"sync_copy_failed",
 		"sync_self_check_failed",
 		"sync_not_set_up",

@@ -43,6 +43,7 @@
 		"generate-vectors": "bun run scripts/generate-vectors.ts",
 		"freeze-vectors": "bun run scripts/freeze-vectors.ts",
 		"fuzz": "bun test ./scripts/fuzz/fuzz.ts",
+		"differential": "bun run scripts/fuzz/differential.ts",
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\" \"bun run fuzz\" && bun ../../tooling/scripts/build-unless-turbo.ts && bun run scripts/check-dist.ts && bun run lint:package",
 		"lint:package": "publint --strict && attw --pack . --profile node16"
 	},

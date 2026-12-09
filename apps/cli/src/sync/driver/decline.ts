@@ -1,5 +1,6 @@
 import { type AppError, fail, isAppError } from "../../errors"
 import { relayError } from "../relay/failure"
+import { readSpace } from "../store/tables"
 import { isStatus } from "./fail"
 import { pushLeaf } from "./push"
 import { fieldOf } from "./record-values"
@@ -27,8 +28,12 @@ export async function declineRequest(
 	const record = liveRecord(session.db, personal, "sync.invite", input.inviteId)
 	const spaceId = fieldOf(record, "space_id")
 	if (typeof spaceId !== "string") return fail("sync_request_unknown")
-	const withdrawn = await session.relay.deleteInvite(spaceId, input.inviteId)
-	if (!withdrawn.ok && !isStatus(withdrawn, 404)) return relayError(withdrawn)
+	// A space its owner deleted is gone at the relay, so there is no invite to withdraw there; the local record is
+	// still tombstoned below, so no other device of the account finishes it.
+	if (readSpace(session.db, spaceId)?.meta.deleted !== true) {
+		const withdrawn = await session.relay.deleteInvite(spaceId, input.inviteId)
+		if (!withdrawn.ok && !isStatus(withdrawn, 404)) return relayError(withdrawn)
+	}
 	const forgotten = await editSpace(session, personal, [tombstone("sync.invite", input.inviteId)])
 	if (isAppError(forgotten)) return forgotten
 	const pushed = await pushLeaf(session)

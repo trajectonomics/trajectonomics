@@ -4,7 +4,6 @@ import {
 	checkCause,
 	type LogEntry,
 	type ReplayResult,
-	replayLog,
 	sha256,
 	signChange,
 	verifyChange,
@@ -70,19 +69,7 @@ export function signMemo(
 	return signature
 }
 
-/**
- * The replay of a log, keyed by the hash of every entry, so a change to any entry (a signature, an
- * earlier body) is a different key. Every device of a run holds the same entries, so one replay
- * serves them all. What a device remembers is checked by the caller.
- */
-export function replayMemo(memo: Memo, log: readonly LogEntry[], spaceId: string): ReplayResult {
-	const key = `${spaceId}|${logKey(log)}`
-	const known = memo.replays.get(key)
-	if (known !== undefined) return known
-	const result = replayLog(log, { spaceId })
-	memo.replays.set(key, result)
-	return result
-}
+export { replayMemo } from "./memo-replay"
 
 /** A cause check against the log it names, keyed by the claim and the hash of every entry. */
 export function causeMemo(memo: Memo, claim: CauseClaim, log: readonly LogEntry[]): boolean {

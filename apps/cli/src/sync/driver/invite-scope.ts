@@ -28,6 +28,7 @@ export async function scopeOf(
 	if (isAppError(target)) return target
 	const loaded = await loadSpace(session.db, input.spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return fail("sync_space_deleted")
 	const state = loaded.state.logState
 	if (!managerOf(state, session.keys.accountId)) return fail("sync_not_allowed")
 	const genesis = loaded.state.entries[0]

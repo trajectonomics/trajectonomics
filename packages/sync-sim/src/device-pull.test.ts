@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { finishLogRead, finishPull, startPull } from "./device-pull"
 import type { DeviceSpace } from "./device-types"
-import { aSim, logOf, modelOf, signedChange } from "./fixture"
+import { aSim, grantEpochs, logOf, modelOf, signedChange } from "./fixture"
 import { record } from "./relay-calls"
 import type { Sim } from "./sim-types"
 import { b64, decodeWire } from "./wire"
@@ -13,6 +13,7 @@ function withLog(sim: Sim, index: number): DeviceSpace {
 	const space = modelOf(sim, index).spaces.get(0)
 	if (space === undefined) throw new Error(`device ${index} is not in space 0`)
 	space.log.push(...logOf(sim, 0))
+	grantEpochs(sim, space)
 	return space
 }
 

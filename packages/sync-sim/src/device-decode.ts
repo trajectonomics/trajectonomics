@@ -13,7 +13,7 @@ import {
 import { type Decoded, type Device, type DeviceSpace, keyOf, nowOf } from "./device"
 import { keysFor } from "./device-log"
 import { type ChangeFields, verifyMemo } from "./memo"
-import type { Sim } from "./sim-types"
+import { addFailure, type Sim } from "./sim-types"
 
 /**
  * The first checks on a pulled change (ADR 0004, ADR 0002): its signature verifies under its author's
@@ -26,9 +26,8 @@ export function decodeOne(
 	state: LogState,
 	change: PulledChange,
 ): Decoded | undefined {
-	const keys = keysFor(sim, space.index, change.epoch)
 	const fields: ChangeFields = {
-		spaceId: keys.spaceId,
+		spaceId: sim.world.keyring.spaceId(space.index),
 		author: change.author,
 		epoch: change.epoch,
 		logHead: change.log_head,
@@ -45,6 +44,16 @@ export function decodeOne(
 		[state.head],
 	)
 	if (!validity.valid) {
+		space.waiting.set(toHex(change.blind_id), change)
+		return undefined
+	}
+	const keys = keysFor(sim, space, change.epoch)
+	if (keys === undefined) {
+		addFailure(
+			sim,
+			"missing-key",
+			`space ${space.index} epoch ${change.epoch} author ${change.author}`,
+		)
 		space.waiting.set(toHex(change.blind_id), change)
 		return undefined
 	}

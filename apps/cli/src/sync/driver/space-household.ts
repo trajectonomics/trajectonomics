@@ -1,6 +1,7 @@
 import { type AppError, isAppError } from "../../errors"
 import { moveLedger } from "./ledger-move"
 import { pushLeaf } from "./push"
+import { liveEdits } from "./revive"
 import type { Session } from "./session"
 import { editSpace } from "./shared"
 
@@ -23,10 +24,11 @@ export async function moveHousehold(
 	if (isAppError(seeded)) return seeded
 	const seededPushed = await pushLeaf(session)
 	if (isAppError(seededPushed)) return seededPushed
-	const pointer = await editSpace(session, personal, [
-		{ type: "sync.ledger", id: "ledger", field: "space_id", value: spaceId },
-		{ type: "sync.ledger", id: "ledger", field: "genesis", value: genesis },
-	])
+	const pointer = await editSpace(
+		session,
+		personal,
+		liveEdits(session.db, personal, "sync.ledger", "ledger", { space_id: spaceId, genesis }),
+	)
 	if (isAppError(pointer)) return pointer
 	const finished = await pushLeaf(session)
 	return isAppError(finished) ? finished : undefined

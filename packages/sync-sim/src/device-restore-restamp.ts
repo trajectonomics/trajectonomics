@@ -12,7 +12,7 @@ import { selectKeptRows } from "./device-restore-select"
 import type { HistoryRow, OwedRestore } from "./device-restore-types"
 import type { Device, DeviceSpace } from "./device-types"
 import { keyOf } from "./record-key"
-import type { Sim } from "./sim-types"
+import { addFailure, type Sim } from "./sim-types"
 import { unb64 } from "./wire"
 
 /** The relay's clock at a tick: the shared tick with no drift, which is how received times are stamped. */
@@ -36,16 +36,20 @@ export function finishRestore(
 	const kept = selectKeptRows(owed.rows, toMsOf(owed.toTick))
 	for (const row of kept) {
 		const version = decryptRow(sim, space, row)
-		if (isSync(version)) continue
+		if (version === undefined || isSync(version)) continue
 		records.push(restampOne(device, space, version, sim.tick))
 	}
 	space.restore = undefined
 	device.restoredReports.push({ space: space.index, toTick: owed.toTick, records })
 }
 
-/** A history row decrypted with the device's keys for the row's epoch. */
-function decryptRow(sim: Sim, space: DeviceSpace, row: HistoryRow): RecordState {
-	const keys = keysFor(sim, space.index, row.epoch)
+/** A history row decrypted with the held keys for its epoch, or `undefined` (and `missing-key`) when none is held. */
+function decryptRow(sim: Sim, space: DeviceSpace, row: HistoryRow): RecordState | undefined {
+	const keys = keysFor(sim, space, row.epoch)
+	if (keys === undefined) {
+		addFailure(sim, "missing-key", `space ${space.index} epoch ${row.epoch} in a history row`)
+		return undefined
+	}
 	const plain = decryptRecord({
 		...keys,
 		epoch: row.epoch,

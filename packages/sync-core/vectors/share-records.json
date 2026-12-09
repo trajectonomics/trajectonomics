@@ -1868,6 +1868,19 @@
         ]
       },
       "note": "Only the six sharing types."
+    },
+    {
+      "name": "a type with a lone surrogate is refused, not a problem list",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.\ud800",
+        "id": "space",
+        "values": {}
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The type decodes as text before the check runs: a lone surrogate is invalid-input, so there is no problem list."
     }
   ]
 }

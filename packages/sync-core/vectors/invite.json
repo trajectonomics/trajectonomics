@@ -357,6 +357,27 @@
       "note": "The MAC covers the space id."
     },
     {
+      "name": "join request check: a space id with a lone surrogate",
+      "op": "join-request-check",
+      "inputs": {
+        "secret": "c67097c215087584c26984b0ec99e79a3c177fc01c84b664a29a87e91864e849",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8e\ud800",
+        "request": {
+          "account_id": "acc-bo",
+          "public_keys": {
+            "x25519": "28301a687219629ddcf8fbc6003eac3113b26a5b5512f2e9a41954236f376962",
+            "ed25519": "c23ba039dfecb7cb615567d4d9d978fd31d38d76601c83e483d3289af775fad3"
+          },
+          "mac": "rSriC9fzyagfLZm2aOZeH71ktvFE0qim6HI2BJRfe0g",
+          "card": "AZKpy90xwn62vA6Ys3posYthwGvZNHHU1iuas1xaCXPzRIEDJKE34vMuMgpcFnm7lXzeS9J_EUTZWIldoMmBOQLQbw1YlDyLQg"
+        }
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The space id decodes as text before the check runs: a lone surrogate is invalid-input, not bad-shape."
+    },
+    {
       "name": "join request check: a card from another request",
       "op": "join-request-check",
       "inputs": {
@@ -1665,6 +1686,17 @@
         "error": "invalid-input"
       },
       "note": "A port is at most 65535."
+    },
+    {
+      "name": "invite link: refuse a lone surrogate before the fragment",
+      "op": "invite-link-parse",
+      "inputs": {
+        "text": "x\ud800#s=d217bfb964594d4ba7ec4c4332e6e8ee&g=WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs&k=xnCXwhUIdYTCaYSw7JnnmjwXf8AchLZkopqH6Rhk6Ek&a=acc-ana"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The link text decodes as a whole before the fragment is read: a lone surrogate anywhere is invalid-input."
     }
   ]
 }

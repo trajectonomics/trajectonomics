@@ -1,9 +1,12 @@
 import { type AppError, fail, isAppError } from "../../errors"
+import { readSpace } from "../store/tables"
 import { type Attempt, type AttemptOptions, runAttempt } from "./attempt"
 import { commitAttempt } from "./commit"
+import { detachSpace, housekeep } from "./detach"
 import { followLedgerPointer } from "./ledger-move"
 import { type Loaded, loadSpaces } from "./load"
-import { type CycleSummary, depsOf, type Session } from "./session"
+import { type CycleSummary, type DepartedSpace, depsOf, type Session } from "./session"
+import { joinedSpaceIds } from "./spaces"
 import { startPendingSpaces } from "./start-space"
 
 /** Most times a write is tried again after another writer changed the ledger during the pull (ADR-0095 §5). */
@@ -32,19 +35,52 @@ export async function attemptUntilCommitted(
 }
 
 /**
- * A pull cycle (ADR-0095 §10): starts the named spaces this device does not hold yet, follows the ledger pointer, loads
- * every space, pulls, and writes what changed, retrying if the ledger moved.
+ * A pull cycle (ADR-0095 §10 and §11): housekeeps, starts the named spaces this device does not hold yet, follows the
+ * ledger pointer, loads every space, pulls, and writes what changed, retrying if the ledger moved. A space the log
+ * shows this account departed is committed with no pull, then detached; housekeeping at the end finishes a space
+ * another device already detached. Both housekeepings judge "before this cycle" by the joined spaces held at entry.
  */
 export async function pullCycle(
 	session: Session,
 	options: AttemptOptions = {},
 ): Promise<CycleSummary | AppError> {
+	const joinedBefore = new Set(joinedSpaceIds(session.db))
+	const first = await housekeep(session, joinedBefore)
+	if (isAppError(first)) return first
+	const departed = [...first]
 	const started = await startPendingSpaces(session)
 	if (isAppError(started)) return started
 	followLedgerPointer(session.db, session.keys)
-	return attemptUntilCommitted(
+	const cycle = await attemptUntilCommitted(
 		session,
 		() => loadSpaces(session.db, session.keys, depsOf(session)),
 		(loaded) => runAttempt(session, loaded, options),
 	)
+	if (isAppError(cycle)) return cycle
+	const finished = await finishCycle(session, cycle, departed, joinedBefore)
+	if (isAppError(finished)) return finished
+	return { ...cycle, departed }
+}
+
+/** After a committed cycle: housekeeps again (a demotion the log just taught this device takes the ledger home), detaches the spaces the log departed, then housekeeps once more. */
+async function finishCycle(
+	session: Session,
+	cycle: CycleSummary,
+	departed: DepartedSpace[],
+	joinedBefore: ReadonlySet<string>,
+): Promise<AppError | undefined> {
+	const afterCycle = await housekeep(session, joinedBefore)
+	if (isAppError(afterCycle)) return afterCycle
+	departed.push(...afterCycle)
+	for (const gone of cycle.departed) {
+		if (departed.some((reported) => reported.spaceId === gone.spaceId)) continue
+		if (readSpace(session.db, gone.spaceId) === null) continue
+		const detached = await detachSpace(session, gone.spaceId, gone.reason)
+		if (isAppError(detached)) return detached
+		departed.push(gone)
+	}
+	const last = await housekeep(session, joinedBefore)
+	if (isAppError(last)) return last
+	departed.push(...last)
+	return undefined
 }

@@ -7,6 +7,7 @@ import {
 	executeSpace,
 } from "./execute-device"
 import { executeEdit, executeTie } from "./execute-edit"
+import { executeMember } from "./execute-member"
 import { executeRestore } from "./execute-restore"
 import type { Sim } from "./sim-types"
 
@@ -17,6 +18,7 @@ const EXECUTORS: { readonly [K in EventKind]: Executor<K> } = {
 	edit: executeEdit,
 	tie: executeTie,
 	restore: executeRestore,
+	member: executeMember,
 	push: executeSpace,
 	pull: executeSpace,
 	"sync-device": executeSpace,

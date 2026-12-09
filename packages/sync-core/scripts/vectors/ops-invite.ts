@@ -13,7 +13,7 @@ import {
 	validateJoinStatus,
 	type WireResult,
 } from "../../src/index"
-import { asJson, bytesOf, type Handler, type Inputs, str, streamOf } from "./helpers"
+import { asJson, bytesOf, type Handler, type Inputs, str, streamOf, text } from "./helpers"
 
 /** The public keys a case names, as lowercase hex. */
 function publicKeysOf(inputs: Inputs): PublicKeys {
@@ -47,7 +47,7 @@ export const INVITE_OPS: Record<string, Handler> = {
 	"join-request-check": (inputs) => {
 		const result = checkJoinRequest({
 			secret: bytesOf(inputs, "secret"),
-			spaceId: str(inputs, "spaceId"),
+			spaceId: text(inputs, "spaceId"),
 			request: inputs["request"],
 		})
 		if (!result.ok) return { ok: false, problem: result.problem }
@@ -72,7 +72,7 @@ export const INVITE_OPS: Record<string, Handler> = {
 		}
 	},
 	"invite-link-parse": (inputs) => {
-		const link = parseInviteLink(str(inputs, "text"))
+		const link = parseInviteLink(text(inputs, "text"))
 		return {
 			spaceId: link.spaceId,
 			genesis: toHex(link.genesisHash),

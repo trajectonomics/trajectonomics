@@ -1,24 +1,69 @@
 import { isAdministrator, memberOf, replayLog, resignTargets } from "@trajectonomics/sync-core"
 import { type AppError, isAppError } from "../../errors"
 import { dropResignOwed, readResignOwed } from "../store/resign-owed"
+import { readSpace } from "../store/tables"
 import { type Loaded, loadSpace } from "./load"
+import { appendEntryIf } from "./member-entry"
 import { type ResignedDuty, resignEntry } from "./resign"
 import { depsOf, type Session } from "./session"
 import { spacesToSync } from "./spaces"
 
+/** One automatic `rotate` a push wrote: its space and the entry number it posted (cli ADR-0095 §11). */
+export type RotatedDuty = { readonly spaceId: string; readonly n: number }
+
+/** What the duties runner ran on one push: the rotations it wrote and the re-signs it completed. */
+export type Duties = {
+	readonly rotated: readonly RotatedDuty[]
+	readonly resigned: readonly ResignedDuty[]
+}
+
 /**
- * Runs the re-signs owed on every space this device syncs (cli ADR-0095 §10), in entry order per space. An owed
- * item runs only when its entry is held, this account wrote it, it still owes a re-sign, and this account still
- * administers the space at the head; a finished re-sign is dropped, and any other item is dropped as never
- * landed or no longer this account's to run. A failed re-sign stops the run and keeps its item.
+ * Runs this device's duties on every space it syncs (cli ADR-0095 §10 and §11). The automatic `rotate` runs first:
+ * on a non-personal space this account administers, while leavers wait in `rotationPending`, it posts the `rotate`
+ * entry, which also records the re-sign those leavers are owed. The owed re-signs then run in entry order per space;
+ * an item runs only when its entry is held, this account wrote it, it still owes a re-sign, and this account still
+ * administers the space at the head. A finished re-sign is dropped, and any other item is dropped as never landed or
+ * no longer this account's to run. A space its owner deleted runs neither: no rotate is posted, and its owed items
+ * are dropped with no relay call (#1554, item 7). A failed duty stops the run and keeps its item.
  */
-export async function runDuties(session: Session): Promise<readonly ResignedDuty[] | AppError> {
-	const duties: ResignedDuty[] = []
+export async function runDuties(session: Session): Promise<Duties | AppError> {
+	const rotated: RotatedDuty[] = []
 	for (const spaceId of spacesToSync(session.db)) {
-		const ran = await dutiesInSpace(session, spaceId, duties)
+		const wrote = await rotateInSpace(session, spaceId, rotated)
+		if (isAppError(wrote)) return wrote
+	}
+	const resigned: ResignedDuty[] = []
+	for (const spaceId of spacesToSync(session.db)) {
+		const ran = await dutiesInSpace(session, spaceId, resigned)
 		if (isAppError(ran)) return ran
 	}
-	return duties
+	return { rotated, resigned }
+}
+
+async function rotateInSpace(
+	session: Session,
+	spaceId: string,
+	rotated: RotatedDuty[],
+): Promise<AppError | undefined> {
+	const row = readSpace(session.db, spaceId)
+	if (row === null || row.kind === "personal") return undefined
+	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
+	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return undefined
+	const state = loaded.state.logState
+	if (state.rotationPending.length === 0) return undefined
+	const role = memberOf(state, session.keys.accountId)?.role
+	if (role === undefined || !isAdministrator(role)) return undefined
+	const appended = await appendEntryIf(
+		session,
+		spaceId,
+		"rotate",
+		{},
+		(next) => next.rotationPending.length > 0,
+	)
+	if (isAppError(appended)) return appended
+	if (appended !== "skipped") rotated.push({ spaceId, n: appended.n })
+	return undefined
 }
 
 async function dutiesInSpace(
@@ -42,6 +87,7 @@ async function dutiesInSpace(
 }
 
 function owedRun(loaded: Loaded, me: string, n: number): boolean {
+	if (loaded.state.deleted) return false
 	const logState = loaded.state.logState
 	const entry = loaded.state.entries.find((candidate) => candidate.n === n)
 	if (entry === undefined || entry.author !== me) return false

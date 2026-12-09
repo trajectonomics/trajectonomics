@@ -55,7 +55,7 @@ function hashErrorOf(list: readonly Envelope[]): string {
 }
 
 /** Valid envelopes answer their hash; invalid ones answer `valid: false` and must also refuse to hash. */
-function envelopesAnswer(input: Inputs): Answer {
+export function envelopesAnswer(input: Inputs): Answer {
 	if (!entriesOf(input).every(wireEnvelope)) return { valid: false, hashError: "bad-envelope" }
 	const list = toEnvelopes(input)
 	if (envelopesValid(list)) return { valid: true, hash: toHex(envelopesHash(list)) }

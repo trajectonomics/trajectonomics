@@ -396,6 +396,91 @@ idempotent: a re-signed blind's author is now this account, so a rerun's scan dr
 `n` the next entry number and the cutoff the current `highestSeq`, and lists (by type, then id) what the
 re-sign would vouch for, with the skipped and unreadable counts. It posts no entry and pushes nothing; its pull still updates this device's copy of the space. It refuses as the real run does, so a role that may not remove the member gets `sync_not_allowed` there too.
 
+### 11. Leaving: the ledger goes home
+
+`sync leave --space <id>` posts the account's `leave` entry and detaches the space on this device; a removal is
+learned the same way, from the log. There is no `sync rotate` command, and `sync pull` never writes an entry.
+
+**The rotate is automatic (D6).** `sync push` writes `rotate` through the duties runner, as its first duty before the
+owed re-signs, when this account is owner or admin, the space is not personal, and the replayed log's
+`rotationPending` is non-empty. It writes the entry with `appendEntry(S, "rotate", {})`, which also records the
+re-sign owed for the leavers that the following duty runs. When two admins race, one gets `409 not-head`, re-reads the
+log, and finds nothing pending, so it writes nothing: the rotate duty checks `rotationPending` on every attempt
+(`appendEntryIf`), not only before the first. The push reports the rotations under `duties.rotated`, always present
+as `{spaceId, n}[]`.
+
+**Departure is learned from the log (D8).** After the log step of a pull cycle, a space is departed only when all of
+these hold: it is not the personal space, `memberOf(logState, me)` is undefined, and some entry is a `remove` naming
+this account or a `leave` by it. The reason is the last such entry's kind (`removed` or `left`). A bare `403`, `404`
+or `410` from the relay never departs a space, so a relay that withholds a space cannot make a device forget it or
+move its ledger. The departed space's pull is skipped — a former member may read the log but not the changes — its
+state is committed as usual with no pulled change, and then it is detached. The cycle reports every departure under
+`departed: [{spaceId, reason}]`, always present, with `deleted` reserved for the space-deletion follow-up.
+
+**Detach (D9).** `detachSpace(session, S, reason)` runs three steps, each checking its own end state, so a crash at
+any step is redone by the next cycle:
+
+1. In the personal space, in one `editSpace`, tombstone `sync.joined` for S, `sync.ledger` when its `space_id` is S,
+   and every live `sync.invite` whose `space_id` is S — each only while still live.
+2. If `ledgerSpace` is S, `moveLedgerHome(S, personal)`.
+3. `dropSpaceRows(S)`: one transaction deleting S's rows from `sync_state`, `sync_record`, `sync_seq`,
+   `sync_pending`, `sync_log`, `sync_envelope` and `sync_join`.
+
+**Moving the ledger home (D10).** `moveLedgerHome(db, from, to)` runs as one transaction: every non-`sync.*` record of
+`from` replaces the copy in `to` (`ON CONFLICT ... DO UPDATE`, fields, applied values and review copied, marked
+dirty), `sync.*` records never move; `to`'s pending changes are deleted and its cursor reset (`highestSeq = 0`,
+`firstPull = true`), so its next pull reads it whole; and `sync_device.ledgerSpace` is set to `to` last. A removed or
+departed member whose device was offline keeps every row: the unpushed edits ride along dirty and the next push sends
+them to the personal space, while the push to the old space never happens.
+
+**Housekeeping (D11).** `housekeep(session)` runs at the start and the end of every pull cycle. An unnamed ledger
+space (not personal, with no live `sync.joined` and no `sync_join` row) moves home, and every other unnamed space's
+rows are dropped. A dropped space is reported as `other-device` when it held the ledger or a live `sync.joined`
+existed for it before the cycle; a space that was never named drops silently. This finishes a detach another device
+of the same account already did — its personal pull brings the tombstones — and redone steps after a crash. §11a
+adds a demotion step beside these two.
+
+**Reviving a tombstone (D12).** Writing `sync.ledger`, `sync.joined` (and later a summary record) over a tombstone
+writes `deleted: false` with the other fields, through one helper, `liveEdits(db, space, type, id, values)`, used by
+`accept-ledger.ts`, `space-household.ts`, `accept-finish.ts` and `space-records.ts`. So leaving one household and
+joining a second revives the pointer instead of writing over its tombstone in vain.
+
+**Reading sharing records (Q4).** Before any code reads a sharing record's fields through `validateShareRecord` or a
+field reader, the `deleted` field is stripped (`shareValues`): the validator lists `deleted` as an unknown key, and a
+revived record holds `deleted: false` beside its values. Sync-core is not changed.
+
+**Edge cases.** The owner cannot leave (`sync_owner_cannot_leave`, exit 2: ownership must pass first, which this CLI
+cannot do yet). Leaving a space that is not the ledger space detaches without a move and leaves `sync.ledger`
+untouched. A crash anywhere in detach is redone: while `sync.joined` is still live the log shows the departure again,
+and after it, housekeeping finishes the move and the drop.
+
+### 11a. Changing a role, and a demoted holder goes home
+
+`sync set-role --space <id> --member <account> --role admin|writer|reader` posts the space's `set-role` entry
+(root ADR 0004, decision 2) through `appendEntry`, between two pushes as `sync remove` does, so a re-sign the entry
+owes runs as a duty in the same command. Its preflight refuses, in order: not set up, no such space, the personal
+space, itself (`invalid_input` at `member`), no such member, and the member's current role (`invalid_input` at
+`role`). Promoting a member to `admin` also needs keys the owner vouched for (`vouchedBy` is the space's owner):
+without them the leaf refuses with `sync_keys_not_vouched` (exit 3) before the draft check, because a return of
+`sync_not_allowed` would not say what to do next. Any other refusal the log's rule gives — an admin setting the
+owner's or another admin's role, the owner being the only grantor of `admin` — maps through `entryRefusal` as
+`sync remove` does. The answer names the old and new roles, the entry's number, whether it starts an epoch
+(`newEpoch`, whether the entry carries `key_commit`: a demotion that takes a right away does, a promotion does
+not), and `resign`, the duty's summary for that entry or `null` when the entry owed no re-sign. A demotion that
+takes writing away (writer or admin to reader) owes the re-sign `resignTargets` names, as a `remove` does; the
+second push runs it, so a new device of the remover then holds the demoted member's records re-signed under the
+new epoch.
+
+**A demoted ledger holder goes home (Q5, reversible).** Housekeeping gains a step between the unnamed-ledger move
+and the drop: when the ledger space is not personal and its stored log state gives this account a role that
+cannot write (`reader`, or `emergency`), the personal space's `sync.ledger` record is tombstoned through
+`editSpace` (when live and naming that space) and `moveLedgerHome` takes the ledger back to the personal space.
+Only a writing role holds a ledger in a household (root ADR 0010, decision 7), so a reader's ledger cannot stay
+there. The space itself stays joined — its `sync.joined` record and its rows are kept, so the person still reads
+the household as a reader — and the step reports nothing in `departed`. It runs at the end of the pull cycle that
+learns the demotion from the log, so the demoted member's next pull moves the ledger home exactly once: a second
+run is a no-op, and a later promotion back to writer does not move the ledger into the household again.
+
 ## Considered options
 
 - **Hooks in every write path** would stamp each edit at the moment it is made. Rejected: every

@@ -29,7 +29,10 @@ export function driverTriggers(probed: Probe): Record<DriverRaised, () => Promis
 		...shareTriggers(probed),
 		...membersTriggers(probed),
 		sync_not_set_up: probed(async () => {
-			const session = { ...fresh(emptyRelay()), keys: await makeKeys("local") }
+			const session = {
+				...fresh(emptyRelay()),
+				keys: await makeKeys("local"),
+			}
 			return pullCycle(session)
 		}),
 		sync_busy: probed(async () => {

@@ -5,6 +5,7 @@ import { ledgerIsEmpty } from "../store/tables-queue"
 import type { Accepted } from "./accept"
 import { joinLedger, movesLedger } from "./accept-ledger"
 import { pushLeaf } from "./push"
+import { liveEdits } from "./revive"
 import type { Session } from "./session"
 import { editSpace, liveRecord } from "./shared"
 import { ledgerSpaceOf, personalSpaceOf } from "./spaces"
@@ -60,9 +61,13 @@ async function recordJoin(
 	const row = readSpace(session.db, join.spaceId)
 	if (row !== null && row.kind !== kind) writeSpace(session.db, { ...row, kind })
 	if (liveRecord(session.db, personal, "sync.joined", join.spaceId) !== undefined) return undefined
-	return editSpace(session, personal, [
-		{ type: "sync.joined", id: join.spaceId, field: "genesis", value: join.genesis },
-		{ type: "sync.joined", id: join.spaceId, field: "inviter", value: join.inviter },
-		{ type: "sync.joined", id: join.spaceId, field: "kind", value: kind },
-	])
+	return editSpace(
+		session,
+		personal,
+		liveEdits(session.db, personal, "sync.joined", join.spaceId, {
+			genesis: join.genesis,
+			inviter: join.inviter,
+			kind,
+		}),
+	)
 }

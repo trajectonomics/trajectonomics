@@ -23,7 +23,7 @@ export function bundleIdentity() {
 	return makeIdentity(streamOf(BUNDLE_RANDOM).random)
 }
 
-/** Wraps whose stored fields have the wrong type: each is refused with a typed error, never thrown (ADR 0003, decision 5). */
+/** Wraps whose stored fields have the wrong type, and parameters that are not integers: each refused with a typed error, never thrown (ADR 0003, decision 5). */
 export async function guardCases(
 	bundleInputs: JsonObject,
 	bundleSigned: JsonObject,
@@ -81,6 +81,17 @@ export async function guardCases(
 				wrap: Object.fromEntries(Object.entries(wrapSuite1).filter(([key]) => key !== "argon2")),
 				password: FIX.password,
 				accountId: FIX.accountId,
+			},
+		],
+		[
+			"a password wrap with a fractional memory parameter is refused before any derivation",
+			"password-open",
+			{
+				wrap: wrapSuite1,
+				password: FIX.password,
+				accountId: FIX.accountId,
+				...(wrapSuite1["argon2"] as JsonObject),
+				m: 1.5,
 			},
 		],
 	])
