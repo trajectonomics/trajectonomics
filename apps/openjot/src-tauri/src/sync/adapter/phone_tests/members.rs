@@ -362,7 +362,7 @@ fn a_second_not_head_is_log_busy_and_owes_nothing() {
     );
     assert_eq!(
         owed_json(&a, &household_id),
-        "[]",
+        "<null>",
         "a second not-head owes nothing"
     );
 
@@ -380,7 +380,7 @@ fn a_second_not_head_is_log_busy_and_owes_nothing() {
         "the retried remove re-signed: {removed}"
     );
     assert_eq!(log_len(&net, &household_id), log_before + 1);
-    assert_eq!(owed_json(&a, &household_id), "[]");
+    assert_eq!(owed_json(&a, &household_id), "<null>");
 }
 
 #[test]
@@ -422,7 +422,7 @@ fn a_lost_append_reply_keeps_the_item_until_a_run_drops_it() {
                 && done["resigned"].as_u64().is_some_and(|count| count >= 1)),
             "the next run re-signed the kept item: {synced}"
         );
-        assert_eq!(owed_json(&a, &household_id), "[]", "the item is dropped once done");
+        assert_eq!(owed_json(&a, &household_id), "<null>", "the item is dropped once done");
         assert!(
             !contains(&net.stored_bytes(), B_NOTE),
             "the relay holds B's note as text"
@@ -465,7 +465,7 @@ fn a_lost_append_reply_keeps_the_item_until_a_run_drops_it() {
         );
         assert_eq!(
             owed_json(&a, &household_id),
-            "[]",
+            "<null>",
             "the next run drops the item whose entry never landed"
         );
         assert_eq!(log_len(&net, &household_id), next_n);
