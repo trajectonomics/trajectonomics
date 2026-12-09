@@ -37,7 +37,7 @@ async function load(): Promise<void> {
 		<p class="muted" aria-live="polite">{words.loading}</p>
 	{:else if unavailable}
 		<div class="sync-unavailable">
-			<p class="form-message" role="alert">{words.syncUnavailable}</p>
+			<p class="muted" role="status">{words.syncUnavailable}</p>
 			<button class="button button-secondary" type="button" onclick={load}>
 				{words.loadRetry}
 			</button>
