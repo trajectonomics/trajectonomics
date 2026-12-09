@@ -10,6 +10,7 @@ import {
 } from "@trajectonomics/sync-core"
 import { keyOf } from "./device-types"
 import { signMemo } from "./memo"
+import { storeOf } from "./relay"
 import { createSim } from "./sim"
 import type { Sim } from "./sim-types"
 import { b64 } from "./wire"
@@ -43,10 +44,10 @@ export function signedChange(
 	readonly blind: string
 } {
 	const ring = sim.world.keyring
-	const relay = sim.relay.spaces[space]
+	const head = storeOf(sim.relay, space).meta()?.state.head
 	const author = sim.world.accounts[account]
-	if (relay === undefined || author === undefined) throw new Error("no such space or account")
-	const logHead = fromHex(relay.state.head)
+	if (head === undefined || author === undefined) throw new Error("no such space or account")
+	const logHead = fromHex(head)
 	const sealed = encryptRecord({
 		spaceKey: ring.spaceKey(space, 1),
 		indexKey: ring.indexKey(space),
@@ -105,4 +106,5 @@ export function logOf(sim: Sim, space: number): LogEntry[] {
 	return [...(sim.world.spaces[space]?.log ?? [])]
 }
 
+export { modelOf } from "./model-seam"
 export { keyOf }

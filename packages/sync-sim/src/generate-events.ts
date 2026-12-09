@@ -1,13 +1,13 @@
 import { LEG_ACCOUNTS, NOTE_IDS, TXN_IDS } from "./constants"
-import type { Device } from "./device-types"
 import type { Edit, Event, Leg } from "./events"
 import { chance, int, pick } from "./random"
 import { writes } from "./roles"
+import type { SimDevice } from "./seam"
 import type { Sim } from "./sim-types"
 import { startingRole } from "./world"
 
 /** Whether a device's account writes in a space at genesis: the static roles the world drew. */
-export function writerIn(sim: Sim, device: Device, space: number): boolean {
+export function writerIn(sim: Sim, device: SimDevice, space: number): boolean {
 	const spec = sim.world.spaces[space]
 	return spec !== undefined && writes(startingRole(spec, device.account))
 }
@@ -16,7 +16,8 @@ export function writerIn(sim: Sim, device: Device, space: number): boolean {
 export function chooseEdit(sim: Sim, rng: () => number): Event | undefined {
 	const candidates = sim.devices.flatMap((device) =>
 		device.online
-			? [...device.spaces.keys()]
+			? device
+					.spaces()
 					.filter((space) => writerIn(sim, device, space))
 					.map((space) => ({ device, space }))
 			: [],
@@ -48,9 +49,7 @@ function noteEdit(sim: Sim, rng: () => number): Edit {
 
 export function chooseTie(sim: Sim, rng: () => number): Event | undefined {
 	const space = int(rng, sim.world.spaces.length)
-	const writers = sim.devices.filter(
-		(d) => d.online && d.spaces.has(space) && writerIn(sim, d, space),
-	)
+	const writers = sim.devices.filter((d) => d.online && d.has(space) && writerIn(sim, d, space))
 	const first = writers.length === 0 ? undefined : pick(rng, writers)
 	const second =
 		first === undefined ? undefined : writers.find((d) => d !== first && d.drift === first.drift)

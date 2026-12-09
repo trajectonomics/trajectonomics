@@ -15,8 +15,8 @@ use crate::db::DbState;
 use crate::sync::adapter::driver::{Run, code_of, read_whole_log};
 use crate::sync::adapter::keys::{Blob, rebuild_keyring};
 use crate::sync::adapter::relay::{Failure, HttpRelay, RelayPort, host_of, origin_of};
-use crate::sync::adapter::store::{self, Row};
-use crate::sync::adapter::{OsRandom, Session, SyncService, now_ms};
+use crate::sync::adapter::store::{self, PERSONAL, Row, SpaceRow};
+use crate::sync::adapter::{OsRandom, Session, SyncService, SyncedSpace, now_ms};
 use crate::sync::clock::RENEW_DEVICE_SQL;
 use crate::sync::core::jcs::{JsonValue, canonicalize};
 use crate::sync::core::log_envelopes::Envelope;
@@ -124,9 +124,29 @@ fn load_row(db: &Mutex<Connection>) -> Result<Option<Row>, &'static str> {
     store::load(&conn).map_err(|_| STORE_FAILED)
 }
 
-fn save_row(db: &Mutex<Connection>, row: &Row) -> Result<(), &'static str> {
+/// The device's row with every space's row, read together, or `None` when Sync is off on this phone.
+fn load_saved(db: &Mutex<Connection>) -> Result<Option<(Row, Vec<SpaceRow>)>, &'static str> {
     let conn = db.lock().map_err(|_| STORE_FAILED)?;
-    store::put(&conn, row).map_err(|_| STORE_FAILED)
+    let Some(row) = store::load(&conn).map_err(|_| STORE_FAILED)? else {
+        return Ok(None);
+    };
+    let spaces = store::load_spaces(&conn).map_err(|_| STORE_FAILED)?;
+    Ok(Some((row, spaces)))
+}
+
+/// True when the ledger's space keeps its engine state. Without it the phone needs setup.
+fn ledger_saved(row: &Row, spaces: &[SpaceRow]) -> bool {
+    row.ledger_space.as_deref().is_some_and(|ledger| {
+        spaces
+            .iter()
+            .any(|space| space.space_id == ledger && space.engine_json.is_some())
+    })
+}
+
+/// Writes what turning Sync on or adding a phone leaves: the device's row and the personal space's state, in one transaction.
+fn save_setup(db: &Mutex<Connection>, row: &Row, space: &SpaceRow) -> Result<(), &'static str> {
+    let mut conn = db.lock().map_err(|_| STORE_FAILED)?;
+    store::put_setup(&mut conn, row, space).map_err(|_| STORE_FAILED)
 }
 
 /// Drops the engine state of a restored copy, and gives the phone's clock a new device id in the same transaction (ADR 0023).
@@ -166,10 +186,10 @@ pub fn unlock_keys(
     keystore_blob: Option<&str>,
 ) -> Result<(), &'static str> {
     if slot.is_none()
-        && let Some(row) = load_row(db)?
-        && row.engine_json.is_some()
+        && let Some((row, spaces)) = load_saved(db)?
+        && ledger_saved(&row, &spaces)
     {
-        match open_session(&row, keystore_blob) {
+        match open_session(&row, &spaces, keystore_blob) {
             Ok(session) => *slot = Some(session),
             Err(_) => drop_restored(db)?,
         }
@@ -251,6 +271,7 @@ pub fn status_of(
 ) -> Result<Status, &'static str> {
     let conn = db.lock().map_err(|_| STORE_FAILED)?;
     let row = store::load(&conn).map_err(|_| STORE_FAILED)?;
+    let spaces = store::load_spaces(&conn).map_err(|_| STORE_FAILED)?;
     let mut status = Status {
         state: "off",
         problem: None,
@@ -270,7 +291,7 @@ pub fn status_of(
     };
     status.relay_host = Some(host_of(&row.relay_url));
     status.last_run_at = row.last_run_at;
-    if row.engine_json.is_none() {
+    if !ledger_saved(&row, &spaces) {
         status.state = "needs-setup";
         status.reason = Some(RESTORED_COPY);
         return Ok(status);
@@ -280,18 +301,21 @@ pub fn status_of(
         status.problem = lost.map(str::to_string);
         return Ok(status);
     };
+    let Some(ledger) = session.ledger() else {
+        return Ok(status);
+    };
     status.warnings = session.warnings.clone();
     status.state = if session.problem.is_some() {
         "problem"
-    } else if session.state.held.is_empty() {
+    } else if ledger.state.held.is_empty() {
         "idle"
     } else {
         "held"
     };
     status.problem = session.problem.clone();
-    status.held = held_by(&session.state.held_changes);
-    status.waiting = session.state.waiting.len();
-    status.quarantined = session.state.quarantined.len();
+    status.held = held_by(&ledger.state.held_changes);
+    status.waiting = ledger.state.waiting.len();
+    status.quarantined = ledger.state.quarantined.len();
     status.last_run_at = session.last_run_at.or(row.last_run_at);
     status.notice = session.notice.clone();
     Ok(status)
@@ -423,22 +447,35 @@ pub async fn turn_on<R: RelayPort>(
     let bundle_json = serde_json::to_string(&turn.bundle).map_err(|_| STORE_FAILED)?;
     let state_json = serde_json::to_string(&turn.state).map_err(|_| STORE_FAILED)?;
     let keystore_blob = blob_text(turn.ark, token, &turn.state)?;
-    save_row(
+    let ledger = turn.state.space_id.clone();
+    save_setup(
         db,
         &Row {
             relay_url: origin.to_string(),
             account_id: me.account_id.clone(),
-            engine_json: Some(state_json),
             bundle_json: Some(bundle_json),
             last_run_at: None,
+            ledger_space: Some(ledger.clone()),
+        },
+        &SpaceRow {
+            space_id: ledger.clone(),
+            kind: PERSONAL.to_string(),
+            engine_json: Some(state_json),
         },
     )?;
+    let spaces = BTreeMap::from([(
+        ledger.clone(),
+        SyncedSpace {
+            state: turn.state,
+            keyring: turn.keyring,
+        },
+    )]);
     *slot = Some(Session {
         account_id: me.account_id,
         origin: origin.to_string(),
         token: token.map(|text| Zeroizing::new(text.to_string())),
-        state: turn.state,
-        keyring: turn.keyring,
+        ledger_space: ledger,
+        spaces,
         problem: None,
         notice: None,
         warnings: Vec::new(),
@@ -477,7 +514,7 @@ pub async fn add_phone<R: RelayPort>(
     password: Option<&str>,
     recovery_key: Option<&str>,
 ) -> Result<KeystoreReply, &'static str> {
-    if slot.is_some() || load_row(db)?.is_some_and(|row| row.engine_json.is_some()) {
+    if slot.is_some() || load_saved(db)?.is_some_and(|(row, spaces)| ledger_saved(&row, &spaces)) {
         return Err(SYNC_ALREADY_ON);
     }
     let me = relay.me().await.map_err(|failure| code_of(&failure))?.body;
@@ -532,22 +569,35 @@ pub async fn add_phone<R: RelayPort>(
     };
     let state_json = serde_json::to_string(&joined.state).map_err(|_| STORE_FAILED)?;
     let keystore_blob = blob_text(unlocked.ark.clone(), token, &joined.state)?;
-    save_row(
+    let ledger = joined.state.space_id.clone();
+    save_setup(
         db,
         &Row {
             relay_url: origin.to_string(),
             account_id: me.account_id.clone(),
-            engine_json: Some(state_json),
             bundle_json: Some(bundle_json),
             last_run_at: None,
+            ledger_space: Some(ledger.clone()),
+        },
+        &SpaceRow {
+            space_id: ledger.clone(),
+            kind: PERSONAL.to_string(),
+            engine_json: Some(state_json),
         },
     )?;
+    let spaces = BTreeMap::from([(
+        ledger.clone(),
+        SyncedSpace {
+            state: joined.state,
+            keyring: joined.keyring,
+        },
+    )]);
     *slot = Some(Session {
         account_id: me.account_id,
         origin: origin.to_string(),
         token: token.map(|text| Zeroizing::new(text.to_string())),
-        state: joined.state,
-        keyring: joined.keyring,
+        ledger_space: ledger,
+        spaces,
         problem: None,
         notice: None,
         warnings: Vec::new(),
@@ -556,27 +606,45 @@ pub async fn add_phone<R: RelayPort>(
     Ok(KeystoreReply { keystore_blob })
 }
 
-/// Opens the keys a saved state needs, from the keystore blob (`sync_unlock`). A blob that does not open, a bundle the blob's
-/// ARK does not open, a state that does not read, or a device id the blob and the state do not share, is the restored-copy
-/// case, and the caller drops the state.
-fn open_session(row: &Row, keystore_blob: Option<&str>) -> Result<Session, &'static str> {
+/// Opens the keys every saved space needs, from the keystore blob (`sync_unlock`). Each space's keyring is rebuilt from the
+/// account's identity and the epoch envelopes its state keeps. A blob that does not open, a bundle the blob's ARK does not
+/// open, a state that does not read, a state that does not name the space its row names, a device id the blob and a state do
+/// not share, or a ledger with no state, is the restored-copy case, and the caller drops the states. A space whose state was
+/// dropped is not opened.
+fn open_session(
+    row: &Row,
+    spaces: &[SpaceRow],
+    keystore_blob: Option<&str>,
+) -> Result<Session, &'static str> {
     let blob = Blob::from_text(keystore_blob.ok_or(RESTORED_COPY)?).map_err(|_| RESTORED_COPY)?;
-    let state_json = row.engine_json.as_deref().ok_or(RESTORED_COPY)?;
     let bundle_json = row.bundle_json.as_deref().ok_or(RESTORED_COPY)?;
     let unlocked = setup::unlock_with_ark(bundle_json, &blob.ark, &row.account_id)
         .map_err(|_| RESTORED_COPY)?;
-    let state: EngineState = serde_json::from_str(state_json).map_err(|_| RESTORED_COPY)?;
-    if state.device_id.as_deref() != Some(blob.device_id.as_str()) {
+    let ledger = row.ledger_space.clone().ok_or(RESTORED_COPY)?;
+    let mut opened = BTreeMap::new();
+    for saved in spaces {
+        let Some(state_json) = saved.engine_json.as_deref() else {
+            continue;
+        };
+        let state: EngineState = serde_json::from_str(state_json).map_err(|_| RESTORED_COPY)?;
+        if state.space_id != saved.space_id
+            || state.device_id.as_deref() != Some(blob.device_id.as_str())
+        {
+            return Err(RESTORED_COPY);
+        }
+        let keyring: Keyring =
+            rebuild_keyring(&unlocked.identity, &state).map_err(|_| RESTORED_COPY)?;
+        opened.insert(saved.space_id.clone(), SyncedSpace { state, keyring });
+    }
+    if !opened.contains_key(&ledger) {
         return Err(RESTORED_COPY);
     }
-    let keyring: Keyring =
-        rebuild_keyring(&unlocked.identity, &state).map_err(|_| RESTORED_COPY)?;
     Ok(Session {
         account_id: row.account_id.clone(),
         origin: row.relay_url.clone(),
         token: blob.token.clone(),
-        state,
-        keyring,
+        ledger_space: ledger,
+        spaces: opened,
         problem: None,
         notice: None,
         warnings: Vec::new(),
@@ -633,11 +701,88 @@ fn finish_run(
     Ok(status)
 }
 
-fn relay_for(session: &Session) -> Result<HttpRelay, &'static str> {
-    HttpRelay::new(
-        &session.origin,
-        session.token.as_ref().map(|token| token.as_str()),
+/// An optional token or secret, wrapped at once. An empty text is no secret. [`turn_on_command`] and [`add_phone_command`] read
+/// every token and secret this way, so the app's commands and the headless phone (`phone.rs`) agree on them.
+fn given(text: Option<String>) -> Option<Zeroizing<String>> {
+    text.map(Zeroizing::new).filter(|text| !text.is_empty())
+}
+
+/// Turns Sync on through the relay `relay_of` builds for the origin and the token: `HttpRelay::new` in the app and in
+/// `sync-phone`, a test relay in the tests. `sync_turn_on` and `sync-phone turn-on` both call it, so the two cannot drift.
+pub(crate) async fn turn_on_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    relay_url: &str,
+    token: Option<String>,
+    password: Zeroizing<String>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<TurnOnReply, &'static str> {
+    let token = given(token);
+    let origin = origin_of(relay_url)?;
+    let relay = relay_of(&origin, secret_text(&token))?;
+    let mut slot = service.session.lock().await;
+    turn_on(
+        db,
+        &mut slot,
+        &relay,
+        &origin,
+        secret_text(&token),
+        &password,
     )
+    .await
+}
+
+/// Adds this phone through the relay `relay_of` builds, as [`turn_on_command`] does (`sync_add_phone` and `sync-phone add-phone`).
+pub(crate) async fn add_phone_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    relay_url: &str,
+    token: Option<String>,
+    password: Option<String>,
+    recovery_key: Option<String>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<KeystoreReply, &'static str> {
+    let token = given(token);
+    let password = given(password);
+    let recovery_key = given(recovery_key);
+    let origin = origin_of(relay_url)?;
+    let relay = relay_of(&origin, secret_text(&token))?;
+    let mut slot = service.session.lock().await;
+    add_phone(
+        db,
+        &mut slot,
+        &relay,
+        &origin,
+        secret_text(&token),
+        secret_text(&password),
+        secret_text(&recovery_key),
+    )
+    .await
+}
+
+/// One run over the open session, or none when no keys are open, then the status the run leaves. `decision` is `None` for a
+/// plain run (`sync_now`), or the person's `approve` for `sync_decide_hold`. `relay_of` builds the session's relay.
+pub(crate) async fn run_command<R: RelayPort>(
+    db: &Mutex<Connection>,
+    service: &SyncService,
+    decision: Option<bool>,
+    relay_of: impl Fn(&str, Option<&str>) -> Result<R, &'static str>,
+) -> Result<Status, String> {
+    let mut slot = service.session.lock().await;
+    let run = match slot.as_mut() {
+        Some(session) => {
+            let relay =
+                relay_of(&session.origin, secret_text(&session.token)).map_err(str_error)?;
+            Some(match decision {
+                None => run_sync(db, service.copies.as_deref(), session, &relay).await,
+                Some(approve) => {
+                    run_decide(db, service.copies.as_deref(), session, &relay, approve).await
+                }
+            })
+        }
+        None => None,
+    };
+    finish_run(db, service, &mut slot, run)
 }
 
 /// The lost code of the last run that dropped its session, if one did and the keys are not open again.
@@ -670,19 +815,14 @@ pub async fn sync_turn_on(
     token: Option<String>,
     password: String,
 ) -> Result<TurnOnReply, String> {
-    // The password and the token are wrapped at once, so no plain copy of them outlives this call.
-    let password = Zeroizing::new(password);
-    let token = token.map(Zeroizing::new).filter(|text| !text.is_empty());
-    let origin = origin_of(&relay_url).map_err(str_error)?;
-    let relay = HttpRelay::new(&origin, secret_text(&token)).map_err(str_error)?;
-    let mut slot = service.session.lock().await;
-    turn_on(
+    // The password is wrapped at once, so no plain copy of it outlives this call.
+    turn_on_command(
         &db.0,
-        &mut slot,
-        &relay,
-        &origin,
-        secret_text(&token),
-        &password,
+        &service,
+        &relay_url,
+        token,
+        Zeroizing::new(password),
+        HttpRelay::new,
     )
     .await
     .map_err(str_error)
@@ -698,23 +838,14 @@ pub async fn sync_add_phone(
     password: Option<String>,
     recovery_key: Option<String>,
 ) -> Result<KeystoreReply, String> {
-    // The secrets are wrapped at once, so no plain copy of them outlives this call.
-    let token = token.map(Zeroizing::new).filter(|text| !text.is_empty());
-    let password = password.map(Zeroizing::new).filter(|text| !text.is_empty());
-    let recovery_key = recovery_key
-        .map(Zeroizing::new)
-        .filter(|text| !text.is_empty());
-    let origin = origin_of(&relay_url).map_err(str_error)?;
-    let relay = HttpRelay::new(&origin, secret_text(&token)).map_err(str_error)?;
-    let mut slot = service.session.lock().await;
-    add_phone(
+    add_phone_command(
         &db.0,
-        &mut slot,
-        &relay,
-        &origin,
-        secret_text(&token),
-        secret_text(&password),
-        secret_text(&recovery_key),
+        &service,
+        &relay_url,
+        token,
+        password,
+        recovery_key,
+        HttpRelay::new,
     )
     .await
     .map_err(str_error)
@@ -743,15 +874,7 @@ pub async fn sync_now(
     db: State<'_, DbState>,
     service: State<'_, SyncService>,
 ) -> Result<Status, String> {
-    let mut slot = service.session.lock().await;
-    let run = match slot.as_mut() {
-        Some(session) => {
-            let relay = relay_for(session).map_err(str_error)?;
-            Some(run_sync(&db.0, service.copies.as_deref(), session, &relay).await)
-        }
-        None => None,
-    };
-    finish_run(&db.0, &service, &mut slot, run)
+    run_command(&db.0, &service, None, HttpRelay::new).await
 }
 
 /// The person approves or denies the held changes, then a run (`sync_decide_hold`).
@@ -761,15 +884,7 @@ pub async fn sync_decide_hold(
     service: State<'_, SyncService>,
     approve: bool,
 ) -> Result<Status, String> {
-    let mut slot = service.session.lock().await;
-    let run = match slot.as_mut() {
-        Some(session) => {
-            let relay = relay_for(session).map_err(str_error)?;
-            Some(run_decide(&db.0, service.copies.as_deref(), session, &relay, approve).await)
-        }
-        None => None,
-    };
-    finish_run(&db.0, &service, &mut slot, run)
+    run_command(&db.0, &service, Some(approve), HttpRelay::new).await
 }
 
 /// Turns Sync off on this phone (`sync_turn_off`). The records, their clocks and the mapper's tables stay; the keys and the

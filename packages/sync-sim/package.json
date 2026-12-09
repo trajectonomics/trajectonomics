@@ -2,7 +2,7 @@
 	"name": "@trajectonomics/sync-sim",
 	"private": true,
 	"version": "0.0.0-development",
-	"description": "A seeded simulator for sync: devices, a model relay and a faulty network, checked every tick and at convergence. Test-only.",
+	"description": "A seeded simulator for sync: devices, the real relay core and a faulty network, checked every tick and at convergence. Test-only.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
@@ -23,6 +23,7 @@
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
 	},
 	"dependencies": {
+		"@trajectonomics/relay": "workspace:*",
 		"@trajectonomics/sync-core": "workspace:*"
 	},
 	"devDependencies": {

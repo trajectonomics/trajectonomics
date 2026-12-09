@@ -1,10 +1,7 @@
-import { TIMEOUT_TICKS } from "./constants"
-import { retryQuarantine } from "./device-apply"
-import { finishPull } from "./device-pull"
-import { finishPush } from "./device-push"
-import type { Device } from "./device-types"
 import { count, due, send } from "./network"
-import { handleRelay, type Request } from "./relay"
+import type { Reply, Request } from "./relay"
+import { handleRelay } from "./relay-answer"
+import type { SimDevice } from "./seam"
 import type { Sim } from "./sim-types"
 import { decodeWire, encodeWire } from "./wire"
 
@@ -18,18 +15,17 @@ export function startTick(sim: Sim): void {
 	deliver(sim)
 	for (const device of sim.devices) {
 		if (!device.online) continue
-		for (const space of device.spaces.values()) retryQuarantine(sim, device, space, sim.tick)
+		device.retry(sim)
 	}
 }
 
 /** A crashed device comes back on its tick, and a request older than the timeout is dropped. */
-function restartOrTimeOut(sim: Sim, device: Device): void {
+function restartOrTimeOut(sim: Sim, device: SimDevice): void {
 	if (device.restartAt === sim.tick) {
 		device.online = true
 		device.restartAt = undefined
 	}
-	const sent = device.outstanding?.sent
-	if (sent !== undefined && sim.tick - sent >= TIMEOUT_TICKS) device.outstanding = undefined
+	device.expire(sim)
 }
 
 function deliver(sim: Sim): void {
@@ -41,10 +37,8 @@ function deliver(sim: Sim): void {
 
 /** The relay answers a request. The answer travels back with the same fate rules, so a dropped one is an ack lost after the write. */
 function answer(sim: Sim, device: number, body: string): void {
-	const request = decodeWire(body) as Request
-	const reply = handleRelay(sim.relay, request, sim.tick)
-	const wire = encodeWire({ id: request.id, status: reply.status, body: reply.body })
-	send(sim.net, sim.tick, device, "down", wire)
+	const reply = handleRelay(sim.relay, decodeWire(body) as Request, sim.tick)
+	send(sim.net, sim.tick, device, "down", encodeWire(reply))
 }
 
 function receiveAt(sim: Sim, index: number, body: string): void {
@@ -54,16 +48,5 @@ function receiveAt(sim: Sim, index: number, body: string): void {
 		count(sim.net, "lost")
 		return
 	}
-	const reply = decodeWire(body) as {
-		readonly id: string
-		readonly status: number
-		readonly body: unknown
-	}
-	const outstanding = device.outstanding
-	if (outstanding === undefined || outstanding.id !== reply.id) return
-	device.outstanding = undefined
-	const space = device.spaces.get(outstanding.space)
-	if (space === undefined) return
-	if (outstanding.op === "push") finishPush(sim, space, outstanding, reply)
-	else finishPull(sim, device, space, reply, sim.tick, outstanding.epoch)
+	device.receive(sim, decodeWire(body) as Reply)
 }

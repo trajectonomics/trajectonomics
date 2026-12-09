@@ -8,6 +8,9 @@ import { type ApplyResult, applyRecords } from "./apply"
 import { syncContext } from "./context"
 import { statesOf } from "./testing"
 
+/** The space the mirror's records are applied from: a mirror holds no sync rows, so any id will do. */
+const MIRROR_SPACE = "mirror-space"
+
 /** The ids of the rows `builtLedger` writes, by the role each plays in the tests. */
 export type BuiltIds = {
 	assets: string
@@ -86,14 +89,14 @@ export function mirrorOfBuilt(): Mirror {
 	built.store.close()
 	const store = mustOpen(ledgerHome(), steppingClock())
 	const db = new Database(store.path)
-	const result = applyRecords(syncContext(db, steppingClock()), records)
+	const result = applyRecords(syncContext(db, steppingClock()), MIRROR_SPACE, records)
 	if (isAppError(result)) throw new Error(JSON.stringify(result.body))
 	return { store, db, records, result, source, ids: built.ids }
 }
 
 /** One batch applied to a mirror's ledger; a refusal of the batch as a whole fails the test. */
 export function applyBatch(mirror: Mirror, records: readonly RecordState[]): ApplyResult {
-	const result = applyRecords(syncContext(mirror.db, steppingClock()), records)
+	const result = applyRecords(syncContext(mirror.db, steppingClock()), MIRROR_SPACE, records)
 	if (isAppError(result)) throw new Error(JSON.stringify(result.body))
 	return result
 }
