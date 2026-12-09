@@ -48,15 +48,20 @@ export async function seedBooks(setup: PhoneSetup, world: World): Promise<Seeded
 	return { note, amount }
 }
 
+/** Registers a recovery key's three forms as secret needles: dashed, undashed and lowercase. */
+export function registerRecoveryKey(world: World, key: string): void {
+	world.secret("recovery key", key)
+	world.secret("recovery key without dashes", key.replaceAll("-", ""))
+	world.secret("recovery key in lowercase", key.toLowerCase())
+}
+
 /** A seeds and turns Sync on, and B joins with the password. Both must then hold the same rows. */
 export async function twoPhones(world: World): Promise<Pair> {
 	const a = world.phone("a")
 	const seeded = await seedBooks(a, world)
 	const key = await a.phone.turnOn(a.relayUrl, world.token, world.password)
 	expect(key).toMatch(RECOVERY_KEY)
-	world.secret("recovery key", key)
-	world.secret("recovery key without dashes", key.replaceAll("-", ""))
-	world.secret("recovery key in lowercase", key.toLowerCase())
+	registerRecoveryKey(world, key)
 	expect((await a.phone.sync()).state).toBe("idle")
 	const b = world.phone("b")
 	await b.phone.addPhone(b.relayUrl, world.token, { password: world.password })

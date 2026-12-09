@@ -2,7 +2,9 @@ import type { Journey } from "./journey"
 import { expectNoProblem, expectSame, RECORD_ID, twoPhones } from "./steps"
 import { expectRecordIds, newRecordsSql } from "./steps-records"
 import {
+	accountGeneration,
 	expectFewerChanges,
+	expectNewAccountGeneration,
 	expectNewGeneration,
 	generationsSeen,
 	relayChangeCount,
@@ -38,9 +40,12 @@ export const relayRestore: Journey = {
 		expectNoProblem(await b.phone.sync(), "B")
 		const spaceId = await theSpaceId(world)
 		const changesBefore = await relayChangeCount(world, spaceId)
+		const accountBefore = world.relay.kind === "durable" ? await accountGeneration(world) : null
 		const generationsBefore = generationsSeen(a)
 		await world.relay.restore(backup, { kind: "all" })
 		expectFewerChanges(changesBefore, await relayChangeCount(world, spaceId))
+		if (world.relay.kind === "durable")
+			expectNewAccountGeneration(accountBefore, await accountGeneration(world))
 		const settled = await settleBoth(a, b, 2)
 		expectNoneHeld(settled.runs)
 		expectIdle(settled.a, "A")

@@ -14,7 +14,9 @@ const skipData = (needle: Needle): boolean => needle.kind === "data"
  * data back to the journey, so it skips data needles; stderr must carry nothing. The proxy exchanges
  * are searched whole, as for a phone.
  */
-export function cliHaystacks(setup: CliSetup): Haystack[] {
+export function cliHaystacks(setup: CliSetup, token: string): Haystack[] {
+	/** The needle `keys.json` may hold: the relay token itself, matched by its kind and its exact text. */
+	const tokenSkip = (needle: Needle): boolean => needle.kind === "secret" && needle.text === token
 	const prefix = `cli ${setup.name} trajhome `
 	const trajFiles = filesUnder(setup.cli.trajHome, prefix).map((file) => {
 		const rel = file.label.slice(prefix.length)
@@ -34,9 +36,6 @@ export function cliHaystacks(setup: CliSetup): Haystack[] {
 		...proxyHaystacks(setup.name, setup.proxy),
 	]
 }
-
-/** The one needle `keys.json` may hold: the relay token `join` stored there by design. */
-const tokenSkip = (needle: Needle): boolean => needle.label === "relay token"
 
 /** The ledger database, its WAL sidecars, and the daily copies under `sync/copies/`. */
 function isLedgerFile(rel: string): boolean {

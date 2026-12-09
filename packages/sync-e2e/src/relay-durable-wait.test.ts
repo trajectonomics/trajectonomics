@@ -15,7 +15,7 @@ async function withinSecond<T>(promise: Promise<T>): Promise<T> {
 }
 
 describe("a child that has already exited", () => {
-	test("the exit promise taken at spawn resolves, one taken late resolves too, and the stop wait does not hang", async () => {
+	test("the exit helpers resolve for a child that has already exited", async () => {
 		const proc = spawn("node", ["-e", ""])
 		const exited = exitedOf(proc)
 		expect(await withinSecond(exited)).toBe(0)
