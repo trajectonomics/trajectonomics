@@ -35,7 +35,8 @@ export function createHandler(options: HandlerOptions): Handler {
 		}
 		const admitted = await admit(request, options)
 		if (admitted instanceof Response) return admitted
-		const parsed = await coreRequestOf(request)
+		// Draining past the limit keeps the `413` answer from being lost to the socket closing over unread bytes.
+		const parsed = await coreRequestOf(request, { drainBodyPastLimit: true })
 		if (parsed instanceof Response) return parsed
 		return answer(options, { request, server, core: parsed, caller: admitted.accountId })
 	}
