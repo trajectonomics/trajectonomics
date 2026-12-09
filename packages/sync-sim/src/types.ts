@@ -21,6 +21,7 @@ export type Stats = {
 	readonly quarantines: number
 	readonly conflicts: number
 	readonly realTies: number
+	readonly restores: number
 	readonly convergent: number
 	readonly excluded: number
 }

@@ -7,6 +7,7 @@ import {
 	executeSpace,
 } from "./execute-device"
 import { executeEdit, executeTie } from "./execute-edit"
+import { executeRestore } from "./execute-restore"
 import type { Sim } from "./sim-types"
 
 type Executor<K extends EventKind> = (sim: Sim, event: EventOf<K>) => void
@@ -15,6 +16,7 @@ type Executor<K extends EventKind> = (sim: Sim, event: EventOf<K>) => void
 const EXECUTORS: { readonly [K in EventKind]: Executor<K> } = {
 	edit: executeEdit,
 	tie: executeTie,
+	restore: executeRestore,
 	push: executeSpace,
 	pull: executeSpace,
 	"sync-device": executeSpace,

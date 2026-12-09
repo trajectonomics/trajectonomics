@@ -8,7 +8,7 @@ import { encodeWire } from "./wire"
 export type Call = {
 	readonly op: Outstanding["op"]
 	readonly method: "GET" | "POST"
-	readonly path: "push" | "pull" | "log"
+	readonly path: "push" | "pull" | "log" | "history"
 	readonly query: Readonly<Record<string, string>>
 	readonly body?: unknown
 	readonly keys: readonly string[]
