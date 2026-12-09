@@ -176,8 +176,7 @@ impl HttpRelay {
         let generation = response
             .headers()
             .get("sync-generation")
-            .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned())
-            .and_then(|text| generation_of(&text));
+            .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| Failure::Unreachable)? {
             if bytes.len() + chunk.len() > crate::sync::adapter::json::MAX_BODY_BYTES {
@@ -245,12 +244,6 @@ fn stale_of(bytes: &[u8]) -> Failure {
         }
     }
     Failure::Stale(ids)
-}
-
-/// A relay's generation exactly as sent, or `None` when the header is absent. Nothing is lowercased or filtered: a
-/// present header that is not 32 lowercase hex is refused by `read_ok` (and `read_invite_ok`), not dropped here.
-fn generation_of(text: &str) -> Option<String> {
-    Some(text.to_string())
 }
 
 /// One lowercase hex digit, as the relay writes them.
@@ -872,13 +865,6 @@ mod tests {
         let failure = failure_of(400, br#"{"error":"secret-detail"}"#, true, false);
         assert_eq!(failure, Failure::Refused("relay-refused"));
         assert!(!format!("{failure:?}").contains("secret-detail"));
-    }
-
-    #[test]
-    fn a_generation_header_is_kept_exactly_as_sent() {
-        assert_eq!(generation_of("ABCD"), Some("ABCD".to_string()));
-        assert_eq!(generation_of("xyz"), Some("xyz".to_string()));
-        assert_eq!(generation_of(""), Some("".to_string()));
     }
 
     #[test]

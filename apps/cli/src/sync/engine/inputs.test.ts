@@ -30,6 +30,8 @@ describe("storage generation", () => {
 			recorded.toUpperCase(),
 			"bb".repeat(16).slice(0, 31),
 			"g".repeat(32),
+			"bb".repeat(16) + "0",
+			"",
 		]) {
 			const [after, out] = await run(startEngine(start), {
 				relay: "generation",

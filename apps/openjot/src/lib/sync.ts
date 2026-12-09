@@ -540,6 +540,7 @@ const SERVER_CODES: ReadonlySet<string> = new Set([
   "relay-unreachable",
   "relay-unauthorized",
   "relay-bad-reply",
+  "bad-generation",
   "bad-relay-url",
 ]);
 

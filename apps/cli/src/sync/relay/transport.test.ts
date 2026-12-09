@@ -64,7 +64,13 @@ describe("relay transport", () => {
 			signedTestBundle(),
 		)
 		expect(withHex.ok && withHex.generation).toBe(wellFormed)
-		for (const malformed of [wellFormed.toUpperCase(), wellFormed.slice(0, 31), "g".repeat(32)]) {
+		for (const malformed of [
+			wellFormed.toUpperCase(),
+			wellFormed.slice(0, 31),
+			"g".repeat(32),
+			wellFormed + "0",
+			"",
+		]) {
 			const refused = await relayClient({ origin: ORIGIN, fetcher: answer(malformed) }).putKeys(
 				signedTestBundle(),
 			)
