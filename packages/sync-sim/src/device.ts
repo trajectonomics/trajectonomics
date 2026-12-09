@@ -38,6 +38,8 @@ export function emptySpace(index: number, spaceId: string): DeviceSpace {
 		sealed: new Map(),
 		cursor: 0,
 		cleanEpoch: undefined,
+		needsLog: false,
+		generation: undefined,
 		waiting: new Map(),
 		quarantine: [],
 		held: [],

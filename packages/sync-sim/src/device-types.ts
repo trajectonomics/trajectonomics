@@ -74,16 +74,20 @@ export type DeviceSpace = {
 	readonly sealed: Map<string, Sealed>
 	cursor: number
 	cleanEpoch: number | undefined
+	/** Set when a page names a log head this log lacks: the next pull is preceded by a log read (ADR 0004). */
+	needsLog: boolean
+	/** The space's `Sync-Generation`, from the first answer that carried one (relay ADR 0001, decision 5). */
+	generation: string | undefined
 	readonly waiting: Map<string, PulledChange>
 	quarantine: Decoded[]
 	held: HeldPull[]
 	readonly reports: Report[]
 }
 
-/** The one request a device has in flight (ADR 0002): it times out after a few ticks. */
+/** The one request a device has in flight (ADR 0002): it times out after a few ticks. A log read is its own request. */
 export type Outstanding = {
 	readonly id: string
-	readonly op: "push" | "pull"
+	readonly op: "push" | "pull" | "log"
 	readonly space: number
 	readonly sent: number
 	readonly keys: readonly string[]
