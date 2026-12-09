@@ -51,7 +51,7 @@ export async function removeMember(
 	if (isAppError(appended)) return appended
 	const again = await pushLeaf(session)
 	if (isAppError(again)) return again
-	const duty = again.duties.find(
+	const duty = again.duties.resigned.find(
 		(candidate) => candidate.spaceId === input.spaceId && candidate.entry === appended.n,
 	)
 	return {

@@ -3,6 +3,7 @@ import {
 	checkDraft,
 	type JsonObject,
 	type Kind,
+	type LogState,
 	resignTargets,
 } from "@trajectonomics/sync-core"
 import { type AppError, fail, isAppError } from "../../errors"
@@ -36,9 +37,34 @@ export async function appendEntry(
 	kind: Kind,
 	body: JsonObject,
 ): Promise<AppendedEntry | AppError> {
+	const appended = await appendLoop(session, spaceId, kind, body, () => true)
+	return appended === "skipped" ? fail("sync_busy") : appended
+}
+
+/**
+ * Writes a membership entry only while `wanted` holds of the replayed log state (cli ADR-0095 §11): the automatic
+ * `rotate` duty checks on every attempt, so a `409` whose winner already rotated writes nothing on the retry.
+ */
+export async function appendEntryIf(
+	session: Session,
+	spaceId: string,
+	kind: Kind,
+	body: JsonObject,
+	wanted: (state: LogState) => boolean,
+): Promise<AppendedEntry | "skipped" | AppError> {
+	return appendLoop(session, spaceId, kind, body, wanted)
+}
+
+async function appendLoop(
+	session: Session,
+	spaceId: string,
+	kind: Kind,
+	body: JsonObject,
+	wanted: (state: LogState) => boolean,
+): Promise<AppendedEntry | "skipped" | AppError> {
 	for (let attempt = 0; attempt < 2; attempt++) {
-		const drafted = await draftEntry(session, spaceId, kind, body)
-		if (isAppError(drafted)) return drafted
+		const drafted = await draftEntry(session, spaceId, kind, body, wanted)
+		if (drafted === "skipped" || isAppError(drafted)) return drafted
 		const posted = await postEntry(session, spaceId, drafted, attempt === 0)
 		if (posted !== "retry") return posted
 	}
@@ -50,12 +76,14 @@ async function draftEntry(
 	spaceId: string,
 	kind: Kind,
 	body: JsonObject,
-): Promise<Drafted | AppError> {
+	wanted: (state: LogState) => boolean,
+): Promise<Drafted | "skipped" | AppError> {
 	const pulled = await pullCycle(session)
 	if (isAppError(pulled)) return pulled
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
 	const state = loaded.state.logState
+	if (!wanted(state)) return "skipped"
 	const draft = checkDraft(state, { author: session.keys.accountId, kind, body })
 	if (!draft.ok) return entryRefusal(draft.problem, kind)
 	const authored = await authorEntry({

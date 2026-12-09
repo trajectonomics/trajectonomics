@@ -5,7 +5,8 @@ import { isAppError } from "../../errors"
 import { PROGRAM_NAME } from "../../program-name"
 import { withSession } from "../../sync/command-support"
 import { pushLeaf } from "../../sync/driver/push"
-import { cycleFields, pushOutput } from "../../sync/output/cycle"
+import { cycleFields } from "../../sync/output/cycle"
+import { pushOutput } from "../../sync/output/cycle-push"
 
 export const push: Leaf = defineCommand({
 	name: "push",
@@ -42,7 +43,10 @@ export const push: Leaf = defineCommand({
 			return ok({
 				pushed: pushed.pushed,
 				rounds: pushed.rounds,
-				duties: { resigned: pushed.duties.map((duty) => ({ ...duty })) },
+				duties: {
+					resigned: pushed.duties.resigned.map((duty) => ({ ...duty })),
+					rotated: pushed.duties.rotated.map((duty) => ({ ...duty })),
+				},
 				...cycleFields(pushed.cycle),
 			})
 		}),

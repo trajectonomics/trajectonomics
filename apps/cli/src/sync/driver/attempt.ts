@@ -6,13 +6,14 @@ import {
 	approveAll,
 	copyIfWriting,
 	learnAll,
+	markDeparted,
 	pullAll,
 	recheckAll,
 } from "./attempt-steps"
 import type { Feed } from "./feed"
 import type { Loaded } from "./load"
 import type { Accepted } from "./log-step"
-import type { Session } from "./session"
+import type { DepartedSpace, Session } from "./session"
 
 /**
  * What one space's part of an attempt computed, before any write: the state it started from (`loaded`), its engine after the
@@ -25,6 +26,7 @@ export type SpaceAttempt = {
 	readonly before: LocalEdits
 	readonly accepted: readonly Accepted[]
 	readonly pulled: number
+	readonly departed: DepartedSpace["reason"] | undefined
 }
 
 /** What one attempt at a write computed for every space it syncs, in the order the spaces were loaded (ADR-0095 §10). */
@@ -60,6 +62,7 @@ export async function runAttempt(
 	await recheckAll(parts, skip)
 	const learned = await learnAll(session, parts)
 	if (learned !== undefined) return learned
+	markDeparted(session, parts)
 	const pulled = await pullAll(session, parts)
 	if (pulled !== undefined) return pulled
 	for (const part of parts)
@@ -90,5 +93,6 @@ function spaceOf(part: Part, carried: readonly Accepted[]): SpaceAttempt {
 		before: part.before,
 		accepted: part.loaded.ledger ? [...carried, ...part.accepted] : part.accepted,
 		pulled: part.pulled,
+		departed: part.departed,
 	}
 }
