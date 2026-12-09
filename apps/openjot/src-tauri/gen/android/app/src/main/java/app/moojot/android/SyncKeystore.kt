@@ -44,6 +44,10 @@ object SyncKeystore {
     /**
      * Seals [blob] and [recoveryKey] ("" for none) and keeps them only when each reads back as the
      * text it came from. Both are written in one commit, or neither is. True when the commit lands.
+     *
+     * Its retry deletes the key, so it assumes no stored value is worth keeping: it runs only when
+     * Sync is turned on or this phone is added, and a failed save turns Sync off. A caller that
+     * saves while Sync is on must not reuse it as it is.
      */
     @Synchronized
     fun save(context: Context, blob: String, recoveryKey: String): Boolean {
@@ -186,7 +190,9 @@ object SyncKeystore {
      * `getKey`, not `getEntry`: from Android 12, `getEntry` answers null for any Keystore failure,
      * so a passing fault would read as a lost key and boot would drop the sync state. `getKey`
      * answers null only when the key is not found and throws otherwise, which `load` reports as
-     * `error`. Before Android 12 a failed daemon call can still look like a missing key.
+     * `error`. Before Android 12 a failed daemon call can still look like a missing key. `getKey`
+     * also reports an invalidated key as `UnrecoverableKeyException` (so `error`, not `unreadable`);
+     * this key needs no user authentication, so it is not invalidated in practice.
      */
     private fun existingKey(): SecretKey? {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
