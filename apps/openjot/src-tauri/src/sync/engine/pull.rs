@@ -541,14 +541,16 @@ pub(super) fn writes_now(state: &EngineState, author: &str) -> bool {
 }
 
 /// The authors whose changes the hold keeps, from one sync's candidates (`shouldHold`). A `sync.*` record never
-/// counts, and neither does a candidate whose merge would leave its record as it is, so an echo of the device's own
-/// writes never holds its author (`scenario-pull.ts`'s `isUnchanged`, pinned by `t9-own-echo-not-held`). A verified
-/// restore is passed as one, which the hold exempts (root ADR 0002, decision 4; #1462). The record count leaves out
-/// the `sync.*` records too.
+/// counts, and summary records (`openjot.month-summary`, `openretire.plan-summary`) never count either (reversible
+/// choice, #1593: a reader cannot judge derived summary totals and has no approval path for a non-ledger space). Neither
+/// does a candidate whose merge would leave its record as it is, so an echo of the device's own writes never holds its
+/// author (`scenario-pull.ts`'s `isUnchanged`, pinned by `t9-own-echo-not-held`). A verified restore is passed as one,
+/// which the hold exempts (root ADR 0002, decision 4; #1462). The record count leaves out the `sync.*` records too.
 fn held_authors(state: &EngineState, list: &[Candidate]) -> BTreeSet<String> {
     let incoming = list
         .iter()
         .filter(|candidate| !is_sync(&candidate.record.record_type))
+        .filter(|candidate| !is_summary(&candidate.record.record_type))
         .filter(|candidate| !is_unchanged(state, candidate))
         .map(|candidate| Incoming {
             author: JsonValue::Str(candidate.author.clone()),
@@ -590,6 +592,13 @@ fn held_authors(state: &EngineState, list: &[Candidate]) -> BTreeSet<String> {
 /// decision 4) and which does not move the device's point.
 pub(super) fn is_sync(record_type: &str) -> bool {
     record_type.starts_with("sync.")
+}
+
+fn is_summary(record_type: &str) -> bool {
+    matches!(
+        record_type,
+        "openjot.month-summary" | "openretire.plan-summary"
+    )
 }
 
 /// True when merging the candidate leaves its local record with the same fields at the same clocks,

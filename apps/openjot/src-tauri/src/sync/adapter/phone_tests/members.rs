@@ -1198,11 +1198,22 @@ fn a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_ch
     );
     let unchanged = ok0(&net, &a, "sync");
     assert_eq!(unchanged["status"]["duties"]["summaries"], json!([]));
-    // Not asserted here: the reader's view of this update. A reader's run holds the owner's change to its only month record
-    // (ADR 0002, decision 4), and a summary space has no approval path (`decide` and the status are ledger-only).
+    // C pulls the owner's updated month summary without hitting the mass-change hold (#1593).
+    ok0(&net, &c, "sync");
+    let views = shared_views(&net, &c);
+    assert_eq!(views[0]["invalid"], 0);
+    assert_eq!(
+        views[0]["months"],
+        json!([{
+            "month": month,
+            "currency": "THB",
+            "income": "1500.00",
+            "spending": "1111.10",
+            "categories": [{"name": "Summary food", "amount": "1111.10"}]
+        }])
+    );
 
-    // A switches the month summaries off: its record is tombstoned, and nothing is written after. The reader's view of the
-    // removal is not asserted here, for the same reason as the update above.
+    // A switches the month summaries off: its record is tombstoned, nothing is written after, and C sees no months.
     let off = ok(
         &net,
         &a,
@@ -1213,6 +1224,8 @@ fn a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_ch
     assert_eq!(off["deleted"], 1);
     let after_off = ok0(&net, &a, "sync");
     assert_eq!(after_off["status"]["duties"]["summaries"], json!([]));
+    ok0(&net, &c, "sync");
+    assert_eq!(shared_views(&net, &c)[0]["months"], json!([]));
 
     // The relay holds no note, category name or summary amount as text.
     for needle in [SUMMARY_NOTE, "Summary food", "987.65", "1111.10", "1500.00"] {
