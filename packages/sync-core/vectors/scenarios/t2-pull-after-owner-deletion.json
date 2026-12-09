@@ -1,7 +1,7 @@
 {
   "id": "t2-pull-after-owner-deletion",
   "threat": "T2",
-  "description": "A relay that keeps serving a space its owner deleted. The owner's deletion notice over the current log head is accepted at step 0 and clears the space's records. At step 1 the relay still serves bo's changes (seq 5 creating t3 and seq 6 changing t1): the device takes them no further, warns `space-deleted` and changes nothing, so no record comes back and `highestSeq` stays at 4. At step 2 a local edit is refused `space-deleted`: the person cannot write into the ended space. At step 3 a membership log is likewise warned `space-deleted` and changes nothing. The relay's later inputs are no different: a new generation (step 4), an envelope for epoch 1 (step 5), the owner's notice served again (step 6) and an unavailable warning (step 7) each warn `space-deleted` and change nothing, so the end state still holds no records.",
+  "description": "A relay that keeps serving a space its owner deleted. The owner's deletion notice over the current log head is accepted at step 0 and clears the space's records. At step 1 the relay still serves bo's changes (seq 5 creating t3 and seq 6 changing t1): the device takes them no further, warns `space-deleted` and changes nothing, so no record comes back and `highestSeq` stays at 4. At step 2 a local edit is refused `space-deleted`: the person cannot write into the ended space. At step 3 a membership log is likewise warned `space-deleted` and changes nothing. The relay's later inputs are no different: a new generation (step 4), an envelope for epoch 1 (step 5), the owner's notice served again (step 6) and an unavailable warning (step 7) and a newer key bundle signed by the account (step 8) each warn `space-deleted` and change nothing, so the end state still holds no records and the last bundle version seen stays 3.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -50,7 +50,11 @@
     "clock": "01a252f249a0000000000000000000a1",
     "nowMs": 1796688000000,
     "firstPull": false,
-    "bundle": null
+    "bundle": {
+      "accountId": "acc-ana",
+      "trustedSigningKey": "9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe",
+      "lastSeenVersion": 3
+    }
   },
   "steps": [
     {
@@ -120,6 +124,26 @@
     },
     {
       "relay": "unavailable"
+    },
+    {
+      "relay": "bundle",
+      "bundle": {
+        "version": 4,
+        "suite": 1,
+        "accountId": "acc-ana",
+        "publicKeys": {
+          "x25519": "9306cf1456b0007c458c93a7b192fbef641f467cb0e29a7fa53d9065980a4830",
+          "ed25519": "9327d471bb6c1ed86ebd189bfa9989b73a4c5c0f95d685b82bc2feb8174dcefe"
+        },
+        "encryptedIdentity": "aa4e8af0fa47c17ce396d6ed6755961c2b2fb7c05b34c3c71ef598de4e01581ec917adcf206530f71555f50ffe4d04cb1cb93f93eecea0c1c2c8720fdc5dae90f20b81f67ec2785c",
+        "wraps": [
+          {
+            "kind": "recovery",
+            "sealed": "019dcdfceec5ef1f6f756ea4bd49827d0450bc19b055028e92b503a9f70a4d446b2d4a7ed85ca8f18148a64e06c757722a7330edb4e364251e4e55727438365a5fac0fa70b91dc5f9d"
+          }
+        ],
+        "signature": "88ed53e467e8128f8a61581a37c5b84a5f8f55c189afffce5c759e50cc9227869c0b92a8667bb2829c04d8ed0f0706df83c3bb0d09d2aea7cf9b6ac36a3bc100"
+      }
     }
   ],
   "expect": {
@@ -170,6 +194,12 @@
           "verdict": "warned",
           "problem": "space-deleted"
         }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "space-deleted"
+        }
       ]
     ],
     "state": {
@@ -186,7 +216,7 @@
       "epochs": [
         1
       ],
-      "bundleVersion": null,
+      "bundleVersion": 3,
       "clock": "01a252f249a0000000000000000000a1",
       "stateHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
