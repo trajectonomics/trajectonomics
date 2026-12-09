@@ -336,6 +336,7 @@ Android killed the app, comes back to this screen. So "shown once" means "shown 
 | `relay-unreachable` | server | `syncErrNoServer` | |
 | `relay-unauthorized` | server | `syncErrToken` | |
 | `relay-bad-reply` | server | `syncErrBadReply` | |
+| `bad-cursor` | server | `syncErrBadCursor` | |
 | `account-has-sync` | password | `syncErrHasSync` | button **Add this phone** → `unlock`, address and token kept |
 | `password-weak` | password | `syncErrWeak` | |
 | `password-wrong` | password | `syncErrPassword` | |
@@ -381,7 +382,7 @@ Step 1 is the Server step. Step 2:
 
 | Code | Screen | Words |
 |---|---|---|
-| `relay-unreachable`, `relay-unauthorized`, `relay-bad-reply`, `bad-relay-url` | server | as for Turn on |
+| `relay-unreachable`, `relay-unauthorized`, `relay-bad-reply`, `bad-cursor`, `bad-relay-url` | server | as for Turn on |
 | `no-sync-account` | unlock | `syncErrNoSync` |
 | `password-wrong` | unlock | `syncErrPassword` |
 | `recovery-wrong` | unlock | `syncErrRecovery` |
@@ -454,6 +455,7 @@ run, because the run holds the service's lock.
 | `relay-unreachable` | `syncErrUnreachable` | no |
 | `relay-unauthorized` | `syncErrTokenRun` | yes |
 | `relay-bad-reply` | `syncErrBadReply` | yes |
+| `bad-cursor` | `syncErrBadCursor` | yes |
 | `space-missing`, `space-deleted` | `syncErrSpaceGone` | yes |
 | `store-failed` | `syncErrStore` | yes |
 | `pull-too-large` | `syncErrTooLarge` | yes |
@@ -674,6 +676,7 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 | `syncErrToken` | Your server refused the token. | เซิร์ฟเวอร์ไม่รับโทเคนนี้ |
 | `syncErrTokenRun` | Your server refused the token. Turn off Sync, then add this phone with the new one. | เซิร์ฟเวอร์ไม่รับโทเคนแล้ว ปิดซิงค์ แล้วเพิ่มเครื่องนี้ด้วยโทเคนใหม่ |
 | `syncErrBadReply` | That server didn't answer like a sync server. | เซิร์ฟเวอร์นี้ตอบไม่เหมือนเซิร์ฟเวอร์ซิงค์ |
+| `syncErrBadCursor` | That server answered with a cursor that does not match the changes it sent. Nothing was changed. | เซิร์ฟเวอร์ตอบด้วยเคอร์เซอร์ที่ไม่ตรงกับรายการที่ส่งมา ไม่มีการเปลี่ยนแปลงใด ๆ |
 | `syncErrHasSync` | This server already has your Sync. Add this phone instead. | เซิร์ฟเวอร์นี้เปิดซิงค์ของคุณแล้ว ให้เพิ่มเครื่องนี้แทน |
 | `syncErrNoSync` | Nothing to join yet. Turn on Sync on your first phone. | ยังไม่มีข้อมูลให้เข้าร่วม ให้เปิดซิงค์ในเครื่องแรกก่อน |
 | `syncErrKeysHeld` | Your server was restored. Open Sync on a phone you already use, then try again. | เซิร์ฟเวอร์ถูกกู้คืน เปิดหน้าซิงค์ในเครื่องที่ใช้อยู่ก่อน แล้วลองใหม่ |
