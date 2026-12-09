@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { codeOf } from "../scripts/test-support"
 import { canonicalize, type JsonValue, SyncError } from "./index"
 
 function thrownMessage(call: () => unknown): string {
@@ -82,5 +83,22 @@ describe("canonicalize (RFC 8785 subset)", () => {
 
 	test("rejects a value outside the JSON subset", () => {
 		expect(() => canonicalize(1n as unknown as number)).toThrow(/unsupported JSON value/)
+	})
+
+	test("canonicalizes 64 levels and refuses level 65, even an empty container (ADR 0011, decision 2)", () => {
+		const arrays = (depth: number): JsonValue => {
+			let value: JsonValue = []
+			for (let level = 1; level < depth; level++) value = [value]
+			return value
+		}
+		expect(canonicalize(arrays(64))).toBe(`${"[".repeat(64)}${"]".repeat(64)}`)
+		expect(codeOf(() => canonicalize(arrays(65)))).toBe("invalid-json-value")
+		expect(codeOf(() => canonicalize({ a: arrays(64) }))).toBe("invalid-json-value")
+	})
+
+	test("refuses a value 100,000 levels deep before it descends, so the stack never overflows", () => {
+		let value: JsonValue = []
+		for (let level = 1; level < 100_000; level++) value = [value]
+		expect(codeOf(() => canonicalize(value))).toBe("invalid-json-value")
 	})
 })

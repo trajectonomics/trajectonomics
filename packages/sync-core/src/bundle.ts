@@ -1,9 +1,9 @@
-import { concat, expectLength, fromHex, toHex, utf8 } from "./bytes"
+import { concat, expectLength, fromLowerHex, toHex, utf8 } from "./bytes"
 import { sign, verify } from "./ed25519"
 import { canonicalize } from "./jcs"
 import { LABELS } from "./labels"
 import { ED25519_PUBLIC_BYTES, SUITE_1, sha256, X25519_BYTES } from "./suite"
-import type { Wrap } from "./wraps"
+import type { Wrap } from "./wrap-types"
 
 /**
  * The per-account key bundle, which the relay keeps as one object (ADR 0003, decision 5). Binary
@@ -101,10 +101,10 @@ function bundleMessageOrUndefined(body: KeyBundle): Uint8Array | undefined {
 	}
 }
 
-/** The bytes of a hex string a relay sent, or none when it is not hex. */
+/** The bytes of a lowercase hex string a relay sent (ADR 0011, decision 4), or none when it is not. */
 function hexOrEmpty(hex: string): Uint8Array {
 	try {
-		return fromHex(hex)
+		return fromLowerHex(hex)
 	} catch {
 		return new Uint8Array(0)
 	}

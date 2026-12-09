@@ -19,9 +19,10 @@ use super::{Env, Input, Output, VerdictKind, setup, step};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::change::{ChangeFields, sign_change};
-use crate::sync::core::jcs::{JsonObject, JsonValue};
+use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::merge::RecordState;
-use crate::sync::core::record::{RecordInput, encrypt_record};
+use crate::sync::core::record::{EncryptedRecord, blind_id, record_aad, record_key};
+use crate::sync::core::suite::seal;
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::wire_limits::WIRE_LIMITS;
 
@@ -435,37 +436,32 @@ fn a_pull_past_the_pending_cap_ends_with_pull_too_large_and_the_cursor_stays_whe
 }
 
 #[test]
-fn a_pulled_value_nested_65_levels_deep_is_refused_as_invalid_input() {
+fn a_pulled_record_nested_past_the_reading_limit_is_refused_as_invalid_plaintext() {
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);
-    // The account's own keys seal a record whose field nests deeper than a pull accepts. The engine's own edit would
-    // refuse it, so the change is built by hand, signed and encrypted, and pushed through the relay.
-    let mut deep = JsonValue::Int(1);
+    // A plaintext nested past the reading rule's limit cannot come from `encrypt_record`: it canonicalises the whole
+    // plaintext first, and JCS refuses it. So the plaintext is written by hand, sealed under the record's own key and
+    // AAD, signed, and pushed through the relay. The pull's reader then refuses it (ADR 0011, decision 3).
+    let mut nested = String::from("1");
     for _ in 0..65 {
-        deep = JsonValue::Array(vec![deep]);
+        nested = format!("[{nested}]");
     }
     let clock = clock_at(NOW_MS - 1_000);
-    let fields: JsonObject = vec![(
-        "deep".to_string(),
-        JsonValue::Array(vec![deep, JsonValue::Str(clock)]),
-    )];
-    let space = first.state.space_bytes();
     let device_id = first.state.device_id.clone().expect("the device has an id");
+    let text = format!(
+        "{{\"device\":\"{device_id}\",\"fields\":{{\"deep\":[{nested},\"{clock}\"]}},\"id\":\"deep\",\"type\":\"note\",\"v\":1}}"
+    );
+    let space = first.state.space_bytes();
     let keys = first.keys.epoch(1).expect("epoch 1");
-    let encrypted = encrypt_record(
-        &RecordInput {
-            space_key: &keys.space_key,
-            index_key: &keys.index_key,
-            space_id: &space,
-            epoch: 1,
-            record_type: "note",
-            id: "deep",
-            fields: &fields,
-            device: &device_id,
-        },
-        &mut first.random,
-    )
-    .expect("the record encrypts");
+    let blind = blind_id(&keys.index_key, "note", "deep").expect("the blind id");
+    let key = record_key(&keys.space_key).expect("the record key");
+    let aad = record_aad(&space, 1, &blind).expect("the AAD");
+    let ciphertext =
+        seal(&key, text.as_bytes(), &aad, &mut first.random).expect("the plaintext seals");
+    let encrypted = EncryptedRecord {
+        blind_id: blind,
+        ciphertext,
+    };
     let seed = first.keys.signing_seed().expect("the owner signs").to_vec();
     let head = from_hex(&first.state.log_state.head).expect("the head is hex");
     let signature = sign_change(
@@ -497,7 +493,7 @@ fn a_pulled_value_nested_65_levels_deep_is_refused_as_invalid_input() {
     let pulled = second.sync(&relay);
     assert_eq!(
         refusals(&pulled),
-        vec![(Some(1), "invalid-input".to_string())]
+        vec![(Some(1), "invalid-plaintext".to_string())]
     );
     assert!(second.state.record("note", "deep").is_none());
 }

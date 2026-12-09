@@ -113,6 +113,51 @@
       }
     },
     {
+      "name": "a record plaintext with a repeated member name is refused",
+      "op": "record-decrypt",
+      "inputs": {
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "epoch": 2,
+        "blindId": "8cbf0ecdc0d76c04cf0a1eed37e77235",
+        "ciphertext": "01201197d04763d296cae01c7929fd8dc1e72f5d17376cf2af58c5ff9748f2765f268be02b0ac09c69f29145ba47a986888f09578d3d12f31dcfa8caf1653df2fc226fe3c2536a81b5ed1803ab28ad5e6230e74c1e2d4d4f178db9663f57d4f2d715a36b9fe42dfb3814c5a78a4414ea1bc6cf4186edeed79edbdc2e86d2fccc1abde1da5046"
+      },
+      "outputs": {
+        "error": "invalid-plaintext"
+      }
+    },
+    {
+      "name": "a record plaintext with -0 in a field value is refused",
+      "op": "record-decrypt",
+      "inputs": {
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "epoch": 2,
+        "blindId": "8cbf0ecdc0d76c04cf0a1eed37e77235",
+        "ciphertext": "017788ea25d88edc24d14ba884a4e6af9f6bdedc99cb776effb385d92e847ac4a8600597ded459abb196e948d76baabb1b36b2eab635c800057eace59d3c51e1336768c24502d76a7c2a4ba064e969f462a61d678aa0e3cc880f66db35db19cc099784e07ddfa0f1958f4d28d4ebe0bbf37afbf34e5e8ed1c9dda656fd4b70f0b05e"
+      },
+      "outputs": {
+        "error": "invalid-plaintext"
+      }
+    },
+    {
+      "name": "a record plaintext whose field value nests 62 levels is refused",
+      "op": "record-decrypt",
+      "inputs": {
+        "spaceKey": "0ac1bb54e0e8d8224759ea4c3e8211c6b1799e4a5b09d86196239476859bcef1",
+        "indexKey": "03eab93d5b4f8d88338fdbdabf58dd11623f88039180823245fcd71376c6df57",
+        "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "epoch": 2,
+        "blindId": "8cbf0ecdc0d76c04cf0a1eed37e77235",
+        "ciphertext": "01c2513de6f4c2a7a0eb51d929a7db4b29797159466321ece5b88e1d46ba97b2eb6393a448a7acca19c02fd27cb5a813616e63b2a43f17f86e6b2748bffe8dcfab3a6cd554369e7d666eb4840c9602e767300e567d506c2275fc2b2b71c23052f444610f729e5b12f336b4bd2edda85cdc97c80aa4c70e099a1277cef269a6d4b15aacaca87807b99a615e4d82f95d9ad3e59475f1bd780921aeb32aef3111c81fd1853f53c717edf9adef730d7a8f7a75d95841bfba0102e48a0d14565f3fd74c03521b6dc1b9e6250dbefa4ab445e1f5a4ec8e5715827d05c57d7775320aa9bba75596771b747f86417e2033f999cde21aba6c7ee1b9e6b7"
+      },
+      "outputs": {
+        "error": "invalid-plaintext"
+      }
+    },
+    {
       "name": "wrong sync password",
       "op": "password-open",
       "inputs": {
@@ -634,6 +679,147 @@
       },
       "outputs": {
         "error": "argon2-params"
+      }
+    },
+    {
+      "name": "a bundle whose signature is uppercase hex is not valid",
+      "op": "bundle-verify",
+      "inputs": {
+        "signed": {
+          "version": 1,
+          "suite": 1,
+          "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+          "publicKeys": {
+            "x25519": "13b20585c994691813cba0ca68e7e76b975975629f042b408ba3a456e5dbcc18",
+            "ed25519": "3ce16c151aa2b567d1d0d10f9322e59243ca407ee01a1cedb226992a2e3e798e"
+          },
+          "encryptedIdentity": "01289459b626b2e380cce1af08756cf3bfd4a63ff736ca6b6c7a3330baef01052ebd8a3a865fd212eb00c8402955de614fb851ea71395fd5a0a72e0838fc23cc6f6d09a4c64e77873fdb06fc48213e49bf11eaa7e70db18f39223d8e0243c553346a3647c6e9fc32f8",
+          "wraps": [
+            {
+              "kind": "password",
+              "argon2": {
+                "m": 65536,
+                "t": 3,
+                "p": 1
+              },
+              "salt": "861f0d7aa53880b1881bb387545c4d00",
+              "sealed": "0196348d247ae56cd60eaee5d0b97cfbaab8c4bed4067c9bff77aa61db01a1fe7f4211a5d86487a803e45fe30b3761fa4e7d0402c4d1c61f6a095f9960f12e03f4e331cfbe6c0b1afc"
+            },
+            {
+              "kind": "recovery",
+              "sealed": "01dd3b061d1f50d98ee6034f473b4374e0fdac2171adc5afcb2d28265b5e2cae1327b77f42478700fe74b749e36c516a30f4b57642720051bd9e25826236cea91b39168c11eb17a39f"
+            },
+            {
+              "kind": "emergency",
+              "kitId": "kit-2026-001",
+              "sealed": "0183b0e22235cf52fdf1061b2317c405d5030a39e99bf8e218d3a4dc20f93a9a17aa79b167493720652dd23dab12f778c22327d8af9e8b188c71ebb3e2570d7d92f3c9fe327d362029"
+            }
+          ],
+          "signature": "270D0A7B8AA8E3525A2BAF5DE0A812EA38801D60FCAEB2685D513221A26108B4D2248D40E50E4A13BA52D2FE076A59C83664E62585A01C9B8F7C491AB4F0DD03"
+        },
+        "trustedSigningKey": "3ce16c151aa2b567d1d0d10f9322e59243ca407ee01a1cedb226992a2e3e798e",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "lastSeenVersion": 1
+      },
+      "outputs": {
+        "verifies": false
+      }
+    },
+    {
+      "name": "a bundle properly signed over an uppercase x25519 key is not valid",
+      "op": "bundle-verify",
+      "inputs": {
+        "signed": {
+          "version": 1,
+          "suite": 1,
+          "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+          "publicKeys": {
+            "x25519": "13B20585C994691813CBA0CA68E7E76B975975629F042B408BA3A456E5DBCC18",
+            "ed25519": "3ce16c151aa2b567d1d0d10f9322e59243ca407ee01a1cedb226992a2e3e798e"
+          },
+          "encryptedIdentity": "01289459b626b2e380cce1af08756cf3bfd4a63ff736ca6b6c7a3330baef01052ebd8a3a865fd212eb00c8402955de614fb851ea71395fd5a0a72e0838fc23cc6f6d09a4c64e77873fdb06fc48213e49bf11eaa7e70db18f39223d8e0243c553346a3647c6e9fc32f8",
+          "wraps": [
+            {
+              "kind": "password",
+              "argon2": {
+                "m": 65536,
+                "t": 3,
+                "p": 1
+              },
+              "salt": "861f0d7aa53880b1881bb387545c4d00",
+              "sealed": "0196348d247ae56cd60eaee5d0b97cfbaab8c4bed4067c9bff77aa61db01a1fe7f4211a5d86487a803e45fe30b3761fa4e7d0402c4d1c61f6a095f9960f12e03f4e331cfbe6c0b1afc"
+            },
+            {
+              "kind": "recovery",
+              "sealed": "01dd3b061d1f50d98ee6034f473b4374e0fdac2171adc5afcb2d28265b5e2cae1327b77f42478700fe74b749e36c516a30f4b57642720051bd9e25826236cea91b39168c11eb17a39f"
+            },
+            {
+              "kind": "emergency",
+              "kitId": "kit-2026-001",
+              "sealed": "0183b0e22235cf52fdf1061b2317c405d5030a39e99bf8e218d3a4dc20f93a9a17aa79b167493720652dd23dab12f778c22327d8af9e8b188c71ebb3e2570d7d92f3c9fe327d362029"
+            }
+          ],
+          "signature": "9dd8689a136700badde4d997a20b7a945fca004048512f23952d36495f642ecddf87149df926af6136ed06b1d2e68b45aba56f78785a4348f94a715e7978de0a"
+        },
+        "trustedSigningKey": "3ce16c151aa2b567d1d0d10f9322e59243ca407ee01a1cedb226992a2e3e798e",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "lastSeenVersion": 1
+      },
+      "outputs": {
+        "verifies": false
+      }
+    },
+    {
+      "name": "a recovery wrap with uppercase sealed hex is refused",
+      "op": "recovery-unwrap",
+      "inputs": {
+        "wrap": {
+          "kind": "recovery",
+          "sealed": "01D275375865C086FD16E191B496E8E0B940FD640CF6BB1B062DECB8F423354E7E4D978D37DF259F8B5CB21D34B848307DBD21CCE02D1D11FC1AFECDCD71E2BE91B0DDD433621DC1E3"
+        },
+        "recoveryKey": "8de2bc8d02e9e3f7ca4a3c81e4018b3ec1442275a802cbd71af13c3374823e74"
+      },
+      "outputs": {
+        "error": "bad-character"
+      }
+    },
+    {
+      "name": "an emergency kit wrap with uppercase sealed hex is refused",
+      "op": "emergency-unwrap",
+      "inputs": {
+        "wrap": {
+          "kind": "emergency",
+          "kitId": "kit-2026-001",
+          "sealed": "0183B0E22235CF52FDF1061B2317C405D5030A39E99BF8E218D3A4DC20F93A9A17AA79B167493720652DD23DAB12F778C22327D8AF9E8B188C71EBB3E2570D7D92F3C9FE327D362029"
+        },
+        "kitKey": "4c21eff1cc22048aa7154ec1651466795865ca2e265c569587241ce8ef0bd775"
+      },
+      "outputs": {
+        "error": "bad-character"
+      }
+    },
+    {
+      "name": "a password wrap with an uppercase salt is refused",
+      "op": "password-open",
+      "inputs": {
+        "wrap": {
+          "kind": "password",
+          "argon2": {
+            "m": 8192,
+            "t": 1,
+            "p": 1
+          },
+          "salt": "217F088DB6E5D4E6C22C135D3BB26419",
+          "sealed": "015b9dfed3c89fbc9c27664386887215aeb2141758411387a8cf6c3d0c4e38a863ad1a6d9d5db2c8d469c4d3e3c4131811166c07200e4b53010aacb2ac32bd489601d87fe2e2b228ca"
+        },
+        "password": "correct horse battery staple",
+        "accountId": "0190f5a0-0000-7000-8000-00000000a11c",
+        "m": 8192,
+        "t": 1,
+        "p": 1
+      },
+      "outputs": {
+        "error": "bad-character"
       }
     }
   ]

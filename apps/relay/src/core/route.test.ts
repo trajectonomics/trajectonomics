@@ -60,13 +60,86 @@ describe("routes: every path of relay ADR 0001, decision 4", () => {
 		})
 	})
 
-	test("invites and emergency access are not built yet: 404 on every method", () => {
+	test("invites live under the space, and emergency access is not built yet: 404 outside a space", () => {
 		for (const method of ["GET", "POST", "DELETE"]) {
 			for (const path of ["/v1/invites/abc", "/v1/invites", "/v1/emergency/x"]) {
 				expect(routeOf(request(method, path))).toEqual({
 					response: { status: 404, body: { error: "not-found" } },
 				})
 			}
+		}
+	})
+})
+
+describe("routes: the invite calls of root ADR 0010, decision 4", () => {
+	const SPACE = `/v1/spaces/${SPACE_ID}`
+	const INVITE = "d4".repeat(16)
+
+	test("each invite call is routed to its own op, with the invite id it names", () => {
+		const rows: Array<[string, string, Target]> = [
+			["POST", `${SPACE}/invites`, { kind: "space", spaceId: SPACE_ID, op: "invite-create" }],
+			["GET", `${SPACE}/invites`, { kind: "space", spaceId: SPACE_ID, op: "invite-list" }],
+			[
+				"DELETE",
+				`${SPACE}/invites/${INVITE}`,
+				{ kind: "space", spaceId: SPACE_ID, op: "invite-delete", inviteId: INVITE },
+			],
+			[
+				"POST",
+				`${SPACE}/invites/${INVITE}/join`,
+				{ kind: "space", spaceId: SPACE_ID, op: "join-request", inviteId: INVITE },
+			],
+			[
+				"GET",
+				`${SPACE}/invites/${INVITE}/join`,
+				{ kind: "space", spaceId: SPACE_ID, op: "join-status", inviteId: INVITE },
+			],
+			[
+				"DELETE",
+				`${SPACE}/invites/${INVITE}/join`,
+				{ kind: "space", spaceId: SPACE_ID, op: "join-clear", inviteId: INVITE },
+			],
+		]
+		for (const [method, path, target] of rows) {
+			expect([method, path, routeOf(request(method, path))]).toEqual([method, path, { target }])
+		}
+	})
+
+	test("a malformed invite id is 404 whatever the method", () => {
+		for (const id of ["abc", INVITE.toUpperCase(), "g".repeat(32), `${INVITE}0`]) {
+			for (const [method, path] of [
+				["DELETE", `${SPACE}/invites/${id}`],
+				["POST", `${SPACE}/invites/${id}/join`],
+				["GET", `${SPACE}/invites/${id}/join`],
+			] as const) {
+				expect(routeOf(request(method, path))).toEqual({
+					response: { status: 404, body: { error: "not-found" } },
+				})
+			}
+		}
+	})
+
+	test("a known invite path with another method is 405, and an unknown segment is 404", () => {
+		const wrong: Array<[string, string]> = [
+			["PUT", `${SPACE}/invites`],
+			["DELETE", `${SPACE}/invites`],
+			["POST", `${SPACE}/invites/${INVITE}`],
+			["GET", `${SPACE}/invites/${INVITE}`],
+			["PUT", `${SPACE}/invites/${INVITE}/join`],
+		]
+		for (const [method, path] of wrong) {
+			expect(routeOf(request(method, path))).toEqual({
+				response: { status: 405, body: { error: "method-not-allowed" } },
+			})
+		}
+		for (const path of [
+			`${SPACE}/invites/${INVITE}/nope`,
+			`${SPACE}/invites/${INVITE}/join/extra`,
+			`${SPACE}/invites/${INVITE}/join/`,
+		]) {
+			expect(routeOf(request("GET", path))).toEqual({
+				response: { status: 404, body: { error: "not-found" } },
+			})
 		}
 	})
 })

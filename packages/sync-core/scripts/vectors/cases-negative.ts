@@ -3,6 +3,7 @@ import type { BasicResult } from "./cases-basic"
 import type { MainResult } from "./cases-main"
 import { keyNegatives } from "./cases-negative-keys"
 import { negativeValues } from "./cases-negative-values"
+import { jsonRecordNegatives } from "./cases-record-json"
 import type { RecoveryResult } from "./cases-recovery"
 import { FIX } from "./fixtures"
 import { fixed, flipLastByte, type VectorCase, type VectorFile } from "./helpers"
@@ -96,6 +97,6 @@ export async function negativeFile(
 	const keys = await keyNegatives(basic, recovery, main)
 	return {
 		note: "Inputs that must fail, with the code each failure carries. Each case's inputs come from a positive vector, with one value changed.",
-		cases: [...records, ...keys],
+		cases: [...records, ...(await jsonRecordNegatives()), ...keys],
 	}
 }

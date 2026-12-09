@@ -42,6 +42,7 @@ use super::invite::{JoinCheck, check_join_request, make_join_request};
 use super::invite_binding::invite_id_of;
 use super::invite_link::{format_invite_link, parse_invite_link};
 use super::jcs::{JsonObject, JsonValue, canonicalize, js_number, number, object, safe_natural};
+use super::json_read::read_json;
 use super::labels::label;
 use super::ledger::AccountIndex;
 use super::ledger_account::validate_account;
@@ -95,6 +96,7 @@ pub(crate) const VECTORS: &str = concat!(
 /// The ops the vectors name (#1355). Each one's cases are run and checked against the committed
 /// outputs.
 const HANDLED_OPS: &[&str] = &[
+    "json-read",
     "jcs",
     "label",
     "signature",
@@ -417,6 +419,7 @@ pub fn run_case(op: &str, inputs: &JsonValue) -> JsonValue {
     let outcome = match op {
         "label" => label_op(inputs),
         "jcs" => jcs_op(inputs),
+        "json-read" => json_read_op(inputs),
         "blind-id" => blind_id_op(inputs),
         "record-key" => record_key_op(inputs),
         "password-kdf" => password_kdf_op(inputs),
@@ -626,6 +629,11 @@ fn jcs_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
         .get("value")
         .ok_or_else(|| SyncError::new(SyncErrorCode::InvalidJsonValue, "a value is missing"))?;
     one("canonical", JsonValue::Str(canonicalize(value)?))
+}
+
+/// `json-read`: the value a text reads as under the one JSON reading rule (ADR 0011, decision 1), or its refusal.
+fn json_read_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    one("value", read_json(text(inputs, "text"))?)
 }
 
 fn blind_id_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
@@ -2165,6 +2173,11 @@ fn jcs_vectors() {
 }
 
 #[test]
+fn json_vectors() {
+    run_file("json.json");
+}
+
+#[test]
 fn labels_vectors() {
     run_file("labels.json");
 }
@@ -2302,8 +2315,8 @@ fn every_vector_file_with_cases_runs() {
 fn guard_every_op_in_the_vectors_is_handled() {
     assert_eq!(
         HANDLED_OPS.len(),
-        57,
-        "the crate handles all 57 ops the vectors name"
+        58,
+        "the crate handles all 58 ops the vectors name"
     );
     let files = top_level_files();
     assert!(!files.is_empty(), "no top-level vector file was read");

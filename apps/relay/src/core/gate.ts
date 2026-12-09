@@ -35,6 +35,23 @@ export function gate(deps: Deps, spaceId: string, access: Access): Gated {
 		: { response: refuse(403, "forbidden") }
 }
 
+/**
+ * Admits a join call on an invite (root ADR 0010, decision 4). Anyone may make it, but only at a live space (not
+ * deleted or lapsed) and for an unexpired invite the call names; anything else is `404`, so a stranger learns nothing.
+ */
+export function inviteGate(deps: Deps, spaceId: string, inviteId: string): Gated {
+	const store = deps.storage.space(spaceId)
+	const meta = store.meta()
+	const invite = store.invite(inviteId)
+	if (meta === undefined || store.tombstone() !== undefined) {
+		return { response: refuse(404, "not-found") }
+	}
+	if (invite === undefined || invite.expires_at <= deps.now) {
+		return { response: refuse(404, "not-found") }
+	}
+	return { view: { store, meta, role: memberOf(meta.state, deps.caller)?.role } }
+}
+
 function admits(access: Access, role: Role | undefined): boolean {
 	if (access === "ever") return true
 	if (role === undefined) return false
