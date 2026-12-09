@@ -90,7 +90,7 @@ const shouldHold: Target = {
 		holdSized(input) ? runCase("should-hold", input) : { error: "invalid-input" },
 }
 
-/** The one JSON reading rule (ADR 0010, decision 1): every relay body and record plaintext is read through it. */
+/** The one JSON reading rule (ADR 0011, decision 1): every relay body and record plaintext is read through it. */
 const jsonRead: Target = {
 	name: "json-read",
 	op: "json-read",

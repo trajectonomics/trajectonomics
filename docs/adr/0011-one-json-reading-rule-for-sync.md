@@ -1,4 +1,4 @@
-# ADR 0010: One JSON reading rule for sync
+# ADR 0011: One JSON reading rule for sync
 
 ## Status
 

@@ -9,7 +9,7 @@ use super::errors::{SyncError, SyncErrorCode};
 /// The largest integer a canonical JSON value holds, 2^53 − 1 (ADR 0003, decision 4).
 pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
-/// The deepest a value may nest arrays and objects, the outermost container being level 1 (ADR 0010, decision 1).
+/// The deepest a value may nest arrays and objects, the outermost container being level 1 (ADR 0011, decision 1).
 /// A container at level 65 is refused, even an empty one, before anything inside it is read. The same limit as
 /// `MAX_JSON_DEPTH` in `packages/sync-core/src/jcs.ts`.
 pub const MAX_JSON_DEPTH: usize = 64;

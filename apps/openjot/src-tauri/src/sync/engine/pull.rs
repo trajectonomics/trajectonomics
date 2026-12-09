@@ -454,7 +454,7 @@ fn fields_of(fields: &JsonObject) -> Option<Fields> {
 
 /// The deepest a field's value may nest. A record's `[value, clock]` pair sits three levels inside its plaintext (the
 /// record, `fields`, the pair), so the value may nest at most `MAX_JSON_DEPTH − 3` levels, and the whole plaintext stays
-/// within the one reading rule's limit (ADR 0010, decision 2). A deeper value is refused, as `parse_record` refuses it.
+/// within the one reading rule's limit (ADR 0011, decision 2). A deeper value is refused, as `parse_record` refuses it.
 pub(super) const MAX_VALUE_DEPTH: usize = MAX_JSON_DEPTH - 3;
 
 /// True when `value` nests arrays or objects more than [`MAX_VALUE_DEPTH`] levels deep.

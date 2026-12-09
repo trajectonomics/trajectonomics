@@ -12,7 +12,7 @@ function refusedWith(text: string): string | undefined {
 	}
 }
 
-describe("readJson (ADR 0010, decision 1)", () => {
+describe("readJson (ADR 0011, decision 1)", () => {
 	test("reads a text the way JSON.parse does, with -0 as 0", () => {
 		expect(readJson('{"a":[-0,1e2,1.5]}')).toEqual({ a: [0, 100, 1.5] })
 		expect(Object.is(readJson("-0"), 0)).toBe(true)

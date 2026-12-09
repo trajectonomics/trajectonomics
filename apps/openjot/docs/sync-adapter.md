@@ -41,7 +41,7 @@ sync/adapter/
 
 Every relay body is read by one function, `read_relay_json(&[u8]) -> Result<JsonValue, &'static str>`, in
 `adapter/json.rs`. It keeps the two limits that belong to the client, an 8 MiB body and valid UTF-8, and then
-reads the text under the one JSON reading rule of ADR 0010, decision 1: `read_json` in `core/json_read.rs`.
+reads the text under the one JSON reading rule of ADR 0011, decision 1: `read_json` in `core/json_read.rs`.
 `readJson` in `packages/sync-core` is the same rule, and the `json-read` vectors in
 `packages/sync-core/vectors/json.json` replay it on both sides, so both clients judge the same bytes the same
 way (#1419).
@@ -56,7 +56,7 @@ way (#1419).
   object does.
 - **Limits.** The body is at most 8 MiB. Arrays and objects nest at most 64 levels, the outermost being level 1,
   and a container at level 65 is refused even when it is empty. The engine's `MAX_VALUE_DEPTH` is 3 levels
-  less, so a field value nests at most 61 (ADR 0010, decision 2).
+  less, so a field value nests at most 61 (ADR 0011, decision 2).
 - **Lone surrogates.** A string or a member name with a lone surrogate escape (`"\ud800"`) refuses the whole
   body. The TypeScript clients refuse the same text, so both clients agree.
 

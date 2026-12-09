@@ -614,7 +614,7 @@ fn jcs_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     one("canonical", JsonValue::Str(canonicalize(value)?))
 }
 
-/// `json-read`: the value a text reads as under the one JSON reading rule (ADR 0010, decision 1), or its refusal.
+/// `json-read`: the value a text reads as under the one JSON reading rule (ADR 0011, decision 1), or its refusal.
 fn json_read_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     one("value", read_json(text(inputs, "text"))?)
 }

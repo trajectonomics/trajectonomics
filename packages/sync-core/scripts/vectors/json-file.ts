@@ -3,7 +3,7 @@ import { arrayText, mixedText } from "./nested"
 import { casesOf } from "./ops"
 
 /**
- * The one JSON reading rule (ADR 0010, decision 1), replayed by both clients: each case is a text and
+ * The one JSON reading rule (ADR 0011, decision 1), replayed by both clients: each case is a text and
  * the value it reads as, or the `invalid-input` refusal of the whole text. The inputs are texts with
  * their escapes written out, so no case carries a lone surrogate itself.
  */
@@ -54,7 +54,7 @@ export async function jsonFile(): Promise<VectorFile> {
 		["an empty text is refused", "json-read", { text: "" }],
 	])
 	return {
-		note: "The one JSON reading rule (ADR 0010, decision 1). Each case is a text and the value it reads as, or {error: invalid-input} for the whole text. Both clients replay this file.",
+		note: "The one JSON reading rule (ADR 0011, decision 1). Each case is a text and the value it reads as, or {error: invalid-input} for the whole text. Both clients replay this file.",
 		cases,
 	}
 }

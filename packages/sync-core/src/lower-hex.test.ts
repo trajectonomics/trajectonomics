@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { codeOf } from "../scripts/test-support"
 import { fromHex, fromLowerHex, toHex } from "./bytes"
 
-describe("fromLowerHex (ADR 0010, decision 4)", () => {
+describe("fromLowerHex (ADR 0011, decision 4)", () => {
 	test("reads lowercase hex of even length, as fromHex does", () => {
 		expect(toHex(fromLowerHex("00ff10ab"))).toBe("00ff10ab")
 		expect(fromLowerHex("00ff10ab")).toEqual(fromHex("00ff10ab"))

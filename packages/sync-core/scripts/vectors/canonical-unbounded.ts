@@ -4,7 +4,7 @@ import { type JsonObject, type JsonValue, SyncError } from "../../src/index"
 /**
  * The JCS text of a value, written as `canonicalize` writes it in src/jcs.ts, with no depth limit.
  * The vector tooling hashes every case with it: a case's outputs can nest 64 levels (json.json), and
- * the depth limit is the clients' rule, which src/jcs.ts keeps (ADR 0010, decision 2). It is for the
+ * the depth limit is the clients' rule, which src/jcs.ts keeps (ADR 0011, decision 2). It is for the
  * tooling only, and no client path imports it.
  */
 export function canonicalUnbounded(value: JsonValue): string {

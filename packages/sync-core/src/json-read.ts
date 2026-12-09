@@ -10,7 +10,7 @@ type Slot = {
 }
 
 /**
- * Reads a JSON text under the one reading rule (ADR 0010, decision 1), which every relay body and record
+ * Reads a JSON text under the one reading rule (ADR 0011, decision 1), which every relay body and record
  * plaintext is read under in both clients. A text that breaks a rule throws `invalid-input` as a whole:
  *
  * - a repeated member name keeps its last value, at the place of its first occurrence, as `JSON.parse` does;

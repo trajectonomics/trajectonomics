@@ -93,7 +93,7 @@ export function fromHex(hex: string): Uint8Array {
 }
 
 /**
- * Parses lowercase hexadecimal of even length, for hex a relay or another device sent (ADR 0010, decision 4).
+ * Parses lowercase hexadecimal of even length, for hex a relay or another device sent (ADR 0011, decision 4).
  * An uppercase digit is `bad-character`. Odd length and a non-hex character keep `fromHex`'s `invalid-input`.
  */
 export function fromLowerHex(hex: string): Uint8Array {

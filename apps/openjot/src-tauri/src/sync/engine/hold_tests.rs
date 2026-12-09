@@ -441,7 +441,7 @@ fn a_pulled_record_nested_past_the_reading_limit_is_refused_as_invalid_plaintext
     let mut first = create_account(&mut relay, SEED);
     // A plaintext nested past the reading rule's limit cannot come from `encrypt_record`: it canonicalises the whole
     // plaintext first, and JCS refuses it. So the plaintext is written by hand, sealed under the record's own key and
-    // AAD, signed, and pushed through the relay. The pull's reader then refuses it (ADR 0010, decision 3).
+    // AAD, signed, and pushed through the relay. The pull's reader then refuses it (ADR 0011, decision 3).
     let mut nested = String::from("1");
     for _ in 0..65 {
         nested = format!("[{nested}]");

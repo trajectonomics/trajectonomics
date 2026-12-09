@@ -1,4 +1,4 @@
-//! The one JSON reading rule (ADR 0010, decision 1), which every relay body and every record plaintext is read under.
+//! The one JSON reading rule (ADR 0011, decision 1), which every relay body and every record plaintext is read under.
 //! `readJson` in `packages/sync-core/src/json-read.ts` implements the same rule, and the `json-read` vectors in
 //! `packages/sync-core/vectors/json.json` replay it on both sides.
 //!
