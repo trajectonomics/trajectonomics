@@ -559,20 +559,16 @@ tombstoned. When the summaries cannot be computed the run warns `summary-incompl
 changed is reported as `duties.summaries` (`{spaceId, written, deleted}`).
 
 **Switching types on and off (`sync_summaries`).** The owner's `sync.space` takes the new list, and every live record of a type
-that is switched off is tombstoned in the same command. A reader's next pull applies that tombstone, unless the reader's device
-holds the change (below).
+that is switched off is tombstoned in the same command. Switching a type back on clears `deleted` on any previously tombstoned
+record (`write_share_records`) so the month revives cleanly without rewriting on subsequent syncs.
 
 **Reading (`sync_shared`).** Local state only. A reader lists only the types the space currently switches on, and counts the
 live summary records that fail `validate_share_record` as `invalid`.
 
-**Held changes: a known gap (2026-12-10).** A reader's run applies the owner's changes through the mass-change rule (ADR 0002,
-decision 4): an author's changes that are more than a fifth of the non-sync records the device holds, or more than 500 at once, wait for the person's
-approval. A month update, or a switch-off, in a small summary space is such a change, so the reader keeps the old view. The
-approval path does not reach a summary space: `sync_decide_hold` applies the decision to the ledger space alone (the run's space starts
-there, `Run::new` in `driver.rs`), and `status.held` counts the ledger's held changes only. Creating a month is not held (a create never counts), so
-the first summary reaches a reader. The journey `a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_changes`
-therefore checks the owner's side of an update and of a switch-off, and not the reader's view of them. Whether summary spaces are
-exempt from the mass-change rule, or get their own approval, is open.
+**Held changes (#1593, reversible choice).** Summary records (`openjot.month-summary`, `openretire.plan-summary`) are excluded
+from `held_authors` in `engine/pull.rs` alongside `sync.*`, so a reader of a small summary space follows routine owner updates
+and switch-offs without hitting an unapprovable hold (`sync_decide_hold` and `status.held` are ledger-only). The owner can
+reverse this when #1593 settles one rule across both clients.
 
 ## Tests
 
@@ -606,8 +602,9 @@ All run with `cargo test --lib sync::adapter`, with no network:
   category list, the currency choice, a category no share name can hold, and the fixed-point amounts. `phone_tests/members.rs`
   runs `a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_changes`: a reader sees the owner's first
   month, a reader, a non-owner, an unknown space and a personal space are each refused, `duties.summaries` reports each write
-  and the unchanged sync that writes nothing, a switch-off tombstones the month, and a relay search finds no note, category name
-  or amount as text. The reader's view of the owner's later changes is not checked (see Summary spaces).
+  and the unchanged sync that writes nothing, the reader follows an update, a switch-off tombstones the month and clears the
+  reader's view, switching back on revives the tombstoned month without a rewrite loop, and a relay search finds no note,
+  category name or amount as text.
 - **Crash safety:** a failed commit after `Apply` leaves the stored state and the rows consistent, and
   the next run brings the same rows.
 - **A restored copy:** a blob whose device id differs gives `needs-setup` (`restored-copy`).

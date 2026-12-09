@@ -61,18 +61,29 @@ pub fn write_share_records(
     records: &[ShareRecord],
     at_ms: u64,
 ) -> Result<(), &'static str> {
-    let mut clock = session
-        .space(space_id)
-        .ok_or(SPACE_UNKNOWN)?
-        .state
-        .clock
-        .clone();
+    let synced = session.space(space_id).ok_or(SPACE_UNKNOWN)?;
+    let mut clock = synced.state.clock.clone();
     let mut wires = Vec::with_capacity(records.len());
     for record in records {
         let mut fields: BTreeMap<String, (Value, String)> = BTreeMap::new();
         for (name, value) in &record.values {
             clock = tick(&clock, at_ms as f64).map_err(|error| error.code.as_str())?;
             fields.insert(name.clone(), (to_serde(value), clock.clone()));
+        }
+        // If this record is currently tombstoned (`deleted: true`), clear `deleted` with a fresh
+        // clock so the merge revives it instead of keeping the old tombstone (e.g. summaries off -> on).
+        let was_deleted = synced
+            .state
+            .record(&record.record_type, &record.id)
+            .is_some_and(|existing| {
+                matches!(
+                    existing.fields.get("deleted"),
+                    Some((crate::sync::core::jcs::JsonValue::Bool(true), _))
+                )
+            });
+        if was_deleted && !fields.contains_key("deleted") {
+            clock = tick(&clock, at_ms as f64).map_err(|error| error.code.as_str())?;
+            fields.insert("deleted".to_string(), (Value::Bool(false), clock.clone()));
         }
         wires.push(RecordWire {
             record_type: record.record_type.clone(),

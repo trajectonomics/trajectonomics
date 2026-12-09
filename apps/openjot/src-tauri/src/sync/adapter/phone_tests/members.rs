@@ -1227,6 +1227,34 @@ fn a_summary_space_shares_its_month_summaries_with_a_reader_and_follows_their_ch
     ok0(&net, &c, "sync");
     assert_eq!(shared_views(&net, &c)[0]["months"], json!([]));
 
+    // Switching month summaries back on revives the tombstoned month cleanly: A writes once (no rewrite loop), and C sees it again.
+    let back_on = ok(
+        &net,
+        &a,
+        "summaries",
+        &json!({"spaceId": space, "summaries": ["openjot.month-summary"]}),
+    );
+    assert_eq!(back_on["summaries"], json!(["openjot.month-summary"]));
+    let after_on = ok0(&net, &a, "sync");
+    assert_eq!(
+        after_on["status"]["duties"]["summaries"],
+        json!([]),
+        "revived month does not rewrite on the next sync: {after_on}"
+    );
+    ok0(&net, &c, "sync");
+    let revived = shared_views(&net, &c);
+    assert_eq!(revived[0]["invalid"], 0);
+    assert_eq!(
+        revived[0]["months"],
+        json!([{
+            "month": month,
+            "currency": "THB",
+            "income": "1500.00",
+            "spending": "1111.10",
+            "categories": [{"name": "Summary food", "amount": "1111.10"}]
+        }])
+    );
+
     // The relay holds no note, category name or summary amount as text.
     for needle in [SUMMARY_NOTE, "Summary food", "987.65", "1111.10", "1500.00"] {
         assert!(
