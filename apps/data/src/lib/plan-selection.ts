@@ -10,8 +10,8 @@ export const ALL: unique symbol = Symbol("all tiers")
 /** The plans and tiers a person chose to see; null means the default selection. */
 export type Selection = ReadonlySet<string> | null | typeof ALL
 
-/** A preset the selector offers: the default, everything, or nothing. */
-export type PresetName = "default" | "all" | "none"
+/** A preset the selector offers: the default, high confidence, everything, or nothing. */
+export type PresetName = "default" | "confident" | "all" | "none"
 
 /** Every option key the selector knows, in group order. */
 export function allSelectorKeys(groups: readonly SelectorGroup[]): string[] {

@@ -56,6 +56,21 @@ describe("a plan's models", () => {
 		})
 	})
 
+	test("merges a model's effort variants into one pooled entry", () => {
+		const models = planModels(
+			[
+				row({ model: "gemini-4-neon-high", tokensTotal: 100, cacheRead: 0 }),
+				row({ model: "gemini-4-neon-medium", tokensTotal: 50, cacheRead: 0 }),
+				row({ model: "gemini-4-hydrogen-high", tokensTotal: 10, cacheRead: 0 }),
+			],
+			"claude",
+		)
+		expect(models.map((found) => [found.model, found.tokens])).toEqual([
+			["gemini-4-neon", 150],
+			["gemini-4-hydrogen", 10],
+		])
+	})
+
 	test("answers an empty list for a plan with no rows", () => {
 		expect(planModels([row()], "mistral")).toEqual([])
 	})

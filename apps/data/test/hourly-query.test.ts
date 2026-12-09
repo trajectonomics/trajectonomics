@@ -13,21 +13,26 @@ describe("parseHourlyQuery", () => {
 	test("defaults an unnamed window to today", () => {
 		expect(parse("")).toEqual({
 			ok: true,
-			query: { from: "2026-11-25", to: "2026-11-25", asOf: "2026-11-25" },
+			query: { from: "2026-11-25", to: "2026-11-25", asOf: "2026-11-25", includeFree: false },
 		})
+	})
+
+	test("includes free models only when free=1", () => {
+		const on = parse("?free=1")
+		expect(on.ok && on.query.includeFree).toBe(true)
 	})
 
 	test("reads the inclusive day window it is given", () => {
 		expect(parse("?from=2026-11-19&to=2026-11-25")).toEqual({
 			ok: true,
-			query: { from: "2026-11-19", to: "2026-11-25", asOf: "2026-11-25" },
+			query: { from: "2026-11-19", to: "2026-11-25", asOf: "2026-11-25", includeFree: false },
 		})
 	})
 
 	test("asOf caps a later to and becomes the default from", () => {
 		expect(parse("?to=2026-11-25&asOf=2026-11-20")).toEqual({
 			ok: true,
-			query: { from: "2026-11-20", to: "2026-11-20", asOf: "2026-11-20" },
+			query: { from: "2026-11-20", to: "2026-11-20", asOf: "2026-11-20", includeFree: false },
 		})
 	})
 

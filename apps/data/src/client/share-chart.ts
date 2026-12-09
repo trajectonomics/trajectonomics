@@ -55,7 +55,7 @@ export function isShareAbort(error: unknown): boolean {
 
 /** Shares natively where possible; false means the component must show its link menu. */
 export async function nativeShare(state: ChartShareState, url: string): Promise<boolean> {
-	const data = { title: "Trajectonomics Data", text: state.takeaway, url }
+	const data = { title: "Measured by Trajectonomics", text: state.takeaway, url }
 	if (navigator.canShare !== undefined) {
 		const file = new File([await chartPng(state)], chartFilename(state), { type: "image/png" })
 		if (navigator.canShare({ files: [file] })) {

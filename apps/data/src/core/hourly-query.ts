@@ -7,6 +7,8 @@ export type HourlyQuery = {
 	from: string
 	to: string
 	asOf: string
+	/** Free-route (`-free`) models included; the read leaves them out unless asked. */
+	includeFree: boolean
 }
 
 /** The result of reading the hourly query parameters. */
@@ -46,5 +48,13 @@ export function parseHourlyQuery(url: URL, nowMs: number): HourlyResult {
 	const lower = from.value ?? upper
 	const range = rangeError(lower, upper)
 	if (range !== null) return { ok: false, error: range }
-	return { ok: true, query: { from: lower, to: upper, asOf: asOf.value ?? today } }
+	return {
+		ok: true,
+		query: {
+			from: lower,
+			to: upper,
+			asOf: asOf.value ?? today,
+			includeFree: params.get("free") === "1",
+		},
+	}
 }

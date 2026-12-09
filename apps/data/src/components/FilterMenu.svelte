@@ -12,6 +12,7 @@ let {
 	ondefault,
 	onall,
 	onnone,
+	onconfident,
 	children,
 }: {
 	label: string
@@ -21,6 +22,8 @@ let {
 	ondefault: () => void
 	onall: () => void
 	onnone: () => void
+	/** The Models menu's extra preset; absent menus never see the button. */
+	onconfident?: () => void
 	children: Snippet<[string]>
 } = $props()
 
@@ -95,6 +98,16 @@ $effect(() => {
 			>
 				Default
 			</button>
+			{#if onconfident !== undefined}
+				<button
+					class="filter-preset"
+					type="button"
+					aria-pressed={preset === "confident"}
+					onclick={onconfident}
+				>
+					High confidence
+				</button>
+			{/if}
 			<button
 				class="filter-preset"
 				type="button"

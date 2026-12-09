@@ -115,10 +115,10 @@ describe("a None model filter", () => {
 		const bars = planBars([collectingPlan()], { day: DAY, planSince, window: "sevenDays" })
 		const collecting = barsForView(bars, "mix")
 		expect(collecting.map((bar) => [bar.kind, bar.mix.length])).toEqual([["collecting", 0]])
-		expect(shown(bars, "mix", new Set(["composer-2"])).map((bar) => bar.key)).toEqual([
+		expect(shown(bars, "mix", new Set(["cursor:composer-2"])).map((bar) => bar.key)).toEqual([
 			"cursor:Premium",
 		])
-		expect(shown(bars, "mix", new Set(["claude-opus-5-5"]))).toEqual([])
+		expect(shown(bars, "mix", new Set(["claude:claude-opus-5-5"]))).toEqual([])
 	})
 })
 
@@ -133,7 +133,7 @@ describe("missingModelPlans", () => {
 	})
 
 	test("does not name a plan with no ticked model", () => {
-		const models = new Set(["claude-opus-5-5"])
+		const models = new Set(["claude:claude-opus-5-5"])
 		expect(missingModelPlans(bars, planModelKeys(ROWS, models), models)).toEqual([])
 	})
 
@@ -144,7 +144,7 @@ describe("missingModelPlans", () => {
 
 	test("does not name a plan whose model bar the model filter hides", () => {
 		// Claude's model bar exists in this window, so it is not missing one while unticked.
-		const models = new Set(["composer-2"])
+		const models = new Set(["cursor:composer-2"])
 		expect(missingModelPlans(bars, planModelKeys(ROWS, models), null)).toEqual(["Grok Build"])
 	})
 

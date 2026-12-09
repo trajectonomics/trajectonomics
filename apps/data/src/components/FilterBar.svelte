@@ -6,6 +6,8 @@ import {
 	modelsFilterLabel,
 	plansFilterLabel,
 	tiersFilterLabel,
+	toggleKey,
+	toggleModelKey,
 } from "../lib/filter-summary"
 import { ALL_MODELS, type ModelChoice, type ModelSelection } from "../lib/model-selection"
 import {
@@ -27,21 +29,29 @@ let {
 	selection,
 	modelSelection,
 	modelPreset,
+	confidentModels,
+	showFree,
 	count,
 	onplans,
 	onmodels,
+	onfree,
 }: {
 	groups: SelectorGroup[]
 	modelGroups: FilterGroup[]
-	/** Every model in the usage rows, once each, including any no menu group lists. */
+	/** Every pooled model key in the usage rows, once each, including any no menu group lists. */
 	modelIds: readonly string[]
 	selection: Selection
-	/** The resolved model filter the chart uses: the ids to show, or null for every model. */
+	/** The resolved model filter the chart uses: the pooled keys to show, or null for every model. */
 	modelSelection: ModelSelection
 	modelPreset: PresetName | null
+	/** The pooled keys with a high-confidence estimate, for the Models menu's preset. */
+	confidentModels: ReadonlySet<string>
 	count: string
 	onplans: (selection: Selection) => void
 	onmodels: (selection: ModelChoice) => void
+	/** Whether free-route models are included; the tick reloads the usage read. */
+	showFree: boolean
+	onfree: (free: boolean) => void
 } = $props()
 
 const preset = $derived(activePreset(selection, groups))
@@ -88,13 +98,6 @@ function keysOf(plan: string): string[] {
  * every key, so a toggle from either starts from every key; the Plans menu does the same for a
  * whole plan in `togglePlan`.
  */
-function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
-	const next = new Set(current === null || current === ALL ? base : current)
-	if (next.has(key)) next.delete(key)
-	else next.add(key)
-	return next
-}
-
 function tierChecked(key: string): boolean {
 	return isSelected(selection, key)
 }
@@ -159,6 +162,7 @@ function togglePlan(plan: string): void {
 		ondefault={() => onmodels(null)}
 		onall={() => onmodels(ALL_MODELS)}
 		onnone={() => onmodels(new Set())}
+		onconfident={() => onmodels(new Set(confidentModels))}
 	>
 		{#snippet children(query)}
 			<FilterGroups
@@ -166,10 +170,14 @@ function togglePlan(plan: string): void {
 				{query}
 				prefix="models"
 				checked={(key) => modelSelection === null || modelSelection.has(key)}
-				onToggle={(key) => onmodels(toggleKey(modelSelection, key, allModelIds))}
+				onToggle={(key) => onmodels(toggleModelKey(modelSelection, key, allModelIds))}
 			/>
-			<p class="filter-note">Models filter the Limits and Cache sections.</p>
+			<p class="filter-note">Models filter the Limits section.</p>
 		{/snippet}
 	</FilterMenu>
+	<div class="filter-option free-toggle">
+		<input id="include-free-models" type="checkbox" checked={showFree} onchange={(event) => onfree(event.currentTarget.checked)} />
+		<label for="include-free-models">Include free models</label>
+	</div>
 	<span class="filter-count">{count}</span>
 </div>
