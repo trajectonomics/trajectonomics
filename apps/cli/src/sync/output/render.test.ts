@@ -43,6 +43,8 @@ describe("the deleted-space line", () => {
 		const fields = cycleFields(summaryOf(), ["space-1"])
 		expect(fields.deleted_spaces).toEqual(["space-1"])
 		expect(() => pullOutput.parse({ ...fields, disagree: [] })).not.toThrow()
-		expect(() => pushOutput.parse({ pushed: 0, rounds: 0, ...fields })).not.toThrow()
+		expect(() =>
+			pushOutput.parse({ pushed: 0, rounds: 0, duties: { resigned: [] }, ...fields }),
+		).not.toThrow()
 	})
 })
