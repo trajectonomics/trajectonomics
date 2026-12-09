@@ -172,6 +172,7 @@ fn check_millis(now_ms: u64) -> Result<(), ClockError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::core::jcs::JsonValue;
 
     const VECTORS: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -180,14 +181,41 @@ mod tests {
 
     fn cases(op: &str) -> Vec<serde_json::Value> {
         let text = std::fs::read_to_string(VECTORS).expect("read the shared vectors");
-        let all: serde_json::Value = serde_json::from_str(&text).expect("parse the shared vectors");
-        all["cases"]
-            .as_array()
-            .expect("cases")
+        // The harness parser, not serde_json: a shared case may hold a lone surrogate, which serde_json refuses.
+        let all = crate::sync::core::vectors::parse(&text).expect("parse the shared vectors");
+        let Some(JsonValue::Array(cases)) = all.get("cases") else {
+            panic!("cases")
+        };
+        cases
             .iter()
-            .filter(|c| c["op"] == op)
-            .cloned()
+            .filter(|c| matches!(c.get("op"), Some(JsonValue::Str(found)) if found == op))
+            .map(to_serde)
             .collect()
+    }
+
+    /// A harness value as the serde value these assertions read. A clock case holds no ill-formed text;
+    /// one outside them is read lossily, as only its presence matters there.
+    fn to_serde(value: &JsonValue) -> serde_json::Value {
+        match value {
+            JsonValue::Null => serde_json::Value::Null,
+            JsonValue::Bool(flag) => serde_json::Value::Bool(*flag),
+            JsonValue::Int(number) => serde_json::Value::Number((*number).into()),
+            JsonValue::Float(number) => serde_json::Number::from_f64(*number)
+                .map_or(serde_json::Value::Null, serde_json::Value::Number),
+            JsonValue::Str(text) => serde_json::Value::String(text.clone()),
+            JsonValue::IllFormed(units) => {
+                serde_json::Value::String(String::from_utf16_lossy(units))
+            }
+            JsonValue::Array(items) => {
+                serde_json::Value::Array(items.iter().map(to_serde).collect())
+            }
+            JsonValue::Object(members) => serde_json::Value::Object(
+                members
+                    .iter()
+                    .map(|(name, item)| (name.clone(), to_serde(item)))
+                    .collect(),
+            ),
+        }
     }
 
     #[test]
