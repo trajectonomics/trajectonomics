@@ -81,9 +81,21 @@ pub struct WholeLog {
 /// Reads every page of a space's membership log, from its first entry. Each page asks for the entries past the last one
 /// read; a page that does not move on is refused, and so is a log past `MAX_LOG_ENTRIES`.
 pub async fn read_whole_log<R: RelayPort>(relay: &R, space: &str) -> Result<WholeLog, Failure> {
+    let mut ignored = 0;
+    read_whole_log_counted(relay, space, &mut ignored).await
+}
+
+/// Reads a whole log as `read_whole_log`, counting every page read into `pages` (a run's pull budget: the
+/// pending-join scan's pages count toward it, so a run's cost stays bounded however many joins wait).
+pub async fn read_whole_log_counted<R: RelayPort>(
+    relay: &R,
+    space: &str,
+    pages: &mut u32,
+) -> Result<WholeLog, Failure> {
     let mut whole = WholeLog::default();
     let mut after: Option<i64> = None;
     loop {
+        *pages += 1;
         let Reply {
             body: page,
             generation,
@@ -135,6 +147,20 @@ pub(crate) async fn pull_settled<R: RelayPort>(
     keyring: &mut Keyring,
     random: &mut OsRandom,
 ) -> Vec<RecordState> {
+    let mut ignored = 0;
+    pull_settled_counted(relay, space, state, keyring, random, &mut ignored).await
+}
+
+/// Pulls a space's changes as `pull_settled`, counting every pull page into `pages` (a run's pull budget, as
+/// `read_whole_log_counted`).
+pub(crate) async fn pull_settled_counted<R: RelayPort>(
+    relay: &R,
+    space: &str,
+    state: &mut EngineState,
+    keyring: &mut Keyring,
+    random: &mut OsRandom,
+    pages: &mut u32,
+) -> Vec<RecordState> {
     let mut collected: Vec<RecordState> = Vec::new();
     for _ in 0..MAX_PULL_PAGES {
         let cursor = {
@@ -153,6 +179,7 @@ pub(crate) async fn pull_settled<R: RelayPort>(
         let Some(cursor) = cursor else {
             break;
         };
+        *pages += 1;
         let Ok(reply) = relay.pull(space, cursor, PULL_LIMIT).await else {
             break;
         };
@@ -550,12 +577,15 @@ impl<'a, R: RelayPort> Run<'a, R> {
         Ok(true)
     }
 
-    /// Looks at each pending join (`sync_joins`): reads the space's whole log, and when an `add` naming this account
-    /// with this account's keys is there, stores what the confirmation screen shows (`inviterName`,
-    /// `inviterSafetyCode`, `role`) in `waiting_json`. The inviter's card name is read through an ephemeral accept
-    /// and pull when that checks out, else it stays `null`. A run never syncs a pending space and never trusts it
-    /// before `sync_accept`: nothing here is kept, written to the space, or switched. Best effort per join: a space
-    /// the relay will not show (declined, or not yet admitted) keeps what it had, and never fails the run.
+    /// Looks at the pending joins (`sync_joins`), at most three a run, oldest first: reads the space's whole log,
+    /// and when an `add` naming this account with this account's keys is there, stores what the confirmation
+    /// screen shows (`inviterName`, `inviterSafetyCode`, `role`) in `waiting_json`. A join already learned about
+    /// (`waiting_json` set) is not scanned again, and a join older than seven days is dropped, its invite having
+    /// expired; every page read counts toward this run's pull budget. The inviter's card name is read through an
+    /// ephemeral accept and pull when that checks out, else it stays `null`. A run never syncs a pending space and
+    /// never trusts it before `sync_accept`: nothing here is kept, written to the space, or switched. Best effort
+    /// per join: a space the relay will not show (declined, or not yet admitted) keeps what it had, and never
+    /// fails the run.
     async fn scan_pending_joins(&mut self) {
         let joins = {
             let Ok(conn) = self.db.lock() else {
@@ -563,9 +593,30 @@ impl<'a, R: RelayPort> Run<'a, R> {
             };
             store::load_joins(&conn).unwrap_or_default()
         };
-        for mut join in joins {
-            if self.session.spaces.contains_key(&join.space_id) {
+        // A join older than the invite's seven days can never be admitted: drop it instead of scanning it.
+        let cutoff = now_ms() as i64 - 7 * 24 * 60 * 60 * 1000;
+        let mut fresh: Vec<JoinRow> = Vec::new();
+        for join in joins {
+            if join.requested_at.is_some_and(|at| at < cutoff) {
+                if let Ok(conn) = self.db.lock() {
+                    let _ = store::drop_join(&conn, &join.space_id);
+                }
                 continue;
+            }
+            fresh.push(join);
+        }
+        // A join a run already learned about (`waiting_json` set) is not scanned again, and one run scans at
+        // most three joins, oldest first. Every page these scans read counts toward this run's pull budget.
+        let mut pending: Vec<JoinRow> = fresh
+            .into_iter()
+            .filter(|join| {
+                join.waiting_json.is_none() && !self.session.spaces.contains_key(&join.space_id)
+            })
+            .collect();
+        pending.sort_by_key(|join| join.requested_at.unwrap_or(0));
+        for mut join in pending.into_iter().take(3) {
+            if self.pages > MAX_PULL_PAGES {
+                break;
             }
             let Some(waiting) = self.pending_waiting(&join).await else {
                 continue;
@@ -580,7 +631,9 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// What a run learns about one pending join, as `waiting_json` text, or `None` while this account's `add` is
     /// not (yet) in the space's log under this account's keys.
     async fn pending_waiting(&mut self, join: &JoinRow) -> Option<String> {
-        let whole = read_whole_log(self.relay, &join.space_id).await.ok()?;
+        let whole = read_whole_log_counted(self.relay, &join.space_id, &mut self.pages)
+            .await
+            .ok()?;
         let replayed = replay_log(
             &whole.entries,
             &ReplayOptions {
@@ -676,12 +729,13 @@ impl<'a, R: RelayPort> Run<'a, R> {
             .ok()?
         };
         let mut random = OsRandom;
-        let pulled = pull_settled(
+        let pulled = pull_settled_counted(
             self.relay,
             &join.space_id,
             &mut accepted.state,
             &mut accepted.keyring,
             &mut random,
+            &mut self.pages,
         )
         .await;
         pulled

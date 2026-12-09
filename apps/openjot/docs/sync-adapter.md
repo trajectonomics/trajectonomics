@@ -223,7 +223,9 @@ space gets the mapper's `local-records` and `apply`: another space's records sta
 because they have no table yet, and a commit on such a space saves its state and applies nothing. Whether a pass
 pushed (step 6's trigger) is per space.
 
-**Pending joins.** At the start of the per-space part, each `sync_joins` row's space has its whole log read. When
+**Pending joins.** At the start of the per-space part, at most three `sync_joins` rows are scanned, oldest first
+(a join already learned about is not scanned again, and one older than seven days is dropped, its invite having
+expired; every page read counts toward the run's pull budget). When
 an `add` naming this account under this account's keys is there, `waiting_json` stores the inviter's safety code
 (from the log's keys for the `add`'s author), the role, and the inviter's card name when it reads: the name is
 read through an ephemeral `share::accept` and pull that check the log against the remembered genesis and are then

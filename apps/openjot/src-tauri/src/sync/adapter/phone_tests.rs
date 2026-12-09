@@ -111,6 +111,8 @@ struct NetInner {
     order: Vec<String>,
     /// Every space a push reached, in order (the push order a run made).
     push_log: Vec<String>,
+    /// Every space whose log was read, in order (which pending joins a run scanned).
+    read_log_spaces: Vec<String>,
     /// Spaces whose log read answers `403`, as a relay that refuses this device would.
     unreadable: std::collections::BTreeSet<String>,
 }
@@ -207,6 +209,16 @@ impl Net {
     /// Forgets the pushes so far, so one run's push order can be read alone.
     fn clear_pushes(&self) {
         self.inner.lock().unwrap().push_log.clear();
+    }
+
+    /// Every space whose log was read, in order.
+    fn read_logs(&self) -> Vec<String> {
+        self.inner.lock().unwrap().read_log_spaces.clone()
+    }
+
+    /// Forgets the log reads so far, so one run's scans can be read alone.
+    fn clear_read_logs(&self) {
+        self.inner.lock().unwrap().read_log_spaces.clear();
     }
 
     /// Makes one space's log read answer `403` (or readable again).
@@ -336,7 +348,8 @@ impl RelayPort for Port {
 
     async fn read_log(&self, space: &str, after: Option<i64>) -> Result<Reply<LogPage>, Failure> {
         self.note("read_log");
-        let inner = self.inner.lock().unwrap();
+        let mut inner = self.inner.lock().unwrap();
+        inner.read_log_spaces.push(space.to_string());
         if inner.unreadable.contains(space) {
             return Err(Failure::Unauthorized);
         }
@@ -1950,4 +1963,61 @@ fn a_from_now_admit_rewrites_the_spaces_own_records_for_the_new_member() {
         .find(|member| member["accountId"] == "acct-a")
         .expect("Ana is a member");
     assert_eq!(ana["name"], "Ana A");
+}
+
+#[test]
+fn a_run_scans_at_most_three_pending_joins_and_never_rescans_a_waiting_one() {
+    let root = Root::new();
+    let net = share_net();
+    let b = root.phone("b");
+    turn_on_account(&net, &b, TOKEN_B);
+
+    // Five pending joins (spaces the relay has never heard of, so a scan reads the log and learns nothing),
+    // the oldest already waiting, plus one older than seven days whose invite has expired.
+    let day = 24 * 60 * 60 * 1000_i64;
+    let now = crate::sync::adapter::now_ms() as i64;
+    let space = |i: u32| format!("{i:032x}");
+    let mut inserts = String::new();
+    inserts.push_str(&format!(
+        "INSERT INTO sync_joins VALUES ('{}', NULL, NULL, NULL, 'Bo B', {}, NULL);\n",
+        space(0xf0),
+        now - 8 * day
+    ));
+    for i in 0..5_u32 {
+        let waiting = if i == 0 {
+            "'{\"inviterName\":null,\"inviterSafetyCode\":null,\"role\":\"writer\"}'"
+        } else {
+            "NULL"
+        };
+        inserts.push_str(&format!(
+            "INSERT INTO sync_joins VALUES ('{}', NULL, NULL, NULL, 'Bo B', {}, {});\n",
+            space(0xa0 + i),
+            now - (4 - i as i64) * day,
+            waiting
+        ));
+    }
+    sql(&net, &b, &inserts);
+
+    net.clear_read_logs();
+    ok0(&net, &b, "sync");
+    let scanned = net.read_logs();
+    assert_eq!(
+        scanned,
+        vec![space(0xa1), space(0xa2), space(0xa3)],
+        "at most three scans, oldest first, and the waiting join was not scanned again"
+    );
+
+    let conn = Connection::open(b.join(DATABASE)).unwrap();
+    let expired: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+            [space(0xf0)],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(expired, 0, "the expired join was dropped");
+    let joins: i64 = conn
+        .query_row("SELECT COUNT(*) FROM sync_joins", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(joins, 5, "the five fresh joins stay for later runs");
 }
