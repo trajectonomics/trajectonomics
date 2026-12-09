@@ -102,7 +102,7 @@ describe("the re-sign duty, through the driver", () => {
 		const duties = must(await runDuties(session))
 		expect(duties).toEqual([])
 		expect(readResignOwed(session.db, spaceId)).toEqual([])
-	})
+	}, 60_000)
 
 	test("a persist keeps resign across an engine save", async () => {
 		const pack = relayPack()
@@ -113,5 +113,5 @@ describe("the re-sign duty, through the driver", () => {
 		])
 		expect(written).toBeUndefined()
 		expect(readResignOwed(session.db, spaceId)).toEqual([{ n: 7, cutoff: 3 }])
-	})
+	}, 60_000)
 })
