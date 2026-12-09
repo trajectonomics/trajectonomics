@@ -52,7 +52,8 @@ type Run = { readonly count?: unknown }
 
 const isRun = (value: unknown): value is Run => typeof value === "object" && value !== null
 
-function holdSized(input: Inputs): boolean {
+/** The guard of `should-hold`: runs with well-sized counts and a total within the hold limit. The differential sends only these. */
+export function holdSized(input: Inputs): boolean {
 	const runs: unknown = input["runs"]
 	if (!Array.isArray(runs) || !runs.every(isRun)) return false
 	const counts = runs.map((run) => run.count)
