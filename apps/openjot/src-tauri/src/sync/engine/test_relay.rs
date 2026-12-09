@@ -249,4 +249,11 @@ impl TestRelay {
     fn seq_of(&self, blind_id: &[u8]) -> i64 {
         self.latest.get(blind_id).map_or(0, |stored| stored.seq)
     }
+
+    /// The current change for one blind id: its author and its log head, as the cause check reads them.
+    pub(crate) fn current(&self, blind_id: &[u8]) -> Option<(String, Vec<u8>)> {
+        self.latest
+            .get(blind_id)
+            .map(|stored| (stored.author.clone(), stored.log_head.clone()))
+    }
 }
