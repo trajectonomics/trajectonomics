@@ -10,7 +10,7 @@ export interface JsonObject {
 
 /**
  * The deepest a value may nest arrays and objects. The outermost container is level 1, and a container
- * at level 65 is refused, even an empty one, before anything inside it is read (ADR 0010, decision 2).
+ * at level 65 is refused, even an empty one, before anything inside it is read (ADR 0011, decision 2).
  */
 export const MAX_JSON_DEPTH = 64
 

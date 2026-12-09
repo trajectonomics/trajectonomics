@@ -1,16 +1,23 @@
 import { receive } from "../../src/clock"
-import { shouldHold } from "../../src/hold"
-import { validatePullResponse } from "../../src/index"
+import { type Incoming, shouldHold } from "../../src/hold"
+import {
+	canWrite,
+	checkCause,
+	memberOf,
+	type PulledChange,
+	validatePullResponse,
+} from "../../src/index"
 import { canonicalize, type JsonValue } from "../../src/jcs"
 import { mergeRecords, type RecordState } from "../../src/merge"
-import { checkOne } from "./scenario-check"
+import { checkOne, MAX_WAITING, waits } from "./scenario-check"
 import { type Candidate, type Checked, type Device, keyOf } from "./scenario-state"
 import type { Verdict } from "./scenario-types"
 
 /**
- * A pull page. Its refusals get their verdicts now, and its candidates wait in the device's sync. The
- * page that ends the sync (`more: false`) holds whole authors over every candidate of the sync, then
- * settles each candidate in seq order, so a split mass change is held as one.
+ * A pull page. Its refusals get their verdicts now, a clock too far ahead is quarantined, a refusal that
+ * may clear is kept waiting, and its candidates wait in the device's sync. The page that ends the sync
+ * (`more: false`) holds whole authors over every candidate of the sync, then settles each candidate in
+ * seq order, so a split mass change is held as one. A page never releases a quarantined change.
  */
 export function pull(device: Device, response: unknown): Verdict[] {
 	const page = validatePullResponse(response)
@@ -20,36 +27,74 @@ export function pull(device: Device, response: unknown): Verdict[] {
 	if (cursor < device.highestSeq || (first !== undefined && first.seq <= device.highestSeq)) {
 		return [{ verdict: "warned", problem: "rolled-back" }]
 	}
-	const checked = changes.map((change) => checkOne(device, change))
-	const refusals = checked.flatMap((item) => refusalOf(device, item))
-	device.sync.push(...checked.flatMap((item) => ("candidate" in item ? [item.candidate] : [])))
+	const checked = changes.map((change) => ({ change, item: checkOne(device, change) }))
+	const refusals = checked.flatMap(({ change, item }) => refusalOf(device, change, item))
+	device.sync.push(...checked.flatMap(({ item }) => ("candidate" in item ? [item.candidate] : [])))
 	device.highestSeq = cursor
 	if (more) return refusals
 	return [...refusals, ...settleSync(device)].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
 }
 
-function refusalOf(device: Device, item: Checked): Verdict[] {
+/** The verdict of a refused change, and what its refusal keeps: a quarantine, or a wait for a later check. */
+function refusalOf(device: Device, change: PulledChange, item: Checked): Verdict[] {
 	if (!("refused" in item)) return []
-	if (item.refused === "clock-ahead") device.quarantined.push(item.seq)
+	if (item.quarantine !== undefined) device.quarantined.push(item.quarantine)
+	if (waits(device, change, item.refused) && device.waiting.length < MAX_WAITING) {
+		device.waiting.push({ seq: change.seq, change })
+	}
 	return [{ verdict: "refused", seq: item.seq, problem: item.refused }]
 }
 
-/**
- * Holds the authors whose changes in the whole sync are too many, then settles every candidate of it. A
- * candidate that would leave its record as it is is left out of the count (ADR-0095 §8), so an echo of
- * the device's own writes never holds its author.
- */
+/** Settles the open sync at the page that ends it, then clears the first-pull exemption. */
 function settleSync(device: Device): Verdict[] {
-	const incoming = device.sync
-		.filter((candidate) => !isUnchanged(device, candidate))
-		.map(({ author, kind }) => ({ author, kind }))
-	const held = new Set(
-		shouldHold({ heldRecordCount: device.records.size, incoming, firstPull: device.firstPull }),
-	)
-	const verdicts = device.sync.map((candidate) => settle(device, candidate, held))
+	const verdicts = settleCandidates(device, device.sync)
 	device.sync.length = 0
 	device.firstPull = false
 	return verdicts
+}
+
+/**
+ * Settles candidates as one sync. Rule 1: a candidate whose author holds no writing role at the device's
+ * current log head is refused for good, as `not-a-writer`, because a log adopted mid-sync may have removed the
+ * author since its change was checked. It is not held, not applied and not counted. The authors whose changes
+ * in the sync are too many are then held, and each remaining candidate is applied or held in the order given.
+ * A candidate that would leave its record as it is is left out of the count (ADR-0095 §8), so an echo of the
+ * device's own writes never holds its author. A first pull holds nothing. Rule 2: a candidate counts as a
+ * `restore` only when `checkCause` passes it, and a numeric cause is never passed, so it counts like no cause.
+ * The caller decides whether the first-pull exemption is spent.
+ */
+export function settleCandidates(device: Device, list: readonly Candidate[]): Verdict[] {
+	const incoming = list
+		.filter((candidate) => writesNow(device, candidate.author))
+		.filter((candidate) => !isUnchanged(device, candidate))
+		.map((candidate) => holdEntry(device, candidate))
+	const held = new Set(
+		shouldHold({ heldRecordCount: device.records.size, incoming, firstPull: device.firstPull }),
+	)
+	return list.map((candidate) =>
+		writesNow(device, candidate.author) ? settle(device, candidate, held) : refuse(candidate),
+	)
+}
+
+/** True when the author holds a writing role at the device's current log head (rule 1). */
+function writesNow(device: Device, author: string): boolean {
+	const role = memberOf(device.logState, author)?.role
+	return role !== undefined && canWrite(role)
+}
+
+/** The candidate as the hold reads it. Its cause is passed on only as `"restore"`, and only when `checkCause` passes it (rule 2). */
+function holdEntry(device: Device, { author, kind, cause }: Candidate): Incoming {
+	const restore =
+		cause === "restore" &&
+		checkCause(
+			{ cause, pusher: author, previousAuthor: author, previousHeadN: 0, newHeadN: 0 },
+			device.entries,
+		)
+	return restore ? { author, kind, cause: "restore" } : { author, kind }
+}
+
+function refuse(candidate: Candidate): Verdict {
+	return { verdict: "refused", seq: candidate.seq, problem: "not-a-writer" }
 }
 
 function settle(device: Device, candidate: Candidate, held: ReadonlySet<string>): Verdict {
@@ -77,7 +122,7 @@ function applyRecord(device: Device, { record }: Candidate): void {
 	const local: RecordState | undefined = device.records.get(key)
 	device.records.set(key, local === undefined ? record : mergeRecords(local, record).state)
 	for (const [, clock] of Object.values(record.fields)) {
-		const moved = receive(device.clock, clock, device.start.nowMs)
+		const moved = receive(device.clock, clock, device.nowMs)
 		if (moved.accepted) device.clock = moved.local
 	}
 }

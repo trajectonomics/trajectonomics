@@ -22,16 +22,34 @@ import {
 	keyOf,
 } from "./scenario-state"
 
-/** Checks one change of a pull in the order the spec gives: author, epoch, record, fields, clock. */
+/** The most changes that may wait at once. Past it a waiting refusal is only a refusal (the CLI's MAX_WAITING). */
+export const MAX_WAITING = 1000
+
+/** Checks one change of a pull in the order the spec gives: author, epoch, record, fields, clocks. */
 export function checkOne(device: Device, change: PulledChange): Checked {
-	const { seq, author } = change
+	const { seq } = change
 	const refusal = authorProblem(device, change)
 	if (refusal !== undefined) return { seq, refused: refusal }
 	const keys = device.keys.get(change.epoch)
 	if (keys === undefined) return { seq, refused: "unknown-epoch" }
 	const plaintext = decrypt(device, change, keys)
 	if (typeof plaintext === "string") return { seq, refused: plaintext }
-	return inspect(device, seq, author, plaintext)
+	return inspect(device, change, plaintext)
+}
+
+/**
+ * A refusal waits rather than fails for good only when this device may be behind (ADR-0095 §8): an epoch
+ * whose envelope has not arrived, or a member of this device's log whose change names a log head the
+ * device has never seen. Any other refusal is for good, so a relay can't park a record with a change it
+ * invented.
+ */
+export function waits(device: Device, change: PulledChange, refused: string): boolean {
+	if (refused === "unknown-epoch") return true
+	return (
+		refused === "not-a-writer" &&
+		currentKeyOf(device.logState, change.author) !== undefined &&
+		!device.knownHeads.includes(toHex(change.log_head))
+	)
 }
 
 /** The refusal for a change whose author is not a writer, or whose signature does not verify under its key. */
@@ -76,21 +94,23 @@ function decrypt(device: Device, change: PulledChange, keys: Keys): RecordPlaint
 	}
 }
 
-/** The candidate a decrypted record makes, or the refusal of its fields or its clocks. */
-function inspect(device: Device, seq: number, author: string, plaintext: RecordPlaintext): Checked {
+/** The candidate a decrypted record makes, or the refusal of its fields or its clocks. The change's cause travels with both. */
+function inspect(device: Device, change: PulledChange, plaintext: RecordPlaintext): Checked {
+	const { seq, author, cause } = change
 	const fields = fieldsOf(plaintext.fields)
 	if (fields === undefined) return { seq, refused: "invalid-input" }
-	const accepted = Object.values(fields).every(
-		([, clock]) => receive(device.clock, clock, device.start.nowMs).accepted,
-	)
-	if (!accepted) return { seq, refused: "clock-ahead" }
 	const record: RecordState = { type: plaintext.type, id: plaintext.id, fields }
+	const accepted = Object.values(fields).every(
+		([, clock]) => receive(device.clock, clock, device.nowMs).accepted,
+	)
+	if (!accepted) return { seq, refused: "clock-ahead", quarantine: { seq, author, record, cause } }
 	const local = device.records.get(keyOf(record.type, record.id))
-	const candidate: Candidate = { seq, author, kind: kindOf(local, fields), record }
+	const candidate: Candidate = { seq, author, kind: kindOf(local, fields), record, cause }
 	return { seq, candidate }
 }
 
-function kindOf(local: RecordState | undefined, fields: Fields): Kind {
+/** A create when the device holds no such record, a delete when the change sets `deleted` and the record did not, else a change. */
+export function kindOf(local: RecordState | undefined, fields: Fields): Kind {
 	if (local === undefined) return "create"
 	return deletes(fields) && !deletes(local.fields) ? "delete" : "change"
 }

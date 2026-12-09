@@ -24,24 +24,25 @@ keys in memory, and exposes the Tauri commands the Sync screens call. This page 
 
 ```text
 sync/adapter/
-├── mod.rs        SyncService: the one owner of the engine state, the keys and the relay settings,
-│                 behind one Mutex, so one sync runs at a time
-├── json.rs       the one reader for JSON from a relay
-├── relay.rs      RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
-├── store.rs      the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
-│                 and sync_spaces (one engine state per space)
-├── keys.rs       the secrets in memory, and the keystore blob's format
-├── driver.rs     one sync run
-├── copy.rs       the daily copy
-├── commands.rs   the Tauri commands, and the shared functions they and the headless phone both call
-└── phone.rs      the headless phone, `sync-phone` (feature `sync-harness` only; see its section)
+├── mod.rs            SyncService: the one owner of the engine state, the keys and the relay settings,
+│                     behind one Mutex, so one sync runs at a time
+├── json.rs           the one reader for JSON from a relay
+├── relay.rs          RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
+├── relay_invites.rs  InviteRelay: the invite routes of ADR 0010 (create, list and delete an invite; post, read and clear a join request)
+├── store.rs          the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
+│                     and sync_spaces (one engine state per space)
+├── keys.rs           the secrets in memory, and the keystore blob's format
+├── driver.rs         one sync run
+├── copy.rs           the daily copy
+├── commands.rs       the Tauri commands, and the shared functions they and the headless phone both call
+└── phone.rs          the headless phone, `sync-phone` (feature `sync-harness` only; see its section)
 ```
 
 ## The JSON reader (`json.rs` and `core/json_read.rs`)
 
 Every relay body is read by one function, `read_relay_json(&[u8]) -> Result<JsonValue, &'static str>`, in
 `adapter/json.rs`. It keeps the two limits that belong to the client, an 8 MiB body and valid UTF-8, and then
-reads the text under the one JSON reading rule of ADR 0010, decision 1: `read_json` in `core/json_read.rs`.
+reads the text under the one JSON reading rule of ADR 0011, decision 1: `read_json` in `core/json_read.rs`.
 `readJson` in `packages/sync-core` is the same rule, and the `json-read` vectors in
 `packages/sync-core/vectors/json.json` replay it on both sides, so both clients judge the same bytes the same
 way (#1419).
@@ -52,11 +53,11 @@ way (#1419).
 - **Numbers as JavaScript reads them.** A number reads as the nearest double, so `-0` reads as `0`. A whole
   number within ±(2^53 − 1) is `Int`; any other number is `Float`, which the core refuses later. A number too
   large for a double is refused.
-- **Repeated keys.** A key keeps the place of its first occurrence and the value of its last, as a JavaScript
-  object does.
+- **Repeated keys.** A repeated key keeps the value of its last occurrence, as `JSON.parse` does. Member order
+  carries no meaning: JCS sorts members, and every reader looks a member up by name.
 - **Limits.** The body is at most 8 MiB. Arrays and objects nest at most 64 levels, the outermost being level 1,
   and a container at level 65 is refused even when it is empty. The engine's `MAX_VALUE_DEPTH` is 3 levels
-  less, so a field value nests at most 61 (ADR 0010, decision 2).
+  less, so a field value nests at most 61 (ADR 0011, decision 2).
 - **Lone surrogates.** A string or a member name with a lone surrogate escape (`"\ud800"`) refuses the whole
   body. The TypeScript clients refuse the same text, so both clients agree.
 
@@ -247,6 +248,53 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 Each command gets a case in `src/lib/demo/commands.ts` and `HANDLED_COMMANDS`, plus a mock in
 `tests/screenshots/fixture.mjs` (AGENTS.md rule 9). The Demo answers `sync_status` with `off`, and the
 other commands with a fixed code `demo`.
+
+## Sharing (`engine/share/`, `relay_invites.rs`)
+
+A space that more than one account uses is shared by invitation
+([ADR 0010](../../../docs/adr/0010-sharing-on-the-wire-invites-the-ledger-space-and-summary-records.md)).
+The operations in `engine/share/` are pure: each takes the engine state, the keys and `env` (the clock and
+the randomness), and returns its value or one refusal. `relay_invites.rs` is the only part that does I/O: the
+device's calls to a space's invite routes. Today only `setup::turn_on` (and its resume) calls into
+`engine/share/`, through `new_space`. The next PR of #1357 (E2b) wires the rest into the Tauri commands and
+`sync-phone`.
+
+A refusal is a fixed code, never a message, a secret or a record. A record the sharing rules refuse is
+`bad-record`, and a failure in the core keeps the core's own code.
+
+| Operation | What it does | Refused with |
+|---|---|---|
+| `new_space` (`new_space.rs`) | The genesis entry, the keys and the device id of a new space. | `bad-state` |
+| `create_space` (`create_space.rs`) | A household or summary space: its `sync.space` and `sync.card` records, and the creator's `sync.joined`, for the caller to write. A summary space defaults to `openretire.plan-summary`; a household ignores summaries. | `bad-kind`, `bad-name` (a name is 1–64 code points after NFC and trimming, with no forbidden category) |
+| `invite` (`invite.rs`) | One invite, from an administrator: its link (valid for seven days) and its `sync.invite` record. The role defaults to `writer` in a household and `reader` in a summary; the history to `all` when the keys for every epoch are held, else `from-now`. | `not-allowed` (not an administrator; an administrator invite from anyone but the owner; a summary role other than `reader`), `missing-epoch-key` (history `all` without every epoch's key), `bad-time`, `bad-state`, `bad-kind`, `space-unknown` (the state holds no `sync.space` record) |
+| `join_request` (`join_request.rs`) | The invitee's side of a link: the join request, its body for the relay, the safety code to read out, and the pending join to keep. | `link-invalid`, `relay-mismatch` (the link names another relay; a link without one names the default), `bad-name`, `bad-time` |
+| `check_requests` (`check_requests.rs`) | The inviter's side: each open invite's join request gets a verdict. `Ready` checks out; `Expired` (now is at or past the invite's expiry); `Cleared` (its MAC or card no longer checks out); `Unknown` (no invite record on this device, or the check failed). | none: a verdict, not a refusal |
+| `admit` (`admit.rs`) | Admits a `Ready` request: the `add` entry with its envelopes, and the invitee's `sync.card`. Nothing is made until the typed code matches. | `code-mismatch`, `space-mismatch`, `not-set-up`, and the log's own code when it refuses the entry |
+| `accept` (`accept.rs`) | The invitee's device takes the space: checks the log against the link's genesis and inviter, opens the envelopes addressed to it, and builds its state and keys. | `bad-kind`, `space-untrusted` (the space, its log, its genesis, this account's membership or its inviter does not check out, or the inviter is no longer in the log), `code-mismatch` (the typed code's digits differ), `missing-epoch-key` (the opened envelopes do not hold every epoch from the latest `add`'s first to the head's), `envelope-not-for-account`, `unknown-epoch`, the core's code for an envelope that does not open, `bad-state` |
+| `members` (`members.rs`) | The members, sorted by account id, each with its role, its name from the `sync.card` on this device, its safety code and whether it is the caller. | `space-untrusted` (a stored key is not hex; the replayed log has already checked the keys) |
+
+The invite routes check a body before they send it and a reply after it arrives (ADR 0010, decision 4):
+
+| Route | What it does | Refused with |
+|---|---|---|
+| `create_invite`: `POST /v1/spaces/{id}/invites` | Registers an invite. The reply must be exactly an `invite_id` (32 hex characters) and a positive `expires_at`. | the body's rule code (never sent), `relay-bad-reply`, `invite-exists`, `too-many-invites`, `already-member`, `invite-used` (a 409 with that word), the space's failure |
+| `list_invites`: `GET /v1/spaces/{id}/invites` | The open invites, each with its join request when one waits. | `relay-bad-reply`, the space's failure |
+| `delete_invite`: `DELETE /v1/spaces/{id}/invites/{invite_id}` | Declines or cancels an invite. The reply must be exactly `{deleted: true}`. | `invite-missing` (a 404), `relay-bad-reply`, the space's failure |
+| `post_join`: `POST /v1/spaces/{id}/invites/{invite_id}/join` | Sends the join request, whose account must be the caller. | the body's rule code (never sent), `account-not-caller` (a 403), `invite-missing` (a 404), the four 409 words above, `relay-bad-reply` (not a `pending` status) |
+| `get_join`: `GET /v1/spaces/{id}/invites/{invite_id}/join` | The caller's own request, `pending` while it waits. | `invite-missing` (a 404), `relay-bad-reply`, the space's failure |
+| `delete_join`: `DELETE /v1/spaces/{id}/invites/{invite_id}/join` | Clears a pending request and keeps the invite open. The reply must be exactly `{deleted: true}`. | `invite-missing` (a 404), `relay-bad-reply`, the space's failure |
+
+"The space's failure" is the space routes' own mapping (`failure_of`), which `create_invite` and `list_invites`
+also take for a 404. A 404 is `invite-missing` only on a route that names an invite. The four 409 words and
+`account-not-caller` are ADR 0010's. A 403 on `create_invite`, `list_invites` or `delete_invite` is `not-allowed`.
+`apps/relay` builds the invite routes (#1536 merged them under `apps/relay/src/core/invites.ts`,
+`apps/relay/src/core/join.ts` and `apps/relay/src/core/route.ts`); the client's paths, 409 words and reply shapes
+were checked against them by reading. No test here checks these routes against a server.
+
+Tests: `cargo test --lib sync::engine::share` runs each operation with its refusals, the hostile cases (a changed
+MAC or card, a genesis, inviter or space that does not match, a log that does not replay, a link to another
+relay) and the household, summary and admin rounds, each run through both sides. `cargo test --lib
+sync::adapter::relay_invites` runs each route against a loopback server, each reply and each refusal.
 
 ## Tests
 

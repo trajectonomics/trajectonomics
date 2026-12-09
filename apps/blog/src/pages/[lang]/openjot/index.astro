@@ -1,0 +1,19 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the components it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+import HubPage from "../../../components/HubPage.astro"
+import { type Language, PREFIXED_LANGUAGES } from "../../../lib/languages"
+
+/** The OpenJot hub in each prefixed Language Tree, such as `/th/blog/openjot/`. */
+export function getStaticPaths() {
+	return PREFIXED_LANGUAGES.map((lang) => ({ params: { lang }, props: { language: lang } }))
+}
+
+interface Props {
+	readonly language: Language
+}
+
+const { language } = Astro.props
+---
+
+<HubPage product="openjot" language={language} />

@@ -171,7 +171,7 @@ pub fn open_wrapped(
     Ok(ark)
 }
 
-/// A JSON member that must be lowercase hexadecimal text (`fromLowerHex` of a value a relay sent, ADR 0010, decision
+/// A JSON member that must be lowercase hexadecimal text (`fromLowerHex` of a value a relay sent, ADR 0011, decision
 /// 4). A missing member or one that is not text is `invalid-input`, and an uppercase digit is `bad-character`.
 pub fn json_hex(value: Option<&JsonValue>) -> Result<Vec<u8>, SyncError> {
     match value {
@@ -327,7 +327,7 @@ mod tests {
             json_hex(Some(&JsonValue::Str("0aff".to_string()))).unwrap(),
             vec![0x0a, 0xff]
         );
-        // An uppercase digit is refused as a bad character (ADR 0010, decision 4).
+        // An uppercase digit is refused as a bad character (ADR 0011, decision 4).
         assert_eq!(
             json_hex(Some(&JsonValue::Str("0aFF".to_string())))
                 .unwrap_err()

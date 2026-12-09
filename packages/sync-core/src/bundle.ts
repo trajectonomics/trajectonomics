@@ -101,7 +101,7 @@ function bundleMessageOrUndefined(body: KeyBundle): Uint8Array | undefined {
 	}
 }
 
-/** The bytes of a lowercase hex string a relay sent (ADR 0010, decision 4), or none when it is not. */
+/** The bytes of a lowercase hex string a relay sent (ADR 0011, decision 4), or none when it is not. */
 function hexOrEmpty(hex: string): Uint8Array {
 	try {
 		return fromLowerHex(hex)

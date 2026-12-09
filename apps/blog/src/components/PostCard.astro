@@ -1,0 +1,33 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the imports it renders.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
+import type { Post, Translation } from "../content/read-posts"
+import type { Language } from "../lib/languages"
+import CoverImage from "./CoverImage.astro"
+import PostMeta from "./PostMeta.astro"
+
+interface Props {
+	/** The Post the card is for, and the Translation whose cover and title the card shows. */
+	readonly post: Post
+	readonly translation: Translation
+	/** The address the card links to: the Post's page in the Language its tree shows. */
+	readonly path: string
+	/** The Interface Language the card's meta line is written in. */
+	readonly language: Language
+	/** Off-screen covers load lazily; the front page's featured cover is the one that loads eagerly. */
+	readonly lazy?: boolean
+	/** The title's heading level: the front page's cards are `h2`s, and a hub's sit under a group's `h2`. */
+	readonly heading?: "h2" | "h3"
+}
+
+const { post, translation, path, language, lazy = true, heading = "h2" } = Astro.props
+const Heading = heading
+---
+
+<a class="post-card" href={path}>
+	<CoverImage cover={translation.cover} lazy={lazy} />
+	<div class="post-card-body">
+		<PostMeta post={post} translation={translation} language={language} />
+		<Heading class="post-card-title" lang={translation.language}>{translation.entry.data.title}</Heading>
+	</div>
+</a>

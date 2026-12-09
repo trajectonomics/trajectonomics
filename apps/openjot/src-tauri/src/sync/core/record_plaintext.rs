@@ -39,7 +39,7 @@ impl RecordPlaintext {
 
 /// Parses a decrypted record, refusing anything `encryptRecord` could not have written (ADR 0003, decision 4).
 ///
-/// The text is read under the one JSON reading rule (ADR 0010, decision 1). A text that rule refuses, such as one
+/// The text is read under the one JSON reading rule (ADR 0011, decision 1). A text that rule refuses, such as one
 /// nested past 64 levels, is `invalid-plaintext` here too (decision 3). Canonicalising the record must then give back
 /// the same bytes, which refuses a float, a number outside the safe integers, `-0`, a repeated member name, extra
 /// whitespace and unsorted keys.

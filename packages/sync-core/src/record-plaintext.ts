@@ -17,10 +17,10 @@ const MEMBERS = ["device", "fields", "id", "type", "v"]
 
 /**
  * Parses a decrypted record. Decryption accepts exactly what encryption writes: the bytes must be
- * UTF-8, the text must be read under the one JSON reading rule (ADR 0010, decision 1), the value
+ * UTF-8, the text must be read under the one JSON reading rule (ADR 0011, decision 1), the value
  * must have exactly the five members of a record, and re-canonicalising it must give back the same
  * bytes. A text the reading rule refuses, such as one nested past 64 levels, is `invalid-plaintext`
- * here too (ADR 0010, decision 3). The final check refuses a float (`1.0`, `1e2`), a number outside
+ * here too (ADR 0011, decision 3). The final check refuses a float (`1.0`, `1e2`), a number outside
  * the safe integers, `-0`, a repeated member name, extra whitespace and unsorted keys.
  */
 export function parseRecord(bytes: Uint8Array): RecordPlaintext {

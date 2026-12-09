@@ -66,9 +66,10 @@ function checkedOf(d: Working, ctx: Deps, change: PulledChange): Checked {
 	return inspect(d, ctx, change, plaintext)
 }
 
-/** The candidate a decrypted record makes, or a quarantine when its clocks are too far ahead. */
+/** The candidate a decrypted record makes, or a quarantine when its clocks are too far ahead. Each keeps the change's cause, when it has one. */
 function inspect(d: Working, ctx: Deps, change: PulledChange, plaintext: RecordPlaintext): Checked {
 	const { seq, author } = change
+	const cause = change.cause === undefined ? {} : { cause: change.cause }
 	const fields = fieldsOf(plaintext.fields)
 	if (fields === undefined) return { seq, refused: "invalid-input" }
 	const record = { type: plaintext.type, id: plaintext.id, fields }
@@ -77,9 +78,9 @@ function inspect(d: Working, ctx: Deps, change: PulledChange, plaintext: RecordP
 		([, clock]) => receive(d.clock, clock, ctx.nowMs).accepted,
 	)
 	if (!accepted) {
-		const quarantine = { seq, author, blind: toHex(change.blind_id), record }
+		const quarantine = { seq, author, blind: toHex(change.blind_id), record, ...cause }
 		return { seq, key, refused: "clock-ahead", quarantine }
 	}
 	const kind = kindOf(d.records.get(key), fields)
-	return { seq, key, candidate: { seq, author, kind, record } }
+	return { seq, key, candidate: { seq, author, kind, record, ...cause } }
 }

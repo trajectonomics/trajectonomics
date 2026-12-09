@@ -1,11 +1,11 @@
 //! The relay's reader (`docs/sync-adapter.md`, "The JSON reader"). A relay body is read here: the size limit and the UTF-8
-//! check are the client's own, and the text is then read under the one JSON reading rule of ADR 0010, which lives in
+//! check are the client's own, and the text is then read under the one JSON reading rule of ADR 0011, which lives in
 //! `core/json_read.rs`. Every refusal is `relay-bad-reply`, a fixed code that carries no part of the body.
 
 use crate::sync::core::json_read::read_json;
 use crate::sync::core::jcs::JsonValue;
 
-/// The most bytes a relay body may hold, 8 MiB. A client limit, outside the reading rule (ADR 0010, decision 1).
+/// The most bytes a relay body may hold, 8 MiB. A client limit, outside the reading rule (ADR 0011, decision 1).
 pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 /// The fixed code a body that cannot be read gives. It carries no part of the body.
 const BAD_BODY: &str = "relay-bad-reply";

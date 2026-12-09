@@ -1,6 +1,6 @@
 ---
 title: Budget from payday, not from the 1st
-description: OpenJot's Month Start Day runs your budget from any day from 1 to 28, so a payday on the 25th makes the cycle the 25th to the 24th. Here is how the cycle is counted, and how the daily allowance follows it.
+description: "Payday on the 25th? Set OpenJot's budget cycle to run from the 25th to the 24th. How the cycle is counted, and how the daily allowance follows it."
 type: guide
 products: [openjot]
 publishedOn: 2026-12-07

@@ -6,7 +6,7 @@ import { fixed } from "./helpers"
  * The inputs of a `record-decrypt` case whose ciphertext seals `plaintext` itself, under FIX's space
  * key at epoch 2 and the blind id of `type` and `id`. The record key, the AAD and the blind id are
  * the ones a real record has, so a case that changes only the plaintext tests only the plaintext's
- * reading (ADR 0003, decision 4; ADR 0010, decision 3). `nonce` names the fixed nonce's stream.
+ * reading (ADR 0003, decision 4; ADR 0011, decision 3). `nonce` names the fixed nonce's stream.
  */
 export function recordDecryptInputs(
 	plaintext: string,

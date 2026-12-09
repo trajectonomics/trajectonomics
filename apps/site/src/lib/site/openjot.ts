@@ -1,5 +1,5 @@
 import type { Language } from "../language/language"
-import { OPENJOT_PATH } from "../site"
+import { blogPathFor, OPENJOT_PATH } from "../site"
 
 /** The Site's OpenJot address, and the app facts the page shares across Languages (ADR 0032). */
 export { OPENJOT_PATH }
@@ -73,4 +73,9 @@ export function openJotPrivacyPolicyUrl(language: Language): string {
 export function openJotTermsUrl(language: Language): string {
 	const file = language === "th" ? "terms-of-service.th.md" : "terms-of-service.md"
 	return `${OPENJOT_DOCS_URL}/${file}`
+}
+
+/** The OpenJot guides on the blog in the Language the page is read in: the FAQ moved there (ADR 0049). */
+export function openJotGuidesUrl(language: Language): string {
+	return `${blogPathFor(language)}openjot/`
 }

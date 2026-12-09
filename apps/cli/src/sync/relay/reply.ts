@@ -41,7 +41,7 @@ export function decodedOf<T>(
 		: { problem: { code: result.code, field: result.field } }
 }
 
-// A body the reading rule refuses (ADR 0010) is not JSON to this client.
+// A body the reading rule refuses (ADR 0011) is not JSON to this client.
 function parsedOf(text: string): unknown {
 	try {
 		return readJson(text)

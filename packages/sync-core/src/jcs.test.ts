@@ -85,7 +85,7 @@ describe("canonicalize (RFC 8785 subset)", () => {
 		expect(() => canonicalize(1n as unknown as number)).toThrow(/unsupported JSON value/)
 	})
 
-	test("canonicalizes 64 levels and refuses level 65, even an empty container (ADR 0010, decision 2)", () => {
+	test("canonicalizes 64 levels and refuses level 65, even an empty container (ADR 0011, decision 2)", () => {
 		const arrays = (depth: number): JsonValue => {
 			let value: JsonValue = []
 			for (let level = 1; level < depth; level++) value = [value]

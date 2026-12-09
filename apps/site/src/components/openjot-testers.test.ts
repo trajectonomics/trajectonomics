@@ -8,6 +8,7 @@ import {
 	OPENJOT_TESTER_GROUP_URL,
 	OPENJOT_TESTER_OPT_IN_URL,
 	OPENJOT_TESTERS_URL,
+	openJotGuidesUrl,
 	openJotPrivacyPolicyUrl,
 	openJotTermsUrl,
 } from "../lib/site/openjot"
@@ -174,20 +175,24 @@ describe("the OpenJot sign-up section under the hero", () => {
 			expect(text(page, link)).toBe(dictionary.testerPrivacyLink)
 		})
 
-		it(`lists the banking apps, then links the policy and the terms in this Language (${language})`, async () => {
+		it(`lists the banking apps, then links the policy, the terms and the guides in this Language (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
 			expect(withClass(page, "openjot-app").map((app) => text(page, app))).toEqual([
 				...dictionary.supportedApps,
 			])
 			const line = one(withClass(page, "openjot-testers-links"), "policy and terms line")
-			const [privacy, terms] = page.elements.filter(
+			const [privacy, terms, guides] = page.elements.filter(
 				(element) => element.tag === "a" && element.ancestors.includes(line),
 			)
-			if (privacy === undefined || terms === undefined) throw new Error("the line lost a link")
+			if (privacy === undefined || terms === undefined || guides === undefined) {
+				throw new Error("the line lost a link")
+			}
 			expect(privacy.attributes["href"]).toBe(openJotPrivacyPolicyUrl(language))
 			expect(text(page, privacy)).toBe(dictionary.privacyPolicyLink)
 			expect(terms.attributes["href"]).toBe(openJotTermsUrl(language))
 			expect(text(page, terms)).toBe(dictionary.termsLink)
+			expect(guides.attributes["href"]).toBe(openJotGuidesUrl(language))
+			expect(text(page, guides)).toBe(dictionary.guidesLink)
 		})
 	}
 })

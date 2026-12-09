@@ -27,6 +27,8 @@ export interface Dictionary {
 	readonly frontHeading: string
 	readonly noPosts: string
 	readonly postTitleSuffix: string
+	/** The name a breadcrumb trail's landmark reads, such as "Breadcrumb". */
+	readonly breadcrumbLabel: string
 	readonly typeLabels: Readonly<Record<PostType, string>>
 	/** The front page's filter bar: its name, the option that clears a group, and each group's name. */
 	readonly filterLabel: string

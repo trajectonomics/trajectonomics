@@ -138,7 +138,7 @@ pub fn from_hex(hex: &str) -> Result<Vec<u8>, SyncError> {
         .collect()
 }
 
-/// Parses lowercase hexadecimal of even length, for hex a relay or another device sent (ADR 0010, decision 4). An
+/// Parses lowercase hexadecimal of even length, for hex a relay or another device sent (ADR 0011, decision 4). An
 /// uppercase digit is `BadCharacter`. Odd length and a character that is not hex keep [`from_hex`]'s `InvalidInput`,
 /// as `fromLowerHex` in `packages/sync-core/src/bytes.ts` does.
 pub fn from_lower_hex(hex: &str) -> Result<Vec<u8>, SyncError> {

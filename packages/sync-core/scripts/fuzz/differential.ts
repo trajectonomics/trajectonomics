@@ -5,7 +5,7 @@ import { runDifferential } from "./differential-run"
 import { loadVectors } from "./vectors"
 
 /**
- * The differential run (ADR 0008, layer 5; ADR 0010): every mutant the fuzz builds, sent to the TypeScript
+ * The differential run (ADR 0008, layer 5; ADR 0011): every mutant the fuzz builds, sent to the TypeScript
  * target and to the Rust oracle, with their answers compared. `bun run differential` in this package. It is
  * not part of `check`: the nightly job runs it with `SYNC_ORACLE_BIN` set to a built `sync-oracle`.
  */

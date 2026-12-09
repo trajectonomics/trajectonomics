@@ -1,0 +1,64 @@
+# The cargo-fuzz crate for OpenJot's Rust sync core (trajectonomics#1419). Six targets read the bytes
+# the app reads and assert the property in each target's header. The nightly run is
+# `.github/workflows/sync-cargo-fuzz.yml`, and `apps/openjot/AGENTS.md` says how to run one locally.
+[package]
+name = "moojot-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+# Pinned: a different libFuzzer runtime finds different inputs, so the version moves only by a pull request.
+libfuzzer-sys = "=0.4.13"
+moojot = { path = ".." }
+
+# The fuzz crate is its own workspace. Its `Cargo.lock` is not committed: copy the app's lock in first, so
+# the fuzz build uses the app's exact versions.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "json_read"
+path = "fuzz_targets/json_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wire"
+path = "fuzz_targets/wire.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "log"
+path = "fuzz_targets/log.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "envelopes"
+path = "fuzz_targets/envelopes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "record"
+path = "fuzz_targets/record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bundle"
+path = "fuzz_targets/bundle.rs"
+test = false
+doc = false
+bench = false

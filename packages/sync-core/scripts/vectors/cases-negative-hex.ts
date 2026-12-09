@@ -6,7 +6,7 @@ import { uppercaseHex } from "./hex-case"
 import { casesOf, runCase } from "./ops"
 
 /**
- * Hex that is not lowercase must fail (ADR 0010, decision 4). The bundle's signature, its x25519 key
+ * Hex that is not lowercase must fail (ADR 0011, decision 4). The bundle's signature, its x25519 key
  * (re-signed by the bundle's own key, so only the case of the key is wrong), a recovery and an emergency
  * wrap's sealed value, and a password wrap's salt. Each case changes the case of one hex text and nothing else.
  */

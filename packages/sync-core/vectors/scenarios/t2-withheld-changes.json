@@ -120,6 +120,7 @@
       ],
       "held": [],
       "quarantined": [],
+      "waiting": [],
       "pending": [],
       "highestSeq": 4,
       "log": {
@@ -130,7 +131,8 @@
         1
       ],
       "bundleVersion": null,
-      "clock": "01a252f33400000000000000000000a1"
+      "clock": "01a252f33400000000000000000000a1",
+      "stateHash": "fa176e0ecc701592632c2a2c2f4f9c39b9569688441408cdf04cd73116a6d6f9"
     }
   }
 }

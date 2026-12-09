@@ -4,7 +4,7 @@ import { casesOf } from "./ops"
 import { recordDecryptInputs } from "./record-sealed"
 
 /**
- * The record plaintexts the reading rule accepts (ADR 0010, decisions 1 and 2): a field value that nests
+ * The record plaintexts the reading rule accepts (ADR 0011, decisions 1 and 2): a field value that nests
  * 61 levels, and a member named `$serde_json::private::RawValue`. Each is sealed as a record and read back.
  */
 export async function jsonRecordCases(): Promise<VectorCase[]> {
@@ -29,7 +29,7 @@ export async function jsonRecordCases(): Promise<VectorCase[]> {
 }
 
 /**
- * The record plaintexts the reading rule or the canonical check refuses (ADR 0010, decision 3). Each is
+ * The record plaintexts the reading rule or the canonical check refuses (ADR 0011, decision 3). Each is
  * sealed with its own plaintext and the record's real key, AAD and blind id, so only the plaintext differs.
  */
 export async function jsonRecordNegatives(): Promise<VectorCase[]> {

@@ -4,13 +4,13 @@ import {
 	fromHex,
 	type LogEntry,
 	type LogState,
+	type PulledChange,
 	type Remembered,
 	replayLog,
 	toHex,
 } from "../../src/index"
 import type { FieldValue, RecordState } from "../../src/merge"
-import { compareUtf8 } from "../../src/order"
-import type { EndState, KeyHex, Start } from "./scenario-types"
+import type { KeyHex, Start } from "./scenario-types"
 
 export type Keys = { readonly spaceKey: Uint8Array; readonly indexKey: Uint8Array }
 export type Fields = Readonly<Record<string, FieldValue>>
@@ -20,9 +20,27 @@ export type Candidate = {
 	readonly author: string
 	readonly kind: Kind
 	readonly record: RecordState
+	/** The change's cause as the wire named it. Settling passes it on to the hold only when `checkCause` does (rule 2). */
+	readonly cause?: number | "restore" | undefined
 }
+
+/** A change whose clock is too far ahead. It keeps its seq, author, cause and decrypted record until a recheck releases it. */
+export type Quarantined = {
+	readonly seq: number
+	readonly author: string
+	readonly record: RecordState
+	readonly cause?: number | "restore" | undefined
+}
+
+/** A refusal that may clear (ADR-0095 §8). It keeps the change until a recheck checks it again. */
+export type Waiting = { readonly seq: number; readonly change: PulledChange }
+
+/**
+ * The check of one change: a refusal, or a candidate to settle. A clock-ahead refusal also carries the
+ * quarantine it makes, so the page can keep it.
+ */
 export type Checked =
-	| { readonly seq: number; readonly refused: string }
+	| { readonly seq: number; readonly refused: string; readonly quarantine?: Quarantined }
 	| { readonly seq: number; readonly candidate: Candidate }
 
 /** The device's memory: its log, records, keys, clock, the pulls it has taken, and the sync it has not settled. */
@@ -35,8 +53,12 @@ export type Device = {
 	readonly keys: Map<number, Keys>
 	readonly records: Map<string, RecordState>
 	clock: Clock
+	/** The device's wall clock. A `time` step moves it forward; it starts at the start's `nowMs`. */
+	nowMs: number
 	highestSeq: number
 	firstPull: boolean
+	/** The storage generation the relay last named, or null before the first one. */
+	generation: string | null
 	bundle:
 		| {
 				readonly accountId: string
@@ -45,7 +67,8 @@ export type Device = {
 		  }
 		| undefined
 	readonly held: number[]
-	readonly quarantined: number[]
+	readonly quarantined: Quarantined[]
+	readonly waiting: Waiting[]
 	readonly sync: Candidate[]
 }
 
@@ -64,8 +87,10 @@ export function startDevice(start: Start): Device {
 			start.records.map((record): [string, RecordState] => [keyOf(record.type, record.id), record]),
 		),
 		clock: start.clock,
+		nowMs: start.nowMs,
 		highestSeq: start.highestSeq,
 		firstPull: start.firstPull,
+		generation: null,
 		bundle:
 			bundle === null
 				? undefined
@@ -76,6 +101,7 @@ export function startDevice(start: Start): Device {
 					},
 		held: [],
 		quarantined: [],
+		waiting: [],
 		sync: [],
 	}
 }
@@ -87,22 +113,3 @@ function keysEntry(key: KeyHex): [number, Keys] {
 export const headOf = (entry: LogEntry): string => toHex(entryHash(entry))
 
 export const keyOf = (type: string, id: string): string => JSON.stringify([type, id])
-
-const ascending = (seqs: readonly number[]): number[] => [...seqs].sort((a, b) => a - b)
-
-export function endStateOf(device: Device): EndState {
-	const records = [...device.records.values()].sort(
-		(a, b) => compareUtf8(a.type, b.type) || compareUtf8(a.id, b.id),
-	)
-	return {
-		records: records.map(({ type, id, fields }) => ({ type, id, fields })),
-		held: ascending(device.held),
-		quarantined: ascending(device.quarantined),
-		pending: ascending(device.sync.map((candidate) => candidate.seq)),
-		highestSeq: device.highestSeq,
-		log: { n: device.logState.n, head: device.logState.head },
-		epochs: [...device.keys.keys()].sort((a, b) => a - b),
-		bundleVersion: device.bundle?.lastSeenVersion ?? null,
-		clock: device.clock,
-	}
-}

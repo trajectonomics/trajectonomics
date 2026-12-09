@@ -1,9 +1,9 @@
-//! The one JSON reading rule (ADR 0010, decision 1), which every relay body and every record plaintext is read under.
+//! The one JSON reading rule (ADR 0011, decision 1), which every relay body and every record plaintext is read under.
 //! `readJson` in `packages/sync-core/src/json-read.ts` implements the same rule, and the `json-read` vectors in
 //! `packages/sync-core/vectors/json.json` replay it on both sides.
 //!
 //! A text that breaks a rule is refused as a whole with `InvalidInput`:
-//! - a repeated member name keeps its last value, at the place of its first occurrence, as `JSON.parse` does;
+//! - a repeated member name keeps its last value, as `JSON.parse` does (member order carries no meaning);
 //! - a number reads as the nearest double, so `-0` reads as `0`; a whole number within ±(2^53 − 1) is an integer and
 //!   any other number a `Float`, which the core refuses later; a number too large for a double is refused;
 //! - arrays and objects nest at most [`MAX_JSON_DEPTH`] levels, the outermost being level 1, and a container past that

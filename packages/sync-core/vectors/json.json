@@ -1,5 +1,5 @@
 {
-  "note": "The one JSON reading rule (ADR 0010, decision 1). Each case is a text and the value it reads as, or {error: invalid-input} for the whole text. Both clients replay this file.",
+  "note": "The one JSON reading rule (ADR 0011, decision 1). Each case is a text and the value it reads as, or {error: invalid-input} for the whole text. Both clients replay this file.",
   "cases": [
     {
       "name": "a repeated member name keeps its last value",
@@ -14,7 +14,7 @@
       }
     },
     {
-      "name": "a repeated name inside a nested object keeps its last value at its first place",
+      "name": "a repeated name inside a nested object keeps its last value",
       "op": "json-read",
       "inputs": {
         "text": "{\"x\":{\"b\":1,\"a\":2,\"b\":3}}"

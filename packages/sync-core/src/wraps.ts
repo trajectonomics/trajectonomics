@@ -73,7 +73,7 @@ export function unwrapArkWithEmergencyKit(input: {
 	)
 }
 
-/** Opens a sealed wrap and checks that it held a 32-byte ARK. The sealed hex is lowercase only (ADR 0010, decision 4). */
+/** Opens a sealed wrap and checks that it held a 32-byte ARK. The sealed hex is lowercase only (ADR 0011, decision 4). */
 export function openWrapped(sealedHex: string, key: Uint8Array, aad: Uint8Array): Uint8Array {
 	const ark = open({ key, sealed: fromLowerHex(sealedHex), aad })
 	if (ark.length !== ARK_BYTES) {
