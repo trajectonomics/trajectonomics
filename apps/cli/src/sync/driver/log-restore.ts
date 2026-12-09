@@ -16,7 +16,7 @@ import { envelopesOf } from "./wire"
 export async function restoreLog(session: Session, spaceId: string): Promise<AppError | undefined> {
 	const whole = await readWholeLog(session.relay, spaceId)
 	if (isAppError(whole)) return whole
-	for (const row of readLogRows(session.db).slice(whole.entries.length)) {
+	for (const row of readLogRows(session.db, spaceId).slice(whole.entries.length)) {
 		const entry = JSON.parse(row.entry) as LogEntry
 		const stored = row.envelopes === null ? [] : (JSON.parse(row.envelopes) as WireEnvelope[])
 		const envelopes = envelopesOf(stored)

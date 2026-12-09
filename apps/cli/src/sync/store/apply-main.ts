@@ -27,13 +27,13 @@ function liveMainIds(db: Database): string[] {
 		.map((row) => row.id)
 }
 
-/** The clock of a stored scenario's `main` field, from its sync record; "" when it has none. */
-function storedMainClock(db: Database, id: string): string {
+/** The clock of a stored scenario's `main` field, from its sync record in `spaceId`; "" when it has none. */
+function storedMainClock(db: Database, spaceId: string, id: string): string {
 	const row = db
-		.query<{ fields: string }, [string, string]>(
-			"SELECT fields FROM sync_record WHERE type = ?1 AND id = ?2",
+		.query<{ fields: string }, [string, string, string]>(
+			"SELECT fields FROM sync_record WHERE space_id = ?1 AND type = ?2 AND id = ?3",
 		)
-		.get(SCENARIO, id)
+		.get(spaceId, SCENARIO, id)
 	if (row === null) return ""
 	const fields = JSON.parse(row.fields) as Record<string, [unknown, string] | undefined>
 	return fields["main"]?.[1] ?? ""
@@ -53,6 +53,7 @@ function later(a: Claim, b: Claim): Claim {
  */
 export function mainPlanOf(
 	db: Database,
+	spaceId: string,
 	records: readonly RecordState[],
 	excluded: ReadonlySet<string>,
 ): MainPlan {
@@ -65,7 +66,7 @@ export function mainPlanOf(
 	}
 	for (const id of liveMainIds(db)) {
 		if (!batchIds.has(id) && !excluded.has(keyOf(SCENARIO, id))) {
-			claims.push({ id, clock: storedMainClock(db, id), inBatch: false })
+			claims.push({ id, clock: storedMainClock(db, spaceId, id), inBatch: false })
 		}
 	}
 	if (claims.length === 0) return { winner: null, demoted: [] }

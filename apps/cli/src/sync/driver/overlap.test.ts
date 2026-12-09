@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { isAppError } from "../../errors"
 import { must } from "../../store/testing"
-import { readRecords, readState } from "../store/tables"
+import { readSpace } from "../store/tables"
+import { readRecords } from "../store/tables-records"
 import { pullCycle } from "./cycle"
 import { loadEngine } from "./load"
 import { emptyRelay } from "./relay-stubs-testing"
@@ -23,7 +24,11 @@ function outcomeOf(cycle: CycleSummary): Omit<CycleSummary, "attempts"> {
 
 /** The record flags a device holds, by type: what is unpushed and kept for review. */
 function recordFlagsOf(session: Session): unknown {
-	return readRecords(session.db).map(({ type, dirty, review }) => ({ type, dirty, review }))
+	return readRecords(session.db, session.keys.spaceId).map(({ type, dirty, review }) => ({
+		type,
+		dirty,
+		review,
+	}))
 }
 
 describe("two runs over one ledger", () => {
@@ -63,7 +68,9 @@ describe("two runs over one ledger", () => {
 		const direct = must(await pullCycle(control))
 		expect(direct.attempts).toBe(1)
 		expect(outcomeOf(retried)).toEqual(outcomeOf(direct))
-		expect(readState(hooked.db)?.meta.rev).toBe(readState(control.db)?.meta.rev)
+		expect(readSpace(hooked.db, hooked.keys.spaceId)?.meta.rev).toBe(
+			readSpace(control.db, control.keys.spaceId)?.meta.rev,
+		)
 		expect(recordFlagsOf(hooked)).toEqual(recordFlagsOf(control))
 	})
 })

@@ -3,13 +3,13 @@ import { ledgerHome, must, mustOpen } from "./testing"
 import type { NewTransaction, Store } from "./types"
 
 /**
- * Turns sync on for the ledger in `dbPath`, the way a synced ledger has it: its `sync_state` row
+ * Turns sync on for the ledger in `dbPath`, the way a synced ledger has it: its `sync_device` row
  * exists (cli ADR-0095 §7). Its `meta` is not read by the in-place writes, so `{}` is enough.
  */
 export function turnOnSync(dbPath: string): void {
 	const db = new Database(dbPath)
 	try {
-		db.run("INSERT INTO sync_state (id, space_id, meta) VALUES (1, 'test', '{}')")
+		db.run("INSERT INTO sync_device (id, meta) VALUES (1, '{}')")
 	} finally {
 		db.close()
 	}
