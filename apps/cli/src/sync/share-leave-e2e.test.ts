@@ -135,6 +135,12 @@ describe("leaving and removal take the ledger home", () => {
 			"erin leave",
 		)
 		expect(left).toMatchObject({ spaceId: home.spaceId, kind: "household", ledgerMoved: true })
+		const erinSpaces = jsonOf<SpaceList>(
+			await traj(rig, erin, ["sync", "spaces", "--json"]),
+			"erin spaces",
+		)
+		expect(erinSpaces.spaces).toEqual([expect.objectContaining({ kind: "personal", ledger: true })])
+		expect(await exportOf(rig, erin, "erin-after-leave")).toContain(PRIVATE.erinMemo)
 
 		const pushed = jsonOf<PushOut>(
 			await traj(rig, alice, ["sync", "push", "--json"]),

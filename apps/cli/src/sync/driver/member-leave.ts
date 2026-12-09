@@ -28,7 +28,7 @@ export async function leaveSpace(session: Session, spaceId: string): Promise<Lef
 	const pushed = await pushLeaf(session)
 	if (isAppError(pushed)) return pushed
 	const appended = await appendEntry(session, spaceId, "leave", {})
-	if (isAppError(appended) && !removedMeanwhile(appended)) return appended
+	if (isAppError(appended) && !removedMeanwhile(session, spaceId, appended)) return appended
 	const detached = await detachSpace(session, spaceId, "left")
 	if (isAppError(detached)) return detached
 	const again = await pushLeaf(session)
@@ -65,7 +65,16 @@ async function preflight(session: Session, spaceId: string): Promise<Checked | A
 	}
 }
 
-/** Whether an append failure says this account was already removed, so the detach still runs (cli ADR-0095 §11). */
-function removedMeanwhile(error: AppError): boolean {
-	return error.body.code === "sync_no_such_member" || error.body.code === "sync_not_set_up"
+/**
+ * Whether an append failure says this account was already removed, so the detach still runs (cli ADR-0095 §11):
+ * `sync_no_such_member` from the retry's draft, or `sync_not_set_up` only when the pull inside the append already
+ * detached the space (its row is gone while sync stays on). Any other `sync_not_set_up` leaves the space as it is.
+ */
+export function removedMeanwhile(session: Session, spaceId: string, error: AppError): boolean {
+	if (error.body.code === "sync_no_such_member") return true
+	return (
+		error.body.code === "sync_not_set_up" &&
+		syncEnabled(session.db) &&
+		readSpace(session.db, spaceId) === null
+	)
 }

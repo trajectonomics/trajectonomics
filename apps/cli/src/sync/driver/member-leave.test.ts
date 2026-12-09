@@ -7,13 +7,14 @@ import {
 	replayLog,
 	toBase64url,
 } from "@trajectonomics/sync-core"
-import { isAppError } from "../../errors"
+import { fail, isAppError } from "../../errors"
 import { newPersonalSpace } from "../keys/space"
 import { cryptoRandom } from "../random"
 import { readSpace } from "../store/tables"
 import { logEnvelopes } from "./invited-epoch.test-support"
+import { dropSpaceRows } from "./ledger-home"
 import { householdWithBob } from "./member-fixtures.test-support"
-import { leaveSpace } from "./member-leave"
+import { leaveSpace, removedMeanwhile } from "./member-leave"
 import { relayPack } from "./member-relay.test-support"
 import { emptyRelay } from "./relay-stubs-testing"
 import { freshHome, GENERATION, makeKeys, sessionOn } from "./session-testing"
@@ -140,5 +141,14 @@ describe("sync leave", () => {
 		expect(
 			liveRecord(fixture.session.db, fixture.personal, "sync.joined", fixture.spaceId),
 		).toBeUndefined()
+	}, 60_000)
+
+	test("a not-set-up append goes on to the detach only when the space is already gone", async () => {
+		const fixture = await memberSpace("local")
+		const { session, spaceId } = fixture
+		expect(removedMeanwhile(session, spaceId, fail("sync_not_set_up"))).toBe(false)
+		expect(removedMeanwhile(session, spaceId, fail("sync_no_such_member"))).toBe(true)
+		dropSpaceRows(session.db, spaceId)
+		expect(removedMeanwhile(session, spaceId, fail("sync_not_set_up"))).toBe(true)
 	}, 60_000)
 })
