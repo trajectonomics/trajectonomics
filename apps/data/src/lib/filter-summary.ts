@@ -1,4 +1,4 @@
-import type { ModelSelection } from "./model-selection"
+import { ALL_MODELS, type ModelChoice, type ModelSelection } from "./model-selection"
 import { ALL, isSelected, type PresetName, type Selection } from "./plan-selection"
 import type { SelectorGroup } from "./selector-options"
 
@@ -70,4 +70,20 @@ export function modelsFilterLabel(
 	preset: PresetName | null,
 ): string {
 	return filterLabel(selection === null ? null : selection.size, models, preset, "All models")
+}
+
+/**
+ * A Models-menu toggle from the resolved selection (null is every model): ticking every listed
+ * model is the All preset, never a lookalike second state with the same label.
+ */
+export function toggleModelKey(
+	current: ModelSelection,
+	key: string,
+	allIds: readonly string[],
+): ModelChoice {
+	const next = new Set(current ?? allIds)
+	if (next.has(key)) next.delete(key)
+	else next.add(key)
+	const full = allIds.length > 0 && allIds.every((id) => next.has(id))
+	return full ? ALL_MODELS : next
 }

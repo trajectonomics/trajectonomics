@@ -10,7 +10,6 @@ import { highConfidenceSelection } from "../lib/model-confidence"
 import { modelOptionGroups } from "../lib/model-options"
 import {
 	activeModelPreset,
-	filterRowsByModels,
 	knownModelSelection,
 	menuModels,
 	resolvedModels,
@@ -83,16 +82,18 @@ const modelChoice = $derived(knownModelSelection(filters.models, modelIds))
 const shownModels = $derived(resolvedModels(modelChoice, usageRows, peaks))
 const modelPreset = $derived(activeModelPreset(modelChoice, usageRows, peaks))
 const confidentModels = $derived(highConfidenceSelection(modelIds, peaks))
-const modelRows = $derived(filterRowsByModels(usageRows, shownModels))
+
 const modelGroups = $derived(modelOptionGroups(usageRows, selectorGroups, peaks))
 const visibleWeek = $derived(week.filter((figure) => isSelected(shown, figure.key)))
 const valueDots = $derived(valuePoints(visibleWeek, usageRows))
+// The Cache and Tokens sections answer to the Plans filter only: the Models filter lists solo-bar
+// models for Limits, and feeding it here silently dropped models with no bar from the totals.
 const visibleTotals = $derived(
 	days === null
 		? []
-		: planTotals(modelRows, days.to).filter((total) => planVisible(shown, total.plan)),
+		: planTotals(usageRows, days.to).filter((total) => planVisible(shown, total.plan)),
 )
-const cacheRows = $derived(cacheRateRows(visibleTotals, modelRows))
+const cacheRows = $derived(cacheRateRows(visibleTotals, usageRows))
 const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 </script>
 

@@ -22,8 +22,8 @@ export type RollupDbRow = {
 
 /** Reads the rollups the public API may serve, filtered by day, plan and model. */
 export async function readRollups(db: D1Database, filter: UsageFilter): Promise<RollupDbRow[]> {
-	const clauses = ["series = ?"]
-	const values: unknown[] = [filter.series]
+	const clauses = ["series = ?", "LOWER(model) NOT LIKE '%-free'"],
+		values: unknown[] = [filter.series]
 	if (filter.from !== null) {
 		clauses.push("day >= ?")
 		values.push(filter.from)
@@ -77,6 +77,7 @@ export async function readPeaks(db: D1Database, asOf: string): Promise<PeakDbRow
 		 FROM usage_hourly
 		 JOIN contributor ON contributor.id = usage_hourly.contributor_id
 		 WHERE contributor.kind = 'org' AND usage_hourly.hour_utc < ?
+		   AND LOWER(usage_hourly.model) NOT LIKE '%-free'
 		 GROUP BY usage_hourly.plan, usage_hourly.hour_utc, usage_hourly.granularity
 		 ORDER BY usage_hourly.hour_utc, usage_hourly.plan`
 	const result = await db
@@ -124,24 +125,25 @@ export async function readLastIngest(db: D1Database): Promise<string | null> {
 }
 
 /**
- * The first UTC day each plan holds a rollup for, and the earliest of them. One query over the
- * series' days: the public answer is a day, never an hour, a machine or a contributor.
+ * The first UTC day each plan holds a rollup for: one query, and the answer is a day, never an
+ * hour, a machine or a contributor. Free-route models do not start a plan's collection.
  */
 export async function readCollectingDays(
 	db: D1Database,
 	series: Series = "measured-by-us",
 ): Promise<CollectingDays> {
 	const result = await db
-		.prepare("SELECT plan, MIN(day) AS first_day FROM rollup_daily WHERE series = ? GROUP BY plan")
+		.prepare(
+			"SELECT plan, MIN(day) AS first_day FROM rollup_daily WHERE series = ? AND LOWER(model) NOT LIKE '%-free' GROUP BY plan",
+		)
 		.bind(series)
 		.all<{ plan: string; first_day: string }>()
 	const planSince: Record<string, string> = {}
 	let collectingSince: string | null = null
 	for (const row of result.results) {
 		planSince[row.plan] = row.first_day
-		if (collectingSince === null || row.first_day < collectingSince) {
-			collectingSince = row.first_day
-		}
+		collectingSince =
+			collectingSince === null || row.first_day < collectingSince ? row.first_day : collectingSince
 	}
 	return { collectingSince, planSince }
 }

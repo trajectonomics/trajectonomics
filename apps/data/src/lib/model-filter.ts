@@ -4,10 +4,10 @@ import type { PlanBar } from "./plan-bars"
 import type { UsageRow } from "./types"
 
 /**
- * The pooled limit model keys each plan's selected rows answer to: for every plan, the keys of the
- * rows whose raw model id the filter selects. A model id belongs to its own plan, so ticking
- * Antigravity's `claude-opus-5-5-high` never draws Claude's `claude-opus-5-5` bar even though both
- * rows pool to the same key. All (`null`) gives every plan's keys; None (`new Set()`) gives none.
+ * The pooled limit model keys each plan's selected rows answer to: for every plan, the keys of
+ * the rows whose pooled model the filter selects. Selection keys are pooled and global, so
+ * ticking `claude-opus-5-5` matches that key's rows in every plan; the per-plan map then scopes
+ * each bar to its own plan's keys. All (`null`) gives every plan's keys; None gives none.
  */
 export function planModelKeys(
 	rows: readonly UsageRow[],
@@ -26,9 +26,8 @@ export function planModelKeys(
 /**
  * Whether a Limits bar answers to the model filter, matched inside the bar's own plan. A model bar
  * needs its pooled key among that plan's ticked keys; a mixed bar stays when any model behind it
- * is, and a bar with an empty mix stays when the plan has any ticked model at all. The filter names
- * the usage rows' raw ids (`gemini-4-neon-medium`) while a limit pools effort variants under one
- * key (`gemini-4-neon`), so both sides meet through `planModelKeys` and `limitModelKey`.
+ * is, and a bar with an empty mix stays when the plan has any ticked model at all. Both sides
+ * speak pooled keys (`gemini-4-neon`), so they meet through `planModelKeys` and `limitModelKey`.
  */
 export function modelVisible(
 	selection: ModelSelection,

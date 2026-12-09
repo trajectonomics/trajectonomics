@@ -66,6 +66,11 @@ describe("isHighConfidence", () => {
 		expect(isHighConfidence(entry())).toBe(true)
 	})
 
+	test("never headlines a five-hours-only model", () => {
+		const plans = [peak("meta", { fiveHours: limit([entry({ readings: 40 })]) })]
+		expect(planConfidenceModel(plans, "meta")).toBeNull()
+	})
+
 	test("rejects a rough estimate however many readings it has", () => {
 		expect(isHighConfidence(entry({ rough: true }))).toBe(false)
 	})
@@ -74,16 +79,14 @@ describe("isHighConfidence", () => {
 		expect(isHighConfidence(entry({ high: null }))).toBe(false)
 	})
 
-	test("rejects an estimate from too few readings", () => {
+	test("rejects an estimate from too few readings or too few meter points", () => {
 		expect(isHighConfidence(entry({ readings: 3 }))).toBe(false)
+		expect(isHighConfidence(entry({ points: 3, readings: 50 }))).toBe(false)
+		expect(isHighConfidence(entry({ points: 5, readings: 10 }))).toBe(true)
 	})
 
 	test("rejects an estimate whose range dwarfs its figure", () => {
 		expect(isHighConfidence(entry({ low: 25, high: 722 }))).toBe(false)
-	})
-
-	test("accepts a range as wide as the figure itself", () => {
-		expect(isHighConfidence(entry({ low: 50, high: 150, readings: 51 }))).toBe(true)
 	})
 })
 

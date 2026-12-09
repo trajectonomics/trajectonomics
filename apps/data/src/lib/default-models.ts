@@ -1,5 +1,10 @@
 import { limitModelKey } from "../core/limit-model-key"
-import { isHighConfidence, modelEntries, planConfidenceModel } from "./model-confidence"
+import {
+	barModelKeys,
+	isHighConfidence,
+	modelEntries,
+	planConfidenceModel,
+} from "./model-confidence"
 import type { PlanPeak, UsageRow } from "./types"
 
 /**
@@ -77,6 +82,21 @@ function headlineKeys(
  * plan's firmest measured model when the peaks are known. A plan with no headline pick
  * contributes its most-used pooled model.
  */
+/**
+ * A plan without a headline pick contributes its most-used pooled model. With peaks known that
+ * model must have a bar, so the default never ticks a model the menu does not list.
+ */
+function addFallback(
+	pools: ReadonlyMap<string, ModelPool>,
+	plans: readonly PlanPeak[] | undefined,
+	chosen: Set<string>,
+): void {
+	const largest = largestModel(pools)
+	if (largest === null) return
+	if (plans !== undefined && plans.length > 0 && !barModelKeys(plans).has(largest)) return
+	chosen.add(largest)
+}
+
 export function defaultModels(
 	rows: readonly UsageRow[],
 	plans?: readonly PlanPeak[],
@@ -86,8 +106,7 @@ export function defaultModels(
 		if (TOP_MODELS[plan] !== undefined) {
 			for (const key of headlineKeys(plan, pools, plans)) chosen.add(key)
 		} else {
-			const largest = largestModel(pools)
-			if (largest !== null) chosen.add(largest)
+			addFallback(pools, plans, chosen)
 		}
 	}
 	return chosen

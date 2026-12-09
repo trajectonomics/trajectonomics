@@ -1,6 +1,6 @@
 import { limitModelKey } from "../core/limit-model-key"
 import { defaultModels } from "./default-models"
-import { barModelKeys, highConfidenceSelection } from "./model-confidence"
+import { barModels, highConfidenceSelection } from "./model-confidence"
 import type { PresetName } from "./plan-selection"
 import type { PlanPeak, UsageRow } from "./types"
 
@@ -64,10 +64,11 @@ export function knownModels(rows: readonly UsageRow[]): ReadonlySet<string> {
 }
 
 /**
- * The models the Models menu lists: pooled keys with a solo-bar estimate, so the filter matches
- * the bars the Limits chart can draw. A model we used but never measured alone (Sonnet and Haiku
- * so far) has no bar to filter and stays out. Without peaks the rows' models stand in, so the
- * menu never empties while they load.
+ * The models the Models menu lists: per plan, the pooled keys the rows name that also have a
+ * solo-bar estimate in that plan, so the filter matches the bars the Limits chart can draw and
+ * the menu count. A model we used but never measured alone (Sonnet and Haiku so far) has no bar
+ * to filter and stays out. Without peaks, or before any plan has a bar, the rows' models stand
+ * in, so the menu never empties while they load.
  */
 export function menuModels(
 	rows: readonly UsageRow[],
@@ -75,8 +76,14 @@ export function menuModels(
 ): ReadonlySet<string> {
 	const known = knownModels(rows)
 	if (plans === undefined || plans.length === 0) return known
-	const bars = barModelKeys(plans)
-	return new Set([...known].filter((key) => bars.has(key)))
+	const bars = barModels(plans)
+	if (bars.size === 0) return known
+	const listed = new Set<string>()
+	for (const row of rows) {
+		const key = limitModelKey(row.model)
+		if (bars.get(row.plan)?.has(key) === true) listed.add(key)
+	}
+	return listed.size === 0 ? known : listed
 }
 
 /**

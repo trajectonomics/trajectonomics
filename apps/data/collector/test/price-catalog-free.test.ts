@@ -26,3 +26,10 @@ describe("the free route of a listed model", () => {
 		expect(modelPriceOn("made-up-model-free")).toBeNull()
 	})
 })
+
+describe("a pooled tiered id", () => {
+	test("prices bare -tiered as its base model, like its effort variants", () => {
+		expect(modelKey("gemini-4-hydrogen-tiered")).toBe("gemini-4-hydrogen")
+		expect(modelPriceOn("gemini-4-hydrogen-tiered")?.input).toBe(1.5)
+	})
+})

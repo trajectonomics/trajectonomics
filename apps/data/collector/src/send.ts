@@ -16,9 +16,10 @@ export type SendConfig = {
 	log: (line: string) => void
 }
 
-/** Sends rows that are already parsed. */
+/** Sends rows that are already parsed, leaving free-route model rows out. */
 export function sendRows(rows: readonly IngestRow[], config: SendConfig): Promise<SendReport> {
-	return postRows(rows, config)
+	const kept = rows.filter((row) => isQuotaRow(row) || !isFreeModel(row.model))
+	return postRows(kept, config)
 }
 
 /** Parses JSON lines, drops unknown plans and free models, then sends the rows. */

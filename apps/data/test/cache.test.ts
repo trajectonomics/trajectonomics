@@ -18,7 +18,7 @@ describe("usageCacheKey", () => {
 			get("/api/usage?to=2026-11-24&from=2026-11-01&foo=bar&plan=claude&asOf=2026-11-20&model=x"),
 		)
 		expect(key.url).toBe(
-			"https://trajectonomics.com/data/api/usage?asOf=2026-11-20&from=2026-11-01&model=x&plan=claude&to=2026-11-24",
+			"https://trajectonomics.com/data/api/usage?asOf=2026-11-20&from=2026-11-01&model=x&plan=claude&to=2026-11-24&shape=2",
 		)
 	})
 
@@ -31,7 +31,7 @@ describe("usageCacheKey", () => {
 	test("gives the stale copy its own key", () => {
 		const request = get("/api/usage?from=2026-11-24&__stale=1")
 		expect(usageStaleCacheKey(request).url).toBe(
-			"https://trajectonomics.com/data/api/usage?from=2026-11-24&__stale=1",
+			"https://trajectonomics.com/data/api/usage?from=2026-11-24&shape=2&__stale=1",
 		)
 		expect(usageStaleCacheKey(request).url).not.toBe(usageCacheKey(request).url)
 	})
@@ -71,13 +71,13 @@ describe("hourlyCacheKey", () => {
 describe("peaksCacheKey", () => {
 	test("keeps the as-of day and drops every other param", () => {
 		const key = peaksCacheKey(get("/api/peaks?plan=claude&asOf=2026-11-20&from=2026-11-01"))
-		expect(key.url).toBe("https://trajectonomics.com/data/api/peaks?asOf=2026-11-20&shape=8")
+		expect(key.url).toBe("https://trajectonomics.com/data/api/peaks?asOf=2026-11-20&shape=9")
 	})
 
 	test("gives the stale copy its own key", () => {
 		const request = get("/api/peaks?asOf=2026-11-20")
 		expect(peaksStaleCacheKey(request).url).toBe(
-			"https://trajectonomics.com/data/api/peaks?asOf=2026-11-20&shape=8&__stale=1",
+			"https://trajectonomics.com/data/api/peaks?asOf=2026-11-20&shape=9&__stale=1",
 		)
 		expect(peaksStaleCacheKey(request).url).not.toBe(peaksCacheKey(request).url)
 	})

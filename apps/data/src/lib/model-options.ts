@@ -17,7 +17,8 @@ export function modelOptionGroups(
 	groups: readonly SelectorGroup[],
 	plans?: readonly PlanPeak[],
 ): FilterGroup[] {
-	const bars = plans === undefined || plans.length === 0 ? null : barModels(plans)
+	const found = plans === undefined || plans.length === 0 ? null : barModels(plans)
+	const bars = found === null || found.size === 0 ? null : found
 	return groups.flatMap((group) => {
 		const entries = planModels(rows, group.plan).filter(
 			(entry) => bars === null || bars.get(group.plan)?.has(entry.model) === true,

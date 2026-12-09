@@ -20,7 +20,7 @@ describe("GET /api/peaks", () => {
 		expect(response.status).toBe(200)
 		const body = (await response.json()) as PeaksBody
 		expect(body.asOf).toBe("2026-11-25")
-		expect(body.methodVersion).toBe(5)
+		expect(body.methodVersion).toBe(6)
 		expect(body.plans).toEqual([
 			{
 				plan: "claude",
@@ -42,6 +42,16 @@ describe("GET /api/peaks", () => {
 		])
 		expect(body.plans[0]?.measured).toHaveLength(1)
 		expect(texts(body).filter((text) => /T\d\d:|hour/.test(text))).toEqual([])
+	})
+
+	test("leaves free-route model hours out of the peaks", async () => {
+		const context = harness()
+		await seed(context, [
+			withTotal(100, { hourUtc: "2026-11-24T10:00:00.000Z" }),
+			withTotal(999, { hourUtc: "2026-11-24T10:00:00.000Z", model: "hy4-flash-free" }),
+		])
+		const body = (await (await read(context, "/api/peaks")).json()) as PeaksBody
+		expect(body.plans[0]?.sevenDays?.tokens).toBe(100)
 	})
 
 	test("names the recorded tier of a plan we used to leave unknown", async () => {

@@ -6,6 +6,7 @@ import {
 	modelsFilterLabel,
 	plansFilterLabel,
 	tiersFilterLabel,
+	toggleModelKey,
 } from "../lib/filter-summary"
 import { ALL_MODELS, type ModelChoice, type ModelSelection } from "../lib/model-selection"
 import {
@@ -170,9 +171,9 @@ function togglePlan(plan: string): void {
 				{query}
 				prefix="models"
 				checked={(key) => modelSelection === null || modelSelection.has(key)}
-				onToggle={(key) => onmodels(toggleKey(modelSelection, key, allModelIds))}
+				onToggle={(key) => onmodels(toggleModelKey(modelSelection, key, allModelIds))}
 			/>
-			<p class="filter-note">Models filter the Limits and Cache sections.</p>
+			<p class="filter-note">Models filter the Limits section.</p>
 		{/snippet}
 	</FilterMenu>
 	<span class="filter-count">{count}</span>

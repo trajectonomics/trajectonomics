@@ -139,7 +139,28 @@ describe("menuModels", () => {
 					points: 5,
 					readings: 50,
 					rough: false,
-					byModel: [entry("claude-opus-5-5"), entry("gemini-4-neon")],
+					byModel: [entry("claude-opus-5-5")],
+				},
+				thirtyDays: null,
+			},
+			measured: [],
+		},
+		{
+			plan: "antigravity",
+			tier: "Google AI Pro",
+			fiveHours: null,
+			sevenDays: null,
+			thirtyDays: null,
+			limits: {
+				fiveHours: null,
+				sevenDays: {
+					tokens: 100,
+					low: 90,
+					high: 110,
+					points: 5,
+					readings: 50,
+					rough: false,
+					byModel: [entry("gemini-4-neon")],
 				},
 				thirtyDays: null,
 			},
@@ -155,6 +176,11 @@ describe("menuModels", () => {
 
 	test("keeps only models with a solo bar, efforts pooled", () => {
 		expect(menuModels(rows, plans)).toEqual(new Set(["claude-opus-5-5", "gemini-4-neon"]))
+	})
+
+	test("keeps a pooled key only where its own plan has the bar", () => {
+		const parityRows = [row("grok-4.7", "claude"), row("claude-opus-5-5", "claude")]
+		expect(menuModels(parityRows, plans)).toEqual(new Set(["claude-opus-5-5"]))
 	})
 
 	test("falls back to every pooled model without peaks", () => {

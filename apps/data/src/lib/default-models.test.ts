@@ -104,6 +104,23 @@ describe("defaultModels", () => {
 		expect(selected).toEqual(new Set(["muse-spark-1.3"]))
 	})
 
+	test("gives a barless plan nothing when the peaks are known", () => {
+		const peak: PlanPeak = {
+			plan: "claude",
+			tier: "Max",
+			fiveHours: null,
+			sevenDays: null,
+			thirtyDays: null,
+			limits: { fiveHours: null, sevenDays: null, thirtyDays: null },
+			measured: [],
+		}
+		const selected = defaultModels(
+			[row("mistral", "mistral-small", 120), row("mistral", "mistral-large", 500)],
+			[peak],
+		)
+		expect(selected).toEqual(new Set())
+	})
+
 	test("keeps a firm headline pick when the peaks are known", () => {
 		const peak: PlanPeak = {
 			plan: "claude",
