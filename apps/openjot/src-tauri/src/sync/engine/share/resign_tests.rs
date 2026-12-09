@@ -15,7 +15,7 @@ use super::resign::{Round, SealedChange, Verdict, batches, classify, round_of, s
 use super::support::{
     ANA, BO, NOW, RELAY, clock, entry_of, env, envelopes_for, hold_records, identity, public_keys,
 };
-use crate::sync::core::base64url::{from_base64url, to_base64url};
+use crate::sync::core::base64url::from_base64url;
 use crate::sync::core::bundle::safety_code;
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::change::{Cause, ChangeFields, sign_change, verify_change};

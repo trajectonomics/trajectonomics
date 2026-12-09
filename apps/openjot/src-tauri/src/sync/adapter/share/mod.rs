@@ -10,6 +10,7 @@
 //! `join` joins and accepts, and `commands` holds the Tauri wrappers both callers share.
 
 pub mod commands;
+pub mod entry;
 pub mod invites;
 pub mod join;
 pub mod ledger;
@@ -21,9 +22,9 @@ use std::sync::Mutex;
 
 use rusqlite::Connection;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::sync::adapter::driver::{WholeLog, code_of};
+use crate::sync::adapter::driver::code_of;
 use crate::sync::adapter::keys::identity_of;
 use crate::sync::adapter::relay_invites::InviteRelay;
 use crate::sync::adapter::store::{self, JoinRow, SpaceRow};
@@ -31,11 +32,12 @@ use crate::sync::adapter::{OsRandom, Session, SyncedSpace, now_ms};
 use crate::sync::core::bytes::to_hex;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::log_state::{PublicKeys, member_of};
-use crate::sync::engine::convert::to_serde;
 use crate::sync::engine::share::ShareRecord;
 use crate::sync::engine::share::create_space::create_space as share_create_space;
 use crate::sync::engine::share::members::members as share_members;
-use crate::sync::engine::{Env, Input, Keyring, step};
+use crate::sync::engine::{Env, Input, Keyring};
+
+pub(crate) use entry::adopt_whole_log;
 use crate::sync::store as sync_store;
 
 pub(crate) use commands::{
@@ -171,52 +173,6 @@ fn keep_space(
         .spaces
         .insert(space_id.to_string(), SyncedSpace { state, keyring });
     Ok(())
-}
-
-/// Adopts a whole log into a space's state in memory and saves it (the admit retry after a `409`: the local log is
-/// behind the relay's, so the entry is written again over the fresh head).
-fn adopt_whole_log(
-    db: &Mutex<Connection>,
-    session: &mut Session,
-    space_id: &str,
-    whole: &WholeLog,
-) -> Result<(), &'static str> {
-    let account = session.account_id.clone();
-    let saved = {
-        let space = session.space_mut(space_id).ok_or(SPACE_UNKNOWN)?;
-        let mut random = OsRandom;
-        let mut env = Env {
-            now_ms: now_ms(),
-            random: &mut random,
-        };
-        let entries = Value::Array(whole.entries.iter().map(to_serde).collect());
-        step(
-            &mut space.state,
-            &mut space.keyring,
-            Input::Log { entries },
-            &mut env,
-        );
-        for envelope in whole
-            .envelopes
-            .iter()
-            .filter(|envelope| envelope.recipient == account)
-        {
-            step(
-                &mut space.state,
-                &mut space.keyring,
-                Input::Envelope {
-                    epoch: json!(envelope.epoch),
-                    envelope: json!(crate::sync::core::base64url::to_base64url(&envelope.sealed)),
-                },
-                &mut env,
-            );
-        }
-        serde_json::to_string(&space.state).map_err(|_| STORE_FAILED)?
-    };
-    let conn = db.lock().map_err(|_| STORE_FAILED)?;
-    let tx = conn.unchecked_transaction().map_err(|_| STORE_FAILED)?;
-    store::save_state(&tx, space_id, &saved).map_err(|_| STORE_FAILED)?;
-    tx.commit().map_err(|_| STORE_FAILED)
 }
 
 /// What creating a space answers.

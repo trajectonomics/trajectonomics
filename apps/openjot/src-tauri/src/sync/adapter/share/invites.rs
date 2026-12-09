@@ -1,25 +1,19 @@
 use std::sync::Mutex;
 
 use rusqlite::Connection;
-use serde_json::Value;
 
 use super::*;
 use crate::sync::adapter::driver::{code_of, read_whole_log};
 use crate::sync::adapter::relay::Failure;
 use crate::sync::adapter::relay_invites::InviteRelay;
-use crate::sync::adapter::store;
 use crate::sync::adapter::{OsRandom, Session, now_ms};
-use crate::sync::core::base64url::from_base64url;
-use crate::sync::core::bytes::from_hex;
-use crate::sync::core::envelope::open_envelope;
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::wire_invite_fields::InviteRole;
-use crate::sync::engine::convert::to_serde;
 use crate::sync::engine::share::admit::admit as share_admit;
 use crate::sync::engine::share::check_requests::{RequestVerdict, check_requests};
 use crate::sync::engine::share::invite::invite as share_invite;
 use crate::sync::engine::share::{History, ShareRecord};
-use crate::sync::engine::{Env, Input, step};
+use crate::sync::engine::Env;
 
 /// Invites someone to a space (`sync_invite`): the invite is registered on the relay and its `sync.invite` record is
 /// written into the personal space, which is where the inviter's device later trusts the role and history from
@@ -171,81 +165,6 @@ fn invite_space(session: &Session, invite_id: &str) -> Result<String, &'static s
         .ok_or(INVITE_MISSING)
 }
 
-/// Opens this account's own envelope of the epoch an `add` started, and adopts the appended entry into the space's
-/// state. `share::admit` only writes the entry; the author's keyring learns the new epoch from the envelope the
-/// entry sealed to it, against the entry's own key commitment. Without this the admitting phone could never read
-/// the new member's records under the new epoch. The state is saved with the envelope it kept, as `accept` keeps
-/// its own.
-fn open_own_epoch_and_adopt(
-    db: &Mutex<Connection>,
-    session: &mut Session,
-    space_id: &str,
-    body: &Value,
-) -> Result<(), &'static str> {
-    let account = session.account_id.clone();
-    let saved = {
-        let space = session.space_mut(space_id).ok_or(SPACE_UNKNOWN)?;
-        let entry = body.get("entry").ok_or(BAD_RECORD)?;
-        if let (Some(epoch), Some(commit)) = (
-            entry.get("epoch").and_then(Value::as_i64),
-            entry.get("key_commit").and_then(Value::as_str),
-        ) {
-            let expected = from_hex(commit).map_err(|error| error.code.as_str())?;
-            let space_bytes = space.state.space_bytes();
-            if let Some(envelopes) = body.get("envelopes").and_then(Value::as_array) {
-                for envelope in envelopes {
-                    if envelope.get("recipient").and_then(Value::as_str) != Some(account.as_str())
-                        || envelope.get("epoch").and_then(Value::as_i64) != Some(epoch)
-                    {
-                        continue;
-                    }
-                    let sealed_text = envelope
-                        .get("sealed")
-                        .and_then(Value::as_str)
-                        .ok_or(BAD_RECORD)?;
-                    let sealed = from_base64url(sealed_text).ok_or(BAD_RECORD)?;
-                    let opened = open_envelope(
-                        space.keyring.x25519_private(),
-                        &account,
-                        &space_bytes,
-                        epoch,
-                        &sealed,
-                        &expected,
-                    )
-                    .map_err(|error| error.code.as_str())?;
-                    space.keyring.set_epoch(
-                        epoch,
-                        crate::sync::engine::EpochKeys {
-                            space_key: opened.space_key,
-                            index_key: opened.index_key,
-                        },
-                    );
-                    space.state.envelopes.insert(epoch, sealed_text.to_string());
-                }
-            }
-        }
-        let mut entries: Vec<Value> = space.state.log.iter().map(to_serde).collect();
-        entries.push(entry.clone());
-        let mut random = OsRandom;
-        let mut env = Env {
-            now_ms: now_ms(),
-            random: &mut random,
-        };
-        step(
-            &mut space.state,
-            &mut space.keyring,
-            Input::Log {
-                entries: Value::Array(entries),
-            },
-            &mut env,
-        );
-        serde_json::to_string(&space.state).map_err(|_| STORE_FAILED)?
-    };
-    let conn = db.lock().map_err(|_| STORE_FAILED)?;
-    let tx = conn.unchecked_transaction().map_err(|_| STORE_FAILED)?;
-    store::save_state(&tx, space_id, &saved).map_err(|_| STORE_FAILED)?;
-    tx.commit().map_err(|_| STORE_FAILED)
-}
 
 /// The space's own records this phone holds — its `sync.space` and every `sync.card`, tombstones aside — as share
 /// records with the same values, sorted by type then id. A `from-now` admit rewrites them under the new epoch (see
@@ -357,7 +276,7 @@ pub async fn admit<R: InviteRelay>(
         }
     }
     let admission = admission.ok_or(STORE_FAILED)?;
-    open_own_epoch_and_adopt(db, session, &space_id, &admission.body)?;
+    super::entry::adopt_own_entry(db, session, &space_id, &admission.body)?;
     let mut batch: Vec<ShareRecord> = Vec::new();
     if ready.history.as_str() == "from-now" {
         batch.extend(rewritten_records(session, &space_id)?);
