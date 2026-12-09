@@ -18,6 +18,6 @@ export async function stepTwoScenarios(): Promise<Definition[]> {
 		...restoreScenarios(),
 		...pageScenarios(),
 		...holdPageScenarios(),
-		...afterDeletionScenarios(),
+		...(await afterDeletionScenarios()),
 	]
 }

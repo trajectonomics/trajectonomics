@@ -1,7 +1,7 @@
 {
   "id": "t2-pull-after-owner-deletion",
   "threat": "T2",
-  "description": "A relay that keeps serving a space its owner deleted. The owner's deletion notice over the current log head is accepted at step 0 and clears the space's records. At step 1 the relay still serves bo's changes (seq 5 creating t3 and seq 6 changing t1): the device takes them no further, warns `space-deleted` and changes nothing, so no record comes back and `highestSeq` stays at 4. At step 2 a local edit is refused `space-deleted`: the person cannot write into the ended space. At step 3 a membership log is likewise warned `space-deleted` and changes nothing.",
+  "description": "A relay that keeps serving a space its owner deleted. The owner's deletion notice over the current log head is accepted at step 0 and clears the space's records. At step 1 the relay still serves bo's changes (seq 5 creating t3 and seq 6 changing t1): the device takes them no further, warns `space-deleted` and changes nothing, so no record comes back and `highestSeq` stays at 4. At step 2 a local edit is refused `space-deleted`: the person cannot write into the ended space. At step 3 a membership log is likewise warned `space-deleted` and changes nothing. The relay's later inputs are no different: a new generation (step 4), an envelope for epoch 1 (step 5), the owner's notice served again (step 6) and an unavailable warning (step 7) each warn `space-deleted` and change nothing, so the end state still holds no records.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -100,6 +100,26 @@
       "entries": {
         "log": "ana-bo"
       }
+    },
+    {
+      "relay": "generation",
+      "generation": "36a30a5d5214f93da27b100e17038142"
+    },
+    {
+      "relay": "envelope",
+      "epoch": 1,
+      "envelope": "AVdCEl0MA2GtaD5JVNF069vNlxJRs9ohXuAFqInuf5AQX55p4TubmA5fFM4jkvKtgdRLw_vQJZOz0dH4KWV_to5vy1fUmKl96KHwlZBN3KQmG7qqNa5mJ9wULFoG7umEc0kWvzr_-GxasHDdUqmH16M"
+    },
+    {
+      "relay": "deletion",
+      "notice": {
+        "space_id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "log_head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b",
+        "signature": "197dfc0834ea1f0f8fcbda7c870c248af3da4a8c6e7b502df7132b6828b4ac1150057f0bd867313ef022399e2aeecb2cbf4147cab64c307a32cfb10080cc8309"
+      }
+    },
+    {
+      "relay": "unavailable"
     }
   ],
   "expect": {
@@ -118,6 +138,30 @@
       [
         {
           "verdict": "refused",
+          "problem": "space-deleted"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "space-deleted"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "space-deleted"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "space-deleted"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
           "problem": "space-deleted"
         }
       ],

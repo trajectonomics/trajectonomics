@@ -338,6 +338,15 @@ fn deleted_outputs(input: Input) -> Vec<Output> {
         | Input::Deny
         | Input::Recheck
         | Input::Compare => Vec::new(),
-        _ => vec![Output::warned("space-deleted")],
+        Input::Pull { .. }
+        | Input::Log { .. }
+        | Input::Deletion { .. }
+        | Input::Envelope { .. }
+        | Input::Bundle { .. }
+        | Input::Unavailable
+        | Input::SpaceDeleted
+        | Input::PushAccepted { .. }
+        | Input::PushStale { .. }
+        | Input::Generation { .. } => vec![Output::warned("space-deleted")],
     }
 }
