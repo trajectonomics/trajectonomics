@@ -152,4 +152,11 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     would produce a second one.
 11. The account page is Your data (ADR 0008): its sections keep the owner's order, sections 4 and 5
     (slip donations, feedback) arrive with the intake Worker (#1195) in their place, and the Sync
-    card keeps `id="sync"`, the address OpenJot's other-phone banner opens.
+    card keeps `id="sync"`, the address OpenJot's other-phone banner opens. The Sync card is the
+    status panel: `GET /api/auth/account/sync` (session-scoped) reads the person's spaces from the
+    relay through the optional `RELAY` service binding, with a fifteen-minute platform token the
+    Worker signs for that one person and never returns. It names account ids and roles only, and
+    answers `available: false` with no spaces when the binding is absent or the relay fails. A
+    `closed-beta` refusal is `available: true` with no spaces, since sync is not set up for that
+    account yet. The pure rules live in `src/core/sync-*.ts`: a log that does not replay shows its
+    space as unreadable, never as a guess.
