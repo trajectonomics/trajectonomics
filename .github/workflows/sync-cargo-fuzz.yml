@@ -171,7 +171,9 @@ jobs:
                 done < "$RUNNER_TEMP/files-$target"
                 echo '```'
               done < "$RUNNER_TEMP/failed-targets"
-              first=$(cd "$FUZZ_DIR" && find artifacts -type f 2>/dev/null | sort | sed -n '1p') || true
+              # The first crash of the first target that failed, so it matches the first section above.
+              first_target=$(sed -n '1p' "$RUNNER_TEMP/failed-targets")
+              first=$(cd "$FUZZ_DIR" && find "artifacts/$first_target" -type f 2>/dev/null | sort | sed -n '1p') || true
               if [ -n "$first" ]; then
                 echo
                 echo "The first crash, base64 of its first 3 KiB (the whole file is in the artifact):"
