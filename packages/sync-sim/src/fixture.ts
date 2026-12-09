@@ -106,4 +106,5 @@ export function logOf(sim: Sim, space: number): LogEntry[] {
 	return [...(sim.world.spaces[space]?.log ?? [])]
 }
 
+export { modelOf } from "./model-seam"
 export { keyOf }

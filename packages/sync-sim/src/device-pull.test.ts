@@ -1,22 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import { finishLogRead, finishPull, startPull } from "./device-pull"
-import type { Device, DeviceSpace } from "./device-types"
-import { aSim, logOf, signedChange } from "./fixture"
+import type { DeviceSpace } from "./device-types"
+import { aSim, logOf, modelOf, signedChange } from "./fixture"
 import { record } from "./relay-calls"
 import type { Sim } from "./sim-types"
 import { b64, decodeWire } from "./wire"
 
 const SEED = 1
 
-function deviceOf(sim: Sim, index: number): Device {
-	const device = sim.devices[index]
-	if (device === undefined) throw new Error(`no device ${index}`)
-	return device
-}
-
 /** A device's copy of space 0 with the world's genesis log, as a device that has read it holds it. */
 function withLog(sim: Sim, index: number): DeviceSpace {
-	const space = deviceOf(sim, index).spaces.get(0)
+	const space = modelOf(sim, index).spaces.get(0)
 	if (space === undefined) throw new Error(`device ${index} is not in space 0`)
 	space.log.push(...logOf(sim, 0))
 	return space
@@ -54,7 +48,7 @@ describe("a device's pull and its log read", () => {
 	test("a device with no log reads it first, with no after, then pulls from its cursor", () => {
 		const sim = aSim(SEED)
 		sim.net.faults = false
-		const device = deviceOf(sim, 0)
+		const device = modelOf(sim, 0)
 		const space = device.spaces.get(0) as DeviceSpace
 		startPull(sim, device, space, sim.tick)
 		expect(device.outstanding?.op).toBe("log")
@@ -88,7 +82,7 @@ describe("a device's pull and its log read", () => {
 	test("a page naming a head the log lacks is dropped, and the log is read after the last entry before the same cursor is pulled again", () => {
 		const sim = aSim(SEED)
 		sim.net.faults = false
-		const device = deviceOf(sim, 0)
+		const device = modelOf(sim, 0)
 		const space = withLog(sim, 0)
 		space.cursor = 4
 		startPull(sim, device, space, sim.tick)
@@ -137,7 +131,7 @@ describe("a device's pull and its log read", () => {
 	test("a log answer that says more is read on from the last entry the device holds", () => {
 		const sim = aSim(SEED)
 		sim.net.faults = false
-		const device = deviceOf(sim, 0)
+		const device = modelOf(sim, 0)
 		const space = device.spaces.get(0) as DeviceSpace
 		startPull(sim, device, space, sim.tick)
 		const first = logOf(sim, 0)[0]

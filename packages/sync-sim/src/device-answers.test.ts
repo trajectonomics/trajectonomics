@@ -4,21 +4,15 @@ import { noteGeneration } from "./device-generation"
 import { finishLogRead, finishPull, startPull } from "./device-pull"
 import { finishPush, startPush } from "./device-push"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
-import { aSim, logOf } from "./fixture"
+import { aSim, logOf, modelOf } from "./fixture"
 import { startTick } from "./sim-tick"
 import type { Sim } from "./sim-types"
 
 const SEED = 1
 
-function deviceOf(sim: Sim, index: number): Device {
-	const device = sim.devices[index]
-	if (device === undefined) throw new Error(`no device ${index}`)
-	return device
-}
-
 /** The owner's device with its copy of space 0 and the world's genesis log: a writer that can push. */
 function writer(sim: Sim): { readonly device: Device; readonly space: DeviceSpace } {
-	const device = deviceOf(sim, 0)
+	const device = modelOf(sim, 0)
 	const space = device.spaces.get(0)
 	if (space === undefined) throw new Error("device 0 is not in space 0")
 	space.log.push(...logOf(sim, 0))
