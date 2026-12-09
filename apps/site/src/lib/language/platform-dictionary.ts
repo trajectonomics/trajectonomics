@@ -97,6 +97,8 @@ export interface PlatformDictionary {
 	readonly selfHostNoPlatform: string
 	/** The line stating that the servers are not released yet. */
 	readonly selfHostStatus: string
+	/** The line stating what the OpenJot MCP server sends, and where its decrypted cache sits. */
+	readonly selfHostMcp: string
 	/** The link that follows the sync server's work. */
 	readonly selfHostLink: string
 }

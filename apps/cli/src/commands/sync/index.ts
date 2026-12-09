@@ -11,6 +11,7 @@ import { joinSpace } from "./join-space"
 import { members } from "./members"
 import { pull } from "./pull"
 import { push } from "./push"
+import { remove } from "./remove"
 import { requests } from "./requests"
 import { space } from "./space"
 import { spaces } from "./spaces"
@@ -31,6 +32,7 @@ export const sync: Group = defineGroup({
 		members,
 		pull,
 		push,
+		remove,
 		requests,
 		space,
 		spaces,
