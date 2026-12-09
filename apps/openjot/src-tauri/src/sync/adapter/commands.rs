@@ -19,9 +19,10 @@ use crate::sync::adapter::relay::{Failure, HttpRelay, RelayPort, host_of, origin
 use crate::sync::adapter::store::{self, Row};
 use crate::sync::adapter::{OsRandom, Session, SyncService, now_ms};
 use crate::sync::clock::RENEW_DEVICE_SQL;
-use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::jcs::{JsonValue, canonicalize};
 use crate::sync::core::log_envelopes::Envelope;
 use crate::sync::core::merge::RecordState;
+use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::engine::setup::{self, TurnOn, Unlocked};
 use crate::sync::engine::{Candidate, EngineState, Env, Keyring};
 
@@ -337,6 +338,15 @@ fn put_code(failure: &Failure) -> &'static str {
     }
 }
 
+/// True when the relay's bundle is the one a turn-on put, compared as canonical JSON (`jcs::canonicalize`). A bundle that
+/// cannot be canonicalised is never the one put.
+fn holds_bundle(held: Option<&serde_json::Value>, put: &serde_json::Value) -> bool {
+    let Ok(put) = canonicalize(&from_serde(put)) else {
+        return false;
+    };
+    held.is_some_and(|held| canonicalize(&from_serde(held)).is_ok_and(|held| held == put))
+}
+
 /// A new account's keys and personal space (`setup::turn_on`), made off the runtime.
 async fn fresh(account_id: &str, password: &str) -> Result<TurnOn, &'static str> {
     let account_id = account_id.to_string();
@@ -379,7 +389,8 @@ async fn resume(
 
 /// Turns Sync on for an account (`sync_turn_on`): for one with no keys, or one whose keys reached the relay without a space
 /// (`resume`). The keys and the personal space go to the relay, and the phone keeps the state. Nothing is saved until the
-/// relay took both. An account whose keys the relay holds back is `keys-held`: a phone that already uses Sync puts them back.
+/// relay took both, and the account reads back as the bundle this call put. An account whose keys the relay holds back is
+/// `keys-held`: a phone that already uses Sync puts them back.
 pub async fn turn_on<R: RelayPort>(
     db: &Mutex<Connection>,
     slot: &mut Option<Session>,
@@ -407,6 +418,13 @@ pub async fn turn_on<R: RelayPort>(
         .create_space(&turn.space)
         .await
         .map_err(|failure| code_of(&failure))?;
+    // The relay refuses only a reused space id, and on the hosted relay `me.spaces` can lag a create. So the account is read
+    // back after the create: a bundle that is no longer the one this call put means another phone set the account up at the
+    // same time, and this phone saves nothing.
+    let after = relay.me().await.map_err(|failure| code_of(&failure))?.body;
+    if !holds_bundle(after.keys.as_ref(), &turn.bundle) {
+        return Err(ACCOUNT_HAS_SYNC);
+    }
     let bundle_json = serde_json::to_string(&turn.bundle).map_err(|_| STORE_FAILED)?;
     let state_json = serde_json::to_string(&turn.state).map_err(|_| STORE_FAILED)?;
     let keystore_blob = blob_text(turn.ark, token, &turn.state)?;

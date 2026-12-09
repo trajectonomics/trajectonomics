@@ -179,8 +179,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
         self.applied
     }
 
-    /// One full sync: the account step, then the sync itself (`sync_pass`).
+    /// One full sync: the account step, then the sync itself (`sync_pass`). A run starts with no warnings, so a run that stops
+    /// at the account step does not show the last run's.
     pub async fn sync(&mut self) -> Result<(), Stop> {
+        self.session.warnings.clear();
         self.me_step().await?;
         self.sync_pass().await
     }
@@ -224,7 +226,6 @@ impl<'a, R: RelayPort> Run<'a, R> {
     /// The daily copy, the recheck, the local records, a pull, a push, and, after a push, a settled pull and the device
     /// comparison.
     async fn sync_pass(&mut self) -> Result<(), Stop> {
-        self.session.warnings.clear();
         // A batch an earlier run sent and never settled (the app was killed during the push) is unknown here. Its records
         // stay dirty, and the next push's answer, a `409` or an acceptance, settles them.
         self.step(Input::PushAbort)?;
@@ -326,12 +327,15 @@ impl<'a, R: RelayPort> Run<'a, R> {
 
     /// The person's decision on a held sync, then a sync. The local rows are read first, so the decision is made on the
     /// person's newest edits: a deny pushes the device's own versions, and an edit made since the last run must be among them.
+    /// The decision is applied to the engine and the rows before the account step, so an account step that fails (an offline
+    /// phone) keeps it: the run's problem is the network part's, and the next run pushes or settles what the decision left.
     pub async fn decide(&mut self, approve: bool) -> Result<(), Stop> {
-        self.me_step().await?;
+        self.session.warnings.clear();
         self.record_local().await?;
         let input = if approve { Input::Approve } else { Input::Deny };
         let outputs = self.step(input)?;
         self.drain(outputs).await?;
+        self.me_step().await?;
         self.sync_pass().await
     }
 
@@ -723,8 +727,11 @@ fn store_failed() -> Stop {
 mod tests {
     use super::*;
     use crate::sync::adapter::relay::{LogPage, Me};
+    use crate::sync::core::clock::tick;
+    use crate::sync::core::merge::set_field;
     use crate::sync::core::record_plaintext::from_serde;
     use crate::sync::engine::setup;
+    use std::collections::BTreeMap;
 
     /// A relay that takes every append and never shows it: the log it serves stays as it was.
     struct Behind {
@@ -1183,8 +1190,37 @@ mod tests {
         );
     }
 
-    /// A relay that takes every push, numbering its changes in order, and counts the batches it takes. Its other calls
-    /// are unreachable.
+    /// The storage generation the test's engine state runs under: 32 lowercase hex characters, as a relay names one.
+    const GENERATION: &str = "0123456789abcdef0123456789abcdef";
+
+    /// Another device's `sync.device` record at the state's point and generation, with the state hash given.
+    fn other_device(state: &EngineState, id: &str, hash: &str) -> RecordState {
+        let clock = tick(&state.clock, 0.0).expect("a clock");
+        let record = RecordState {
+            record_type: "sync.device".to_string(),
+            id: id.to_string(),
+            fields: BTreeMap::new(),
+        };
+        let record =
+            set_field(&record, "point", JsonValue::Int(state.point), &clock).expect("a field");
+        let record = set_field(
+            &record,
+            "generation",
+            JsonValue::Str(GENERATION.to_string()),
+            &clock,
+        )
+        .expect("a field");
+        set_field(
+            &record,
+            "state_hash",
+            JsonValue::Str(hash.to_string()),
+            &clock,
+        )
+        .expect("a field")
+    }
+
+    /// A relay that takes every push, numbering its changes in order, and counts the batches it takes. Its pull answers the
+    /// empty page a settled sync gives, and its other calls are unreachable.
     struct Accepting {
         batches: Mutex<u32>,
     }
@@ -1220,7 +1256,11 @@ mod tests {
             _cursor: i64,
             _limit: usize,
         ) -> Result<Reply<JsonValue>, Failure> {
-            Err(Failure::Unreachable)
+            // The page a settled sync gives: no change, and no further page.
+            Ok(Reply {
+                body: from_serde(&json!({"changes": [], "cursor": 0, "more": false})),
+                generation: None,
+            })
         }
 
         async fn push(&self, _space: &str, body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
@@ -1236,25 +1276,21 @@ mod tests {
     #[test]
     fn a_comparison_that_disagrees_sends_its_device_push_before_the_run_stops() {
         let mut session = fresh_session();
+        session.state.generation = Some(GENERATION.to_string());
+        // Another device of the account, at this point and generation, holds a state hash this device does not hold.
+        let other = other_device(
+            &session.state,
+            "dev_other",
+            "a state this device does not hold",
+        );
+        session.state.put_record(other);
         let relay = Accepting {
             batches: Mutex::new(0),
         };
         let db = database_with_a_row(&session);
         let mut run = Run::new(&db, &relay, &mut session, None);
-        run.pushing = true;
-        // A dirty record stands for the device record the comparison wrote, which the push must carry.
-        run.step(Input::Edit {
-            record_type: "tag".to_string(),
-            id: "tag_device".to_string(),
-            field: "name".to_string(),
-            value: json!("Device"),
-        })
-        .unwrap();
-        assert!(!run.session.state.dirty.is_empty());
-        let outcome = tauri::async_runtime::block_on(run.answer_comparison(vec![
-            Output::request(Request::PushReady),
-            Output::problem("devices-disagree"),
-        ]));
+        // The run's path after its push: the settled pull, then the comparison, whose device record goes out with it.
+        let outcome = tauri::async_runtime::block_on(run.settle_and_compare());
         assert_eq!(
             outcome,
             Err(Stop::Problem("devices-disagree".to_string())),

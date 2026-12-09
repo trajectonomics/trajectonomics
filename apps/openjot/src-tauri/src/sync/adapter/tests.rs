@@ -100,6 +100,11 @@ struct Port {
     put_failure: Mutex<Option<Failure>>,
     /// When set, the next `POST /v1/spaces` fails with this, and the relay keeps no space.
     create_space_failure: Mutex<Option<Failure>>,
+    /// When set, the next `GET /v1/me` fails with this: the phone cannot reach the relay for its account step.
+    me_failure: Mutex<Option<Failure>>,
+    /// When set, the next `POST /v1/spaces` first puts this bundle on the relay: another phone's turn-on that lands between
+    /// this call's `PUT /v1/me/keys` and its create.
+    replace_bundle_on_create: Mutex<Option<Value>>,
 }
 
 impl Port {
@@ -120,6 +125,9 @@ impl Port {
 impl RelayPort for Port {
     async fn me(&self) -> Result<Reply<Me>, Failure> {
         self.note("me");
+        if let Some(failure) = self.me_failure.lock().unwrap().take() {
+            return Err(failure);
+        }
         let holding = *self.holding.lock().unwrap();
         let (keys, spaces) = self.with(|relay| {
             let bundle = relay.bundle();
@@ -133,7 +141,8 @@ impl RelayPort for Port {
                 keys_held: holding,
                 spaces,
             },
-            generation: self.generation_now(),
+            // The real relay stamps `Sync-Generation` on its space calls only (`apps/relay/src/core/handle.ts`), not on `me`.
+            generation: None,
         })
     }
 
@@ -154,6 +163,9 @@ impl RelayPort for Port {
         self.note("create_space");
         if let Some(failure) = self.create_space_failure.lock().unwrap().take() {
             return Err(failure);
+        }
+        if let Some(bundle) = self.replace_bundle_on_create.lock().unwrap().take() {
+            self.with(|relay| relay.put_bundle(&bundle));
         }
         self.with(|relay| relay.create_space(body))
             .map_err(|_| Failure::Refused("relay-refused"))?;
@@ -278,6 +290,8 @@ impl Phone {
                 holding: Mutex::new(false),
                 put_failure: Mutex::new(None),
                 create_space_failure: Mutex::new(None),
+                me_failure: Mutex::new(None),
+                replace_bundle_on_create: Mutex::new(None),
             },
         }
     }
@@ -294,6 +308,16 @@ impl Phone {
     fn sync(&mut self) -> commands::RunOutcome {
         let session = self.slot.as_mut().expect("the phone has its keys open");
         let outcome = block_on(commands::run_sync(&self.db, None, session, &self.port));
+        commands::settle_run(&mut self.slot, &mut self.lost, outcome.lost);
+        outcome
+    }
+
+    /// One decision, settled as `sync_decide_hold` settles it. It gives what the run left.
+    fn decide(&mut self, approve: bool) -> commands::RunOutcome {
+        let session = self.slot.as_mut().expect("the phone has its keys open");
+        let outcome = block_on(commands::run_decide(
+            &self.db, None, session, &self.port, approve,
+        ));
         commands::settle_run(&mut self.slot, &mut self.lost, outcome.lost);
         outcome
     }
@@ -769,6 +793,141 @@ fn a_hold_is_counted_per_author_and_a_deny_clears_it() {
     let after = b.status();
     assert_eq!(after.state, "idle", "{after:?}");
     assert!(after.held.is_empty(), "{after:?}");
+}
+
+/// Two phones, with B holding the fifty renames A made: B's first pull took the fifty tags, then A renamed every one, and
+/// B's next pull held the renames.
+fn held_renames() -> (Arc<Mutex<TestRelay>>, Phone, Phone) {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    let mut b = Phone::new(&relay, ACCOUNT);
+    let fifty_tags: String = (0..50)
+        .map(|i| {
+            format!("INSERT INTO tags (id, name, color, disabled, sort_order) VALUES ('tag_h{i:02}', 'Holiday {i}', '#777777', 0, 0);\n")
+        })
+        .collect();
+    a.conn().execute_batch(BOOKS).unwrap();
+    a.conn().execute_batch(&fifty_tags).unwrap();
+    turn_on(&mut a);
+    add_phone(&mut b);
+    a.sync();
+    b.sync();
+    a.conn()
+        .execute(
+            "UPDATE tags SET name = 'Renamed ' || id WHERE id LIKE 'tag_h%'",
+            [],
+        )
+        .unwrap();
+    a.sync();
+    b.sync();
+    assert_eq!(b.status().state, "held", "{:?}", b.status());
+    (relay, a, b)
+}
+
+/// An approve made while the relay cannot be reached is kept on the phone: the account step is the only part that needs the
+/// relay, so the next run settles the sync.
+#[test]
+fn an_approve_made_while_the_relay_is_unreachable_is_kept_and_the_next_run_settles_it() {
+    let (_relay, mut a, mut b) = held_renames();
+    *b.port.me_failure.lock().unwrap() = Some(Failure::Unreachable);
+    b.decide(true);
+    let offline = b.status();
+    assert_eq!(offline.state, "problem", "{offline:?}");
+    assert_eq!(
+        offline.problem.as_deref(),
+        Some("relay-unreachable"),
+        "{offline:?}"
+    );
+    assert!(
+        offline.held.is_empty(),
+        "the decision cleared the hold: {offline:?}"
+    );
+    assert!(
+        snapshot(&b.conn()).contains(&"tag|tag_h00|Renamed tag_h00".to_string()),
+        "the approved change is on the phone: {:?}",
+        snapshot(&b.conn())
+    );
+    // The relay is back: the next run settles the sync, and nothing is left to push.
+    b.sync();
+    assert_eq!(b.status().state, "idle", "{:?}", b.status());
+    assert_eq!(dirty_records(&b), 0, "{}", dirty_keys(&b));
+    a.sync();
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+}
+
+/// A deny made while the relay cannot be reached keeps the phone's own versions to push, and the next run pushes them.
+#[test]
+fn a_deny_made_while_the_relay_is_unreachable_is_kept_and_the_next_run_pushes_the_phones_versions()
+{
+    let (_relay, mut a, mut b) = held_renames();
+    *b.port.me_failure.lock().unwrap() = Some(Failure::Unreachable);
+    b.decide(false);
+    let offline = b.status();
+    assert_eq!(offline.state, "problem", "{offline:?}");
+    assert_eq!(
+        offline.problem.as_deref(),
+        Some("relay-unreachable"),
+        "{offline:?}"
+    );
+    assert!(
+        offline.held.is_empty(),
+        "the decision cleared the hold: {offline:?}"
+    );
+    assert!(
+        snapshot(&b.conn()).contains(&"tag|tag_h00|Holiday 0".to_string()),
+        "the phone keeps its own name: {:?}",
+        snapshot(&b.conn())
+    );
+    assert!(
+        dirty_records(&b) > 0,
+        "the phone's versions wait to be pushed: {}",
+        dirty_keys(&b)
+    );
+    // The relay is back: the next run pushes the phone's versions, and A takes them.
+    b.sync();
+    assert_eq!(b.status().state, "idle", "{:?}", b.status());
+    assert_eq!(dirty_records(&b), 0, "{}", dirty_keys(&b));
+    a.sync();
+    assert!(
+        snapshot(&a.conn()).contains(&"tag|tag_h00|Holiday 0".to_string()),
+        "A takes the phone's versions: {:?}",
+        snapshot(&a.conn())
+    );
+    assert_eq!(snapshot(&a.conn()), snapshot(&b.conn()));
+}
+
+/// A run that stops at the account step does not show the warnings the last run left, for either kind of run.
+#[test]
+fn a_run_that_fails_at_the_account_step_reports_no_warning_of_an_earlier_run() {
+    let (_relay, _a, mut b) = two_phones();
+    b.slot
+        .as_mut()
+        .expect("B has its keys open")
+        .warnings
+        .push("too-large".to_string());
+    *b.port.me_failure.lock().unwrap() = Some(Failure::Unreachable);
+    b.sync();
+    let stopped = b.status();
+    assert_eq!(
+        stopped.problem.as_deref(),
+        Some("relay-unreachable"),
+        "{stopped:?}"
+    );
+    assert!(stopped.warnings.is_empty(), "{stopped:?}");
+    b.slot
+        .as_mut()
+        .expect("B has its keys open")
+        .warnings
+        .push("too-large".to_string());
+    *b.port.me_failure.lock().unwrap() = Some(Failure::Unreachable);
+    b.decide(true);
+    let decided = b.status();
+    assert_eq!(
+        decided.problem.as_deref(),
+        Some("relay-unreachable"),
+        "{decided:?}"
+    );
+    assert!(decided.warnings.is_empty(), "{decided:?}");
 }
 
 #[test]
@@ -1581,6 +1740,65 @@ fn a_partial_turn_on_resumes_with_the_same_password_and_a_phone_added_with_the_n
         relay.lock().unwrap().change_count(),
     );
     assert_eq!(snapshot(&b.conn()), snapshot(&a.conn()));
+}
+
+/// Another phone's bundle takes the relay's place between this turn-on's PUT and its create. The relay refuses only a reused
+/// space id, and its `me.spaces` can lag a create, so the turn-on reads the account back: a bundle that is not the one it
+/// put means another phone set the account up first, and this one saves nothing.
+#[test]
+fn a_turn_on_that_finds_another_bundle_after_its_create_saves_nothing() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    *a.port.replace_bundle_on_create.lock().unwrap() =
+        Some(json!({"version": 1, "from": "another phone"}));
+    let refused = block_on(commands::turn_on(
+        &a.db,
+        &mut a.slot,
+        &a.port,
+        ORIGIN,
+        Some(TOKEN),
+        PASSWORD,
+    ));
+    assert_eq!(refused.err(), Some("account-has-sync"));
+    assert!(a.slot.is_none(), "the phone keeps no session");
+    assert!(
+        store::load(&a.conn()).unwrap().is_none(),
+        "the phone saves no sync_engine row"
+    );
+}
+
+/// The resumed turn-on reads the account back the same way: the keys reached the relay and no space did, and then another
+/// phone's bundle takes the relay's place before the resume's create.
+#[test]
+fn a_resumed_turn_on_that_finds_another_bundle_after_its_create_saves_nothing() {
+    let relay = shared_relay();
+    let mut a = Phone::new(&relay, ACCOUNT);
+    *a.port.create_space_failure.lock().unwrap() = Some(Failure::Unreachable);
+    block_on(commands::turn_on(
+        &a.db,
+        &mut a.slot,
+        &a.port,
+        ORIGIN,
+        Some(TOKEN),
+        PASSWORD,
+    ))
+    .unwrap_err();
+    *a.port.replace_bundle_on_create.lock().unwrap() =
+        Some(json!({"version": 3, "from": "another phone"}));
+    let refused = block_on(commands::turn_on(
+        &a.db,
+        &mut a.slot,
+        &a.port,
+        ORIGIN,
+        Some(TOKEN),
+        PASSWORD,
+    ));
+    assert_eq!(refused.err(), Some("account-has-sync"));
+    assert!(a.slot.is_none(), "the phone keeps no session");
+    assert!(
+        store::load(&a.conn()).unwrap().is_none(),
+        "the phone saves no sync_engine row"
+    );
 }
 
 #[test]
