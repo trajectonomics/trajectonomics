@@ -1,4 +1,5 @@
 import type { JsonObject } from "../../src/index"
+import { jsonRecordCases } from "./cases-record-json"
 import { FIX } from "./fixtures"
 import { asJson, fixedHex, type Inputs, type VectorFile } from "./helpers"
 import { casesOf, runCase } from "./ops"
@@ -79,7 +80,7 @@ export async function mainCases(): Promise<MainResult> {
 			},
 			"record.json": {
 				note: "A record: record key, blind id, AAD, plaintext JCS, ciphertext and change signature (ADR 0003, decision 4). The random stream is the record nonce.",
-				cases: recordCases,
+				cases: [...recordCases, ...(await jsonRecordCases())],
 			},
 			"envelope.json": {
 				note: "An HPKE envelope of an epoch's space key and index key, with its key commitment (ADR 0003, decision 3 and ADR 0004). The random stream is the 32-byte ephemeral seed; @hpke/core takes it as `ekm`.",

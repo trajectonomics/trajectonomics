@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { maintain } from "./maintain"
 import { DEFAULT_CONFIG } from "./request"
 import {
+	cancelInvite,
+	clearRequest,
 	createInvite,
 	joinAs,
 	last,
@@ -28,6 +30,24 @@ describe("expiry and the space's end", () => {
 		maintain(relay.storage, NOW + DAY, DEFAULT_CONFIG)
 		expect(relay.storage.space(SPACE_ID).invite(ID_A)).toBeUndefined()
 		expect(relay.storage.space(SPACE_ID).invite(ID_B)).toBeDefined()
+	})
+
+	test("an expired invite that maintain has not dropped yet is 404 to cancel and to clear", () => {
+		const { relay } = spaceWith(...team())
+		createInvite(relay, "ana", { invite_id: ID_A, role: "writer", expires_at: NOW + DAY })
+		joinAs(relay, "ed", ID_A)
+		relay.clock.now = NOW + DAY
+		expect(clearRequest(relay, "ana", ID_A)).toMatchObject({
+			status: 404,
+			body: { error: "not-found" },
+		})
+		expect(cancelInvite(relay, "ana", ID_A)).toMatchObject({
+			status: 404,
+			body: { error: "not-found" },
+		})
+		relay.clock.now = NOW + DAY - 1
+		expect(clearRequest(relay, "ana", ID_A)).toMatchObject({ status: 200, body: { deleted: true } })
+		expect(cancelInvite(relay, "ana", ID_A)).toMatchObject({ status: 200, body: { deleted: true } })
 	})
 
 	test("deleting the space drops its invites and their requests, and the log stays", () => {

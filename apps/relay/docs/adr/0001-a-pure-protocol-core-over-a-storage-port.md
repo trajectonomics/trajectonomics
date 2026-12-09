@@ -84,8 +84,9 @@ Durable Objects, clocks or randomness.
 
    A member without the role for a call gets `403 {error: "forbidden"}`. A former member who calls
    anything but `GET …/log` gets `403` too. The join calls on an invite (root ADR 0010, decision 4) are
-   the one exception to the `404` for a stranger: a stranger may make them, and they answer `404`
-   unless the space is live and the invite unexpired. Such an answer carries no `Sync-Generation`.
+   the one exception to both rules: any signed-in caller may make them, a stranger or a former member
+   alike, and they answer `404` unless the space is live and the invite unexpired. Such an answer
+   carries no `Sync-Generation`.
 
 5. **Status codes.** Every error body is `{error, …detail}`.
 

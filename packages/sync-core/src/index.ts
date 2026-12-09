@@ -31,7 +31,8 @@ export {
 	openIdentity,
 	sealIdentity,
 } from "./identity"
-export { canonicalize, type JsonObject, type JsonValue } from "./jcs"
+export { canonicalize, type JsonObject, type JsonValue, MAX_JSON_DEPTH } from "./jcs"
+export { readJson } from "./json-read"
 export { LABELS, type LabelName } from "./labels"
 export { compareUtf8 } from "./order"
 export {
@@ -57,6 +58,7 @@ export {
 } from "./record"
 export type { RecordPlaintext } from "./record-plaintext"
 export { decodeRecoveryKey, encodeRecoveryKey, recoveryCheck } from "./recovery-key"
+export { stateHash } from "./state-hash"
 export {
 	ED25519_PUBLIC_BYTES,
 	ED25519_SEED_BYTES,
@@ -78,13 +80,10 @@ export {
 	type LogItem,
 	resolveLog,
 } from "./vector-inputs"
+export type { EmergencyWrap, PasswordWrap, RecoveryWrap, Wrap } from "./wrap-types"
 export {
-	type EmergencyWrap,
-	type PasswordWrap,
-	type RecoveryWrap,
 	unwrapArkWithEmergencyKit,
 	unwrapArkWithRecoveryKey,
-	type Wrap,
 	wrapArkWithEmergencyKit,
 	wrapArkWithRecoveryKey,
 } from "./wraps"

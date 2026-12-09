@@ -46,14 +46,19 @@ export function listInvites(view: SpaceView, _request: CoreRequest, deps: Deps):
 	return outcomeOf(reply(200, { invites: view.store.invites(deps.now) }))
 }
 
-/** `DELETE /v1/spaces/{id}/invites/{invite_id}`: declines or cancels an invite, with its join request. */
+/**
+ * `DELETE /v1/spaces/{id}/invites/{invite_id}`: declines or cancels an invite, with its join request. An expired invite
+ * that `maintain` has not dropped yet is `404`, as it is to every other call.
+ */
 export function deleteInvite(
 	view: SpaceView,
 	_request: CoreRequest,
-	_deps: Deps,
+	deps: Deps,
 	inviteId: string,
 ): Outcome {
-	if (view.store.invite(inviteId) === undefined) return outcomeOf(refuse(404, "not-found"))
+	const invite = view.store.invite(inviteId)
+	if (invite === undefined || invite.expires_at <= deps.now)
+		return outcomeOf(refuse(404, "not-found"))
 	view.store.deleteInvite(inviteId)
 	return outcomeOf(reply(200, { deleted: true }))
 }

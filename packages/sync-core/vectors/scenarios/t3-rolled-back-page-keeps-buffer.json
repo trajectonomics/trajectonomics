@@ -1,0 +1,221 @@
+{
+  "id": "t3-rolled-back-page-keeps-buffer",
+  "threat": "T3",
+  "description": "The relay serves pages that roll the device back in two ways: a cursor behind the highest seq the device has seen (step 1), and a first change at or below it (step 2). Each gets a warning and changes nothing, so the open sync still holds the change of step 0. The page that moves forward settles both changes (step 3).",
+  "start": {
+    "me": "acc-ana",
+    "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
+    "spaceId": "d217bfb964594d4ba7ec4c4332e6e8ee",
+    "log": {
+      "log": "ana-bo"
+    },
+    "keys": [
+      {
+        "epoch": 1,
+        "spaceKey": "3919587465134eb2918c3a31d3c7ba5673094455ca019da941cb16c7b9005356",
+        "indexKey": "73b1da8f4abad49bdff9d599de73a03129c713b3c6a72ff1b31cd6977c3f7256"
+      }
+    ],
+    "records": [
+      {
+        "type": "transaction",
+        "id": "t1",
+        "fields": {
+          "amount": [
+            1500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "rice",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      },
+      {
+        "type": "transaction",
+        "id": "t2",
+        "fields": {
+          "amount": [
+            2500,
+            "01a252855700000000000000000000a1"
+          ],
+          "memo": [
+            "taxi",
+            "01a252855700000000000000000000a1"
+          ]
+        }
+      }
+    ],
+    "highestSeq": 4,
+    "clock": "01a252f249a0000000000000000000a1",
+    "nowMs": 1796688000000,
+    "firstPull": false,
+    "bundle": null
+  },
+  "steps": [
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Acw41QEMK-xa-3YpH_iLNvUe78l0XyU-3J16G8yDj9qC5_4dX-PqzbgI750VjYCiUc0ZVxbHFBK4sk2ezdqk4qOmESTorEpK6xrEMZoiV3Ag024TPvBfyC0kRVkjh2SxE55dtnBTNbyzLaeqCgPasB-OOMQGiIF_tL7YNnt1h4zjS_O-AlIBcB6SosJOkY3MI1SN6G4-6CaN2T6Jj7f3i38V_FsvrePELdHBPAtXAJUTfWU_eCPR1SYU4SQycl5DASGcXrxZ1Bt3y12fo3oZu7FPn5V6eMiElgscCU8",
+            "signature": "xmAjli7WGBqTi9ar4C6NJqk6xarKJKl9ZntwieNwayiM5IHX-UJ-Ct7-kmV6aoDE1LlH56NB73nsTm1Z9_6_Bw"
+          }
+        ],
+        "cursor": 5,
+        "more": true
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [],
+        "cursor": 4,
+        "more": true
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 5,
+            "blind_id": "0bJhvLAjG1mnu-_C5UEzbQ",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "Acw41QEMK-xa-3YpH_iLNvUe78l0XyU-3J16G8yDj9qC5_4dX-PqzbgI750VjYCiUc0ZVxbHFBK4sk2ezdqk4qOmESTorEpK6xrEMZoiV3Ag024TPvBfyC0kRVkjh2SxE55dtnBTNbyzLaeqCgPasB-OOMQGiIF_tL7YNnt1h4zjS_O-AlIBcB6SosJOkY3MI1SN6G4-6CaN2T6Jj7f3i38V_FsvrePELdHBPAtXAJUTfWU_eCPR1SYU4SQycl5DASGcXrxZ1Bt3y12fo3oZu7FPn5V6eMiElgscCU8",
+            "signature": "xmAjli7WGBqTi9ar4C6NJqk6xarKJKl9ZntwieNwayiM5IHX-UJ-Ct7-kmV6aoDE1LlH56NB73nsTm1Z9_6_Bw"
+          }
+        ],
+        "cursor": 6,
+        "more": true
+      }
+    },
+    {
+      "relay": "pull",
+      "response": {
+        "changes": [
+          {
+            "seq": 6,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
+            "epoch": 1,
+            "author": "acc-bo",
+            "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
+            "ciphertext": "ARdzE6KAosZRdRlx4SDkbRyYZMIdDJQiHLPrR7nWKaCjIeQQoGoH1twMxcndDYLWZf3ehtv6S_PCU_e8TZZWLasW0veVct8K752UzQ8abOMc4cdkMCab-T1Q7LckkxRrzldVCFM4RbF1S3wwaMK3MrWspDV56FRbfe_bZhUxjMY3sxiozZ67JruxWxyD2bPqYJn45GLtMX5RduiQ1mDVqL14sDMPeOe7D-sOMHhHcH_jSdO4MU4MzVRghVZrPRTEX-Ym8SAe00lQHIzzTuCGwQlZQ1-Sw58wPxiUuMA",
+            "signature": "b-152YCBaQ-PGf91E65tRykgrF5HI_Clje-THKrV5hvd-exduLt4BsDAvM8WhgOM92MJqQQeVyVbVEUq_ip1Cw"
+          }
+        ],
+        "cursor": 6,
+        "more": false
+      }
+    }
+  ],
+  "expect": {
+    "steps": [
+      [],
+      [
+        {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ],
+      [
+        {
+          "verdict": "warned",
+          "problem": "rolled-back"
+        }
+      ],
+      [
+        {
+          "verdict": "applied",
+          "seq": 5
+        },
+        {
+          "verdict": "applied",
+          "seq": 6
+        }
+      ]
+    ],
+    "state": {
+      "records": [
+        {
+          "type": "transaction",
+          "id": "t1",
+          "fields": {
+            "amount": [
+              1500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "rice",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t2",
+          "fields": {
+            "amount": [
+              2500,
+              "01a252855700000000000000000000a1"
+            ],
+            "memo": [
+              "taxi",
+              "01a252855700000000000000000000a1"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t3",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
+        },
+        {
+          "type": "transaction",
+          "id": "t4",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
+        }
+      ],
+      "held": [],
+      "quarantined": [],
+      "waiting": [],
+      "pending": [],
+      "highestSeq": 6,
+      "log": {
+        "n": 1,
+        "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
+      },
+      "epochs": [
+        1
+      ],
+      "bundleVersion": null,
+      "clock": "01a252f2bed0000000000000000000a1",
+      "stateHash": "9d5d6f36239b2c152b888cba14082bd1ffcf1d8d6aca3f825aaab12a2bc410b7"
+    }
+  }
+}

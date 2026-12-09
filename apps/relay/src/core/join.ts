@@ -57,11 +57,11 @@ export function joinStatus(
 export function clearJoin(
 	view: SpaceView,
 	_request: CoreRequest,
-	_deps: Deps,
+	deps: Deps,
 	inviteId: string,
 ): Outcome {
 	const invite = view.store.invite(inviteId)
-	if (invite === undefined || invite.request === null) {
+	if (invite === undefined || invite.expires_at <= deps.now || invite.request === null) {
 		return outcomeOf(refuse(404, "not-found"))
 	}
 	view.store.clearJoinRequest(inviteId)

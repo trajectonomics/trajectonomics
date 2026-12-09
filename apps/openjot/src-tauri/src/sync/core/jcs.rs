@@ -9,6 +9,11 @@ use super::errors::{SyncError, SyncErrorCode};
 /// The largest integer a canonical JSON value holds, 2^53 − 1 (ADR 0003, decision 4).
 pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
+/// The deepest a value may nest arrays and objects, the outermost container being level 1 (ADR 0011, decision 1).
+/// A container at level 65 is refused, even an empty one, before anything inside it is read. The same limit as
+/// `MAX_JSON_DEPTH` in `packages/sync-core/src/jcs.ts`.
+pub const MAX_JSON_DEPTH: usize = 64;
+
 /// An object's members in the order they were read. [`canonicalize`] sorts them.
 pub type JsonObject = Vec<(String, JsonValue)>;
 
@@ -154,11 +159,12 @@ pub fn object(members: Vec<(&str, JsonValue)>) -> JsonValue {
 
 /// RFC 8785 canonical JSON for the subset above. A float, an unsafe integer, a string with a lone
 /// surrogate, or an object with a repeated key has no canonical form here, so each returns
-/// `invalid-json-value`. The error never repeats the rejected value, because a value can be an
+/// `invalid-json-value`. So does a value nested past [`MAX_JSON_DEPTH`], which is checked before the
+/// walk descends into it. The error never repeats the rejected value, because a value can be an
 /// amount.
 pub fn canonicalize(value: &JsonValue) -> Result<String, SyncError> {
     let mut out = String::new();
-    write_value(value, &mut out)?;
+    write_value(value, &mut out, 0)?;
     Ok(out)
 }
 
@@ -166,7 +172,18 @@ fn refuse(message: &str) -> SyncError {
     SyncError::new(SyncErrorCode::InvalidJsonValue, message)
 }
 
-fn write_value(value: &JsonValue, out: &mut String) -> Result<(), SyncError> {
+/// The level of a container that `enclosing` arrays and objects hold. A level past [`MAX_JSON_DEPTH`] is refused
+/// before anything inside the container is written, so the depth of a value never sets the stack's limit.
+fn level_below(enclosing: usize) -> Result<usize, SyncError> {
+    let level = enclosing + 1;
+    if level > MAX_JSON_DEPTH {
+        return Err(refuse("a value nests deeper than 64 levels, which JCS refuses"));
+    }
+    Ok(level)
+}
+
+/// Writes one value. `enclosing` counts the arrays and objects that hold it.
+fn write_value(value: &JsonValue, out: &mut String, enclosing: usize) -> Result<(), SyncError> {
     match value {
         JsonValue::Null => out.push_str("null"),
         JsonValue::Bool(true) => out.push_str("true"),
@@ -183,21 +200,23 @@ fn write_value(value: &JsonValue, out: &mut String) -> Result<(), SyncError> {
         }
         JsonValue::Str(text) => write_string(text, out),
         JsonValue::Array(items) => {
+            let level = level_below(enclosing)?;
             out.push('[');
             for (index, item) in items.iter().enumerate() {
                 if index > 0 {
                     out.push(',');
                 }
-                write_value(item, out)?;
+                write_value(item, out, level)?;
             }
             out.push(']');
         }
-        JsonValue::Object(members) => write_object(members, out)?,
+        JsonValue::Object(members) => write_object(members, out, enclosing)?,
     }
     Ok(())
 }
 
-fn write_object(members: &JsonObject, out: &mut String) -> Result<(), SyncError> {
+fn write_object(members: &JsonObject, out: &mut String, enclosing: usize) -> Result<(), SyncError> {
+    let level = level_below(enclosing)?;
     let mut sorted: Vec<&(String, JsonValue)> = members.iter().collect();
     sorted.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
     out.push('{');
@@ -215,7 +234,7 @@ fn write_object(members: &JsonObject, out: &mut String) -> Result<(), SyncError>
         }
         write_string(key, out);
         out.push(':');
-        write_value(value, out)?;
+        write_value(value, out, level)?;
         previous = Some(key.as_str());
     }
     out.push('}');
@@ -251,6 +270,30 @@ mod tests {
 
     fn text(value: &str) -> JsonValue {
         JsonValue::Str(value.to_string())
+    }
+
+    #[test]
+    fn canonicalizes_64_levels_and_refuses_level_65_even_when_empty() {
+        let arrays = |depth: usize| {
+            (1..depth).fold(JsonValue::Array(Vec::new()), |value, _| {
+                JsonValue::Array(vec![value])
+            })
+        };
+        assert_eq!(
+            canonicalize(&arrays(64)).unwrap(),
+            format!("{}{}", "[".repeat(64), "]".repeat(64))
+        );
+        assert_eq!(
+            canonicalize(&arrays(65)).unwrap_err().code,
+            SyncErrorCode::InvalidJsonValue
+        );
+        let objects_at_65 = (1..65).fold(JsonValue::Object(Vec::new()), |value, _| {
+            object(vec![("a", value)])
+        });
+        assert_eq!(
+            canonicalize(&objects_at_65).unwrap_err().code,
+            SyncErrorCode::InvalidJsonValue
+        );
     }
 
     #[test]

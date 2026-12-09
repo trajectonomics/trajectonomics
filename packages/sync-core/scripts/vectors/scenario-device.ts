@@ -2,8 +2,11 @@ import { tick } from "../../src/clock"
 import { checkDeletionNotice, type DeletionNotice } from "../../src/deletion"
 import { replayLog } from "../../src/index"
 import { type RecordState, setField } from "../../src/merge"
+import { endStateOf } from "./scenario-end-state"
 import { pull } from "./scenario-pull"
-import { type Device, endStateOf, headOf, keyOf, startDevice } from "./scenario-state"
+import { recheck } from "./scenario-recheck"
+import { clockStep, generationStep } from "./scenario-session"
+import { type Device, headOf, keyOf, startDevice } from "./scenario-state"
 import { bundleStep, envelope } from "./scenario-trust"
 import type { Outcome, Scenario, Step, Verdict } from "./scenario-types"
 
@@ -16,7 +19,7 @@ export async function runScenario(scenario: Scenario): Promise<Outcome> {
 }
 
 async function runStep(device: Device, step: Step): Promise<Verdict[]> {
-	if ("client" in step) return [edit(device, step)]
+	if ("client" in step) return clientStep(device, step)
 	switch (step.relay) {
 		case "pull":
 			return pull(device, step.response)
@@ -32,6 +35,19 @@ async function runStep(device: Device, step: Step): Promise<Verdict[]> {
 			return [{ verdict: "warned", problem: "unavailable" }]
 		case "space-deleted":
 			return [{ verdict: "warned", problem: "space-deleted" }]
+		case "generation":
+			return generationStep(device, step.generation)
+	}
+}
+
+function clientStep(device: Device, step: Extract<Step, { readonly client: string }>): Verdict[] {
+	switch (step.client) {
+		case "edit":
+			return [edit(device, step)]
+		case "recheck":
+			return recheck(device)
+		case "time":
+			return clockStep(device, step.nowMs)
 	}
 }
 
@@ -53,7 +69,7 @@ function adoptLog(device: Device, entries: unknown): Verdict[] {
 	return [{ verdict: "refused", problem: result.problem }]
 }
 
-/** A deletion notice: the owner's, over the current log head, clears the space's records and held changes; anything else is refused. */
+/** A deletion notice: the owner's, over the current log head, clears the space's records and every open change; anything else is refused. */
 function deletion(device: Device, notice: DeletionNotice): Verdict {
 	const result = checkDeletionNotice(notice, device.entries, {
 		spaceId: device.start.spaceId,
@@ -64,12 +80,13 @@ function deletion(device: Device, notice: DeletionNotice): Verdict {
 	device.held.length = 0
 	device.sync.length = 0
 	device.quarantined.length = 0
+	device.waiting.length = 0
 	return { verdict: "applied" }
 }
 
 /** A local edit: the clock ticks past the device's, and the field takes the value at the new clock. */
 function edit(device: Device, step: Extract<Step, { readonly client: "edit" }>): Verdict {
-	device.clock = tick(device.clock, device.start.nowMs)
+	device.clock = tick(device.clock, device.nowMs)
 	const key = keyOf(step.type, step.id)
 	const local: RecordState = device.records.get(key) ?? { type: step.type, id: step.id, fields: {} }
 	device.records.set(key, setField(local, step.field, step.value, device.clock))

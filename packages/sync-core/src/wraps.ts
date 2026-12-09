@@ -1,32 +1,19 @@
-import { concat, expectLength, fromHex, lengthPrefixed, type Random, toHex, utf8 } from "./bytes"
+import {
+	concat,
+	expectLength,
+	fromLowerHex,
+	lengthPrefixed,
+	type Random,
+	toHex,
+	utf8,
+} from "./bytes"
 import { SyncError } from "./errors"
 import { ARK_BYTES } from "./identity"
 import { LABELS } from "./labels"
-import type { Argon2Params } from "./password"
 import { hkdf, open, seal } from "./suite"
+import type { EmergencyWrap, RecoveryWrap } from "./wrap-types"
 
 const KEY_BYTES = 32
-
-/** A password wrap of the ARK. `argon2` is stored with it so a later suite can raise the cost. */
-export type PasswordWrap = {
-	readonly kind: "password"
-	readonly argon2: Argon2Params
-	readonly salt: string
-	readonly sealed: string
-}
-
-export type RecoveryWrap = {
-	readonly kind: "recovery"
-	readonly sealed: string
-}
-
-export type EmergencyWrap = {
-	readonly kind: "emergency"
-	readonly kitId: string
-	readonly sealed: string
-}
-
-export type Wrap = PasswordWrap | RecoveryWrap | EmergencyWrap
 
 /** Wraps the ARK under a 32-byte recovery key: KEK = HKDF(recovery key, info = recovery label). */
 export function wrapArkWithRecoveryKey(input: {
@@ -86,9 +73,9 @@ export function unwrapArkWithEmergencyKit(input: {
 	)
 }
 
-/** Opens a sealed wrap and checks that it held a 32-byte ARK. */
+/** Opens a sealed wrap and checks that it held a 32-byte ARK. The sealed hex is lowercase only (ADR 0011, decision 4). */
 export function openWrapped(sealedHex: string, key: Uint8Array, aad: Uint8Array): Uint8Array {
-	const ark = open({ key, sealed: fromHex(sealedHex), aad })
+	const ark = open({ key, sealed: fromLowerHex(sealedHex), aad })
 	if (ark.length !== ARK_BYTES) {
 		throw new SyncError("invalid-input", "a wrap did not hold a 32-byte account root key")
 	}
