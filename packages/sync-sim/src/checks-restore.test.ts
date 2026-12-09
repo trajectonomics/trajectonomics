@@ -132,6 +132,25 @@ describe("the restore check", () => {
 		expect(kindsOf(sim)).not.toContain("restore-missed")
 	})
 
+	test("a report re-stamping a record not replaced since the tick is restore-wrong", () => {
+		const sim = twoVersions()
+		sim.restores.push(entryOf(sim, 1))
+		report(sim, 1, [note("n-1", "one", FRESH, false), note("n-2", "new", FRESH, false)])
+		tickChecks(sim)
+		expect(kindsOf(sim)).toContain("restore-wrong")
+	})
+
+	test("a second report for a matched entry is restore-wrong, and counts once", () => {
+		const sim = twoVersions()
+		sim.restores.push(entryOf(sim, 1))
+		report(sim, 1, [note("n-1", "one", FRESH, false)])
+		tickChecks(sim)
+		report(sim, 1, [note("n-1", "one", FRESH, false)])
+		tickChecks(sim)
+		expect(sim.restoresMatched).toBe(1)
+		expect(kindsOf(sim)).toContain("restore-wrong")
+	})
+
 	test("an entry no report matched is restore-missed once settled", () => {
 		const sim = twoVersions()
 		sim.restores.push(entryOf(sim, 1))

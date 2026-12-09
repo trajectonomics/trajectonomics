@@ -10,7 +10,7 @@ import { targetOf } from "./target"
  */
 export function executeRestore(sim: Sim, event: EventOf<"restore">): void {
 	const device = targetOf(sim, event.device, event.space)
-	if (device === undefined) return
+	if (device === undefined || device.account !== sim.world.spaces[event.space]?.owner) return
 	if (!device.restore(sim, event.space, event.toTick)) return
 	sim.restores.push({
 		device: event.device,

@@ -1,7 +1,9 @@
-import { canonicalize, type FieldValue, type RecordState } from "@trajectonomics/sync-core"
-import type { RestoredReport } from "./device-restore-types"
+import type { RecordState } from "@trajectonomics/sync-core"
+import { expectedVersions, greatestClock } from "./checks-restore"
+import { recordProblem } from "./checks-restore-fields"
 import { keyOf } from "./record-key"
-import { addFailure, type ExpectedVersion, type RestoreEntry, type Sim } from "./sim-types"
+import type { RestoredReport } from "./seam"
+import { addFailure, type RestoreEntry, type Sim } from "./sim-types"
 
 /**
  * The generic restore check, after each tick: every report a device handed over must hold, for the
@@ -30,25 +32,22 @@ export function checkRestoresMissed(sim: Sim): void {
 }
 
 /**
- * The entries a report may match, in the order it tries them: its own device's unmatched ones, then
- * any other unmatched one, then those already matched (a clone's copy of an owed restore reports again).
- * A device can owe two restores to the same tick one after the other, so a report never takes an
- * entry another report has matched while one is left unmatched.
+ * The unmatched entries a report may match, its own device's first. Each entry is matched once: a
+ * device can owe two restores to the same tick one after the other, and each report takes its own.
  */
 function candidatesOf(sim: Sim, device: number, report: RestoredReport): RestoreEntry[] {
-	const named = sim.restores.filter(
-		(entry) => entry.space === report.space && entry.toTick === report.toTick,
-	)
-	const rank = (entry: RestoreEntry): number =>
-		entry.matched ? 2 : entry.device === device ? 0 : 1
-	return [...named].sort((a, b) => rank(a) - rank(b))
+	return sim.restores
+		.filter(
+			(entry) => !entry.matched && entry.space === report.space && entry.toTick === report.toTick,
+		)
+		.sort((a, b) => Number(a.device !== device) - Number(b.device !== device))
 }
 
 function matchReport(sim: Sim, device: number, report: RestoredReport): void {
 	const entries = candidatesOf(sim, device, report)
-	let problem = entries.length === 0 ? "no restore entry names this space and tick" : undefined
+	let problem = entries.length === 0 ? "no unmatched restore names this space and tick" : undefined
 	for (const entry of entries) {
-		problem = problemOf(entry, report.records)
+		problem = problemOf(entry, report.records) ?? extraProblem(sim, entry, report.records)
 		if (problem === undefined) {
 			entry.matched = true
 			sim.restoresMatched += 1
@@ -63,6 +62,35 @@ function matchReport(sim: Sim, device: number, report: RestoredReport): void {
 	)
 }
 
+/**
+ * A record a report holds beyond the entry's expected ones (one replaced after the event, before the
+ * device read the history) must still be one the store shows replaced since `toTick`, at its version
+ * then, with clocks above that version's own.
+ */
+function extraProblem(
+	sim: Sim,
+	entry: RestoreEntry,
+	records: readonly RecordState[],
+): string | undefined {
+	const expected = new Set(entry.expected.map(({ state }) => keyOf(state.type, state.id)))
+	const extras = records.filter((record) => !expected.has(keyOf(record.type, record.id)))
+	if (extras.length === 0) return undefined
+	const now = expectedVersions(sim, entry.space, entry.toTick)
+	const byKey = new Map(
+		now.map((version) => [keyOf(version.state.type, version.state.id), version]),
+	)
+	for (const record of extras) {
+		const version = byKey.get(keyOf(record.type, record.id))
+		if (version === undefined) {
+			return `space ${entry.space} ${record.type} ${record.id}: re-stamped, but not replaced since toTick ${entry.toTick}`
+		}
+		const own = { state: version.state, floor: greatestClock(version.state) }
+		const problem = recordProblem(entry, own, record)
+		if (problem !== undefined) return problem
+	}
+	return undefined
+}
+
 /** Why a report does not hold an entry's expected versions, or `undefined` when it holds them all. */
 function problemOf(entry: RestoreEntry, records: readonly RecordState[]): string | undefined {
 	const byKey = new Map(records.map((record) => [keyOf(record.type, record.id), record]))
@@ -71,43 +99,5 @@ function problemOf(entry: RestoreEntry, records: readonly RecordState[]): string
 		const problem = recordProblem(entry, expected, got)
 		if (problem !== undefined) return problem
 	}
-	return undefined
-}
-
-function recordProblem(
-	entry: RestoreEntry,
-	expected: ExpectedVersion,
-	got: RecordState | undefined,
-): string | undefined {
-	const label = `space ${entry.space} ${expected.state.type} ${expected.state.id}`
-	if (got === undefined) return `${label}: record missing from the report`
-	for (const [name, field] of Object.entries(expected.state.fields)) {
-		const problem = fieldProblem(label, name, field, got.fields[name], expected.floor)
-		if (problem !== undefined) return problem
-	}
-	if (expected.state.fields["deleted"] === undefined) {
-		return fieldProblem(
-			label,
-			"deleted",
-			[false, expected.floor],
-			got.fields["deleted"],
-			expected.floor,
-		)
-	}
-	return undefined
-}
-
-function fieldProblem(
-	label: string,
-	name: string,
-	expected: FieldValue,
-	got: FieldValue | undefined,
-	floor: string,
-): string | undefined {
-	if (got === undefined) return `${label}: field ${name} missing`
-	if (canonicalize(got[0]) !== canonicalize(expected[0])) {
-		return `${label}: field ${name} has the wrong value`
-	}
-	if (!(got[1] > floor)) return `${label}: field ${name} clock ${got[1]} is not above ${floor}`
 	return undefined
 }

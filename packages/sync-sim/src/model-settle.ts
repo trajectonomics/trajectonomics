@@ -63,16 +63,25 @@ export function drainedOf(sim: Sim, device: Device): boolean {
 	if (device.outstanding !== undefined) return false
 	return [...device.spaces.values()].every(
 		(space) =>
-			space.restore === undefined &&
+			(space.restore === undefined || waitsOnClock(space)) &&
 			space.cleanEpoch === sim.epoch &&
 			(isBlocked(space) || space.dirty.size === 0 || !isWriter(sim, device, space.index)),
 	)
 }
 
-/** The device's part of the quiet check: no held pull and no quarantined clock left. */
+/**
+ * An owed restore whose re-stamp waits for a quarantined clock: like a blocked push, it waits for the
+ * settle's clock shift, so it does not hold up the drain that comes before the shift.
+ */
+function waitsOnClock(space: DeviceSpace): boolean {
+	return space.restore?.phase === "restamp" && space.quarantine.length > 0
+}
+
+/** The device's part of the quiet check: no held pull, no quarantined clock and no owed restore left. */
 export function quietOf(device: Device): boolean {
 	return [...device.spaces.values()].every(
-		(space) => space.held.length === 0 && space.quarantine.length === 0,
+		(space) =>
+			space.held.length === 0 && space.quarantine.length === 0 && space.restore === undefined,
 	)
 }
 

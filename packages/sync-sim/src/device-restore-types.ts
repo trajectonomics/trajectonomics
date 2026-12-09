@@ -1,5 +1,3 @@
-import type { RecordState } from "@trajectonomics/sync-core"
-
 /** A restore this device owes in a space: read the history, pull, then re-stamp from the rows kept. */
 export type OwedRestore = {
 	readonly toTick: number
@@ -18,9 +16,4 @@ export type HistoryRow = {
 	readonly seq: number
 }
 
-/** What a finished restore hands the checker: the re-stamped states, one per record it restored. */
-export type RestoredReport = {
-	readonly space: number
-	readonly toTick: number
-	readonly records: readonly RecordState[]
-}
+export type { RestoredReport } from "./seam"

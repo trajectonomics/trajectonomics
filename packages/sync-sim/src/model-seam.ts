@@ -71,12 +71,9 @@ export class ModelSimDevice implements SimDevice {
 		syncOf(sim, this.model, space, kind)
 	noteDevice: (sim: Sim, space: number) => void = (sim, space) =>
 		noteDeviceOf(sim, this.model, space)
-	restore(sim: Sim, space: number, toTick: number): boolean {
-		return restoreOf(sim, this.model, space, toTick)
-	}
-	takeRestored(): readonly RestoredReport[] {
-		return takeRestoredReports(this.model)
-	}
+	restore: (sim: Sim, space: number, toTick: number) => boolean = (sim, space, toTick) =>
+		restoreOf(sim, this.model, space, toTick)
+	takeRestored: () => readonly RestoredReport[] = () => takeRestoredReports(this.model)
 	busy: () => boolean = () => this.model.outstanding !== undefined
 	dirtyCount: (space: number) => number = (space) => this.model.spaces.get(space)?.dirty.size ?? 0
 	holdsSomething: () => boolean = () =>

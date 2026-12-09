@@ -1,5 +1,4 @@
 import type { Clock, JsonValue, LogState, RecordState } from "@trajectonomics/sync-core"
-import type { RestoredReport } from "./device-restore-types"
 import type { Reply } from "./relay"
 import type { Sim } from "./sim-types"
 
@@ -11,6 +10,13 @@ export type SpaceCopy = {
 	readonly records: readonly RecordState[]
 	readonly dirty: number
 	readonly state: LogState | undefined
+}
+
+/** What a finished restore hands the checker: the re-stamped states, one per record it restored. */
+export type RestoredReport = {
+	readonly space: number
+	readonly toTick: number
+	readonly records: readonly RecordState[]
 }
 
 /** The fields one edit sets, each with its value, in the order their clocks are ticked. */

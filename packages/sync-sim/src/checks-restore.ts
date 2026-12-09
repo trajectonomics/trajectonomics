@@ -58,7 +58,8 @@ function floorOf(
 	return floor
 }
 
-function greatestClock(state: RecordState): string {
+/** The greatest field clock of a record. */
+export function greatestClock(state: RecordState): string {
 	let greatest = ""
 	for (const field of Object.values(state.fields)) if (field[1] > greatest) greatest = field[1]
 	return greatest
