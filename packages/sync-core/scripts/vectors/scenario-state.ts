@@ -24,10 +24,15 @@ export type Candidate = {
 	readonly cause?: number | "restore" | undefined
 }
 
-/** A change whose clock is too far ahead. It keeps its seq, author, cause and decrypted record until a recheck releases it. */
+/**
+ * A change whose clock is too far ahead. It keeps its seq, author, blind id, cause and decrypted record
+ * until a recheck releases it (or a newer change for its blind id supersedes it).
+ */
 export type Quarantined = {
 	readonly seq: number
 	readonly author: string
+	/** The wire blind id as lowercase hex, so a later change for the same blind id can supersede it. */
+	readonly blind: string
 	readonly record: RecordState
 	readonly cause?: number | "restore" | undefined
 }

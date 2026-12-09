@@ -11,13 +11,16 @@ import { canonicalize, type JsonValue } from "../../src/jcs"
 import { mergeRecords, type RecordState } from "../../src/merge"
 import { checkOne, MAX_WAITING, waits } from "./scenario-check"
 import { type Candidate, type Checked, type Device, keyOf } from "./scenario-state"
+import { supersede } from "./scenario-supersede"
 import type { Verdict } from "./scenario-types"
 
 /**
  * A pull page. Its refusals get their verdicts now, a clock too far ahead is quarantined, a refusal that
  * may clear is kept waiting, and its candidates wait in the device's sync. The page that ends the sync
  * (`more: false`) holds whole authors over every candidate of the sync, then settles each candidate in
- * seq order, so a split mass change is held as one. A page never releases a quarantined change.
+ * seq order, so a split mass change is held as one. A page never releases a quarantined change. Every
+ * change the page carries supersedes each waiting or quarantined change with the same blind id and a
+ * lower seq, refused or not, before the new change is booked (and gives no verdict for doing so).
  */
 export function pull(device: Device, response: unknown): Verdict[] {
 	const page = validatePullResponse(response)
@@ -27,9 +30,15 @@ export function pull(device: Device, response: unknown): Verdict[] {
 	if (cursor < device.highestSeq || (first !== undefined && first.seq <= device.highestSeq)) {
 		return [{ verdict: "warned", problem: "rolled-back" }]
 	}
+	// The checks read nothing that booking changes (records move only at settle, after the page), so
+	// they run first; booking then runs in page order, supersede before each change's own booking.
 	const checked = changes.map((change) => ({ change, item: checkOne(device, change) }))
-	const refusals = checked.flatMap(({ change, item }) => refusalOf(device, change, item))
-	device.sync.push(...checked.flatMap(({ item }) => ("candidate" in item ? [item.candidate] : [])))
+	const refusals: Verdict[] = []
+	for (const { change, item } of checked) {
+		supersede(device, change)
+		refusals.push(...refusalOf(device, change, item))
+		if ("candidate" in item) device.sync.push(item.candidate)
+	}
 	device.highestSeq = cursor
 	if (more) return refusals
 	return [...refusals, ...settleSync(device)].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
@@ -39,9 +48,8 @@ export function pull(device: Device, response: unknown): Verdict[] {
 function refusalOf(device: Device, change: PulledChange, item: Checked): Verdict[] {
 	if (!("refused" in item)) return []
 	if (item.quarantine !== undefined) device.quarantined.push(item.quarantine)
-	if (waits(device, change, item.refused) && device.waiting.length < MAX_WAITING) {
-		device.waiting.push({ seq: change.seq, change })
-	}
+	const waitsNow = waits(device, change, item.refused) && device.waiting.length < MAX_WAITING
+	if (waitsNow) device.waiting.push({ seq: change.seq, change })
 	return [{ verdict: "refused", seq: item.seq, problem: item.refused }]
 }
 

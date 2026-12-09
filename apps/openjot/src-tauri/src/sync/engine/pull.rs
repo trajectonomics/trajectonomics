@@ -273,22 +273,19 @@ pub(super) fn waits(state: &EngineState, change: &PulledChange, problem: &str) -
         && !state.known_heads.contains(&to_hex(&change.log_head))
 }
 
-/// Parks a waiting change, unless it is already parked or the list is full: past [`MAX_WAITING`] it is only refused.
+/// Parks a waiting change, unless the list is full: past [`MAX_WAITING`] it is only refused. There is no
+/// duplicate check, because within one storage generation each seq is booked at most once (a page's seqs
+/// strictly ascend past the highest seq, a recheck moves each entry once, and a new generation or a
+/// `pull-too-large` abort drops every entry whose seq can come again), so the same seq cannot be parked twice.
 pub(super) fn wait(state: &mut EngineState, seq: i64, blind: String, change: Option<Value>) {
-    let parked = state
-        .waiting
-        .iter()
-        .any(|item| item.seq == seq && item.blind == blind);
-    if !parked && state.waiting.len() < MAX_WAITING {
+    if state.waiting.len() < MAX_WAITING {
         state.waiting.push(Waiting { seq, blind, change });
     }
 }
 
-/// Books a quarantined change, unless its seq is already quarantined (a sync that was rolled back comes again).
+/// Books a quarantined change in both lists. There is no duplicate check, for the same reason as [`wait`]:
+/// within one storage generation each seq is booked at most once, so it cannot be quarantined twice.
 pub(super) fn quarantine(state: &mut EngineState, candidate: Candidate) {
-    if state.quarantined.contains(&candidate.seq) {
-        return;
-    }
     state.quarantined.push(candidate.seq);
     state.quarantined_changes.push(candidate);
 }

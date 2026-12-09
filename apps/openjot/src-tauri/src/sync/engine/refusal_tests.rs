@@ -1093,9 +1093,11 @@ fn a_waiting_change_whose_clock_is_a_day_ahead_when_checked_again_is_quarantined
         epoch: json!(1),
         envelope: json!(to_base64url(&envelope.sealed)),
     });
-    // Checked two days before the change's clock, the device refuses that clock, so the change is quarantined.
+    // Checked two days before the change's clock, the device refuses that clock, so the change is
+    // quarantined — with no verdict: a recheck verdicts only a change that leaves the parked state for
+    // good, and this one only moved from waiting to the quarantine (#1554, item 2).
     let early = run_at(&mut third, Input::Recheck, NOW_MS - 2 * DAY_MS);
-    assert_eq!(refusals(&early), vec![(Some(9), "clock-ahead".to_string())]);
+    assert!(refusals(&early).is_empty());
     assert_eq!(third.state.quarantined, vec![9]);
     assert!(third.state.waiting.is_empty());
     // Once the device's clock is within a day of it, the recheck releases the change and applies it.
