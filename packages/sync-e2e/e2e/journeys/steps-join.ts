@@ -4,7 +4,7 @@ import { join } from "node:path"
 import type { PhoneSetup } from "../../src/finish"
 import type { World } from "../../src/world"
 import { type Books, ownBooksSql } from "./books"
-import { RECOVERY_KEY } from "./steps"
+import { RECOVERY_KEY, registerRecoveryKey } from "./steps"
 import { newRecordsSql } from "./steps-records"
 
 /** B's own account and category: ids the seed does not use, so the join merges two sets of books. */
@@ -21,9 +21,9 @@ function isSuccess(status: number): boolean {
 /**
  * A turn-on whose space request is refused after the keys are on the relay. It fails with no keystore on the
  * phone, and the next turn-on resumes with the same password (`docs/sync-adapter.md`, "Decided where the design
- * was silent": a partial turn-on is resumed).
+ * was silent": a partial turn-on is resumed). Returns the recovery key the resumed turn-on was shown.
  */
-export async function interruptedTurnOn(a: PhoneSetup, world: World): Promise<void> {
+export async function interruptedTurnOn(a: PhoneSetup, world: World): Promise<string> {
 	a.proxy.failNext({ method: "POST", path: /^\/v1\/spaces$/, mode: "refuse" })
 	const refused = await a.phone.tryRun("turn-on", {
 		relayUrl: a.relayUrl,
@@ -36,7 +36,8 @@ export async function interruptedTurnOn(a: PhoneSetup, world: World): Promise<vo
 	expect(existsSync(join(a.phone.dir, "keystore"))).toBe(false)
 	const key = await a.phone.turnOn(a.relayUrl, world.token, world.password)
 	expect(key).toMatch(RECOVERY_KEY)
-	world.secret("recovery key", key)
+	registerRecoveryKey(world, key)
+	return key
 }
 
 /** B writes its own account, category and records before it joins the account. */
@@ -66,4 +67,8 @@ export async function lostFirstPush(b: PhoneSetup): Promise<void> {
 	const again = await b.phone.sync()
 	expect(again.state).toBe("idle")
 	expect(again.problem).toBeNull()
+	const pushes = b.proxy
+		.records()
+		.filter((e) => e.method === "POST" && /\/push$/.test(e.path) && isSuccess(e.status))
+	expect(pushes).toHaveLength(1)
 }

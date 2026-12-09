@@ -16,7 +16,7 @@ export const existingDataJoinsAndResumes: Journey = {
 	async run(world) {
 		const a = world.phone("a")
 		await seedBooks(a, world)
-		await interruptedTurnOn(a, world)
+		const key = await interruptedTurnOn(a, world)
 		expectNoProblem(await a.phone.sync(), "A")
 		const b = world.phone("b")
 		await ownRecordsOf(b, world)
@@ -38,5 +38,9 @@ export const existingDataJoinsAndResumes: Journey = {
 		expectSame(a, b)
 		expectRecordIds(a, [...joined, A_LATER])
 		expectRecordIds(b, [...joined, A_LATER])
+		const c = world.phone("c")
+		await c.phone.addPhone(c.relayUrl, world.token, { recoveryKey: key })
+		await syncBoth(a, c)
+		expectSame(a, c)
 	},
 }

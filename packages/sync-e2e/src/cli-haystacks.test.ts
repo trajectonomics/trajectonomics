@@ -36,7 +36,7 @@ function setupWith(files: Record<string, string>): CliSetup {
 }
 
 const leaksIn = (setup: CliSetup, needle: Needle): string[] =>
-	findLeaks([needle], cliHaystacks(setup)).map((leak) => leak.haystack)
+	findLeaks([needle], cliHaystacks(setup, TOKEN.text)).map((leak) => leak.haystack)
 
 describe("a CLI device's haystacks", () => {
 	test("the ledger and its copies skip data needles but never secrets", () => {
