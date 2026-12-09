@@ -26,6 +26,8 @@ use crate::sync::core::wire_join::{JoinRequest, PendingRequest, validate_join_re
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::engine::test_relay::{Refusal, TestRelay};
 
+mod members;
+
 const ORIGIN: &str = "https://relay.test";
 const TOKEN: &str = "relay-token";
 /// A sync password that passes the rule: 12 to 1024 code points, and a zxcvbn score of 4.
