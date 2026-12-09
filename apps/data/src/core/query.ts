@@ -17,6 +17,8 @@ export type UsageFilter = {
 	to: string | null
 	plan: string | null
 	model: string | null
+	/** Free-route (`-free`) models included; the reads leave them out unless asked. */
+	includeFree: boolean
 }
 
 /** A validated usage query: filters plus the `asOf` the response reports. */
@@ -42,12 +44,10 @@ function invalid(code: QueryErrorCode, message: string): { ok: false; error: Que
 export function checkDate(params: URLSearchParams, name: string, maxDay: string): Check {
 	const value = params.get(name)
 	if (value === null) return { ok: true, value }
-	if (!isDateString(value)) {
+	if (!isDateString(value))
 		return invalid("INVALID_DATE", `${name} must be a real YYYY-MM-DD date.`)
-	}
-	if (value < MIN_QUERY_DAY || value > maxDay) {
+	if (value < MIN_QUERY_DAY || value > maxDay)
 		return invalid("INVALID_DATE", `${name} must be between ${MIN_QUERY_DAY} and ${maxDay}.`)
-	}
 	return { ok: true, value }
 }
 
@@ -71,34 +71,17 @@ function checkModel(params: URLSearchParams): Check {
 function rangeCheck(from: string, upper: string): QueryResult | null {
 	if (from > upper) return invalid("INVALID_RANGE", "from must not be after to.")
 	const span = (Date.parse(`${upper}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / DAY_MS
-	if (span > MAX_QUERY_SPAN_DAYS) {
+	if (span > MAX_QUERY_SPAN_DAYS)
 		return invalid("INVALID_RANGE", `The range must span at most ${MAX_QUERY_SPAN_DAYS} days.`)
-	}
 	return null
 }
 
-/** Resolves the effective day window and the asOf the answer reports. */
-function buildQuery(
-	from: string | null,
-	to: string | null,
-	asOf: string | null,
-	plan: string | null,
-	model: string | null,
-	nowMs: number,
-	series: string,
-): QueryResult {
-	const today = new Date(nowMs).toISOString().slice(0, 10)
+/** The effective day window: `to` capped at `asOf`, `from` defaulting to today back a span. */
+function resolveWindow(from: string | null, to: string | null, asOf: string | null, today: string) {
 	const upper = asOf !== null && asOf < (to ?? today) ? asOf : (to ?? today)
 	const lower = from ?? addDays(upper, -DEFAULT_QUERY_SPAN_DAYS)
 	const range = rangeCheck(lower, upper)
-	if (range !== null) return range
-	return {
-		ok: true,
-		query: {
-			filter: { series, from: lower, to: upper, plan, model },
-			asOf: asOf ?? today,
-		},
-	}
+	return range !== null ? range : { lower, upper }
 }
 
 /** Validates the read API's query parameters against the plan table and the calendar. */
@@ -116,5 +99,21 @@ export function parseUsageQuery(url: URL, nowMs: number, series: string): QueryR
 	if (!plan.ok) return plan
 	const model = checkModel(params)
 	if (!model.ok) return model
-	return buildQuery(from.value, to.value, asOf.value, plan.value, model.value, nowMs, series)
+	const window = resolveWindow(from.value, to.value, asOf.value, today)
+	if ("ok" in window) return window
+	const { lower, upper } = window
+	return {
+		ok: true,
+		query: {
+			filter: {
+				series,
+				from: lower,
+				to: upper,
+				plan: plan.value,
+				model: model.value,
+				includeFree: params.get("free") === "1",
+			},
+			asOf: asOf.value ?? today,
+		},
+	}
 }

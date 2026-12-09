@@ -1,4 +1,3 @@
-import { withoutFreeModels } from "../lib/free-models"
 import type { Health, PeaksPayload, UsagePayload } from "../lib/types"
 import { type DayWindow, lastDays, utcDay } from "../lib/window"
 import { loadOverview } from "./api"
@@ -14,11 +13,14 @@ export class OverviewState {
 	peaks = $state<PeaksPayload | null>(null)
 	requestedAsOf = $state<string | null>(null)
 	days = $state<DayWindow | null>(null)
+	/** Free-route models included in the usage read; the page hides them unless asked. */
+	includeFree = false
 	#run = 0
 
-	async load(asOf: string | null = this.requestedAsOf): Promise<void> {
+	async load(asOf: string | null = this.requestedAsOf, free = this.includeFree): Promise<void> {
 		const run = ++this.#run
 		this.requestedAsOf = asOf
+		this.includeFree = free
 		this.status = "loading"
 		this.usage = null
 		this.health = null
@@ -26,9 +28,9 @@ export class OverviewState {
 		const window = lastDays(asOf ?? utcDay(Date.now()))
 		this.days = window
 		try {
-			const result = await loadOverview(window, asOf)
+			const result = await loadOverview(window, asOf, free)
 			if (run !== this.#run) return
-			this.usage = { ...result.usage, rows: withoutFreeModels(result.usage.rows) }
+			this.usage = result.usage
 			this.health = result.health
 			this.peaks = result.peaks
 			this.days = lastDays(result.usage.asOf)

@@ -1,4 +1,3 @@
-import { withoutFreeModels } from "../lib/free-models"
 import type { HourlyPayload } from "../lib/hourly-types"
 import {
 	type BucketKind,
@@ -22,6 +21,12 @@ export class LogState {
 	hourly = $state<HourlyPayload | null>(null)
 	requestedAsOf = $state<string | null>(null)
 	period = $state<PeriodKey>(DEFAULT_PERIOD)
+	/** Free-route models included in the reads; the page hides them unless asked. */
+	includeFree = $state(
+		typeof window === "undefined"
+			? false
+			: new URLSearchParams(window.location.search).get("free") === "1",
+	)
 	bucket = $state<BucketKind>(resolveBucket(DEFAULT_PERIOD, null))
 	days = $state<DayWindow | null>(null)
 	#run = 0
@@ -35,9 +40,9 @@ export class LogState {
 		const window = periodWindow(this.period, asOf ?? utcDay(Date.now()))
 		this.days = window
 		try {
-			const result = await loadLog(window, asOf, this.bucket)
+			const result = await loadLog(window, asOf, this.bucket, this.includeFree)
 			if (run !== this.#run) return
-			this.usage = { ...result.usage, rows: withoutFreeModels(result.usage.rows) }
+			this.usage = result.usage
 			this.health = result.health
 			this.hourly = result.hourly
 			this.status = "ready"
@@ -45,6 +50,21 @@ export class LogState {
 			if (run !== this.#run) return
 			this.status = "error"
 		}
+	}
+
+	/** Toggles free-route models; the address keeps `free=1` so the view stays shareable. */
+	setFree(free: boolean): void {
+		this.includeFree = free
+		const params = new URLSearchParams(window.location.search)
+		if (free) params.set("free", "1")
+		else params.delete("free")
+		const search = params.toString()
+		window.history.replaceState(
+			null,
+			"",
+			`${window.location.pathname}${search === "" ? "" : `?${search}`}${window.location.hash}`,
+		)
+		void this.load()
 	}
 
 	/** Switches the view to a period and bucket, resolving a bucket the period cannot fill. */

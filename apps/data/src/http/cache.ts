@@ -6,9 +6,9 @@ export type CacheLike = {
 	put(request: Request, response: Response): Promise<void>
 }
 
-const USAGE_PARAMS = ["asOf", "from", "model", "plan", "to"] as const
+const USAGE_PARAMS = ["asOf", "from", "model", "plan", "to", "free"] as const
 /** The hourly read takes the day window and the as-of cap, and nothing else. */
-const HOURLY_PARAMS = ["asOf", "from", "to"] as const
+const HOURLY_PARAMS = ["asOf", "from", "to", "free"] as const
 /** The peaks endpoint reads one parameter; its cache key keeps only that. */
 const PEAKS_PARAMS = ["asOf"] as const
 

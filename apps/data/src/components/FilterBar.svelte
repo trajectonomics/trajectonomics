@@ -6,6 +6,7 @@ import {
 	modelsFilterLabel,
 	plansFilterLabel,
 	tiersFilterLabel,
+	toggleKey,
 	toggleModelKey,
 } from "../lib/filter-summary"
 import { ALL_MODELS, type ModelChoice, type ModelSelection } from "../lib/model-selection"
@@ -29,9 +30,11 @@ let {
 	modelSelection,
 	modelPreset,
 	confidentModels,
+	showFree,
 	count,
 	onplans,
 	onmodels,
+	onfree,
 }: {
 	groups: SelectorGroup[]
 	modelGroups: FilterGroup[]
@@ -46,6 +49,9 @@ let {
 	count: string
 	onplans: (selection: Selection) => void
 	onmodels: (selection: ModelChoice) => void
+	/** Whether free-route models are included; the tick reloads the usage read. */
+	showFree: boolean
+	onfree: (free: boolean) => void
 } = $props()
 
 const preset = $derived(activePreset(selection, groups))
@@ -92,13 +98,6 @@ function keysOf(plan: string): string[] {
  * every key, so a toggle from either starts from every key; the Plans menu does the same for a
  * whole plan in `togglePlan`.
  */
-function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
-	const next = new Set(current === null || current === ALL ? base : current)
-	if (next.has(key)) next.delete(key)
-	else next.add(key)
-	return next
-}
-
 function tierChecked(key: string): boolean {
 	return isSelected(selection, key)
 }
@@ -176,5 +175,9 @@ function togglePlan(plan: string): void {
 			<p class="filter-note">Models filter the Limits section.</p>
 		{/snippet}
 	</FilterMenu>
+	<label class="filter-option free-toggle">
+		<input type="checkbox" checked={showFree} onchange={(event) => onfree(event.currentTarget.checked)} />
+		<span>Include free models</span>
+	</label>
 	<span class="filter-count">{count}</span>
 </div>

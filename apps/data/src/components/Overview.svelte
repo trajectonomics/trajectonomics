@@ -6,6 +6,7 @@ import { OverviewState } from "../client/overview.svelte"
 import { cacheRateRows } from "../lib/cache-rate"
 import { daysFromCollection } from "../lib/collecting"
 import { barCountText } from "../lib/filter-summary"
+import { withoutFreeModels } from "../lib/free-models"
 import { highConfidenceSelection } from "../lib/model-confidence"
 import { modelOptionGroups } from "../lib/model-options"
 import {
@@ -35,11 +36,13 @@ const overview = new OverviewState()
 const filters = new FilterState(typeof window === "undefined" ? "" : window.location.search)
 
 $effect(() => {
-	void overview.load(readAsOf(window.location.search))
+	void overview.load(readAsOf(window.location.search), filters.free)
 })
 
 const days = $derived(overview.days)
-const usageRows = $derived(overview.usage?.rows ?? [])
+const usageRows = $derived(
+	filters.free ? (overview.usage?.rows ?? []) : withoutFreeModels(overview.usage?.rows ?? []),
+)
 const peaks = $derived(overview.peaks?.plans ?? [])
 const totals = $derived(
 	overview.usage === null || days === null ? [] : planTotals(usageRows, days.to),
@@ -147,6 +150,11 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 						modelSelection={shownModels}
 						{modelPreset}
 						{confidentModels}
+						showFree={filters.free}
+						onfree={(free) => {
+							filters.setFree(free)
+							void overview.load(readAsOf(window.location.search), free)
+						}}
 						count={barCountText(filters.barCount.visible, filters.barCount.total)}
 						onplans={filters.setPlans}
 						onmodels={filters.setModels}

@@ -100,6 +100,11 @@ describe("GET /api/usage/hourly", () => {
 		expect(body.rows).toEqual([
 			{ hourUtc: "2026-11-24T10:00:00.000Z", plan: "opencode-go", tokensTotal: 700, requests: 1 },
 		])
+		const withFree = (await (
+			await read(context, "/api/usage/hourly?from=2026-11-24&to=2026-11-24&free=1")
+		).json()) as HourlyBody
+		const ten = withFree.rows.find((row) => row.hourUtc.endsWith("T10:00:00.000Z"))
+		expect(ten).toMatchObject({ tokensTotal: 2_500_700, requests: 2 })
 	})
 
 	test("carries no model, machine or contributor key", async () => {

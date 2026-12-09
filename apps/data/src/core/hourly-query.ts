@@ -46,5 +46,13 @@ export function parseHourlyQuery(url: URL, nowMs: number): HourlyResult {
 	const lower = from.value ?? upper
 	const range = rangeError(lower, upper)
 	if (range !== null) return { ok: false, error: range }
-	return { ok: true, query: { from: lower, to: upper, asOf: asOf.value ?? today } }
+	return {
+		ok: true,
+		query: {
+			from: lower,
+			to: upper,
+			asOf: asOf.value ?? today,
+			includeFree: params.get("free") === "1",
+		},
+	}
 }

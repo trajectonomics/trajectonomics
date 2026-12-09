@@ -22,7 +22,7 @@ export type RollupDbRow = {
 
 /** Reads the rollups the public API may serve, filtered by day, plan and model. */
 export async function readRollups(db: D1Database, filter: UsageFilter): Promise<RollupDbRow[]> {
-	const clauses = ["series = ?", "LOWER(model) NOT LIKE '%-free'"],
+	const clauses = ["series = ?", ...(filter.includeFree ? [] : ["LOWER(model) NOT LIKE '%-free'"])],
 		values: unknown[] = [filter.series]
 	if (filter.from !== null) {
 		clauses.push("day >= ?")

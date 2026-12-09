@@ -87,3 +87,11 @@ export function toggleModelKey(
 	const full = allIds.length > 0 && allIds.every((id) => next.has(id))
 	return full ? ALL_MODELS : next
 }
+
+/** Toggles one key in a plan or tier selection, starting from every key when nothing is chosen. */
+export function toggleKey(current: Selection, key: string, base: Iterable<string>): Set<string> {
+	const next = new Set(current === null || current === ALL ? base : current)
+	if (next.has(key)) next.delete(key)
+	else next.add(key)
+	return next
+}
