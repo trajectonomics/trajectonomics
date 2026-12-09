@@ -63,7 +63,8 @@ Serialised in camelCase (`#[serde(rename_all = "camelCase")]`):
 
 | Field | Meaning |
 |---|---|
-| `state` | `off`, `locked`, `idle`, `syncing`, `held`, `problem`, `needs-setup` |
+| `state` | `off`, `locked`, `idle`, `syncing`, `held`, `problem`, `deleted`, `needs-setup` |
+| `ledgerSpace` | the ledger space's id, or `null`; the screens keep a deleted space's seen mark under this id |
 | `problem` | the fixed code of the last run's problem, when the state is `problem`; else `null` |
 | `reason` | `restored-copy`, with `needs-setup`; else `null` |
 | `held` | one entry per author. `count` is every held change; `deleted` is how many of them set the record's `deleted` field to `true` (read from the engine state's `held_changes`) |
@@ -140,7 +141,8 @@ Two more ways in appear only when they matter:
 
 - a **dot** on the bottom navigation's Info button (`+page.svelte`, the button near line 4752) when
   the state is `held` or `needs-setup`, or `problem` with a `problem` other than `relay-unreachable`, or a
-  recovery key is not yet confirmed. The button's accessible name then adds `syncRowAttention`;
+  recovery key is not yet confirmed, or the state is `deleted` and its one-time notice has not been seen yet
+  (`syncDeleted.ts`). The button's accessible name then adds `syncRowAttention`;
 - a **card on Home** for `held` and `needs-setup` (section 5). A hold nobody notices leaves two
   phones different, so a dot alone is not enough.
 
@@ -159,7 +161,7 @@ Info (360px)                              Home, only when held
 ```
 
 Row subtitle, first match wins: recovery key not confirmed `syncRowFinish` · `off` `syncRowOff` ·
-`held` and `needs-setup` `syncRowAttention` · `problem` `syncRowProblem` · `syncing`
+`held` and `needs-setup` `syncRowAttention` · `problem`, `deleted` and `locked` `syncRowProblem` · `syncing`
 `syncRowSyncing` · else `syncRowOn`.
 
 ### Components
@@ -434,8 +436,21 @@ One shape in the middle says the state; one line under it; one button.
 | `idle` | `circle-check`, emerald | `syncUpToDate` | `syncNow` | yes |
 | `syncing` | `loader` spinning, brand | `syncSyncing` | `syncNow`, disabled | no |
 | `held` | the hold card (section 5) | | | yes |
+| `deleted` | `info`, muted | `syncDeletedStopped` (below) | none: never `syncNow` | yes |
 | `problem` | `info`, amber | by `problem`, below | `syncNow` | yes |
 | `needs-setup` | `rotate-ccw`, amber | `syncRestored` | `syncAddPhone` → `server`, then `unlock` | no |
+
+**Deleted:** the owner deleted this synced space and the engine accepted the owner's notice, so Sync has
+stopped for it. The screen shows one calm line, `syncDeletedStopped`, whenever it is open, the last-run line,
+and Turn off Sync — and no Sync now button, and no run starts in this state (`syncRunEnabled` excludes
+`deleted`, so nothing runs on open, on coming to the front, after a write, or every 5 minutes). The person is
+also told once, modelled on `copy-failed`: a one-time message, `syncDeletedNotice`, shown the first time the
+Sync screen opens in this state (dismissable with its Hide button). Opening the screen or dismissing the
+message marks it seen in localStorage (`openjot_sync_deleted_seen`, under the `ledgerSpace` id, or `1` when
+the status carries none; `syncDeleted.ts`), and the Info dot then stops. The mark is cleared when the state
+returns to `off`, `idle`, `held` or `needs-setup` (not on a transient `problem`), so a later deletion is
+told again. The one-time notice reassures the person that their records are still on this phone; a `410`
+that the log does not prove with the owner's notice stays `problem` with `space-deleted` (below).
 
 While any call is in flight the controller shows `syncing`. It never calls `sync_status` during a
 run, because the run holds the service's lock.
@@ -534,7 +549,7 @@ A rejected call in `boot()` leaves the state `problem`, with that code as its `p
 | `now(manual = false)` | nothing unless `enabled()`; if a run is in flight, remember to run once more after it; if `blocked()` and not manual, try again in 5,000 ms; else `run()` and pass the result to `onResult` |
 
 - `enabled()`: booted, no unconfirmed recovery key, and the state is `idle`, `syncing`, `held` or
-  `problem`.
+  `problem`. `deleted` never runs, so "Sync now" is not offered in that state either.
 - `blocked()`: `document.querySelector('[role="dialog"]') !== null`. Every sheet in the app is a
   dialog, so a pulled change never lands under an open form that would save old values over it.
 - A rejected `run()` becomes `{ state: "problem", problem }`, with the rejected string as `problem`.
@@ -566,7 +581,7 @@ changes, and `tests/unit/demo.test.mjs` still reads the command names.
 ## 7. The other-phones banner
 
 `AccountView.svelte` (the banner near line 163) gets two props, `syncOn` and `onOpenSync`.
-`syncOn` is true when the state is `locked`, `idle`, `syncing`, `held` or `problem`. The button opens
+`syncOn` is true when the state is `locked`, `idle`, `syncing`, `held`, `problem` or `deleted`. The button opens
 the in-app Sync sub-page; the link to the platform's `#sync` card goes away until #1478.
 
 | | EN | TH | Button |
@@ -642,6 +657,8 @@ Existing keys reused: `account…` above, `accountTryAgain`, `cancel`, `back`.
 | `syncReviewOne` | 1 item couldn't sync. It is still where it was made. | 1 รายการซิงค์ไม่ได้ ยังอยู่ในเครื่องที่สร้าง |
 | `syncReview` | {n} items couldn't sync. They are still where they were made. | {n} รายการซิงค์ไม่ได้ ยังอยู่ในเครื่องที่สร้าง |
 | `syncCopyFailed` | Today's safety copy failed. Free some space. | สำรองข้อมูลของวันนี้ไม่สำเร็จ ลองเพิ่มพื้นที่ว่าง |
+| `syncDeletedStopped` | Sync has stopped: the owner deleted this synced space. | การซิงค์หยุดแล้ว: เจ้าของลบพื้นที่ซิงค์นี้ |
+| `syncDeletedNotice` | Your records are still on this phone. | รายการของคุณยังอยู่ในเครื่องนี้ |
 | `syncSettingsStay` | Settings stay on each phone. | การตั้งค่าแยกกันในแต่ละเครื่อง |
 | `syncLocked` | Sync is locked | ซิงค์ถูกล็อกอยู่ |
 | `syncRestored` | This phone was restored from a copy. Add it again. Your records are still here. | เครื่องนี้กู้คืนมาจากสำเนา ให้เพิ่มเครื่องอีกครั้ง รายการยังอยู่ครบ |
