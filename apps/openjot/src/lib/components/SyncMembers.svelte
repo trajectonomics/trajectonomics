@@ -54,7 +54,7 @@
   };
 
   const myRole = $derived(space.role);
-  const grants = $derived(inviteRolesFor(myRole));
+  const grants = $derived(inviteRolesFor(myRole, space.kind));
 
   let members = $state<SyncMember[]>([]);
   let notice = $state<{ word: SharingWord; code: string | null } | null>(null);
@@ -65,7 +65,7 @@
   /** The member whose removal is being previewed: the dry run lists what the re-sign would do. */
   let removing = $state<{ member: SyncMember; preview: SyncRemoveDryReply } | null>(null);
   let confirmLeave = $state(false);
-  let inviteRole = $state<SyncGrantRole>("writer");
+  let inviteRole = $state<SyncGrantRole>(untrack(() => (space.kind === "summary" ? "reader" : "writer")));
   let inviteHistory = $state<SyncHistory>("all");
   /** The invite link, shown once for copying. It carries the invite's secret, so it is never logged. */
   let inviteLink = $state<string | null>(null);
@@ -134,7 +134,7 @@
 
   function startRole(member: SyncMember): void {
     roleFor = member.accountId;
-    roleChoice = settableRolesFor(myRole, member.role)[0] ?? "writer";
+    roleChoice = settableRolesFor(myRole, member.role, space.kind)[0] ?? "reader";
   }
 
   function saveRole(member: SyncMember): Promise<void> {
@@ -253,7 +253,7 @@
 
           {#if !member.you && canManageMembers(myRole) && removing?.member.accountId !== member.accountId && roleFor !== member.accountId}
             <div class="flex flex-wrap gap-2">
-              {#if settableRolesFor(myRole, member.role).length > 0}
+              {#if settableRolesFor(myRole, member.role, space.kind).length > 0}
                 <button
                   type="button"
                   onclick={() => startRole(member)}
@@ -284,7 +284,7 @@
                   bind:value={roleChoice}
                   class="min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 text-sm text-[var(--text-primary)]"
                 >
-                  {#each settableRolesFor(myRole, member.role) as role (role)}
+                  {#each settableRolesFor(myRole, member.role, space.kind) as role (role)}
                     <option value={role}>{t(lang, roleKey(role))}</option>
                   {/each}
                 </select>
@@ -331,13 +331,17 @@
     </ul>
   </div>
 
-  {#if canInvite(myRole)}
+  {#if canInvite(myRole, space.kind)}
     <div class="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] p-4">
       <h5 class="text-sm font-extrabold text-[var(--text-primary)]">{t(lang, "shareInviteTitle")}</h5>
       <label class="flex flex-col gap-1.5">
         <span class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "shareInviteRole")}</span>
         <select
           bind:value={inviteRole}
+          onchange={() => {
+            inviteLink = null;
+            copied = false;
+          }}
           class="min-h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 text-sm text-[var(--text-primary)]"
         >
           {#each grants as role (role)}
@@ -348,11 +352,29 @@
       <fieldset class="flex flex-col gap-1.5">
         <legend class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "shareInviteHistory")}</legend>
         <label class="flex min-h-11 items-center gap-2 text-sm text-[var(--text-primary)]">
-          <input type="radio" name="share-history" value="all" bind:group={inviteHistory} />
+          <input
+            type="radio"
+            name="share-history"
+            value="all"
+            bind:group={inviteHistory}
+            onchange={() => {
+              inviteLink = null;
+              copied = false;
+            }}
+          />
           {t(lang, "shareHistoryAll")}
         </label>
         <label class="flex min-h-11 items-center gap-2 text-sm text-[var(--text-primary)]">
-          <input type="radio" name="share-history" value="from-now" bind:group={inviteHistory} />
+          <input
+            type="radio"
+            name="share-history"
+            value="from-now"
+            bind:group={inviteHistory}
+            onchange={() => {
+              inviteLink = null;
+              copied = false;
+            }}
+          />
           {t(lang, "shareHistoryFromNow")}
         </label>
       </fieldset>

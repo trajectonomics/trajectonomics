@@ -58,7 +58,11 @@
   let joinedCode = $state<string | null>(null);
 
   const groups = $derived(groupSpaces(spaces));
-  const visible = $derived(hasSharing(groups, shared.length));
+  // Every real synced phone has at least its personal space (`spaces.length > 0`), so personal-only
+  // accounts can create or join spaces; the screenshot fixture returns empty lists and stays unchanged.
+  const visible = $derived(
+    spaces.length > 0 || hasSharing(groups, shared.length) || requests.length > 0 || view !== "hub",
+  );
   const kept = $derived([...groups.households, ...groups.ownedSummaries]);
   const canCreate = $derived(createName.trim().length > 0 && createMyName.trim().length > 0);
   const canJoin = $derived(joinLink.trim().length > 0 && joinMyName.trim().length > 0);
@@ -129,7 +133,8 @@
     const name = createName.trim();
     const myName = createMyName.trim();
     void act(async () => {
-      await api.syncSpaceCreate({ kind: createKind, name, myName, summaries: null });
+      const summaries = createKind === "summary" ? ["openjot.month-summary"] : null;
+      await api.syncSpaceCreate({ kind: createKind, name, myName, summaries });
       createName = "";
       createMyName = "";
       showView("hub");
@@ -192,8 +197,8 @@
                 <p class="text-sm font-bold text-[var(--text-primary)]">
                   {t(lang, "shareRequestFrom").replace("{name}", request.name)}
                 </p>
-                <p class="text-xs tabular-nums text-[var(--text-muted)]">
-                  {t(lang, "shareSafetyCode")}: {formatSafetyCode(request.safetyCode)}
+                <p class="text-xs text-[var(--text-muted)]">
+                  {#if request.role !== undefined}{t(lang, roleKey(request.role))}{/if}{#if request.history !== undefined} · {request.history === "from-now" ? t(lang, "shareHistoryFromNow") : t(lang, "shareHistoryAll")}{/if}
                 </p>
                 <label class="flex flex-col gap-1.5">
                   <span class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "shareRequestCodeLabel")}</span>
@@ -237,27 +242,48 @@
           <h4 class="text-sm font-extrabold text-[var(--text-primary)]">{t(lang, "shareWaitingTitle")}</h4>
           {#each groups.pending as pending (pending.spaceId)}
             <article class={CARD}>
-              <label class="flex flex-col gap-1.5">
-                <span class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "shareAcceptCode")}</span>
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  spellcheck="false"
-                  value={joinCodes[pending.spaceId] ?? ""}
-                  oninput={(event) => (joinCodes = { ...joinCodes, [pending.spaceId]: event.currentTarget.value })}
-                  class={FIELD}
-                />
-              </label>
-              <button
-                type="button"
-                onclick={() => acceptJoin(pending)}
-                disabled={busy || !isWholeCode(joinCodes[pending.spaceId] ?? "")}
-                class={PRIMARY}
-              >
-                {t(lang, "shareAcceptAction")}
-              </button>
+              <p class="text-sm font-bold text-[var(--text-primary)]">
+                {pending.name ?? pending.spaceId.slice(0, 8)}
+              </p>
+              {#if pending.waiting !== null && pending.waiting !== undefined}
+                {@const info = typeof pending.waiting === "object" ? (pending.waiting as Record<string, unknown>) : null}
+                {#if info !== null}
+                  <p class="text-xs text-[var(--text-muted)]">
+                    {typeof info.inviterName === "string"
+                      ? info.inviterName
+                      : typeof info.inviter_name === "string"
+                        ? info.inviter_name
+                        : typeof info.inviterAccountId === "string"
+                          ? info.inviterAccountId
+                          : typeof info.inviter === "string"
+                            ? info.inviter
+                            : pending.spaceId.slice(0, 8)}{#if typeof info.role === "string"} · {info.role}{/if}
+                  </p>
+                {/if}
+                <label class="flex flex-col gap-1.5">
+                  <span class="text-xs font-bold text-[var(--text-muted)]">{t(lang, "shareAcceptCode")}</span>
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    value={joinCodes[pending.spaceId] ?? ""}
+                    oninput={(event) => (joinCodes = { ...joinCodes, [pending.spaceId]: event.currentTarget.value })}
+                    class={FIELD}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onclick={() => acceptJoin(pending)}
+                  disabled={busy || !isWholeCode(joinCodes[pending.spaceId] ?? "")}
+                  class={PRIMARY}
+                >
+                  {t(lang, "shareAcceptAction")}
+                </button>
+              {:else}
+                <p class="text-xs text-[var(--text-muted)]">{t(lang, "shareWaitingTitle")}</p>
+              {/if}
             </article>
           {/each}
         </div>

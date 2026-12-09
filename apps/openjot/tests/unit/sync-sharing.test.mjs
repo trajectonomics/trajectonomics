@@ -154,6 +154,34 @@ test("a pending join is grouped as pending even when its record names a househol
   assert.equal(isWaiting(space({ waiting: null })), false);
   assert.equal(isWaiting(space({ waiting: undefined })), false);
   assert.equal(isWaiting(space({ waiting: 0 })), true);
+  assert.equal(isWaiting(space({ kind: null, role: null, ledger: false, members: 0, waiting: null })), true);
+});
+
+test("summary spaces allow only reader invites and never promote summary readers", () => {
+  assert.deepEqual(inviteRolesFor("owner", "summary"), ["reader"]);
+  assert.deepEqual(inviteRolesFor("admin", "summary"), ["reader"]);
+  assert.deepEqual(inviteRolesFor("writer", "summary"), []);
+  assert.equal(canInvite("owner", "summary"), true);
+  assert.equal(canInvite("reader", "summary"), false);
+  assert.deepEqual(settableRolesFor("owner", "reader", "summary"), []);
+  assert.deepEqual(settableRolesFor("owner", "writer", "summary"), ["reader"]);
+});
+
+test("newly mapped sharing error codes get specific words", () => {
+  for (const code of [
+    "code-mismatch",
+    "link-invalid",
+    "relay-mismatch",
+    "bad-name",
+    "missing-epoch-key",
+    "space-untrusted",
+    "space-deleted",
+    "relay-unauthorized",
+  ]) {
+    const word = sharingErrorWord(code);
+    assert.notEqual(word.key, "shareErrOther", `${code} has a specific message`);
+    assert.equal(word.showCode, false);
+  }
 });
 
 test("the section shows only when it has something to show", () => {

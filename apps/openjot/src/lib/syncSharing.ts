@@ -18,18 +18,20 @@ export function isAdministrator(role: SyncRole | null): boolean {
 }
 
 /**
- * The roles an invite may grant from this role (`plan_add`): the owner grants admin, writer or reader; an
- * admin grants writer or reader only, because admin is the owner's to give (`owner_only`).
+ * The roles an invite may grant from this role (`plan_add`): in a summary space only `reader` is allowed
+ * (ADR 0010, decision 8; `engine/share/invite.rs`). In a household space, the owner grants admin, writer or
+ * reader, and an admin grants writer or reader only.
  */
-export function inviteRolesFor(role: SyncRole | null): SyncGrantRole[] {
+export function inviteRolesFor(role: SyncRole | null, kind?: SyncSpace["kind"]): SyncGrantRole[] {
+  if (kind === "summary") return isAdministrator(role) ? ["reader"] : [];
   if (role === "owner") return ["admin", "writer", "reader"];
   if (role === "admin") return ["writer", "reader"];
   return [];
 }
 
 /** Whether this role may invite someone: the owner and an admin. */
-export function canInvite(role: SyncRole | null): boolean {
-  return inviteRolesFor(role).length > 0;
+export function canInvite(role: SyncRole | null, kind?: SyncSpace["kind"]): boolean {
+  return inviteRolesFor(role, kind).length > 0;
 }
 
 /** Whether this role sees the member actions (change a role, remove a member): the owner and an admin. */
@@ -53,10 +55,14 @@ export function canRemove(actorRole: SyncRole | null, targetRole: SyncRole | nul
  * an admin cannot touch an admin or an emergency member, and a member is never offered the role it already
  * has (`same-role`).
  */
-export function settableRolesFor(actorRole: SyncRole | null, targetRole: SyncRole | null): SyncGrantRole[] {
+export function settableRolesFor(
+  actorRole: SyncRole | null,
+  targetRole: SyncRole | null,
+  kind?: SyncSpace["kind"],
+): SyncGrantRole[] {
   if (!isAdministrator(actorRole) || targetRole === null || targetRole === "owner") return [];
   if (actorRole === "admin" && (targetRole === "admin" || targetRole === "emergency")) return [];
-  return inviteRolesFor(actorRole).filter((role) => role !== targetRole);
+  return inviteRolesFor(actorRole, kind).filter((role) => role !== targetRole);
 }
 
 /** Whether this role may leave a space: anyone but the owner, who must hand the space over first (`plan_leave`). */
@@ -69,9 +75,12 @@ export function canChooseSummaries(role: SyncRole | null, kind: SyncSpace["kind"
   return kind === "summary" && role === "owner";
 }
 
-/** Whether a pending join is waiting for its inviter (a join sent, not accepted yet). */
+/** Whether a space is a pending join: either waiting for acceptance, or freshly joined (`kind: null, role: null, !ledger, members: 0`). */
 export function isWaiting(space: SyncSpace): boolean {
-  return space.waiting !== null && space.waiting !== undefined;
+  return (
+    (space.waiting !== null && space.waiting !== undefined) ||
+    (!space.ledger && space.kind === null && space.role === null && space.members === 0)
+  );
 }
 
 /**
@@ -183,6 +192,14 @@ const SHARING_WORDS: ReadonlyMap<string, I18nKey> = new Map<string, I18nKey>([
   ["join-needs-empty-ledger", "shareErrJoinEmpty"],
   ["not-set-up", "shareErrNotSetUp"],
   ["relay-unreachable", "shareErrRelay"],
+  ["code-mismatch", "shareErrCodeMismatch"],
+  ["link-invalid", "shareErrLinkInvalid"],
+  ["relay-mismatch", "shareErrRelayMismatch"],
+  ["bad-name", "shareErrBadName"],
+  ["missing-epoch-key", "shareErrMissingKey"],
+  ["space-untrusted", "shareErrUntrusted"],
+  ["space-deleted", "shareErrDeleted"],
+  ["relay-unauthorized", "shareErrUnauthorized"],
 ]);
 
 /** The words for a failed sharing command, by its fixed code. */
