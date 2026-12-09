@@ -19,7 +19,8 @@ use super::{Env, Input, Output, VerdictKind, setup, step};
 use crate::sync::core::base64url::to_base64url;
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::change::{ChangeFields, sign_change};
-use crate::sync::core::jcs::JsonValue;
+use crate::sync::core::jcs::{JsonObject, JsonValue};
+use crate::sync::core::log_rules::Role;
 use crate::sync::core::merge::RecordState;
 use crate::sync::core::record::{EncryptedRecord, blind_id, record_aad, record_key};
 use crate::sync::core::suite::seal;
@@ -953,7 +954,7 @@ fn an_approve_inside_an_open_sync_keeps_its_point_when_the_sync_aborts() {
 }
 
 #[test]
-fn a_quarantined_restore_counts_toward_the_hold_when_its_author_no_longer_administers_at_release() {
+fn a_quarantined_restore_from_a_writer_who_does_not_administer_counts_toward_the_hold_at_release() {
     let mut relay = TestRelay::default();
     let mut first = create_account(&mut relay, SEED);
     first.run(Input::LocalRecords {
@@ -985,11 +986,24 @@ fn a_quarantined_restore_counts_toward_the_hold_when_its_author_no_longer_admini
         blind: blind.clone(),
         restore: true,
     };
+    // The author is a writer at the log's head: it may write but does not administer, so its restore is not exempt.
+    // Rule 1 refuses an author who writes nothing, so this author is a member with the writer role, not a stranger.
+    let mut writer = device
+        .state
+        .log_state
+        .members
+        .iter()
+        .find(|member| member.account_id == ACCOUNT)
+        .cloned()
+        .expect("the owner is a member");
+    writer.account_id = "acct-writer".to_string();
+    writer.role = Role::Writer;
+    device.state.log_state.members.push(writer);
     device.state.quarantined.push(9);
     device
         .state
         .quarantined_changes
-        .push(quarantined(9, "acct-no-longer-admin"));
+        .push(quarantined(9, "acct-writer"));
     let released = run_at(&mut device, Input::Recheck, ahead);
     assert_eq!(count(&released, VerdictKind::Held), 1);
     assert_eq!(device.state.held, vec![9]);
@@ -1003,4 +1017,45 @@ fn a_quarantined_restore_counts_toward_the_hold_when_its_author_no_longer_admini
     let released = run_at(&mut device, Input::Recheck, ahead);
     assert_eq!(count(&released, VerdictKind::Applied), 1);
     assert_eq!(device.state.held, vec![9]);
+}
+
+#[test]
+fn a_quarantined_restore_by_an_account_that_writes_nothing_is_refused_at_release_and_not_held() {
+    let mut relay = TestRelay::default();
+    let mut first = create_account(&mut relay, SEED);
+    first.run(Input::LocalRecords {
+        records: notes(1, "a", "start"),
+    });
+    first.push_all(&mut relay);
+    let mut device = join_device(&relay, SEED + 10);
+    device.sync(&relay);
+
+    // The same quarantined restore as above, but its author is not a member of the log, so it writes nothing at the
+    // head. Release settles it as a candidate, and rule 1 refuses it for good instead of counting it toward the hold.
+    let ahead = NOW_MS + 2 * DAY_MS;
+    let mut restored = device
+        .state
+        .record("note", "n0000")
+        .cloned()
+        .expect("the device holds the record");
+    restored.fields.insert(
+        "a".to_string(),
+        (from_serde(&json!("restored")), clock_at(NOW_MS)),
+    );
+    let blind = to_hex(&blind_of(&device, "n0000"));
+    device.state.quarantined.push(9);
+    device.state.quarantined_changes.push(Candidate {
+        seq: 9,
+        author: "acct-stranger".to_string(),
+        kind: ChangeKind::Change,
+        record: restored,
+        blind,
+        restore: true,
+    });
+    let released = run_at(&mut device, Input::Recheck, ahead);
+    assert_eq!(refusals(&released), vec![(Some(9), "not-a-writer".to_string())]);
+    assert_eq!(count(&released, VerdictKind::Held), 0);
+    assert!(device.state.held.is_empty());
+    assert!(device.state.quarantined.is_empty());
+    assert!(device.state.quarantined_changes.is_empty());
 }

@@ -45,9 +45,9 @@ function acceptsAll(device: Device, record: RecordState): boolean {
 }
 
 /** The kind is worked out again from the record the device holds now, not from the one it held at the quarantine. */
-function candidateOf(device: Device, { seq, author, record }: Quarantined): Candidate {
+function candidateOf(device: Device, { seq, author, record, cause }: Quarantined): Candidate {
 	const kind = kindOf(device.records.get(keyOf(record.type, record.id)), record.fields)
-	return { seq, author, kind, record }
+	return { seq, author, kind, record, cause }
 }
 
 /**

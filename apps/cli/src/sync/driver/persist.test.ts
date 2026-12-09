@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { isAppError } from "../../errors"
 import { snapshotOf } from "../engine"
+import type { Candidate } from "../engine/types"
 import { feed, newFeed } from "./feed"
 import { type Loaded, loadEngine } from "./load"
 import { persistEngine } from "./persist"
@@ -43,6 +44,21 @@ describe("persist round trip", () => {
 		if (isAppError(again)) throw new Error(JSON.stringify(again.body))
 		expect(snapshotOf(again.state)).toEqual(snapshotOf(f.state))
 		expect(snapshotOf(again.state).dirty).toEqual([{ type: "ledger.account", id: "acc-1" }])
+	})
+
+	test("a held change keeps its cause in the store, and loads back with it", async () => {
+		const { session, loaded } = await deviceAndLoad()
+		const held: Candidate = {
+			seq: 5,
+			author: "acc-bo",
+			kind: "change",
+			record: { type: "transaction", id: "t1", fields: { memo: ["restored", loaded.state.clock] } },
+			cause: "restore",
+		}
+		await saveEngine(session.db, { ...loaded.state, held: [held] }, loaded, {})
+		const again = await loadEngine(session.db, session.keys, depsOf(session))
+		if (isAppError(again)) throw new Error(JSON.stringify(again.body))
+		expect(again.state.held).toEqual([held])
 	})
 
 	test("a persist never runs while a push is in flight", async () => {
