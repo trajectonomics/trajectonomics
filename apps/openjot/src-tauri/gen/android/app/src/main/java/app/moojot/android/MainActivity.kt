@@ -494,6 +494,39 @@ class MainActivity : TauriActivity() {
             runOnUiThread { PlayUpdates.complete() }
         }
 
+        // ---- Sync's keys in the Android Keystore, see SyncKeystore.kt. None of them throws. ----
+        /** Seals the keystore blob and the recovery key ("" for none). True when both are kept. */
+        @JavascriptInterface
+        fun syncSaveKeys(blob: String, recoveryKey: String): Boolean = try {
+            SyncKeystore.save(this@MainActivity, blob, recoveryKey)
+        } catch (_: Throwable) {
+            false
+        }
+
+        /** One JSON object: `{state}` for none, unreadable or error, or ok with blob and an optional recoveryKey. */
+        @JavascriptInterface
+        fun syncLoadKeys(): String = try {
+            SyncKeystore.load(this@MainActivity)
+        } catch (_: Throwable) {
+            """{"state":"error"}"""
+        }
+
+        /** Removes the recovery key only. True when it is gone. */
+        @JavascriptInterface
+        fun syncForgetRecoveryKey(): Boolean = try {
+            SyncKeystore.forgetRecovery(this@MainActivity)
+        } catch (_: Throwable) {
+            false
+        }
+
+        /** Removes both values and the alias. True when they are gone. */
+        @JavascriptInterface
+        fun syncClearKeys(): Boolean = try {
+            SyncKeystore.clear(this@MainActivity)
+        } catch (_: Throwable) {
+            false
+        }
+
         // ---- Daily reminder (#80), see DailyReminder.kt ----
         @JavascriptInterface
         fun hasNotificationPermission(): Boolean = DailyReminder.hasNotificationPermission(this@MainActivity)

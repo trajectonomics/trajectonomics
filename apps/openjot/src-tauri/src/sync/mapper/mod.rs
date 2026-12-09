@@ -40,6 +40,10 @@ use write::Writes;
 /// The zero clock: 32 zeros. A row the mapper writes has it as its base, and virtual fields carry it.
 pub const ZERO_CLOCK: &str = "00000000000000000000000000000000";
 
+/// The engine's device-comparison record (`engine/compare.rs`). It is device bookkeeping, not a ledger record, so the mapper
+/// skips it (N5).
+const ENGINE_DEVICE: &str = "sync.device";
+
 /// A field of a record as the encoders produce it: its name, its value and its clock.
 pub type Field = (String, JsonValue, String);
 
@@ -1280,7 +1284,8 @@ fn debts_use(conn: &Connection, person: &str) -> Result<bool, String> {
 }
 
 /// Applies merged records inside the caller's transaction (`sync-mapper.md`, "Apply rules"). The records are
-/// applied in dependency order. Held records wait for `retry_held`. Virtual accounts are never written.
+/// applied in dependency order. Held records wait for `retry_held`. Virtual accounts are never written, and the engine's
+/// `sync.device` records are never mapped, held or flagged, so they are never counted either (`docs/sync-adapter.md`, N5).
 ///
 /// `Err` is only for a local database fault. Nothing a peer sends makes it fail: a record that cannot be written is
 /// held (`sync_held_records`), and a record with a value that has no canonical form is skipped and flagged `invalid`.
@@ -1291,6 +1296,9 @@ pub fn apply(
 ) -> Result<ApplyReport, String> {
     let mut ranked: Vec<(u8, &RecordState)> = Vec::new();
     for record in incoming {
+        if record.record_type == ENGINE_DEVICE {
+            continue;
+        }
         if record.record_type == "ledger.account" && account::is_virtual(&record.id) {
             continue;
         }
