@@ -60,7 +60,7 @@ fields.
    |---|---|---|
    | `PUT /v1/spaces/{id}/emergency/{contact_id}` `{wait_days}` | Space owner | Sets `wait_days` (integer `1..30`) for a current `emergency` member (`400` out of range, `404` if not an `emergency` member). Answers `{contact_id, wait_days}` |
    | `GET /v1/spaces/{id}/emergency` | Space owner or current `emergency` member | For owner: `{contacts: [{contact_id, wait_days, status, requested_at, release_at, decided_at}]}`. For an `emergency` member: `{contact_id, wait_days, status, requested_at, release_at, decided_at}` for themselves only |
-   | `POST /v1/spaces/{id}/emergency/request` | Current `emergency` member | Starts or returns a release request. If already released (`status = "released"` or `status = "pending"` with `now >= release_at`), answers `{status: "released", ...}`. If already `pending` and `now < release_at`, answers the existing request idempotently without re-emailing. If `status = "denied"` and `now - decided_at < 86_400_000` (24-hour email cooldown), still creates the new `pending` request if requested, or if within 60 seconds returns `429` — specifically, a 24-hour email cooldown suppresses duplicate emails while allowing the request to be re-opened immediately **(reversible)**. Creates `pending` with `requested_at = now`, `release_at = now + wait_days * 86_400_000`, queues the `"emergency-request"` email effect for the space owner (unless within the 24-hour email cooldown after a denial), and answers `200 {status: "pending", requested_at, release_at, wait_days}` |
+   | `POST /v1/spaces/{id}/emergency/request` | Current `emergency` member | Starts or returns a release request. If already released (`status = "released"` or `status = "pending"` with `now >= release_at`), answers `{status: "released", ...}`. If already `pending` and `now < release_at`, answers the existing request idempotently without re-emailing. Otherwise (`none` or `denied`) creates `pending` with `requested_at = now`, `release_at = now + wait_days * 86_400_000`, queues the `"emergency-request"` email effect for the space owner unless `status` was `"denied"` within the last 24 hours (`now - decided_at < 86_400_000`, email cooldown **(reversible)**), and answers `200 {status: "pending", requested_at, release_at, wait_days}` |
    | `POST /v1/spaces/{id}/emergency/{contact_id}/decide` `{decision: "deny" \| "allow"}` | Space owner | Acts on a `pending` request (`404` when none is pending; `409 already-released` if `now >= release_at` when denying). `"deny"` sets `status = "denied"`, `decided_at = now` and releases nothing (the contact may ask again later). `"allow"` sets `status = "released"`, `decided_at = now` and releases at once |
 
    - **Release rule:** an `emergency` member is released at time `now` if and only if their space
@@ -168,23 +168,29 @@ fields.
      - For the owner's own `key-change`, the entry is signed by the **old** Ed25519 key (ADR 0004,
        decision 9).
    - **Crash-safe and device-loss-safe rotation sequence on the owner's device:**
+     - `KeyBundle` gains an optional field `previousEncryptedIdentity?: string` (the old
+       `X25519 private ‖ Ed25519 seed` encrypted under the **new** ARK with `LABELS.identity`,
+       covered by the bundle signature when present and omitted otherwise so existing bundle
+       vectors stay byte-identical).
      1. Draw a fresh 32-byte ARK, fresh `(newX25519, newEd25519)` identity keys, and a fresh
-        32-byte `newRecoveryKey`; build `newBundle` (`version = oldVersion + 1`, password wrap,
-        new recovery key wrap, **no** `emergency` wraps, signed with `newEd25519`).
+        32-byte `newRecoveryKey`; build `stagingBundle` (`version = oldVersion + 1`, password wrap,
+        new recovery key wrap, **no** `emergency` wraps, `previousEncryptedIdentity` holding
+        `oldKeys` encrypted under `newArk`, signed with `newEd25519`).
      2. Show `newRecoveryKey` to the owner and confirm they saved it, and **durably stage**
-        `pending_rotation` on disk (`oldKeys`, `newKeys`, `newRecoveryKey`, `newBundle`, list of
-        owned `space_ids` with the personal space first) before any remote write.
-     3. **Upload `newBundle` to the relay first (`PUT /v1/me/keys`)** so `newKeys` are durably
-        recoverable on the relay before any space log is mutated (if this device is lost mid-flight,
-        no space can be permanently locked to a key nobody holds). When `PUT /v1/me/keys` receives a
-        higher `version` whose `publicKeys.ed25519` differs from the stored bundle's `ed25519`, the
-        relay clears `kit_used = null` (while keeping `last_kit_used_at` for decision 6's 30-day
-        lapse window), drops all kit registrations and invalidates all active kit sessions.
-        Uploading a bundle with the same `ed25519` key does **not** clear `kit_used`.
+        `pending_rotation` on disk (`oldKeys`, `newKeys`, `newRecoveryKey`, `stagingBundle`, list
+        of owned `space_ids` with the personal space first) before any remote write.
+     3. **Upload `stagingBundle` to the relay first (`PUT /v1/me/keys`)** so **both** `newKeys` and
+        `oldKeys` are durably recoverable on the relay before any space log is mutated (if this
+        device is lost mid-flight, any other or newly-joined device unlocking `stagingBundle`
+        recovers both key pairs and finishes the rotation). When `PUT /v1/me/keys` receives a
+        bundle with `previousEncryptedIdentity` present, the relay drops all kit registrations and
+        active kit sessions, and **keeps `kit_used` active** (while keeping `last_kit_used_at` for
+        decision 6's 30-day lapse window) until the final bundle arrives without
+        `previousEncryptedIdentity`.
      4. For each owned space, **personal space first** (resuming idempotently from `pending_rotation`
-        on crash/restart, and aborting if the personal space's current log key is neither
-        `oldEd25519` nor `newEd25519`, which prevents two devices rotating to different keys at
-        once):
+        or from `stagingBundle.previousEncryptedIdentity` on any device, and aborting if the
+        personal space's current log key is neither `oldEd25519` nor `newEd25519`, which prevents
+        two devices rotating to different keys at once):
         - Optionally `remove` the kit holder if the owner chose to.
         - If the owner's current log key is still `oldEd25519`, append `key-change` (signed with
           `oldEd25519`) setting `newPublicKeys` and re-sealing epochs `1..state.epoch` to
@@ -198,7 +204,14 @@ fields.
         post `POST /v1/spaces/{id}/key-change-request` (below) so that space's owner/admin can
         approve the new key. Retain `oldX25519` locally until all non-owned spaces approve the new
         key so existing envelopes there remain readable in the meantime.
-     6. Commit `newKeys` as active locally and delete `pending_rotation`.
+     6. Upload `finalBundle` (`version = stagingBundle.version + 1`, identical to `stagingBundle`
+        except `previousEncryptedIdentity` is omitted, signed with `newEd25519`) via
+        `PUT /v1/me/keys`. When `PUT /v1/me/keys` receives a higher `version` without
+        `previousEncryptedIdentity` whose `publicKeys.ed25519` differs from the pre-rotation key
+        (or clears an in-progress rotation whose `stagingBundle` already rotated `ed25519`), the
+        relay clears `kit_used = null`. Uploading a bundle with the same `ed25519` key as before
+        kit use does **not** clear `kit_used`.
+     7. Commit `newKeys` as active locally and delete `pending_rotation`.
    - **New devices joining & other devices updating pinned signing key after rotation:**
      - **Envelope deduplication after `key-change`:** `GET /v1/spaces/{id}/log` serves only the
        newest envelope (highest `n`) per `(recipient, epoch)`, so old envelopes sealed to a rotated
@@ -240,8 +253,10 @@ fields.
      - kit-session `POST /v1/spaces/{id}/log` (`add` or `set-role` to `reader` for the kit holder).
    - `SpaceObject`'s lapse deletion gate matches ADR 0002 decision 10 and delays deletion while:
      - any `emergency` request is `pending` with `now < release_at`; OR
-     - any `emergency` request was `released` or `denied` within the last 30 days
-       (`now - event_at < 30 * 86_400_000`); OR
+     - any `emergency` request was released or denied within the last 30 days
+       (`now - event_at < 30 * 86_400_000`), where a timer-released request (`status = "pending"`
+       with `now >= release_at`) has `event_at = release_at`, and an explicitly `"released"` or
+       `"denied"` request has `event_at = decided_at`; OR
      - a kit was used for the space's owner within the last 30 days
        (`now - last_kit_used_at < 30 * 86_400_000`).
    - When `AccountObject` records a kit redemption, it persists `last_kit_used_at = now` (retained
