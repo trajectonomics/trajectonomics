@@ -104,9 +104,20 @@ mod tests {
     fn a_probe_at_the_unicode_pin_is_refused() {
         // U+13439 EGYPTIAN HIEROGLYPH INSERT AT MIDDLE: category Cf, assigned in Unicode 15.0, the newest
         // Cf assigned at or before the pinned Unicode 16.0.0 (no Cf was added in 15.1 or 16.0.0). Tables
-        // older than 15.0 read it as unassigned (Cn) and would accept the name, so this fails on a drift
-        // below the pin. The name is NFC and has no edge white space, so only the category refuses it.
+        // older than 15.0 read it as unassigned (Cn) and would accept the name, so this catches a category
+        // drift below 15.0 only — nothing here catches an upward drift (ADR 0010, decision 3). The name is
+        // NFC and has no edge white space, so only the category refuses it.
         assert!(!is_share_name("A\u{13439}na"));
+    }
+
+    #[test]
+    fn an_nfc_probe_at_the_unicode_pin_is_refused() {
+        // The pair composes to U+105C9 only from Unicode 16.0.0, which added 20 canonical decompositions
+        // (the reason 16.0.0 is the NFC pin; the decompositions are unchanged in 17.0 and 18.0.0). Tables
+        // older than 16.0.0 leave the pair decomposed, and a decomposed name is not NFC, so only the NFC
+        // check refuses it — the composed character on its own is accepted.
+        assert!(!is_share_name("A\u{105D2}\u{0307}na"));
+        assert!(is_share_name("A\u{105C9}na"));
     }
 
     #[test]
