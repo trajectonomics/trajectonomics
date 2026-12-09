@@ -83,6 +83,8 @@ export type Step =
 	  }
 	/** Releases each quarantined change whose clocks the device accepts now, and checks each waiting change again. */
 	| { readonly client: "recheck" }
+	/** Applies each held change whose author still writes at the current log head, and refuses the rest as `not-a-writer`. */
+	| { readonly client: "approve" }
 	/** The device's wall clock reads `nowMs` from this step on. It is the runner's environment, not an engine input. */
 	| { readonly client: "time"; readonly nowMs: number }
 

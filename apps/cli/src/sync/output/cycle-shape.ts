@@ -59,6 +59,7 @@ export const cycleShape: {
 			z.core.$strict
 		>
 	>
+	deleted_spaces: z.ZodArray<z.ZodString>
 } = {
 	attempts: z.number().int().describe("How many times the cycle tried to commit: at most three."),
 	pulled: z.number().int().describe("How many changes the relay sent."),
@@ -71,4 +72,9 @@ export const cycleShape: {
 	departed: z
 		.array(departedSchema)
 		.describe("The spaces this cycle departed and detached, in the order they were detached."),
+	deleted_spaces: z
+		.array(z.string())
+		.describe(
+			"The spaces their owner deleted that no earlier pull or push had reported. Only sync pull and sync push report them; other commands give an empty list.",
+		),
 }

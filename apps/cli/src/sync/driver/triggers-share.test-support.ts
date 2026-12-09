@@ -20,6 +20,7 @@ export type SharingRaised =
 	| "sync_relay_mismatch"
 	| "sync_request_invalid"
 	| "sync_request_unknown"
+	| "sync_space_deleted"
 	| "sync_space_unreadable"
 
 /** One real trigger for each sharing code, from the three groups that raise them: the invite, the request, and the join. */

@@ -30,6 +30,7 @@ export const invite: Leaf = defineCommand({
 	],
 	errorCodes: [
 		"sync_no_such_space",
+		"sync_space_deleted",
 		"sync_not_allowed",
 		"sync_relay_unreachable",
 		"sync_relay_refused",

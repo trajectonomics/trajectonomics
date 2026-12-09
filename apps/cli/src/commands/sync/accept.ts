@@ -26,6 +26,7 @@ export const accept: Leaf = defineCommand({
 		},
 	],
 	errorCodes: [
+		"sync_space_deleted",
 		"sync_join_unknown",
 		"sync_not_admitted",
 		"sync_space_untrusted",

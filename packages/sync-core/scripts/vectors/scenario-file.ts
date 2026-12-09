@@ -19,6 +19,8 @@ import { relayScenarios } from "./scenarios-relay"
 import { rollbackScenarios } from "./scenarios-rollback"
 import { splitScenarios } from "./scenarios-split"
 import { stepTwoScenarios } from "./scenarios-step2"
+import { approveScenarios } from "./scenarios-step3-approve"
+import { demotedAdminScenarios } from "./scenarios-step3-demoted"
 import { UNTESTED, UNTESTED_NOTE } from "./scenarios-untested"
 import { writerScenarios } from "./scenarios-writers"
 
@@ -40,6 +42,8 @@ async function definitions(): Promise<Definition[]> {
 		...echoScenarios(),
 		...clockScenarios(),
 		...(await stepTwoScenarios()),
+		...approveScenarios(),
+		...demotedAdminScenarios(),
 	]
 }
 

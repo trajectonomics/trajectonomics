@@ -18,20 +18,23 @@ export async function recheckAll(parts: readonly Part[], skip: boolean): Promise
 	}
 }
 
-/** The membership log of every space, then the account's keys once for the attempt (ADR-0095 §1, §4 and §9). */
+/**
+ * The membership log of every live space, then the account's keys once for the attempt (ADR-0095 §1, §4 and §9). A space
+ * already deleted makes no relay call, not even the log read; a space the log step deletes gets no keys step. When no
+ * space is live the keys step makes no relay call either.
+ */
 export async function learnAll(
 	session: Session,
 	parts: readonly Part[],
 ): Promise<AppError | undefined> {
 	for (const part of parts) {
+		if (part.feed.state.deleted) continue
 		const accepted = await membershipStep(session, part.feed)
 		if (isAppError(accepted)) return accepted
 		part.accepted = accepted
 	}
-	return meStep(
-		session,
-		parts.map((part) => part.feed),
-	)
+	const live = parts.filter((part) => !part.feed.state.deleted).map((part) => part.feed)
+	return live.length === 0 ? undefined : meStep(session, live)
 }
 
 /** Marks each part whose log shows this account departed (cli ADR-0095 §11), after the log step and before any pull. */
@@ -39,13 +42,16 @@ export function markDeparted(session: Session, parts: readonly Part[]): void {
 	for (const part of parts) part.departed = departureOf(session, part.feed.state)
 }
 
-/** The pages of every space, after the cursor each holds (ADR-0095 §4). A departed space's pull is skipped. */
+/**
+ * The pages of every live space, after the cursor each holds (ADR-0095 §4). A departed space's pull is skipped, and a
+ * deleted space's pages are not asked for.
+ */
 export async function pullAll(
 	session: Session,
 	parts: readonly Part[],
 ): Promise<AppError | undefined> {
 	for (const part of parts) {
-		if (part.departed !== undefined) continue
+		if (part.departed !== undefined || part.feed.state.deleted) continue
 		const pulled = await pullStep(session, part.feed)
 		if (isAppError(pulled)) return pulled
 		part.pulled = pulled

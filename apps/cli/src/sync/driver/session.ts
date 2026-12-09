@@ -54,7 +54,9 @@ export type DepartedSpace = {
 	readonly reason: "removed" | "left" | "deleted" | "other-device"
 }
 
-/** What a pull cycle did (ADR-0095 §5 to §9): what it pulled and wrote, what it kept for review, and its device comparison. */
+/**
+ * What a pull cycle did (ADR-0095 §5 to §9): what it pulled and wrote, what it kept for review, and its device comparison.
+ */
 export type CycleSummary = {
 	readonly attempts: number
 	readonly pulled: number

@@ -23,7 +23,8 @@ export type Duties = {
  * entry, which also records the re-sign those leavers are owed. The owed re-signs then run in entry order per space;
  * an item runs only when its entry is held, this account wrote it, it still owes a re-sign, and this account still
  * administers the space at the head. A finished re-sign is dropped, and any other item is dropped as never landed or
- * no longer this account's to run. A failed duty stops the run and keeps its item.
+ * no longer this account's to run. A space its owner deleted runs neither: no rotate is posted, and its owed items
+ * are dropped with no relay call (#1554, item 7). A failed duty stops the run and keeps its item.
  */
 export async function runDuties(session: Session): Promise<Duties | AppError> {
 	const rotated: RotatedDuty[] = []
@@ -48,6 +49,7 @@ async function rotateInSpace(
 	if (row === null || row.kind === "personal") return undefined
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return undefined
 	const state = loaded.state.logState
 	if (state.rotationPending.length === 0) return undefined
 	const role = memberOf(state, session.keys.accountId)?.role
@@ -85,6 +87,7 @@ async function dutiesInSpace(
 }
 
 function owedRun(loaded: Loaded, me: string, n: number): boolean {
+	if (loaded.state.deleted) return false
 	const logState = loaded.state.logState
 	const entry = loaded.state.entries.find((candidate) => candidate.n === n)
 	if (entry === undefined || entry.author !== me) return false

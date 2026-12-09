@@ -16,6 +16,16 @@ export type Accepted = { readonly epoch: number; readonly sealed: string }
  * relay was restored, so the entries it lacks are appended after the pages (ADR 0002, decision 11).
  */
 export async function membershipStep(session: Session, f: Feed): Promise<Accepted[] | AppError> {
+	const pages = await readPages(session, f)
+	if (isAppError(pages)) return pages
+	return pages.restored ? restoreAndKeep(session, f, pages.accepted) : pages.accepted
+}
+
+/** The pages fed so far, and whether any of them came under a generation this device had not recorded. */
+type Pages = { readonly accepted: Accepted[]; readonly restored: boolean }
+
+/** Reads and feeds every page after this device's head, stopping when a page deletes the space. */
+async function readPages(session: Session, f: Feed): Promise<Pages | AppError> {
 	const accepted: Accepted[] = []
 	let restored = false
 	let after = f.state.remembered.n
@@ -24,13 +34,13 @@ export async function membershipStep(session: Session, f: Feed): Promise<Accepte
 		if (!reply.ok) return relayError(reply)
 		restored = restored || generationChanged(f.state.generation, reply.generation)
 		accepted.push(...(await feedPage(session, f, reply.generation, reply.body)))
-		if (!reply.body.more) break
+		if (f.state.deleted || !reply.body.more) break
 		if (f.state.remembered.n === after) {
 			return refusedByRelay("The sync relay sent a log page this device could not adopt.")
 		}
 		after = f.state.remembered.n
 	}
-	return restored ? restoreAndKeep(session, f, accepted) : accepted
+	return { accepted, restored }
 }
 
 /** True when a reply's generation differs from the one this device has recorded (both known). */
@@ -74,12 +84,16 @@ async function acceptedOf(
 	return accepted
 }
 
-/** After a restore, the entries the relay lacks are appended; the envelopes kept so far are still the answer. */
+/**
+ * After a restore, the entries the relay lacks are appended; the envelopes kept so far are still the answer. A deleted
+ * space ended, so nothing is appended for it.
+ */
 async function restoreAndKeep(
 	session: Session,
 	f: Feed,
 	accepted: Accepted[],
 ): Promise<Accepted[] | AppError> {
+	if (f.state.deleted) return accepted
 	const failure = await restoreLog(session, f.state.spaceId)
 	return isAppError(failure) ? failure : accepted
 }
