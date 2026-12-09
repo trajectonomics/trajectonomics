@@ -716,3 +716,244 @@ fn leave_refuses_invalid_targets_and_tolerates_removal_meanwhile() {
         "the household is gone from B's spaces: {b_spaces}"
     );
 }
+
+/// B's local edit: a row B writes on its phone and does not sync before A demotes it.
+const B_LOCAL_NOTE: &str = "bob-local-edit-4242";
+/// A's note after B is demoted: the household keeps moving, and B's pull from it, as a reader, still runs clean.
+const A_AFTER_DEMOTION_NOTE: &str = "anna-after-demotion-8642";
+
+/// B writes a local edit on its phone and does not sync it.
+fn b_writes_local_edit(net: &Net, b: &Path) {
+    sql(
+        net,
+        b,
+        &format!(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_b2', 'spending', 4242, 'THB', '2026-01-06', '10:15', 'bank_test', 'cat_test', 'Shop', 'shop',
+                 '{B_LOCAL_NOTE}', 'manual', 'ok', 1, 1, '2026-01-06T03:15:00.000Z', '2026-01-06T03:15:00.000Z');"
+        ),
+    );
+}
+
+/// A writes a record into the household, which B's pull must take without a refusal once B is a reader.
+fn a_writes_after_demotion(net: &Net, a: &Path) {
+    sql(
+        net,
+        a,
+        &format!(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_a3', 'spending', 8642, 'THB', '2026-01-07', '09:30', 'bank_test', 'cat_test', 'Shop', 'shop',
+                 '{A_AFTER_DEMOTION_NOTE}', 'manual', 'ok', 1, 1, '2026-01-07T02:30:00.000Z', '2026-01-07T02:30:00.000Z');"
+        ),
+    );
+}
+
+/// The id of a phone's personal space: the one of its spaces that is not the household. A `spaces` list labels the personal space
+/// `household` (the kind its `sync.space` record gives), so the kind does not name it.
+fn personal_space_id(net: &Net, dir: &Path, household_id: &str) -> String {
+    let listed = ok0(net, dir, "spaces");
+    listed["spaces"]
+        .as_array()
+        .expect("a spaces list")
+        .iter()
+        .find(|space| space["spaceId"] != household_id)
+        .expect("the personal space")["spaceId"]
+        .as_str()
+        .expect("a space id")
+        .to_string()
+}
+
+/// Whether a `spaces` reply gives the ledger to B's personal space: the ledger is on a space other than the household, held by this
+/// account alone, so it is the personal space with its owner as the one member.
+fn ledger_is_personal(listed: &Value, household_id: &str) -> bool {
+    listed["spaces"]
+        .as_array()
+        .expect("a spaces list")
+        .iter()
+        .any(|space| {
+            space["spaceId"] != household_id
+                && space["ledger"] == true
+                && space["role"] == "owner"
+                && space["members"] == 1
+        })
+}
+
+#[test]
+fn a_demoted_ledger_holder_goes_home_and_stays_joined() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+    // B writes a row it does not sync before A demotes it: the edit is on B's phone only.
+    b_writes_local_edit(&net, &b);
+
+    // A demotes B from writer to reader. A demotion that takes writing away starts a new epoch and re-signs B's records.
+    let changed = ok(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": household_id, "accountId": "acct-b", "role": "reader"}),
+    );
+    assert_eq!(changed["spaceId"], household_id, "{changed}");
+    assert_eq!(changed["accountId"], "acct-b", "{changed}");
+    assert_eq!(changed["from"], "writer", "{changed}");
+    assert_eq!(changed["to"], "reader", "{changed}");
+    assert_eq!(changed["newEpoch"], true, "{changed}");
+    assert!(
+        changed["resign"]["resigned"]
+            .as_u64()
+            .is_some_and(|count| count >= 1),
+        "the demotion re-signed at least B's record: {changed}"
+    );
+
+    // B's next sync sees the demotion. Its ledger goes home with its rows, including the local edit, and the run is clean:
+    // a reader's pass pulls from the household and pushes nothing there. The household stays joined as a reader.
+    let synced = ok0(&net, &b, "sync");
+    assert!(
+        synced["status"]["problem"].is_null(),
+        "B's sync runs clean, with no refused push: {synced}"
+    );
+    let rows = snapshot(&b);
+    assert!(
+        rows.contains(&format!("record|rec_b1|{B_NOTE}|1357")),
+        "B's record moved home: {rows:?}"
+    );
+    assert!(
+        rows.contains(&format!("record|rec_b2|{B_LOCAL_NOTE}|4242")),
+        "B's local edit moved home: {rows:?}"
+    );
+    let listed = ok0(&net, &b, "spaces");
+    let spaces = listed["spaces"].as_array().expect("the spaces");
+    assert!(
+        spaces.iter().any(|space| space["spaceId"] == household_id
+            && space["role"] == "reader"
+            && space["ledger"] == false),
+        "the household stays joined as a reader, and is not the ledger: {listed}"
+    );
+    assert!(
+        ledger_is_personal(&listed, &household_id),
+        "B's ledger is its personal space: {listed}"
+    );
+
+    // A writes after the demotion. B's next pull from the household is clean, and the ledger stays home.
+    a_writes_after_demotion(&net, &a);
+    ok0(&net, &a, "sync");
+    let after = ok0(&net, &b, "sync");
+    assert!(
+        after["status"]["problem"].is_null(),
+        "B's pull from the household is clean as a reader: {after}"
+    );
+    let listed = ok0(&net, &b, "spaces");
+    assert!(
+        ledger_is_personal(&listed, &household_id),
+        "the ledger does not move back to the household: {listed}"
+    );
+
+    // The relay holds none of the notes as text.
+    for needle in [B_NOTE, B_LOCAL_NOTE, A_AFTER_DEMOTION_NOTE] {
+        assert!(
+            !contains(&net.stored_bytes(), needle),
+            "the relay holds {needle} as text"
+        );
+    }
+}
+
+#[test]
+fn a_reader_promoted_back_keeps_its_ledger_home_and_bad_role_changes_are_refused() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+    ok(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": household_id, "accountId": "acct-b", "role": "reader"}),
+    );
+    ok0(&net, &b, "sync");
+
+    // A promotes B back to writer. Nothing is taken away, so the change starts no epoch and owes no re-sign.
+    let promoted = ok(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": household_id, "accountId": "acct-b", "role": "writer"}),
+    );
+    assert_eq!(promoted["from"], "reader", "{promoted}");
+    assert_eq!(promoted["to"], "writer", "{promoted}");
+    assert_eq!(promoted["newEpoch"], false, "{promoted}");
+    assert_eq!(promoted["resign"], Value::Null, "{promoted}");
+
+    // The promotion does not move B's ledger back to the household.
+    let synced = ok0(&net, &b, "sync");
+    assert!(synced["status"]["problem"].is_null(), "{synced}");
+    let listed = ok0(&net, &b, "spaces");
+    let spaces = listed["spaces"].as_array().expect("the spaces");
+    assert!(
+        spaces.iter().any(|space| space["spaceId"] == household_id
+            && space["role"] == "writer"
+            && space["ledger"] == false),
+        "the household is joined as a writer, not the ledger: {listed}"
+    );
+    assert!(
+        ledger_is_personal(&listed, &household_id),
+        "B's ledger stays on its personal space: {listed}"
+    );
+
+    // Each refusal names its code, and posts no entry.
+    let personal = personal_space_id(&net, &a, &household_id);
+    let log_before = log_len(&net, &household_id);
+    for role in ["owner", "emergency", "root"] {
+        fails(
+            &net,
+            &a,
+            "set-role",
+            &json!({"spaceId": household_id, "accountId": "acct-b", "role": role}),
+            "bad-role",
+        );
+    }
+    fails(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": household_id, "accountId": "acct-b", "role": "writer"}),
+        "same-role",
+    );
+    fails(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": household_id, "accountId": "acct-a", "role": "reader"}),
+        "self-role",
+    );
+    fails(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": personal, "accountId": "acct-b", "role": "reader"}),
+        "personal-space",
+    );
+    fails(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": "no-such-space", "accountId": "acct-b", "role": "reader"}),
+        "space-unknown",
+    );
+    fails(
+        &net,
+        &a,
+        "set-role",
+        &json!({"spaceId": household_id, "accountId": "acct-c", "role": "reader"}),
+        "member-unknown",
+    );
+    assert_eq!(
+        log_len(&net, &household_id),
+        log_before,
+        "the refusals post no entry"
+    );
+}
