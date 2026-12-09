@@ -1198,9 +1198,28 @@ test("every Sync command that needs a relay or a Keystore rejects with the strin
     "sync_now",
     "sync_decide_hold",
     "sync_turn_off",
+    // A change to a space needs the relay too (docs/sync-screens.md, section 13).
+    "sync_space_create",
+    "sync_invite",
+    "sync_join_space",
+    "sync_admit",
+    "sync_decline",
+    "sync_accept",
+    "sync_remove",
+    "sync_leave",
+    "sync_set_role",
+    "sync_summaries",
   ];
   for (const command of commands) {
     // A thrown Error would reach the screens as `unknown`, so the value itself is checked.
     assert.throws(() => runCommand(state, command, {}, now), (error) => error === "demo", command);
+  }
+});
+
+test("the Demo has no spaces to share: the sharing reads are empty lists", () => {
+  const state = demoState();
+  const now = new Date(2026, 2, 18, 12);
+  for (const command of ["sync_spaces", "sync_requests", "sync_shared", "sync_members"]) {
+    assert.deepEqual(runCommand(state, command, {}, now), [], command);
   }
 });
