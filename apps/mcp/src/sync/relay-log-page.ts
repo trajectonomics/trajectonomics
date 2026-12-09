@@ -8,19 +8,20 @@ export type LogEnvelope = {
 	readonly sealed: Uint8Array
 }
 
-/** A page of the membership log: the entries after the cursor, the caller's envelopes among them, and whether more follow. */
+/** A page of the membership log: entries after the cursor, the caller's envelopes, more-follows, and the raw deletion notice when the relay carries one. */
 export type LogPage = {
 	readonly entries: readonly LogEntry[]
 	readonly envelopes: readonly LogEnvelope[]
 	readonly more: boolean
-	readonly notice: boolean
+	/** The relay's deletion notice, unverified: `undefined` when the page carries none. Verification is the reader's job. */
+	readonly notice: unknown
 }
 
 type PageFields = {
 	readonly entries: readonly LogEntry[]
 	readonly raw: unknown
 	readonly more: boolean
-	readonly notice: boolean
+	readonly notice: unknown
 }
 
 function pageFieldsOf(json: unknown): PageFields | undefined {
@@ -31,7 +32,7 @@ function pageFieldsOf(json: unknown): PageFields | undefined {
 		entries: page.entries as LogEntry[],
 		raw: page.envelopes,
 		more: page.more,
-		notice: page.notice !== undefined && page.notice !== null,
+		notice: page.notice,
 	}
 }
 

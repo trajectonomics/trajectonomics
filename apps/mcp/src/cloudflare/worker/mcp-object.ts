@@ -22,7 +22,12 @@ export class McpObject extends DurableObject<Env> {
 		const parsed = configFromEnv(this.env)
 		if (!parsed.ok) return json(500, { error: "misconfigured" })
 		const store = new DoStore(this.ctx.storage.sql, parsed.config.grants)
-		const handler = createFetchHandler({ config: parsed.config, store, random: systemRandom })
+		const handler = createFetchHandler({
+			config: parsed.config,
+			store,
+			random: systemRandom,
+			now: () => Date.now(),
+		})
 		return handler(request)
 	}
 }

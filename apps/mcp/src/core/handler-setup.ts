@@ -31,7 +31,8 @@ export async function setupInvite(
 				"A none-mode relay has one account, and a join must come from the invitee account. Admit this server while the relay runs in platform mode, or switch the relay to platform mode.",
 		})
 	}
-	const request = requestOf(deps, link, nameOf(fields["name"]))
+	const name = nameOf(fields["name"])
+	const request = requestOf(deps, link, name)
 	if (request === undefined) return json(400, { error: "bad-name" })
 	try {
 		await clientOf(deps).join(link.spaceId, toHex(inviteIdOf(link.secret)), request)
@@ -39,7 +40,7 @@ export async function setupInvite(
 		return json(502, { error: "relay-refused", detail: firstLine(error) })
 	}
 	await deps.store.addGrant(accountId, link.spaceId)
-	return json(201, pendingBody(deps, link))
+	return json(201, pendingBody(deps, link, name))
 }
 
 function fieldsOf(body: unknown): Readonly<Record<string, unknown>> {
@@ -74,12 +75,12 @@ function requestOf(deps: HandlerDeps, link: InviteLink, name: string): JoinReque
 	}
 }
 
-function pendingBody(deps: HandlerDeps, link: InviteLink): unknown {
+function pendingBody(deps: HandlerDeps, link: InviteLink, name: string): unknown {
 	const { x25519, ed25519 } = deps.config.identity.publicKeys
 	return {
 		spaceId: link.spaceId,
 		status: "pending-approval",
-		card: "OpenJot MCP",
+		card: name,
 		safetyCode: safetyCode({ x25519: fromHex(x25519), ed25519: fromHex(ed25519) }),
 		nextSteps:
 			"Approve this join request in OpenJot, checking the card name and safety code match.",

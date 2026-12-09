@@ -1,5 +1,8 @@
 import { MINOR_DIGITS } from "@trajectonomics/sync-core"
 
+/** The largest minor-unit magnitude the shared ledger accepts, as in sync-core's `parseAmount`. */
+const MAX_MINOR = BigInt(Number.MAX_SAFE_INTEGER)
+
 /**
  * An amount as decimal text to minor-unit bigint, or `null` when the text or currency is not one the
  * shared ledger accepts. The rule is sync-core's `parseAmount`, restated over the same digit table
@@ -13,7 +16,7 @@ export function toMinor(amount: string, currency: string): bigint | null {
 	const negative = amount.startsWith("-")
 	const [whole = "", part = ""] = (negative ? amount.slice(1) : amount).split(".")
 	const minor = BigInt(`${whole}${part}`)
-	if (negative && minor === 0n) return null
+	if ((negative && minor === 0n) || minor > MAX_MINOR) return null
 	return negative ? -minor : minor
 }
 

@@ -40,7 +40,7 @@ async function syncOne(deps: HandlerDeps, accountId: string, spaceId: string): P
 	const sync = deps.syncSpaceFn ?? syncSpace
 	let state: SpaceState
 	try {
-		state = await sync(readerDepsOf(deps), deps.store, accountId, spaceId, (deps.now ?? Date.now)())
+		state = await sync(readerDepsOf(deps), deps.store, accountId, spaceId, deps.now())
 	} catch (error) {
 		throw new ToolProblem(`sync failed: ${firstLine(error)}`)
 	}

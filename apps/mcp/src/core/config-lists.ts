@@ -11,6 +11,12 @@ export function problem(errors: string[], text: string): undefined {
 	return undefined
 }
 
+/** Splits `key=value` on the first `=`, so a value may itself carry `=` (a token can). */
+function pairOf(entry: string): readonly [string, string | undefined] {
+	const at = entry.indexOf("=")
+	return at < 0 ? [entry, undefined] : [entry.slice(0, at), entry.slice(at + 1)]
+}
+
 /** The client tokens (`MCP_TOKENS`): `accountId=token` pairs, one per person. */
 export function tokensOf(
 	env: Readonly<Record<string, string | undefined>>,
@@ -27,13 +33,15 @@ export function tokensOf(
 }
 
 function tokenEntryOf(entry: string, tokens: Map<string, string>, errors: string[]): void {
-	const [accountId, token] = entry.split("=", 2) as [string | undefined, string | undefined]
-	if (accountId === undefined || token === undefined || !isAccountId(accountId)) {
+	const [accountId, token] = pairOf(entry)
+	if (token === undefined || !isAccountId(accountId)) {
 		problem(errors, "an MCP_TOKENS entry is not accountId=token")
 	} else if (token.length < MIN_TOKEN_CHARS) {
 		problem(errors, `the token for account ${accountId} is under ${MIN_TOKEN_CHARS} characters`)
 	} else if (tokens.has(accountId)) {
 		problem(errors, `MCP_TOKENS names account ${accountId} twice`)
+	} else if ([...tokens.values()].includes(token)) {
+		problem(errors, "MCP_TOKENS repeats one token value for two accounts")
 	} else {
 		tokens.set(accountId, token)
 	}
@@ -58,8 +66,8 @@ function grantGroupOf(
 	grants: Map<string, readonly string[]>,
 	errors: string[],
 ): void {
-	const [accountId, spaces] = group.split("=", 2) as [string | undefined, string | undefined]
-	if (accountId === undefined || spaces === undefined || !isAccountId(accountId)) {
+	const [accountId, spaces] = pairOf(group)
+	if (spaces === undefined || !isAccountId(accountId)) {
 		problem(errors, "an MCP_GRANTS group is not accountId=spaceId,...")
 	} else if (!tokens.has(accountId)) {
 		problem(errors, `MCP_GRANTS names account ${accountId}, which has no token in MCP_TOKENS`)

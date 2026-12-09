@@ -13,7 +13,7 @@ export type HandlerDeps = {
 	readonly config: McpConfig
 	readonly store: McpStore
 	readonly random: Random
-	readonly now?: () => number
+	readonly now: () => number
 	readonly fetchFn?: typeof fetch
 	readonly syncSpaceFn?: typeof syncSpace
 }

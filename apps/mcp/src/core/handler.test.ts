@@ -69,6 +69,7 @@ function handlerWith(overrides: { fetchFn?: typeof fetch; state?: SpaceState } =
 		config: parsed.config,
 		store,
 		random: systemRandom,
+		now: () => 1234,
 		...(overrides.fetchFn === undefined ? {} : { fetchFn: overrides.fetchFn }),
 		syncSpaceFn: async () => state,
 	})

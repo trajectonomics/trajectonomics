@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite"
-import { mkdirSync } from "node:fs"
+import { chmodSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import type { McpStore, SpaceState } from "../sync/store"
 
@@ -11,7 +11,9 @@ export class SqliteStore implements McpStore {
 	constructor(dataDir: string, envGrants: ReadonlyMap<string, readonly string[]>) {
 		mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 		this.#envGrants = envGrants
-		this.#db = new Database(join(dataDir, "mcp.sqlite"), { create: true })
+		const path = join(dataDir, "mcp.sqlite")
+		this.#db = new Database(path, { create: true })
+		chmodSync(path, 0o600)
 		this.#db.exec(
 			"create table if not exists grants (account_id text not null, space_id text not null, primary key (account_id, space_id));" +
 				"create table if not exists spaces (account_id text not null, space_id text not null, state text not null, primary key (account_id, space_id))",

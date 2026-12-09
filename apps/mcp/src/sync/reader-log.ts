@@ -1,9 +1,16 @@
-import { applyEntry, entryHash, type LogEntry, memberOf, toHex } from "@trajectonomics/sync-core"
+import {
+	applyEntry,
+	checkDeletionNotice,
+	entryHash,
+	type LogEntry,
+	memberOf,
+	toHex,
+} from "@trajectonomics/sync-core"
 import type { McpIdentity } from "../core/config"
 import { openFor } from "./reader-envelopes"
 import type { LogEnvelope, RelayClient } from "./relay-calls"
 import type { SpaceState } from "./store"
-import { wiped, withProblem } from "./store"
+import { deletedSpace, withProblem } from "./store"
 
 /** The reader's inputs besides the store: the relay wire and its own identity. */
 export type ReaderDeps = {
@@ -16,13 +23,37 @@ export type ReaderDeps = {
 export async function syncLog(deps: ReaderDeps, state: SpaceState): Promise<SpaceState> {
 	let current = state
 	for (;;) {
-		const page = await deps.client.readLog(current.spaceId, current.log?.n ?? -1)
+		const beforeN = current.log?.n ?? -1
+		const page = await deps.client.readLog(current.spaceId, beforeN)
 		const next = await applyPage(deps, current, page)
 		if (next === undefined) return current
 		current = next
-		if (page.notice) return wiped(current, "deleted")
-		if (!page.more || page.entries.length === 0) return current
+		if (page.notice !== undefined) return afterNotice(current, page.notice)
+		const end = pageEnd(current, beforeN, page.more, page.entries.length)
+		if (end !== undefined) return end
 	}
+}
+
+/** The page that ends the loop, or `undefined` to read the next: last page, empty page, or a page that made no progress. */
+function pageEnd(
+	current: SpaceState,
+	beforeN: number,
+	more: boolean,
+	entries: number,
+): SpaceState | undefined {
+	if (!more || entries === 0) return current
+	if ((current.log?.n ?? -1) <= beforeN) return withProblem(current, "log:stalled")
+	return undefined
+}
+
+/** A deletion notice wipes the space only when it verifies against the applied log; any other notice is a recorded refusal. */
+function afterNotice(state: SpaceState, notice: unknown): SpaceState {
+	if (state.log === null) return withProblem(state, "deletion:log-invalid")
+	const check = checkDeletionNotice(notice, state.entries, {
+		spaceId: state.spaceId,
+		remembered: { n: state.log.n, head: state.log.head },
+	})
+	return check.ok ? deletedSpace(state) : withProblem(state, `deletion:${check.problem}`)
 }
 
 async function applyPage(
@@ -54,6 +85,7 @@ async function applyEntryOf(
 	return {
 		...state,
 		log: step.state,
+		entries: [...state.entries, entry],
 		heads: [...state.heads, toHex(entryHash(entry))],
 		epochKeys,
 		wasMember: state.wasMember || member !== undefined,
