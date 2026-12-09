@@ -16,7 +16,7 @@ pub mod password;
 pub mod phone;
 pub mod relay;
 pub mod relay_invites;
-pub mod share_commands;
+pub mod share;
 pub mod store;
 
 #[cfg(test)]

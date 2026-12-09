@@ -23,7 +23,7 @@ use crate::sync::adapter::commands::{
     self, Status, add_phone_command, run_command, turn_on_command,
 };
 use crate::sync::adapter::relay_invites::InviteRelay;
-use crate::sync::adapter::share_commands;
+use crate::sync::adapter::share as share_commands;
 use crate::sync::adapter::store;
 use crate::sync::adapter::{Session, SyncService, copy};
 use crate::sync::engine::EngineState;

@@ -29,7 +29,9 @@ sync/adapter/
 ├── json.rs           the one reader for JSON from a relay
 ├── relay.rs          RelayPort (the seven calls) · HttpRelay (reqwest) · status → outcome
 ├── relay_invites.rs  InviteRelay: the invite routes of ADR 0010 (create, list and delete an invite; post, read and clear a join request)
-├── share_commands.rs the sharing commands (create, invite, join, requests, admit, decline, accept, members, spaces), and the ledger move
+├── share/            the sharing commands (create, invite, join, requests, admit, decline, accept, members, spaces), and the ledger move:
+│                     records.rs (writing share records) · ledger.rs (the ledger move and its pointer) ·
+│                     invites.rs · join.rs · commands.rs (the Tauri wrappers)
 ├── store.rs          the device-only tables sync_engine (bundle, relay URL, account id, ledger space)
 │                     and sync_spaces (one engine state per space)
 ├── keys.rs           the secrets in memory, and the keystore blob's format
@@ -245,7 +247,7 @@ the pointer stay as they are and the run goes on with the warning `ledger-space-
 7); only an unreachable relay ends the run. The pointer is followed after the ledger and personal passes, with
 what pulling the personal space in this run brought.
 
-**Moving the ledger** (`share_commands::switch_ledger`). In one database transaction the stored `ledger_space`
+**Moving the ledger** (`share::ledger::switch_ledger`). In one database transaction the stored `ledger_space`
 and then the session's name the new space. The new space's engine state is the one `create_space` or `accept`
 made, which holds no records; nothing is copied from the old space's engine state. The next pass's
 `local-records` hands the mapper's records to it, and it takes them all as dirty; its pull merges the household's
@@ -290,7 +292,7 @@ JSON) is `account-has-sync`, and nothing is saved; a read-back that fails does n
 | `sync_turn_off` | Drops the keys and the `sync_engine` row. The data, its clocks and the mapper's tables stay. The screens then clear the keystore blob. |
 | `sync_check_password { password }` | The Sync screens' password meter: `{ length, score, ok }` for the password, by the rule under Password. It runs on a blocking thread and stores nothing; a failed thread rejects with `password-check-failed`. |
 | `sync_generate_passphrase` | Six words from the EFF large word list (`passphrase.rs`), drawn from the OS random source, joined by single spaces. |
-| `sync_space_create { kind, name, myName, summaries? }` | A household or summary space (`share_commands.rs`): `share::create_space`, then `create_space` on the relay, a new `sync_spaces` row, the space's `sync.space` and `sync.card` records written into it, and `sync.joined` into the personal space. A household refuses `already-in-household` when the ledger is not in the personal space; otherwise the ledger moves (below) and `sync.ledger` is written into the personal space last. Answers `{spaceId, kind, name}`. |
+| `sync_space_create { kind, name, myName, summaries? }` | A household or summary space (`share/mod.rs`): `share::create_space`, then `create_space` on the relay, a new `sync_spaces` row, the space's `sync.space` and `sync.card` records written into it, and `sync.joined` into the personal space. A household refuses `already-in-household` when the ledger is not in the personal space; otherwise the ledger moves (below) and `sync.ledger` is written into the personal space last. Answers `{spaceId, kind, name}`. |
 | `sync_spaces` | Every space this phone knows, personal first then by space id, then each pending join: `{spaceId, kind, name, role, members, ledger, waiting}`. `kind` and `name` come from the space's `sync.space` record and are `null` until it is readable; `waiting` is a pending join's `waiting_json` or `null`. With no session open it lists the pending joins alone (an empty list on a phone that never joined). |
 | `sync_invite { spaceId, role?, history? }` | `share::invite` with the session's relay origin, `create_invite` on the relay, and the `sync.invite` record written into the personal space. Answers `{link, inviteId, role, history, expiresAt}` (the expiry the relay kept). |
 | `sync_join_space { link, myName }` | `share::join_request` (a link to another relay is `relay-mismatch`, before anything is sent), `post_join`, then the pending join is remembered in `sync_joins`. Answers `{spaceId, status: "pending", safetyCode}`. |
@@ -310,7 +312,7 @@ A space that more than one account uses is shared by invitation
 ([ADR 0010](../../../docs/adr/0010-sharing-on-the-wire-invites-the-ledger-space-and-summary-records.md)).
 The operations in `engine/share/` are pure: each takes the engine state, the keys and `env` (the clock and
 the randomness), and returns its value or one refusal. `relay_invites.rs` is the only part that does I/O: the
-device's calls to a space's invite routes. `share_commands.rs` wires the rest into the Tauri commands above and
+device's calls to a space's invite routes. `share/` wires the rest into the Tauri commands above and
 into `sync-phone`: each command is an async function over `RelayPort + InviteRelay` that both call, writes its
 share records with `write_share_records` (each field at a fresh tick of the space's device clock, one
 `local-records`, then the state saved; a delete is the same path with `deleted: true`, the mapper's tombstone
@@ -452,8 +454,8 @@ The `token` of `turn-on` and `add-phone` must be given as a key, and its value i
 and `recoveryKey` may be absent or `null`.
 
 `sync`, `decide`, `turn-on` and `add-phone` call `commands::run_command`, `turn_on_command` and `add_phone_command`.
-The sharing commands call the matching `share_commands::*_command`, and `spaces` and `members` call
-`share_commands::spaces_list` and `share_commands::members` on the open session. `phone::run` therefore takes a
+The sharing commands call the matching `share::commands::*_command`, and `spaces` and `members` call
+`share::spaces_list` and `share::members` on the open session. `phone::run` therefore takes a
 relay over `InviteRelay`, not only `RelayPort`.
 `sync_now`, `sync_decide_hold`, `sync_turn_on` and `sync_add_phone` wrap the same functions, so a change to one reaches the
 other. The relay each command reaches is built from the origin and the
@@ -540,7 +542,7 @@ Each decision is in the code, and the test that holds it is named where one does
 - **Nothing readable reaches the relay.** Every byte the in-memory relay stores is searched for a record's memo and
   its amount (`nothing_readable_reaches_the_relay`).
 
-- **Sharing commands.** Each is an async function over `RelayPort + InviteRelay` in `share_commands.rs`, called by
+- **Sharing commands.** Each is an async function over `RelayPort + InviteRelay` in `share/`, called by
   its Tauri command and its `sync-phone` command alike. A command with no session open is `no-sync-account`; a
   space this phone holds no row for is `space-unknown`; an `accept` with no remembered join is `join-missing`. The
   admit retry treats `relay-refused` from `append_log` as the `409` cue, because `relay.rs` maps a non-push `409`
