@@ -63,7 +63,13 @@ spell out.
    - The card's plaintext is the JCS of `{"name": <name>, "v": 1}`. A **name** is NFC-normalised,
      has no leading or trailing white space, has no character of the Unicode categories `Cc`, `Cf`
      (which holds the bidirectional overrides and zero-width joiners), `Cs`, `Co`, `Zl` or `Zp`, and
-     is 1 to 64 code points. A sealed card is at most 384 bytes.
+     is 1 to 64 code points. A sealed card is at most 384 bytes. The name rule is pinned to Unicode
+     16.0.0, the common floor both implementations satisfy rather than either one's exact tables:
+     Bun 1.4.4 reports Unicode 17.0, `unicode-normalization` 0.1.26 reports 18.0.0 for NFC and
+     `regex-syntax` 0.8.12 reports 16.0.0 for the categories, and the `Cc`, `Cf`, `Cs`, `Co`, `Zl`
+     and `Zp` sets are identical in 16.0.0, 17.0.0 and 18.0.0. Upgrading Bun or the
+     `unicode-normalization`/`regex` crates past the pinned version requires updating this pin and
+     both test vectors together.
    - **The approving device trusts only itself.** It takes the role and `history` from its own
      `sync.invite` record (decision 6), never from the relay, so a relay can't raise the role it was
      asked for. It refuses a request when that record is gone or its `expires_at` has passed by the

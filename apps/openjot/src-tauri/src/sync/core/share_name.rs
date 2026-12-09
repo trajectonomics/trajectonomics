@@ -101,6 +101,15 @@ mod tests {
     }
 
     #[test]
+    fn a_probe_at_the_unicode_pin_is_refused() {
+        // U+13439 EGYPTIAN HIEROGLYPH INSERT AT MIDDLE: category Cf, assigned in Unicode 15.0, the newest
+        // Cf assigned at or before the pinned Unicode 16.0.0 (no Cf was added in 15.1 or 16.0.0). Tables
+        // older than 15.0 read it as unassigned (Cn) and would accept the name, so this fails on a drift
+        // below the pin. The name is NFC and has no edge white space, so only the category refuses it.
+        assert!(!is_share_name("A\u{13439}na"));
+    }
+
+    #[test]
     fn normalize_takes_nfc_then_trims_the_javascript_white_space() {
         assert_eq!(normalize_share_name("  Ana\u{FEFF}"), "Ana");
         assert_eq!(normalize_share_name("e\u{0301}"), "\u{00E9}");
