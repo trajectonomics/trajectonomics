@@ -46,7 +46,7 @@ describe("unstated through interchange and restore", () => {
 	it("restores a schema 5 backup with unstated NULL", async () => {
 		const golden = await goldenJsonl()
 		const version5 = withoutTxTombstones(golden)
-			.replace('"schemaVersion":8', '"schemaVersion":5')
+			.replace('"schemaVersion":9', '"schemaVersion":5')
 			.replaceAll(',"unstated":null}', "}")
 		const store = mustOpen(ledgerHome())
 		expect(importJsonl(version5, store)).toMatchObject({ scenario: 3 })

@@ -77,7 +77,7 @@ describe("schema version 8: the sync tables are keyed by space (cli ADR-0095 §3
 		await syncOnAtVersion7(home)
 		mustOpen(home).close()
 		expect(versionOf(dbOf(home))).toBe(HEAD)
-		expect(HEAD).toBe(8)
+		expect(HEAD).toBe(9)
 		expect(preMigrationCopies(dbOf(home)).map((copy) => copy.schemaVersion)).toEqual([7])
 
 		const [device] = rowsOf(home, "SELECT id, meta FROM sync_device")

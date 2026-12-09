@@ -36,8 +36,20 @@ export async function step(
 }
 
 async function run(d: Working, ctx: Deps, input: Input): Promise<Partial<Output>> {
+	if (d.deleted) return deletedRun(input)
 	if ("client" in input) return clientRun(d, ctx, input)
 	return relayRun(d, ctx, input)
+}
+
+/**
+ * After the owner's notice, every relay input is warned `space-deleted` and changes nothing, a local
+ * edit is refused, and every other client input gives no verdict and changes nothing.
+ */
+function deletedRun(input: Input): Partial<Output> {
+	if (!("client" in input)) return { verdicts: [{ verdict: "warned", problem: "space-deleted" }] }
+	if (input.client === "edit")
+		return { verdicts: [{ verdict: "refused", problem: "space-deleted" }] }
+	return { verdicts: [] }
 }
 
 function clientRun(

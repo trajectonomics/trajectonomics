@@ -63,6 +63,19 @@ describe("snapshot round trip", () => {
 		expect(snapshotOf(restored)).toEqual(snapshotOf(state))
 	})
 
+	test("a deleted space round-trips as deleted, and a snapshot without the field loads as not deleted", () => {
+		const base = baseStart()
+		const state = startEngine({ ...base, deleted: true })
+		const snapshot = JSON.parse(JSON.stringify(snapshotOf(state))) as EngineSnapshot
+		expect(snapshot.deleted).toBe(true)
+		expect(startFromSnapshot(snapshot, secretsOf(base)).deleted).toBe(true)
+		const old = JSON.parse(JSON.stringify(snapshot)) as Record<string, unknown>
+		delete old["deleted"]
+		const restored = startFromSnapshot(old as unknown as EngineSnapshot, secretsOf(base))
+		expect(restored.deleted).toBe(false)
+		expect(snapshotOf(restored).deleted).toBe(false)
+	})
+
 	test("a snapshot holds no key, seed or private key", () => {
 		const base = baseStart()
 		const text = JSON.stringify(snapshotOf(startEngine(base)))

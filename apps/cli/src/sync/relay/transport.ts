@@ -52,7 +52,7 @@ const UNREACHABLE: RelayUnreachable = { ok: false, code: "sync_relay_unreachable
  */
 export async function send(
 	transport: Transport,
-	method: "GET" | "POST" | "PUT",
+	method: "GET" | "POST" | "PUT" | "DELETE",
 	path: string,
 	body?: unknown,
 ): Promise<Sent | RelayUnreachable> {

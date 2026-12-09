@@ -18,6 +18,7 @@ export type EngineStart = {
 	readonly highestSeq: number
 	readonly clock: Clock
 	readonly firstPull: boolean
+	readonly deleted?: boolean
 	readonly bundle: {
 		readonly accountId: string
 		readonly trustedSigningKey: string

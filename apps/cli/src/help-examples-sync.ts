@@ -23,6 +23,14 @@ const SECOND_DEVICE: readonly SetupStep[] = [
 	{ argv: ["sync", "init"], stdin: SYNC_PASSWORD, env: { TRAJ_HOME: SCRATCH_HOME } },
 ]
 
+/** Steps that set up sync, then make a summary space this device owns, so a listing has a space to show. */
+const SYNCED_PLAN: readonly SetupStep[] = [
+	{ argv: ["sync", "init"], stdin: SYNC_PASSWORD },
+	{
+		argv: ["sync", "space", "create", "--kind", "summary", "--name", "Plan", "--my-name", "Alice"],
+	},
+]
+
 /** Setup by sync leaf path. `sync init` gets an empty ledger and its own relay, so each example starts from a new account. */
 export const SYNC_SETUPS: Record<string, Setup> = {
 	"sync init": { ledger: "empty", relay: "fresh" },
@@ -31,6 +39,15 @@ export const SYNC_SETUPS: Record<string, Setup> = {
 	"sync pull": SYNCED,
 	"sync push": SYNCED,
 	"sync status": SYNCED,
+	"sync spaces": { ledger: "empty", relay: "fresh", steps: SYNCED_PLAN },
+	"sync space create": SYNCED,
+	"sync requests": SYNCED,
+	"sync invite": SYNCED,
+	"sync members": SYNCED,
+	"sync accept": SYNCED,
+	"sync admit": SYNCED,
+	"sync decline": SYNCED,
+	"sync join-space": SYNCED,
 }
 
 /** Standard input for each sync example that reads a secret, by its exact command (ADR-0095 §1). */
@@ -38,4 +55,15 @@ export const SYNC_STDIN: Record<string, string> = {
 	[`${PROGRAM_NAME} sync init`]: SYNC_PASSWORD,
 	[`${PROGRAM_NAME} sync init --json`]: SYNC_PASSWORD,
 	[`${PROGRAM_NAME} sync join`]: SYNC_PASSWORD,
+	[`${PROGRAM_NAME} sync join-space --my-name Bob`]: "not an invite link\n",
+}
+
+/** The exit code each sync example documents where it refuses, by exact command. */
+export const SYNC_EXIT: Record<string, number> = {
+	[`${PROGRAM_NAME} sync invite --space 0123456789abcdef0123456789abcdef`]: 2,
+	[`${PROGRAM_NAME} sync members --space 0123456789abcdef0123456789abcdef`]: 2,
+	[`${PROGRAM_NAME} sync accept 0123456789abcdef0123456789abcdef --code 000000`]: 2,
+	[`${PROGRAM_NAME} sync admit 0123456789abcdef0123456789abcdef --code 000000`]: 2,
+	[`${PROGRAM_NAME} sync decline 0123456789abcdef0123456789abcdef`]: 2,
+	[`${PROGRAM_NAME} sync join-space --my-name Bob`]: 2,
 }

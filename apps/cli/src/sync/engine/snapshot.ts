@@ -46,6 +46,8 @@ export type EngineSnapshot = {
 	readonly clock: Clock
 	readonly highestSeq: number
 	readonly firstPull: boolean
+	/** Absent in a snapshot saved before the field existed, which loads as not deleted. */
+	readonly deleted?: boolean
 	readonly bundleVersion: number | null
 	readonly held: readonly Candidate[]
 	readonly quarantined: readonly QuarantinedChange[]
@@ -78,6 +80,7 @@ export function snapshotOf(state: EngineState): EngineSnapshot {
 		clock: state.clock,
 		highestSeq: state.highestSeq,
 		firstPull: state.firstPull,
+		deleted: state.deleted,
 		bundleVersion: state.bundle?.lastSeenVersion ?? null,
 		held: [...state.held],
 		quarantined: [...state.quarantined],
