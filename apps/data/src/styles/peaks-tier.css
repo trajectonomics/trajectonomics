@@ -52,7 +52,8 @@ tbody.peaks-row-estimated > tr > :first-child {
 	font-size: 10px;
 	letter-spacing: 0.02em;
 	line-height: 1.4;
-	color: var(--ds-color-accent);
+	/* The row's tint marks an estimate; the 10px words take the foreground (accent is 4.20:1 there). */
+	color: var(--ds-color-foreground);
 }
 
 .peaks-tag-muted {

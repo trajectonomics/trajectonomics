@@ -43,7 +43,7 @@ async function expectAxeReportsNothing(page: Page, label: string): Promise<void>
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
 	test.describe(`axe at the ${viewportName} viewport`, () => {
-		test.use({ colorScheme: "dark", viewport, reducedMotion: "reduce" })
+		test.use({ colorScheme: "light", viewport, reducedMotion: "reduce" })
 
 		for (const language of LANGUAGES) {
 			for (const target of TARGETS) {
@@ -51,7 +51,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
 					page,
 				}) => {
 					await openForReview(page, target, language)
-					await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+					await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 					await expectAxeReportsNothing(page, `${language} ${target} at ${viewportName}`)
 				})
 			}
@@ -59,11 +59,11 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
 	})
 }
 
-test.describe("a light device", () => {
-	test.use({ colorScheme: "light", viewport: VIEWPORTS.phone, reducedMotion: "reduce" })
+test.describe("a dark device", () => {
+	test.use({ colorScheme: "dark", viewport: VIEWPORTS.phone, reducedMotion: "reduce" })
 
-	test("still gets the dark Theme", async ({ page }) => {
+	test("still gets the light Theme", async ({ page }) => {
 		await openForReview(page, "sign-in", "en")
-		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+		await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 	})
 })

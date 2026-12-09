@@ -1,12 +1,11 @@
 import { canonicalize, type JsonValue, type RecordState } from "@trajectonomics/sync-core"
 import { logStateOf } from "./device-log"
+import { sendRequest } from "./device-request"
 import { encodeChange } from "./device-seal"
 import type { Device, DeviceSpace, Outstanding } from "./device-types"
-import { send } from "./network"
 import type { Reply } from "./relay"
 import { roleIn, writes } from "./roles"
 import { accountOf, type Sim } from "./sim-types"
-import { encodeWire } from "./wire"
 
 /**
  * Sends one push of every dirty record (ADR 0002, decision 3). Each record is encrypted at the
@@ -26,25 +25,26 @@ export function startPush(sim: Sim, device: Device, space: DeviceSpace, tick: nu
 		snapshot.set(key, content)
 		return encodeChange(sim, { device, space, state, account, key, record, content })
 	})
-	const id = `${device.index}.${device.sequence}`
-	device.sequence += 1
-	device.outstanding = {
-		id,
+	sendRequest(sim, device, space, tick, {
 		op: "push",
-		space: space.index,
-		sent: tick,
+		method: "POST",
+		path: "push",
+		query: {},
+		body: { changes },
 		keys,
 		snapshot,
-		epoch: sim.epoch,
-	}
-	const body = { id, op: "push", space: space.index, author: account.id, push: { changes } }
-	send(sim.net, tick, device.index, "up", encodeWire(body))
+	})
 }
+
+/** The plan, the size cap and the hourly limit refuse a push before anything is written (relay ADR 0001). */
+const REFUSED_BEFORE_WRITE = new Set([402, 413, 429])
 
 /**
  * The answer to a push. A 200 sets each record's base to the `seq` the relay gave it, and clears the
  * dirty flag of a record that did not change since it was sent. A 409 keeps every record dirty, and
- * drops the device's clean pull, so it pulls before it pushes again.
+ * drops the device's clean pull, so it pulls before it pushes again. A 402, 413 or 429 wrote nothing,
+ * so the device treats it as a lost answer: everything stays dirty, nothing advances, nothing throws.
+ * Any other status throws, so a real refusal shows as an exception.
  */
 export function finishPush(
 	sim: Sim,
@@ -56,6 +56,7 @@ export function finishPush(
 		space.cleanEpoch = undefined
 		return
 	}
+	if (REFUSED_BEFORE_WRITE.has(reply.status)) return
 	const seqs = (reply.body as { readonly seqs?: readonly number[] }).seqs
 	if (reply.status !== 200 || seqs === undefined) {
 		throw new Error(`push refused with ${reply.status}: ${JSON.stringify(reply.body)}`)

@@ -41,3 +41,7 @@ decision. This record supersedes the **portal is dark only** bullet of
   and a stored dark preference, which the forced Theme must still win.
 - The visual evidence in `docs/screenshots/` is the dark look until someone regenerates it with
   `bun run screenshots:curated`.
+
+## Amendment (2026-12-09): the highlighted search result takes the secondary ground
+
+The search dialog's highlighted result takes the secondary ground, as the sidebar's active row does, with an inset ring on the ring role to mark it at 3:1, not the accent fill: the accent put the muted breadcrumb at 1.47:1 (trajectonomics#1502).

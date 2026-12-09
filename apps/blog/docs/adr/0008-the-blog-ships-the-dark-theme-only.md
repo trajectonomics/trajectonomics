@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded by [ADR 0010](0010-the-blog-ships-the-warm-cream-light-theme.md) on 2026-12-08: the blog ships the warm cream light Theme only.
+
 Accepted, 2026-12-01. Supersedes the Theme half of
 [ADR 0005](0005-the-blog-follows-the-shared-language-choice-and-ships-the-dark-theme.md), and
 follows the Site's
