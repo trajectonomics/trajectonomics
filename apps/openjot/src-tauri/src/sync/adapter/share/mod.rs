@@ -48,9 +48,9 @@ pub(crate) use commands::{
     join_space_command, leave_command, remove_command, requests_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
-pub use members::{LeaveReply, RemoveOutcome, leave, remove};
 pub use join::{accept, join_space};
 pub use ledger::{ledger_is_empty, switch_ledger};
+pub use members::{LeaveReply, RemoveOutcome, leave, remove};
 pub use records::{delete_share_record, write_share_records};
 
 const STORE_FAILED: &str = "store-failed";

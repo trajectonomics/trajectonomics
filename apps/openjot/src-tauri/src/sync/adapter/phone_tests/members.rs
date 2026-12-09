@@ -616,6 +616,16 @@ fn a_removed_members_next_sync_detaches_the_space_and_moves_the_ledger_home() {
         &json!({"spaceId": household_id, "accountId": "acct-b"}),
     );
 
+    // A bare relay refusal on the log step never departs the space.
+    net.set_unreadable(&household_id, true);
+    let refused = ok0(&net, &b, "sync");
+    assert_eq!(
+        refused["status"]["departed"],
+        json!([]),
+        "a refused log read does not depart the space: {refused}"
+    );
+    net.set_unreadable(&household_id, false);
+
     // B's next sync reads the household's log, sees the removal, and detaches the household: its ledger goes home with its rows.
     let synced = ok0(&net, &b, "sync");
     let departed = synced["status"]["departed"]
@@ -641,5 +651,68 @@ fn a_removed_members_next_sync_detaches_the_space_and_moves_the_ledger_home() {
     assert!(
         spaces.iter().any(|space| space["ledger"] == true),
         "B's ledger is on a space B still holds: {listed}"
+    );
+}
+
+#[test]
+fn leave_refuses_invalid_targets_and_tolerates_removal_meanwhile() {
+    let root = Root::new();
+    let net = share_net();
+    let (a, b, household_id) = household_with_b(&root, &net);
+    b_writes_bob_record(&net, &b);
+    ok0(&net, &a, "sync");
+
+    // Preflight refusals: unknown space, personal space, and owner cannot leave.
+    fails(
+        &net,
+        &a,
+        "leave",
+        &json!({"spaceId": "00000000000000000000000000000000"}),
+        "space-unknown",
+    );
+    let a_spaces = ok0(&net, &a, "spaces");
+    let personal_id = a_spaces["spaces"]
+        .as_array()
+        .expect("spaces")
+        .iter()
+        .find(|space| space["spaceId"] != household_id)
+        .and_then(|space| space["spaceId"].as_str())
+        .expect("personal space id")
+        .to_string();
+    fails(
+        &net,
+        &a,
+        "leave",
+        &json!({"spaceId": personal_id}),
+        "personal-space",
+    );
+    fails(
+        &net,
+        &a,
+        "leave",
+        &json!({"spaceId": household_id}),
+        "owner-cannot-leave",
+    );
+
+    // A removes B, then B runs `leave` without syncing first: tolerates removal meanwhile and moves B's ledger home.
+    ok(
+        &net,
+        &a,
+        "remove",
+        &json!({"spaceId": household_id, "accountId": "acct-b"}),
+    );
+    let left = ok(&net, &b, "leave", &json!({"spaceId": household_id}));
+    assert_eq!(left["spaceId"], household_id, "{left}");
+    assert_eq!(left["ledgerMoved"], true, "{left}");
+    assert!(
+        snapshot(&b).contains(&format!("record|rec_b1|{B_NOTE}|1357")),
+        "B's rows remain intact after leaving while removed: {:?}",
+        snapshot(&b)
+    );
+    let b_spaces = ok0(&net, &b, "spaces");
+    let spaces = b_spaces["spaces"].as_array().expect("spaces");
+    assert!(
+        !spaces.iter().any(|space| space["spaceId"] == household_id),
+        "the household is gone from B's spaces: {b_spaces}"
     );
 }

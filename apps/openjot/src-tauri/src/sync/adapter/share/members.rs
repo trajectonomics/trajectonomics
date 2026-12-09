@@ -301,27 +301,32 @@ pub async fn leave<R: RelayPort>(
 ) -> Result<LeaveReply, &'static str> {
     let checked = leave_preflight(db, session, space_id)?;
     run_inside(db, copies, session, relay).await?;
-    let me = session.account_id.clone();
-    let body: JsonObject = Vec::new();
-    let wanted = move |state: &LogState| {
-        member_of(state, &me).is_some_and(|member| member.role != Role::Owner)
-    };
-    let n = match append_entry(db, session, relay, space_id, Kind::Leave, &body, wanted).await {
-        Ok(Append::Done(appended)) => appended.n,
-        Ok(Append::Skipped) => {
-            // The refreshed log no longer wants a leave from this account: it was removed, or it owns the space now.
-            let owner = session
-                .space(space_id)
-                .and_then(|space| member_of(&space.state.log_state, &session.account_id))
-                .is_some_and(|member| member.role == Role::Owner);
-            if owner {
-                return Err(OWNER_CANNOT_LEAVE);
+    let n = if session.space(space_id).is_none() {
+        // The run above already saw our removal and detached the space.
+        checked.n
+    } else {
+        let me = session.account_id.clone();
+        let body: JsonObject = Vec::new();
+        let wanted = move |state: &LogState| {
+            member_of(state, &me).is_some_and(|member| member.role != Role::Owner)
+        };
+        match append_entry(db, session, relay, space_id, Kind::Leave, &body, wanted).await {
+            Ok(Append::Done(appended)) => appended.n,
+            Ok(Append::Skipped) => {
+                // The refreshed log no longer wants a leave from this account: it was removed, or it owns the space now.
+                let owner = session
+                    .space(space_id)
+                    .and_then(|space| member_of(&space.state.log_state, &session.account_id))
+                    .is_some_and(|member| member.role == Role::Owner);
+                if owner {
+                    return Err(OWNER_CANNOT_LEAVE);
+                }
+                checked.n
             }
-            checked.n
+            // The draft found no member for this account: it was removed meanwhile.
+            Err(code) if code == MEMBER_UNKNOWN || code == NOT_A_MEMBER => checked.n,
+            Err(code) => return Err(code),
         }
-        // The draft found no member for this account: it was removed meanwhile.
-        Err(code) if code == MEMBER_UNKNOWN || code == NOT_A_MEMBER => checked.n,
-        Err(code) => return Err(code),
     };
     // The run above detaches the space when the log showed this account removed, so the space may already be gone.
     if session.space(space_id).is_some() {
