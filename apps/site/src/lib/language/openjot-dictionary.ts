@@ -46,6 +46,8 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly privacyPolicyLink: string
 	/** The link to the app's terms of service. */
 	readonly termsLink: string
+	/** The link to the OpenJot guides on the blog: the FAQ the page no longer shows (ADR 0049). */
+	readonly guidesLink: string
 }
 
 /** The OpenJot page's build path and words for one Language. */
