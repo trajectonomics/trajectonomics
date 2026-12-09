@@ -50,6 +50,20 @@ describe("resignTargets: whom a writer re-signs after its entry (ADR 0004, decis
 		expect(resignTargets(state, entry)).toEqual([accountOf("cy")])
 	})
 
+	test("a remove after a leave also re-signs the leaver, whose rotate it replaces", () => {
+		const { state, entry } = before([...TEAM, leave("cy", 1), remove("ana", "bo", 2)])
+		expect(resignTargets(state, entry)).toEqual([accountOf("bo"), accountOf("cy")].sort())
+	})
+
+	test("an add from now after a leave re-signs the leaver, since its new epoch clears them", () => {
+		const { state, entry } = before([
+			...TEAM,
+			leave("cy", 1),
+			add("ana", "ed", "writer", "from-now", 2),
+		])
+		expect(resignTargets(state, entry)).toEqual([accountOf("cy")])
+	})
+
 	test("an add re-signs nobody", () => {
 		const { state, entry } = before([...TEAM, add("ana", "ed", "writer", "all", 2)])
 		expect(resignTargets(state, entry)).toEqual([])

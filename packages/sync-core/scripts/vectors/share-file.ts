@@ -3,6 +3,7 @@ import type { Inputs, VectorCase, VectorFile } from "./helpers"
 import { runCase } from "./ops"
 import type { Expected, Row } from "./share-fixtures"
 import { INVITE_ROWS } from "./share-invite"
+import { JOINED_ROWS } from "./share-joined"
 import { MONTH_ROWS_A } from "./share-month-a"
 import { MONTH_ROWS_B } from "./share-month-b"
 import { PLAN_ROWS } from "./share-plan"
@@ -12,6 +13,7 @@ import { SPACE_ROWS } from "./share-space"
 const ROWS: readonly Row[] = [
 	...SPACE_ROWS,
 	...INVITE_ROWS,
+	...JOINED_ROWS,
 	...MONTH_ROWS_A,
 	...MONTH_ROWS_B,
 	...PLAN_ROWS,

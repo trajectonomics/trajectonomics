@@ -31,6 +31,7 @@ const CHECKS: Readonly<Record<string, Check>> = {
 	"sync.card": cardProblems,
 	"sync.invite": inviteProblems,
 	"sync.ledger": ledgerProblems,
+	"sync.joined": joinedProblems,
 	[MONTH_SUMMARY]: monthProblems,
 	[PLAN_SUMMARY]: planProblems,
 }
@@ -96,6 +97,16 @@ function ledgerProblems(id: string, values: JsonObject): Problem[] {
 	if (id !== "ledger") problems.push(badField("id"))
 	field(values, "space_id", isSpaceId, problems)
 	field(values, "genesis", (value) => isBase64url(value, 32), problems)
+	return problems
+}
+
+/** `sync.joined`: a space this person confirmed, with what its log must show (ADR 0010, decision 6). */
+function joinedProblems(id: string, values: JsonObject): Problem[] {
+	const problems = keysProblems(values, ["genesis", "inviter", "kind"])
+	if (!isSpaceId(id)) problems.push(badField("id"))
+	field(values, "genesis", (value) => isBase64url(value, 32), problems)
+	field(values, "inviter", (value) => typeof value === "string" && isAccountId(value), problems)
+	field(values, "kind", (value) => value === "household" || value === "summary", problems)
 	return problems
 }
 

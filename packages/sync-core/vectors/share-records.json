@@ -466,6 +466,156 @@
       "note": "The genesis is canonical base64url of 32 bytes."
     },
     {
+      "name": "joined: a household the person confirmed",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "The genesis hash, the inviter and the kind."
+    },
+    {
+      "name": "joined: a summary space",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "summary"
+        }
+      },
+      "outputs": {
+        "ok": true
+      },
+      "note": "A summary space is a kind too."
+    },
+    {
+      "name": "joined: the id is a space id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "ledger",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "id"
+          }
+        ]
+      },
+      "note": "The record is named by its space id, 32 lowercase hex."
+    },
+    {
+      "name": "joined: the genesis is canonical base64url of 32 bytes",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWB",
+          "inviter": "acc-bo",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "genesis"
+          }
+        ]
+      },
+      "note": "A non-canonical last character is refused."
+    },
+    {
+      "name": "joined: the inviter is an account id",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "",
+          "kind": "household"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "inviter"
+          }
+        ]
+      },
+      "note": "An empty account id is refused."
+    },
+    {
+      "name": "joined: the kind is household or summary",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "personal"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "kind"
+          }
+        ]
+      },
+      "note": "The personal space is never joined."
+    },
+    {
+      "name": "joined: no other field",
+      "op": "share-record",
+      "inputs": {
+        "type": "sync.joined",
+        "id": "d217bfb964594d4ba7ec4c4332e6e8ee",
+        "values": {
+          "genesis": "WbN-Cw_-0DHsj17WVRBwdd4h9gcR3oIO0BowEM8pQWs",
+          "inviter": "acc-bo",
+          "kind": "household",
+          "role": "writer"
+        }
+      },
+      "outputs": {
+        "ok": false,
+        "problems": [
+          {
+            "code": "bad-field",
+            "field": "role"
+          }
+        ]
+      },
+      "note": "The role comes from the log, not from the record."
+    },
+    {
       "name": "month: a summary of November",
       "op": "share-record",
       "inputs": {
