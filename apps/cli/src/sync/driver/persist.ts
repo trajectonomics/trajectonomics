@@ -26,6 +26,8 @@ export type Extra = {
 	readonly logEnvelopes?: ReadonlyMap<number, readonly WireEnvelope[]>
 	/** The last device comparison; undefined keeps the stored one. */
 	readonly comparison?: JsonObject | null
+	/** The kind of a space this write starts; undefined keeps the stored kind (ADR-0010, decision 6). */
+	readonly kind?: SpaceKind
 }
 
 /** What the tables held when they were loaded: the stored records, how many log rows there were, and the space's rev. */
@@ -68,12 +70,12 @@ export function persistEngine(
 	}
 	writeSpace(db, {
 		spaceId,
-		kind: stored?.kind ?? PERSONAL,
+		kind: extra.kind ?? stored?.kind ?? PERSONAL,
 		meta: spaceMetaOf(state, stored?.meta ?? null, extra.comparison, previous.rev + 1),
 	})
 	writeDevice(db, deviceMetaOf(db, state))
 }
 
-function envelopesText(list: readonly WireEnvelope[] | undefined): string | null {
+export function envelopesText(list: readonly WireEnvelope[] | undefined): string | null {
 	return list === undefined ? null : canonicalize(list as unknown as JsonValue)
 }

@@ -1,8 +1,10 @@
 import { type AppError, fail, isAppError } from "../../errors"
 import { type Attempt, type AttemptOptions, runAttempt } from "./attempt"
 import { commitAttempt } from "./commit"
+import { followLedgerPointer } from "./ledger-move"
 import { type Loaded, loadSpaces } from "./load"
 import { type CycleSummary, depsOf, type Session } from "./session"
+import { startPendingSpaces } from "./start-space"
 
 /** Most times a write is tried again after another writer changed the ledger during the pull (ADR-0095 §5). */
 export const MAX_ATTEMPTS: number = 3
@@ -29,11 +31,17 @@ export async function attemptUntilCommitted(
 	return fail("sync_busy")
 }
 
-/** A pull cycle (ADR-0095 §10): loads every space, pulls, and writes what changed, retrying if the ledger moved. */
+/**
+ * A pull cycle (ADR-0095 §10): starts the named spaces this device does not hold yet, follows the ledger pointer, loads
+ * every space, pulls, and writes what changed, retrying if the ledger moved.
+ */
 export async function pullCycle(
 	session: Session,
 	options: AttemptOptions = {},
 ): Promise<CycleSummary | AppError> {
+	const started = await startPendingSpaces(session)
+	if (isAppError(started)) return started
+	followLedgerPointer(session.db, session.keys)
 	return attemptUntilCommitted(
 		session,
 		() => loadSpaces(session.db, session.keys, depsOf(session)),

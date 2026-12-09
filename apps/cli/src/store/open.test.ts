@@ -39,6 +39,7 @@ describe("openStore", () => {
 			"scenario",
 			"sync_device",
 			"sync_envelope",
+			"sync_join",
 			"sync_log",
 			"sync_pending",
 			"sync_record",

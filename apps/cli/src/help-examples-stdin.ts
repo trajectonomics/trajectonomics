@@ -1,4 +1,4 @@
-import { SYNC_STDIN } from "./help-examples-sync"
+import { SYNC_EXIT, SYNC_STDIN } from "./help-examples-sync"
 import { PROGRAM_NAME } from "./program-name"
 import { PROJECTION_SCENARIO } from "./projection/testing"
 
@@ -27,8 +27,9 @@ export const STDIN: Record<string, string> = {
 		"date,from,to,amount,memo,external_ref,project\n2026-03-06,Cash,Food,12.00,Coffee,stmt-0002,\n",
 }
 
-/** The exit code an example documents where it is not 0: two leaves are documented as refusals. */
+/** The exit code an example documents where it is not 0: the examples that document a refusal, by exact command. */
 export const EXPECTED_EXIT: Record<string, number> = {
+	...SYNC_EXIT,
 	[`${PROGRAM_NAME} data remove`]: 2,
 	[`${PROGRAM_NAME} scenario rm base`]: 5,
 }
