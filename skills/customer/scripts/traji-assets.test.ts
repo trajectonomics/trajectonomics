@@ -5,11 +5,11 @@ import { repoRoot } from "./skills-files"
 
 /**
  * The mascot poses the customer Skills show. A Skill cannot read the Site at run time, and setup
- * promises only two network requests, so each pose ships inside the Skill folder and is the Site's
- * own bytes. A Skill shows only the poses its SKILL.md names
+ * promises only two network requests, so each pose ships inside the Skill folder and is the brand's
+ * own bytes, the same file the Site copies into `public/mascot/` when it builds. A Skill shows only the poses its SKILL.md names
  * ([ADR 0008](../docs/adr/0008-the-skills-speak-as-traji.md)).
  */
-const SITE_POSES = join(repoRoot, "..", "..", "apps/site/public/mascot")
+const BRAND_POSES = join(repoRoot, "..", "..", "packages/brand/brands/trajectonomics/assets/mascot")
 const SKILLS = join(repoRoot, "skills")
 const POSE_FILE = /assets\/([a-z0-9-]+\.webp)/g
 const POSE_IMAGE = /!\[([^\]]*)\]\([^)]*assets\/([a-z0-9-]+\.webp)\)/g
@@ -62,11 +62,11 @@ describe("the mascot poses the customer Skills ship", () => {
 		}
 	})
 
-	it("is byte-identical to the Site's same-named pose, never a redraw or a re-encode", () => {
+	it("is byte-identical to the brand's same-named pose, never a redraw or a re-encode", () => {
 		for (const name of skills()) {
 			for (const pose of shippedPoses(name)) {
 				const same = readFileSync(join(SKILLS, name, "assets", pose)).equals(
-					readFileSync(join(SITE_POSES, pose)),
+					readFileSync(join(BRAND_POSES, pose)),
 				)
 				expect({ skill: name, pose, same }).toEqual({ skill: name, pose, same: true })
 			}
