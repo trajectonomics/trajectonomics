@@ -15,6 +15,7 @@ pub mod entry;
 pub mod invites;
 pub mod join;
 pub mod ledger;
+pub mod members;
 pub mod owed;
 pub mod records;
 pub mod resign;
@@ -47,6 +48,7 @@ pub(crate) use commands::{
     join_space_command, requests_command,
 };
 pub use invites::{admit, decline, invite_member, requests};
+pub use members::{RemoveOutcome, remove};
 pub use join::{accept, join_space};
 pub use ledger::{ledger_is_empty, switch_ledger};
 pub use records::{delete_share_record, write_share_records};
@@ -61,6 +63,9 @@ const BAD_ROLE: &str = "bad-role";
 const BAD_HISTORY: &str = "bad-history";
 const BAD_RECORD: &str = "bad-record";
 const NOT_SET_UP: &str = "not-set-up";
+const PERSONAL_SPACE: &str = "personal-space";
+const MEMBER_UNKNOWN: &str = "member-unknown";
+const REMOVE_SELF: &str = "remove-self";
 const ALREADY_IN_HOUSEHOLD: &str = "already-in-household";
 const JOIN_NEEDS_EMPTY_LEDGER: &str = "join-needs-empty-ledger";
 
