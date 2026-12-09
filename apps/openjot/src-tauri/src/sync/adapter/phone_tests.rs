@@ -119,6 +119,8 @@ struct NetInner {
     endless_logs: std::collections::BTreeSet<String>,
     /// Spaces whose log read answers `403`, as a relay that refuses this device would.
     unreadable: std::collections::BTreeSet<String>,
+    /// Spaces whose log read cannot reach the relay, as an offline phone's would.
+    log_down: std::collections::BTreeSet<String>,
     /// Spaces whose invite listing fails.
     fail_list_invites: std::collections::BTreeSet<String>,
     /// Spaces whose pull answers with the given failure, as a relay refusing this member would.
@@ -296,6 +298,16 @@ impl Net {
         }
     }
 
+    /// Makes one space's log read fail as unreachable (or reachable again).
+    fn set_log_down(&self, space: &str, down: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        if down {
+            inner.log_down.insert(space.to_string());
+        } else {
+            inner.log_down.remove(space);
+        }
+    }
+
     /// Every byte the relay stores, across its spaces.
     fn stored_bytes(&self) -> Vec<u8> {
         let inner = self.inner.lock().unwrap();
@@ -428,6 +440,9 @@ impl RelayPort for Port {
         }
         if inner.unreadable.contains(space) {
             return Err(Failure::Unauthorized);
+        }
+        if inner.log_down.contains(space) {
+            return Err(Failure::Unreachable);
         }
         let state = inner.spaces.get(space).ok_or(Failure::SpaceMissing)?;
         Self::require_member(&inner, space, &self.account)?;
@@ -2277,6 +2292,41 @@ fn an_old_join_with_no_add_is_dropped_after_its_scan() {
         )
         .unwrap();
     assert_eq!(joins, 0, "the scanned join with no add was dropped");
+}
+
+#[test]
+fn an_old_join_is_kept_while_its_log_cannot_be_reached() {
+    let root = Root::new();
+    let net = share_net();
+    let (_a, b, household_id, _invite_id, _link, _b_safety, _a_code) =
+        household_before_admit(&root, &net);
+    let day = 24 * 60 * 60 * 1000_i64;
+    let eight_days_ago = crate::sync::adapter::now_ms() as i64 - 8 * day;
+    sql(
+        &net,
+        &b,
+        &format!("UPDATE sync_joins SET requested_at = {eight_days_ago} WHERE space_id = '{household_id}'"),
+    );
+    let joins = |phone: &Path| -> i64 {
+        Connection::open(phone.join(DATABASE))
+            .unwrap()
+            .query_row(
+                "SELECT COUNT(*) FROM sync_joins WHERE space_id = ?1",
+                [&household_id],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+
+    // The phone cannot reach the space's log: the scan learns nothing, so the join stays.
+    net.set_log_down(&household_id, true);
+    ok0(&net, &b, "sync");
+    assert_eq!(joins(&b), 1, "an unreachable log keeps the old join");
+
+    // Once the log answers and holds no add for this account, the old join is dropped.
+    net.set_log_down(&household_id, false);
+    ok0(&net, &b, "sync");
+    assert_eq!(joins(&b), 0, "the old join with no add is dropped once its scan finishes");
 }
 
 #[test]

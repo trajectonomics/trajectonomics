@@ -310,12 +310,15 @@ pub struct Run<'a, R: RelayPort> {
     applied: usize,
 }
 
-/// What one pending-join scan came to. `BudgetSpent` is no answer at all — the scan did not finish — so it
-/// stores and drops nothing, unlike `NoAdd`, where the scan ran and found no `add` for this account.
+/// What one pending-join scan came to. `BudgetSpent` and `Unknown` are no answer at all — the scan did not finish,
+/// or the relay could not be reached or gave a reply the protocol does not allow — so they store and drop nothing,
+/// unlike `NoAdd`, where the relay answered and the log holds no `add` for this account (or refused this account
+/// the log, or the space is gone).
 enum ScanOutcome {
     Waiting(String),
     NoAdd,
     BudgetSpent,
+    Unknown,
 }
 
 impl<'a, R: RelayPort> Run<'a, R> {
@@ -488,6 +491,8 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 // The scan budget is spent: nothing was learned and nothing is dropped. The joins not yet
                 // looked at wait for the next run, and the passes keep their full budget.
                 ScanOutcome::BudgetSpent => break,
+                // An offline phone must not drop a join that may have been admitted while it was away.
+                ScanOutcome::Unknown => {}
                 ScanOutcome::NoAdd => {
                     // The scan found no `add` for this account. Only then may an older-than-seven-days join
                     // with nothing learned yet be dropped; a fresh one, and a rescanned waiting one, simply
@@ -513,7 +518,10 @@ impl<'a, R: RelayPort> Run<'a, R> {
             match read_whole_log_counted(self.relay, &join.space_id, &mut budget).await {
                 Ok(whole) => whole,
                 Err(Failure::Refused(SCAN_BUDGET_SPENT)) => return ScanOutcome::BudgetSpent,
-                Err(_) => return ScanOutcome::NoAdd,
+                Err(Failure::Unauthorized | Failure::SpaceMissing | Failure::SpaceDeleted) => {
+                    return ScanOutcome::NoAdd;
+                }
+                Err(_) => return ScanOutcome::Unknown,
             }
         };
         let Ok(replayed) = replay_log(
