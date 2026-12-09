@@ -21,3 +21,12 @@ export function authHandlerPath(pathname: string): string {
 	if (pathname === JWKS_PATH) return `${AUTH_BASE_PATH}/jwks`
 	return pathname
 }
+
+/**
+ * Whether the URL is the emergency email route (ADR 0012, decision 7). It lives on a private host: a
+ * public request cannot carry that hostname, since its URL names the public host it arrived on, so
+ * the route answers only through the relay's `AUTH` service binding.
+ */
+export function isEmergencyEmailRoute(url: URL): boolean {
+	return url.hostname === "auth.internal" && url.pathname === "/internal/emergency-email"
+}
