@@ -1,12 +1,14 @@
 name: Sync end-to-end journeys
 
-# The sync end-to-end journeys (#1383): a real self-hosted relay as a process, headless sync-phone phones behind
-# recording proxies, a sink for any traffic that must not leave, the oracle, and a privacy search after every
-# journey. The journeys are in packages/sync-e2e. This workflow runs them on each relay kind in `matrix.relay`.
-# The SQLite relay is the only one so far. A later relay (`durable`, the Durable Object relay) is one more word in
-# `matrix.relay` and in RELAYS in packages/sync-e2e/scripts/e2e.ts, with its own e2e/<kind>.test.ts.
+# The sync end-to-end journeys (#1383): a real relay as a process, headless sync-phone phones behind recording
+# proxies, a sink for any traffic that must not leave, the oracle, and a privacy search after every journey. The
+# journeys are in packages/sync-e2e. This workflow runs them on each relay kind in `matrix.relay`:
+#   sqlite   the self-hosted Bun + SQLite relay, in none-auth mode (every journey) and in platform mode
+#            against a local issuer (e2e/sqlite.test.ts and e2e/sqlite-platform.test.ts);
+#   durable  the hosted Worker's Durable Objects under `wrangler dev` (run with Node), in platform mode, with the
+#            one-space restore that only it can do (e2e/durable.test.ts).
 # `bun run e2e --relay <kind>` builds sync-core (the relay imports its dist) and the sync-phone binary
-# (apps/openjot/src-tauri, `--features sync-harness`), then runs e2e/sink.test.ts and e2e/<kind>.test.ts.
+# (apps/openjot/src-tauri, `--features sync-harness`), then runs e2e/sink.test.ts and that kind's test files.
 #
 # It runs three ways. ci.yml calls it as the job `Check sync end-to-end` when Plan finds a change to the sync
 # stack (the paths are in ci.yml's step "Decide whether the sync end-to-end journeys run"). It runs nightly at
@@ -14,7 +16,7 @@ name: Sync end-to-end journeys
 #
 # To rerun one journey locally, in packages/sync-e2e, once `bun run e2e` has built sync-core and the phone (the
 # phone is then apps/openjot/src-tauri/target/debug/sync-phone, unless CARGO_TARGET_DIR says otherwise):
-#   SYNC_PHONE_BIN=<absolute path to sync-phone> bun test e2e/sqlite.test.ts -t <journey name>
+#   SYNC_PHONE_BIN=<absolute path to sync-phone> bun test e2e/<sqlite|durable>.test.ts -t <journey name>
 # A journey's name is its `name` in packages/sync-e2e/e2e/journeys/ (recovery-key-and-second-phone, for one). A
 # failing journey's log names its failed assertion, and the privacy search lists each leak as
 # `"<needle label>" is in <haystack label>`: labels only, never the text. SYNC_E2E_KEEP=1 keeps the scratch
@@ -37,8 +39,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The relay kinds to run. Each names a test file in packages/sync-e2e/e2e: `<relay>.test.ts`.
-        relay: [sqlite]
+        # The relay kinds to run: `bun run e2e --relay <kind>`, RELAYS in packages/sync-e2e/scripts/e2e.ts.
+        relay: [sqlite, durable]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
