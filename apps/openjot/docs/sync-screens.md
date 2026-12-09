@@ -895,7 +895,8 @@ reaches the relay at `http://10.0.2.2:8787`.
    `SYNCPROOF-MEMO-7Q`), **R2** (120), **R3** (55).
 2. **A:** Info → Sync → Turn on; address `http://10.0.2.2:8787`; token (`adb -s $A shell input text
    "$RELAY_TOKEN"`); password `Proof-lantern-8841-zebra`. Save the shown recovery key in
-   `$d/recovery.txt`, pass the check. ✔ Up to date.
+   `$d/recovery.txt`, pass the check (it picks two new groups each time it opens, so read their labels
+   just before typing). ✔ Up to date.
 3. **B:** skip the tour, add **R4** (40) before Sync. Info → Sync → Add this phone, same address,
    token and password. ✔ Up to date, and B's Home shows R1–R4.
 4. Sync both. ✔ A's Home shows R4.
@@ -958,10 +959,12 @@ to report with its column, never a column to add to `SKIP`.
 kill -TERM $RELAY_PID; wait $RELAY_PID
 python3 -I -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT COUNT(*) FROM changes").fetchone()[0], "changes")' \
   "$RELAY_DATA/relay.sqlite"                                   # more than 0
-for needle in SYNCPROOF-MEMO-7Q SYNCPROOF-PAYEE 7391.43 7391.44 739143 739144 \
-              Proof-lantern-8841-zebra "$(head -c 19 "$d/recovery.txt")" "$RELAY_TOKEN"; do
-  printf '%s -> ' "$needle"; cat "$RELAY_DATA"/relay.sqlite* | grep -a -c -F -- "$needle"
-done                                                            # every count is 0
+count() { printf '%s -> ' "$1"; cat "$RELAY_DATA"/relay.sqlite* | grep -a -c -F -- "$2"; }
+for needle in SYNCPROOF-MEMO-7Q SYNCPROOF-PAYEE 7391.43 7391.44 739143 739144 Proof-lantern-8841-zebra; do
+  count "$needle" "$needle"
+done
+count '<recovery key>' "$(head -c 19 "$d/recovery.txt")"      # labels, so the output can be pasted
+count '<token>' "$RELAY_TOKEN"                                  # every count is 0
 cat "$d"/a/moojot.sqlite3* | grep -a -c -F SYNCPROOF-MEMO-7Q    # control: 1 or more
 ```
 
