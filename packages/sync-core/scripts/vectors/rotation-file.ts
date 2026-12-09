@@ -20,7 +20,10 @@ const BASE = {
 
 /** A signed bundle with `previousEncryptedIdentity`, and the same bundle without it (ADR 0012, decision 5). */
 export async function rotationFile(): Promise<VectorFile> {
-	const withPrevious = await runCase("bundle-signed-previous", { ...BASE, previousEncryptedIdentity: PREVIOUS })
+	const withPrevious = await runCase("bundle-signed-previous", {
+		...BASE,
+		previousEncryptedIdentity: PREVIOUS,
+	})
 	const signed = withPrevious["signed"] as Record<string, unknown>
 	const verify = { trustedSigningKey: TRUSTED, accountId: ACCOUNT, lastSeenVersion: 1 }
 	const cases = await casesOf([
@@ -39,7 +42,10 @@ export async function rotationFile(): Promise<VectorFile> {
 		[
 			"bundle: an uppercase previousEncryptedIdentity is refused",
 			"bundle-verify",
-			{ ...verify, signed: await signedWith({ previousEncryptedIdentity: PREVIOUS.toUpperCase() }) },
+			{
+				...verify,
+				signed: await signedWith({ previousEncryptedIdentity: PREVIOUS.toUpperCase() }),
+			},
 			"The field is lowercase hex, so an uppercase spelling is refused even when it is signed.",
 		],
 		[
@@ -51,13 +57,19 @@ export async function rotationFile(): Promise<VectorFile> {
 		[
 			"bundle: a previousEncryptedIdentity that is not hex is refused",
 			"bundle-verify",
-			{ ...verify, signed: await signedWith({ previousEncryptedIdentity: "zz" + PREVIOUS.slice(2) }) },
+			{
+				...verify,
+				signed: await signedWith({ previousEncryptedIdentity: `zz${PREVIOUS.slice(2)}` }),
+			},
 			"The field must be hex.",
 		],
 		[
 			"bundle: a changed previousEncryptedIdentity fails the signature",
 			"bundle-verify",
-			{ ...verify, signed: { ...signed, previousEncryptedIdentity: fixedHex("swapped previous", 80) } },
+			{
+				...verify,
+				signed: { ...signed, previousEncryptedIdentity: fixedHex("swapped previous", 80) },
+			},
 			"Changing a signed field after signing breaks the signature.",
 		],
 		[

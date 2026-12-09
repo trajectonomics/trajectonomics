@@ -17,10 +17,11 @@ pub const INVITE_ID: &str = "trajectonomics sync v1 invite id";
 pub const INVITE_MAC: &str = "trajectonomics sync v1 invite mac";
 pub const INVITE_CARD: &str = "trajectonomics sync v1 invite card";
 pub const KIT_AUTH: &str = "trajectonomics sync v1 kit auth";
+pub const KEY_CHANGE_REQUEST: &str = "trajectonomics sync v1 key change request";
 pub const SPACE_DELETE: &str = "trajectonomics sync v1 space delete";
 
 /// Every label under the name `labels.ts` gives it, which is how the vectors name them.
-pub const LABELS: [(&str, &str); 15] = [
+pub const LABELS: [(&str, &str); 16] = [
     ("arkPassword", ARK_PASSWORD),
     ("arkRecovery", ARK_RECOVERY),
     ("arkEmergency", ARK_EMERGENCY),
@@ -35,6 +36,7 @@ pub const LABELS: [(&str, &str); 15] = [
     ("inviteMac", INVITE_MAC),
     ("inviteCard", INVITE_CARD),
     ("kitAuth", KIT_AUTH),
+    ("keyChangeRequest", KEY_CHANGE_REQUEST),
     ("spaceDelete", SPACE_DELETE),
 ];
 

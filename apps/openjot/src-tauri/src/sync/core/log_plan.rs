@@ -26,6 +26,7 @@ pub fn plan_genesis(entry: &LogEntry) -> Outcome {
         role: Role::Owner,
         public_keys: keys,
         vouched_by: account_id.to_string(),
+        from_epoch: 1,
     };
     let state = LogState {
         space_id: entry.space_id.clone(),
@@ -106,11 +107,17 @@ fn plan_add(state: &LogState, draft: &Draft<'_>, role: Role) -> Outcome {
     if member_of(state, account_id).is_some() {
         return Err(ReplayProblem::BadTarget);
     }
+    let from_epoch = if is_from_now(draft.body) {
+        state.epoch + 1
+    } else {
+        1
+    };
     let member = Member {
         account_id: account_id.to_string(),
         role: granted,
         public_keys: body_keys_of(draft.body).ok_or(ReplayProblem::BadBody)?,
         vouched_by: draft.author.to_string(),
+        from_epoch,
     };
     let mut members = state.members.clone();
     members.push(member);

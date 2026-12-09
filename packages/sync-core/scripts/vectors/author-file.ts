@@ -4,6 +4,7 @@ import { rowsOne } from "./author-rows-1"
 import { rowsTwo } from "./author-rows-2"
 import { rowsThree } from "./author-rows-3"
 import { rowsFour } from "./author-rows-4"
+import { rowsFive } from "./author-rows-5"
 import { add, grow, leave } from "./author-steps"
 import type { VectorCase, VectorFile } from "./helpers"
 
@@ -26,6 +27,7 @@ export async function authorFile(): Promise<VectorFile> {
 		...rowsTwo(team),
 		...rowsThree(team, teamLeft),
 		...rowsFour(team),
+		...rowsFive(team),
 	]
 	const rows: VectorCase[] = []
 	for (const row of cases) rows.push(await authorRow(row))

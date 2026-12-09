@@ -77,6 +77,7 @@ mod tests {
                     ed25519: "11".repeat(32),
                 },
                 vouched_by: "acc-ana".to_string(),
+                from_epoch: 1,
             }],
             commitments: Vec::new(),
             rotation_pending: Vec::new(),

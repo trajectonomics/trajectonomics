@@ -5,6 +5,9 @@ import { LABELS } from "./labels"
 import { ED25519_PUBLIC_BYTES, SUITE_1, sha256, X25519_BYTES } from "./suite"
 import type { Wrap } from "./wrap-types"
 
+/** Non-empty, even-length, lowercase hexadecimal: the spelling of a sealed identity. */
+const LOWER_HEX = /^(?:[0-9a-f]{2})+$/
+
 /**
  * The per-account key bundle, which the relay keeps as one object (ADR 0003, decision 5). Binary
  * fields are lowercase hex, so the signed form stays JCS over JSON values.
@@ -65,9 +68,7 @@ export function verifyKeyBundle(signed: SignedKeyBundle, expected: BundleExpecta
 	if (typeof signed.publicKeys !== "object" || signed.publicKeys === null) return false
 	if (signed.publicKeys.ed25519 !== toHex(expected.trustedSigningKey)) return false
 	if (hexOrEmpty(signed.publicKeys.x25519).length !== X25519_BYTES) return false
-	if (signed.previousEncryptedIdentity !== undefined && !isLowerHex(signed.previousEncryptedIdentity)) {
-		return false
-	}
+	if (!previousIsValid(signed)) return false
 	const message = bundleMessageOrUndefined(bodyOf(signed))
 	if (message === undefined) return false
 	return verify({
@@ -119,15 +120,13 @@ function hexOrEmpty(hex: string): Uint8Array {
 	}
 }
 
-/** True for a non-empty, even-length, lowercase hex string (ADR 0012, decision 5). */
-function isLowerHex(text: string): boolean {
-	if (typeof text !== "string" || text.length === 0) return false
-	try {
-		fromLowerHex(text)
-		return true
-	} catch {
-		return false
-	}
+/**
+ * A `previousEncryptedIdentity`, when present, is non-empty lowercase hex (ADR 0012, decision 5). A
+ * non-string value is refused like any other spelling that is not that.
+ */
+function previousIsValid(bundle: KeyBundle): boolean {
+	const previous = bundle.previousEncryptedIdentity
+	return previous === undefined || (typeof previous === "string" && LOWER_HEX.test(previous))
 }
 
 /**

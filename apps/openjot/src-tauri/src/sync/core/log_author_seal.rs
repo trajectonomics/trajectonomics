@@ -14,7 +14,7 @@ use super::log_body::{body_keys_of, body_text, member};
 use super::log_envelopes::Envelope;
 use super::log_rules::Kind;
 use super::log_seal::{EpochKeys, Recipient, by_account, held_epochs, seal_to};
-use super::log_state::{LogState, Plan};
+use super::log_state::{LogState, Plan, member_of};
 
 /// The length of a space key, a 32-byte draw (ADR 0003).
 const KEY_BYTES: usize = 32;
@@ -76,6 +76,41 @@ pub fn seal_all(
         return Ok(Sealed {
             envelopes,
             new_epoch: Some((epoch, keys)),
+        });
+    }
+    if kind == Kind::KeyChange {
+        // ADR 0012, decision 5: the epochs from the target's from_epoch to the current one, ascending, to its
+        // new X25519 key. The plan's state holds the new keys.
+        let target = member_of(&plan.state, body_text(body, "account_id")).ok_or_else(|| {
+            SyncError::new(
+                SyncErrorCode::InvalidInput,
+                "a key-change names a member of its plan's state",
+            )
+        })?;
+        let recipient = Recipient {
+            account_id: target.account_id.clone(),
+            x25519: target.public_keys.x25519.clone(),
+        };
+        let mut envelopes = Vec::new();
+        for (past_epoch, past_keys) in &held.past {
+            envelopes.push(seal_to(
+                random,
+                &space_id,
+                *past_epoch,
+                past_keys,
+                &recipient,
+            )?);
+        }
+        envelopes.push(seal_to(
+            random,
+            &space_id,
+            epoch,
+            &held.current,
+            &recipient,
+        )?);
+        return Ok(Sealed {
+            envelopes,
+            new_epoch: None,
         });
     }
     if kind != Kind::Add || !is_history_all(body) {

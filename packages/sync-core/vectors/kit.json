@@ -164,6 +164,23 @@
       "note": "A signature made from one kit key does not verify under another's public key."
     },
     {
+      "name": "kit-challenge: a nonce of the wrong length is refused",
+      "op": "kit-challenge-verify",
+      "inputs": {
+        "publicKey": "f5c6ffea1544b49f734596b2c2b660d6966ae669b476255e897129dde4726af8",
+        "signature": "ff223595d4efa4ab4e4f1d035b2792095d40a5bce9fa19c8b2c1eae34f0ae2adac469749065157f802e5dc832ed9347266633b95a427ec54c7bdca525291180a",
+        "owner": "acc-ana",
+        "kitId": "b40763c4042d419595163a161d4164ad",
+        "holder": "acc-bo",
+        "challengeId": "17380314e9a2c1f4fcaaaa6428d1a310",
+        "nonce": "c7f55e4aca657d79519e684ac9ccec3aaa0195ec5c30de595fc0a494a890e1"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "A challenge nonce is 32 bytes, so a shorter one signs nothing and verifies as false."
+    },
+    {
       "name": "kit-link: the default relay is not written",
       "op": "kit-link-format",
       "inputs": {
@@ -300,6 +317,17 @@
       "note": "a is decoded once and must be the spelling encodeURIComponent gives."
     },
     {
+      "name": "kit-link: a malformed percent escape is refused",
+      "op": "kit-link-parse",
+      "inputs": {
+        "link": "trajectonomics-kit:v1?a=%ZZ&i=b40763c4042d419595163a161d4164ad&k=h4o7R3uADuv3kGV7zRL9XdpXKa_2ZlbdLNX773m6Kwk"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "A percent escape must be two hex digits."
+    },
+    {
       "name": "key-change-request: the signed message layout",
       "op": "key-change-request-message",
       "inputs": {
@@ -402,6 +430,35 @@
         "error": "invalid-input"
       },
       "note": "The Ed25519 key in the request must be the seed's public key."
+    },
+    {
+      "name": "key-change-request: a space id that is not lowercase hex is refused",
+      "op": "key-change-request-message",
+      "inputs": {
+        "spaceId": "D217BFB964594D4BA7EC4C4332E6E8EE",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf"
+      },
+      "outputs": {
+        "error": "invalid-input"
+      },
+      "note": "The space id is 32 lowercase hex characters."
+    },
+    {
+      "name": "key-change-request: a malformed space id does not verify",
+      "op": "key-change-request-verify",
+      "inputs": {
+        "spaceId": "D217BFB964594D4BA7EC4C4332E6E8EE",
+        "accountId": "acc-bo",
+        "x25519": "00885ede6ebadae211c7667d0ea623fbf8427e67505830c2d33a40f1f6b500f1",
+        "ed25519": "966c9d8ab4b2a7668c261f10ab5b7d76e164a3bcd46f3d13f1d53f0dfb6871cf",
+        "signature": "faff451cdda39493983fa0a7566e7f73c61f5444b35044caa78de8c1c93b966e6f1af306bde793b38006e79100b4f8157286b48da2ac4c9a6b0922d7fe630e00"
+      },
+      "outputs": {
+        "verifies": false
+      },
+      "note": "A request whose space id is malformed is one more rejection."
     }
   ]
 }

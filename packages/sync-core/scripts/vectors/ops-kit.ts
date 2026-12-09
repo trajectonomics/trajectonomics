@@ -2,8 +2,8 @@ import {
 	deriveKitAuthKey,
 	formatKitLink,
 	type JsonObject,
-	kitChallengeMessage,
 	keyChangeRequestMessage,
+	kitChallengeMessage,
 	parseKitLink,
 	signKeyChangeRequest,
 	signKitChallenge,
@@ -11,7 +11,7 @@ import {
 	verifyKeyChangeRequest,
 	verifyKitChallenge,
 } from "../../src/index"
-import { type Handler, type Inputs, bytesOf, str } from "./helpers"
+import { bytesOf, type Handler, type Inputs, str } from "./helpers"
 
 /** The challenge fields a kit challenge signs, read from the case's inputs (ADR 0012, decision 4). */
 function challengeOf(inputs: Inputs) {
@@ -42,7 +42,9 @@ export const KIT_OPS: Record<string, Handler> = {
 		message: toHex(kitChallengeMessage(challengeOf(inputs))),
 	}),
 	"kit-challenge-sign": (inputs) => ({
-		signature: toHex(signKitChallenge({ kitKey: bytesOf(inputs, "kitKey"), ...challengeOf(inputs) })),
+		signature: toHex(
+			signKitChallenge({ kitKey: bytesOf(inputs, "kitKey"), ...challengeOf(inputs) }),
+		),
 	}),
 	"kit-challenge-verify": (inputs) => ({
 		verifies: verifyKitChallenge({

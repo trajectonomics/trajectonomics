@@ -66,6 +66,7 @@ mod tests {
                 ed25519: "11".repeat(32),
             },
             vouched_by: account("ana"),
+            from_epoch: 1,
         }
     }
 

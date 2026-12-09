@@ -1,15 +1,14 @@
 import { fromHex, type Random, toHex } from "./bytes"
 import { keyCommit } from "./envelope"
 import type { JsonObject } from "./jcs"
-import { bodyText } from "./log-body"
-import { type Held, heldFor, type Sealed, sealAll } from "./log-author-seal"
+import { heldForEntry, type Sealed, sealAll } from "./log-author-seal"
 import { checkDraft } from "./log-draft"
 import { type LogEntry, signEntry, type UnsignedEntry } from "./log-entry"
 import { type Envelope, envelopesHash } from "./log-envelopes"
 import { applyEntry } from "./log-replay"
 import type { Kind } from "./log-rules"
 import type { EpochKeys } from "./log-seal"
-import { type LogState, memberOf, type Plan, type ReplayProblem } from "./log-state"
+import type { LogState, Plan, ReplayProblem } from "./log-state"
 
 /** Who writes an entry: the account id that signs it, and the Ed25519 seed of its identity key. */
 export type Author = { readonly accountId: string; readonly signingSeed: Uint8Array }
@@ -53,9 +52,7 @@ export async function authorEntry(input: AuthorInput): Promise<Authored> {
 	const epoch = draft.plan.startsEpoch ? state.epoch + 1 : state.epoch
 	let sealed: Sealed = { envelopes: [] }
 	if (draft.plan.startsEpoch || addsAll || rotates) {
-		const held = rotates
-			? keyChangeHeld(input.epochKeys, state, bodyText(body, "account_id"))
-			: heldFor(input.epochKeys, state, addsAll)
+		const held = heldForEntry(input.epochKeys, state, kind, body)
 		if (held === undefined) return { ok: false, problem: "missing-epoch-key" }
 		sealed = await sealAll({
 			random: input.random,
@@ -107,26 +104,4 @@ function unsignedFor(input: {
 		...(commit === undefined ? {} : { key_commit: toHex(commit) }),
 		...(input.plan.envelopes ? { envelopes_hash: toHex(envelopesHash(input.envelopes)) } : {}),
 	}
-}
-
-/**
- * The epochs a `key-change` re-seals (ADR 0012, decision 5): from the target's `fromEpoch` to the current
- * epoch, the ones the author holds, in ascending order. The current epoch's keys must be held, so an
- * author without them is refused; an earlier epoch the author lacks is skipped, not refused. The
- * returned `past` holds the epochs before the current one, and `current` the current epoch's keys.
- */
-function keyChangeHeld(
-	epochKeys: ReadonlyMap<number, EpochKeys>,
-	state: LogState,
-	target: string,
-): Held | undefined {
-	const member = memberOf(state, target)
-	const current = epochKeys.get(state.epoch)
-	if (member === undefined || current === undefined) return undefined
-	const past: Array<readonly [number, EpochKeys]> = []
-	for (let epoch = member.fromEpoch; epoch < state.epoch; epoch++) {
-		const keys = epochKeys.get(epoch)
-		if (keys !== undefined) past.push([epoch, keys])
-	}
-	return { current, past }
 }

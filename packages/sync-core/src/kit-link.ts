@@ -48,7 +48,8 @@ export function formatKitLink(input: {
  * `invalid-input`, so a hostile link is one more rejection.
  */
 export function parseKitLink(text: string): KitLink {
-	if (typeof text !== "string" || !text.startsWith(KIT_PREFIX)) refuse("a kit link starts with the kit prefix")
+	if (typeof text !== "string" || !text.startsWith(KIT_PREFIX))
+		refuse("a kit link starts with the kit prefix")
 	const fields = fieldsOf(text.slice(KIT_PREFIX.length))
 	const owner = decodeOnce(required(fields, "a"), "a")
 	if (!isAccountId(owner)) refuse("a is an account id")

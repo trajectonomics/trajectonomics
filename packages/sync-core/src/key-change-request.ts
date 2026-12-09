@@ -1,8 +1,8 @@
 import { concat, expectLength, fromHex, lengthPrefixed, utf8 } from "./bytes"
 import { ed25519PublicKey, sign, verify } from "./ed25519"
-import { hexOfLength } from "./log-entry"
-import { LABELS } from "./labels"
 import { SyncError } from "./errors"
+import { LABELS } from "./labels"
+import { hexOfLength } from "./log-entry"
 
 /** A member's new public identity keys, as raw bytes: X25519 then Ed25519 (ADR 0012, decision 5). */
 export type NewPublicKeys = { readonly x25519: Uint8Array; readonly ed25519: Uint8Array }
@@ -58,9 +58,8 @@ export function verifyKeyChangeRequest(input: {
 	let message: Uint8Array
 	try {
 		message = keyChangeRequestMessage(input)
-	} catch (error) {
-		if (error instanceof SyncError) return false
-		throw error
+	} catch {
+		return false
 	}
 	return verify({ publicKey: input.publicKeys.ed25519, message, signature: input.signature })
 }

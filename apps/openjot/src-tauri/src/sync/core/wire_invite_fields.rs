@@ -6,17 +6,23 @@ use super::jcs::{JsText, JsonValue, text_of};
 use super::log_entry::hex_text_of_length;
 use super::wire_fields::{WireCode, WireResult, account_text, fail, integer_of};
 
-/// The roles an invite can grant. `emergency` waits for its own release (ADR 0010, decision 4).
+/// The roles an invite can grant. `emergency` is a trusted contact behind a waiting period (ADR 0005,
+/// ADR 0012, decision 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InviteRole {
     Admin,
     Writer,
     Reader,
+    Emergency,
 }
 
 /// Every role an invite can grant, in the order `INVITE_ROLES` lists them.
-pub const INVITE_ROLES: [InviteRole; 3] =
-    [InviteRole::Admin, InviteRole::Writer, InviteRole::Reader];
+pub const INVITE_ROLES: [InviteRole; 4] = [
+    InviteRole::Admin,
+    InviteRole::Writer,
+    InviteRole::Reader,
+    InviteRole::Emergency,
+];
 
 impl InviteRole {
     /// The role's TypeScript spelling.
@@ -25,6 +31,7 @@ impl InviteRole {
             Self::Admin => "admin",
             Self::Writer => "writer",
             Self::Reader => "reader",
+            Self::Emergency => "emergency",
         }
     }
 
@@ -91,7 +98,7 @@ mod tests {
     #[test]
     fn a_role_is_one_of_the_three_an_invite_can_grant() {
         assert_eq!(InviteRole::parse("writer"), Some(InviteRole::Writer));
-        assert_eq!(InviteRole::parse("emergency"), None);
+        assert_eq!(InviteRole::parse("emergency"), Some(InviteRole::Emergency));
         assert_eq!(InviteRole::parse("owner"), None);
         assert_eq!(InviteRole::Reader.as_str(), "reader");
     }

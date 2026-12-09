@@ -16,6 +16,7 @@ import { KIT_OPS } from "./ops-kit"
 import { LEDGER_OPS } from "./ops-ledger"
 import { MERGE_OPS } from "./ops-merge"
 import { RECORD_OPS } from "./ops-records"
+import { ROTATION_OPS } from "./ops-rotation"
 import { SHARE_OPS } from "./ops-share"
 import { SPACE_OPS } from "./ops-spaces"
 import { WRAP_OPS } from "./ops-wraps"
@@ -24,6 +25,7 @@ const OPS: Record<string, Handler> = {
 	...JSON_OPS,
 	...KEY_OPS,
 	...KIT_OPS,
+	...ROTATION_OPS,
 	...WRAP_OPS,
 	...BUNDLE_OPS,
 	...RECORD_OPS,

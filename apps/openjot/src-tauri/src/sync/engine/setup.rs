@@ -170,6 +170,7 @@ fn build_turn_on(
         ed25519_public: to_hex(&identity.ed25519_public),
         encrypted_identity,
         wraps: vec![Wrap::Password(password_wrap), Wrap::Recovery(recovery_wrap)],
+        previous_encrypted_identity: None,
     };
     let signed = sign_key_bundle(&bundle, &identity.ed25519_seed).map_err(sync_problem)?;
     let recovery_text = encode_recovery_key(&recovery_key).map_err(sync_problem)?;

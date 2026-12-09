@@ -120,7 +120,7 @@ mod tests {
         assert_eq!(invite.role, InviteRole::Writer);
         assert_eq!(invite.expires_at, 1_800_000_000_000);
         assert_eq!(
-            validate_invite_create(Some(&create_body(&"2e".repeat(16), "emergency", 1))),
+            validate_invite_create(Some(&create_body(&"2e".repeat(16), "owner", 1))),
             Err(fail(WireCode::BadField, "role"))
         );
         assert_eq!(

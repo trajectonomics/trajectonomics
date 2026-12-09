@@ -33,6 +33,9 @@ export {
 } from "./identity"
 export { canonicalize, type JsonObject, type JsonValue, MAX_JSON_DEPTH } from "./jcs"
 export { readJson } from "./json-read"
+export * from "./key-change-request"
+export * from "./kit-auth"
+export * from "./kit-link"
 export { LABELS, type LabelName } from "./labels"
 export { compareUtf8 } from "./order"
 export {
@@ -58,20 +61,6 @@ export {
 } from "./record"
 export type { RecordPlaintext } from "./record-plaintext"
 export { decodeRecoveryKey, encodeRecoveryKey, recoveryCheck } from "./recovery-key"
-export {
-	deriveKitAuthKey,
-	type KitAuthKey,
-	kitChallengeMessage,
-	signKitChallenge,
-	verifyKitChallenge,
-} from "./kit-auth"
-export { formatKitLink, type KitLink, parseKitLink } from "./kit-link"
-export {
-	keyChangeRequestMessage,
-	type NewPublicKeys,
-	signKeyChangeRequest,
-	verifyKeyChangeRequest,
-} from "./key-change-request"
 export { stateHash } from "./state-hash"
 export {
 	ED25519_PUBLIC_BYTES,

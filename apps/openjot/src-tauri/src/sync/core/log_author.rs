@@ -13,15 +13,15 @@ use super::bytes::{Random, from_hex, to_hex};
 use super::envelope::key_commit;
 use super::errors::SyncError;
 use super::jcs::{JsonObject, JsonValue};
-use super::log_author_seal::{Sealed, held_for, seal_all};
-use super::log_body::member;
+use super::log_author_seal::{Held, Sealed, held_for, seal_all};
+use super::log_body::{body_text, member};
 use super::log_draft::check_draft;
 use super::log_entry::{LogEntry, UnsignedEntry, sign_entry, unsigned_json};
 use super::log_envelopes::{Envelope, envelopes_hash};
 use super::log_replay::apply_entry;
 use super::log_rules::Kind;
 use super::log_seal::EpochKeys;
-use super::log_state::{Draft, LogState, Plan, ReplayProblem};
+use super::log_state::{Draft, LogState, Plan, ReplayProblem, member_of};
 
 /// Who writes an entry: the account id that signs it, and the Ed25519 seed of its identity key. The seed is wiped
 /// when the value is dropped, and its `Debug` never prints it.
@@ -94,11 +94,6 @@ pub fn author_entry(input: AuthorInput<'_>) -> Result<Authored, SyncError> {
         epoch_keys,
         random,
     } = input;
-    if kind == Kind::KeyChange {
-        return Ok(Authored::Refused(AuthorProblem::Replay(
-            ReplayProblem::Forbidden,
-        )));
-    }
     let draft = Draft {
         author: author.account_id.as_str(),
         kind,
@@ -109,14 +104,21 @@ pub fn author_entry(input: AuthorInput<'_>) -> Result<Authored, SyncError> {
         Err(problem) => return Ok(Authored::Refused(AuthorProblem::Replay(problem))),
     };
     let adds = kind == Kind::Add && is_history_all(body);
+    let rotates = kind == Kind::KeyChange;
     let epoch = if plan.starts_epoch {
         state.epoch + 1
     } else {
         state.epoch
     };
-    // Only an entry that seals needs keys: one that starts an epoch, or an add with history all.
-    let sealed = if plan.starts_epoch || adds {
-        let Some(held) = held_for(epoch_keys, state, adds) else {
+    // Only an entry that seals needs keys: one that starts an epoch, an add with history all, or a
+    // key-change (ADR 0012, decision 5).
+    let sealed = if plan.starts_epoch || adds || rotates {
+        let held = if rotates {
+            key_change_held(epoch_keys, state, body)
+        } else {
+            held_for(epoch_keys, state, adds)
+        };
+        let Some(held) = held else {
             return Ok(Authored::Refused(AuthorProblem::MissingEpochKey));
         };
         seal_all(random, state, &plan, kind, body, &held, epoch)?
@@ -189,6 +191,23 @@ pub fn entry_json(entry: &LogEntry) -> JsonValue {
 }
 
 /// True when a body's history is `all`.
+/// The epochs a `key-change` re-seals (ADR 0012, decision 5): from the target's `from_epoch` to the current
+/// epoch, the ones the author holds, in ascending order. The current epoch's keys must be held; an earlier
+/// epoch the author lacks is skipped (`keyChangeHeld`).
+fn key_change_held(
+    epoch_keys: &BTreeMap<i64, EpochKeys>,
+    state: &LogState,
+    body: &JsonObject,
+) -> Option<Held> {
+    let target = member_of(state, body_text(body, "account_id"))?;
+    let current = epoch_keys.get(&state.epoch)?.clone();
+    let past = (target.from_epoch..state.epoch)
+        .filter_map(|epoch| epoch_keys.get(&epoch).map(|keys| (epoch, keys.clone())))
+        .collect();
+    Some(Held { current, past })
+}
+
+/// True when a body's history is `all`, which seals every earlier epoch to the new member.
 fn is_history_all(body: &JsonObject) -> bool {
     matches!(member(body, "history"), Some(JsonValue::Str(text)) if text == "all")
 }
@@ -196,11 +215,12 @@ fn is_history_all(body: &JsonObject) -> bool {
 #[cfg(test)]
 mod tests {
     use super::super::bytes::FixedRandom;
+    use super::super::jcs::object;
     use super::*;
 
     const SPACE: &str = "d217bfb964594d4ba7ec4c4332e6e8ee";
 
-    /// A log with no members. A `key-change` is refused before the log is read, so none is needed.
+    /// A log with no members, so no author of it is a member.
     fn empty_log() -> LogState {
         LogState {
             space_id: SPACE.to_string(),
@@ -215,12 +235,21 @@ mod tests {
     }
 
     #[test]
-    fn a_key_change_is_forbidden_and_draws_no_random_bytes() {
+    fn a_key_change_by_a_non_member_is_refused_and_draws_no_random_bytes() {
         let author = Author {
             account_id: "acc-ana".to_string(),
             signing_seed: Zeroizing::new(vec![7; 32]),
         };
-        let body: JsonObject = Vec::new();
+        let body: JsonObject = vec![
+            ("account_id".to_string(), JsonValue::Str("acc-cy".to_string())),
+            (
+                "public_keys".to_string(),
+                object(vec![
+                    ("x25519", JsonValue::Str("00".repeat(32))),
+                    ("ed25519", JsonValue::Str("11".repeat(32))),
+                ]),
+            ),
+        ];
         let epoch_keys = BTreeMap::new();
         let mut random = FixedRandom::new(&[9; 64]);
         let authored = author_entry(AuthorInput {
@@ -234,12 +263,12 @@ mod tests {
         .expect("a refused draft is not an error");
         assert!(matches!(
             authored,
-            Authored::Refused(AuthorProblem::Replay(ReplayProblem::Forbidden))
+            Authored::Refused(AuthorProblem::Replay(ReplayProblem::UnknownAuthor))
         ));
         assert_eq!(
             random.remaining(),
             64,
-            "a forbidden draft draws no random bytes"
+            "a refused draft draws no random bytes"
         );
     }
 }

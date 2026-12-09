@@ -21,6 +21,9 @@ pub struct Member {
     pub public_keys: PublicKeys,
     /// The author of the `add` or `key-change` that last set these keys; the owner at genesis.
     pub vouched_by: String,
+    /// The first epoch this member may receive: 1 for genesis and an `add` with history all, the epoch
+    /// the `add` starts for history from-now (ADR 0012, decision 1). A `key-change` re-seals from here.
+    pub from_epoch: i64,
 }
 
 /// The key commitment that starts an epoch.
@@ -172,6 +175,7 @@ mod tests {
                 ed25519: "11".repeat(32),
             },
             vouched_by: "acc-ana".to_string(),
+            from_epoch: 1,
         }
     }
 

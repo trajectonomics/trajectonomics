@@ -48,6 +48,8 @@ fn check_of(record_type: &str) -> Option<Check> {
         "sync.invite" => Some(invite_problems),
         "sync.ledger" => Some(ledger_problems),
         "sync.joined" => Some(joined_problems),
+        "sync.emergency" => Some(emergency_problems),
+        "sync.kit" => Some(kit_problems),
         MONTH_SUMMARY => Some(month_problems),
         PLAN_SUMMARY => Some(plan_problems),
         _ => None,
@@ -212,10 +214,85 @@ fn joined_problems(id: &str, values: &JsonObject) -> Vec<ShareProblem> {
     field(
         values,
         "kind",
-        |value| text_is(Some(value), "household") || text_is(Some(value), "summary"),
+        |value| {
+            text_is(Some(value), "household")
+                || text_is(Some(value), "summary")
+                || text_is(Some(value), "emergency")
+        },
         &mut problems,
     );
     problems
+}
+
+/// `sync.emergency`: a trusted contact and the spaces their emergency access covers (ADR 0012, decision 8).
+/// The record's id is the contact's account id. `space_ids` is empty when `all_spaces` is true.
+fn emergency_problems(id: &str, values: &JsonObject) -> Vec<ShareProblem> {
+    let required = [
+        "account_id",
+        "name",
+        "wait_days",
+        "all_spaces",
+        "space_ids",
+    ];
+    let mut problems = keys_problems(values, &required, &[]);
+    let account_matches = member(values, "account_id") == Some(&JsonValue::Str(id.to_string()));
+    if !is_account_id(id) || !account_matches {
+        problems.push(bad_field("id"));
+    }
+    field(
+        values,
+        "account_id",
+        |value| {
+            text_of(value)
+                .and_then(JsText::as_str)
+                .is_some_and(is_account_id)
+        },
+        &mut problems,
+    );
+    field(values, "name", share_name_value, &mut problems);
+    field(values, "wait_days", is_wait_days, &mut problems);
+    field(
+        values,
+        "all_spaces",
+        |value| matches!(value, JsonValue::Bool(_)),
+        &mut problems,
+    );
+    let listed = match member(values, "space_ids") {
+        Some(JsonValue::Array(spaces)) => spaces.iter().all(|space| is_hex_value(space, 16)),
+        _ => false,
+    };
+    if !listed {
+        problems.push(bad_field("space_ids"));
+    }
+    let all = matches!(member(values, "all_spaces"), Some(JsonValue::Bool(true)));
+    if let Some(JsonValue::Array(spaces)) = member(values, "space_ids") {
+        if all && !spaces.is_empty() {
+            problems.push(bad_field("space_ids"));
+        }
+    }
+    problems
+}
+
+/// `sync.kit`: a printed emergency kit, by its 16-byte id (ADR 0012, decision 8).
+fn kit_problems(id: &str, values: &JsonObject) -> Vec<ShareProblem> {
+    let mut problems = keys_problems(values, &["kit_id", "name", "created_at"], &[]);
+    field(values, "kit_id", |value| is_hex_value(value, 16), &mut problems);
+    if member(values, "kit_id") != Some(&JsonValue::Str(id.to_string())) {
+        problems.push(bad_field("id"));
+    }
+    field(values, "name", share_name_value, &mut problems);
+    field(values, "created_at", is_non_negative_integer, &mut problems);
+    problems
+}
+
+/// A waiting period is an integer from 1 to 30 days (ADR 0012, decision 2).
+fn is_wait_days(value: &JsonValue) -> bool {
+    matches!(value, JsonValue::Int(days) if (1..=30).contains(days))
+}
+
+/// A millisecond timestamp: an integer from zero up (ADR 0012, decision 8).
+fn is_non_negative_integer(value: &JsonValue) -> bool {
+    matches!(value, JsonValue::Int(number) if *number >= 0)
 }
 
 #[cfg(test)]

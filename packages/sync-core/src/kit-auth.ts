@@ -1,5 +1,4 @@
 import { concat, expectLength, lengthPrefixed, utf8 } from "./bytes"
-import { SyncError } from "./errors"
 import { ed25519PublicKey, sign, verify } from "./ed25519"
 import { LABELS } from "./labels"
 import { ED25519_SEED_BYTES, hkdf } from "./suite"
@@ -76,9 +75,8 @@ export function verifyKitChallenge(input: {
 	let message: Uint8Array
 	try {
 		message = kitChallengeMessage(input)
-	} catch (error) {
-		if (error instanceof SyncError) return false
-		throw error
+	} catch {
+		return false
 	}
 	return verify({ publicKey: input.publicKey, message, signature: input.signature })
 }

@@ -27,6 +27,9 @@ pub struct KeyBundle {
     pub ed25519_public: String,
     pub encrypted_identity: String,
     pub wraps: Vec<Wrap>,
+    /// The old identity keys sealed under this bundle's new ARK, present only while a forced rotation
+    /// is in progress (ADR 0012, decision 5). Signed only when present.
+    pub previous_encrypted_identity: Option<String>,
 }
 
 /// What a device already knows when it reads a bundle from the relay.
@@ -42,7 +45,7 @@ pub struct BundleExpectation<'a> {
 
 /// The signed members of a bundle, in the order JCS sorts them. `signature` is not among them.
 fn body_members(bundle: &KeyBundle) -> JsonObject {
-    vec![
+    let mut members = vec![
         ("version".to_string(), JsonValue::Int(bundle.version)),
         ("suite".to_string(), JsonValue::Int(i64::from(SUITE_1))),
         (
@@ -64,7 +67,23 @@ fn body_members(bundle: &KeyBundle) -> JsonObject {
             "wraps".to_string(),
             JsonValue::Array(bundle.wraps.iter().map(Wrap::to_json).collect()),
         ),
-    ]
+    ];
+    if let Some(previous) = &bundle.previous_encrypted_identity {
+        members.push((
+            "previousEncryptedIdentity".to_string(),
+            JsonValue::Str(previous.clone()),
+        ));
+    }
+    members
+}
+
+/// True for a non-empty lowercase hex string, which is how a `previousEncryptedIdentity` must be spelled
+/// (ADR 0012, decision 5).
+fn is_lower_hex(value: &JsonValue) -> bool {
+    match value {
+        JsonValue::Str(text) => !text.is_empty() && from_lower_hex(text).is_ok(),
+        _ => false,
+    }
 }
 
 /// The bytes a bundle signature covers: the bundle label, then the JCS of the signed members.
@@ -132,14 +151,21 @@ pub fn verify_key_bundle(
     else {
         return Ok(false);
     };
-    let body = object(vec![
+    let mut members = vec![
         ("version", JsonValue::Int(version)),
         ("suite", JsonValue::Int(i64::from(SUITE_1))),
         ("accountId", JsonValue::Str(expected.account_id.to_string())),
         ("publicKeys", public_keys.clone()),
         ("encryptedIdentity", encrypted_identity.clone()),
         ("wraps", wraps.clone()),
-    ]);
+    ];
+    if let Some(previous) = signed.get("previousEncryptedIdentity") {
+        if !is_lower_hex(previous) {
+            return Ok(false);
+        }
+        members.push(("previousEncryptedIdentity", previous.clone()));
+    }
+    let body = object(members);
     let Ok(canonical) = canonicalize(&body) else {
         return Ok(false);
     };
@@ -189,6 +215,7 @@ mod tests {
             wraps: vec![Wrap::Recovery(RecoveryWrap {
                 sealed: "01bb".to_string(),
             })],
+            previous_encrypted_identity: None,
         }
     }
 

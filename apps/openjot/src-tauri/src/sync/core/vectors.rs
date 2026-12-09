@@ -47,6 +47,13 @@ use super::identity::{make_identity, open_identity, seal_identity};
 use super::invite::{JoinCheck, check_join_request, make_join_request};
 use super::invite_binding::invite_id_of;
 use super::invite_link::{format_invite_link, parse_invite_link};
+use super::kit_auth::{
+    derive_kit_auth_key, kit_challenge_message, sign_kit_challenge, verify_kit_challenge,
+};
+use super::kit_link::{format_kit_link, parse_kit_link};
+use super::key_change_request::{
+    NewPublicKeys, key_change_request_message, sign_key_change_request, verify_key_change_request,
+};
 use super::jcs::{JsonObject, JsonValue, canonicalize, js_number, number, object, safe_natural};
 use super::json_read::read_json;
 use super::labels::label;
@@ -128,6 +135,16 @@ const HANDLED_OPS: &[&str] = &[
     "envelope-open",
     "hpke-open",
     "bundle-verify",
+    "bundle-signed-previous",
+    "kit-auth-derive",
+    "kit-challenge-message",
+    "kit-challenge-sign",
+    "kit-challenge-verify",
+    "kit-link-format",
+    "kit-link-parse",
+    "key-change-request-message",
+    "key-change-request-sign",
+    "key-change-request-verify",
     "clock-tick",
     "clock-receive",
     "clock-parse",
@@ -446,6 +463,16 @@ pub fn run_case(op: &str, inputs: &JsonValue) -> JsonValue {
         "emergency-unwrap" => emergency_unwrap_op(inputs),
         "bundle" => bundle_op(inputs),
         "bundle-verify" => bundle_verify_op(inputs),
+        "bundle-signed-previous" => bundle_signed_previous_op(inputs),
+        "kit-auth-derive" => kit_auth_derive_op(inputs),
+        "kit-challenge-message" => kit_challenge_message_op(inputs),
+        "kit-challenge-sign" => kit_challenge_sign_op(inputs),
+        "kit-challenge-verify" => kit_challenge_verify_op(inputs),
+        "kit-link-format" => kit_link_format_op(inputs),
+        "kit-link-parse" => kit_link_parse_op(inputs),
+        "key-change-request-message" => key_change_request_message_op(inputs),
+        "key-change-request-sign" => key_change_request_sign_op(inputs),
+        "key-change-request-verify" => key_change_request_verify_op(inputs),
         "record" => record_op(inputs),
         "record-decrypt" => record_decrypt_op(inputs),
         "aead-open" => aead_open_op(inputs),
@@ -804,6 +831,7 @@ fn bundle_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
             Wrap::Recovery(recovery.clone()),
             Wrap::Emergency(emergency.clone()),
         ],
+        previous_encrypted_identity: None,
     };
     let signed = sign_key_bundle(&body, &identity.ed25519_seed)?;
     let verifies = verify_key_bundle(
@@ -1768,6 +1796,177 @@ fn join_request_check_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     })
 }
 
+// The sync-core rotation bundle, kit auth, kit link and key-change request ops (ADR 0012).
+
+/// The challenge fields a kit challenge signs, read from a case's inputs.
+struct Challenge<'a> {
+    owner: &'a str,
+    kit_id: &'a str,
+    holder: &'a str,
+    challenge_id: &'a str,
+    nonce: Vec<u8>,
+}
+
+fn challenge_of(inputs: &JsonValue) -> Result<Challenge<'_>, SyncError> {
+    Ok(Challenge {
+        owner: text(inputs, "owner")?,
+        kit_id: text(inputs, "kitId")?,
+        holder: text(inputs, "holder")?,
+        challenge_id: text(inputs, "challengeId")?,
+        nonce: hex(inputs, "nonce")?,
+    })
+}
+
+/// The new public keys of a key-change request, read from hex inputs.
+fn new_keys_of(inputs: &JsonValue) -> Result<NewPublicKeys, SyncError> {
+    Ok(NewPublicKeys {
+        x25519: hex(inputs, "x25519")?,
+        ed25519: hex(inputs, "ed25519")?,
+    })
+}
+
+/// `bundle-signed-previous`: a signed bundle, with `previousEncryptedIdentity` when the case names one.
+fn bundle_signed_previous_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let seed = hex(inputs, "ed25519Seed")?;
+    let public = ed25519_public_key(&seed)?;
+    let account_id = text(inputs, "accountId")?;
+    let bundle = KeyBundle {
+        version: int(inputs, "version")?,
+        account_id: account_id.to_string(),
+        x25519_public: text(inputs, "x25519")?.to_string(),
+        ed25519_public: to_hex(&public),
+        encrypted_identity: text(inputs, "encryptedIdentity")?.to_string(),
+        wraps: Vec::new(),
+        previous_encrypted_identity: match inputs.get("previousEncryptedIdentity") {
+            Some(JsonValue::Str(previous)) => Some(previous.clone()),
+            _ => None,
+        },
+    };
+    let signed = sign_key_bundle(&bundle, &seed)?;
+    let verifies = verify_key_bundle(
+        &signed,
+        &BundleExpectation {
+            trusted_signing_key: &public,
+            account_id,
+            last_seen_version: 1,
+        },
+    )?;
+    Ok(object(vec![
+        ("signed", signed),
+        (
+            "signedMessageHex",
+            hex_out(&bundle_message(&bundle)?),
+        ),
+        ("verifies", JsonValue::Bool(verifies)),
+    ]))
+}
+
+/// `kit-auth-derive`: the kit sign-in seed and its public key.
+fn kit_auth_derive_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let key = derive_kit_auth_key(&hex(inputs, "kitKey")?)?;
+    Ok(object(vec![
+        ("seed", hex_out(&key.seed)),
+        ("publicKey", hex_out(&key.public_key)),
+    ]))
+}
+
+/// `kit-challenge-message`: the bytes a kit challenge signs.
+fn kit_challenge_message_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let c = challenge_of(inputs)?;
+    let message = kit_challenge_message(c.owner, c.kit_id, c.holder, c.challenge_id, &c.nonce)?;
+    one("message", hex_out(&message))
+}
+
+/// `kit-challenge-sign`: the signature of a kit challenge, made from the kit key.
+fn kit_challenge_sign_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let c = challenge_of(inputs)?;
+    let signature = sign_kit_challenge(
+        &hex(inputs, "kitKey")?,
+        c.owner,
+        c.kit_id,
+        c.holder,
+        c.challenge_id,
+        &c.nonce,
+    )?;
+    one("signature", hex_out(&signature))
+}
+
+/// `kit-challenge-verify`: whether a kit challenge signature verifies under the kit's sign-in key.
+fn kit_challenge_verify_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let c = challenge_of(inputs)?;
+    let verifies = verify_kit_challenge(
+        &hex(inputs, "publicKey")?,
+        c.owner,
+        c.kit_id,
+        c.holder,
+        c.challenge_id,
+        &c.nonce,
+        &hex(inputs, "signature")?,
+    );
+    one("verifies", JsonValue::Bool(verifies))
+}
+
+/// `kit-link-format`: the kit link a printed sheet carries.
+fn kit_link_format_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let relay = match inputs.get("relay") {
+        Some(JsonValue::Str(relay)) => Some(relay.as_str()),
+        _ => None,
+    };
+    let link = format_kit_link(
+        text(inputs, "owner")?,
+        text(inputs, "kitId")?,
+        &hex(inputs, "kitKey")?,
+        relay,
+    )?;
+    one("link", JsonValue::Str(link))
+}
+
+/// `kit-link-parse`: the fields a kit link names, with the relay only when the link names one.
+fn kit_link_parse_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let link = parse_kit_link(text(inputs, "link")?)?;
+    let mut members: Vec<(&str, JsonValue)> = vec![
+        ("owner", JsonValue::Str(link.owner)),
+        ("kitId", JsonValue::Str(link.kit_id)),
+        ("kitKey", hex_out(&link.kit_key)),
+    ];
+    if let Some(relay) = link.relay {
+        members.push(("relay", JsonValue::Str(relay)));
+    }
+    Ok(object(members))
+}
+
+/// `key-change-request-message`: the bytes a non-owned space key-change request signs.
+fn key_change_request_message_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let message = key_change_request_message(
+        text(inputs, "spaceId")?,
+        text(inputs, "accountId")?,
+        &new_keys_of(inputs)?,
+    )?;
+    one("message", hex_out(&message))
+}
+
+/// `key-change-request-sign`: the request, signed by the member's new Ed25519 seed.
+fn key_change_request_sign_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let signature = sign_key_change_request(
+        &hex(inputs, "ed25519Seed")?,
+        text(inputs, "spaceId")?,
+        text(inputs, "accountId")?,
+        &new_keys_of(inputs)?,
+    )?;
+    one("signature", hex_out(&signature))
+}
+
+/// `key-change-request-verify`: whether a request signature verifies under its own Ed25519 key.
+fn key_change_request_verify_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
+    let verifies = verify_key_change_request(
+        text(inputs, "spaceId")?,
+        text(inputs, "accountId")?,
+        &new_keys_of(inputs)?,
+        &hex(inputs, "signature")?,
+    );
+    one("verifies", JsonValue::Bool(verifies))
+}
+
 /// `invite-link-format`: the link an inviter writes. The relay is written only when the case names one.
 fn invite_link_format_op(inputs: &JsonValue) -> Result<JsonValue, SyncError> {
     let relay = match inputs.get("relay") {
@@ -2398,6 +2597,16 @@ fn author_vectors() {
     run_file("author.json");
 }
 
+#[test]
+fn kit_vectors() {
+    run_file("kit.json");
+}
+
+#[test]
+fn rotation_vectors() {
+    run_file("rotation.json");
+}
+
 /// Every entry `log-author` writes replays with the existing `replay_log`, on the log it was written on
 /// (ADR 0010, decision 5): the written entry extends the log, and the replayed state counts it.
 #[test]
@@ -2463,8 +2672,8 @@ fn every_vector_file_with_cases_runs() {
 fn guard_every_op_in_the_vectors_is_handled() {
     assert_eq!(
         HANDLED_OPS.len(),
-        58,
-        "the crate handles all 58 ops the vectors name"
+        68,
+        "the crate handles all 68 ops the vectors name"
     );
     let files = top_level_files();
     assert!(!files.is_empty(), "no top-level vector file was read");

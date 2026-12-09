@@ -126,7 +126,7 @@ pub fn parse_invite_link(text: &str) -> Result<InviteLink, SyncError> {
 }
 
 /// The refusal `invalid-input` with a message (`refuse` in invite-link.ts).
-fn refuse(message: &str) -> SyncError {
+pub(super) fn refuse(message: &str) -> SyncError {
     SyncError::new(SyncErrorCode::InvalidInput, message)
 }
 
@@ -163,7 +163,7 @@ fn required<'a>(fields: &[(&str, &'a str)], key: &str) -> Result<&'a str, SyncEr
 }
 
 /// The bytes of a base64url key of exactly 32 bytes, in its one canonical spelling (`keyOf`).
-fn key_of(text: &str, key: &str) -> Result<Vec<u8>, SyncError> {
+pub(super) fn key_of(text: &str, key: &str) -> Result<Vec<u8>, SyncError> {
     from_base64url(text)
         .filter(|bytes| bytes.len() == 32)
         .ok_or_else(|| refuse(&format!("{key} is 32 bytes of base64url")))
@@ -171,7 +171,7 @@ fn key_of(text: &str, key: &str) -> Result<Vec<u8>, SyncError> {
 
 /// A percent-decoded value, decoded once, in the one spelling `encodeURIComponent` writes, or a refusal
 /// (`decodeOnce`).
-fn decode_once(text: &str, key: &str) -> Result<String, SyncError> {
+pub(super) fn decode_once(text: &str, key: &str) -> Result<String, SyncError> {
     let decoded = decode_uri_component(text).ok_or_else(|| {
         refuse(&format!(
             "{key} has a malformed percent escape or a lone surrogate"
@@ -187,7 +187,7 @@ fn decode_once(text: &str, key: &str) -> Result<String, SyncError> {
 
 /// `encodeURIComponent`: every byte outside `A-Z a-z 0-9 - _ . ! ~ * ' ( )` as `%XX` in uppercase hex, the
 /// text's UTF-8 bytes.
-fn encode_uri_component(text: &str) -> String {
+pub(super) fn encode_uri_component(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {

@@ -2,9 +2,10 @@ import { drawBytes, fromHex, type Random } from "./bytes"
 import type { JsonObject } from "./jcs"
 import { bodyKeys, bodyText } from "./log-body"
 import type { Envelope } from "./log-envelopes"
+import { keyChangeHeld, sealRotated } from "./log-key-change-seal"
 import type { Kind } from "./log-rules"
 import { byAccount, type EpochKeys, heldEpochs, sealTo } from "./log-seal"
-import { type LogState, memberOf, type Plan } from "./log-state"
+import type { LogState, Plan } from "./log-state"
 
 const KEY_BYTES = 32
 
@@ -56,21 +57,7 @@ export async function sealAll(input: {
 		}
 		return { envelopes, newEpoch: { epoch: input.epoch, keys } }
 	}
-	if (input.kind === "key-change") {
-		// ADR 0012, decision 5: the epochs from the target's fromEpoch to the current one, ascending, to its new key.
-		const target = memberOf(input.plan.state, bodyText(input.body, "account_id"))
-		if (target === undefined) throw new Error("a key-change names a member of its plan's state")
-		const recipient = { accountId: target.account_id, x25519: target.public_keys.x25519 }
-		const epochs: Array<readonly [number, EpochKeys]> = [
-			...input.held.past,
-			[input.epoch, input.held.current],
-		]
-		const envelopes: Envelope[] = []
-		for (const [epoch, keys] of epochs) {
-			envelopes.push(await sealTo({ random: input.random, spaceId, epoch, keys, recipient }))
-		}
-		return { envelopes }
-	}
+	if (input.kind === "key-change") return sealRotated(input, spaceId)
 	if (input.kind !== "add" || input.body["history"] !== "all") return { envelopes: [] }
 	const recipient = {
 		accountId: bodyText(input.body, "account_id"),
@@ -81,4 +68,19 @@ export async function sealAll(input: {
 		envelopes.push(await sealTo({ random: input.random, spaceId, epoch, keys, recipient }))
 	}
 	return { envelopes }
+}
+
+/**
+ * The keys a membership entry seals with (`heldFor`), or, for a `key-change`, the epochs it re-seals
+ * (ADR 0012, decision 5). A `key-change` needs the current epoch's keys and seals the earlier ones the
+ * author holds.
+ */
+export function heldForEntry(
+	epochKeys: ReadonlyMap<number, EpochKeys>,
+	state: LogState,
+	kind: Kind,
+	body: JsonObject,
+): Held | undefined {
+	if (kind === "key-change") return keyChangeHeld(epochKeys, state, bodyText(body, "account_id"))
+	return heldFor(epochKeys, state, kind === "add" && body["history"] === "all")
 }

@@ -1,13 +1,16 @@
 import { refusedByError, refusedWhen, type Target } from "./target"
 
-/** The kit link parser, read from its one link text (ADR 0012, decision 3). */
+/**
+ * The kit link parser, read from its one link text (ADR 0012, decision 3). Any text may still be a valid link
+ * (another kit key is another valid key), so no mutant of the text is required to be refused.
+ */
 const kitLinkParse: Target = {
 	name: "kit-link-parse",
 	op: "kit-link-parse",
 	spec: {
 		params: ["link"],
 		leaves: { link: "text" },
-		bound: ["link"],
+		free: [""],
 	},
 	candidates: (v) =>
 		v.cases("kit.json", "kit-link-parse").map((c) => ({
