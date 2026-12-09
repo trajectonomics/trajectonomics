@@ -3,9 +3,10 @@ import { createChartOfAccounts } from "@trajectonomics/core/ledger"
 import { validateShareRecord } from "@trajectonomics/sync-core"
 import { must as homeMust, ledgerHome, mustOpen } from "../../store/testing"
 import type { Ledger, Store } from "../../store/types"
+import { readSpace, writeSpace } from "../store/tables"
 import { must } from "./member-fixtures.test-support"
 import { relayPack } from "./member-relay.test-support"
-import { PLAN_SUMMARY, planSummaryOf } from "./plan-summary"
+import { PLAN_SUMMARY, planSummaryOf, writePlanSummary } from "./plan-summary"
 import { pushLeaf } from "./push"
 import { fieldOf, shareValues } from "./record-values"
 import type { Session } from "./session"
@@ -139,6 +140,18 @@ async function ownerSummary(read: () => Ledger) {
 }
 
 describe("the plan-summary duty on a push", () => {
+	test("a deleted space is skipped: no duty runs and nothing is written to it", async () => {
+		let current = thbLedger(10000)
+		const { session, spaceId } = await ownerSummary(() => current)
+		current = thbLedger(20050)
+		const row = readSpace(session.db, spaceId)
+		if (row === null) throw new Error("the summary space has no sync state")
+		writeSpace(session.db, { ...row, meta: { ...row.meta, deleted: true } })
+		expect(await writePlanSummary(session, spaceId)).toBeUndefined()
+		const held = liveRecord(session.db, spaceId, PLAN_SUMMARY, "plan")
+		expect(shareValues(held)).toEqual({ as_of: TODAY, currency: "THB", net_worth: "-100.00" })
+	}, 60_000)
+
 	test("the record is written only when it changes", async () => {
 		let current = thbLedger(10000)
 		const { session, spaceId } = await ownerSummary(() => current)

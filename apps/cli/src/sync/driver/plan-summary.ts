@@ -65,9 +65,9 @@ export function planSummaryOf(ledger: Ledger, today: string): PlanSummary {
 
 /**
  * The plan-summary duty in one space (ADR-0095 §12, duty 3): undefined where the space is not a summary
- * space this account owns with the plan summary switched on. Elsewhere it writes the ledger's plan
- * summary when it differs from the live record, reviving a tombstone, and says why it wrote nothing
- * when it did not. `stop_work` and `safety_net_months` are never written or touched.
+ * space this account owns with the plan summary switched on, or where the space is deleted. Elsewhere it
+ * writes the ledger's plan summary when it differs from the live record, reviving a tombstone, and says
+ * why it wrote nothing when it did not. `stop_work` and `safety_net_months` are never written or touched.
  */
 export async function writePlanSummary(
 	session: Session,
@@ -77,6 +77,7 @@ export async function writePlanSummary(
 	if (row === null || row.kind !== "summary") return undefined
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return undefined
 	if (memberOf(loaded.state.logState, session.keys.accountId)?.role !== "owner") return undefined
 	const listed = fieldOf(liveRecord(session.db, spaceId, "sync.space", "space"), "summaries")
 	if (!Array.isArray(listed) || !listed.includes(PLAN_SUMMARY)) return undefined
