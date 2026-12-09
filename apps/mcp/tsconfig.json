@@ -1,0 +1,12 @@
+{
+	"extends": "../../tooling/config/tsconfig/base.json",
+	"compilerOptions": {
+		"lib": ["ES2022"],
+		"types": ["bun"],
+		"noEmit": true,
+		"isolatedDeclarations": false,
+		"declaration": false
+	},
+	"include": ["src", "scripts"],
+	"exclude": ["src/cloudflare/worker"]
+}

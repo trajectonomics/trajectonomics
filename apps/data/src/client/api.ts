@@ -30,9 +30,10 @@ async function readJson<T>(path: string): Promise<T> {
 	return (await response.json()) as T
 }
 
-function usagePath(window: DayWindow, asOf: string | null): string {
+function usagePath(window: DayWindow, asOf: string | null, free = false): string {
 	const params = new URLSearchParams({ from: window.from, to: window.to })
 	if (asOf !== null) params.set("asOf", asOf)
+	if (free) params.set("free", "1")
 	return `${API_PATH}/usage?${params.toString()}`
 }
 
@@ -41,9 +42,10 @@ function peaksPath(asOf: string | null): string {
 	return `${API_PATH}/peaks?${new URLSearchParams({ asOf }).toString()}`
 }
 
-function hourlyPath(window: DayWindow, asOf: string | null): string {
+function hourlyPath(window: DayWindow, asOf: string | null, free = false): string {
 	const params = new URLSearchParams({ from: window.from, to: window.to })
 	if (asOf !== null) params.set("asOf", asOf)
+	if (free) params.set("free", "1")
 	return `${API_PATH}/usage/hourly?${params.toString()}`
 }
 
@@ -56,9 +58,13 @@ async function readPeaks(asOf: string | null): Promise<PeaksPayload | null> {
 	}
 }
 
-async function loadUsageAndHealth(window: DayWindow, asOf: string | null): Promise<LogPayload> {
+async function loadUsageAndHealth(
+	window: DayWindow,
+	asOf: string | null,
+	free = false,
+): Promise<LogPayload> {
 	const [usage, health] = await Promise.all([
-		readJson<UsagePayload>(usagePath(window, asOf)),
+		readJson<UsagePayload>(usagePath(window, asOf, free)),
 		readJson<Health>(`${API_PATH}/health`),
 	])
 	return { usage, health, hourly: null }
@@ -68,9 +74,10 @@ async function loadUsageAndHealth(window: DayWindow, asOf: string | null): Promi
 export async function loadOverview(
 	window: DayWindow,
 	asOf: string | null,
+	free = false,
 ): Promise<OverviewPayload> {
 	const [usage, health, peaks] = await Promise.all([
-		readJson<UsagePayload>(usagePath(window, asOf)),
+		readJson<UsagePayload>(usagePath(window, asOf, free)),
 		readJson<Health>(`${API_PATH}/health`),
 		readPeaks(asOf),
 	])
@@ -82,12 +89,13 @@ export async function loadLog(
 	window: DayWindow,
 	asOf: string | null,
 	bucket: BucketKind,
+	free = false,
 ): Promise<LogPayload> {
-	if (bucket !== "hour") return loadUsageAndHealth(window, asOf)
+	if (bucket !== "hour") return loadUsageAndHealth(window, asOf, free)
 	const [usage, health, hourly] = await Promise.all([
-		readJson<UsagePayload>(usagePath(window, asOf)),
+		readJson<UsagePayload>(usagePath(window, asOf, free)),
 		readJson<Health>(`${API_PATH}/health`),
-		readJson<HourlyPayload>(hourlyPath(window, asOf)),
+		readJson<HourlyPayload>(hourlyPath(window, asOf, free)),
 	])
 	return { usage, health, hourly }
 }

@@ -63,6 +63,7 @@ describe("schema", () => {
 			"sync members",
 			"sync pull",
 			"sync push",
+			"sync remove",
 			"sync requests",
 			"sync space create",
 			"sync spaces",

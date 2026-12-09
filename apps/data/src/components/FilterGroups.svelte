@@ -40,6 +40,7 @@ const uid = $props.id()
 						<span class="filter-swatch" aria-hidden="true"></span>
 						<span>{option.label}</span>
 						{#if option.est}<span class="filter-est">est.</span>{/if}
+						{#if option.rough}<span class="filter-est">rough</span>{/if}
 					</label>
 				</div>
 			{/each}

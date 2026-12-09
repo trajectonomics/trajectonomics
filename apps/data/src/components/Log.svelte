@@ -5,6 +5,7 @@ import { onMount } from "svelte"
 import { LogState } from "../client/log.svelte"
 import { daySeries, hourSeries, weekSeries } from "../lib/buckets"
 import { daysFromCollection } from "../lib/collecting"
+import { withoutFreeModels } from "../lib/free-models"
 import { dayOnlyNote, dayOnlyPlans, lastKnownHour } from "../lib/hour-view"
 import {
 	BUCKETS,
@@ -36,7 +37,9 @@ const chartDays = $derived(
 	days === null ? [] : daysFromCollection(state.health?.collectingSince, days.days),
 )
 const chartFrom = $derived(chartDays[0] ?? days?.from ?? "")
-const usageRows = $derived(state.usage?.rows ?? [])
+const usageRows = $derived(
+	state.includeFree ? (state.usage?.rows ?? []) : withoutFreeModels(state.usage?.rows ?? []),
+)
 const hourlyRows = $derived(state.hourly?.rows ?? [])
 const allowedBuckets = $derived(periodEntry(state.period).buckets)
 const lastHour = $derived(
@@ -54,9 +57,9 @@ const series = $derived(
 const note = $derived(
 	state.bucket === "hour" ? dayOnlyNote(dayOnlyPlans(usageRows, hourlyRows)) : null,
 )
-const rows = $derived(state.usage === null ? [] : usageTable(state.usage.rows))
+const rows = $derived(state.usage === null ? [] : usageTable(usageRows))
 const liveHref = $derived(
-	`${LOG_PATH}${logViewSearch({ period: state.period, bucket: state.bucket }, null)}`,
+	`${LOG_PATH}${logViewSearch({ period: state.period, bucket: state.bucket }, null, state.includeFree)}`,
 )
 
 function apply(period: PeriodKey, bucket: BucketKind): void {
@@ -66,7 +69,7 @@ function apply(period: PeriodKey, bucket: BucketKind): void {
 	history.replaceState(
 		null,
 		"",
-		`${window.location.pathname}${logViewSearch(view, state.requestedAsOf)}`,
+		`${window.location.pathname}${logViewSearch(view, state.requestedAsOf, state.includeFree)}`,
 	)
 }
 
@@ -81,7 +84,7 @@ function chooseBucket(bucket: BucketKind): void {
 
 <section class="overview log-page" aria-labelledby="log-title">
 	<header class="masthead masthead-lite">
-		<p class="meta-label">Measured by us</p>
+		<p class="meta-label">Measured by Trajectonomics</p>
 		<h1 id="log-title" class="masthead-title">Log</h1>
 	</header>
 
@@ -131,6 +134,10 @@ function chooseBucket(bucket: BucketKind): void {
 				{/each}
 			</div>
 		</fieldset>
+		<div class="filter-option free-toggle">
+			<input id="log-include-free-models" type="checkbox" checked={state.includeFree} onchange={(event) => state.setFree(event.currentTarget.checked)} />
+			<label for="log-include-free-models">Include free models</label>
+		</div>
 	</div>
 
 	{#if state.status === "loading"}
@@ -142,7 +149,7 @@ function chooseBucket(bucket: BucketKind): void {
 			<p>Could not load the data</p>
 			<button class="retry-button" type="button" onclick={() => void state.load()}>Retry</button>
 		</div>
-	{:else if state.usage !== null && state.usage.rows.length === 0}
+	{:else if state.usage !== null && usageRows.length === 0}
 		<div class="state-panel">
 			<p>No usage in this period yet</p>
 			<button class="retry-button" type="button" onclick={() => void state.load()}>Retry</button>

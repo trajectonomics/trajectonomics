@@ -30,6 +30,8 @@ export const push: Leaf = defineCommand({
 		"sync_relay_refused",
 		"sync_relay_restoring",
 		"sync_push_conflict",
+		"sync_resign_refused",
+		"sync_missing_epoch_key",
 		"sync_busy",
 		"sync_copy_failed",
 	],
@@ -37,6 +39,11 @@ export const push: Leaf = defineCommand({
 		withSession(ctx, async (session) => {
 			const pushed = await pushLeaf(session)
 			if (isAppError(pushed)) return pushed
-			return ok({ pushed: pushed.pushed, rounds: pushed.rounds, ...cycleFields(pushed.cycle) })
+			return ok({
+				pushed: pushed.pushed,
+				rounds: pushed.rounds,
+				duties: { resigned: pushed.duties.map((duty) => ({ ...duty })) },
+				...cycleFields(pushed.cycle),
+			})
 		}),
 })

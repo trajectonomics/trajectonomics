@@ -6,9 +6,9 @@ export type CacheLike = {
 	put(request: Request, response: Response): Promise<void>
 }
 
-const USAGE_PARAMS = ["asOf", "from", "model", "plan", "to"] as const
+const USAGE_PARAMS = ["asOf", "from", "model", "plan", "to", "free"] as const
 /** The hourly read takes the day window and the as-of cap, and nothing else. */
-const HOURLY_PARAMS = ["asOf", "from", "to"] as const
+const HOURLY_PARAMS = ["asOf", "from", "to", "free"] as const
 /** The peaks endpoint reads one parameter; its cache key keeps only that. */
 const PEAKS_PARAMS = ["asOf"] as const
 
@@ -52,24 +52,49 @@ function staleKey(url: URL): Request {
 	return new Request(stale.toString())
 }
 
+/**
+ * The shape of the usage body. Shape 2 leaves free-route (`-free`) models out of the rollup
+ * rows, matching the collector and the site, so a cached body from shape 1 is never served.
+ */
+export const USAGE_SHAPE = "2"
+
+function usageUrl(request: Request): URL {
+	const url = normalizedReadUrl(request, USAGE_PARAMS)
+	url.searchParams.set("shape", USAGE_SHAPE)
+	return url
+}
+
 /** The cache key for a usage request: the canonical URL, with known params in a fixed order. */
 export function usageCacheKey(request: Request): Request {
-	return new Request(normalizedReadUrl(request, USAGE_PARAMS).toString())
+	return new Request(usageUrl(request).toString())
 }
 
 /** The key the stale copy lives under; only this Worker writes it. */
 export function usageStaleCacheKey(request: Request): Request {
-	return staleKey(normalizedReadUrl(request, USAGE_PARAMS))
+	return staleKey(usageUrl(request))
+}
+
+/**
+ * The shape of the hourly body. Shape 2 leaves free-route (`-free`) models out of the hourly
+ * sums, matching the collector and the site, so a cached body from shape 1, whose plan totals
+ * still included free-model hours, is never served after this change.
+ */
+export const HOURLY_SHAPE = "2"
+
+function hourlyUrl(request: Request): URL {
+	const url = normalizedReadUrl(request, HOURLY_PARAMS)
+	url.searchParams.set("shape", HOURLY_SHAPE)
+	return url
 }
 
 /** The cache key for an hourly read: the canonical URL, its window in a fixed order. */
 export function hourlyCacheKey(request: Request): Request {
-	return new Request(normalizedReadUrl(request, HOURLY_PARAMS).toString())
+	return new Request(hourlyUrl(request).toString())
 }
 
 /** The key the hourly read's stale copy lives under. */
 export function hourlyStaleCacheKey(request: Request): Request {
-	return staleKey(normalizedReadUrl(request, HOURLY_PARAMS))
+	return staleKey(hourlyUrl(request))
 }
 
 /**
@@ -80,9 +105,10 @@ export function hourlyStaleCacheKey(request: Request): Request {
  * from the plan's usage meter; shape 5 adds the estimate's processed-token and list-dollar
  * measures and its 24-hour rough rule; shape 6 adds each estimate's model `mix` and `byModel`;
  * shape 7 added sub-period solo runs and API-$ projected single-model estimates; shape 8 drops the
- * projections, so a cached body carrying `projected: true` is never served after this change.
+ * projections, so a cached body carrying `projected: true` is never served after this change;
+ * shape 9 leaves free-route (`-free`) models out of the peaks, the meter hours and the rollups.
  */
-export const PEAKS_SHAPE = "8"
+export const PEAKS_SHAPE = "9"
 
 function peaksUrl(request: Request): URL {
 	const url = normalizedReadUrl(request, PEAKS_PARAMS)

@@ -69,6 +69,7 @@ const EFFORT_SUFFIXES = [
 	"-tiered-high",
 	"-tiered-medium",
 	"-tiered-low",
+	"-tiered",
 	"-high",
 	"-medium",
 	"-low",

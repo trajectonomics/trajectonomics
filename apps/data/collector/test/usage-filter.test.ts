@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { dropOpenCodeBefore } from "../src/usage-filter"
+import { dropFreeModels, dropOpenCodeBefore, isFreeModel } from "../src/usage-filter"
 import { usageRow } from "./support/rows"
 
 const CUTOFF = "2026-10-23T14:00:00.000Z"
@@ -32,5 +32,23 @@ describe("dropOpenCodeBefore", () => {
 
 	test("rejects a cutoff that is not a timestamp", () => {
 		expect(() => dropOpenCodeBefore([], "yesterday")).toThrow()
+	})
+})
+
+describe("dropFreeModels", () => {
+	test("drops free-route models and keeps priced ones", () => {
+		const rows = [
+			usageRow({ model: "hy4-flash-free" }),
+			usageRow({ model: "opencode-go/hy4-flash-free" }),
+			usageRow({ model: "deepseek-v4.1-flash" }),
+			usageRow({ model: "gemini-4-neon-high" }),
+		]
+		expect(dropFreeModels(rows).map((row) => row.model)).toEqual([
+			"deepseek-v4.1-flash",
+			"gemini-4-neon-high",
+		])
+		expect(isFreeModel("HY4-FLASH-FREE")).toBe(true)
+		expect(isFreeModel("made-up-free")).toBe(true)
+		expect(isFreeModel("free")).toBe(false)
 	})
 })
