@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { goneReason, lastNumber, parseLogPage, parseMeSpaces } from "./sync-relay"
+import { lastNumber, parseLogPage, parseMeSpaces, stringField } from "./sync-relay"
 
 const SPACE = "b".repeat(32)
 
@@ -71,10 +71,11 @@ describe("lastNumber", () => {
 	})
 })
 
-describe("goneReason", () => {
-	it("reads a 410's reason, and gives nothing for a body without one", () => {
-		expect(goneReason({ error: "gone", reason: "deleted" })).toBe("deleted")
-		expect(goneReason({ error: "gone" })).toBeUndefined()
-		expect(goneReason(null)).toBeUndefined()
+describe("stringField", () => {
+	it("reads a named string, such as a 410's reason, and gives nothing otherwise", () => {
+		expect(stringField({ error: "gone", reason: "deleted" }, "reason")).toBe("deleted")
+		expect(stringField({ reason: 7 }, "reason")).toBeUndefined()
+		expect(stringField({ error: "gone" }, "reason")).toBeUndefined()
+		expect(stringField(null, "reason")).toBeUndefined()
 	})
 })

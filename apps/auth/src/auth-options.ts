@@ -100,10 +100,8 @@ export function authOptions(input: CreateAuthInput): BetterAuthOptions {
 				"/passkey/*": { window: 60, max: 10 },
 			},
 		},
-		advanced: {
-			// Cloudflare sets this header at the edge and overwrites a client value.
-			ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
-		},
+		// Cloudflare sets this header at the edge and overwrites a client value.
+		advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
 		hooks: {
 			before: oauthBeforeHook(hookOptions),
 			after: oauthAfterHook(hookOptions),
@@ -111,6 +109,7 @@ export function authOptions(input: CreateAuthInput): BetterAuthOptions {
 		plugins: buildPlugins({
 			baseURL,
 			legacyIssuers: input.env.AUTH_LEGACY_ISSUERS,
+			relay: input.env.RELAY,
 			database: input.env.DB,
 			passkeyRpID: input.env.PASSKEY_RP_ID ?? new URL(baseURL).hostname,
 			passkeyOrigin: input.env.PASSKEY_ORIGIN ?? new URL(baseURL).origin,

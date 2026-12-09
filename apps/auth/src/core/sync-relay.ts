@@ -47,9 +47,9 @@ export function lastNumber(entries: readonly unknown[]): number | undefined {
 	return typeof n === "number" && Number.isSafeInteger(n) ? n : undefined
 }
 
-/** A 410's `reason` (`deleted` or `lapsed`), or undefined when the body does not name one. */
-export function goneReason(body: unknown): string | undefined {
+/** A string field of a relay answer, such as a 410's `reason` or a refusal's `error`, or undefined. */
+export function stringField(body: unknown, name: string): string | undefined {
 	if (!isRecord(body)) return undefined
-	const { reason } = body
-	return typeof reason === "string" ? reason : undefined
+	const value = body[name]
+	return typeof value === "string" ? value : undefined
 }

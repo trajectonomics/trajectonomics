@@ -15,6 +15,11 @@ export type Env = {
 	/** The built person pages, which the Worker runs first for so a page can follow the Language rule. */
 	ASSETS: Assets
 	DATA?: Fetcher
+	/**
+	 * The sync relay, which the Account page's Sync panel reads through (ADR 0008 §7). Optional: without
+	 * it the panel reports sync unavailable, and nothing else changes.
+	 */
+	RELAY?: Fetcher
 	BETTER_AUTH_SECRET: string
 	BETTER_AUTH_URL: string
 	/**
