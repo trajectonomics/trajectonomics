@@ -51,7 +51,7 @@ describe("the re-sign duty, through the driver", () => {
 		expect(owed[0]?.cutoff).toBeGreaterThanOrEqual(cutoff)
 		pack.mode.failCauseAfterFirstBatch = false
 		const resumed = must(await pushLeaf(fixture.session))
-		expect(resumed.duties).toEqual([
+		expect(resumed.duties.resigned).toEqual([
 			{ spaceId: fixture.spaceId, entry: 2, resigned: 1, skipped: 0, unreadable: 0 },
 		])
 		expect(causeAccepted(pack)).toBe(501)
@@ -113,7 +113,7 @@ describe("the re-sign duty, through the driver", () => {
 		expect(isAppError(lost) ? lost.body.code : undefined).toBe("sync_relay_unreachable")
 		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toHaveLength(1)
 		const resumed = must(await pushLeaf(fixture.session))
-		expect(resumed.duties).toEqual([
+		expect(resumed.duties.resigned).toEqual([
 			{ spaceId: fixture.spaceId, entry: 2, resigned: 1, skipped: 0, unreadable: 0 },
 		])
 		expect(readResignOwed(fixture.session.db, fixture.spaceId)).toEqual([])
@@ -124,7 +124,7 @@ describe("the re-sign duty, through the driver", () => {
 		const { session, spaceId } = await householdWithBob(pack)
 		addResignOwed(session.db, spaceId, { n: 99, cutoff: 0 })
 		const duties = must(await runDuties(session))
-		expect(duties).toEqual([])
+		expect(duties).toEqual({ rotated: [], resigned: [] })
 		expect(readResignOwed(session.db, spaceId)).toEqual([])
 	}, 60_000)
 

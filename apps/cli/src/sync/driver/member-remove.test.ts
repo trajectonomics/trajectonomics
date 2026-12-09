@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import {
 	authorEntry,
+	entryHash,
 	type LogEntry,
 	makeIdentity,
 	replayLog,
+	toBase64url,
 	toHex,
 } from "@trajectonomics/sync-core"
 import { isAppError } from "../../errors"
@@ -19,7 +21,7 @@ import { emptyRelay } from "./relay-stubs-testing"
 import { depsOf, type Session } from "./session"
 import { freshHome, GENERATION, makeKeys, sessionOn } from "./session-testing"
 import { ownedRelay, reply } from "./share-fixtures.test-support"
-import { publicKeysHexOf } from "./shared"
+import { editSpace, publicKeysHexOf } from "./shared"
 import { personalSpaceOf } from "./spaces"
 import { startSpace } from "./start-space"
 import { device, NOW } from "./triggers-shared.test-support"
@@ -87,6 +89,19 @@ async function adminSpace(): Promise<{ readonly session: Session; readonly space
 	})
 	if (started !== undefined)
 		throw new Error(`the fixture space did not start: ${started.body.code}`)
+	const personal = personalSpaceOf(session.db)
+	if (personal === null) throw new Error("the fixture has no personal space")
+	const joined = await editSpace(session, personal, [
+		{
+			type: "sync.joined",
+			id: made.spaceId,
+			field: "genesis",
+			value: toBase64url(entryHash(made.genesis)),
+		},
+		{ type: "sync.joined", id: made.spaceId, field: "inviter", value: "inviter" },
+		{ type: "sync.joined", id: made.spaceId, field: "kind", value: "household" },
+	])
+	if (joined !== undefined) throw new Error("the fixture's joined record did not write")
 	return { session, spaceId: made.spaceId }
 }
 

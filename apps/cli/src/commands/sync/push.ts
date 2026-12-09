@@ -6,7 +6,8 @@ import { PROGRAM_NAME } from "../../program-name"
 import { withSession } from "../../sync/command-support"
 import { reportUntoldDeleted } from "../../sync/driver/deleted-told"
 import { pushLeaf } from "../../sync/driver/push"
-import { cycleFields, pushOutput } from "../../sync/output/cycle"
+import { cycleFields } from "../../sync/output/cycle"
+import { pushOutput } from "../../sync/output/cycle-push"
 import { deletedBlocks } from "../../sync/output/render"
 
 export const push: Leaf = defineCommand({
@@ -33,6 +34,7 @@ export const push: Leaf = defineCommand({
 		"sync_relay_restoring",
 		"sync_push_conflict",
 		"sync_resign_refused",
+		"sync_entry_refused",
 		"sync_missing_epoch_key",
 		"sync_busy",
 		"sync_copy_failed",
@@ -47,7 +49,10 @@ export const push: Leaf = defineCommand({
 			return ok({
 				pushed: pushed.pushed,
 				rounds: pushed.rounds,
-				duties: { resigned: pushed.duties.map((duty) => ({ ...duty })) },
+				duties: {
+					resigned: pushed.duties.resigned.map((duty) => ({ ...duty })),
+					rotated: pushed.duties.rotated.map((duty) => ({ ...duty })),
+				},
 				...cycleFields(pushed.cycle, deleted),
 			})
 		}),

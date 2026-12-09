@@ -63,6 +63,9 @@ export const PRIVATE = {
 	carol: "Carol Lake",
 	aliceMemo: "Blue Lotus deposit 7731",
 	bobMemo: "Bob's lunch 4410",
+	erin: "Erin Vale 5510",
+	erinMemo: "Erin market 2290",
+	aliceNewMemo: "Alice ferry 6604",
 }
 
 /** `traj tx add` moving `amount` from one account to another on `date`, with a memo. */

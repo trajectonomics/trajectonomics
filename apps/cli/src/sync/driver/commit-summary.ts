@@ -47,6 +47,11 @@ export function summaryOf(
 		written: ledger.written.map(refOf),
 		review: [...ledger.review].map(([key, codes]) => ({ ...refOf(key), codes })),
 		comparison: comparison ?? null,
+		departed: attempt.spaces.flatMap((space) =>
+			space.departed === undefined
+				? []
+				: [{ spaceId: space.loaded.state.spaceId, reason: space.departed }],
+		),
 	}
 }
 

@@ -51,6 +51,8 @@ export const init: Leaf = defineCommand({
 		"sync_copy_failed",
 		"sync_push_conflict",
 		"sync_resign_refused",
+		"sync_missing_epoch_key",
+		"sync_entry_refused",
 	],
 	render: { display: withoutRecoveryKey, blocks: initBlocks },
 	run: async (input, ctx) => {

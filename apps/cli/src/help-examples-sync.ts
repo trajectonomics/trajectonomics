@@ -49,6 +49,7 @@ export const SYNC_SETUPS: Record<string, Setup> = {
 	"sync admit": SYNCED,
 	"sync decline": SYNCED,
 	"sync join-space": SYNCED,
+	"sync leave": SYNCED,
 }
 
 /** Standard input for each sync example that reads a secret, by its exact command (ADR-0095 §1). */
@@ -68,4 +69,5 @@ export const SYNC_EXIT: Record<string, number> = {
 	[`${PROGRAM_NAME} sync admit 0123456789abcdef0123456789abcdef --code 000000`]: 2,
 	[`${PROGRAM_NAME} sync decline 0123456789abcdef0123456789abcdef`]: 2,
 	[`${PROGRAM_NAME} sync join-space --my-name Bob`]: 2,
+	[`${PROGRAM_NAME} sync leave --space 0123456789abcdef0123456789abcdef --json`]: 2,
 }

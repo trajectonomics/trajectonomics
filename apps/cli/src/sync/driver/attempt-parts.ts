@@ -3,7 +3,7 @@ import { readRecords } from "../store/tables-records"
 import { type Feed, feed, newFeed } from "./feed"
 import type { Loaded } from "./load"
 import type { Accepted } from "./log-step"
-import { depsOf, type Session } from "./session"
+import { type DepartedSpace, depsOf, type Session } from "./session"
 
 /** One space's working parts for an attempt: its feed, and the results its steps fill in. */
 export type Part = {
@@ -12,6 +12,7 @@ export type Part = {
 	readonly before: LocalEdits
 	accepted: Accepted[]
 	pulled: number
+	departed: DepartedSpace["reason"] | undefined
 }
 
 /** The local edits of a space that is not the ledger's: none, because only the ledger's rows are compared (ADR-0095 §5). */
@@ -27,6 +28,7 @@ export function partOf(session: Session, loaded: Loaded): Part {
 			: NO_EDITS,
 		accepted: [],
 		pulled: 0,
+		departed: undefined,
 	}
 }
 

@@ -2,6 +2,7 @@ import { type AppError, isAppError } from "../../errors"
 import { keyOf } from "../store/mapping"
 import { feedEdits, type Part } from "./attempt-parts"
 import { ensureDailyCopy } from "./copy"
+import { departureOf } from "./detach"
 import { type Feed, feed } from "./feed"
 import { membershipStep } from "./log-step"
 import { meStep } from "./me-step"
@@ -36,13 +37,21 @@ export async function learnAll(
 	return live.length === 0 ? undefined : meStep(session, live)
 }
 
-/** The pages of every live space, after the cursor each holds (ADR-0095 §4). A deleted space's pages are not asked for. */
+/** Marks each part whose log shows this account departed (cli ADR-0095 §11), after the log step and before any pull. */
+export function markDeparted(session: Session, parts: readonly Part[]): void {
+	for (const part of parts) part.departed = departureOf(session, part.feed.state)
+}
+
+/**
+ * The pages of every live space, after the cursor each holds (ADR-0095 §4). A departed space's pull is skipped, and a
+ * deleted space's pages are not asked for.
+ */
 export async function pullAll(
 	session: Session,
 	parts: readonly Part[],
 ): Promise<AppError | undefined> {
 	for (const part of parts) {
-		if (part.feed.state.deleted) continue
+		if (part.departed !== undefined || part.feed.state.deleted) continue
 		const pulled = await pullStep(session, part.feed)
 		if (isAppError(pulled)) return pulled
 		part.pulled = pulled

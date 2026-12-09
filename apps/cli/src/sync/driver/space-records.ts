@@ -1,6 +1,7 @@
 import type { JsonValue } from "@trajectonomics/sync-core"
 import { type AppError, isAppError } from "../../errors"
 import { pushLeaf } from "./push"
+import { liveEdits } from "./revive"
 import type { Session } from "./session"
 import { type Edit, editSpace } from "./shared"
 import type { CreateInput } from "./space-create"
@@ -29,11 +30,15 @@ export async function recordSpace(
 		{ type: "sync.card", id: accountId, field: "name", value: record.myName },
 	])
 	if (isAppError(written)) return written
-	const joined = await editSpace(session, record.personal, [
-		{ type: "sync.joined", id: record.spaceId, field: "genesis", value: record.genesis },
-		{ type: "sync.joined", id: record.spaceId, field: "inviter", value: accountId },
-		{ type: "sync.joined", id: record.spaceId, field: "kind", value: record.input.kind },
-	])
+	const joined = await editSpace(
+		session,
+		record.personal,
+		liveEdits(session.db, record.personal, "sync.joined", record.spaceId, {
+			genesis: record.genesis,
+			inviter: accountId,
+			kind: record.input.kind,
+		}),
+	)
 	if (isAppError(joined)) return joined
 	const pushed = await pushLeaf(session)
 	return isAppError(pushed) ? pushed : undefined

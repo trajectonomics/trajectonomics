@@ -3,6 +3,7 @@ import { pullCycle } from "./cycle"
 import { moveLedger } from "./ledger-move"
 import { pushLeaf } from "./push"
 import { fieldOf } from "./record-values"
+import { liveEdits } from "./revive"
 import type { Session } from "./session"
 import { editSpace, liveRecord } from "./shared"
 import { ledgerSpaceOf } from "./spaces"
@@ -33,10 +34,11 @@ export async function joinLedger(
 	const reapplied = await pullCycle(session, { skipLocalEdits: true, reapplyAll: true })
 	if (isAppError(reapplied)) return reapplied
 	if (!pointerNames(session, personal, spaceId, genesis)) {
-		const pointer = await editSpace(session, personal, [
-			{ type: "sync.ledger", id: "ledger", field: "space_id", value: spaceId },
-			{ type: "sync.ledger", id: "ledger", field: "genesis", value: genesis },
-		])
+		const pointer = await editSpace(
+			session,
+			personal,
+			liveEdits(session.db, personal, "sync.ledger", "ledger", { space_id: spaceId, genesis }),
+		)
 		if (pointer !== undefined) return pointer
 	}
 	const pushed = await pushLeaf(session)
