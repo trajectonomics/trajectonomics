@@ -26,6 +26,32 @@ pub const SPACES_DDL: &str = "CREATE TABLE IF NOT EXISTS sync_spaces (
 /// The kind of the personal space, the one a phone makes when Sync is turned on.
 pub const PERSONAL: &str = "personal";
 
+/// One pending join: a space this phone asked to join and has not accepted. `waiting_json` holds what a run learned about
+/// it (`{inviterName, inviterSafetyCode, role}`, each a text or null), or `None` while nothing is known. It holds no
+/// secret: the invite secret itself is never kept here (its id is), and the space's keys stay in `sync_spaces` once the
+/// join is accepted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JoinRow {
+    pub space_id: String,
+    pub invite_id: Option<String>,
+    pub genesis: Option<String>,
+    pub inviter: Option<String>,
+    pub my_name: Option<String>,
+    pub requested_at: Option<i64>,
+    pub waiting_json: Option<String>,
+}
+
+/// The pending joins' table, created where `sync_spaces` is (`create_table`).
+pub const JOINS_DDL: &str = "CREATE TABLE IF NOT EXISTS sync_joins (
+    space_id TEXT PRIMARY KEY,
+    invite_id TEXT,
+    genesis TEXT,
+    inviter TEXT,
+    my_name TEXT,
+    requested_at INTEGER,
+    waiting_json TEXT
+)";
+
 /// The device's one row. `ledger_space` names the space the account's ledger syncs with (ADR 0010, decision 7). It is `None`
 /// only for a row an older app left with its state already dropped, since the state is what names the space.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +80,8 @@ pub fn create_table(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("create sync_engine: {e}"))?;
     conn.execute_batch(SPACES_DDL)
         .map_err(|e| format!("create sync_spaces: {e}"))?;
+    conn.execute_batch(JOINS_DDL)
+        .map_err(|e| format!("create sync_joins: {e}"))?;
     if !has_column(conn, "sync_engine", "ledger_space")? {
         conn.execute_batch("ALTER TABLE sync_engine ADD COLUMN ledger_space TEXT")
             .map_err(|e| format!("add ledger_space to sync_engine: {e}"))?;
@@ -204,6 +232,65 @@ pub fn load_spaces(conn: &Connection) -> Result<Vec<SpaceRow>, String> {
         .map_err(|e| format!("read sync_spaces: {e}"))
 }
 
+/// Writes one pending join, replacing the row the space had.
+pub fn put_join(conn: &Connection, join: &JoinRow) -> Result<(), String> {
+    conn.execute(
+        "INSERT OR REPLACE INTO sync_joins
+            (space_id, invite_id, genesis, inviter, my_name, requested_at, waiting_json)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            join.space_id,
+            join.invite_id,
+            join.genesis,
+            join.inviter,
+            join.my_name,
+            join.requested_at,
+            join.waiting_json
+        ],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("write sync_joins: {e}"))
+}
+
+/// Every pending join, in space id order.
+pub fn load_joins(conn: &Connection) -> Result<Vec<JoinRow>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT space_id, invite_id, genesis, inviter, my_name, requested_at, waiting_json
+             FROM sync_joins ORDER BY space_id",
+        )
+        .map_err(|e| format!("read sync_joins: {e}"))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(JoinRow {
+                space_id: row.get(0)?,
+                invite_id: row.get(1)?,
+                genesis: row.get(2)?,
+                inviter: row.get(3)?,
+                my_name: row.get(4)?,
+                requested_at: row.get(5)?,
+                waiting_json: row.get(6)?,
+            })
+        })
+        .map_err(|e| format!("read sync_joins: {e}"))?;
+    rows.collect::<Result<Vec<JoinRow>, _>>()
+        .map_err(|e| format!("read sync_joins: {e}"))
+}
+
+/// One pending join, or `None` when the phone holds no join for the space.
+pub fn load_join(conn: &Connection, space_id: &str) -> Result<Option<JoinRow>, String> {
+    Ok(load_joins(conn)?
+        .into_iter()
+        .find(|join| join.space_id == space_id))
+}
+
+/// Drops one pending join (an accepted join, or one the person abandoned).
+pub fn drop_join(conn: &Connection, space_id: &str) -> Result<(), String> {
+    conn.execute("DELETE FROM sync_joins WHERE space_id = ?1", params![space_id])
+        .map(|_| ())
+        .map_err(|e| format!("drop the join: {e}"))
+}
+
 fn space_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SpaceRow> {
     Ok(SpaceRow {
         space_id: row.get(0)?,
@@ -252,6 +339,8 @@ pub fn delete(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("begin the delete: {e}"))?;
     tx.execute("DELETE FROM sync_spaces", [])
         .map_err(|e| format!("delete sync_spaces: {e}"))?;
+    tx.execute("DELETE FROM sync_joins", [])
+        .map_err(|e| format!("delete sync_joins: {e}"))?;
     tx.execute("DELETE FROM sync_engine", [])
         .map_err(|e| format!("delete sync_engine: {e}"))?;
     tx.commit().map_err(|e| format!("commit the delete: {e}"))
@@ -377,6 +466,29 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_join_is_put_loaded_and_dropped() {
+        let conn = memory();
+        let join = JoinRow {
+            space_id: "aa".repeat(16),
+            invite_id: Some("bb".repeat(16)),
+            genesis: Some("Z2VuZXNpcw".to_string()),
+            inviter: Some("acct_inviter".to_string()),
+            my_name: Some("Bo".to_string()),
+            requested_at: Some(42),
+            waiting_json: None,
+        };
+        put_join(&conn, &join).unwrap();
+        assert_eq!(load_join(&conn, &join.space_id).unwrap(), Some(join.clone()));
+        let mut waiting = join.clone();
+        waiting.waiting_json = Some("{}".to_string());
+        put_join(&conn, &waiting).unwrap();
+        assert_eq!(load_joins(&conn).unwrap(), vec![waiting]);
+        drop_join(&conn, &join.space_id).unwrap();
+        assert!(load_joins(&conn).unwrap().is_empty());
+        assert_eq!(load_join(&conn, &join.space_id).unwrap(), None);
     }
 
     #[test]

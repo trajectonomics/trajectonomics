@@ -1,5 +1,6 @@
 //! The person's decision on a held sync (OpenJot ADR 0024, decision 6; root ADR 0002, decision 4). `approve`
-//! applies every held change in seq order. `deny` keeps the device's own values: for each held record it
+//! applies every held change in seq order whose author still writes at the log's current head, and refuses
+//! any other as `not-a-writer` (rule 1, also at approve). `deny` keeps the device's own values: for each held record it
 //! receives the held change's clocks, sets every field the held change carries to the device's local value (a
 //! field the device lacks becomes `null`) at a fresh tick later than the held change's clock, and marks the
 //! record dirty, to be pushed again based on the held change's seq. A record the device does not hold has no value
@@ -9,15 +10,17 @@
 
 use super::Output;
 use super::Request;
-use super::pull::{applied_records, apply};
+use super::pull::{applied_records, apply, writes_now};
 use super::state::{Candidate, EngineState, PushMark, RecordKey};
 use super::steps::mark_dirty;
 use crate::sync::core::clock::{Receive, receive, tick};
 use crate::sync::core::jcs::JsonValue;
 use crate::sync::core::merge::{RecordState, set_field};
 
-/// Applies every held change in seq order and clears the hold. The output is each change's verdict, the records
-/// the applying changed, and a push request when records still need one.
+/// Applies every held change in seq order whose author still writes at the log's current head, and refuses
+/// any other as `not-a-writer`: a log adopted since the hold may have removed the author. The hold ends
+/// empty either way. The output is each change's verdict, the records the applying changed, and a push
+/// request when records still need one.
 pub(super) fn approve(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
     let mut list = std::mem::take(&mut state.held_changes);
     state.held.clear();
@@ -28,6 +31,10 @@ pub(super) fn approve(state: &mut EngineState, now_ms: u64) -> Vec<Output> {
     let mut outputs = Vec::with_capacity(list.len() + 2);
     let mut changed = Vec::new();
     for candidate in &list {
+        if !writes_now(state, &candidate.author) {
+            outputs.push(Output::refused(Some(candidate.seq), "not-a-writer"));
+            continue;
+        }
         let (verdict, key) = apply(state, candidate, now_ms);
         outputs.push(verdict);
         changed.extend(key);

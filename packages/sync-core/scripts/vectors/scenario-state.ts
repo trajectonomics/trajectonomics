@@ -68,7 +68,7 @@ export type Device = {
 				lastSeenVersion: number
 		  }
 		| undefined
-	readonly held: number[]
+	readonly held: Candidate[]
 	readonly quarantined: Quarantined[]
 	readonly waiting: Waiting[]
 	readonly sync: Candidate[]
