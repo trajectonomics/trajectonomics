@@ -20,6 +20,7 @@ import {
 function status(fields) {
   return {
     state: "off",
+    ledgerSpace: null,
     problem: null,
     reason: null,
     held: [],
@@ -49,6 +50,7 @@ test("the Info row says what the person needs first, then the state", () => {
   assert.equal(syncRowKey(status({ state: "held" }), false, false), "syncRowAttention");
   assert.equal(syncRowKey(status({ state: "needs-setup" }), false, false), "syncRowAttention");
   assert.equal(syncRowKey(status({ state: "problem", problem: "relay-unreachable" }), false, false), "syncRowProblem");
+  assert.equal(syncRowKey(status({ state: "deleted" }), false, false), "syncRowProblem");
   assert.equal(syncRowKey(status({ state: "locked" }), false, false), "syncRowProblem");
   assert.equal(syncRowKey(status({ state: "idle" }), true, false), "syncRowSyncing");
   assert.equal(syncRowKey(status({ state: "idle" }), false, false), "syncRowOn");
@@ -61,10 +63,12 @@ test("the Info button wears its dot for a hold, a restored phone, a real problem
   assert.equal(syncNeedsAttention(status({ state: "needs-setup" }), false), true);
   assert.equal(syncNeedsAttention(status({ state: "problem", problem: "relay-unreachable" }), false), false);
   assert.equal(syncNeedsAttention(status({ state: "problem", problem: "store-failed" }), false), true);
+  assert.equal(syncNeedsAttention(status({ state: "deleted" }), false, true), true, "a deleted notice not yet seen");
+  assert.equal(syncNeedsAttention(status({ state: "deleted" }), false, false), false, "a deleted notice already seen");
 });
 
 test("the other-phones banner says Sync is on here for the states a phone that runs Sync is in", () => {
-  for (const state of ["locked", "idle", "syncing", "held", "problem"]) {
+  for (const state of ["locked", "idle", "syncing", "held", "problem", "deleted"]) {
     assert.equal(syncIsOnHere(status({ state })), true, state);
   }
   assert.equal(syncIsOnHere(status({ state: "off" })), false);

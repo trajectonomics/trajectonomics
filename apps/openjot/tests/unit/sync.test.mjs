@@ -22,6 +22,7 @@ import {
 test("a status reply that names only its state takes the default for every other field", () => {
   assert.deepEqual(parseSyncStatus({ state: "idle" }), {
     state: "idle",
+    ledgerSpace: null,
     problem: null,
     reason: null,
     held: [],
@@ -39,6 +40,7 @@ test("a status reply that names only its state takes the default for every other
 test("a full status reply keeps every field, the held counts and applied included", () => {
   const reply = {
     state: "held",
+    ledgerSpace: "space-1",
     problem: null,
     reason: null,
     held: [{ author: "local", count: 52, deleted: 40 }],

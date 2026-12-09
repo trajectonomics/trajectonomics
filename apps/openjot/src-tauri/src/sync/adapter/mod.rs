@@ -144,6 +144,8 @@ impl Session {
     /// ledger space, then every other accepted space, by space id. A space is accepted here when a `sync.joined`
     /// record in the personal space names it and this phone has a `sync_spaces` row for it. A space named only by
     /// a pending join (`sync_joins`) is never listed: a run never syncs a pending space.
+    /// A space whose saved engine state is deleted (its owner deleted it) is left out, so a run makes no relay call
+    /// for it (#1554, item 7).
     pub fn spaces_to_sync(&self) -> Vec<String> {
         let mut spaces = Vec::new();
         if self.spaces.contains_key(&self.ledger_space) {
@@ -174,6 +176,7 @@ impl Session {
         joined.sort();
         joined.dedup();
         spaces.extend(joined);
+        spaces.retain(|id| !self.space(id).is_some_and(|space| space.state.deleted));
         spaces
     }
 
