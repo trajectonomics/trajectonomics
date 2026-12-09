@@ -99,7 +99,7 @@ fn the_link_names_the_space_the_genesis_the_inviter_and_the_secret_and_no_defaul
     let link = parse_invite_link(&made.link).expect("the link parses");
     assert_eq!(link.space_id, created.space_id);
     assert_eq!(link.inviter, ANA);
-    assert_eq!(link.secret, made.secret.to_vec());
+    assert_eq!(*link.secret, made.secret.to_vec());
     assert!(
         link.relay.is_none(),
         "the default relay is not written into a link"

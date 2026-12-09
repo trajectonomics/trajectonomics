@@ -76,7 +76,7 @@ pub fn invite(
         None => History::FromNow,
     };
 
-    let secret = Zeroizing::new(make_invite_secret(&mut *env.random).map_err(sync_failure)?);
+    let secret = make_invite_secret(&mut *env.random).map_err(sync_failure)?;
     let invite_id = to_hex(&invite_id_of(&secret).map_err(sync_failure)?);
     let expires_at = i64::try_from(env.now_ms)
         .ok()

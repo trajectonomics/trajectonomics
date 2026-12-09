@@ -3,9 +3,11 @@
 //! decision 5). The entry is written by `author_entry`, so a refusal of the log is the log's own code.
 
 use serde_json::Value;
+use zeroize::Zeroizing;
 
 use super::check_requests::ReadyRequest;
 use super::{ShareError, ShareRecord, ShareResult, author_keys, code_matches, sync_failure};
+
 use crate::sync::core::jcs::{JsonObject, JsonValue, object};
 use crate::sync::core::log_author::{Author, AuthorInput, Authored, author_entry};
 use crate::sync::core::log_rules::Kind;
@@ -44,10 +46,12 @@ pub fn admit(
     if request.space_id != state.space_id {
         return Err(ShareError::new("space-mismatch"));
     }
-    let signing_seed = keyring
-        .signing_seed()
-        .ok_or(ShareError::new("not-set-up"))?
-        .to_vec();
+    let signing_seed = Zeroizing::new(
+        keyring
+            .signing_seed()
+            .ok_or(ShareError::new("not-set-up"))?
+            .to_vec(),
+    );
     let author = Author {
         account_id: account_id.to_string(),
         signing_seed,
