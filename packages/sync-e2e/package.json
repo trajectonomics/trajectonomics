@@ -22,6 +22,9 @@
 		"format": "biome check --write .",
 		"check": "bun ../../tooling/scripts/run-parallel.ts \"bun run lint\" \"bun run typecheck\" \"bun run test\""
 	},
+	"dependencies": {
+		"jose": "6.2.18"
+	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.3",
 		"@types/bun": "^1.4.4",

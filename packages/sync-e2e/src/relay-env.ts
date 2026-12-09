@@ -6,10 +6,15 @@ const REPO = resolve(import.meta.dir, "..", "..", "..")
 /** The self-hosted relay's command-line entry point, in this repository: `apps/relay/src/bun/cli.ts`. */
 export const RELAY_CLI: string = join(REPO, "apps/relay/src/bun/cli.ts")
 
-/** What the relay is started with: its data directory, its token, and its port (0 picks a free one). */
+/** How the self-hosted relay checks its callers: its own token, or a platform issuer's. */
+export type RelayAuth =
+	| { readonly mode: "none"; readonly token: string }
+	| { readonly mode: "platform"; readonly issuer: string; readonly audience: string }
+
+/** What the relay is started with: its data directory, its auth, and its port (0 picks a free one). */
 export type RelaySettings = {
 	readonly dataDir: string
-	readonly token: string
+	readonly auth: RelayAuth
 	readonly port: number
 }
 
@@ -18,14 +23,22 @@ export function relayEnv(
 	parent: Readonly<Record<string, string | undefined>>,
 	settings: RelaySettings,
 ): Record<string, string> {
-	return {
-		...inheritedEnv(parent),
+	const inherited = inheritedEnv(parent)
+	const base = {
 		RELAY_DATA: settings.dataDir,
 		RELAY_HOST: "127.0.0.1",
 		RELAY_PORT: String(settings.port),
-		RELAY_TOKEN: settings.token,
-		RELAY_AUTH: "none",
 	}
+	if (settings.auth.mode === "platform") {
+		return {
+			...inherited,
+			...base,
+			RELAY_AUTH: "platform",
+			RELAY_ISSUER: settings.auth.issuer,
+			RELAY_AUDIENCE: settings.auth.audience,
+		}
+	}
+	return { ...inherited, ...base, RELAY_TOKEN: settings.auth.token, RELAY_AUTH: "none" }
 }
 
 /** Everything the relay printed, in arrival order: the privacy search reads it, and a failure shows it. */
