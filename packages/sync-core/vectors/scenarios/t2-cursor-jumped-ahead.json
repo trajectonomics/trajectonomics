@@ -1,7 +1,7 @@
 {
   "id": "t2-cursor-jumped-ahead",
   "threat": "T2",
-  "description": "The relay answers with a cursor far ahead of any seq it has sent (2^40). The device cannot tell a jumped cursor from a rolled-back one, so it takes the jump as its highest seq and then warns on every later page with a lower cursor (steps 2 and 3). The warning is how the attack shows, and the device keeps its records and changes nothing else. A new storage generation is the way back, because it restarts the device's seqs. This is denial of service only: nothing is applied or leaked.",
+  "description": "The relay answers with a cursor that no honest relay sends, in two ways: an empty page with a cursor far ahead of the device's highest seq (2^40, step 1), and a page whose one change at seq 6 carries a cursor past that change's seq (step 2). Before this check, the empty jump was taken as the device's highest seq, so every later sync warned rolled-back until a new generation came. Now each page is refused as bad-cursor and the device changes nothing, no seq, no cursor, no booking, so the same change with its cursor at its own seq applies (step 3) and the device ends at seq 6. This is denial of service only: nothing is applied from a refused page or leaked.",
   "start": {
     "me": "acc-ana",
     "x25519": "49b10383297cda97b90a08145a977be652df4904bac2f5e411b329684b769820",
@@ -93,7 +93,7 @@
             "signature": "MEkd31TQLFMkowjsGoKpoz7QJ4saMjHxAKd1QaY50W6LER3ulb7d8H6LAsyJbjRQMxuw6a7-C6FpPDuiZ7q1Bw"
           }
         ],
-        "cursor": 6,
+        "cursor": 16,
         "more": false
       }
     },
@@ -102,16 +102,16 @@
       "response": {
         "changes": [
           {
-            "seq": 7,
-            "blind_id": "w-5j61V4GjqOWcj3OuNNHg",
+            "seq": 6,
+            "blind_id": "zDtDVtEJlY6jmH2ln6cSUw",
             "epoch": 1,
             "author": "acc-bo",
             "log_head": "EjtFBglOs8qjvxXtycElK4LvK7uwBqOuqIWZJCIjjis",
-            "ciphertext": "AaWrnQNnoBYQyVyfHJvRT3Y_GucGr09em7gAw0qo3C0KY_9EgLS8beqqn8Q2KoUmY3UTtH7UHZU2pTZRikv1EQWbcuENaUqPbOzUiyLyXH4auun67C_jxxgrRkGgjEt0v2lBGYaAsc-bTT-9JpOlTlczwh5F79t83t640W3MWOLrd75lkcSTqbyqtt6zrdukcUA5D4T30_OLAtjRnTsHR-kYs1BWCggUqc3E-Io_5LBriAOp5x-oRxYYnGC_P7lshvlAB4z5fqgRu87KwapDwACJsA08p5Hkhgz_lFE",
-            "signature": "UihyzF1q_XAU-W3WUU7e0qwuMhpD3amEdbGxte1kNTaKqjwORKlZzE0EInYJE4aIhPu9wOE8HfiYv2mLGWw8Bg"
+            "ciphertext": "AcbVSC4UFw5h0esbDnY4ntafShvcUig4PYWlGwQO_WE5225A8uGJiUxsrVx-TL9RtdwYbjPjSaTPhRX7avK_yesyadGsPJY3bXoG7Tg51w6RFZstgNA3RkkEDSj-cbyHxSHOM9QG1xlTJcnzw_4WFDlqcDqsEdYu_OseuTCbdJor0qb53DjQQ6X3I2EBpzCMwl_Ue7WcLvtS0DXYKZeHWZtNuIeV_sCilL2Ji0czPIqB7CZ3z_ImtsMx43XK8C4xuj13hXxqRblYwTDUMOuq1XBQ5isRJbbYAv7PdwU",
+            "signature": "MEkd31TQLFMkowjsGoKpoz7QJ4saMjHxAKd1QaY50W6LER3ulb7d8H6LAsyJbjRQMxuw6a7-C6FpPDuiZ7q1Bw"
           }
         ],
-        "cursor": 7,
+        "cursor": 6,
         "more": false
       }
     }
@@ -124,17 +124,22 @@
           "seq": 5
         }
       ],
-      [],
       [
         {
-          "verdict": "warned",
-          "problem": "rolled-back"
+          "verdict": "refused",
+          "problem": "bad-cursor"
         }
       ],
       [
         {
-          "verdict": "warned",
-          "problem": "rolled-back"
+          "verdict": "refused",
+          "problem": "bad-cursor"
+        }
+      ],
+      [
+        {
+          "verdict": "applied",
+          "seq": 6
         }
       ]
     ],
@@ -181,13 +186,27 @@
               "01a252f2bed0000000000000000000b0"
             ]
           }
+        },
+        {
+          "type": "transaction",
+          "id": "t4",
+          "fields": {
+            "amount": [
+              700,
+              "01a252f2bed0000000000000000000b0"
+            ],
+            "memo": [
+              "coffee",
+              "01a252f2bed0000000000000000000b0"
+            ]
+          }
         }
       ],
       "held": [],
       "quarantined": [],
       "waiting": [],
       "pending": [],
-      "highestSeq": 1099511627776,
+      "highestSeq": 6,
       "log": {
         "n": 1,
         "head": "123b4506094eb3caa3bf15edc9c1252b82ef2bbbb006a3aea885992422238e2b"
@@ -197,7 +216,7 @@
       ],
       "bundleVersion": null,
       "clock": "01a252f2bed0000000000000000000a1",
-      "stateHash": "35f4ff5931e822a63077d395f4397cd813bf888c7dfd3af959ec1e3fa130d0a4"
+      "stateHash": "9d5d6f36239b2c152b888cba14082bd1ffcf1d8d6aca3f825aaab12a2bc410b7"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { applyRecord, writesNow } from "./scenario-pull"
+import { applyRecord, writesNow } from "./scenario-settle"
 import type { Device } from "./scenario-state"
 import type { Verdict } from "./scenario-types"
 

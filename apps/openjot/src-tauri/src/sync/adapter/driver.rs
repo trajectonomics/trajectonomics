@@ -57,6 +57,10 @@ pub const LOG_BEHIND: &str = "relay-log-behind";
 pub const GENERATION_LOOP: &str = "generation-loop";
 /// The fixed problem a whole-log read gives past `MAX_LOG_ENTRIES`.
 pub const LOG_TOO_LARGE: &str = "log-too-large";
+/// The fixed problem a run gives when a pull page's cursor does not match the changes it carried. The engine
+/// refuses the page as `bad-cursor` (a verdict); the driver stops the run with this code, so the refusal is
+/// shown instead of swallowed, and no next page is asked for.
+pub const BAD_CURSOR: &str = "bad-cursor";
 const STORE_FAILED: &str = "store-failed";
 
 /// Why a run ended early. A problem is a fixed code the status shows; `Quiet` ends a run with nothing to report.
@@ -1154,6 +1158,14 @@ impl<'a, R: RelayPort> Run<'a, R> {
         outputs.extend(self.step(Input::Pull {
             response: to_serde(&reply.body),
         })?);
+        // A page refused for its cursor carries no next-page request, so draining it would neither loop nor
+        // ask for another page; it would only swallow the refusal and go on to push. Stop the run instead,
+        // as the CLI stops its pull, so the person sees `bad-cursor`.
+        if outputs.iter().any(|output| {
+            matches!(output, Output::Verdict { problem: Some(problem), .. } if problem == BAD_CURSOR)
+        }) {
+            return Err(Stop::Problem(BAD_CURSOR.to_string()));
+        }
         Ok(outputs)
     }
 
@@ -1463,8 +1475,9 @@ mod tests {
         }
     }
 
-    /// A relay whose every pull is an empty page that says `more`, with the cursor moved on each time. It records the limit
-    /// each pull asked for. Its other calls are unreachable.
+    /// A relay whose every pull is one well-formed change at the next seq, refused on its own merits, with the cursor at
+    /// that seq and `more` said: an honest cursor, so the engine takes each page and asks for the next. It records the
+    /// limit each pull asked for. Its other calls are unreachable.
     struct Endless {
         limits: Mutex<Vec<usize>>,
     }
@@ -1501,8 +1514,66 @@ mod tests {
             limit: usize,
         ) -> Result<Reply<JsonValue>, Failure> {
             self.limits.lock().unwrap().push(limit);
+            let seq = cursor + 1;
+            let change = json!({
+                "seq": seq,
+                "blind_id": to_base64url(&[1; 16]),
+                "epoch": 1,
+                "author": "acct_driver",
+                "log_head": to_base64url(&[2; 32]),
+                "ciphertext": to_base64url(&[3; 41]),
+                "signature": to_base64url(&[4; 64]),
+            });
             Ok(Reply {
-                body: from_serde(&json!({ "changes": [], "cursor": cursor + 1, "more": true })),
+                body: from_serde(&json!({ "changes": [change], "cursor": seq, "more": true })),
+                generation: None,
+            })
+        }
+
+        async fn push(&self, _space: &str, _body: &Value) -> Result<Reply<Vec<i64>>, Failure> {
+            Err(Failure::Unreachable)
+        }
+    }
+
+    /// A relay whose every pull is an empty page with the cursor moved on: no honest relay sends that.
+    struct BadCursorRelay {
+        pulls: Mutex<u32>,
+    }
+
+    impl RelayPort for BadCursorRelay {
+        async fn me(&self) -> Result<Reply<Me>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn put_keys(&self, _bundle: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn create_space(&self, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn read_log(
+            &self,
+            _space: &str,
+            _after: Option<i64>,
+        ) -> Result<Reply<LogPage>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
+            Err(Failure::Unreachable)
+        }
+
+        async fn pull(
+            &self,
+            _space: &str,
+            cursor: i64,
+            _limit: usize,
+        ) -> Result<Reply<JsonValue>, Failure> {
+            *self.pulls.lock().unwrap() += 1;
+            Ok(Reply {
+                body: from_serde(&json!({ "changes": [], "cursor": cursor + 1, "more": false })),
                 generation: None,
             })
         }
@@ -1831,6 +1902,29 @@ mod tests {
         assert!(
             limits.iter().all(|limit| *limit == PULL_LIMIT),
             "every page asks for {PULL_LIMIT} changes"
+        );
+    }
+
+    #[test]
+    fn a_pull_page_with_a_cursor_no_honest_relay_sends_stops_the_run() {
+        let mut session = fresh_session();
+        let relay = BadCursorRelay {
+            pulls: Mutex::new(0),
+        };
+        let db = database_with_a_row(&session);
+        let mut run = Run::new(&db, &relay, &mut session, None);
+        let outcome = tauri::async_runtime::block_on(
+            run.drain(vec![Output::request(Request::Pull { cursor: 0 })]),
+        );
+        assert_eq!(
+            outcome,
+            Err(Stop::Problem(BAD_CURSOR.to_string())),
+            "the refused page stops the run with its code"
+        );
+        assert_eq!(
+            *relay.pulls.lock().unwrap(),
+            1,
+            "no next page is asked for"
         );
     }
 
