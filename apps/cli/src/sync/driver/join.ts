@@ -89,11 +89,11 @@ async function joinWith(input: JoinInput, found: Found): Promise<JoinResult | Ap
 	const session = sessionOf(input, keys)
 	const start = await startJoined(session, whole, account.bundle.version)
 	if (isAppError(start)) return start
+	// The joined space is the ledger's own: the join writes the device row that names it (ADR-0010, decision 7).
 	const cycle = await attemptUntilCommitted(
 		session,
-		async () => ({ state: start.state, stored: new Map(), logCount: 0, rev: 0 }),
-		(state, loaded) =>
-			runAttempt(session, state, loaded, { skipLocalEdits: true, carried: start.accepted }),
+		async () => [{ state: start.state, stored: new Map(), logCount: 0, rev: 0, ledger: true }],
+		(loaded) => runAttempt(session, loaded, { skipLocalEdits: true, carried: start.accepted }),
 	)
 	if (isAppError(cycle)) return cycle
 	return { accountId: account.accountId, spaceId: account.spaceId, deviceId, cycle }
