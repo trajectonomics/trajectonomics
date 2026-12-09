@@ -800,17 +800,20 @@ impl<'a, R: RelayPort> Run<'a, R> {
                 let space = self.space.clone();
                 return self.depart(&space, reason);
             }
-            // A ledger holder demoted to a role that cannot write takes its ledger home (cli ADR 0095, section 11a). The check
-            // reads the ledger's own log, so it runs on the ledger's pass, and this pass goes on as a reader's, pulling only.
-            if self.space == self.session.ledger_space {
-                self.demote_ledger_home()?;
-            }
         }
         let outputs = self.step(Input::Recheck)?;
         self.drain(outputs).await?;
         self.record_local().await?;
         let outputs = self.step(Input::SyncNow)?;
         self.drain(outputs).await?;
+        // A ledger holder demoted to a role that cannot write takes its ledger home AFTER the pull lands
+        // (cli ADR 0095, section 11a), so any household changes synced before the demotion come home with it.
+        if log_fresh
+            && self.space != self.session.personal_space
+            && self.space == self.session.ledger_space
+        {
+            self.demote_ledger_home()?;
+        }
         // The duties of a shared space (step 6): the owed re-signs run after the pull. When one pushed
         // anything, one more pull books the new seqs; the re-signed changes merge unchanged.
         if self.space != self.session.personal_space {

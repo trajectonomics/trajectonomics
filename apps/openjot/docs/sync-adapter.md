@@ -525,8 +525,8 @@ member, and the second sync runs the re-sign as a duty. So `resign` is `null` wh
 report it, the summary is zero at this entry, and the re-sign stays owed for the next run. A promotion from `reader` to `writer`
 starts no epoch. `sync-phone set-role` takes `{"spaceId","accountId","role"}` and answers `{"ok":true,"spaceId","accountId","from","to","n","newEpoch","resign"}`.
 
-**A demoted ledger holder goes home (`demoted_ledger_home`).** Cli ADR 0095, section 11a, and reversible. After the log step of the
-ledger space's own pass, when this account's role there cannot write (`reader` or `emergency`), the personal space tombstones its
+**A demoted ledger holder goes home (`demoted_ledger_home`).** Cli ADR 0095, section 11a, and reversible. After the pull of the
+ledger space's own pass (when the log step succeeded), when this account's role there cannot write (`reader` or `emergency`), the personal space tombstones its
 `sync.ledger` pointer (when live and naming that space) and `move_ledger_home` moves the ledger to the personal space with its rows,
 local edits included, each marked dirty for the personal space's push. The household stays joined: no rows are dropped and no
 `sync.joined` is tombstoned, so `spaces` still lists it with its role and `ledger: false`. The move sets the run's `personal_stale`, so

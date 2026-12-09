@@ -787,6 +787,19 @@ fn a_demoted_ledger_holder_goes_home_and_stays_joined() {
     let (a, b, household_id) = household_with_b(&root, &net);
     b_writes_bob_record(&net, &b);
     ok0(&net, &a, "sync");
+    // A writes a record before demoting B (B has not pulled it yet): the pull must land BEFORE B's ledger moves home.
+    const A_BEFORE_DEMOTION_NOTE: &str = "anna-before-demotion-7331";
+    sql(
+        &net,
+        &a,
+        &format!(
+            "INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                 payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_a_pre', 'spending', 7331, 'THB', '2026-01-06', '09:00', 'bank_test', 'cat_test', 'Shop', 'shop',
+                 '{A_BEFORE_DEMOTION_NOTE}', 'manual', 'ok', 1, 1, '2026-01-06T02:00:00.000Z', '2026-01-06T02:00:00.000Z');"
+        ),
+    );
+    ok0(&net, &a, "sync");
     // B writes a row it does not sync before A demotes it: the edit is on B's phone only.
     b_writes_local_edit(&net, &b);
 
@@ -809,6 +822,17 @@ fn a_demoted_ledger_holder_goes_home_and_stays_joined() {
         "the demotion re-signed at least B's record: {changed}"
     );
 
+    // Record B's personal space change count on the relay before the demotion sync.
+    let b_personal_id = ok0(&net, &b, "spaces")["spaces"]
+        .as_array()
+        .expect("B's spaces")
+        .iter()
+        .find(|space| space["spaceId"] != household_id)
+        .and_then(|space| space["spaceId"].as_str())
+        .expect("B's personal space id")
+        .to_string();
+    let b_personal_before = blinds_by_author(&net, &b_personal_id, "acct-b").len();
+
     // B's next sync sees the demotion. Its ledger goes home with its rows, including the local edit, and the run is clean:
     // a reader's pass pulls from the household and pushes nothing there. The household stays joined as a reader.
     let synced = ok0(&net, &b, "sync");
@@ -824,6 +848,16 @@ fn a_demoted_ledger_holder_goes_home_and_stays_joined() {
     assert!(
         rows.contains(&format!("record|rec_b2|{B_LOCAL_NOTE}|4242")),
         "B's local edit moved home: {rows:?}"
+    );
+    assert!(
+        rows.contains(&format!("record|rec_a_pre|{A_BEFORE_DEMOTION_NOTE}|7331")),
+        "A's pre-demotion record landed before B's ledger moved home: {rows:?}"
+    );
+    // Confirm B's personal space on the relay actually received the moved rows and pointer tombstone.
+    let b_personal_after = blinds_by_author(&net, &b_personal_id, "acct-b").len();
+    assert!(
+        b_personal_after >= b_personal_before + 3,
+        "B's personal space on the relay received the moved rows (before {b_personal_before}, after {b_personal_after})"
     );
     let listed = ok0(&net, &b, "spaces");
     let spaces = listed["spaces"].as_array().expect("the spaces");
