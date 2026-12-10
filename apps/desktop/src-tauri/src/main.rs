@@ -16,6 +16,7 @@ use traj_desktop_supervisor::{
 };
 
 mod feedback;
+mod retry;
 
 struct Shared {
     supervisor: Mutex<Option<Supervisor>>,
@@ -289,33 +290,6 @@ fn spawn_worker(shared: Arc<Shared>, window: WebviewWindow<tauri::Wry>) -> bool 
     true
 }
 
-/// "Try again" on the bundled loading page: run the start worker once more.
-///
-/// Granted only to the main window with no remote origin (`capabilities/loading.json`), so
-/// the loopback Dashboard page, which loads from a remote origin in this same window,
-/// cannot call it. The guards here are the second lock: never once the Dashboard is open,
-/// and never twice at once.
-#[tauri::command]
-pub fn retry_start(app: tauri::AppHandle) -> Result<(), String> {
-    let shared = app.state::<Arc<Shared>>().inner().clone();
-    let already_open = shared
-        .loopback
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .is_some();
-    if already_open {
-        return Err("already_open".to_owned());
-    }
-    let Some(window) = app.get_webview_window("main") else {
-        return Err("no_window".to_owned());
-    };
-    if spawn_worker(shared, window) {
-        Ok(())
-    } else {
-        Err("already_starting".to_owned())
-    }
-}
-
 fn main() {
     let smoke =
         std::env::var_os("TRAJ_DESKTOP_SMOKE").as_deref() == Some(std::ffi::OsStr::new("1"));
@@ -349,7 +323,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             feedback::send_feedback,
             feedback::feedback_context,
-            retry_start
+            retry::retry_start
         ])
         .on_menu_event(|app, event| {
             if event.id() == "send-feedback" {
