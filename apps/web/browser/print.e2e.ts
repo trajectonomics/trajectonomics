@@ -6,23 +6,25 @@ import { measureOverflow } from "./fit"
 
 // Print media on the pages a person prints (#373). The page asks for A4 landscape with 12mm margins
 // (`@page` in src/styles/base.css), so the paper holds 273mm: 1032 CSS px. A table must fit it with no
-// scroll box, and the dark screen must print black on white. A semantic colour (a warning's orange) keeps
+// scroll box, and the light screen must print black on white. A semantic colour (a warning's orange) keeps
 // its own ink, so text is checked for contrast on its own background instead.
 const PRINTED = ["/", "/reports/", "/projection/years/", "/cash-flow/", "/net-worth/"] as const
 const A4_LANDSCAPE_CONTENT_PX = Math.floor(((297 - 2 * 12) / 25.4) * 96)
 /** WCAG's floor for large text and graphics, a deliberately low bar: a screen's light grey on white is near 1. */
 const MIN_CONTRAST = 3
 
-/** The dark Theme's own CSS, which the app loads: no surface fill of it may reach paper. */
-const DARK_CSS = readFileSync(
-	new URL("../../../packages/brand/dist/current/dark.css", import.meta.url),
+/** The light Theme's own CSS, which the app loads: no surface fill of it may reach paper. */
+const LIGHT_CSS = readFileSync(
+	new URL("../../../packages/brand/dist/current/light.css", import.meta.url),
 	"utf8",
 )
 
-/** The dark screen's surface fills, as `rgb(r, g, b)`, read from the Theme's own tokens. */
-const DARK_SURFACES = [
+/**
+ * The light screen's surface fills, as `rgb(r, g, b)`, read from the Theme's own tokens. The card is left
+ * out: it is white on the light screen, and the print palette prints a card white too, by its own choice.
+ */
+const LIGHT_SURFACES = [
 	"background",
-	"card",
 	"popover",
 	"secondary",
 	"muted",
@@ -31,8 +33,8 @@ const DARK_SURFACES = [
 	"warning-soft",
 	"info-soft",
 ].map((name) => {
-	const hex = DARK_CSS.match(new RegExp(`--ds-color-${name}:\\s*#([0-9a-f]{6});`))?.[1]
-	if (hex === undefined) throw new Error(`the dark Theme states no --ds-color-${name}`)
+	const hex = LIGHT_CSS.match(new RegExp(`--ds-color-${name}:\\s*#([0-9a-f]{6});`))?.[1]
+	if (hex === undefined) throw new Error(`the light Theme states no --ds-color-${name}`)
 	const [r, g, b] = [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
 	return `rgb(${r}, ${g}, ${b})`
 })
@@ -60,7 +62,7 @@ for (const path of PRINTED) {
 		expect(fit.tables, "tables wider than the paper").toEqual([])
 		expect(fit.scrollWidth, "the printed width").toBeLessThanOrEqual(fit.innerWidth)
 
-		// Black on white, from the dark screen.
+		// Black on white, from the light screen.
 		const ground = await page.evaluate(() => ({
 			html: getComputedStyle(document.documentElement).backgroundColor,
 			body: getComputedStyle(document.body).backgroundColor,
@@ -78,15 +80,15 @@ for (const path of PRINTED) {
 		expect(await decorations.count(), "a mascot or page icon on the page").toBeGreaterThan(0)
 		for (const decoration of await decorations.all()) await expect(decoration).toBeHidden()
 
-		// No surface keeps a dark fill: no element prints on one of the dark Theme's own surface tokens.
+		// No surface keeps a screen fill: no element prints on one of the light Theme's screen surface tokens.
 		const grounds = await page.evaluate(() =>
 			[...document.querySelectorAll("html, body, body *")]
 				.filter((element) => !(element instanceof SVGElement))
 				.map((element) => getComputedStyle(element).backgroundColor),
 		)
 		expect(
-			grounds.filter((ground) => DARK_SURFACES.includes(ground)),
-			"a dark fill on paper",
+			grounds.filter((ground) => LIGHT_SURFACES.includes(ground)),
+			"a screen fill on paper",
 		).toEqual([])
 	})
 }

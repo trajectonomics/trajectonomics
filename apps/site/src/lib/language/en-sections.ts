@@ -36,7 +36,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 		"Will the answer change if I ask again?",
 	] as const),
 	faqAnswers: Object.freeze([
-		"Soon. Until then, try the app with sample data at the top of this page, with no sign-up.",
+		"Now. Download the Linux app — .deb or AppImage, with the traj CLI bundled — from the button at the top of this page, or try the app with sample data there, with no sign-up.",
 		"Yes. There is nothing to sign up for, and it is open source under AGPL-3.0.",
 		"No. All your financial data is kept in one file on your computer, and the app does every calculation there.",
 		"The first releases model Thailand: amounts in Thai baht, and Thai personal income tax when you turn it on. Other currencies are not supported yet.",

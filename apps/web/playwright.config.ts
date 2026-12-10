@@ -32,7 +32,7 @@ const SCRATCH_WRITERS = [
 /**
  * Browser checks of the built Demo: `dist/` served on loopback, with `?demo=1`
  * ([ADR 0026](./docs/adr/0026-a-headless-browser-checks-the-demo-at-phone-width-and-in-print.md)).
- * They assert rules (no horizontal scroll, a table that fits A4, no dark colours in print) and take
+ * They assert rules (no horizontal scroll, a table that fits A4, no screen colours in print) and take
  * screenshots for people to look at. There is no pixel comparison and there are no baselines.
  */
 export default defineConfig({

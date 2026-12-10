@@ -24,7 +24,7 @@ export const THAI_ORG: OrgDictionary = Object.freeze({
 	openRetireQuestion: "เงินพอเกษียณไหม",
 	openRetireLine: "แอปวางแผนเกษียณบนคอมพิวเตอร์ บอกว่าคุณหยุดทำงานได้เมื่อไหร่ และคำนวณภาษีเงินได้ให้ด้วย",
 	openRetirePlatforms: "คอมพิวเตอร์",
-	openRetireStatus: "ดาวน์โหลดได้เร็วๆ นี้",
+	openRetireStatus: "ดาวน์โหลดสำหรับ Linux",
 	openRetireLink: "ดู OpenRetire",
 	openRetireDemoLink: "ลองใช้แอป",
 	openJotName: "OpenJot",

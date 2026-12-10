@@ -2,7 +2,7 @@
 // biome-ignore-all lint/correctness/noUnusedImports: Biome does not read an Astro template, so it cannot see the window and the hero it renders.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read an Astro template, so it cannot see these.
 import type { Dictionary } from "../lib/language/dictionary"
-import { DEMO_PATH } from "../lib/site"
+import { DEMO_PATH, DESKTOP_DOWNLOAD_URL } from "../lib/site"
 import LiveWindow from "./LiveWindow.astro"
 import PageHero from "./PageHero.astro"
 
@@ -14,10 +14,11 @@ const { dictionary } = Astro.props
 ---
 
 {/*
-	The OpenRetire hero, in the home's format (ADR 0051): the desktop app's download status and the hosted
+	The OpenRetire hero, in the home's format (ADR 0051): the desktop app's download link and the hosted
 	Demo's text link on the left, the live window on the right, so a desktop visitor sees both at once.
-	`#install` names the copy column, where the status is, so an inbound /openretire/#install link lands
+	`#install` names the copy column, where the download link is, so an inbound /openretire/#install link lands
 	here; `#demo` names the window, the anchor the live preview has always had.
+	// Bump DESKTOP_RELEASE_TAG in src/lib/site.ts when a newer desktop-v release ships.
 */}
 <PageHero
 	class="openretire-hero"
@@ -25,7 +26,7 @@ const { dictionary } = Astro.props
 	headingPrefix={dictionary.heroHeadingPrefix}
 	headingAccent={dictionary.heroHeadingAccent}
 	lede={dictionary.heroSubline}
-	primary={{ label: dictionary.heroDownloadSoon }}
+	primary={{ label: dictionary.heroDownload, href: DESKTOP_DOWNLOAD_URL }}
 	secondary={{ label: dictionary.heroDemoLink, href: DEMO_PATH }}
 	trust={dictionary.heroTrust}
 	copyId="install"

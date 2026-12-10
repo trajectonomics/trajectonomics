@@ -1,11 +1,11 @@
 /*
- * The Web Consumer Contract, in its documented order: Tailwind, the dark Prebuilt Theme CSS, then the Tailwind
+ * The Web Consumer Contract, in its documented order: Tailwind, the light Prebuilt Theme CSS, then the Tailwind
  * Theme Stylesheet that turns the Semantic Token Roles into utility colours, then the Brand Typeface's
  * `@font-face` rules, then the Theme's own type.
- * The Dashboard is dark only: `data-theme` is `dark` in `src/app.html`, and `light.css` is not imported.
+ * The Dashboard is light only: `data-theme` is `light` in `src/app.html`, and `dark.css` is not imported.
  */
 @import "tailwindcss";
-@import "@trajectonomics/brand/current/dark.css";
+@import "@trajectonomics/brand/current/light.css";
 @import "@trajectonomics/brand/tailwind.css";
 /* The Thai faces only, generated into `fonts/thai.css` from the brand stylesheet. Only they are named in the stack, so only they load, and only for Thai text (their `unicode-range`); Latin stays on the system stack. */
 @import "@trajectonomics/brand/current/fonts/thai.css";
@@ -22,10 +22,10 @@
  * repeats on each page, and a row is not split. `print-css.test.ts` pins each of these rules.
  */
 @media print {
-	/* The Theme's dark tokens become black on white on paper, so no component keeps a dark or grey fill. The
-	 * `[data-theme]` selector ties `dark.css`'s, so source order alone does not decide it. */
+	/* The Theme's screen tokens become black on white on paper, so no component keeps a screen or grey fill. The
+	 * `[data-theme]` selector ties `light.css`'s, so source order alone does not decide it. */
 	:root,
-	[data-theme="dark"] {
+	[data-theme="light"] {
 		color-scheme: light;
 		--ds-color-background: #fff;
 		--ds-color-foreground: #000;

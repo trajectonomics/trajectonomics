@@ -139,6 +139,14 @@ export const DATA_PATH = "/data/"
  */
 export const GITHUB_REPO_URL = "https://github.com/trajectonomics/trajectonomics"
 
+/** The pinned desktop release the OpenRetire hero's download link points at.
+ * Bump DESKTOP_RELEASE_TAG when a newer desktop-v release ships.
+ */
+export const DESKTOP_RELEASE_TAG = "desktop-v0.1.0"
+
+/** The desktop-v0.1.0 release page, which carries the Linux .deb and AppImage downloads. */
+export const DESKTOP_DOWNLOAD_URL = `${GITHUB_REPO_URL}/releases/tag/${DESKTOP_RELEASE_TAG}`
+
 /** The customer skills' folder in the monorepo, which the Organisation node still names. */
 export const GITHUB_SKILLS_URL = `${GITHUB_REPO_URL}/tree/main/skills/customer`
 

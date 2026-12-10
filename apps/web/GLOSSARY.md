@@ -9,7 +9,7 @@ The static web app in `apps/web`: Svelte 5 pages and components that render one 
 _Avoid_: backend, API, sync, server
 
 **Theme**:
-The one look the Dashboard draws: dark. `src/app.html` states `data-theme="dark"` on `<html>`, and the app imports only the brand's `dark.css`. There is no switch, and neither the system's colour-scheme preference nor a stored `traj.theme` changes it ([ADR 0054](docs/adr/0054-the-dashboard-is-full-width-and-dark-only.md)).
+The one look the Dashboard draws: light, a cream ground (`#faf7f0`) with white cards. `src/app.html` states `data-theme="light"` on `<html>`, and the app imports only the brand's `light.css`. There is no switch, and neither the system's colour-scheme preference nor a stored `traj.theme` changes it ([ADR 0055](docs/adr/0055-the-dashboard-is-light-only.md)).
 _Avoid_: dark mode, colour mode, appearance, skin
 
 **Snapshot**:

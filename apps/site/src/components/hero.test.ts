@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
-import { DEMO_PATH } from "../lib/site"
+import { DEMO_PATH, DESKTOP_DOWNLOAD_URL } from "../lib/site"
 import Hero from "./Hero.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -42,21 +42,21 @@ describe("the OpenRetire hero in every Language, in the home's format (ADR 0051)
 			expect(textOf(page, lede)).toBe(dictionary.heroSubline)
 		})
 
-		it(`leads with the desktop app's coming-soon status, a span and no link (${language})`, async () => {
+		it(`leads with a link to the Linux desktop download (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
-			const comingSoon = withAttribute(page, "data-desktop-coming-soon")[0]
-			if (comingSoon === undefined) throw new Error("the hero rendered no coming-soon control")
-			expect(comingSoon.tag).toBe("span")
-			// The scanner folds a no-break space into a space, so the words compare apart from it.
-			const words = (text: string) => text.replaceAll(" ", " ")
-			expect(words(textOf(page, comingSoon))).toBe(words(dictionary.heroDownloadSoon))
-			expect(comingSoon.attributes["class"]).toContain("bg-primary")
+			const [primary] = withAttribute(page, "data-hero-primary")
+			if (primary === undefined) throw new Error("the hero rendered no primary action")
+			expect(primary.tag).toBe("a")
+			expect(primary.attributes["href"]).toBe(DESKTOP_DOWNLOAD_URL)
+			expect(textOf(page, primary)).toBe(dictionary.heroDownload)
+			expect(primary.attributes["class"]).toContain("bg-primary")
+			expect(withAttribute(page, "data-desktop-coming-soon")).toEqual([])
 			expect(
 				elementsByTag(page, "a").filter((anchor) => anchor.attributes["href"]?.startsWith("#")),
 			).toEqual([])
 		})
 
-		it(`carries one text link to the hosted Demo, under the status (${language})`, async () => {
+		it(`carries one text link to the hosted Demo, under the download link (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			const links = elementsByTag(page, "a").filter(
 				(anchor) => anchor.attributes["href"] === DEMO_PATH,
@@ -72,14 +72,14 @@ describe("the OpenRetire hero in every Language, in the home's format (ADR 0051)
 			expect(withClass(page, "hero-demo")).toEqual([])
 		})
 
-		it(`puts #install on the copy column, so the inbound anchor lands on the status (${language})`, async () => {
+		it(`puts #install on the copy column, so the inbound anchor lands on the download link (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			const [install] = withAttribute(page, "id", "install")
 			if (install === undefined) throw new Error("the hero rendered no #install")
 			expect(withClass(page, "page-hero-copy")[0]).toBe(install)
-			const comingSoon = withAttribute(page, "data-desktop-coming-soon")[0]
-			if (comingSoon === undefined) throw new Error("the hero rendered no status")
-			expect(comingSoon.ancestors).toContain(install)
+			const [primary] = withAttribute(page, "data-hero-primary")
+			if (primary === undefined) throw new Error("the hero rendered no primary action")
+			expect(primary.ancestors).toContain(install)
 		})
 
 		it(`carries the live window in #demo, after the copy (${language})`, async () => {

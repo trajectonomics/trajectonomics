@@ -53,12 +53,14 @@ for (const underTest of HERO_PAGES) {
 test.describe("the inbound anchors land on their blocks", () => {
 	test.use({ viewport: { width: 1280, height: 800 } })
 
-	test("#install on OpenRetire lands on the copy, where the download status is", async ({
-		page,
-	}) => {
+	test("#install on OpenRetire lands on the copy, where the download link is", async ({ page }) => {
 		await page.goto("/openretire/#install")
 		await expect(page.locator("#install")).toBeInViewport()
-		await expect(page.locator("#install [data-desktop-coming-soon]")).toBeVisible()
+		await expect(page.locator("#install a[data-hero-primary]")).toBeVisible()
+		await expect(page.locator("#install a[data-hero-primary]")).toHaveAttribute(
+			"href",
+			"https://github.com/trajectonomics/trajectonomics/releases/tag/desktop-v0.1.0",
+		)
 	})
 
 	test("#install on OpenJot lands on the sign-up section", async ({ page }) => {

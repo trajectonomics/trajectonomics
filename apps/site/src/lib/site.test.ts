@@ -5,6 +5,8 @@ import {
 	BLOG_SITEMAP_URL,
 	blogPathFor,
 	DATA_PATH,
+	DESKTOP_DOWNLOAD_URL,
+	DESKTOP_RELEASE_TAG,
 	DOCS_CLI_INSTALL_PATH,
 	DOCS_CLI_INSTALL_URL,
 	DOCS_CLI_PATH,
@@ -68,6 +70,11 @@ describe("the Site's own constants", () => {
 		expect(DATA_PATH).toBe("/data/")
 		expect(Object.hasOwn(site, "CLI_VERSION")).toBe(false)
 		expect(Object.hasOwn(site, "RELEASE_DATE")).toBe(false)
+	})
+
+	it("pins the desktop download link at the desktop-v0.1.0 release page", () => {
+		expect(DESKTOP_RELEASE_TAG).toBe("desktop-v0.1.0")
+		expect(DESKTOP_DOWNLOAD_URL).toBe(`${GITHUB_REPO_URL}/releases/tag/desktop-v0.1.0`)
 	})
 
 	it("links the blog's front page in the reader's Language Tree", () => {

@@ -142,6 +142,7 @@ pub fn open(app: &tauri::AppHandle) {
         tauri::WebviewUrl::App("feedback.html".into()),
     )
     .title("Send feedback")
+    .theme(Some(tauri::Theme::Light))
     .inner_size(480.0, 600.0)
     .min_inner_size(360.0, 480.0)
     // The bundled page is the only thing this window may load, and it gets no loopback origin.

@@ -38,7 +38,7 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		heroHeadingAccent: "free, on your desktop.",
 		heroSubline:
 			"Enter your savings and spending, and see when you can stop working. Your data stays on your computer, with no sign-up.",
-		heroDownloadSoon: "Download coming soon",
+		heroDownload: "Download for Linux",
 		heroEyebrow: "Desktop app",
 		heroDemoLink: "Try the demo",
 		heroTrust: Object.freeze([

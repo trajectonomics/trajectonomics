@@ -29,7 +29,8 @@ impl std::error::Error for LocateError {}
 /// install left in place.
 const NAMES: [&str; 2] = ["openretire", "traj"];
 
-/// Find `openretire` (or the `traj` alias) in the override, then on `PATH`, then in `~/.local/bin`.
+/// Find `openretire` (or the `traj` alias) in the override, then on `PATH`, then beside the
+/// running executable (`exe_dir`, the bundled sidecar), then in `~/.local/bin`.
 ///
 /// A set override is authoritative: an override that is not executable is an error, not a reason
 /// to fall through to another candidate. Every location prefers `openretire`: a machine with both
@@ -37,6 +38,7 @@ const NAMES: [&str; 2] = ["openretire", "traj"];
 pub fn locate_traj(
     override_path: Option<OsString>,
     path_var: Option<OsString>,
+    exe_dir: Option<PathBuf>,
     home: Option<PathBuf>,
     is_executable: &dyn Fn(&Path) -> bool,
 ) -> Result<PathBuf, LocateError> {
@@ -56,6 +58,15 @@ pub fn locate_traj(
                 if is_executable(&candidate) {
                     return Ok(candidate);
                 }
+            }
+        }
+    }
+
+    if let Some(exe_dir) = exe_dir {
+        for name in NAMES {
+            let candidate = exe_dir.join(name);
+            if is_executable(&candidate) {
+                return Ok(candidate);
             }
         }
     }
@@ -86,6 +97,7 @@ mod tests {
         let found = locate_traj(
             Some(OsString::from("/opt/openretire")),
             Some(OsString::from("/usr/bin")),
+            None,
             Some(PathBuf::from("/home/someone")),
             &executable_in(&["/opt/openretire", "/usr/bin/openretire"]),
         )
@@ -98,6 +110,7 @@ mod tests {
         let error = locate_traj(
             Some(OsString::from("/opt/openretire")),
             Some(OsString::from("/usr/bin")),
+            None,
             Some(PathBuf::from("/home/someone")),
             &executable_in(&["/usr/bin/openretire", "/home/someone/.local/bin/openretire"]),
         )
@@ -114,6 +127,7 @@ mod tests {
         let found = locate_traj(
             None,
             Some(path),
+            None,
             Some(PathBuf::from("/home/someone")),
             &executable_in(&["/second/openretire", "/third/openretire"]),
         )
@@ -128,6 +142,7 @@ mod tests {
             None,
             Some(path),
             None,
+            None,
             &executable_in(&["/old/traj", "/new/openretire"]),
         )
         .unwrap();
@@ -139,6 +154,7 @@ mod tests {
         let found = locate_traj(
             None,
             Some(OsString::from("/usr/bin")),
+            None,
             None,
             &executable_in(&["/usr/bin/traj"]),
         )
@@ -152,6 +168,7 @@ mod tests {
             None,
             Some(OsString::from(":/usr/bin")),
             None,
+            None,
             &executable_in(&["openretire"]),
         )
         .unwrap();
@@ -163,6 +180,7 @@ mod tests {
         let found = locate_traj(
             None,
             Some(OsString::from("/usr/bin")),
+            None,
             Some(PathBuf::from("/home/someone")),
             &executable_in(&["/home/someone/.local/bin/traj"]),
         )
@@ -173,6 +191,7 @@ mod tests {
     #[test]
     fn the_home_directory_prefers_openretire() {
         let found = locate_traj(
+            None,
             None,
             None,
             Some(PathBuf::from("/home/someone")),
@@ -189,18 +208,71 @@ mod tests {
     fn nothing_found_is_an_error() {
         let empty = |_: &Path| false;
         assert_eq!(
-            locate_traj(None, None, None, &empty).unwrap_err(),
+            locate_traj(None, None, None, None, &empty).unwrap_err(),
             LocateError::NotFound
         );
         assert_eq!(
             locate_traj(
                 None,
                 Some(OsString::from("/usr/bin")),
+                None,
                 Some(PathBuf::from("/home/someone")),
                 &empty,
             )
             .unwrap_err(),
             LocateError::NotFound
         );
+    }
+
+    #[test]
+    fn exe_dir_is_found_when_path_and_home_miss() {
+        let found = locate_traj(
+            None,
+            Some(OsString::from("/usr/bin")),
+            Some(PathBuf::from("/app")),
+            Some(PathBuf::from("/home/someone")),
+            &executable_in(&["/app/traj"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/app/traj"));
+    }
+
+    #[test]
+    fn openretire_on_path_beats_traj_in_exe_dir() {
+        let found = locate_traj(
+            None,
+            Some(OsString::from("/usr/bin")),
+            Some(PathBuf::from("/app")),
+            None,
+            &executable_in(&["/usr/bin/openretire", "/app/traj"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/usr/bin/openretire"));
+    }
+
+    #[test]
+    fn exe_dir_prefers_openretire_over_traj() {
+        let found = locate_traj(
+            None,
+            None,
+            Some(PathBuf::from("/app")),
+            None,
+            &executable_in(&["/app/openretire", "/app/traj"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/app/openretire"));
+    }
+
+    #[test]
+    fn exe_dir_beats_the_home_directory() {
+        let found = locate_traj(
+            None,
+            None,
+            Some(PathBuf::from("/app")),
+            Some(PathBuf::from("/home/someone")),
+            &executable_in(&["/app/traj", "/home/someone/.local/bin/openretire"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/app/traj"));
     }
 }

@@ -10,12 +10,12 @@ function read(path: string): string {
 	return readFileSync(join(APP, path), "utf8")
 }
 
-/** A brand Theme's CSS, found through the package's own exports, as the app imports it. */
-function themeCss(theme: "light" | "dark"): string {
-	return readFileSync(Bun.resolveSync(`@trajectonomics/brand/current/${theme}.css`, APP), "utf8")
+/** The brand's light Theme CSS, found through the package's own exports, as the app imports it. */
+function themeCss(): string {
+	return readFileSync(Bun.resolveSync("@trajectonomics/brand/current/light.css", APP), "utf8")
 }
 
-/** The value of one custom property in a Theme's CSS. */
+/** The value of one custom property in the light Theme's CSS. */
 function token(css: string, name: string): string {
 	const value = css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]
 	if (value === undefined) throw new Error(`the Theme does not state --${name}`)
@@ -31,21 +31,19 @@ interface Manifest {
 const manifest: Manifest = JSON.parse(read("public/manifest.webmanifest"))
 
 describe("the app's head", () => {
-	test("states the dark Theme's background in the one theme colour and in the document", () => {
+	test("states the light Theme's background in the one theme colour and in the document", () => {
 		const html = read("src/app.html")
-		const light = token(themeCss("light"), "ds-color-background")
-		const dark = token(themeCss("dark"), "ds-color-background")
+		const light = token(themeCss(), "ds-color-background")
 		expect(light).toBe("#faf7f0")
-		expect(dark).toBe("#0a0a0a")
-		expect(html).toContain('<html lang="en" data-theme="dark">')
+		expect(html).toContain('<html lang="en" data-theme="light">')
 		expect(html.match(/name="theme-color"/g)).toHaveLength(1)
-		expect(html).toContain(`<meta name="theme-color" content="${dark}" />`)
+		expect(html).toContain(`<meta name="theme-color" content="${light}" />`)
 	})
 
-	test("states the dark Theme's background in the manifest too", () => {
-		const dark = token(themeCss("dark"), "ds-color-background")
-		expect(manifest.theme_color).toBe(dark)
-		expect(manifest.background_color).toBe(dark)
+	test("states the light Theme's background in the manifest too", () => {
+		const light = token(themeCss(), "ds-color-background")
+		expect(manifest.theme_color).toBe(light)
+		expect(manifest.background_color).toBe(light)
 	})
 
 	test("links the icon set, the touch icon and the manifest under the assets path", () => {

@@ -159,7 +159,7 @@ describe("PreferenceControls", () => {
 		const { body } = render(PreferenceControls, {})
 		expect(body).toContain("Show openretire commands")
 		expect(body).not.toContain("Hide amounts")
-		expect(body).not.toContain("Dark theme")
+		expect(body).not.toContain("Light theme")
 		expect(body).toContain('aria-pressed="false"')
 	})
 

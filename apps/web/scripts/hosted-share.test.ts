@@ -4,7 +4,7 @@ import { withShareTags } from "./hosted-share"
 /** A page as the hosted build writes it, with the marker at the head's own indentation. */
 const PAGE = [
 	"<!doctype html>",
-	'<html lang="en" data-theme="dark">',
+	'<html lang="en" data-theme="light">',
 	"\t<head>",
 	'\t\t<meta charset="utf-8" />',
 	"\t\t<!-- hosted:share -->",

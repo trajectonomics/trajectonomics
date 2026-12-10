@@ -44,6 +44,9 @@ fn locate_app_traj() -> Result<PathBuf, LocateError> {
     locate_traj(
         std::env::var_os("TRAJ_DESKTOP_TRAJ"),
         std::env::var_os("PATH"),
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(Path::to_path_buf)),
         std::env::var_os("HOME").map(PathBuf::from),
         &is_executable,
     )
@@ -303,7 +306,7 @@ fn main() {
                 let window =
                     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                         .title("OpenRetire")
-                        .theme(Some(tauri::Theme::Dark))
+                        .theme(Some(tauri::Theme::Light))
                         .inner_size(1280.0, 800.0)
                         .min_inner_size(360.0, 480.0)
                         .on_navigation(move |url| {

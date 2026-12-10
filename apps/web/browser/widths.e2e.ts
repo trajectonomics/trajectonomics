@@ -4,7 +4,7 @@ import { openDemo, SCREENSHOTS } from "./demo"
 import { labelsEscaping, measureOverflow } from "./fit"
 import { PAGES, pageName } from "./pages"
 
-// Every page of the Demo at a phone (360px, #352) and at a desktop (1280px), in the dark Theme: the page
+// Every page of the Demo at a phone (360px, #352) and at a desktop (1280px), in the light Theme: the page
 // never scrolls sideways, and a table wider than the screen scrolls inside its own box. Each page is
 // photographed whatever the result, so a person can look at what CI checked.
 const WIDTHS_PX = [360, 1280] as const

@@ -19,11 +19,11 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	/** The words of the headline the accent colour highlights, last in the line. The headline does not move. */
 	readonly heroHeadingAccent: string
 	readonly heroSubline: string
-	/** Hero primary bevelled status label stating the desktop app download link is coming soon. */
-	readonly heroDownloadSoon: string
+	/** Hero primary link label: the desktop app's Linux download. */
+	readonly heroDownload: string
 	/** The small label above the hero's headline: the kind of product the page is about. */
 	readonly heroEyebrow: string
-	/** The hero's text link to the hosted Demo, after the primary status. */
+	/** The hero's text link to the hosted Demo, after the primary download link. */
 	readonly heroDemoLink: string
 	/** The three short trust facts under the hero, in order: what the desktop app is, in a few words. */
 	readonly heroTrust: readonly string[]

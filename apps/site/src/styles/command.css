@@ -1,11 +1,11 @@
 /*
- * The product pages' outlined action and the hero's filled download status (ADR 0007). Both share the
- * meta type and the 2.5 rem height, so the hero's filled link reads as the same control.
+ * The product pages' outlined action (ADR 0007). It shares the meta type and the 2.5 rem height, so
+ * an outlined action reads as the same control as the hero's filled link.
  */
 
 /*
  * The outlined action: OpenJot's tester and install links, Sync's self-host link, the organisation
- * home's demo link and the Platform page's links. The hero's download status is not a control.
+ * home's demo link and the Platform page's links.
  */
 .window-exit {
 	display: inline-flex;
@@ -38,22 +38,4 @@
 	width: 16px;
 	margin-left: 6px;
 	vertical-align: middle;
-}
-
-/*
- * The hero's filled status: the same size and type as the hero's filled link, and not a control.
- */
-.desktop-soon {
-	display: inline-flex;
-	min-height: 2.5rem;
-	align-items: center;
-	justify-content: center;
-	padding: 8px 20px;
-	font-family: var(--font-meta);
-	font-size: 12px;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	white-space: nowrap;
-	cursor: default;
-	user-select: none;
 }

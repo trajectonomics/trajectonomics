@@ -6,7 +6,7 @@ This is a Linux-only spike (trajectonomics#67). Windows and macOS come later.
 
 ## How it works
 
-1. Find `openretire`, then the `traj` alias: `TRAJ_DESKTOP_TRAJ` if set, then each directory of `PATH`, then `~/.local/bin`.
+1. Find `openretire`, then the `traj` alias: `TRAJ_DESKTOP_TRAJ` if set, then each directory of `PATH`, then beside the running executable (the bundled sidecar), then `~/.local/bin`.
 2. Read today's date and pass `openretire dashboard --as-of <today> --horizon <today+30y> --horizon-from household --port 0`, so a plan with a household ends at the later of that horizon and the holder's or partner's life end.
 3. Read the ready line from the child's stderr and navigate the window to its loopback URL.
 4. On exit, send SIGTERM to the whole process group, then SIGKILL if it does not stop within five seconds. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all take that path; killing the group also stops a launcher's own child.
@@ -30,6 +30,16 @@ Build the CLI, then run the tests that drive a real `openretire` against a scrat
 bunx turbo run build --filter=@trajectonomics/cli --concurrency=2
 TRAJ_BIN="$PWD/../cli/dist/traj" cargo test -p traj-desktop-supervisor -- --include-ignored
 ```
+
+Prepare the bundled `traj` sidecar before `tauri dev` or `tauri build`. A build without it fails, because `tauri.conf.json` lists it under `bundle.externalBin`. Build the CLI first, then copy its binary in under the host triple (from `rustc -vV`) and make it executable:
+
+```sh
+bunx turbo run build --filter=@trajectonomics/cli --concurrency=2
+mkdir -p src-tauri/binaries && cp ../cli/dist/traj src-tauri/binaries/traj-x86_64-unknown-linux-gnu
+chmod +x src-tauri/binaries/traj-x86_64-unknown-linux-gnu
+```
+
+Replace `x86_64-unknown-linux-gnu` with your host triple (`rustc -vV` prints it as `host:`). The prepared binaries are git-ignored.
 
 For the whole app, run the Tauri dev server:
 

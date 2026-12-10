@@ -31,10 +31,9 @@ describe("the strings the Dictionary states for its reader", () => {
 		expect(dictionaryFor("th").shareCaption).toBe("แอปวางแผนเกษียณฟรี บนคอมพิวเตอร์")
 	})
 
-	it("puts a no-break space before นี้ in the Thai download status, so it never starts a line", () => {
-		const status = dictionaryFor("th").heroDownloadSoon
-		expect(status).toContain("ๆ\u00A0นี้")
-		expect(status).not.toContain("ๆ นี้")
+	it("keeps the hero download labels the owner approved, in every Language", () => {
+		expect(dictionaryFor("en").heroDownload).toBe("Download for Linux")
+		expect(dictionaryFor("th").heroDownload).toBe("ดาวน์โหลดสำหรับ Linux")
 	})
 
 	it("makes no claim about a result that the app's own output does not carry", () => {

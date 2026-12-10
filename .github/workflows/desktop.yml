@@ -11,6 +11,7 @@ on:
       - "packages/**"
       - "bun.lock"
       - ".github/workflows/desktop.yml"
+      - ".github/workflows/desktop-release.yml"
   push:
     branches: [main]
     paths:
@@ -20,6 +21,7 @@ on:
       - "packages/**"
       - "bun.lock"
       - ".github/workflows/desktop.yml"
+      - ".github/workflows/desktop-release.yml"
 
 permissions:
   contents: read
@@ -64,6 +66,13 @@ jobs:
         env:
           TRAJ_BIN: ${{ github.workspace }}/apps/cli/dist/traj
         run: cargo test --workspace -- --include-ignored
+
+      - name: Prepare the bundled traj sidecar
+        run: |
+          set -euo pipefail
+          mkdir -p apps/desktop/src-tauri/binaries
+          cp apps/cli/dist/traj apps/desktop/src-tauri/binaries/traj-$(rustc -vV | sed -n 's/^host: //p')
+          chmod +x apps/desktop/src-tauri/binaries/traj-*
 
       - name: Build the app
         working-directory: apps/desktop
