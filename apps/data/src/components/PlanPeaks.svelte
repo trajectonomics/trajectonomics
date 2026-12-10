@@ -37,11 +37,6 @@ let {
 	ranked: { plan: string; cacheRead?: number | null }[]
 	/** The window's last day, whose tier each plan's name carries. */
 	day: string
-	/**
-	 * The paid usage rows behind the overview's charts, free models already excluded. This table
-	 * reads the window slices below, taken from these rows in Overview, not the whole set.
-	 */
-	rows: UsageRow[]
 	/** The week window's paid rows, for a tier scaled by our mix in that window. */
 	weekRows: UsageRow[]
 	/** The month window's paid rows, for a tier scaled by our mix in that window. */

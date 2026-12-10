@@ -115,7 +115,7 @@ $effect(() => {
 		{#if plans.length > 0}
 			<details class="table-details">
 				<summary>Show the table</summary>
-				<PlanPeaks {plans} {ranked} {day} {planSince} heading={false} {rows} {weekRows} {monthRows} />
+				<PlanPeaks {plans} {ranked} {day} {planSince} heading={false} {weekRows} {monthRows} />
 			</details>
 		{/if}
 	{/snippet}
