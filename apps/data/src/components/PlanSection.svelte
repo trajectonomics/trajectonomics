@@ -25,6 +25,8 @@ let {
 	selection,
 	modelSelection,
 	rows,
+	weekRows,
+	monthRows,
 	onbarcount,
 }: {
 	plans: PlanPeak[]
@@ -34,6 +36,8 @@ let {
 	selection: Selection
 	modelSelection: ModelSelection
 	rows: UsageRow[]
+	weekRows: UsageRow[]
+	monthRows: UsageRow[]
 	onbarcount: (count: { visible: number; total: number }) => void
 } = $props()
 
@@ -41,8 +45,11 @@ const initial = typeof window === "undefined" ? null : limitsFromSearch(window.l
 let view = $state<LimitsView>(initial?.view ?? "model")
 let selected = $state<PeakWindowKey>(initial?.window ?? "sevenDays")
 let unit = $state<PlanUnit>(initial?.unit ?? "processed")
+const tierRows = $derived(
+	selected === "sevenDays" ? weekRows : selected === "thirtyDays" ? monthRows : rows,
+)
 const allBars = $derived(
-	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, rows),
+	tierBars(planBars(plans, { day, planSince, window: selected, unit }, rows), selected, tierRows),
 )
 const allDrawn = $derived(barsForView(allBars, view))
 /** The pooled keys each plan's ticked models answer to, so a model bar stays in its own plan. */
@@ -108,7 +115,7 @@ $effect(() => {
 		{#if plans.length > 0}
 			<details class="table-details">
 				<summary>Show the table</summary>
-				<PlanPeaks {plans} {ranked} {day} {planSince} heading={false} />
+				<PlanPeaks {plans} {ranked} {day} {planSince} heading={false} {rows} {weekRows} {monthRows} />
 			</details>
 		{/if}
 	{/snippet}

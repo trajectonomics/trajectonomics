@@ -9,6 +9,7 @@ import { defaultTier, planCatalog } from "../lib/plan-catalog"
 import { limitCell } from "../lib/plan-limits"
 import { MONTH_FROM_WEEK } from "../lib/plan-month"
 import { figureShare, limitsOf, type PeakTableRow, peakTableRows } from "../lib/plan-peaks"
+import { usageTable } from "../lib/table"
 import {
 	cellTokens,
 	factorLabel,
@@ -17,7 +18,7 @@ import {
 	tagFactor,
 	tierFigures,
 } from "../lib/tier-estimate"
-import type { Limits, PlanPeak } from "../lib/types"
+import type { Limits, PlanPeak, UsageRow } from "../lib/types"
 import PlanMark from "./PlanMark.svelte"
 import PlanPeaksInfo from "./PlanPeaksInfo.svelte"
 
@@ -25,6 +26,8 @@ let {
 	plans,
 	ranked,
 	day,
+	weekRows,
+	monthRows,
 	planSince = {},
 	heading = true,
 }: {
@@ -34,6 +37,15 @@ let {
 	ranked: { plan: string; cacheRead?: number | null }[]
 	/** The window's last day, whose tier each plan's name carries. */
 	day: string
+	/**
+	 * The paid usage rows behind the overview's charts, free models already excluded. This table
+	 * reads the window slices below, taken from these rows in Overview, not the whole set.
+	 */
+	rows: UsageRow[]
+	/** The week window's paid rows, for a tier scaled by our mix in that window. */
+	weekRows: UsageRow[]
+	/** The month window's paid rows, for a tier scaled by our mix in that window. */
+	monthRows: UsageRow[]
 	/** The first collected UTC day per plan; absent on an old health body. */
 	planSince?: Record<string, string>
 	/** Whether the section's own heading and info control are drawn above the table. */
@@ -51,7 +63,7 @@ type RowView = {
 /** The tier each plan's picker shows; a plan absent here uses its current tier. */
 const chosen = $state<Record<string, string>>({})
 
-const rows = $derived(peakTableRows(ranked, plans, day))
+const peakRows = $derived(peakTableRows(ranked, plans, day))
 /** Plans whose source reports no cache reads, so their figures hold them. */
 const unsplit = $derived(
 	new Set(ranked.filter((entry) => entry.cacheRead === null).map((entry) => entry.plan)),
@@ -72,11 +84,15 @@ function viewOf(row: PeakTableRow): RowView {
 		picked,
 		row.measured,
 		catalog,
+		{
+			sevenDays: usageTable(weekRows.filter((entry) => entry.plan === row.plan)),
+			thirtyDays: usageTable(monthRows.filter((entry) => entry.plan === row.plan)),
+		},
 	)
 	return { row, catalog, picked, figures, limits: limitsOf(row, picked) }
 }
 
-const views = $derived(rows.map(viewOf))
+const views = $derived(peakRows.map(viewOf))
 const maxima = $derived({
 	fiveHours: figuresColumnMax(
 		views.map((view) => view.figures),

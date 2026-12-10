@@ -47,9 +47,9 @@ const usageRows = $derived(
 // answer to the peaks API, which excludes free routes. Only the usage totals and cache rows do.
 const paidRows = $derived(withoutFreeModels(overview.usage?.rows ?? []))
 // Each bar's mix comes from its own window: the last seven of the thirty shown days for the week.
-const sevenDayFrom = $derived(days === null ? "" : (days.days.at(-7) ?? days.from))
+const weekFrom = $derived(days === null ? "" : (days.days.at(-7) ?? days.from))
 const weekRows = $derived(
-	days === null ? paidRows : paidRows.filter((row) => row.day >= sevenDayFrom),
+	days === null ? paidRows : paidRows.filter((row) => row.day >= weekFrom && row.day <= days.to),
 )
 const monthRows = $derived(
 	days === null ? paidRows : paidRows.filter((row) => row.day >= days.from && row.day <= days.to),
@@ -176,6 +176,8 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					selection={shown}
 					modelSelection={shownModels}
 					rows={paidRows}
+					weekRows={weekRows}
+					monthRows={monthRows}
 					onbarcount={filters.setBarCount}
 				/>
 				<ValueSection week={visibleWeek} rows={paidRows} />
