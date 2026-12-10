@@ -62,24 +62,28 @@ function bps(rate: number): number {
  * Math: Slices come from `evaluateBrackets`, whose tax per slice the Levy's Measures reproduce
  * exactly. The marginal bracket is the last one with income in it (the first, for no income): an
  * income exactly on an edge is still in the bracket below it, with nothing left (`toNextBracket`
- * 0). `toNextBracket = upTo - taxableIncome`.
- * Units: Integer satang in and out; the bracket table is in THB major units, as parameters hold it.
+ * 0). `toNextBracket = upTo - taxableIncomeSatang`.
+ * Units: **Integer satang in and out.** `taxableIncomeSatang` is satang, not the THB major-unit
+ * `taxableIncome` a Tax Result returns: convert first (`toMinorUnits(taxableIncome, "THB")`), or
+ * the walk reads every amount 100x too small and silently returns 0 below the first bracket. The
+ * bracket table is in THB major units, as parameters hold it.
  * Throws: TaxValidationError if the income is negative, non-integer or unsafe, or a bracket is invalid.
  *
- * @param taxableIncome Net taxable income in satang (the Levy's `taxable.income`).
+ * @param taxableIncomeSatang Net taxable income in satang (the Levy's `taxable.income`); a Tax
+ * Result's `taxableIncome` is THB major units and must be converted to satang first.
  * @param brackets The schedule the Levy was emitted from.
  * @statute Thailand Revenue Code Section 48(1).
  */
 export function thBracketWalk(
-	taxableIncome: number,
+	taxableIncomeSatang: number,
 	brackets: readonly TaxBracket[] = TH_2026_PARAMETERS.brackets,
 ): ThBracketWalk {
-	validateIntegerMinorUnits(taxableIncome, "taxableIncome")
+	validateIntegerMinorUnits(taxableIncomeSatang, "taxableIncome")
 	const satang = brackets.map((b) => ({
 		upTo: b.upTo === null ? null : toSatang(b.upTo),
 		rate: b.rate,
 	}))
-	const result = evaluateBrackets(taxableIncome, satang)
+	const result = evaluateBrackets(taxableIncomeSatang, satang)
 	const slices = result.slices.map((slice) => ({
 		from: slice.lowerBound,
 		upTo: slice.upperBound,
@@ -93,6 +97,6 @@ export function thBracketWalk(
 		slices,
 		progressiveTax: result.totalTax,
 		marginalRateBps: last?.rateBps ?? 0,
-		...(upTo === null ? {} : { toNextBracket: upTo - taxableIncome }),
+		...(upTo === null ? {} : { toNextBracket: upTo - taxableIncomeSatang }),
 	}
 }

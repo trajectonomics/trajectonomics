@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
-import { TaxValidationError } from "../../core/money"
+import { TaxValidationError, toMinorUnits } from "../../core/money"
+import { calculateThTax } from "../calculate"
 import { addProgressiveTax } from "../levy/brackets"
 import { TH_2026_PARAMETERS } from "../parameters"
 import { thBracketWalk } from "../walk"
@@ -84,6 +85,13 @@ describe("thBracketWalk (hand-computed, Section 48(1) schedule)", () => {
 		const walk = thBracketWalk(baht(100), [{ upTo: null, rate: 0.0725 }])
 		expect(walk.slices[0]?.rateBps).toBe(725)
 		expect(walk.marginalRateBps).toBe(725)
+	})
+
+	it("takes satang: a Tax Result's THB taxableIncome must be converted first (#1624)", () => {
+		const r = calculateThTax({ filingStatus: "single", income: { section40_1: 800_000 } })
+		// 640,000 satang is 6,400 THB: below the first taxed bracket, so no tax.
+		expect(thBracketWalk(640_000).progressiveTax).toBe(0)
+		expect(thBracketWalk(toMinorUnits(r.taxableIncome, "THB")).progressiveTax).toBe(4_850_000)
 	})
 
 	it("refuses an income that is negative or not whole satang", () => {
