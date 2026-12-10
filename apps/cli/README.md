@@ -580,9 +580,9 @@ Without a fee or a payout the output is unchanged.
 
 Four commands keep the ledger recoverable. `openretire doctor` checks the data directory, the
 database and every stored transaction and says what is wrong without changing anything;
-`--as-of` adds the trial balance at a date. It exits 0 when its checks ran, with `"ok": false`
-when one found a problem, because the finding is the answer; a non-zero exit is for what the
-command could not do at all.
+`--as-of` adds the trial balance at a date. It prints every check's finding either way, with
+`"ok": false` when one failed, and exits 1 then — a skipped check is not a failure — so a script
+gating on the exit code sees an unhealthy ledger. Only a bad `--as-of` is an error envelope.
 
 `openretire backup --out backup` writes `traj.jsonl`, the canonical dump, into a directory that must
 not exist yet, and `openretire restore backup` writes it into an empty data directory byte for byte.

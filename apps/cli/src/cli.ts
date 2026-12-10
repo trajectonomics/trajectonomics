@@ -24,7 +24,7 @@ async function dispatch(
 	argv: string[],
 	ctx: Context,
 	seen: Seen,
-): Promise<{ data: unknown; hint?: RenderHint } | AppError> {
+): Promise<{ data: unknown; hint?: RenderHint; exitCode?: number | undefined } | AppError> {
 	const invocation = await route(argv, ctx.root, ctx.stdin)
 	if (isAppError(invocation)) return invocation
 	// The leaf that actually runs, a built-in such as `help` included, is the one reported.
@@ -34,7 +34,8 @@ async function dispatch(
 	if (isAppError(result)) return dispatchFailure(invocation.leaf, invocation.path, result)
 	// A result that breaks its own schema is a programming error: the catch makes it `internal`.
 	const data = invocation.leaf.output.parse(result.data)
-	return invocation.leaf.render === undefined ? { data } : { data, hint: invocation.leaf.render }
+	const base = { data, exitCode: result.exitCode }
+	return invocation.leaf.render === undefined ? base : { ...base, hint: invocation.leaf.render }
 }
 
 async function execute(
@@ -66,8 +67,10 @@ async function execute(
 			return failureOf(outcome, format, io.err, env, seen.command)
 		}
 		io.out(renderResult(outcome.data, format, outcome.hint))
-		for (const line of afterSuccess) io.err(line)
-		return { exitCode: 0 }
+		const exitCode = outcome.exitCode ?? 0
+		// A note queued for success (ADR-0050) prints only at exit 0, never beside a finding exit.
+		if (exitCode === 0) for (const line of afterSuccess) io.err(line)
+		return { exitCode }
 	} catch (error) {
 		// The message is fixed text; only TRAJ_DEBUG adds the stack above it.
 		debugDetail(error, env, io.err)

@@ -82,10 +82,10 @@ describe("doctor", () => {
 		expect(errorOf(refused).message).toContain("2569")
 	})
 
-	it("reports a data directory that does not exist and creates nothing", async () => {
+	it("reports a data directory that does not exist, exits 1, and creates nothing", async () => {
 		const home = tempHome()
 		const res = await doctor(home)
-		expect(res.code).toBe(0)
+		expect(res.code).toBe(1)
 		const data = JSON.parse(res.out)
 		expect(data.ok).toBe(false)
 		expect(data.directory).toEqual({ path: home, exists: false, writable: false })
@@ -106,7 +106,9 @@ describe("doctor", () => {
 		mkdirSync(home, { recursive: true })
 		chmodSync(home, 0o500)
 		try {
-			const data = JSON.parse((await doctor(home)).out)
+			const res = await doctor(home)
+			expect(res.code).toBe(1)
+			const data = JSON.parse(res.out)
 			expect(data.directory.writable).toBe(false)
 			expect(data.ok).toBe(false)
 			expect(data.checks.find((check: { name: string }) => check.name === "writable").status).toBe(
@@ -117,11 +119,12 @@ describe("doctor", () => {
 		}
 	})
 
-	it("reports a ledger the core rejects, as a finding and not as a failure", async () => {
+	it("reports a ledger the core rejects as a finding, and exits 1 with the same payload", async () => {
 		const home = fixtureHome()
 		tamper(join(home, "traj.db"))
 		const res = await doctor(home)
-		expect(res.code).toBe(0)
+		expect(res.code).toBe(1)
+		expect(res.err).toBe("")
 		const data = JSON.parse(res.out)
 		expect(data.ok).toBe(false)
 		const ledger = data.checks.find((check: { name: string }) => check.name === "ledger")
@@ -157,5 +160,13 @@ describe("doctor", () => {
 		expect(res.out).toContain(`path: ${home}`)
 		expect(res.out).toContain("checks:")
 		expect(res.out).toContain("trialBalance")
+	})
+
+	it("prints the same human payload and exits 1 when a check fails", async () => {
+		const res = await capture(["doctor"], { TRAJ_HOME: tempHome() })
+		expect(res.code).toBe(1)
+		expect(res.err).toBe("")
+		expect(res.out).toContain("ok: false")
+		expect(res.out).toContain("checks:")
 	})
 })

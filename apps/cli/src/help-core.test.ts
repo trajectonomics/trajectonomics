@@ -114,7 +114,9 @@ describe("the core help set", () => {
 	it("still runs a hidden command on a scratch ledger", async () => {
 		const home = makeTempDir("traj-help-core-")
 		const res = await capture(["doctor"], { TRAJ_HOME: home, DO_NOT_TRACK: "1" })
-		expect(res.code).toBe(0)
+		// The scratch home holds no database, so doctor runs, reports ok: false, and exits 1 (#1636).
+		expect(res.code).toBe(1)
+		expect(res.out).toContain("ok: false")
 	})
 
 	it("still prints a hidden leaf's own help in full", async () => {

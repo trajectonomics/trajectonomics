@@ -42,6 +42,31 @@ describe("decoding a successful call", () => {
 		if (read.ok) return
 		expect(read.error.code).toBe(CONTRACT_MISMATCH)
 	})
+
+	test("a payload at a non-zero exit is still the data (`doctor` unhealthy, #1636)", () => {
+		const read = decodeRead(
+			["doctor", "--json"],
+			{ code: 1, stdout: '{"asOf":"2026-10-31","rows":[1]}', stderr: "" },
+			schema,
+		)
+		expect(read).toEqual({
+			argv: ["doctor", "--json"],
+			ok: true,
+			data: { asOf: "2026-10-31", rows: [1] },
+		})
+	})
+
+	test("a non-zero exit whose stdout is not the schema stays the stderr failure", () => {
+		const envelope = {
+			error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+		}
+		const read = decodeRead(
+			argv,
+			{ code: 4, stdout: '{"nope":true}', stderr: JSON.stringify(envelope) },
+			schema,
+		)
+		expect(read).toEqual({ argv, ok: false, error: envelope.error })
+	})
 })
 
 describe("decoding a failed call", () => {

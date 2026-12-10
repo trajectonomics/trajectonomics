@@ -45,13 +45,19 @@ function unparsed(exitCode: number, message: string): ErrorBody {
 /**
  * Turns one call's output into a Read: the leaf's schema checks the data of a successful call, and the
  * error envelope of a failed one is kept as the CLI printed it. Pure: the caller spawns the process.
+ *
+ * A payload that satisfies the schema is a Read even at a non-zero exit: `doctor` prints its result
+ * and exits 1 when a check fails (#1636), and the Health page needs those checks exactly then. A
+ * failed call prints no stdout payload, so its stderr envelope still decides.
  */
 export function decodeRead<T>(argv: string[], captured: Captured, schema: z.ZodType<T>): Read<T> {
-	if (captured.code !== 0) return failure(argv, captured)
 	const parsed = parseJson(captured.stdout)
-	if (!parsed.ok) return mismatch(argv, "stdout is not JSON")
-	const checked = schema.safeParse(parsed.value)
-	if (!checked.success)
+	if (parsed.ok) {
+		const checked = schema.safeParse(parsed.value)
+		if (checked.success) return { argv, ok: true, data: checked.data }
+		if (captured.code !== 0) return failure(argv, captured)
 		return mismatch(argv, describe(checked.error.issues[0] ?? { path: [], message: "invalid" }))
-	return { argv, ok: true, data: checked.data }
+	}
+	if (captured.code !== 0) return failure(argv, captured)
+	return mismatch(argv, "stdout is not JSON")
 }
