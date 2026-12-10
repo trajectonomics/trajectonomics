@@ -1,9 +1,10 @@
 import { describe, expect, it } from "bun:test"
-import { type HtmlElement, type ScannedPage, textOf } from "../lib/build/html"
+import { elementsByTag, type HtmlElement, type ScannedPage, textOf } from "../lib/build/html"
 import { unescapeText } from "../lib/build/html-tag"
 import type { Language } from "../lib/language/language"
 import { LANGUAGES } from "../lib/language/languages"
 import { openJotDictionaryFor } from "../lib/language/openjot-dictionary"
+import { openJotHowShots } from "../lib/site/openjot-shots"
 import OpenJotHow from "./openjot/OpenJotHow.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withClass } from "./testing/scan"
@@ -35,19 +36,22 @@ describe("the OpenJot walkthrough section", () => {
 			expect(copies).toEqual([...dictionary.howStepCopies])
 		})
 
-		it(`gives each picture its text equivalent, in step order (${language})`, async () => {
+		it(`shows the app's own screens with their text equivalents, in step order (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
-			const labels = page.elements
-				.filter((element) => element.attributes["role"] === "img")
-				.map((element) => unescapeText(element.attributes["aria-label"] ?? ""))
-			expect(labels).toEqual([
+			const shots = openJotHowShots(language)
+			const images = elementsByTag(page, "img")
+			expect(images.map((image) => image.attributes["src"])).toEqual(shots.map((shot) => shot.src))
+			expect(images.map((image) => unescapeText(image.attributes["alt"] ?? ""))).toEqual([
 				dictionary.howSlipAlt,
 				dictionary.howRowsAlt,
 				dictionary.howSummaryAlt,
 			])
+			expect(
+				images.map((image) => [image.attributes["width"], image.attributes["height"]]),
+			).toEqual(shots.map((shot) => [String(shot.width), String(shot.height)]))
 		})
 
-		it(`says the pictures use sample data, and shows the four figures in order (${language})`, async () => {
+		it(`says the screenshots use sample data, and shows the four figures in order (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
 			const note = withClass(page, "openjot-how-note")[0] as HtmlElement
 			expect(text(page, note)).toBe(dictionary.howSampleNote)

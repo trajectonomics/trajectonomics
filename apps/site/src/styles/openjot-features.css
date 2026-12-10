@@ -1,8 +1,15 @@
 /*
- * The OpenJot feature list (ADR 0053): the home's bordered grid, with three small cards per row on a wide
- * screen and no wide cards. Every colour is a Semantic Token Role; the cards' mascots are placed by
- * mascot-places.css.
+ * The OpenJot feature list (ADR 0053, as amended 2026-12-11): the home's bordered grid, three cards per
+ * row on a wide screen. The first and fourth cards are wide and carry a screenshot, cropped by the frame
+ * to its telling band; the last card is wide without one, so the rows close exactly: wide + one, one +
+ * wide, three, three, one + wide-last. Every colour is a Semantic Token Role; the cards' mascots are
+ * placed by mascot-places.css.
  */
+@media (min-width: 40rem) {
+	.openjot-features .feature-wide-last {
+		grid-column: span 2;
+	}
+}
 
 @media (min-width: 64rem) {
 	.features.openjot-features {
@@ -12,4 +19,23 @@
 	.openjot-features .feature {
 		grid-column: auto;
 	}
+
+	.openjot-features .feature-wide,
+	.openjot-features .feature-wide-last {
+		grid-column: span 2;
+	}
+}
+
+/* The wide cards' screenshots: the full phone screen, cropped on the image to a 4:3 band. */
+.openjot-features .feature-shot img {
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+}
+
+.openjot-features [data-capability-shot="scan"] img {
+	object-position: center top;
+}
+
+.openjot-features [data-capability-shot="budget"] img {
+	object-position: center 38%;
 }

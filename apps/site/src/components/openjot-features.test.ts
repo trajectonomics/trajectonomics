@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test"
-import { type HtmlElement, type ScannedPage, textOf } from "../lib/build/html"
+import { elementsByTag, type HtmlElement, type ScannedPage, textOf } from "../lib/build/html"
 import { unescapeText } from "../lib/build/html-tag"
 import type { Language } from "../lib/language/language"
 import { LANGUAGES } from "../lib/language/languages"
 import { openJotDictionaryFor } from "../lib/language/openjot-dictionary"
 import OpenJotFeatures from "./openjot/OpenJotFeatures.astro"
 import { renderComponent } from "./testing/render"
-import { headings, scanComponent, withClass } from "./testing/scan"
+import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
 
 function text(page: ScannedPage, element: HtmlElement): string {
 	return unescapeText(textOf(page, element))
@@ -33,6 +33,52 @@ describe("the OpenJot feature list section", () => {
 			const copies = withClass(page, "feature-copy").map((element) => text(page, element))
 			expect(titles).toEqual([...dictionary.capabilityTitles])
 			expect(copies).toEqual([...dictionary.capabilityCopies])
+		})
+
+		it(`puts a screenshot on the first and fourth cards only, and closes wide (${language})`, async () => {
+			const { page, dictionary } = await rendered(language)
+			const cells = withClass(page, "feature")
+			const wide = cells.map((cell) =>
+				(cell.attributes["class"] ?? "").split(" ").includes("feature-wide"),
+			)
+			expect(wide).toEqual([
+				true,
+				false,
+				false,
+				true,
+				false,
+				false,
+				false,
+				false,
+				false,
+				false,
+				false,
+				false,
+			])
+			const last = cells.map((cell) =>
+				(cell.attributes["class"] ?? "").split(" ").includes("feature-wide-last"),
+			)
+			expect(last.filter(Boolean)).toHaveLength(1)
+			expect(last[11]).toBe(true)
+			const figures = withAttribute(page, "data-capability-shot")
+			expect(figures.map((figure) => figure.attributes["data-capability-shot"])).toEqual([
+				"scan",
+				"budget",
+			])
+			const images = elementsByTag(page, "img").filter((image) =>
+				(image.attributes["src"] ?? "").startsWith("/openjot/"),
+			)
+			expect(images.map((image) => image.attributes["src"])).toEqual([
+				`/openjot/scan-${language}.webp`,
+				`/openjot/budget-${language}.webp`,
+			])
+			expect(images.map((image) => unescapeText(image.attributes["alt"] ?? ""))).toEqual([
+				...dictionary.capabilityShotAlts,
+			])
+			expect(withClass(page, "feature-shot-note").map((note) => text(page, note))).toEqual([
+				dictionary.capabilityShotNote,
+				dictionary.capabilityShotNote,
+			])
 		})
 
 		it(`paints each cell on the page surface so its text has a published background (${language})`, async () => {

@@ -1,0 +1,45 @@
+/*
+ * The OpenJot walkthrough's closing figures (ADR 0053): a hairline grid on the page surface, two by two
+ * on a phone. Every colour is a Semantic Token Role.
+ */
+.openjot-how-stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1px;
+	margin: 36px 0 0;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 12px;
+	background: var(--ds-color-border);
+	list-style: none;
+}
+
+@media (min-width: 64rem) {
+	.openjot-how-stats {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+.how-stat {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 20px 12px;
+	background: var(--ds-color-background);
+	text-align: center;
+}
+
+.how-stat-value {
+	font-size: 28px;
+	font-weight: 650;
+	line-height: 1.1;
+	font-variant-numeric: tabular-nums;
+}
+
+.how-stat-label {
+	font-size: 13px;
+	line-height: 1.5;
+	text-wrap: balance;
+}

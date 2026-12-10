@@ -64,8 +64,8 @@ const home = dictionaryFor(language)
 	</Fragment>
 	<OpenJotHero dictionary={dictionary} language={language} />
 	<OpenJotTesters dictionary={dictionary} language={language} />
-	<OpenJotHow dictionary={dictionary} />
-	<OpenJotFeatures dictionary={dictionary} />
+	<OpenJotHow dictionary={dictionary} language={language} />
+	<OpenJotFeatures dictionary={dictionary} language={language} />
 	<OpenJotReview dictionary={dictionary} />
 	<Consent dictionary={home} address={localizedPath(language, OPENJOT_PATH)} corner="right" />
 </Layout>

@@ -1,8 +1,8 @@
 /*
- * The OpenJot walkthrough (ADR 0053): three steps on the muted surface, each a text-drawn picture and
- * one sentence under it. This file lays out the steps and draws the sample slip; the records and the
- * summary pictures live in openjot-how-records.css and openjot-how-summary.css. Every colour is a
- * Semantic Token Role.
+ * The OpenJot walkthrough (ADR 0053, as amended 2026-12-11): three steps on the muted surface, each the
+ * app's own screenshot in a phone frame and one sentence under it. The full screen ships and the frame
+ * crops it (object-position, per step below); the figures under the steps live in openjot-how-stats.css.
+ * Every colour is a Semantic Token Role.
  */
 .openjot-how-steps {
 	display: grid;
@@ -56,56 +56,31 @@
 	letter-spacing: 0.04em;
 }
 
-.how-mock {
-	display: flex;
-	align-items: center;
-	min-height: 10.5rem;
+/* The screenshot: the full phone screen, cropped by the frame to the band that tells the step. */
+.how-shot {
 	margin: 0;
-	padding: 20px;
+	overflow: hidden;
+	aspect-ratio: 4 / 5;
 	border: 1px solid var(--ds-color-border);
 	border-radius: 12px;
-	background: var(--ds-color-background);
-	color: var(--ds-color-foreground);
+	background: var(--ds-color-muted);
 }
 
-.how-mock > * {
+.how-shot-img {
+	display: block;
 	width: 100%;
+	height: 100%;
+	object-fit: cover;
 }
 
-/* The sample slip: a verdict, the amount, who was paid and the meta line. */
-.how-slip-verdict {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin: 0;
-	font-family: var(--font-meta);
-	font-size: 12px;
-	letter-spacing: 0.04em;
+.how-shot-scan .how-shot-img {
+	object-position: center top;
 }
 
-.how-slip-icon {
-	width: 20px;
-	height: 20px;
-	color: var(--ds-color-accent);
+.how-shot-records .how-shot-img {
+	object-position: center 95%;
 }
 
-.how-slip-amount {
-	margin: 10px 0 0;
-	font-size: 30px;
-	font-weight: 650;
-	line-height: 1.15;
-	font-variant-numeric: tabular-nums;
-}
-
-.how-slip-to {
-	margin: 6px 0 0;
-	font-size: 15px;
-	line-height: 1.5;
-}
-
-.how-slip-meta {
-	margin: 4px 0 0;
-	font-family: var(--font-meta);
-	font-size: 12px;
-	line-height: 1.5;
+.how-shot-summary .how-shot-img {
+	object-position: center top;
 }

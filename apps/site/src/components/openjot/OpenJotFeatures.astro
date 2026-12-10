@@ -1,26 +1,29 @@
 ---
 // biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
 import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { openJotCapabilityShot } from "../../lib/site/openjot-shots"
 import Mascot from "../Mascot.astro"
 
 interface Props {
 	readonly dictionary: OpenJotDictionary
+	readonly language: Language
 }
 
-const { dictionary } = Astro.props
+const { dictionary, language } = Astro.props
 /**
  * The Mascot each early card carries, by the card's index: the pose that acts out its feature, and the corner it takes,
- * as the home's small cards place them (ADR 0028, ADR 0029). The later cards carry none, so the grid stays quiet.
+ * as the home's small cards place them (ADR 0028, ADR 0029). The two wide cards carry a screenshot instead, and the
+ * chart robot beside the heading already stands over them. The later cards carry none, so the grid stays quiet.
  */
 const CARD_MASCOTS = [
 	undefined,
 	undefined,
 	{ pose: "same", place: "top-right" },
-	{ pose: "local", place: "bottom-right" },
+	undefined,
 	{ pose: "open", place: "bottom-left" },
 	{ pose: "tax", place: "top-left" },
-	undefined,
 	undefined,
 	undefined,
 	undefined,
@@ -30,9 +33,10 @@ const CARD_MASCOTS = [
 ---
 
 {/*
-	The feature list (ADR 0053): twelve capabilities in the home's bordered grid, three cards per row on a
-	wide screen (openjot-features.css). A capability title is plain text, not a heading (ADR 0012); the
-	chart mascot stands over the grid as it does on the home.
+	The feature list (ADR 0053, as amended 2026-12-11): twelve capabilities in the home's bordered grid.
+	The first and fourth cards are wide and carry a screenshot of the app, as the home's wide cards do;
+	the last card is wide without one, so the three-column rows close exactly (openjot-features.css). A
+	capability title is plain text, not a heading (ADR 0012); the chart mascot stands over the grid.
 */}
 <section
 	id="openjot-capabilities"
@@ -58,8 +62,34 @@ const CARD_MASCOTS = [
 					const mascot = CARD_MASCOTS[index]
 					const robot = mascot && <Mascot pose={mascot.pose} class="mascot-card" />
 					const isTop = mascot?.place.startsWith("top") === true
+					const shot = openJotCapabilityShot(index, language)
+					const shotAlt =
+						index === 0
+							? (dictionary.capabilityShotAlts[0] ?? "")
+							: index === 3
+								? (dictionary.capabilityShotAlts[1] ?? "")
+								: ""
 					return (
-						<li class="feature bg-background text-foreground" data-mascot-place={mascot?.place}>
+						<li
+							class:list={[
+								"feature bg-background text-foreground",
+								{ "feature-wide": shot !== undefined, "feature-wide-last": index === 11 },
+							]}
+							data-mascot-place={mascot?.place}
+						>
+							{shot !== undefined && (
+								<figure class="feature-shot" data-capability-shot={index === 0 ? "scan" : "budget"}>
+									<img
+										src={shot.src}
+										width={shot.width}
+										height={shot.height}
+										alt={shotAlt}
+										loading="lazy"
+										decoding="async"
+									/>
+									<figcaption class="feature-shot-note">{dictionary.capabilityShotNote}</figcaption>
+								</figure>
+							)}
 							{isTop && robot}
 							<span class="feature-index text-muted-foreground tabular-nums">
 								{String(index + 1).padStart(2, "0")}

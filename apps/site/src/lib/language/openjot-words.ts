@@ -30,7 +30,7 @@ export type OpenJotTesterProgressWords = Pick<
 	"testerProgressEyebrow" | "testerProgressCount" | "testerProgressAria"
 >
 
-/** The illustrated walkthrough's words: three steps, their sample pictures and the closing figures. */
+/** The illustrated walkthrough's words: three steps, their screenshots and the closing figures. */
 export type OpenJotHowWords = Pick<
 	OpenJotDictionary,
 	| "howEyebrow"
@@ -38,17 +38,6 @@ export type OpenJotHowWords = Pick<
 	| "howLede"
 	| "howStepTitles"
 	| "howStepCopies"
-	| "howSlipTitle"
-	| "howSlipAmount"
-	| "howSlipTo"
-	| "howSlipMeta"
-	| "howRowNames"
-	| "howRowCategories"
-	| "howRowAmounts"
-	| "howSummaryTitle"
-	| "howSummaryTotal"
-	| "howBarLabels"
-	| "howBarValues"
 	| "howStatValues"
 	| "howStatLabels"
 	| "howSampleNote"
@@ -60,7 +49,12 @@ export type OpenJotHowWords = Pick<
 /** The feature list's words: twelve capabilities, in the order the grid shows them. */
 export type OpenJotCapabilitiesWords = Pick<
 	OpenJotDictionary,
-	"capabilitiesEyebrow" | "capabilitiesHeading" | "capabilityTitles" | "capabilityCopies"
+	| "capabilitiesEyebrow"
+	| "capabilitiesHeading"
+	| "capabilityTitles"
+	| "capabilityCopies"
+	| "capabilityShotAlts"
+	| "capabilityShotNote"
 >
 
 /** The founder review's words: one public post, quoted with its source link. */

@@ -15,9 +15,9 @@ section (one eyebrow, one heading, one short lede, alternating surfaces).
 - **The hero, its trust strip and the sign-up stay as ADR 0051 left them.** `#demo` still names the
   live-demo phone and `#testers` the sign-up.
 - **Three sections follow the sign-up.** An illustrated walkthrough (`#how`): three steps — the slip,
-  the records the app made of it, the month's summary as bars — drawn in text, each picture with a
-  text equivalent and a sample-data note, closing on four figures (20 apps, a year of slips, 247
-  merchant rules, 0 servers). A feature list (`#openjot-capabilities`): twelve capabilities the app
+  the records the app made of it, the month's summary as bars — drawn in text (since amended below to
+  screenshots), each picture with a text equivalent and a sample-data note, closing on four figures
+  (20 apps, a year of slips, 247 merchant rules, 0 servers). A feature list (`#openjot-capabilities`): twelve capabilities the app
   ships today, the out-of-budget mark among them. A review (`#review`): the founder's public post on
   X about that mark, quoted and linked to its source; the English page carries it in translation.
 - **The FAQ and the privacy detail stay off the page**, as ADR 0049 decided: the guides hold the
@@ -34,3 +34,14 @@ section (one eyebrow, one heading, one short lede, alternating surfaces).
   the review present, and still asserts no FAQ, no closing block and no `FAQPage` structured data.
 - The OpenJot visual baselines move again; CI refreshes them by the flow in `apps/site/AGENTS.md`.
 - Every capability named is one the app already ships; the page gains no claim the app cannot keep.
+
+## Amendment: the pictures are the app's own screens (2026-12-11)
+
+Later the same day the owner found the text-drawn pictures too plain — the page read as words, not as
+the app. Per `DESIGN_PRINCIPLES.md` (show, don't tell), the walkthrough's three pictures are now
+screenshots of the app Demo — the scan buttons, the logged records, the summary treemap — each cropped
+by its frame to the band that tells its step, with alt text and the sample-data note kept. The feature
+list's first and fourth cards are wide and carry screenshots (scan, budgets), as the home's wide cards
+carry the desktop app; the last card is wide without one so the three-column rows close. The screenshots
+are made by `apps/site/scripts/openjot-shots.ts` from the hosted Demo, one file per Language under
+`public/openjot/`, each under 90 KB. The hero's live-demo phone is unchanged.

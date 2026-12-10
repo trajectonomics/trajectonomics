@@ -56,24 +56,10 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly howStepTitles: readonly string[]
 	/** One sentence per step, in the same order. */
 	readonly howStepCopies: readonly string[]
-	/** The sample slip picture's words: its verdict, its amount, who it paid and its meta line. */
-	readonly howSlipTitle: string
-	readonly howSlipAmount: string
-	readonly howSlipTo: string
-	readonly howSlipMeta: string
-	/** The sample records picture: three names, their categories and their amounts, in order. */
-	readonly howRowNames: readonly string[]
-	readonly howRowCategories: readonly string[]
-	readonly howRowAmounts: readonly string[]
-	/** The sample summary picture: its title, its total, and three category bars with their shares. */
-	readonly howSummaryTitle: string
-	readonly howSummaryTotal: string
-	readonly howBarLabels: readonly string[]
-	readonly howBarValues: readonly string[]
 	/** The four figures under the walkthrough: their values and labels, in order. */
 	readonly howStatValues: readonly string[]
 	readonly howStatLabels: readonly string[]
-	/** The line under the steps: the pictures use sample data. */
+	/** The line under the steps: the screenshots use sample data. */
 	readonly howSampleNote: string
 	/** The three pictures' text equivalents, for a reader who cannot see them, in step order. */
 	readonly howSlipAlt: string
@@ -85,6 +71,10 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly capabilityTitles: readonly string[]
 	/** One sentence per capability, in the same order. */
 	readonly capabilityCopies: readonly string[]
+	/** The two wide screenshot cards' alt text, in the order the cards appear: slip scan, then budgets. */
+	readonly capabilityShotAlts: readonly string[]
+	/** The line under each wide card's screenshot: the app, with sample data. */
+	readonly capabilityShotNote: string
 	readonly reviewEyebrow: string
 	readonly reviewHeading: string
 	/** The founder's public post about the out-of-budget feature, quoted on the page (ADR 0053). */

@@ -48,8 +48,10 @@ describe("the OpenJot page's Dictionary", () => {
 				language,
 				stepCopies: 3,
 			})
-			expect({ language, rows: dictionary.howRowNames.length }).toEqual({ language, rows: 3 })
-			expect({ language, bars: dictionary.howBarLabels.length }).toEqual({ language, bars: 3 })
+			expect({ language, shotAlts: dictionary.capabilityShotAlts.length }).toEqual({
+				language,
+				shotAlts: 2,
+			})
 			expect({ language, stats: dictionary.howStatValues.length }).toEqual({ language, stats: 4 })
 			expect({ language, statLabels: dictionary.howStatLabels.length }).toEqual({
 				language,

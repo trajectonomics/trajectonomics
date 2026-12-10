@@ -35,4 +35,9 @@ export const ENGLISH_OPENJOT_CAPABILITIES: OpenJotCapabilitiesWords = Object.fre
 		"Add Thai or US stocks and funds to an investment wallet, beside your bank accounts.",
 		"Export CSV, JSON and a backup file any time. Home-screen widget, fingerprint app lock, pink or black-and-orange themes.",
 	] as const),
+	capabilityShotAlts: Object.freeze([
+		"Top of the app's Info screen: the orange Scan E-Slips button beside Import Slip Photo",
+		"The app's Budgets screen: spent rings for the total and category budgets, with what's left per day",
+	] as const),
+	capabilityShotNote: "The app, with sample data.",
 })
