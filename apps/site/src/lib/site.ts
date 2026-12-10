@@ -42,8 +42,12 @@ export const FI_DEMO_SETUP_COMMANDS: readonly string[] = Object.freeze([
 export const FI_DEMO_COMMAND =
 	"traj fi --scenario base --as-of 2026-03-31 --horizon 2066-03-31 --json"
 
-/** The earliest month the demo's survival answer says earned income could stop: the figure it repeats. */
-export const FI_DEMO_DATE = "2041-08-01"
+/**
+ * The earliest month the demo's survival answer says earned income could stop: the figure it repeats.
+ * Derived by running `traj fi` on the template scenario (account rate 0, inflation 0) with a THB 1.2M
+ * opening, THB 100k salary and THB 75k spending a month, as-of 2026-03-31 to horizon 2066-03-31 (#903).
+ */
+export const FI_DEMO_DATE = "2055-04-01"
 
 /**
  * The abridged JSON `traj fi --json` prints for the demo, one line each: the echo of the date it read,
