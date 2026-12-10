@@ -122,7 +122,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 			My real daily usage, not a lab benchmark — one person, totals only leaving the machine.
 		</p>
 		<p>
-			The collector sends totals only — plan, model, UTC bucket and numbers. <a
+			The collector sends totals only — a hashed machine label, plan, model, UTC bucket and numbers. <a
 				href={COLLECTOR_README_URL}>See the sign-in and hourly timer steps</a
 			> to add your own numbers.
 		</p>

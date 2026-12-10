@@ -42,7 +42,7 @@ const geometry = $derived(
 			<p class="collectors-note">Sign-in did not finish. Try again.</p>
 		{/if}
 		<p class="collectors-note">
-			The collector sends totals only — plan, model, UTC bucket and numbers. <a
+			The collector sends totals only — a hashed machine label, plan, model, UTC bucket and numbers. <a
 				href={COLLECTOR_README_URL}>See the sign-in and hourly timer steps</a
 			> to add your own numbers.
 		</p>
