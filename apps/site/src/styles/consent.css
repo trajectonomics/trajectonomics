@@ -2,8 +2,9 @@
  * The cookie banner (ADR 0024, placed by ADR 0028): a small card fixed to the bottom-left corner of the screen, so it
  * never pushes the hero down. The OpenJot page puts it bottom-right from 40 rem up, because the hero's tester form sits
  * bottom-left of the first screen (ADR 0028 amendment). Its background is opaque, so the question is judged against the
- * card alone and never against what scrolls under it. On a phone it spans the width inside the 16 px gutter and never
- * scrolls sideways. The Worker writes `data-consent` once the visitor has answered, so the card is never painted.
+ * card alone and never against what scrolls under it. On a phone it is a full-width strip along the bottom — the
+ * text beside its two buttons in one row — so the hero stays in the first screen (#1302), and never scrolls
+ * sideways. The Worker writes `data-consent` once the visitor has answered, so the card is never painted.
  * Colours are Theme roles, so both themes keep their contrast.
  */
 
@@ -75,6 +76,46 @@
 .consent-link:focus-visible {
 	outline: 2px solid var(--ds-color-ring);
 	outline-offset: 2px;
+}
+
+/*
+ * On a phone the card is a strip (#1302): one row along the bottom edge, the text flexing beside the two
+ * buttons side by side at 36 px, so the strip stays near 56 px instead of covering the hero. At 360 px the
+ * Thai text wraps to two lines in the column the buttons leave it, and the English to four. That only works
+ * full-width at this size: inset by the card's 16 px gutter, and a step larger, the same row is far taller
+ * and the Thai needs three lines. The bottom padding clears the gesture area on phones that reserve one.
+ */
+@media (width < 40rem) {
+	.consent {
+		inset: auto 0 0;
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+		border-width: 1px 0 0;
+		border-radius: 0;
+	}
+
+	.consent-text {
+		flex: 1 1 auto;
+		min-width: 0;
+		font-size: 0.6875rem;
+		line-height: 1.45;
+	}
+
+	.consent-actions {
+		flex: none;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.consent-link {
+		min-height: 36px;
+		padding: 0 8px;
+		font-size: 0.6875rem;
+		white-space: nowrap;
+	}
 }
 
 /*

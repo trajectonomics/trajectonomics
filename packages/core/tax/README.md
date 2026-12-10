@@ -26,6 +26,24 @@ console.log(currency, taxableIncome, totalTax)
 THB 640000 48500
 ```
 
+`thBracketWalk` takes integer satang, while `calculateThTax` returns THB major units: convert with `toMinorUnits` first (`progressiveTax` is then in satang).
+
+```ts
+import { toMinorUnits } from "@trajectonomics/tax"
+import { calculateThTax, thBracketWalk } from "@trajectonomics/tax/th"
+
+const r = calculateThTax({
+	filingStatus: "single",
+	income: { section40_1: 800_000 },
+})
+
+console.log(thBracketWalk(toMinorUnits(r.taxableIncome, "THB")).progressiveTax)
+```
+
+```text
+4850000
+```
+
 The United States, from `@trajectonomics/core/tax/us`, with the optional state layer:
 
 ```ts

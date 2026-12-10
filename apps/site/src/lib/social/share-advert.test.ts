@@ -24,7 +24,7 @@ describe("the address a home's share image is published at", () => {
 describe("what the home card shows, for a reader who cannot see it", () => {
 	it("names the category line, the date on the curve and what the orange part means", () => {
 		expect(shareImageAlt(dictionaryFor("en"))).toBe(
-			`${SITE_BRAND_NAME} — Free retirement planner for your desktop. A net-worth line, grey while working, turns orange at Aug 2041: free to stop.`,
+			`${SITE_BRAND_NAME} — Free retirement planner for your desktop. A net-worth line, grey while working, turns orange at Apr 2055: free to stop.`,
 		)
 	})
 

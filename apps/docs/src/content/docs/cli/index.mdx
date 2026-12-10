@@ -20,6 +20,16 @@ curl -fsSL \
   | sh
 ```
 
+The script does not change your `PATH`. On a machine where `~/.local/bin` is not already on it,
+`traj` is not a command yet; this line adds the directory in the current shell, so `traj` works
+straight away:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+On Windows, or with npm instead, follow [Installation](/cli/installation/).
+
 ## From an empty machine to a first balance
 
 ```bash exec

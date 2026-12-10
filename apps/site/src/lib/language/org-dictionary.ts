@@ -102,6 +102,8 @@ export interface OrgDictionary {
 	readonly footerLicenceLink: string
 	/** The footer's link to the repository's issues, where a bug is reported. */
 	readonly footerIssuesLink: string
+	/** The footer's link to the Platform page. */
+	readonly footerPlatformLink: string
 	/** The footer's link to the Docs Portal. */
 	readonly footerDocsLink: string
 	/** The footer's link to the blog. */

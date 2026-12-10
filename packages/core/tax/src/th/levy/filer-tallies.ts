@@ -1,4 +1,4 @@
-import type { ThFilingStatus } from "../types"
+import { resolveThFilingStatus, type ThFilingStatus } from "../validate"
 import {
 	TH_LEVY_READ_PREFIX,
 	TH_LEVY_SHARED_FILER,
@@ -14,8 +14,6 @@ import {
 	type ThLevyContributionLabel,
 } from "./labels"
 import { addIncomeTallies, addThLevyTallies, type ThLevyTallies } from "./tallies"
-
-type Income = ThLevyTallies["income"]
 
 /**
  * What a Levy reads, Filer by Filer and as one Return.
@@ -43,11 +41,11 @@ function mapRecord<K extends string>(
 	return record
 }
 
-function viewOf(graph: ThLevyGraph, filer: string, shared?: Income): ThLevyTallies {
+function viewOf(graph: ThLevyGraph, filer: string, share?: ThLevyTallies["income"]): ThLevyTallies {
 	const own = addThLevyTallies(graph, (label) => thFilerLabel(label, filer))
-	if (shared === undefined) return own
+	if (share === undefined) return own
 	const income = mapRecord(TH_LEVY_INCOME_LABELS, (label) =>
-		graph.add(own.income[label], shared[label], `${TH_LEVY_READ_PREFIX}${filer}.${label}`),
+		graph.add(own.income[label], share[label], `${TH_LEVY_READ_PREFIX}${filer}.${label}`),
 	)
 	return { income, contributions: own.contributions }
 }
@@ -63,14 +61,14 @@ function sumViews(graph: ThLevyGraph, a: ThLevyTallies, b: ThLevyTallies): ThLev
 	}
 }
 
-function halfOf(graph: ThLevyGraph, shared: Income): Income {
+function halfOf(graph: ThLevyGraph, shared: ThLevyTallies["income"]): ThLevyTallies["income"] {
 	return mapRecord(TH_LEVY_INCOME_LABELS, (label) =>
 		graph.scale(shared[label], 1, 2, ThLevyRounding.Floor, `${TH_LEVY_READ_PREFIX}half.${label}`),
 	)
 }
 
 function oneFiler(graph: ThLevyGraph, filer: string, status: ThFilingStatus): ThLevyScope {
-	const shared = (): Income =>
+	const shared = (): ThLevyTallies["income"] =>
 		addIncomeTallies(graph, (label) => thFilerLabel(label, TH_LEVY_SHARED_FILER))
 	let view: ThLevyTallies
 	if (status === "married_separate") view = viewOf(graph, filer, halfOf(graph, shared()))
@@ -124,7 +122,7 @@ export function addThLevyScope(
  * Purpose: Lets a caller check that every labelled Flow is read by some Levy.
  * Math: No arithmetic.
  * Units: Dimensionless label strings.
- * Throws: TaxValidationError for a list `emitThLevy` refuses (see {@link validateThFilers}).
+ * Throws: TaxValidationError for a list `emitThLevy` refuses (see {@link validateThFilers}) or an unknown filing status.
  *
  * @param filers Filer ids; an empty list reads the bare labels.
  * @param status Filing status; only `married_separate` and `married_joint` read shared income.
@@ -134,11 +132,12 @@ export function thLevyTalliesFor(
 	filers: readonly string[],
 	status: ThFilingStatus = "single",
 ): { readonly income: readonly string[]; readonly contributions: readonly string[] } {
+	const resolved = resolveThFilingStatus(status)
 	if (filers.length === 0) {
 		return { income: TH_LEVY_INCOME_LABELS, contributions: TH_LEVY_CONTRIBUTION_LABELS }
 	}
-	validateThFilers(filers, status)
-	const readsShared = status === "married_separate" || status === "married_joint"
+	validateThFilers(filers, resolved)
+	const readsShared = resolved === "married_separate" || resolved === "married_joint"
 	const ids = readsShared ? [...filers, TH_LEVY_SHARED_FILER] : filers
 	const labelsOf = (labels: readonly string[], ids: readonly string[]): string[] =>
 		ids.flatMap((id) => labels.map((label) => thFilerLabel(label, id)))

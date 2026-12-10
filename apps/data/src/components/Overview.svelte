@@ -49,6 +49,14 @@ const usageRows = $derived(
 // Limits, Value and the model filter never see free-model rows, tick on or off: their figures
 // answer to the peaks API, which excludes free routes. Only the usage totals and cache rows do.
 const paidRows = $derived(withoutFreeModels(overview.usage?.rows ?? []))
+// Each bar's mix comes from its own window: the last seven of the thirty shown days for the week.
+const weekFrom = $derived(days === null ? "" : (days.days.at(-7) ?? days.from))
+const weekRows = $derived(
+	days === null ? paidRows : paidRows.filter((row) => row.day >= weekFrom && row.day <= days.to),
+)
+const monthRows = $derived(
+	days === null ? paidRows : paidRows.filter((row) => row.day >= days.from && row.day <= days.to),
+)
 const peaks = $derived(overview.peaks?.plans ?? [])
 const totals = $derived(
 	overview.usage === null || days === null ? [] : planTotals(paidRows, days.to),
@@ -67,7 +75,7 @@ const weekBars = $derived(
 					paidRows,
 				),
 				"sevenDays",
-				paidRows,
+				weekRows,
 			),
 )
 const monthBars = $derived(
@@ -80,7 +88,7 @@ const monthBars = $derived(
 					paidRows,
 				),
 				"thirtyDays",
-				paidRows,
+				monthRows,
 			),
 )
 const week = $derived(weeklyFigures(weekBars, monthBars))
@@ -183,6 +191,8 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					selection={shown}
 					modelSelection={shownModels}
 					rows={paidRows}
+					weekRows={weekRows}
+					monthRows={monthRows}
 					onbarcount={filters.setBarCount}
 				/>
 				<ValueSection week={visibleWeek} rows={paidRows} />

@@ -36,9 +36,14 @@ interface Props {
 	readonly address: string
 	/** The Site page this is (a product page, Sync or Platform), whose header link is then the current page. */
 	readonly current?: "openretire" | "openjot" | "sync" | "platform" | undefined
+	/**
+	 * Whether the Language menu carries its menu script. A page that ships no script at all turns it
+	 * off; the disclosures still open natively, click and keyboard alike (#1518).
+	 */
+	readonly menuScript?: boolean
 }
 
-const { language, dictionary, markCurrent, address, current } = Astro.props
+const { language, dictionary, markCurrent, address, current, menuScript = true } = Astro.props
 // The Site's sections live in the centre, grouped: Apps holds the three product pages, Platform is a
 // plain link, and Learn holds the Docs Portal, the blog and the data site. The reading Language and the
 // repository are the tools at the end (ADR 0050).
@@ -112,6 +117,7 @@ const choices = [languageEntry(language), ...otherLanguages(language)].map((entr
 			summaryLabel={`${dictionary.languageMenuLabel}: ${dictionary.languageSwitchLabel}`}
 			currentLabel={dictionary.languageSwitchLabel}
 			choices={choices}
+			script={menuScript}
 		/>
 	</Fragment>
 </SiteHeader>

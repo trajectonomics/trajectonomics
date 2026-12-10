@@ -60,6 +60,7 @@ describe("the Footer every page ends with, in every Language", () => {
 				[org.footerOrgLink, GITHUB_ORG_URL],
 				[org.footerLicenceLink, LICENCE_URL],
 				[org.footerIssuesLink, GITHUB_ISSUES_URL],
+				[org.footerPlatformLink, localizedPath(language, PLATFORM_PATH)],
 				[org.footerDocsLink, DOCS_PATH],
 				[org.footerBlogLink, blogPathFor(language)],
 				[org.footerDataLink, DATA_PATH],

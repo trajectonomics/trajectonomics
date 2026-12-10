@@ -1,0 +1,8 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see <JoinPage /> or ROOT_LANGUAGE.
+import JoinPage from "../../components/join/JoinPage.astro"
+import { ROOT_LANGUAGE } from "../../lib/language/language"
+---
+
+<!-- The Join page's one address: the root language's page, written under join/, served at /join/ (#1518). -->
+<JoinPage language={ROOT_LANGUAGE} />

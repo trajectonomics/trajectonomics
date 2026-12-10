@@ -55,6 +55,7 @@ const { dictionary, poster } = Astro.props
 					class="live-start-poster"
 					data-live-start
 					data-live-title={dictionary.liveDemoFrameTitle}
+					data-live-loading-label={dictionary.liveDemoLoading}
 					href={DEMO_PATH}
 				>
 					<img
@@ -66,14 +67,16 @@ const { dictionary, poster } = Astro.props
 						loading="lazy"
 						decoding="async"
 					/>
-					<span class="live-start-label">{dictionary.liveDemoStart}</span>
+					<span class="live-start-label" data-live-label>{dictionary.liveDemoStart}</span>
 				</a>
 			) : (
 				<a
 					class="live-start"
 					data-live-start
 					data-live-title={dictionary.liveDemoFrameTitle}
-					href={DEMO_PATH}>{dictionary.liveDemoStart}</a
+					data-live-loading-label={dictionary.liveDemoLoading}
+					href={DEMO_PATH}
+					><span data-live-label>{dictionary.liveDemoStart}</span></a
 				>
 			)
 		}
@@ -98,7 +101,11 @@ const { dictionary, poster } = Astro.props
  *
  * The load: the window starts once, on a click on the facade or on the visitor's first pointerdown,
  * keydown, touchstart, wheel or scroll anywhere on the page. Lighthouse never interacts, so the
- * Dashboard never loads during its run, and a real visitor gets it on first contact. The frame enters
+ * Dashboard never loads during its run, and a real visitor gets it on first contact. While the frame
+ * loads, the viewport is aria-busy and the facade's label says it is loading, and the status line
+ * announces it, so a stalled Dashboard never looks like a dead window (#950); a genuine second click
+ * on the facade then goes to the Demo itself rather than being swallowed, tracked apart from `started`
+ * because the pointerdown that starts the window fires before its click. The frame enters
  * hidden and is revealed two frames after its load event, so the Dashboard's own hydration shift stays
  * inside the window instead of moving the page; the facade is removed only then, and focus moves to the
  * frame when the facade had it, so a keyboard visitor does not lose their place.
@@ -111,6 +118,7 @@ const { dictionary, poster } = Astro.props
 		const said = live?.querySelector("[data-live-said]")
 		const start = live?.querySelector("[data-live-start]")
 		if (!box || !level || !said || !start) return
+		const label = start.querySelector("[data-live-label]")
 		const [out, reset, up] = live.querySelectorAll("button")
 		const steps = [50, 67, 75, 80, 90, 100, 110, 125]
 		let at = 4
@@ -128,15 +136,21 @@ const { dictionary, poster } = Astro.props
 
 		const types = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"]
 		let started = false
+		let clicked = false
 		const startDemo = (event) => {
 			if (live.getClientRects().length === 0) return
 			if (event.type === "click") {
 				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+				if (started && clicked) return
 				event.preventDefault()
+				clicked = true
 			}
 			if (started) return
 			started = true
 			for (const type of types) window.removeEventListener(type, startDemo, { passive: true })
+			box.setAttribute("aria-busy", "true")
+			said.textContent = start.dataset.liveLoadingLabel
+			if (label) label.textContent = start.dataset.liveLoadingLabel
 			const frame = document.createElement("iframe")
 			frame.src = start.href
 			frame.title = start.dataset.liveTitle
@@ -145,6 +159,8 @@ const { dictionary, poster } = Astro.props
 				requestAnimationFrame(() =>
 					requestAnimationFrame(() => {
 						box.removeAttribute("data-live-loading")
+						box.removeAttribute("aria-busy")
+						said.textContent = `${steps[at]}%`
 						if (document.activeElement === start) frame.focus()
 						start.remove()
 					}),

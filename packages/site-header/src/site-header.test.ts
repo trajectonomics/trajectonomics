@@ -170,6 +170,15 @@ describe("LanguageMenu", () => {
 		expect(html).toContain("data-header-menu")
 		expect(html).toContain("pointer: fine")
 	})
+
+	test("ships no script when a page must run none, and the disclosure still renders", async () => {
+		const choices = [choice("en"), choice("th")]
+		const html = await render(LanguageMenu, {
+			props: { summaryLabel: "Language", currentLabel: "EN", choices, script: false },
+		})
+		expect(html).not.toContain("<script")
+		expect(html.match(/class="header-menu-link"/g) ?? []).toHaveLength(2)
+	})
 })
 
 describe("NavMenu", () => {

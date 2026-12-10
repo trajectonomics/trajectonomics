@@ -12,6 +12,7 @@ import type { BuildFailure } from "./failures"
 import { checkFonts } from "./fonts"
 import { checkHreflang } from "./hreflang"
 import { checkIndexNowKey } from "./indexnow-key"
+import { checkJoinPages } from "./join-pages"
 import { checkLandmarkColours } from "./landmark-colours"
 import { checkLandmarks } from "./landmarks"
 import { checkLlmsFiles } from "./llms"
@@ -66,6 +67,7 @@ const FILE_RULES = [
 	checkSwitcher,
 	checkNoLanguageDetection,
 	checkNotFoundPages,
+	checkJoinPages,
 	checkOrgFooter,
 	checkSiteContent,
 	checkSiteLinks,
