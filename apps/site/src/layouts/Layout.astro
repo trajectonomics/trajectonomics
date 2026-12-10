@@ -130,8 +130,9 @@ const verification = verificationMetas({
 					{verification.map((meta) => (
 						<meta name={meta.name} content={meta.content} />
 					))}
-					{/* Data, not a program: ADR 0005 keeps JSON-LD outside the Program JavaScript budget. */}
-					<script type="application/ld+json" set:html={structuredData} />
+					{/* Data, not a program: ADR 0005 keeps JSON-LD outside the Program JavaScript budget.
+					    Still gated on `scripts`: a page that ships no script ships no script element at all. */}
+					{scripts ? <script type="application/ld+json" set:html={structuredData} /> : null}
 				</>
 			) : (
 				<meta name="robots" content="noindex" />
