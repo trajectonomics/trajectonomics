@@ -106,12 +106,7 @@ fn the_loading_capability_belongs_to_the_main_window_without_a_remote_origin() {
         .map(|(_, capability)| capability)
         .expect("loading.json is missing");
     assert_eq!(strings(&loading, "windows"), ["main"]);
-    assert!(
-        strings(&loading, "permissions")
-            .iter()
-            .any(|permission| permission == RETRY_COMMAND),
-        "loading.json does not grant {RETRY_COMMAND}"
-    );
+    assert_eq!(strings(&loading, "permissions"), [RETRY_COMMAND]);
     // No remote origin: the loopback Dashboard page in this same window is remote, so it
     // cannot call the retry command even though the window label matches.
     assert!(

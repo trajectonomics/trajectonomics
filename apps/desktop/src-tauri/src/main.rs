@@ -83,9 +83,6 @@ fn error_script(page_error: &StartPageError) -> String {
 }
 
 fn report(shared: &Shared, window: &WebviewWindow<tauri::Wry>, page_error: StartPageError) {
-    // The worker is done: clear the flag before the page shows "Try again", so the click
-    // can start the next run at once.
-    shared.starting.store(false, Ordering::SeqCst);
     if shared.smoke {
         eprintln!("smoke: failed {}", page_error.next_step);
         if let Some(detail) = &page_error.detail {
@@ -229,6 +226,10 @@ fn run_worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>) {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
                 if let Err(error) = window.navigate(url) {
+                    // The page never opened: stop the Dashboard and clear the slot, so
+                    // "Try again" can start it again instead of refusing as already open.
+                    let _ = supervisor.stop(Duration::from_secs(5));
+                    *shared.loopback.lock().unwrap_or_else(|error| error.into_inner()) = None;
                     report(
                         &shared,
                         &window,
