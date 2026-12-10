@@ -34,6 +34,13 @@
 	line-height: 1.6;
 }
 
+.openjot-review-link {
+	flex-basis: 100%;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
 .openjot-review-arrow {
 	width: 13px;
 	height: 13px;

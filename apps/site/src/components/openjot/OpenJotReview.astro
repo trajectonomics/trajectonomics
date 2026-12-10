@@ -36,9 +36,10 @@ const { dictionary } = Astro.props
 			</blockquote>
 			<figcaption class="openjot-review-meta text-muted-foreground">
 				<span>{dictionary.reviewAuthor}</span>
-				<span aria-hidden="true"> · </span>
-				<a class="openjot-link" href={OPENJOT_REVIEW_URL}>{dictionary.reviewLinkLabel}</a>
-				<ArrowUpRight class="openjot-review-arrow" />
+				<span class="openjot-review-link">
+					<a class="openjot-link" href={OPENJOT_REVIEW_URL}>{dictionary.reviewLinkLabel}</a>
+					<ArrowUpRight class="openjot-review-arrow" />
+				</span>
 			</figcaption>
 		</figure>
 	</div>

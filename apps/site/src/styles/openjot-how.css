@@ -42,14 +42,14 @@
 }
 
 .openjot-how-step-copy {
-	margin: 0;
+	margin: auto 0 0;
 	font-size: 15px;
 	line-height: 1.6;
 	text-wrap: pretty;
 }
 
 .openjot-how-note {
-	margin: 14px 0 0;
+	margin: 32px 0 0;
 	font-family: var(--font-meta);
 	font-size: 12px;
 	letter-spacing: 0.04em;

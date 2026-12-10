@@ -45,7 +45,7 @@ const alts = [dictionary.howSlipAlt, dictionary.howRowsAlt, dictionary.howSummar
 								<span class="how-step-name">{title}</span>
 							</p>
 							{shot !== undefined && (
-								<figure class="how-shot" data-how-shot>
+								<div class="how-shot" data-how-shot>
 									<img
 										class="how-shot-img"
 										src={shot.src}
@@ -55,7 +55,7 @@ const alts = [dictionary.howSlipAlt, dictionary.howRowsAlt, dictionary.howSummar
 										loading="lazy"
 										decoding="async"
 									/>
-								</figure>
+								</div>
 							)}
 							<p class="openjot-how-step-copy text-muted-foreground">{dictionary.howStepCopies[index]}</p>
 						</li>

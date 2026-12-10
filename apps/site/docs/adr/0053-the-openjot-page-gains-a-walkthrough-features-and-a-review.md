@@ -72,3 +72,26 @@ accepted findings amend the decision above:
   lightly edited, the English marked lightly edited and translated, and its link labelled as Thai.
 - **No capability card carries a mascot**; the chart robot by the heading is the section's one.
   The first and last cards stay wide text-only so the rows close exactly.
+
+## Amendment 3: alt accuracy and band borders (2026-12-11)
+
+A second review round (visual-first, accessibility/guards, truthfulness; the truthfulness lens found
+no false claim) amends the pictures and their words:
+
+- **Alt text describes the band that ships.** The summary alts no longer claim a month label the crop
+  cuts off, and name the By Category / By Tag tabs the band shows; the budget alt names the tabs and
+  both average-per-day figures; the scan alts walk the Info rows between the buttons and the Bank
+  Slips row, with the Thai row named as the Thai screen shows it. Salient alt words are pinned in
+  `openjot-dictionary.test.ts`, and the budget image's dimensions are asserted in the features test.
+- **Bands end on the next true border.** The budget band extends to the Total spending card's bottom
+  border, the summary band trims its next-row sliver and lifts to include the mascot whole, the scan
+  bands end at the Bank Slips row's bottom corners, and the records band takes the full width so its
+  date rail is whole instead of amputated.
+- **Step 1's words match its picture** (the Info screen's two scan entry points); the QR reading and
+  year range moved to capability 1 with their conditions: the 1-year scan is chosen when offered,
+  automatic scans cover the last 3 months, and the slip photo must still be in the album.
+- **Capability 4's copy matches its gauge picture** (left per day, 6 months compared including this
+  month); the treemap claim stays where its picture is (walkthrough step 3).
+- Step copies pin to a common baseline at desktop widths (`margin-top: auto`); the how-step
+  screenshot wrapper is a `<div>`, not a captionless `<figure>`; feature indices are `aria-hidden`;
+  the review's source link takes its own line so no separator orphans at a wrap.

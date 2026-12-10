@@ -83,6 +83,19 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
+	it("pins the salient words of each screenshot's alt text, so a recrop cannot drift from its words silently", () => {
+		const en = openJotDictionaryFor("en")
+		const th = openJotDictionaryFor("th")
+		expect(en.howSlipAlt).toContain("Bank Slips & Auto-Scan")
+		expect(en.howSummaryAlt).toContain("treemap")
+		expect(en.howSummaryAlt).not.toContain("Month")
+		expect(en.capabilityShotAlts[0] ?? "").toContain("average-per-day")
+		expect(th.howSlipAlt).toContain("สแกนสลิปและธนาคาร")
+		expect(th.howSummaryAlt).toContain("แผนภาพ")
+		expect(th.howSummaryAlt).not.toContain("เดือนนี้")
+		expect(th.capabilityShotAlts[0] ?? "").toContain("วงแหวน")
+	})
+
 	it("writes the root Language at openjot/, and Thai at th/openjot/", () => {
 		expect(openJotBuildFile("en")).toBe("openjot/index.html")
 		expect(openJotBuildFile("th")).toBe("th/openjot/index.html")

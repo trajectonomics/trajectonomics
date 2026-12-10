@@ -15,14 +15,14 @@ export const ENGLISH_OPENJOT_HOW: OpenJotHowWords = Object.freeze({
 		"The summary, at once",
 	] as const),
 	howStepCopies: Object.freeze([
-		"Scan from your album — QR and Thai text read on-device, up to a year back.",
+		"Two ways in from your album: scan E-slips, or import a slip photo.",
 		"Today's spending, each record sorted into its category.",
 		"Totals by category, at a glance.",
 	] as const),
 	howSampleNote: "Screenshots from the app Demo, with sample data",
 	howSlipAlt:
-		"The app's Info screen: Scan E-Slips and Import Slip Photo buttons at the top, and the Bank Slips & Auto-Scan row",
+		"The app's Info screen: Scan E-Slips and Import Slip Photo buttons at the top, then How to use, Account, Sync, Appearance & Theme and Calendar Settings rows, and the Bank Slips & Auto-Scan row at the bottom",
 	howRowsAlt: "Today's records sorted into categories, with amounts",
 	howSummaryAlt:
-		"Month spending total and a treemap of categories by share, with the top categories listed",
+		"Spending total and a treemap of categories by share, under By Category and By Tag tabs, with the top categories listed",
 })

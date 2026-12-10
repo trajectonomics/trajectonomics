@@ -59,7 +59,7 @@ const { dictionary, language } = Astro.props
 								},
 							]}
 						>
-							<span class="feature-index text-muted-foreground tabular-nums">
+							<span class="feature-index text-muted-foreground tabular-nums" aria-hidden="true">
 								{String(index + 1).padStart(2, "0")}
 							</span>
 							<span class="feature-title">{title}</span>
