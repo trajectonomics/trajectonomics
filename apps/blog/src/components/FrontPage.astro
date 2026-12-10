@@ -27,7 +27,10 @@ const entries = (await readPosts()).map((post) => {
 	return { post, translation, path: postPagePath(post, language) }
 })
 const groups = filterGroups(entries.map((entry) => entry.post))
-const [featured, ...rest] = entries
+// Feature the newest Post written in this tree's Language; no Post in that Language
+// (or no Posts at all) keeps the plain newest-first pick rather than an empty slot.
+const featured = entries.find((entry) => entry.post.languages.includes(language)) ?? entries[0]
+const rest = entries.filter((entry) => entry !== featured)
 // The front page links each product's hub from its heading row, beside the filter bar.
 const hubs = HUB_PRODUCTS.map((product) => hubView(product, language))
 const languagePaths = perLanguage((tree) => treePath(tree, BLOG_PATH))
