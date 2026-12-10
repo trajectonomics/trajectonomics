@@ -57,15 +57,11 @@ function unparsed(exitCode: number, message: string): ErrorBody {
  * a failure, whatever its stdout holds.
  */
 export function decodeRead<T>(argv: string[], captured: Captured, schema: z.ZodType<T>): Read<T> {
+	if (captured.code !== 0 && envelopeOf(captured.stderr)?.success) return failure(argv, captured)
 	const parsed = parseJson(captured.stdout)
 	if (parsed.ok) {
 		const checked = schema.safeParse(parsed.value)
-		if (checked.success) {
-			if (captured.code !== 0 && envelopeOf(captured.stderr)?.success) {
-				return failure(argv, captured)
-			}
-			return { argv, ok: true, data: checked.data }
-		}
+		if (checked.success) return { argv, ok: true, data: checked.data }
 		if (captured.code !== 0) return failure(argv, captured)
 		return mismatch(argv, describe(checked.error.issues[0] ?? { path: [], message: "invalid" }))
 	}
