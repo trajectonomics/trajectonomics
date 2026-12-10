@@ -26,8 +26,15 @@ impl fmt::Display for LocateError {
 impl std::error::Error for LocateError {}
 
 /// The program names this app looks for, newest first: `openretire`, then the `traj` an earlier
-/// install left in place.
-const NAMES: [&str; 2] = ["openretire", "traj"];
+/// install left in place. On Windows the installed binaries carry the `.exe` suffix instead, so
+/// the bare names would never match a real install there.
+fn program_names(windows: bool) -> &'static [&'static str] {
+    if windows {
+        &["openretire.exe", "traj.exe"]
+    } else {
+        &["openretire", "traj"]
+    }
+}
 
 /// Find `openretire` (or the `traj` alias) in the override, then on `PATH`, then in `~/.local/bin`.
 ///
@@ -40,6 +47,17 @@ pub fn locate_traj(
     home: Option<PathBuf>,
     is_executable: &dyn Fn(&Path) -> bool,
 ) -> Result<PathBuf, LocateError> {
+    locate_traj_on(cfg!(windows), override_path, path_var, home, is_executable)
+}
+
+fn locate_traj_on(
+    windows: bool,
+    override_path: Option<OsString>,
+    path_var: Option<OsString>,
+    home: Option<PathBuf>,
+    is_executable: &dyn Fn(&Path) -> bool,
+) -> Result<PathBuf, LocateError> {
+    let names = program_names(windows);
     if let Some(override_path) = override_path {
         let path = PathBuf::from(override_path);
         return if is_executable(&path) {
@@ -50,7 +68,7 @@ pub fn locate_traj(
     }
 
     if let Some(path_var) = path_var {
-        for name in NAMES {
+        for &name in names {
             for directory in std::env::split_paths(&path_var) {
                 let candidate = directory.join(name);
                 if is_executable(&candidate) {
@@ -62,7 +80,7 @@ pub fn locate_traj(
 
     if let Some(home) = home {
         let bin = home.join(".local").join("bin");
-        for name in NAMES {
+        for &name in names {
             let candidate = bin.join(name);
             if is_executable(&candidate) {
                 return Ok(candidate);
@@ -183,6 +201,92 @@ mod tests {
         )
         .unwrap();
         assert_eq!(found, PathBuf::from("/home/someone/.local/bin/openretire"));
+    }
+
+    #[test]
+    fn program_names_are_bare_on_unix_and_exe_on_windows() {
+        assert_eq!(program_names(false), ["openretire", "traj"].as_slice());
+        assert_eq!(
+            program_names(true),
+            ["openretire.exe", "traj.exe"].as_slice()
+        );
+    }
+
+    #[test]
+    fn openretire_exe_on_path_wins_over_a_traj_exe_earlier_on_it() {
+        let path = OsString::from("/old:/new");
+        let found = locate_traj_on(
+            true,
+            None,
+            Some(path),
+            None,
+            &executable_in(&["/old/traj.exe", "/new/openretire.exe"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/new/openretire.exe"));
+    }
+
+    #[test]
+    fn a_traj_exe_only_path_still_runs_on_windows() {
+        let found = locate_traj_on(
+            true,
+            None,
+            Some(OsString::from("/usr/bin")),
+            None,
+            &executable_in(&["/usr/bin/traj.exe"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/usr/bin/traj.exe"));
+    }
+
+    #[test]
+    fn bare_names_do_not_match_on_windows() {
+        let error = locate_traj_on(
+            true,
+            None,
+            Some(OsString::from("/usr/bin")),
+            Some(PathBuf::from("/home/someone")),
+            &executable_in(&[
+                "/usr/bin/openretire",
+                "/usr/bin/traj",
+                "/home/someone/.local/bin/openretire",
+                "/home/someone/.local/bin/traj",
+            ]),
+        )
+        .unwrap_err();
+        assert_eq!(error, LocateError::NotFound);
+    }
+
+    #[test]
+    fn a_windows_path_miss_falls_through_to_the_home_directory() {
+        let found = locate_traj_on(
+            true,
+            None,
+            Some(OsString::from("/usr/bin")),
+            Some(PathBuf::from("/home/someone")),
+            &executable_in(&["/home/someone/.local/bin/traj.exe"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/home/someone/.local/bin/traj.exe"));
+    }
+
+    #[test]
+    fn the_windows_home_directory_prefers_openretire_exe() {
+        let found = locate_traj_on(
+            true,
+            None,
+            None,
+            Some(PathBuf::from("/home/someone")),
+            &executable_in(&[
+                "/home/someone/.local/bin/openretire.exe",
+                "/home/someone/.local/bin/traj.exe",
+            ]),
+        )
+        .unwrap();
+        assert_eq!(
+            found,
+            PathBuf::from("/home/someone/.local/bin/openretire.exe")
+        );
     }
 
     #[test]
