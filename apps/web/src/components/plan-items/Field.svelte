@@ -75,7 +75,7 @@ const described = $derived(describedBy(id, { hint, problem, masked }))
 			bind:value
 			aria-invalid={problem ? "true" : undefined}
 			aria-describedby={described}
-			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+			class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		>
 			{#each choices as option (option.value)}
 				<option value={option.value}>{option.label}</option>
@@ -97,7 +97,7 @@ const described = $derived(describedBy(id, { hint, problem, masked }))
 			autocomplete="off"
 			aria-invalid={problem ? "true" : undefined}
 			aria-describedby={described}
-			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+			class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		/>
 	{/if}
 	{#if masked}<span id="{id}-masked" class="sr-only">Amount hidden. Select the field to see and edit it.</span>{/if}

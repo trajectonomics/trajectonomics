@@ -123,7 +123,7 @@ describe("the Chance page's futures", () => {
 			props: { futures: futuresViewOf(chance), plan: "base", currency: "THB", futureMoney: false },
 		}).body
 		expect(body).toContain('aria-label="About every future"')
-		expect(body).toContain("futures ran out of money before the Horizon")
+		expect(body).toContain("futures ran out of money before the plan ends")
 		expect(body).not.toContain("data-info-tip-body")
 	})
 })

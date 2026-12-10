@@ -1,9 +1,10 @@
 /*
- * The download section (below the hero): one bordered card per platform on the muted surface, each
- * with a plain-text name (no heading deeper than h2, ADR 0012), one note and its direct downloads.
- * The primary download takes the hero's filled link and the second the outlined one. The visitor's
- * own platform group, marked `data-recommended` by the section's script, gains an accent border and
- * its badge; with no script the badge stays hidden and every link still works.
+ * Below the hero: one bordered card per platform on the muted surface, each with a plain-text name
+ * (no heading deeper than h2, ADR 0012), one note and its direct downloads. Every download is
+ * outlined like `window-exit`, except the primary of the visitor's own platform group, marked
+ * `data-recommended` by the section's script, which alone is filled. That group also gains the
+ * accent border and badge, and comes first on a narrow screen; with no script the badge stays
+ * hidden, no button in the section is filled and every link still works.
  */
 
 .download-platforms {
@@ -25,6 +26,12 @@
 	}
 }
 
+@media (width < 48rem) {
+	.download-platform[data-recommended] {
+		order: -1;
+	}
+}
+
 .download-platform {
 	display: flex;
 	flex-direction: column;
@@ -34,6 +41,13 @@
 
 .download-platform[data-recommended] {
 	box-shadow: inset 0 0 0 1px var(--ds-color-accent);
+}
+
+/* Filled only on the visitor's own platform; elsewhere closing-primary stays window-exit outlined. */
+.download-platform[data-recommended] .closing-primary {
+	border-color: var(--ds-color-primary);
+	background: var(--ds-color-primary);
+	color: var(--ds-color-primary-foreground);
 }
 
 .download-platform-head {
@@ -79,6 +93,13 @@
 	gap: 12px;
 	margin-top: auto;
 	padding-top: 8px;
+}
+
+/* The labels name platform and package, so they wrap inside the button instead of being
+   clipped by the grid's overflow on a narrow card. */
+.download-actions a {
+	white-space: normal;
+	text-align: center;
 }
 
 .download-verify {

@@ -130,25 +130,9 @@ input:focus {
   text-transform: uppercase;
 }
 
-dl {
-  display: grid;
-  gap: 4px;
-  grid-template-columns: 92px 1fr;
-  margin: 0;
-}
-
-dt {
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-dd {
+.what p {
   margin: 0;
   font-size: 0.82rem;
-  max-height: 60px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .notice {
@@ -212,7 +196,7 @@ body.sending #feedback-form {
   opacity: 0.75;
 }
 
-/* Once sent, the receipt line is the only thing left to read. */
+/* Once sent, the sent line is the only thing left to read. */
 body.sent .what {
   display: none;
 }

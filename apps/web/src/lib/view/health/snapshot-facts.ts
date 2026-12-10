@@ -12,7 +12,7 @@ export function snapshotFacts(snapshot: Snapshot): readonly FactLine[] {
 	const { params } = snapshot
 	return [
 		{ label: "As-of", value: formatDate(params.asOf) },
-		{ label: "Horizon", value: formatDate(params.horizon) },
+		{ label: "Plan ends", value: formatDate(params.horizon) },
 		{ label: "Plans", value: listOf(params.scenarios, "None") },
 		{
 			label: "Compared",

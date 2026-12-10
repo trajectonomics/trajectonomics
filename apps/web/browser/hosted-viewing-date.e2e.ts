@@ -10,7 +10,7 @@ test("the hosted Demo keeps the viewing menu on, and writes only the address", a
 	await openHosted(page, "/tax/", "?at=2030-06")
 	await expect(page.getByRole("group", { name: "Viewing date" })).toBeVisible()
 	await expect(viewingInput(page)).toBeEnabled()
-	await expect(viewingInput(page)).toHaveValue("2030")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2030")
 
 	await typeViewing(page, "2031-06")
 	await expect(page).toHaveURL(/[?&]at=2031-12/)

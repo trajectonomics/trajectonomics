@@ -72,7 +72,7 @@ export function milestones(rows: Rows<"milestones">): ReportTable {
 	type Row = Rows<"milestones">[number]
 	return build(
 		"milestones",
-		"Milestones",
+		"Life dates",
 		[
 			text("id", (r: Row) => r.id),
 			text("reached", (r: Row) => r.reached),

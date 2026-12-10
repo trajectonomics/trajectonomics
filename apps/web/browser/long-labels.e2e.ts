@@ -43,7 +43,7 @@ test("the Milestones What-if panel wraps an 80-character name at 360px", async (
 	// One switch opens the session, and no reload follows: the client keeps it across the page change.
 	await page.getByRole("switch").first().click()
 	await page.getByRole("button", { name: "Open the menu" }).click()
-	await page.getByRole("link", { name: "Milestones" }).click()
+	await page.getByRole("link", { name: "Life dates" }).click()
 	const panel = page.getByRole("region", { name: "What-if on base" })
 	await expect(panel.getByText(LONG)).toBeVisible()
 	// The Milestones timeline wraps the name itself; this panel must wrap its own copy too.

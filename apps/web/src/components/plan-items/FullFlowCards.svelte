@@ -56,7 +56,7 @@ let {
 						type="button"
 						aria-label="Edit {currentItemText("flow", card.id)}"
 						onclick={() => onEdit(card.id)}
-						class="shrink-0 rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						class="shrink-0 rounded-md border border-input px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						Edit
 					</button>

@@ -39,10 +39,19 @@ export function fillClass(index: number): string {
 	return WIDE_FILLS[index % WIDE_FILLS.length] ?? "fill-primary"
 }
 
+/**
+ * The second round's opacity and a faded (part-period) bar's, by colour in `WIDE_FILLS` order. Each colour is
+ * held at the lowest opacity that still clears 3:1 on cream (#faf7f0): the dark primary needs least, the ring
+ * most. A faded bar stays under both rounds of its own colour, and the second round under the first.
+ */
+const SECOND_ROUND = [0.6, 0.85, 0.8, 0.88] as const
+const FADED = [0.5, 0.78, 0.7, 0.82] as const
+
 /** The opacity of a bar or band: the palette's second round is lighter, so no colour is used twice alike. */
 export function fillOpacity(index: number, faded = false): number {
-	const base = index >= WIDE_FILLS.length ? 0.5 : 0.9
-	return faded ? base * 0.45 : base
+	const at = index % WIDE_FILLS.length
+	if (faded) return FADED[at] ?? 0.82
+	return index >= WIDE_FILLS.length ? (SECOND_ROUND[at] ?? 0.88) : 0.9
 }
 
 /** The dash pattern of a series: solid, dashed, dotted, or both (a dash and a dot), so four lines of one colour tell apart. */

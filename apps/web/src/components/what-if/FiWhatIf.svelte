@@ -14,7 +14,7 @@ const triple = $derived(lens.compare === null ? null : figureOf(lens.compare, "f
 </script>
 
 {#if triple}
-	<WhatIfPanel plan={lens.plan} intro="The FI date with the session's changes.">
+	<WhatIfPanel plan={lens.plan} intro="When you can stop, with the session's changes.">
 		<FigureList triples={[triple]} />
 	</WhatIfPanel>
 {/if}

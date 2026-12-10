@@ -5,6 +5,7 @@ import { viewingMonth, viewingRange } from "../../lib/view/viewing-date/range"
 import TaxPanel from "../tax/TaxPanel.svelte"
 import TaxSteps from "../tax/TaxSteps.svelte"
 import PageShell from "../ui/PageShell.svelte"
+import SiteLink from "../ui/SiteLink.svelte"
 
 interface Props {
 	/** The Scenario the address bar asks for, read by the route file. */
@@ -26,6 +27,13 @@ let { scenario, returned, onReturn, at }: Props = $props()
 		{@const range = viewingRange(snapshot.params)}
 		{#snippet steps(plan: string, filer: string | null)}
 			<TaxSteps {snapshot} {plan} {filer} month={viewingMonth(at, range)} />
+			<p class="text-sm">
+				<SiteLink
+					href="/settings/tax/"
+					class="rounded-md underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>Change my tax details</SiteLink
+				>
+			</p>
 		{/snippet}
 		<TaxPanel
 			names={snapshot.params.scenarios}

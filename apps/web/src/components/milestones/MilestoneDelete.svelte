@@ -22,7 +22,7 @@ const called = $derived(currentItemText("milestone", id))
 const refused = $derived(milestoneReferences(plan.doc, id))
 const source = $derived(actionSource("milestone-delete", id))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 
 /** Deletes the Milestone as one Edit of the document without it; the drawer closes when the write ran. */
 async function remove(): Promise<void> {

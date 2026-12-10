@@ -36,7 +36,7 @@ describe("a tax year that ends mid-month", () => {
 				const choice = choices.find((one) => one.id === `tax-year:${year.from}`)
 				expect(choice).toBeDefined()
 				expect(taxYearClosed(UK, choice?.month ?? "", asOf, date)).toStartWith(
-					`6 Apr ${year.from.slice(0, 4)}`,
+					`Tax year 6 Apr ${year.from.slice(0, 4)}`,
 				)
 			})
 		}
@@ -124,11 +124,11 @@ describe("the tax years in the viewing menu", () => {
 		expect(taxYearMonth(Y2027, YEARS, "2026-10", { ...RANGE, last: "2027-06" })).toBe("2027-06")
 	})
 
-	test("the closed label marks the As-of year, and a month outside the years reads the nearest one", () => {
-		expect(taxYearClosed(YEARS, "2026-10", "2026-10")).toBe("2026 · this year")
-		expect(taxYearClosed(YEARS, "2026-03", "2026-10")).toBe("2026 · this year")
-		expect(taxYearClosed(YEARS, "2027-06", "2026-10")).toBe("2027")
-		expect(taxYearClosed(YEARS, "2024-11", "2026-10")).toBe("2025")
+	test("the closed label names the tax year, and a month outside the years reads the nearest one", () => {
+		expect(taxYearClosed(YEARS, "2026-10", "2026-10")).toBe("Tax year 2026")
+		expect(taxYearClosed(YEARS, "2026-03", "2026-10")).toBe("Tax year 2026")
+		expect(taxYearClosed(YEARS, "2027-06", "2026-10")).toBe("Tax year 2027")
+		expect(taxYearClosed(YEARS, "2024-11", "2026-10")).toBe("Tax year 2025")
 	})
 
 	test("drops a year whose month is outside the range", () => {

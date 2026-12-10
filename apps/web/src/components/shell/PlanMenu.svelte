@@ -62,7 +62,7 @@ function onKeydown(event: KeyboardEvent): void {
 	aria-label="Plans"
 	tabindex="-1"
 	onkeydown={onKeydown}
-	class="absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-64 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
+	class="absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-64 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-card p-1 shadow-sm"
 >
 	<PlanMenuList {names} {rows} {selected} {onChange} {editable} {onClose} />
 </div>

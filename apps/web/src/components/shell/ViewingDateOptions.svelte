@@ -33,7 +33,7 @@ $effect(() => {
 	id="viewing-date-list"
 	role="listbox"
 	aria-label="Viewing dates"
-	class="absolute top-full right-0 z-30 mt-1 max-h-[60vh] w-64 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-card p-1 shadow-lg"
+	class="absolute top-full right-0 z-30 mt-1 max-h-[60vh] w-64 max-w-[80vw] overflow-y-auto rounded-md border border-border bg-card p-1 shadow-sm"
 	onpointerdown={(event) => event.preventDefault()}
 >
 	{#each options as option, index (option.id)}

@@ -69,8 +69,10 @@ function keydown(event: KeyboardEvent): void {
 </script>
 
 <!-- One searchable menu for the viewing date (web ADR 0039), at the right of the plan button in the top bar. -->
-<div data-viewing-date role="group" aria-label="Viewing date" class="relative shrink-0 print:hidden">
-	<label class="sr-only" for="viewing-date-input">Viewing date</label>
+<div data-viewing-date role="group" aria-label="Viewing date" class="relative flex shrink-0 items-center gap-2 print:hidden">
+	<label class="text-sm text-muted-foreground" for="viewing-date-input"
+		>Viewing <span class="sr-only">date</span></label
+	>
 	<input
 		bind:this={input}
 		id="viewing-date-input"
@@ -80,7 +82,7 @@ function keydown(event: KeyboardEvent): void {
 		aria-expanded={listed}
 		aria-controls={listed ? "viewing-date-list" : undefined}
 		aria-activedescendant={active >= 0 ? `viewing-date-option-${active}` : undefined}
-		class="w-36 min-w-0 rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="w-36 min-w-0 rounded-md border border-input bg-card px-2 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		value={shown}
 		onfocus={() => {
 			open = true

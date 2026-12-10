@@ -19,7 +19,7 @@ const dateLine = $derived(`The earliest month earned income could stop: ${model.
 	{#if lead}
 		<p class="sr-only">{dateLine}</p>
 	{:else}
-		<Stat label="FI date" secondary={dateLine}>
+		<Stat label="When you can stop" secondary={dateLine}>
 			{#snippet value()}{model.month}{/snippet}
 		</Stat>
 	{/if}

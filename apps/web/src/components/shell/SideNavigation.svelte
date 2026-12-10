@@ -66,6 +66,6 @@ $effect(() => {
 		tabindex="-1"
 		aria-label="Close the menu"
 		onclick={close}
-		class="fixed inset-0 z-30 cursor-default bg-black/40 lg:hidden"
+		class="fixed inset-0 z-30 cursor-default bg-black/30 lg:hidden"
 	></button>
 {/if}

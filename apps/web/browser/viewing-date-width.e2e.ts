@@ -26,9 +26,9 @@ test("at 360px the tax-year menu fits with no sideways scroll", async ({ page })
 	expect(box?.menuRight, "the menu's right edge").toBeLessThanOrEqual((box?.width ?? 0) + 0.5)
 	expect(box?.barRight, "the top bar's right edge").toBeLessThanOrEqual((box?.width ?? 0) + 0.5)
 
-	// The longest closed label, "2026 · this year", must still fit a 360px phone.
+	// The closed tax-year label, "Tax year 2026", must still fit a 360px phone.
 	await openDemo(page, "/tax/")
-	await expect(viewingInput(page)).toHaveValue("2026 · this year")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026")
 	const asOfFit = await measureOverflow(page, true)
 	expect(asOfFit.scrollWidth, "the As-of page's scroll width").toBeLessThanOrEqual(
 		asOfFit.innerWidth,

@@ -33,7 +33,7 @@ describe("the Plan's tab strip", () => {
 			"Income",
 			"Expenses",
 			"Assets and debts",
-			"Milestones",
+			"Life dates",
 			"Tax",
 		])
 	})

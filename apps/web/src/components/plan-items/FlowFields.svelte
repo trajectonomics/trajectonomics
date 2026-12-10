@@ -56,7 +56,9 @@ const endHint = $derived.by(() => {
 	const once = "A once Flow ends when it starts."
 	const household = "The household sets this date, so it cannot be cleared here."
 	if (anchors.end === null)
-		return draft.frequency === "once" ? once : "YYYY-MM-DD, or empty to run to the horizon"
+		return draft.frequency === "once"
+			? once
+			: "YYYY-MM-DD, or leave empty to run to the end of the plan"
 	return draft.frequency === "once" ? `${once} ${household}` : household
 })
 </script>

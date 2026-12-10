@@ -41,5 +41,5 @@ const anchors = $derived([
 	<Field id="move-date" label="Date" hint="YYYY-MM-DD" bind:value={draft.date} problem={shown.at("start")} />
 {/if}
 {#if draft.frequency !== "once"}
-	<Field id="move-end" label="Ends" hint="YYYY-MM-DD, or empty to run to the horizon" bind:value={draft.end} problem={shown.at("end")} />
+	<Field id="move-end" label="Ends" hint="YYYY-MM-DD, or leave empty to run to the end of the plan" bind:value={draft.end} problem={shown.at("end")} />
 {/if}

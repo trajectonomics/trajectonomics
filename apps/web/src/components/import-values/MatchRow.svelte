@@ -27,7 +27,7 @@ const groups = $derived([...new Set(targets.map((target) => target.group))])
 		{id}
 		value={session.matches[source.key] ?? ""}
 		onchange={(event) => session.choose(source.key, event.currentTarget.value)}
-		class="w-full min-w-0 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+		class="w-full min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 	>
 		<option value="">Choose an account</option>
 		<option value={SKIP}>Skip</option>

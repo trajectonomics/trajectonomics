@@ -14,7 +14,7 @@ interface Props {
 let { kind, noun, open }: Props = $props()
 const busy = $derived(editSession.busy)
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 </script>
 
 <div class="flex flex-wrap gap-2">

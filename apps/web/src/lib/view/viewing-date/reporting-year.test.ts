@@ -46,10 +46,10 @@ describe("the Reporting-year menu", () => {
 		expect(reportingYearMonth(2027, 4, APRIL)).toBe("2028-03")
 	})
 
-	test("the closed words say this year only for the year holding the As-of", () => {
-		expect(reportingYearClosed("2026-10", RANGE, 1)).toBe("2026 · this year")
-		expect(reportingYearClosed("2027-03", RANGE, 1)).toBe("2027")
-		expect(reportingYearClosed("2027-02", APRIL, 4)).toBe("2026–27 · this year")
+	test("the closed words name the Reporting year and its basis", () => {
+		expect(reportingYearClosed("2026-10", RANGE, 1)).toBe("Reporting year 2026")
+		expect(reportingYearClosed("2027-03", RANGE, 1)).toBe("Reporting year 2027")
+		expect(reportingYearClosed("2027-02", APRIL, 4)).toBe("Reporting year 2026–27 · from April")
 	})
 
 	test("a typed year or month jumps to its Reporting year; other text filters", () => {

@@ -62,7 +62,7 @@ function onInput(event: Event & { currentTarget: HTMLInputElement }): void {
 		autocomplete="off"
 		aria-invalid={problem ? "true" : undefined}
 		aria-describedby={describedBy}
-		class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+		class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 	/>
 	{#if masked}<span id="value-{row.id}-masked" class="sr-only">Amount hidden. Select the field to see and edit it.</span>{/if}
 	{#if row.owed}<p id="value-{row.id}-owed" class="text-xs text-muted-foreground">{OWED_HINT}</p>{/if}

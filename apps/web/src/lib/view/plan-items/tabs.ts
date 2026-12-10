@@ -15,7 +15,7 @@ export const PLAN_TABS = [
 	{ id: "income", label: "Income" },
 	{ id: "expenses", label: "Expenses" },
 	{ id: "assets", label: "Assets and debts" },
-	{ id: "milestones", label: "Milestones" },
+	{ id: "milestones", label: "Life dates" },
 	{ id: "tax", label: "Tax" },
 ] as const satisfies readonly { readonly id: PlanTab; readonly label: string }[]
 

@@ -46,7 +46,7 @@ let {
 	onOpen,
 }: Props = $props()
 const classes = $derived(
-	`flex h-full w-full flex-col justify-start rounded-lg border border-border bg-transparent p-3 text-left${onOpen === undefined ? "" : " hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"}${off ? " opacity-60" : ""}`,
+	`flex h-full w-full flex-col justify-start rounded-lg border border-input bg-transparent p-3 text-left${onOpen === undefined ? "" : " hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"}${off ? " opacity-60" : ""}`,
 )
 </script>
 

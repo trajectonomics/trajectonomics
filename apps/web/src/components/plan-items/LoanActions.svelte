@@ -13,7 +13,7 @@ interface Props {
 /** A loan card's Edit and Pay extra controls, which only an editable page draws. */
 let { title, editable, actions, pay, onEdit, onPay }: Props = $props()
 const button =
-	"rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"rounded-md border border-input px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 {#if editable && (actions || pay)}

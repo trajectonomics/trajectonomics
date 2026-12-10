@@ -18,7 +18,7 @@ describe("ChanceFocus", () => {
 		expect(body).toContain("96.5%")
 		expect(body).toContain("To 2053 · 193 of 200")
 		expect(body.match(/fill-success/g)?.length).toBe(193)
-		expect(body.match(/stroke-muted-foreground\/40/g)?.length).toBe(7)
+		expect(body.match(/stroke-muted-foreground\/70/g)?.length).toBe(7)
 		expect(body).toContain("h-[240px]")
 		expect(body).not.toContain("data-primary-action")
 	})

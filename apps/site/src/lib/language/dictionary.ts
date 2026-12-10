@@ -90,10 +90,8 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly downloadWindowsMsi: string
 	readonly downloadMacAppleSilicon: string
 	readonly downloadMacIntel: string
-	/** The verify line's words before its command: where the checksums are. */
+	/** The verify line's plain sentence: compare a download with the checksums on the release page. */
 	readonly downloadVerify: string
-	/** The verify line's command, shown as code. */
-	readonly downloadVerifyCommand: string
 	/** The verify line's link to the release page: every download, with checksums. */
 	readonly downloadAllDownloads: string
 	/** The small label above the FAQ heading. */

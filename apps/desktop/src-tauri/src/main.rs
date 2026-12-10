@@ -39,7 +39,35 @@ fn is_executable(path: &Path) -> bool {
     }
 }
 
+/// The help page the splash links to when the Dashboard cannot open.
+const DOCS_URL: &str = "https://trajectonomics.com/docs";
+
+/// The one plain sentence the splash shows for a locate failure: no paths, flags or detail.
+/// The detail itself goes to stderr (see the call sites), where only a developer reads it.
+fn plain_locate_error(error: &LocateError) -> &'static str {
+    match error {
+        LocateError::NotFound => {
+            "OpenRetire could not find its bundled engine. Reinstall OpenRetire."
+        }
+        LocateError::OverrideNotExecutable(_) => {
+            "OpenRetire found its engine but could not run it."
+        }
+    }
+}
+
+/// The one plain sentence the splash shows for a start failure, by kind: no exit codes,
+/// stderr dumps or paths.
+fn plain_start_error(error: &StartError) -> &'static str {
+    match error {
+        StartError::Spawn(_) => "OpenRetire could not start on this computer.",
+        StartError::Exited { .. } => "OpenRetire closed before the Dashboard was ready.",
+        StartError::Timeout { .. } => "OpenRetire took too long to start.",
+        StartError::Stopped => "OpenRetire was stopped before the Dashboard was ready.",
+    }
+}
+
 /// The `openretire` command this app runs, located one way for the worker and for feedback.
+/// The bundled sidecar beside this executable outranks `PATH` (see `locate_traj`).
 fn locate_app_traj() -> Result<PathBuf, LocateError> {
     locate_traj(
         std::env::var_os("TRAJ_DESKTOP_TRAJ"),
@@ -67,9 +95,13 @@ fn shutdown(shared: &Shared) {
 
 fn error_script(message: &str) -> String {
     let message = serde_json::to_string(message)
-        .unwrap_or_else(|_| "\"Could not start the Dashboard.\"".to_owned());
+        .unwrap_or_else(|_| "\"OpenRetire could not start on this computer.\"".to_owned());
+    let docs = serde_json::to_string(DOCS_URL)
+        .unwrap_or_else(|_| "\"https://trajectonomics.com/docs\"".to_owned());
+    // The sentence, the help link and the next step are built with DOM APIs and textContent
+    // only: nothing interpolated is ever parsed as markup.
     format!(
-        "(() => {{ const apply = () => {{ const e = document.getElementById('error'); if (e) e.textContent = {message}; document.body && document.body.classList.add('failed'); }}; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', apply) : apply(); }})()"
+        r##"(() => {{ const apply = () => {{ const heading = document.getElementById('heading'); if (heading) heading.textContent = "OpenRetire couldn't open"; const e = document.getElementById('error'); if (e) {{ e.textContent = ''; const sentence = document.createElement('p'); sentence.textContent = {message}; e.appendChild(sentence); const help = document.createElement('p'); const link = document.createElement('a'); link.href = {docs}; link.textContent = 'OpenRetire help'; help.appendChild(link); e.appendChild(help); const again = document.createElement('p'); again.textContent = 'Close this window and open OpenRetire again.'; e.appendChild(again); }} if (document.body) document.body.classList.add('failed'); }}; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', apply) : apply(); }})()"##
     )
 }
 
@@ -152,15 +184,10 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
     }
     let traj = match locate_app_traj() {
         Ok(path) => path,
-        Err(LocateError::NotFound) => {
-            return report(
-                &shared,
-                &window,
-                smoke,
-                "OpenRetire needs the openretire command. Install it from https://trajectonomics.com/docs and open this app again.",
-            );
+        Err(error) => {
+            eprintln!("openretire locate failed: {error}");
+            return report(&shared, &window, smoke, plain_locate_error(&error));
         }
-        Err(error) => return report(&shared, &window, smoke, &error.to_string()),
     };
     *shared
         .traj
@@ -192,7 +219,10 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
     };
     let mut supervisor = match spawn(&dashboard_args(today)) {
         Some(Ok(supervisor)) => supervisor,
-        Some(Err(error)) => return report(&shared, &window, smoke, &error.to_string()),
+        Some(Err(error)) => {
+            eprintln!("openretire spawn failed: {error}");
+            return report(&shared, &window, smoke, plain_start_error(&error));
+        }
         None => return,
     };
     let mut retried = false;
@@ -203,11 +233,12 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                 let url = match Url::parse(&ready) {
                     Ok(url) => url,
                     Err(error) => {
+                        eprintln!("openretire ready line gave an invalid URL: {error}");
                         return report(
                             &shared,
                             &window,
                             smoke,
-                            &format!("The Dashboard gave an invalid URL: {error}"),
+                            "OpenRetire could not open the Dashboard.",
                         );
                     }
                 };
@@ -216,11 +247,12 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
                 if let Err(error) = window.navigate(url) {
+                    eprintln!("could not open the Dashboard: {error}");
                     report(
                         &shared,
                         &window,
                         smoke,
-                        &format!("Could not open the Dashboard: {error}"),
+                        "OpenRetire could not open the Dashboard.",
                     );
                 }
                 return;
@@ -238,17 +270,19 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                     supervisor = match spawn(&dashboard_args_without_household(today)) {
                         Some(Ok(supervisor)) => supervisor,
                         Some(Err(error)) => {
-                            return report(&shared, &window, smoke, &error.to_string());
+                            eprintln!("openretire spawn failed: {error}");
+                            return report(&shared, &window, smoke, plain_start_error(&error));
                         }
                         None => return,
                     };
                     continue;
                 }
+                eprintln!("openretire did not start: {error}");
                 let message = match &error {
                     StartError::Exited { stderr, .. } if stderr.contains("ledger_missing") => {
-                        "There is no ledger yet. Run `openretire init` in a terminal, then open this app again."
+                        "There is no ledger yet. The help page shows how to create one."
                     }
-                    _ => return report(&shared, &window, smoke, &error.to_string()),
+                    _ => return report(&shared, &window, smoke, plain_start_error(&error)),
                 };
                 report(&shared, &window, smoke, message);
                 return;

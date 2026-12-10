@@ -24,7 +24,7 @@ const held = $derived(entry !== null)
 const shown = $derived(canEditEntry(entry, plan.doc, plan.household))
 const called = $derived(currentItemText("milestone", id))
 const button =
-	"rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 
 /** Opens the drawer on Delete. A refusal from an earlier write is forgotten, so it never shows on this one. */
 function ask(): void {

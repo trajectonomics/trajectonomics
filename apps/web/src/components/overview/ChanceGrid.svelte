@@ -10,10 +10,12 @@ interface Props {
 	 * the percent and the counts beside it.
 	 */
 	size?: "sm" | "lg"
+	/** The year the plan has to last to, written over the grid as "Lasts to {endYear} · …"; null writes no label. */
+	endYear?: string | null
 }
 
 /** The markets the answer held on: one square each, the first ones filled. The heading says the counts. */
-let { counts, size = "sm" }: Props = $props()
+let { counts, size = "sm", endYear = null }: Props = $props()
 const squares = $derived(Array.from({ length: counts.paths }, (_, index) => index))
 /** The focus grid's own box: 1000 units wide and 240 tall, scaled to the page's width by the SVG. */
 const BOX = { width: 1000, height: 240 }
@@ -29,7 +31,11 @@ function squareAt(index: number): { x: number; y: number } {
 }
 </script>
 
-{#if size === "lg"}
+<div class="space-y-1">
+	{#if endYear !== null}
+		<p class="text-sm text-muted-foreground">Lasts to {endYear} · {counts.succeeded} of {counts.paths}</p>
+	{/if}
+	{#if size === "lg"}
 	<svg
 		aria-hidden="true"
 		viewBox="0 0 {BOX.width} {BOX.height}"
@@ -47,7 +53,7 @@ function squareAt(index: number): { x: number; y: number } {
 				stroke-width="1"
 				class={index < counts.succeeded
 					? "fill-success print:fill-foreground/20"
-					: "fill-none stroke-muted-foreground/40"}
+					: "fill-none stroke-muted-foreground/70"}
 			/>
 		{/each}
 	</svg>
@@ -58,7 +64,7 @@ function squareAt(index: number): { x: number; y: number } {
 				<span
 					class={index < counts.succeeded
 						? "size-1 bg-success print:bg-foreground/20"
-						: "size-1 border border-muted-foreground/40"}
+						: "size-1 border border-muted-foreground/70"}
 				></span>
 			{/each}
 		</div>
@@ -68,4 +74,5 @@ function squareAt(index: number): { x: number; y: number } {
 			>
 		</p>
 	</div>
-{/if}
+	{/if}
+</div>

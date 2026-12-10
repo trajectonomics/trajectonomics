@@ -19,7 +19,7 @@ let { plan, contentHash, group, label, onTry }: Props = $props()
 const off = $derived(whatIfSession.isGroupOffIn(plan, group.spec))
 const ownerOff = $derived(group.owner !== null && whatIfSession.isGroupOffIn(plan, group.owner))
 const button =
-	"rounded-md border border-border bg-card px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 
 /** Makes the change the switch asks for; a refused one (another plan holds changes) puts the switch back. */
 function change(control: HTMLInputElement): void {

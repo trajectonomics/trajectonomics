@@ -41,7 +41,7 @@ $effect(() => status?.focus())
 			type="button"
 			onclick={onSave}
 			disabled={busy}
-			class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+			class="rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 		>
 			{busy ? "Saving…" : "Save to ledger"}
 		</button>
@@ -49,7 +49,7 @@ $effect(() => status?.focus())
 			type="button"
 			onclick={onBack}
 			disabled={busy}
-			class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+			class="rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 		>
 			Back
 		</button>

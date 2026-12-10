@@ -89,7 +89,7 @@ export function changesOf(
 		.filter((set) => listedSet(set.path))
 		.map((set): Change => {
 			if (set.path === "estate")
-				return { kind: "estate", path: set.path, label: "Estate lines tried as edited" }
+				return { kind: "estate", path: set.path, label: "Costs and gifts tried as edited" }
 			const routing = routingChange(set.path)
 			if (routing !== null) return routing
 			if (isFlowTry(set.path)) {

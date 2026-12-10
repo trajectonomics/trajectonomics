@@ -21,7 +21,6 @@ import AccountsCard from "./AccountsCard.svelte"
 import AllowancesCard from "./AllowancesCard.svelte"
 import ChanceCard from "./ChanceCard.svelte"
 import EstateCard from "./EstateCard.svelte"
-import NetWorthCard from "./NetWorthCard.svelte"
 import OverviewGrid from "./OverviewGrid.svelte"
 import ProjectionCard from "./ProjectionCard.svelte"
 import TaxCard from "./TaxCard.svelte"
@@ -64,14 +63,6 @@ const NET_WORTH = okRead(
 )
 
 describe("every summary card keeps its exact figures in Details", () => {
-	test("Net worth holds the total at the CLI's exact figure, and masks it", () => {
-		const body = render(NetWorthCard, { props: { netWorth: NET_WORTH } }).body
-		expect(detailsOf(body)).toContain("400.00")
-		const hiddenBody = hidden(() => render(NetWorthCard, { props: { netWorth: NET_WORTH } }).body)
-		expect(hiddenBody).toContain("•••••")
-		expect(hiddenBody).not.toContain("400.00")
-	})
-
 	test("At the end holds the nominal and today's-money figures, and masks them", () => {
 		const run = projectionRun({
 			annual: [annualRow("2060-12-31", "19756836.98", "7196252.23")],
@@ -167,13 +158,13 @@ describe("every summary card keeps its exact figures in Details", () => {
 describe("the summary grid's headings", () => {
 	test.skipIf(ONE_PLAN_MVP)("are h3 under the section's h2", () => {
 		const body = render(OverviewGrid, { props: { view: overviewView(DEMO) } }).body
-		expect(body.match(/<h3/g)).toHaveLength(8)
+		expect(body.match(/<h3/g)).toHaveLength(7)
 		expect(body.match(/<h2/g)).toHaveLength(1)
 	})
 
-	mvpOnly("are h3 under the section's h2, for the four cards the MVP shows", () => {
+	mvpOnly("are h3 under the section's h2, for the three cards the MVP shows", () => {
 		const body = render(OverviewGrid, { props: { view: overviewView(DEMO) } }).body
-		expect(body.match(/<h3/g)).toHaveLength(4)
+		expect(body.match(/<h3/g)).toHaveLength(3)
 		expect(body.match(/<h2/g)).toHaveLength(1)
 	})
 })

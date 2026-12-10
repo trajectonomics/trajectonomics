@@ -37,6 +37,7 @@ describe("OverviewFocus", () => {
 		expect(body).not.toContain('href="/fi/"')
 		expect(body).not.toContain("See your plan")
 		expect(body).not.toContain('href="/projection/"')
+		expect(body).toContain("Lasts to 2053 · 193 of 200")
 		expect(body).toContain(">193</span><span")
 		expect(body).toContain("/200")
 		expect(body).not.toContain("Where do you stand?")
@@ -102,7 +103,14 @@ describe("ChanceGrid", () => {
 	test("draws one square per market, the succeeded ones filled", () => {
 		const { body } = render(ChanceGrid, { props: { counts: { succeeded: 193, paths: 200 } } })
 		expect(body.match(/bg-success/g)).toHaveLength(193)
-		expect(body.match(/border-muted-foreground\/40/g)).toHaveLength(7)
+		expect(body.match(/border-muted-foreground\/70/g)).toHaveLength(7)
+	})
+
+	test("writes the lasting label over the grid when it is given the end year", () => {
+		const { body } = render(ChanceGrid, {
+			props: { counts: { succeeded: 193, paths: 200 }, endYear: "2053" },
+		})
+		expect(body).toContain("Lasts to 2053 · 193 of 200")
 	})
 })
 

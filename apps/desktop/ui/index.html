@@ -36,6 +36,10 @@
       h1 { font-size: clamp(1.25rem, 4vw, 1.75rem); font-weight: 600; margin: 0; line-height: 1.3; }
       p { color: var(--muted); font-size: 1rem; line-height: 1.55; margin: 12px 0 0; }
       #error { display: none; }
+      body.failed #status,
+      body.failed #wait {
+        display: none;
+      }
       body.failed #error {
         display: block;
         background: var(--error-bg);
@@ -43,16 +47,27 @@
         border-radius: 12px;
         padding: 16px;
         margin-top: 24px;
-        white-space: pre-wrap;
+      }
+      #error p {
+        color: inherit;
+        margin: 0 0 8px;
+      }
+      #error p:last-child {
+        margin-bottom: 0;
+      }
+      #error a {
+        color: inherit;
+        font-weight: 600;
       }
     </style>
   </head>
   <body>
     <main>
       <div class="mark" aria-hidden="true"></div>
-      <h1>Opening your Dashboard…</h1>
-      <p id="status">OpenRetire is starting openretire on this machine.</p>
-      <p id="error" role="alert"></p>
+      <h1 id="heading">Opening OpenRetire…</h1>
+      <p id="status">Starting on this computer.</p>
+      <p id="wait">This can take a minute on first launch.</p>
+      <div id="error" role="alert"></div>
     </main>
   </body>
 </html>

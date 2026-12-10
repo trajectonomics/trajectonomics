@@ -16,13 +16,13 @@ test("Tax picks a year: the closed label names it, and a typed month writes that
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/?at=2030-06", {})
-	await expect(viewingInput(page)).toHaveValue("2030")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2030")
 	await expect(page.getByText("Tax for 2030", { exact: true })).toBeVisible()
 	await page.screenshot({ path: `${SCREENSHOTS}/viewing-date/tax-1280.png`, fullPage: true })
 
 	await typeViewing(page, "2031-06")
 	await expect(page).toHaveURL(/[?&]at=2031-12/)
-	await expect(viewingInput(page)).toHaveValue("2031")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2031")
 
 	await typeViewing(page, "2032-03")
 	await expect(page).toHaveURL(/[?&]at=2032-12/)
@@ -33,22 +33,22 @@ test("a bare year picks that tax year, the As-of year removes ?at=, and an out-o
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/", {})
-	await expect(viewingInput(page)).toHaveValue("2026 · this year")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026")
 	await typeViewing(page, "2035")
 	await expect(page).toHaveURL(/[?&]at=2035-12/)
-	await expect(viewingInput(page)).toHaveValue("2035")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2035")
 
 	await openViewing(page)
 	await expect(viewingOptions(page).first()).toHaveAttribute("aria-selected", "false")
 	await expect(page.getByText("Tax for 2035", { exact: true })).toBeVisible()
 
 	await openDemo(page, "/tax/?at=2099-01", {})
-	await expect(viewingInput(page)).toHaveValue("2053")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2053")
 	await expect(page).toHaveURL(/[?&]at=2099-01/)
 
 	await chooseViewing(page, "This tax year")
 	await expect(page).not.toHaveURL(/[?&]at=/)
-	await expect(viewingInput(page)).toHaveValue("2026 · this year")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026")
 	// The input keeps focus when a choice is picked, so a keyboard reader keeps their place.
 	await expect(viewingInput(page)).toBeFocused()
 })
@@ -63,7 +63,7 @@ test("the list offers tax years, and typing a past year writes that year's last 
 	await expect(viewingOptions(page).filter({ hasText: "Tax year 2029" })).toHaveCount(1)
 	await typeViewing(page, "2028")
 	await expect(page).toHaveURL(/[?&]at=2028-12/)
-	await expect(viewingInput(page)).toHaveValue("2028")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2028")
 })
 
 test("Tax reads the year ?at= names, and says where tax starts for a month before it", async ({
@@ -71,7 +71,7 @@ test("Tax reads the year ?at= names, and says where tax starts for a month befor
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/tax/?at=2025-03", {})
-	await expect(viewingInput(page)).toHaveValue("2026 · this year")
+	await expect(viewingInput(page)).toHaveValue("Tax year 2026")
 	await expect(page.getByText("Tax for 2026", { exact: true })).toBeVisible()
 	await expect(
 		page.getByText("Tax is projected from 2026, so this is 2026.", { exact: true }),

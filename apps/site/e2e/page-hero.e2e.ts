@@ -63,7 +63,7 @@ test.describe("the inbound anchors land on their blocks", () => {
 	test("#download on OpenRetire lands on the download section", async ({ page }) => {
 		await page.goto("/openretire/#download")
 		await expect(page.locator("#download")).toBeInViewport()
-		await expect(page.locator('#download a[href$="OpenRetire_0.1.0_amd64.deb"]')).toBeVisible()
+		await expect(page.locator('#download a[href$="_amd64.deb"]')).toBeVisible()
 	})
 
 	test("#install on OpenJot lands on the sign-up section", async ({ page }) => {

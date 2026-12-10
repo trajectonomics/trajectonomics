@@ -1,8 +1,10 @@
 <script lang="ts">
 import type { Refusal } from "../../lib/view/start/refusal"
+import { stepPath } from "../../lib/view/start/steps"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import { PRIMARY } from "../guided/styles"
 import Mascot from "../ui/Mascot.svelte"
+import SiteLink from "../ui/SiteLink.svelte"
 import RefusalNote from "./RefusalNote.svelte"
 import SavingOff from "./SavingOff.svelte"
 
@@ -30,9 +32,11 @@ let { path, editable, busy, refusal, onStart }: Props = $props()
 	<p class="text-lg text-muted-foreground">{W.welcomeSentence}</p>
 	{#if refusal !== null}<RefusalNote {refusal} />{/if}
 	<div class="flex flex-wrap items-center gap-3">
-		<button type="button" class={PRIMARY} disabled={!editable || busy} onclick={onStart}
-			>{W.start}</button
-		>
+		{#if editable}
+			<button type="button" class={PRIMARY} disabled={busy} onclick={onStart}>{W.start}</button>
+		{:else}
+			<SiteLink href={stepPath("you")} class="{PRIMARY} inline-block">See the steps</SiteLink>
+		{/if}
 		{#if busy}<p role="status" class="text-sm text-muted-foreground">{W.settingUp}</p>{/if}
 	</div>
 	{#if !editable}<SavingOff />{/if}

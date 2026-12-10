@@ -6,7 +6,7 @@ export function estate(rows: Rows<"estate">): ReportTable {
 	type Row = Rows<"estate">[number]
 	return build(
 		"estate",
-		"Estate",
+		"What heirs receive",
 		[
 			text("date", (r: Row) => r.date),
 			figure("gross", (r: Row) => r.gross),
@@ -27,7 +27,7 @@ export function estateLines(rows: Rows<"estateLines">): ReportTable {
 	type Row = Rows<"estateLines">[number]
 	return build(
 		"estateLines",
-		"Estate lines",
+		"Costs and gifts, line by line",
 		[
 			text("date", (r: Row) => r.date),
 			text("line", (r: Row) => r.line),

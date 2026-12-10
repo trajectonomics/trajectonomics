@@ -24,7 +24,7 @@ let problems: Readonly<Record<string, string>> = $state({})
 const mine = $derived(editSession.source === "form")
 const source = $derived(read?.ok ? chanceSourceWords(read.data) : null)
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 
 /** Reads the chance of success again with these paths and this seed. Nothing is written to the plan. */
 async function apply(event: SubmitEvent): Promise<void> {

@@ -13,16 +13,21 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing stable desktop tag to rebuild the assets for, for example desktop-v0.1.0.
+        description: Existing stable desktop tag to rebuild the assets for, for example desktop-v0.1.0. The tag's tree must contain .github/actions/desktop-sidecar (desktop-v0.1.0 onwards).
         required: true
         type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: desktop-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   resolve:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
@@ -61,6 +66,7 @@ jobs:
     needs: resolve
     name: Build ${{ matrix.suffix }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -98,14 +104,13 @@ jobs:
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
-          jq --arg version "$VERSION" '.version = $version' apps/desktop/src-tauri/tauri.conf.json > apps/desktop/src-tauri/tauri.conf.json.tmp
-          mv apps/desktop/src-tauri/tauri.conf.json.tmp apps/desktop/src-tauri/tauri.conf.json
           # Bun, not python3: setup-bun already ran on every row, while python3 is not
           # guaranteed under Git Bash on the Windows runner.
           cat > .stamp-version.tmp.mjs <<'JS'
           import { readFileSync, writeFileSync } from "node:fs";
 
-          const [version, path] = process.argv.slice(2);
+          const [version] = process.argv.slice(2);
+          const path = "apps/desktop/src-tauri/Cargo.toml";
           const lines = readFileSync(path, "utf8").split(/(?<=\n)/);
           let inPackage = false;
           let stamped = false;
@@ -123,50 +128,40 @@ jobs:
           }
           if (!stamped) throw new Error(`no version line under [package] in ${path}`);
           writeFileSync(path, lines.join(""));
+
+          // JSON files: parse to validate and honour the already-equal guard (compare the
+          // parsed .version), then set the version with a targeted replacement so the repo's
+          // tab formatting survives byte-for-byte apart from the version value itself. A plain
+          // re-stringify would explode tauri.conf.json's inline arrays onto separate lines.
+          function stampJson(jsonPath) {
+          	const raw = readFileSync(jsonPath, "utf8");
+          	const parsed = JSON.parse(raw);
+          	if (parsed.version === version) return;
+          	const stampedJson = raw.replace(/"version"\s*:\s*"[^"]*"/, `"version": ${JSON.stringify(version)}`);
+          	if (stampedJson === raw) throw new Error(`no version field in ${jsonPath}`);
+          	writeFileSync(jsonPath, stampedJson.endsWith("\n") ? stampedJson : `${stampedJson}\n`);
+          }
+          stampJson("apps/desktop/src-tauri/tauri.conf.json");
+          stampJson("apps/desktop/package.json");
           JS
-          bun .stamp-version.tmp.mjs "$VERSION" apps/desktop/src-tauri/Cargo.toml
+          bun .stamp-version.tmp.mjs "$VERSION"
           rm .stamp-version.tmp.mjs
-          if [ "$(jq -r .version apps/desktop/package.json)" != "$VERSION" ]; then
-            (cd apps/desktop && npm pkg set version="$VERSION") # npm version rejects the workspace: devDependencies
-          fi
       - name: Linux libraries for Tauri
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal
-      - name: Prepare the bundled traj sidecar
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p apps/desktop/src-tauri/binaries
-          # The CLI build writes dist/traj, or dist/traj.exe where Bun appends the extension
-          # (Windows): take whichever the build left.
-          src=""
-          for candidate in apps/cli/dist/traj apps/cli/dist/traj.exe; do
-            if [ -f "$candidate" ]; then
-              src="$candidate"
-              break
-            fi
-          done
-          [ -n "$src" ] || { echo "::error::the CLI build left no binary in apps/cli/dist."; exit 1; }
-          ext=""
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            ext=".exe"
-          fi
-          dest="apps/desktop/src-tauri/binaries/traj-$(rustc -vV | sed -n 's/^host: //p')$ext"
-          cp "$src" "$dest"
-          if [ "$RUNNER_OS" != "Windows" ]; then
-            chmod +x "$dest"
-          fi
+      - uses: ./.github/actions/desktop-sidecar
       - name: Build the app bundles
         working-directory: apps/desktop
-        run: bunx tauri build --bundles ${{ matrix.bundles }}
+        shell: bash
+        run: bunx tauri build --bundles "${{ matrix.bundles }}"
       - name: Smoke test the built app
         # No TRAJ_DESKTOP_TRAJ override here: the built app must find its bundled sidecar beside
         # its own executable, exactly as an installed app does. A failure stops the upload.
         shell: bash
         run: |
-          set -o pipefail
+          set -euo pipefail
           d=$(mktemp -d)
           trap 'rm -rf "$d"' EXIT
           # Git Bash's mktemp prints a POSIX path a native Windows binary cannot use as
@@ -174,19 +169,16 @@ jobs:
           if command -v cygpath >/dev/null 2>&1; then
             d=$(cygpath -m "$d")
           fi
-          cli=""
-          for candidate in apps/cli/dist/traj apps/cli/dist/traj.exe; do
-            if [ -f "$candidate" ]; then
-              cli="$candidate"
-              break
-            fi
-          done
-          [ -n "$cli" ] || { echo "::error::the CLI build left no binary in apps/cli/dist."; exit 1; }
-          TRAJ_HOME="$d" DO_NOT_TRACK=1 "$cli" init
+          TRAJ_HOME="$d" DO_NOT_TRACK=1 "$TRAJ_BIN" init
           app="apps/desktop/target/release/trajectonomics"
           if [ "$RUNNER_OS" = "Windows" ]; then
             app="$app.exe"
           fi
+          sidecar="apps/desktop/target/release/traj"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            sidecar="$sidecar.exe"
+          fi
+          test -x "$sidecar" || { echo "::error::the bundled sidecar $sidecar is missing beside the built app."; exit 1; }
           if [ "$RUNNER_OS" = "Linux" ]; then
             TRAJ_HOME="$d" DO_NOT_TRACK=1 TRAJ_DESKTOP_SMOKE=1 xvfb-run -a "$app" 2>&1 | tee "$d/smoke.log"
           else
@@ -224,6 +216,7 @@ jobs:
   attach:
     needs: [resolve, build]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write # creates the release and uploads its assets
       id-token: write # signs the build provenance of the bundles
@@ -238,6 +231,21 @@ jobs:
           pattern: desktop-assets-*
           path: assets
           merge-multiple: true
+      - name: Assert the merged bundles are complete
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          deb=(assets/*.deb)
+          appimage=(assets/*.AppImage)
+          exe=(assets/*.exe)
+          msi=(assets/*.msi)
+          dmg=(assets/*.dmg)
+          if [ "${#deb[@]}" -ne 1 ] || [ "${#appimage[@]}" -ne 1 ] || [ "${#exe[@]}" -ne 1 ] || [ "${#msi[@]}" -ne 1 ] || [ "${#dmg[@]}" -ne 2 ]; then
+            echo "::error::expected exactly 1 deb, 1 AppImage, 1 exe, 1 msi and 2 dmg in assets/; found ${#deb[@]} deb, ${#appimage[@]} AppImage, ${#exe[@]} exe, ${#msi[@]} msi, ${#dmg[@]} dmg. Contents:"
+            ls -la assets
+            exit 1
+          fi
       - name: Write the checksums in sorted order
         run: |
           set -euo pipefail

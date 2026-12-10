@@ -25,7 +25,7 @@ let { card }: Props = $props()
 	<dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
 	{#if card.fi}
 		<div>
-			<dt class="text-muted-foreground">FI date</dt>
+			<dt class="text-muted-foreground">When you can stop</dt>
 			<dd class="font-medium">
 				{#if card.fi.reachable}
 					{card.fi.month}{#if card.fi.ages}, {card.fi.ages}{/if}

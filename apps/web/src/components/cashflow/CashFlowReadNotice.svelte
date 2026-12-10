@@ -42,7 +42,7 @@ let { block, run, month, onRetry }: Props = $props()
 				type="button"
 				data-breakdown-retry
 				onclick={onRetry}
-				class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				class="rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 			>
 				Try again
 			</button>

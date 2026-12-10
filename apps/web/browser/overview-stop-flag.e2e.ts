@@ -34,7 +34,7 @@ test("the stop date is a pennant and its words, with no dashed rule or circle", 
 test("the Overview opens on the As-of month", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/", {})
-	await expect(page.getByRole("combobox", { name: "Viewing date" })).toHaveValue("Oct 2026 · today")
+	await expect(page.getByRole("combobox", { name: "Viewing date" })).toHaveValue("Oct 2026")
 	expect(new URL(page.url()).searchParams.has("at"), "no at in the address").toBe(false)
 })
 
@@ -44,6 +44,6 @@ test("the brand link drops at, so going home lands on today", async ({ page }) =
 	const brand = page.locator("[data-site-brand]")
 	await expect(brand).toHaveAttribute("href", "/?demo=1")
 	await brand.click()
-	await expect(page.getByRole("combobox", { name: "Viewing date" })).toHaveValue("Oct 2026 · today")
+	await expect(page.getByRole("combobox", { name: "Viewing date" })).toHaveValue("Oct 2026")
 	expect(new URL(page.url()).searchParams.has("at"), "no at in the address").toBe(false)
 })

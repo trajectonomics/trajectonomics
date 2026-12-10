@@ -30,7 +30,7 @@ let { card, currency, editable, actions = true, plan, contentHash, onEdit, onTry
 const title = $derived(nameOf(currentAccountNames(), card.id))
 const off = $derived(whatIfSession.isGroupOffIn(plan, card.switch.spec))
 const button =
-	"rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"rounded-md border border-input px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 <li class="min-w-0 rounded-lg border border-border border-l-4 {EDGE_CLASS[ASSET_TONE]} bg-card p-4 {off ? 'opacity-60' : ''}">

@@ -39,7 +39,7 @@ let { sheet, plan, problem, disabled = false }: Props = $props()
 				void session.check(plan, sheet)
 			}}
 			aria-describedby={problem ? "import-against-problem" : undefined}
-			class="w-full min-w-0 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+			class="w-full min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		>
 			<option value="">Choose an account</option>
 			{#each sheet.choices as choice (choice.id)}

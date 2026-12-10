@@ -14,7 +14,7 @@ let { group, step, keeper }: Props = $props()
 const id = $derived(`assumed-${group.key}`)
 const only = $derived(group.lines.length === 1 ? group.lines[0] : undefined)
 const BUTTON_LINK =
-	"inline-flex items-center rounded-md border border-border bg-transparent px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"inline-flex items-center rounded-md border border-input bg-transparent px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 <!-- One step: what to change and why, then the items behind a drawer when the step holds more than one. -->

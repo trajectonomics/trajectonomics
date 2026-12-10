@@ -56,9 +56,9 @@ function toggle(id: string): void {
 	<Field id="chart-kind" label="Kind" bind:value={kind} options={kinds} />
 	<SeriesPicker {groups} chosen={series} {names} {accounts} onToggle={toggle} />
 	<div class="flex gap-2">
-		<button type="submit" disabled={series.length === 0} class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">
+		<button type="submit" disabled={series.length === 0} class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60">
 			{initial ? "Save chart" : "Create chart"}
 		</button>
-		<button type="button" onclick={onCancel} class="rounded-md border border-border px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring">Cancel</button>
+		<button type="button" onclick={onCancel} class="rounded-md border border-input px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring">Cancel</button>
 	</div>
 </form>

@@ -79,7 +79,7 @@ function entriesOf(snapshot: Snapshot): Entry[] {
 		read,
 	}))
 	const fi = Object.entries(reads.fi).map(([name, read]) => ({
-		question: `FI date of ${name}`,
+		question: `Stop date of ${name}`,
 		read,
 	}))
 	const compare =

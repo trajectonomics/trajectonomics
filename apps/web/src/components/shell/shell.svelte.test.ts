@@ -28,10 +28,10 @@ describe("SiteNavLinks", () => {
 			expect(body).toContain('<nav aria-label="Pages"')
 			const order = [
 				"Overview",
-				"Check in",
+				"Record today",
 				"Net worth",
 				"Plan",
-				"Milestones",
+				"Life dates",
 				"Cash flow",
 				"Tax",
 				"Settings",
@@ -50,7 +50,7 @@ describe("SiteNavLinks", () => {
 				"Optimize",
 				"Records",
 				"Withdrawals",
-				"Estate",
+				"What heirs receive",
 				"Ledger",
 				"Health",
 			])

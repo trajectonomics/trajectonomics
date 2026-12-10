@@ -39,49 +39,36 @@ function taggedCards(body: string): (string | undefined)[] {
 }
 
 test.skipIf(ONE_PLAN_MVP)(
-	"a past month tags exactly the four dated cards, and their links carry it",
+	"a past month tags exactly the three dated cards, and their links carry it",
 	() => {
 		const body = page("2025-06")
-		expect(taggedCards(body)).toEqual([
-			"Net worth",
-			"Tax for 2026",
-			"Accounts",
-			"Spending in retirement",
-		])
-		expect(body.match(/at Jun 2025/g)?.length).toBe(4)
-		for (const path of ["/net-worth/", "/assets-and-debts/", "/tax/", "/optimize/withdrawals/"]) {
+		expect(taggedCards(body)).toEqual(["Tax for 2026", "Accounts", "Spending in retirement"])
+		expect(body.match(/at Jun 2025/g)?.length).toBe(3)
+		for (const path of ["/assets-and-debts/", "/tax/", "/optimize/withdrawals/"]) {
 			expect(body).toMatch(new RegExp(`href="${path}\\?at=2025-06[&"]`))
 		}
-		expect(body).toContain("462k")
 		expect(body).not.toContain("1.21M")
 	},
 )
 
-mvpOnly("a past month tags the three dated cards the MVP shows, and their links carry it", () => {
+mvpOnly("a past month tags the two dated cards the MVP shows, and their links carry it", () => {
 	const body = page("2025-06")
-	expect(taggedCards(body)).toEqual(["Net worth", "Tax for 2026", "Accounts"])
-	expect(body.match(/at Jun 2025/g)?.length).toBe(3)
-	for (const path of ["/net-worth/", "/assets-and-debts/", "/tax/"]) {
+	expect(taggedCards(body)).toEqual(["Tax for 2026", "Accounts"])
+	expect(body.match(/at Jun 2025/g)?.length).toBe(2)
+	for (const path of ["/assets-and-debts/", "/tax/"]) {
 		expect(body).toMatch(new RegExp(`href="${path}\\?at=2025-06[&"]`))
 	}
-	expect(body).toContain("462k")
 	expect(body).not.toContain("1.21M")
 })
 
 test("the As-of month tags no card", () => {
 	const body = page("")
 	expect(taggedCards(body)).toEqual([])
-	expect(body).toContain("1.21M")
 })
 
 test.skipIf(ONE_PLAN_MVP)("a future month shows the monthly row and the month's tax year", () => {
 	const body = page("2030-06")
-	expect(taggedCards(body)).toEqual([
-		"Net worth",
-		"Tax for 2030",
-		"Accounts",
-		"Spending in retirement",
-	])
+	expect(taggedCards(body)).toEqual(["Tax for 2030", "Accounts", "Spending in retirement"])
 	expect(body).toContain("at Jun 2030")
 	expect(body).toContain("3.38M")
 	expect(body).toContain("Tax for 2030")
@@ -90,9 +77,9 @@ test.skipIf(ONE_PLAN_MVP)("a future month shows the monthly row and the month's 
 	)
 })
 
-mvpOnly("a future month shows the monthly row and the three cards the MVP shows", () => {
+mvpOnly("a future month shows the monthly row and the two cards the MVP shows", () => {
 	const body = page("2030-06")
-	expect(taggedCards(body)).toEqual(["Net worth", "Tax for 2030", "Accounts"])
+	expect(taggedCards(body)).toEqual(["Tax for 2030", "Accounts"])
 	expect(body).toContain("at Jun 2030")
 	expect(body).toContain("3.38M")
 	expect(body).toContain("Tax for 2030")
@@ -106,5 +93,5 @@ test("a What-if lens puts the cards back on the As-of month", async () => {
 	await openDemoSession("base")
 	const body = render(OverviewPage, { props: { scenario: "base", at: "2030-06" } }).body
 	expect(taggedCards(body)).toEqual([])
-	expect(body).toContain("1.21M")
+	expect(body).not.toContain("1.21M")
 })

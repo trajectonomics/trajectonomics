@@ -40,7 +40,7 @@ $effect(() => {
 	onclick={(event) => {
 		if (event.target === dialog && backdropCloses && !locked) onClose()
 	}}
-	class="m-0 ml-auto h-dvh max-h-none w-full max-w-full border-l border-border bg-card p-0 text-card-foreground backdrop:bg-black/40 sm:w-96"
+	class="m-0 ml-auto h-dvh max-h-none w-full max-w-full border-l border-border bg-card p-0 text-card-foreground backdrop:bg-black/30 sm:w-96"
 >
 	<div class="flex h-full flex-col gap-5 overflow-y-auto p-5">
 		<div class="flex items-center justify-between gap-2">

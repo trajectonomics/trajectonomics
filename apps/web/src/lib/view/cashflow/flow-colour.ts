@@ -7,13 +7,20 @@ import type { FlowKind } from "../../chart/flow-types"
 
 // Orange stays out (brand ADR 0006: orange means "free to stop"), and the accent is left over's own colour.
 const SPENDING = ["fill-chart-1", "fill-chart-3"] as const
-const STRENGTH = ["", "/65", "/40"] as const
+// Each hue's lower strengths, full first: the lowest step of each still clears 3:1 on cream (#faf7f0) —
+// blue from /75, violet from /70 — so every diluted category keeps a boundary.
+const STRENGTHS = [
+	["", "/85", "/75"],
+	["", "/80", "/70"],
+] as const
 
 /** The fill of the spending category at this place among the span's spending categories. */
 export function spendingFill(index: number): string {
 	const at = Math.max(0, Math.floor(index))
-	const hue = SPENDING[at % SPENDING.length] ?? SPENDING[0]
-	const strength = STRENGTH[Math.floor(at / SPENDING.length) % STRENGTH.length] ?? ""
+	const hueAt = at % SPENDING.length
+	const hue = SPENDING[hueAt] ?? SPENDING[0]
+	const strengths = STRENGTHS[hueAt] ?? STRENGTHS[0]
+	const strength = strengths[Math.floor(at / SPENDING.length) % strengths.length] ?? ""
 	return `${hue}${strength}`
 }
 

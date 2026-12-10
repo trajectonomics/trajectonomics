@@ -48,7 +48,7 @@ const reference = $derived(model.kind === "reachable" ? model.reference : null)
 				href={`/tax/?scenario=${encodeURIComponent(fi.scenario.name)}`}
 				plan={fi.scenario.name}
 				class="text-accent underline underline-offset-4">Tax page</PlanLink
-			> shows the plan as written{model.kind === "reachable" ? ", without stopping work at the FI date" : ""}.
+			> shows the plan as written{model.kind === "reachable" ? ", without stopping work at the date you can stop" : ""}.
 		</p>
 	{/if}
 </div>

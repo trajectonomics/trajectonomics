@@ -36,8 +36,8 @@ describe("PlanCard's Milestones", () => {
 			"net-worth-ten-million",
 		])
 		// The chart can only draw a shortened rule on a phone, and a phone has no hover, so the list names it.
-		const list = body.slice(body.indexOf('aria-label="Milestones reached"'))
-		expect(body.indexOf('aria-label="Milestones reached"')).toBeGreaterThan(body.indexOf("</svg>"))
+		const list = body.slice(body.indexOf('aria-label="Life dates reached"'))
+		expect(body.indexOf('aria-label="Life dates reached"')).toBeGreaterThan(body.indexOf("</svg>"))
 		for (const milestone of BASE.milestones) {
 			expect(list).toContain(`data-item="${milestone.label.id}"`)
 			expect(list).toContain(
@@ -70,7 +70,7 @@ describe("PlanCard's Milestones", () => {
 
 	test("draws no list when the plan reaches no Milestone in the chart's range", () => {
 		const body = cardBody({ ...BASE, markers: [], milestones: [] })
-		expect(body).not.toContain('aria-label="Milestones reached"')
+		expect(body).not.toContain('aria-label="Life dates reached"')
 		expect(body).not.toContain("<time")
 	})
 

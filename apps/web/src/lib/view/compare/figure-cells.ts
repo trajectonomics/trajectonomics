@@ -11,7 +11,9 @@ export function fiCell(fi: FiResult): Cell {
 /** Why the FI difference is not stated: one side or both cannot reach an FI date. */
 export function fiReason(data: ProjectionCompare): string {
 	const reachable = [data.sides.a.fi, data.sides.b.fi].filter((fi) => fi.reachable).length
-	return reachable === 0 ? "Neither FI date is reachable" : "One FI date is not reachable"
+	return reachable === 0
+		? "Neither plan reaches its stop date"
+		: "One plan never reaches its stop date"
 }
 
 /** Net worth at the end of one side, with the month the Projection ends on. */
@@ -25,7 +27,7 @@ export const END_REASON = "The two Projections end on different dates"
 
 /** The month a side runs out of money, or the words for a side that does not. */
 export function runOutCell(side: CompareSide): Cell {
-	if (side.runOut === null) return textCell("Not within the horizon")
+	if (side.runOut === null) return textCell("Not within the plan")
 	return textCell(formatMonth(side.runOut.date))
 }
 

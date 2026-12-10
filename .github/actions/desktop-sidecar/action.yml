@@ -1,0 +1,33 @@
+name: desktop-sidecar
+description: Resolve the built traj CLI, publish it as TRAJ_BIN, and stage it as the desktop app's bundled sidecar.
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve the built CLI and prepare the bundled traj sidecar
+      shell: bash
+      run: |
+        set -euo pipefail
+        src=""
+        for candidate in apps/cli/dist/traj apps/cli/dist/traj.exe; do
+          if [ -f "$candidate" ]; then
+            src="$candidate"
+            break
+          fi
+        done
+        [ -n "$src" ] || { echo "::error::the CLI build left no binary in apps/cli/dist."; exit 1; }
+        cli="$PWD/$src"
+        if command -v cygpath >/dev/null 2>&1; then
+          cli=$(cygpath -m "$cli")
+        fi
+        echo "TRAJ_BIN=$cli" >> "$GITHUB_ENV"
+        mkdir -p apps/desktop/src-tauri/binaries
+        ext=""
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          ext=".exe"
+        fi
+        dest="apps/desktop/src-tauri/binaries/traj-$(rustc -vV | sed -n 's/^host: //p')$ext"
+        cp "$src" "$dest"
+        if [ "$RUNNER_OS" != "Windows" ]; then
+          chmod +x "$dest"
+        fi

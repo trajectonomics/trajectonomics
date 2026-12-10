@@ -9,14 +9,40 @@ interface Props {
 }
 
 const { dictionary } = Astro.props
+
+const PLATFORMS = [
+	{
+		key: "linux",
+		name: dictionary.downloadPlatformLinux,
+		note: dictionary.downloadLinuxNote,
+		primary: { label: dictionary.downloadLinuxDeb, href: DESKTOP_ASSET_URLS.linuxDeb },
+		secondary: { label: dictionary.downloadLinuxAppImage, href: DESKTOP_ASSET_URLS.linuxAppImage },
+	},
+	{
+		key: "windows",
+		name: dictionary.downloadPlatformWindows,
+		note: dictionary.downloadWindowsNote,
+		primary: { label: dictionary.downloadWindowsSetup, href: DESKTOP_ASSET_URLS.windowsSetup },
+		secondary: { label: dictionary.downloadWindowsMsi, href: DESKTOP_ASSET_URLS.windowsMsi },
+	},
+	{
+		key: "macos",
+		name: dictionary.downloadPlatformMacos,
+		note: dictionary.downloadMacNote,
+		primary: {
+			label: dictionary.downloadMacAppleSilicon,
+			href: DESKTOP_ASSET_URLS.macAppleSilicon,
+		},
+		secondary: { label: dictionary.downloadMacIntel, href: DESKTOP_ASSET_URLS.macIntel },
+	},
+] as const
 ---
 
 {/*
- * The download section, right below the hero its button names: one card per platform, each with its
- * direct downloads and one short note on what installing it asks. The builds are unsigned, so each
- * note says the bypass the platform will ask for. A tiny script marks the visitor's own platform
- * (`data-recommended`, styled in download.css); with no script every link still works.
- */}
+ * One card per platform, each with its direct downloads and one short note. A tiny script marks the
+ * visitor's own platform (`data-recommended`), which alone gets the filled button; with no script
+ * every link still works and no button in the section is filled.
+*/}
 <section id="download" class="section-muted bg-muted" data-download>
 	<div class="section-inner">
 		<div class="section-head org-section-head">
@@ -26,65 +52,24 @@ const { dictionary } = Astro.props
 			</h2>
 			<p class="section-lede text-muted-foreground">{dictionary.downloadLede}</p>
 		</div>
-
 		<ul class="download-platforms">
-			<li class="download-platform bg-background text-foreground" data-platform="linux">
-				<div class="download-platform-head">
-					<span class="download-platform-name">{dictionary.downloadPlatformLinux}</span>
-					<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
-				</div>
-				<p class="download-note text-muted-foreground">{dictionary.downloadLinuxNote}</p>
-				<div class="download-actions">
-					<a
-						class="closing-primary bg-primary text-primary-foreground"
-						data-bevel
-						href={DESKTOP_ASSET_URLS.linuxDeb}>{dictionary.downloadLinuxDeb}</a
-					>
-					<a class="window-exit" data-bevel href={DESKTOP_ASSET_URLS.linuxAppImage}
-						>{dictionary.downloadLinuxAppImage}</a
-					>
-				</div>
-			</li>
-			<li class="download-platform bg-background text-foreground" data-platform="windows">
-				<div class="download-platform-head">
-					<span class="download-platform-name">{dictionary.downloadPlatformWindows}</span>
-					<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
-				</div>
-				<p class="download-note text-muted-foreground">{dictionary.downloadWindowsNote}</p>
-				<div class="download-actions">
-					<a
-						class="closing-primary bg-primary text-primary-foreground"
-						data-bevel
-						href={DESKTOP_ASSET_URLS.windowsSetup}>{dictionary.downloadWindowsSetup}</a
-					>
-					<a class="window-exit" data-bevel href={DESKTOP_ASSET_URLS.windowsMsi}
-						>{dictionary.downloadWindowsMsi}</a
-					>
-				</div>
-			</li>
-			<li class="download-platform bg-background text-foreground" data-platform="macos">
-				<div class="download-platform-head">
-					<span class="download-platform-name">{dictionary.downloadPlatformMacos}</span>
-					<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
-				</div>
-				<p class="download-note text-muted-foreground">{dictionary.downloadMacNote}</p>
-				<div class="download-actions">
-					<a
-						class="closing-primary bg-primary text-primary-foreground"
-						data-bevel
-						href={DESKTOP_ASSET_URLS.macAppleSilicon}>{dictionary.downloadMacAppleSilicon}</a
-					>
-					<a class="window-exit" data-bevel href={DESKTOP_ASSET_URLS.macIntel}
-						>{dictionary.downloadMacIntel}</a
-					>
-				</div>
-			</li>
+			{PLATFORMS.map((platform) => (
+				<li class="download-platform bg-background text-foreground" data-platform={platform.key}>
+					<div class="download-platform-head">
+						<span class="download-platform-name">{platform.name}</span>
+						<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
+					</div>
+					<p class="download-note text-muted-foreground">{platform.note}</p>
+					<div class="download-actions">
+						<a class="closing-primary window-exit" data-bevel href={platform.primary.href}>{platform.primary.label}</a>
+						<a class="window-exit" data-bevel href={platform.secondary.href}>{platform.secondary.label}</a>
+					</div>
+				</li>
+			))}
 		</ul>
-
 		<p class="download-verify text-foreground">
 			<a href={DESKTOP_DOWNLOAD_URL}>{dictionary.downloadAllDownloads}</a>{" — "}
-			{dictionary.downloadVerify}{" "}
-			<code>{dictionary.downloadVerifyCommand}</code>.
+			{dictionary.downloadVerify}
 		</p>
 	</div>
 </section>

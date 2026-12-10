@@ -11,7 +11,7 @@ interface Props {
 let { onChoose }: Props = $props()
 /** A tile looks like an outline button, but a hover never fills it: a filled box is a primary action (#707). */
 const TILE =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 const HAVE = TILES.filter((tile) => tile.side === "have")
 const OWE = TILES.filter((tile) => tile.side === "owe")
 </script>

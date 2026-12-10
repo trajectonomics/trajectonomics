@@ -32,7 +32,7 @@ test("clicking Year writes span=year, keeps the month and shows a year menu", as
 	)
 	await viewingInput(page).focus()
 	await expect(viewingOptions(page).filter({ hasText: "This year" })).toHaveCount(1)
-	await expect(viewingInput(page)).toHaveValue("2027")
+	await expect(viewingInput(page)).toHaveValue("Reporting year 2027")
 })
 
 test("the Demo's missing months are a quiet note whose link opens Year", async ({ page }) => {

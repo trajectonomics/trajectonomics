@@ -55,7 +55,7 @@ const broken = $derived(rule(reorder.items))
 const changed = $derived(reorder.changed(baseline))
 const cannot = $derived(busy || broken !== null || locked)
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 
 async function save(order: readonly T[]): Promise<void> {
 	if (await onSave(order)) stored = order

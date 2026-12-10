@@ -31,7 +31,7 @@ const rows = $derived(anchors.map((anchor) => anchorRow(anchor, currentItemNames
 					type="button"
 					aria-label="Remove the anchor of {row.plain}"
 					onclick={() => onRemove(row.path)}
-					class="shrink-0 rounded-md border border-border px-2.5 py-1 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+					class="shrink-0 rounded-md border border-input px-2.5 py-1 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
 				>
 					Remove
 				</button>

@@ -48,7 +48,7 @@ let { futures, plan, currency, futureMoney }: Props = $props()
 			<h2 id="chance-futures" class="text-base font-semibold">Every future</h2>
 			<InfoTip label="About every future">
 				<p>
-					{futures.ranOut} of {futures.paths} futures ran out of money before the Horizon. Open one to see
+					{futures.ranOut} of {futures.paths} futures ran out of money before the plan ends. Open one to see
 					the returns it drew and the year the money fell.
 				</p>
 			</InfoTip>

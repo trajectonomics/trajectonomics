@@ -43,7 +43,7 @@ async function read(event: SubmitEvent): Promise<void> {
 		<Field id="allowance-budget" label="Yearly budget (optional)" inputmode="decimal" money hint="The most to add in a year" bind:value={draft.budget} problem={problems.budget} />
 		<Field id="allowance-min" label="Least saving per step, % (optional)" inputmode="decimal" hint="From 0 to 100" bind:value={draft.minSaving} problem={problems.minSaving} />
 	</div>
-	<button type="submit" disabled={editSession.busy} class="rounded-md border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">
+	<button type="submit" disabled={editSession.busy} class="rounded-md border border-input bg-card px-3 py-1.5 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60">
 		{editSession.busy ? "Reading…" : "Read the allowances"}
 	</button>
 	{#if editSession.error !== null && editSession.source === "form"}<p role="alert" class="text-sm text-destructive">{editSession.error}</p>{/if}

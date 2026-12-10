@@ -32,7 +32,7 @@ export async function chooseViewing(page: Page, label: string): Promise<void> {
 	await viewingOptions(page).filter({ hasText: label }).first().click()
 }
 
-/** The year in the closed input's label, which also says "· today" on the As-of month. */
+/** The year in the closed input's label (for example "Tax year 2030" or "Oct 2026"). */
 export async function shownYear(page: Page): Promise<number> {
 	const value = await viewingInput(page).inputValue()
 	const year = /\b(\d{4})\b/.exec(value)?.[1]

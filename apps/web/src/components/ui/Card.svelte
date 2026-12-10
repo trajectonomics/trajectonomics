@@ -53,7 +53,7 @@ const linked = $derived(
 <section
 	data-card={title}
 	class={cx(
-		"relative flex min-w-0 flex-col rounded-lg border border-border p-4 sm:p-5",
+		"relative flex min-w-0 flex-col rounded-lg border border-border p-4 shadow-sm sm:p-5",
 		quiet ? "bg-transparent" : "bg-card",
 		className,
 	)}

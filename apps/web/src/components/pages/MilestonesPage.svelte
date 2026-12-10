@@ -17,7 +17,7 @@ let { scenario, terms, onTerms, editable }: Props = $props()
 </script>
 
 <PageShell
-	title="Milestones"
+	title="Life dates"
 >
 	{#snippet children(snapshot)}
 		<MilestonesView

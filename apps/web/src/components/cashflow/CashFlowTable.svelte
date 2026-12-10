@@ -42,7 +42,7 @@ const isEmpty = (section: Section): boolean =>
 		</thead>
 		{#each sections as section (section.total)}
 			<tbody class="border-b border-border">
-				<tr class="bg-muted/40">
+				<tr class="bg-muted">
 					<th scope="rowgroup" class="px-3 py-2 text-left font-semibold">{section.total}</th>
 					<td class={cx("px-3 py-2 text-right tabular-nums font-semibold", section.direction === "in" && "text-success", section.direction === "out" && "text-accent")}>
 						{#if section.amount === null}

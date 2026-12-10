@@ -81,7 +81,7 @@ describe("ComparePanel", () => {
 	test("the figures are the CLI's: a zero delta reads No change and an unstated one is a dash", () => {
 		const body = panel({ base: ok(runA), "retire-early": ok(runB) })
 		expect(body).toContain("No change")
-		expect(body).toContain("One FI date is not reachable")
+		expect(body).toContain("One plan never reaches its stop date")
 		expect(body).toContain("Binding: insufficientMoney")
 		expect(body).toContain("Not reached")
 	})

@@ -55,7 +55,7 @@ afterNavigate(() => {
 })
 
 const BUTTON = cx(
-	"inline-flex size-[34px] shrink-0 items-center justify-center rounded-md border border-border bg-card",
+	"inline-flex size-[34px] shrink-0 items-center justify-center rounded-md border border-input bg-card",
 	"text-muted-foreground hover:text-foreground",
 	"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
 )

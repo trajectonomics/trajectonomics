@@ -18,10 +18,10 @@ const GENDERS = [
 	{ value: undefined, label: W.notListed },
 ]
 const CHIP =
-	"rounded-md border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 
 function chipClass(selected: boolean): string {
-	return `${CHIP} ${selected ? "border-primary font-medium text-primary" : "border-border text-muted-foreground hover:text-foreground"}`
+	return `${CHIP} ${selected ? "border-primary font-medium text-primary" : "border-input text-muted-foreground hover:text-foreground"}`
 }
 </script>
 

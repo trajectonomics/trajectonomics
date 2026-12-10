@@ -6,7 +6,7 @@ describe("the title of the document", () => {
 	test("names the page's heading and the product the page belongs to", () => {
 		expect(documentTitle("Net worth")).toBe("Net worth · OpenRetire")
 		expect(documentTitle(pageTitle("/net-worth/"))).toBe("Net worth · OpenRetire")
-		expect(documentTitle(pageTitle("/check-in/"))).toBe("Check in · OpenRetire")
+		expect(documentTitle(pageTitle("/check-in/"))).toBe("Record today · OpenRetire")
 	})
 
 	test("names an error page by its status", () => {

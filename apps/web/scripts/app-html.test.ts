@@ -22,6 +22,9 @@ function token(css: string, name: string): string {
 	return value.trim()
 }
 
+/** The light Theme's background token, read once from the Theme CSS. */
+const BACKGROUND = token(themeCss(), "ds-color-background")
+
 /** The web app manifest, as a browser reads it. */
 interface Manifest {
 	readonly background_color: string
@@ -33,17 +36,15 @@ const manifest: Manifest = JSON.parse(read("public/manifest.webmanifest"))
 describe("the app's head", () => {
 	test("states the light Theme's background in the one theme colour and in the document", () => {
 		const html = read("src/app.html")
-		const light = token(themeCss(), "ds-color-background")
-		expect(light).toBe("#faf7f0")
+		expect(BACKGROUND).toBe("#faf7f0")
 		expect(html).toContain('<html lang="en" data-theme="light">')
 		expect(html.match(/name="theme-color"/g)).toHaveLength(1)
-		expect(html).toContain(`<meta name="theme-color" content="${light}" />`)
+		expect(html).toContain(`<meta name="theme-color" content="${BACKGROUND}" />`)
 	})
 
 	test("states the light Theme's background in the manifest too", () => {
-		const light = token(themeCss(), "ds-color-background")
-		expect(manifest.theme_color).toBe(light)
-		expect(manifest.background_color).toBe(light)
+		expect(manifest.theme_color).toBe(BACKGROUND)
+		expect(manifest.background_color).toBe(BACKGROUND)
 	})
 
 	test("links the icon set, the touch icon and the manifest under the assets path", () => {

@@ -41,9 +41,11 @@ describe("the top bar's menu", () => {
 	test("on Tax the closed label and the matches are tax years", () => {
 		setTestUrl("http://127.0.0.1/tax/?at=2030-06")
 		const menu = viewingMenuFor(ready, "/tax/", "base")
-		expect(menu?.closed).toBe("2030")
-		expect(menu?.options[0]?.kind).toBe("tax-year")
-		expect(menu?.matches("")[0]?.label).toBe("This tax year")
+		expect(menu?.closed).toBe("Tax year 2030")
+		expect(menu?.options[0]?.kind).toBe("today")
+		expect(menu?.options[1]?.kind).toBe("tax-year")
+		expect(menu?.matches("")[0]?.label).toBe("Today")
+		expect(menu?.matches("tod")[0]?.kind).toBe("today")
 		expect(menu?.matches("2032-06")[0]).toMatchObject({
 			label: "Go to Tax year 2032",
 			month: "2032-12",
@@ -55,8 +57,10 @@ describe("the top bar's menu", () => {
 	test("on the As-of month Tax writes no ?at=", () => {
 		setTestUrl("http://127.0.0.1/tax/")
 		const menu = viewingMenuFor(ready, "/tax/", "base")
-		expect(menu?.closed).toBe("2026 · this year")
+		expect(menu?.closed).toBe("Tax year 2026")
 		expect(menu?.options[0]?.month).toBe("2026-10")
+		expect(menu?.options.some((one) => one.kind === "today")).toBe(false)
+		expect(menu?.matches("")[0]?.label).toBe("This tax year")
 		expect(menu?.matches("Feb 2026")[0]?.month).toBe("2026-10")
 	})
 
@@ -78,10 +82,19 @@ describe("the top bar's menu", () => {
 		expect(menu?.matches("")[0]?.id).toBe("today")
 	})
 
-	test("a tax-year menu lists the tax years", () => {
+	test("a tax-year menu lists the tax years after today", () => {
 		setTestUrl("http://127.0.0.1/tax/?at=2030-06")
 		const menu = viewingMenuFor(ready, "/tax/", "base")
-		expect(menu?.options.every((one) => one.kind === "tax-year")).toBe(true)
+		expect(menu?.options[0]?.kind).toBe("today")
+		expect(menu?.options.slice(1).every((one) => one.kind === "tax-year")).toBe(true)
+	})
+
+	test("a month menu at today offers no today reset", () => {
+		setTestUrl("http://127.0.0.1/net-worth/")
+		const menu = viewingMenuFor(ready, "/net-worth/", "base")
+		expect(menu?.closed).toBe("Oct 2026")
+		expect(menu?.options.some((one) => one.kind === "today")).toBe(false)
+		expect(menu?.matches("").some((one) => one.kind === "today")).toBe(false)
 	})
 
 	test("Tax falls back to months when the plan states no tax years", () => {
@@ -110,9 +123,10 @@ describe("the top bar's menu in Year view", () => {
 	test("on Cash flow the closed label and the matches are Reporting years", () => {
 		setTestUrl("http://127.0.0.1/cash-flow/?at=2030-06&span=year")
 		const menu = viewingMenuFor(ready, "/cash-flow/", "base", "year", 1)
-		expect(menu?.closed).toBe("2030")
-		expect(menu?.options.every((one) => one.kind === "year")).toBe(true)
-		expect(menu?.options[0]?.label).toBe("This year")
+		expect(menu?.closed).toBe("Reporting year 2030")
+		expect(menu?.options[0]?.kind).toBe("today")
+		expect(menu?.options.slice(1).every((one) => one.kind === "year")).toBe(true)
+		expect(menu?.options[1]?.label).toBe("This year")
 		expect(menu?.matches("2032")[0]).toMatchObject({
 			label: "Go to 2032",
 			month: "2032-12",
@@ -135,7 +149,7 @@ describe("the top bar's menu in Year view", () => {
 
 	test("other pages ignore the span, and Tax keeps its tax years", () => {
 		setTestUrl("http://127.0.0.1/net-worth/?span=year")
-		expect(viewingMenuFor(ready, "/net-worth/", "base", "year", 1)?.closed).toBe("Oct 2026 · today")
+		expect(viewingMenuFor(ready, "/net-worth/", "base", "year", 1)?.closed).toBe("Oct 2026")
 		setTestUrl("http://127.0.0.1/tax/?span=year")
 		expect(viewingMenuFor(ready, "/tax/", "base", "year", 1)?.options[0]?.kind).toBe("tax-year")
 	})
@@ -143,7 +157,7 @@ describe("the top bar's menu in Year view", () => {
 	test("at an April start the years say both years and write March", () => {
 		setTestUrl("http://127.0.0.1/cash-flow/?span=year")
 		const menu = viewingMenuFor(ready, "/cash-flow/", "base", "year", 4)
-		expect(menu?.closed).toBe("2026–27 · this year")
+		expect(menu?.closed).toBe("Reporting year 2026–27 · from April")
 		expect(menu?.options[0]?.detail).toBe("Apr 2026 – Mar 2027")
 		expect(menu?.matches("2027")[0]?.month).toBe("2028-03")
 	})

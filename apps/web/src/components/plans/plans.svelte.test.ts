@@ -55,9 +55,9 @@ describe("the plans page", () => {
 		expect(body.match(/>Main</g)).toHaveLength(1)
 	})
 
-	test("shows each card's FI date, chance of success, net worth, notes and chart, and opens its Projection", () => {
+	test("shows each card's date you can stop, chance of success, net worth, notes and chart, and opens its Projection", () => {
 		const body = page()
-		expect(body).toContain("FI date")
+		expect(body).toContain("When you can stop")
 		expect(body).toContain("Oct 2040")
 		expect(body).toContain("Chance of success")
 		expect(body).toMatch(/Net worth at \d+ \w+ \d{4}/)

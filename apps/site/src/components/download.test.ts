@@ -56,7 +56,8 @@ describe("the download section in every Language", () => {
 				dictionary.downloadMacAppleSilicon,
 				dictionary.downloadMacIntel,
 			])
-			// One filled primary per card, then the outlined second download.
+			// One primary per card carries closing-primary, which download.css fills only on the
+			// recommended group; the second download of each card stays outlined.
 			expect(
 				platforms.map(
 					(group) =>
@@ -83,7 +84,7 @@ describe("the download section in every Language", () => {
 			expect(html).toContain("userAgentData")
 		})
 
-		it(`verifies against the release page, with its checksums and attestation hint (${language})`, async () => {
+		it(`links to the release page with a plain checksum sentence (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Download, { dictionary }))
 			const verify = withClass(page, "download-verify")
 			expect(verify).toHaveLength(1)
@@ -93,8 +94,8 @@ describe("the download section in every Language", () => {
 			expect(links.map((anchor) => anchor.attributes["href"])).toEqual([DESKTOP_DOWNLOAD_URL])
 			expect(links.map((anchor) => textOf(page, anchor))).toEqual([dictionary.downloadAllDownloads])
 			expect(textOf(page, line)).toContain(dictionary.downloadVerify)
-			expect(textOf(page, line)).toContain(dictionary.downloadVerifyCommand)
-			expect(textOf(page, line)).toContain("checksums.txt")
+			expect(textOf(page, line)).not.toContain("attestation")
+			expect(elementsByTag(page, "code")).toEqual([])
 		})
 	}
 })

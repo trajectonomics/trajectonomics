@@ -65,8 +65,9 @@ const ends = $derived(layout === null ? [] : fanEnds(layout))
 					class="fill-muted-foreground text-xs">{tick.label}</text
 				>
 			{/each}
-			<path d={fan.outer} class="fill-accent/20" />
-			<path d={fan.inner} class="fill-accent/45" />
+			<!-- Both bands clear 3:1 on cream (#faf7f0): the wider, lighter band still starts at accent/75. -->
+			<path d={fan.outer} class="fill-accent/75" />
+			<path d={fan.inner} class="fill-accent/85" />
 			<path
 				d={fan.median}
 				fill="none"

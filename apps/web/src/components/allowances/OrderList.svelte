@@ -9,7 +9,7 @@ interface Props {
 
 let { order = $bindable(), problem }: Props = $props()
 const small =
-	"rounded-md border border-border bg-card px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+	"rounded-md border border-input bg-card px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 </script>
 
 <!-- The allowances, one per line: on or off, and a place up or down. The order is the order they fill in. -->

@@ -140,21 +140,19 @@ export const DATA_PATH = "/data/"
 export const GITHUB_REPO_URL = "https://github.com/trajectonomics/trajectonomics"
 
 /**
- * The pinned desktop release every download link points at. Bump DESKTOP_RELEASE_TAG when a newer
- * desktop-v release ships: DESKTOP_VERSION, DESKTOP_ASSET_URLS and DESKTOP_DOWNLOAD_URL all follow it.
+ * The pinned desktop release every download link points at, and the URLs that follow it: the
+ * release-page URL, and DESKTOP_ASSET_URLS, the six direct downloads of the release, one per
+ * platform and package, each filename stamped with the tag's version. Bump the tag when a newer
+ * desktop-v release ships and every URL below follows it.
  */
 export const DESKTOP_RELEASE_TAG = "desktop-v0.1.0"
 
-/** The pinned release's version, stamped into every asset filename (Tauri bundler 2.12.6 names). */
-export const DESKTOP_VERSION = DESKTOP_RELEASE_TAG.replace(/^desktop-v/, "")
+const DESKTOP_VERSION = DESKTOP_RELEASE_TAG.replace(/^desktop-v/, "")
 
-/** The desktop-v0.1.0 release page, which carries checksums.txt and the release attestations. */
 export const DESKTOP_DOWNLOAD_URL = `${GITHUB_REPO_URL}/releases/tag/${DESKTOP_RELEASE_TAG}`
 
-/** The six direct download URLs of the pinned release, one per platform and package. */
 const DESKTOP_ASSET_BASE_URL = `${GITHUB_REPO_URL}/releases/download/${DESKTOP_RELEASE_TAG}`
 
-/** Every direct download of the pinned desktop release, by platform and package. */
 export const DESKTOP_ASSET_URLS = Object.freeze({
 	linuxDeb: `${DESKTOP_ASSET_BASE_URL}/OpenRetire_${DESKTOP_VERSION}_amd64.deb`,
 	linuxAppImage: `${DESKTOP_ASSET_BASE_URL}/OpenRetire_${DESKTOP_VERSION}_amd64.AppImage`,

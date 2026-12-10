@@ -36,7 +36,7 @@ export const THAI: LanguageEntry = Object.freeze({
 		shareCaption: "แอปวางแผนเกษียณฟรี บนคอมพิวเตอร์",
 		heroHeadingPrefix: "วางแผนเกษียณ",
 		heroHeadingAccent: "ฟรี บนคอมพิวเตอร์",
-		heroSubline: "ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่ ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัคร",
+		heroSubline: "ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่",
 		heroDownload: "ดาวน์โหลด OpenRetire",
 		heroEyebrow: "แอปเดสก์ท็อป",
 		heroDemoLink: "ลองเดโม",

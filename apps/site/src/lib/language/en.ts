@@ -36,8 +36,7 @@ export const ENGLISH: LanguageEntry = Object.freeze({
 		shareCaption: "Free retirement planner for your desktop",
 		heroHeadingPrefix: "Plan your retirement",
 		heroHeadingAccent: "free, on your desktop.",
-		heroSubline:
-			"Enter your savings and spending, and see when you can stop working. Your data stays on your computer, with no sign-up.",
+		heroSubline: "Enter your savings and spending, and see when you can stop working.",
 		heroDownload: "Download OpenRetire",
 		heroEyebrow: "Desktop app",
 		heroDemoLink: "Try the demo",

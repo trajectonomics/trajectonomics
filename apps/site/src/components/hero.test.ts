@@ -50,7 +50,6 @@ describe("the OpenRetire hero in every Language, in the home's format (ADR 0051)
 			expect(primary.attributes["href"]).toBe("#download")
 			expect(textOf(page, primary)).toBe(dictionary.heroDownload)
 			expect(primary.attributes["class"]).toContain("bg-primary")
-			expect(withAttribute(page, "data-desktop-coming-soon")).toEqual([])
 			expect(
 				elementsByTag(page, "a").filter((anchor) => anchor.attributes["href"]?.startsWith("#")),
 			).toEqual([primary])

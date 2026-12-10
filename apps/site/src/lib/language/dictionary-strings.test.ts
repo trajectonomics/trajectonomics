@@ -5,7 +5,7 @@ describe("the strings the Dictionary states for its reader", () => {
 	it("keeps the English sub-line and disclaimer the owner approved", () => {
 		const english = dictionaryFor("en")
 		expect(english.heroSubline).toBe(
-			"Enter your savings and spending, and see when you can stop working. Your data stays on your computer, with no sign-up.",
+			"Enter your savings and spending, and see when you can stop working.",
 		)
 		expect(english.disclaimer).toBe(
 			"A bug is still possible. Tax is included only when you turn it on, and every figure says whether it includes tax. If you find a bug, report it on GitHub and we will fix it as soon as we can.",
@@ -14,9 +14,7 @@ describe("the strings the Dictionary states for its reader", () => {
 
 	it("keeps the Thai sub-line and disclaimer the owner approved", () => {
 		const thai = dictionaryFor("th")
-		expect(thai.heroSubline).toBe(
-			"ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่ ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัคร",
-		)
+		expect(thai.heroSubline).toBe("ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่")
 		expect(thai.featureTitles[3]).toBe("ข้อมูลอยู่ในเครื่องคุณ")
 		expect(thai.featureCopies[3]).toBe(
 			"ข้อมูลทั้งหมดอยู่ในไฟล์เดียวบนคอมพิวเตอร์ของคุณ ไม่ต้องสมัคร ไม่ต้องใช้คลาวด์",

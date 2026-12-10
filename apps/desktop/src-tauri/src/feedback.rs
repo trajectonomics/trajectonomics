@@ -18,8 +18,10 @@ use crate::{Shared, is_app_origin, locate_app_traj};
 const SEND_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the preview behind "What we send" may take.
 const PREVIEW_TIMEOUT: Duration = Duration::from_secs(10);
-/// How long the sent state stays visible before the window closes.
-const CLOSE_AFTER: Duration = Duration::from_secs(3);
+/// How long the sent state stays visible before the window closes. The feedback capability
+/// grants no window-close permission, so the shell closes the window itself, after giving the
+/// person time to read the kept-until line.
+const CLOSE_AFTER: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
