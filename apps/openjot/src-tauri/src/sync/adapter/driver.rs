@@ -1308,15 +1308,14 @@ impl<'a, R: RelayPort> Run<'a, R> {
         }
     }
 
-    /// The log step of a shared space's pass: read the whole log and adopt it, so the pass learns of a later
+    /// The log step of a pass: read the whole log and adopt it, so the pass learns of a later
     /// `add`, `remove`, `rotate` or epoch a peer wrote before it pulls (without it, a peer's new epoch waits
-    /// forever). Only a shared space has a log step: the personal space is this account's own. The pages read
-    /// count in the pass's page budget. An unreachable relay stops the run; any other failure keeps the stored
-    /// log and the pass goes on, meeting the refusal again at the pull as it does today.
+    /// forever). Every live space has a log step, the personal space included — as the CLI reads every live
+    /// space's log each cycle (cli ADR 0095, §4 and §9): another device of this account can rotate the
+    /// personal space's epoch or replace its keys, and a deletion notice reaches this phone here first.
+    /// The pages read count in the pass's page budget. An unreachable relay stops the run; any other failure
+    /// keeps the stored log and the pass goes on, meeting the refusal again at the pull as it does today.
     async fn log_step(&mut self) -> Result<bool, Stop> {
-        if self.space == self.session.personal_space {
-            return Ok(true);
-        }
         let relay = self.relay;
         let space = self.space.clone();
         let whole = {
@@ -1580,7 +1579,16 @@ mod tests {
             _space: &str,
             _after: Option<i64>,
         ) -> Result<Reply<LogPage>, Failure> {
-            Err(Failure::Unreachable)
+            // One empty page, so the run's log step spends one page of the pass budget and goes on.
+            Ok(Reply {
+                body: LogPage {
+                    entries: Vec::new(),
+                    envelopes: Vec::new(),
+                    more: false,
+                    notice: None,
+                },
+                generation: None,
+            })
         }
 
         async fn append_log(&self, _space: &str, _body: &Value) -> Result<Reply<()>, Failure> {
@@ -1976,8 +1984,8 @@ mod tests {
         let limits = relay.limits.lock().unwrap();
         assert_eq!(
             limits.len(),
-            MAX_PULL_PAGES as usize,
-            "one pull per page, up to the cap"
+            MAX_PULL_PAGES as usize - 1,
+            "one pull per page, up to the cap the log step's page also spends"
         );
         assert!(
             limits.iter().all(|limit| *limit == PULL_LIMIT),
@@ -2294,7 +2302,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pull_410_with_the_owners_notice_in_the_log_ends_without_a_problem_and_no_run_calls_the_relay_again() {
+    fn a_log_step_reading_the_owners_notice_ends_without_a_problem_and_no_run_calls_the_relay_again() {
         let mut session = fresh_session();
         let relay = Deleted410 {
             calls: Mutex::new(Vec::new()),
@@ -2329,8 +2337,8 @@ mod tests {
         );
         assert_eq!(
             *relay.calls.lock().unwrap(),
-            vec!["me", "pull", "read_log"],
-            "the pull's 410 is checked against the log, once"
+            vec!["me", "read_log"],
+            "the log step learns of the deletion before any pull, and no other call follows"
         );
         // A second run makes no relay call at all.
         relay.calls.lock().unwrap().clear();
@@ -2353,7 +2361,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pull_410_with_the_owners_notice_and_log_due_does_not_drain_requests_to_the_deleted_space() {
+    fn a_log_step_reading_the_owners_notice_with_the_log_due_does_not_drain_requests_to_the_deleted_space() {
         let mut session = fresh_session();
         let ledger_id = session.ledger_space.clone();
         session.spaces.get_mut(&ledger_id).unwrap().state.log_due = true;
@@ -2374,8 +2382,8 @@ mod tests {
         assert!(session.ledger().unwrap().state.deleted);
         assert_eq!(
             *relay.calls.lock().unwrap(),
-            vec!["me", "pull", "read_log"],
-            "no AppendLog or FetchLog is drained after the log confirms deletion"
+            vec!["me", "read_log"],
+            "no AppendLog or FetchLog is drained after the log step confirms deletion"
         );
     }
 
@@ -2416,8 +2424,8 @@ mod tests {
         assert_eq!(status.problem, None, "{status:?}");
         assert_eq!(
             relay.calls.lock().unwrap().iter().filter(|call| **call == "read_log").count(),
-            1,
-            "the log is read once to check the claim"
+            2,
+            "the log step's read, and one more to check the pull's 410 claim"
         );
     }
 
@@ -2458,8 +2466,8 @@ mod tests {
         assert_eq!(status.problem, None, "{status:?}");
         assert_eq!(
             relay.calls.lock().unwrap().iter().filter(|call| **call == "read_log").count(),
-            1,
-            "the failed log read is not retried as a second check"
+            2,
+            "the log step's read and the pull claim's check; the failed check is not retried"
         );
     }
 
