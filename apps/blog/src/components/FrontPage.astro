@@ -28,7 +28,9 @@ const entries = (await readPosts()).map((post) => {
 })
 const groups = filterGroups(entries.map((entry) => entry.post))
 const [featured, ...rest] = entries
-// The front page's share image is its featured (newest) Post's cover, in this tree's Language.
+// The front page's share image is the newest Post written in this tree's Language (else the
+// featured/newest overall), so an English share card never carries a Thai-only cover.
+const shareEntry = entries.find((entry) => entry.post.languages.includes(language)) ?? featured
 // The front page links each product's hub from its heading row, beside the filter bar.
 const hubs = HUB_PRODUCTS.map((product) => hubView(product, language))
 const languagePaths = perLanguage((tree) => treePath(tree, BLOG_PATH))
@@ -46,7 +48,7 @@ const alternates = [
 	description={words.frontDescription}
 	indexed={true}
 	isFrontPage={true}
-	image={featured?.translation.cover}
+	image={shareEntry?.translation.cover}
 	canonicalPath={languagePaths[language]}
 >
 	<section class="posts" aria-labelledby="front-title">
