@@ -46,6 +46,8 @@ export type Env = {
 	MARKETING_UNSUBSCRIBE_SECRET?: string
 	/** The visible From line, defaulting to the dedicated updates subdomain. */
 	MARKETING_FROM_ADDRESS?: string
+	/** Optional From line for transactional emergency emails once a dedicated domain is onboarded. */
+	EMERGENCY_FROM_ADDRESS?: string
 	/** The Reply-To line, defaulting to the human address every product update carries. */
 	MARKETING_REPLY_TO?: string
 	/** The physical postal address every product-update email must show. */

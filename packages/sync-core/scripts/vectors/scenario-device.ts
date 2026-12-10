@@ -9,7 +9,7 @@ import { recheck } from "./scenario-recheck"
 import { clockStep, generationStep } from "./scenario-session"
 import { startDevice } from "./scenario-start"
 import { type Device, headOf, keyOf } from "./scenario-state"
-import { bundleStep, envelope } from "./scenario-trust"
+import { bundleStep, envelope, joinRequestStep } from "./scenario-trust"
 import type { Outcome, Scenario, Step, Verdict } from "./scenario-types"
 
 /** Runs a scenario's steps on a device. Pure and deterministic. It throws only on a broken start fixture: a hostile step gets a verdict, never a throw. */
@@ -34,6 +34,8 @@ async function runStep(device: Device, step: Step): Promise<Verdict[]> {
 			return envelope(device, step.epoch, step.envelope)
 		case "bundle":
 			return bundleStep(device, step.bundle)
+		case "join-request":
+			return joinRequestStep(device, step.secret, step.request)
 		case "unavailable":
 			return [{ verdict: "warned", problem: "unavailable" }]
 		case "space-deleted":

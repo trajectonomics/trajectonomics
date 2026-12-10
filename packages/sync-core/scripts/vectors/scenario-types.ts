@@ -67,6 +67,12 @@ export type Step =
 	| { readonly relay: "deletion"; readonly notice: DeletionNotice }
 	| { readonly relay: "envelope"; readonly epoch: number; readonly envelope: unknown }
 	| { readonly relay: "bundle"; readonly bundle: unknown }
+	/**
+	 * A join request the relay delivers for an open invite whose secret this device holds (ADR 0010,
+	 * decision 3). Checked with `checkJoinRequest`: the device refuses a request whose MAC or card does
+	 * not bind the invitee's keys to the secret and space, and applies an honest one.
+	 */
+	| { readonly relay: "join-request"; readonly secret: string; readonly request: unknown }
 	| { readonly relay: "unavailable" | "space-deleted" }
 	/**
 	 * The storage generation a relay response named (32 lowercase hex). The first one is recorded. A different
