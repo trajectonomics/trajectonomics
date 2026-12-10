@@ -1,5 +1,5 @@
 import { compareUtf8 } from "@trajectonomics/sync-core"
-import { type AppError, isAppError } from "../../errors"
+import { type AppError, fail, isAppError } from "../../errors"
 import { readPending } from "../store/tables-queue"
 import { pullCycle } from "./cycle"
 import { loadSpace } from "./load"
@@ -31,6 +31,7 @@ export async function dryRun(
 	if (isAppError(pulled)) return pulled
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return fail("sync_space_deleted")
 	const state = loaded.state
 	const n = state.logState.n + 1
 	const scanned = await scanSpace(session, spaceId, new Set([accountId]), state.highestSeq)
