@@ -30,6 +30,6 @@ export function factorTo(
 		return { factor: multiplier / fromMultiplier, mixScaled: false }
 	}
 	const mix = mixFactor(rows, from, option)
-	if (mix === null || mix <= 0 || mix === 1) return null
-	return { factor: mix, mixScaled: true }
+	if (mix.factor === null || mix.factor <= 0 || mix.factor === 1) return null
+	return { factor: mix.factor, mixScaled: true }
 }

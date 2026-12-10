@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test"
+import { modelPriceOn } from "@trajectonomics/data-collector/price-catalog"
 import { TIER_CATALOG } from "@trajectonomics/data-collector/tier-catalog"
-import { factorLabel, figuresColumnMax, type TierFigures, tierFigures } from "./tier-estimate"
+import type { TableRow } from "./table"
+import {
+	cellTokens,
+	factorLabel,
+	figuresColumnMax,
+	type TierFigures,
+	tierFigures,
+} from "./tier-estimate"
 import type { MeasuredTier, Peak } from "./types"
 
 const CLAUDE = TIER_CATALOG.claude
@@ -22,6 +30,26 @@ function measured(
 		fiveHours: fiveHours === null ? null : peak(fiveHours),
 		sevenDays: sevenDays === null ? null : peak(sevenDays),
 		thirtyDays: thirtyDays === null ? null : peak(thirtyDays),
+	}
+}
+
+/** One OpenCode Go table row costing exactly `usd` at the model's input price. */
+function mixRow(model: string, usd: number): TableRow {
+	const price = modelPriceOn(model)
+	if (price === null) throw new Error(`unpriced model: ${model}`)
+	const tokensIn = (usd / price.input) * 1_000_000
+	return {
+		plan: "opencode-go",
+		planName: "OpenCode Go",
+		model,
+		tokensIn,
+		tokensOut: null,
+		cacheRead: null,
+		cacheWrite: null,
+		tokensTotal: tokensIn,
+		requests: 1,
+		daily: false,
+		bestEffort: false,
 	}
 }
 
@@ -123,6 +151,36 @@ describe("tierFigures", () => {
 			kind: "unknown",
 			tier: "Go Plus",
 		})
+	})
+
+	test("estimates Go Plus from Go by our mix when the window's rows are given", () => {
+		const go = measured("Go", 20, 200, 2_000)
+		const rows = [mixRow("deepseek-v4.1-flash", 10)]
+		const figures = tierFigures(plan("Go", go), "Go Plus", [go], OPENCODE, {
+			sevenDays: rows,
+			thirtyDays: rows,
+		})
+		expect(figures).toEqual({
+			kind: "estimated",
+			tier: "Go Plus",
+			fromTier: "Go",
+			cells: {
+				fiveHours: { kind: "not-stated" },
+				sevenDays: { kind: "estimated", tokens: 400, factor: 2, fromTier: "Go" },
+				thirtyDays: { kind: "estimated", tokens: 4_000, factor: 2, fromTier: "Go" },
+			},
+		})
+	})
+
+	test("estimates each tier-table window from that window's own mix", () => {
+		const go = measured("Go", 20, 200, 2_000)
+		const figures = tierFigures(plan("Go", go), "Go Plus", [go], OPENCODE, {
+			sevenDays: [mixRow("deepseek-v4.1-flash", 10)],
+			thirtyDays: [mixRow("grok-4.7", 10)],
+		})
+		if (figures.kind !== "estimated") throw new Error("expected an estimated Go Plus row")
+		expect(cellTokens(figures.cells.sevenDays)).toBe(400)
+		expect(cellTokens(figures.cells.thirtyDays)).toBe(8_000)
 	})
 
 	test("shows the measured figures of a plan with no catalogue", () => {
