@@ -1,4 +1,5 @@
 <script lang="ts">
+import { focusIfLost } from "../../client/question-focus.js"
 import { whatIfSession } from "../../client/what-if.svelte.js"
 import Mascot from "../ui/Mascot.svelte"
 import { PRIMARY } from "./styles"
@@ -15,12 +16,15 @@ let sentence = $state<HTMLParagraphElement>()
 const held = $derived(whatIfSession.active)
 
 // The plan is saved, so this one sentence says it: focus it, as a refusal's alert is focused, so it is announced.
+// Only when focus has fallen to the body -- Save's button went with the form -- never over focus someone else
+// already holds, such as the What-if question's.
 $effect(() => {
-	sentence?.focus()
+	if (sentence !== undefined) focusIfLost(sentence)
 })
 
 // The What-if question took focus from the sentence, and Stay, Revert and Revert-and-switch all close it over this
-// page. The control that asked went with the question, so focus comes back to the sentence rather than the body.
+// page. Stay puts focus back on the control that asked, and where that control is gone the close leaves focus on
+// the body: only then does the sentence take it, rather than the body.
 let before: { asking: string | null; active: boolean } | null = null
 $effect(() => {
 	const now = { asking: whatIfSession.asking, active: whatIfSession.active }
@@ -28,7 +32,12 @@ $effect(() => {
 	before = now
 	// A first run only records: the mount has focused the sentence already.
 	if (was === null) return
-	if ((was.asking !== null && now.asking === null) || (was.active && !now.active)) sentence?.focus()
+	if (
+		((was.asking !== null && now.asking === null) || (was.active && !now.active)) &&
+		sentence !== undefined
+	) {
+		focusIfLost(sentence)
+	}
 })
 </script>
 

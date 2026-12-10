@@ -33,7 +33,7 @@ describe("the notice a saved income shows", () => {
 		setTestUrl("http://127.0.0.1/income/?scenario=base&terms=today")
 		taxLabelNotice.offer(offer)
 		const rendered = body()
-		expect(rendered).toContain('<p role="status" class="sr-only"></p>')
+		expect(rendered).toContain('<p role="status" class="sr-only" aria-hidden="true"></p>')
 		expect(rendered).toContain("Give this income a label in")
 		expect(rendered).toContain('href="/settings/tax/?scenario=base&amp;terms=today"')
 		expect(rendered).toContain("focus-visible:outline-2")
@@ -43,7 +43,7 @@ describe("the notice a saved income shows", () => {
 		setTestUrl("http://127.0.0.1/?scenario=base&demo=1")
 		taxLabelNotice.offer({ ...offer, origin: "guided" })
 		const rendered = body({ source: "guided", next: true })
-		expect(rendered).toContain('<p role="status" class="sr-only"></p>')
+		expect(rendered).toContain('<p role="status" class="sr-only" aria-hidden="true"></p>')
 		expect(rendered).toContain("Next: give your income its tax labels in")
 	})
 

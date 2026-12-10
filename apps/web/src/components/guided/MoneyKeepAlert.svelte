@@ -1,4 +1,5 @@
 <script lang="ts">
+import { focusIfLost } from "../../client/question-focus.js"
 import { keepProblem, type RowDrafts } from "../../lib/view/guided/money-draft"
 import { PROBLEM } from "./styles"
 
@@ -12,18 +13,21 @@ interface Props {
 let { rows, showProblems }: Props = $props()
 const text = $derived(showProblems ? keepProblem(rows) : null)
 let sentence = $state<HTMLParagraphElement>()
-let shown = false
 
-// Next is what puts the problems on the step, so it moves focus to the sentence that says why no step moved. Once
-// they are shown, unticking the last kept row changes these words but is not Next: the checkbox keeps the focus.
+// Next is what puts the problems on the step, so the press that first shows them moves focus to the sentence that
+// says why no step moved. A keep problem that only appears afterwards -- an amount problem already showed the
+// problems, then the last kept row is unticked -- is not Next: the checkbox keeps the focus, and the sentence
+// takes it only if focus has fallen to the body in the meantime. No latch is kept across those states: an amount
+// problem showing the problems first no longer blocks the sentence when it appears later.
+let before: { shown: boolean; text: string | null } | null = null
 $effect(() => {
-	if (!showProblems) {
-		shown = false
-		return
-	}
-	if (shown) return
-	shown = true
-	sentence?.focus()
+	const now = { shown: showProblems, text }
+	const was = before
+	before = now
+	// A first run only records, as does any run with no sentence to focus.
+	if (was === null || sentence === undefined || !now.shown || now.text === null) return
+	if (!was.shown) sentence.focus()
+	else if (was.text === null) focusIfLost(sentence)
 })
 </script>
 

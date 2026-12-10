@@ -50,7 +50,8 @@ $effect(() => {
 </script>
 
 <!-- A saved income in a taxed plan has no label yet, and the tax rules read only labelled income. The status stays
-     mounted for a screen reader, and fills once the region is on the page. -->
+     mounted empty and fills once the region is on the page; the visible sentence above is the one copy a screen
+     reader reads, so this duplicate is hidden from the accessibility tree. -->
 <div>
 	{#if sentence !== null}
 		<p class="text-sm text-muted-foreground">
@@ -58,4 +59,4 @@ $effect(() => {
 		</p>
 	{/if}
 </div>
-<p role="status" class="sr-only">{said}</p>
+<p role="status" class="sr-only" aria-hidden="true">{said}</p>
