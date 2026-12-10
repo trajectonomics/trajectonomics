@@ -17,7 +17,7 @@ section (one eyebrow, one heading, one short lede, alternating surfaces).
 - **Three sections follow the sign-up.** An illustrated walkthrough (`#how`): three steps — the slip,
   the records the app made of it, the month's summary as bars — drawn in text (since amended below to
   screenshots), each picture with a text equivalent and a sample-data note, closing on four figures
-  (20 apps, a year of slips, 247 merchant rules, 0 servers). A feature list (`#openjot-capabilities`): twelve capabilities the app
+  (20 apps, a year of slips, 279 merchant rules, 0 servers). A feature list (`#openjot-capabilities`): twelve capabilities the app
   ships today, the out-of-budget mark among them. A review (`#review`): the founder's public post on
   X about that mark, quoted and linked to its source; the English page carries it in translation.
 - **The FAQ and the privacy detail stay off the page**, as ADR 0049 decided: the guides hold the
@@ -43,5 +43,32 @@ screenshots of the app Demo — the scan buttons, the logged records, the summar
 by its frame to the band that tells its step, with alt text and the sample-data note kept. The feature
 list's first and fourth cards are wide and carry screenshots (scan, budgets), as the home's wide cards
 carry the desktop app; the last card is wide without one so the three-column rows close. The screenshots
-are made by `apps/site/scripts/openjot-shots.ts` from the hosted Demo, one file per Language under
+are made by `apps/site/scripts/openjot-shots.ts` from the Demo build in `dist` (the build the page
+hosts), one file per Language under
 `public/openjot/`, each under 90 KB. The hero's live-demo phone is unchanged.
+
+## Amendment 2: corrections from the review round (2026-12-11)
+
+Three reviewers (visual-first, accessibility/guards, truthfulness) then read the page as built. Their
+accepted findings amend the decision above:
+
+- **The merchant-rule count is 279, not 247.** 247 was a stale string in the app's Settings screen;
+  `BUILTIN_RULES` and the store listing both say 279. The page and this ADR's decision bullet are
+  corrected by this note; the in-app string is fixed separately.
+- **Screenshots are pre-cropped bands, shown whole** (`openjot-shots.ts` cuts each band in the
+  generator, ending on a border of the app's own UI), replacing the CSS `object-position` crops that
+  sliced tiles, tabs and rows mid-element. The scan screen appears once (walkthrough step 1); the
+  feature list's only screenshot is the budgets card (card 4), whose band now includes the
+  average-per-day row its copy and alt text describe.
+- **The four-figure strip is gone.** Its numbers repeated the step and card copy directly beneath
+  them, and "0 servers" was unqualified — Sync is opt-in and stores encrypted records on a server.
+  The hero strip's third item now reads "on your phone by default".
+- **Claims carry their conditions.** Out-of-budget items do not count against the budget (the
+  Summary's include-non-budget toggle can count them again); own-transfer spotting needs a recognised
+  signal (the owner's name on both sides, or a taught account); CSV/JSON export are two exports and
+  the JSON file is the backup (no restore is claimed); the treemap is by category with tags listed;
+  the hero no longer logs "every expense", only the spending on bank slips it reads.
+- **The review is framed as the founder's post**: eyebrow "From the founder", the Thai quote marked
+  lightly edited, the English marked lightly edited and translated, and its link labelled as Thai.
+- **No capability card carries a mascot**; the chart robot by the heading is the section's one.
+  The first and last cards stay wide text-only so the rows close exactly.

@@ -35,7 +35,7 @@ describe("the OpenJot feature list section", () => {
 			expect(copies).toEqual([...dictionary.capabilityCopies])
 		})
 
-		it(`puts a screenshot on the first and fourth cards only, and closes wide (${language})`, async () => {
+		it(`puts the budget screenshot on the fourth card only, runs wide at both ends, and carries no card mascot (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
 			const cells = withClass(page, "feature")
 			const wide = cells.map((cell) =>
@@ -60,23 +60,19 @@ describe("the OpenJot feature list section", () => {
 			)
 			expect(last.filter(Boolean)).toHaveLength(1)
 			expect(last[11]).toBe(true)
+			expect(cells.some((cell) => cell.attributes["data-mascot-place"] !== undefined)).toBe(false)
 			const figures = withAttribute(page, "data-capability-shot")
-			expect(figures.map((figure) => figure.attributes["data-capability-shot"])).toEqual([
-				"scan",
-				"budget",
-			])
+			expect(figures.map((figure) => figure.attributes["data-capability-shot"])).toEqual(["budget"])
 			const images = elementsByTag(page, "img").filter((image) =>
 				(image.attributes["src"] ?? "").startsWith("/openjot/"),
 			)
 			expect(images.map((image) => image.attributes["src"])).toEqual([
-				`/openjot/scan-${language}.webp`,
 				`/openjot/budget-${language}.webp`,
 			])
 			expect(images.map((image) => unescapeText(image.attributes["alt"] ?? ""))).toEqual([
 				...dictionary.capabilityShotAlts,
 			])
 			expect(withClass(page, "feature-shot-note").map((note) => text(page, note))).toEqual([
-				dictionary.capabilityShotNote,
 				dictionary.capabilityShotNote,
 			])
 		})

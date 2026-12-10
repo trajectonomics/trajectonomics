@@ -13,7 +13,7 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	heroHeadingPrefix: "You pay.",
 	heroHeadingAccent: "OpenJot jots it down.",
 	heroEyebrow: "Android app",
-	heroLede: "Reads your bank slips and logs every expense.",
+	heroLede: "Reads your bank slips and logs the spending on them.",
 	inAppTitle: "Opened inside Instagram, LINE or Facebook?",
 	inAppText:
 		"Tap ⋮ or ⋯ at the top right and choose “Open in browser” before you join the test. Google sign-in only works there.",
@@ -23,9 +23,9 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	demoFrameTitle: "OpenJot with sample data",
 	phoneAlt: "Home: a timeline of the day's expenses, each with a category",
 	featureTitles: Object.freeze([
-		"Reads slips from 20 apps",
+		"Slips become records",
 		"Sorts itself",
-		"Stays on your phone",
+		"On your phone by default",
 		"Free, no ads",
 	] as const),
 	supportedAppsLabel: "Works with",

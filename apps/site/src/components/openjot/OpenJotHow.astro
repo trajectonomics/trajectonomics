@@ -13,14 +13,14 @@ interface Props {
 const { dictionary, language } = Astro.props
 const shots = openJotHowShots(language)
 const alts = [dictionary.howSlipAlt, dictionary.howRowsAlt, dictionary.howSummaryAlt] as const
-const crops = ["how-shot-scan", "how-shot-records", "how-shot-summary"] as const
 ---
 
 {/*
-	The walkthrough (ADR 0053, as amended 2026-12-11): three steps, each the app's own screenshot first and
-	one sentence under it — the scan buttons, the records logged and sorted, and the month's summary. The
-	frame crops the full screen (openjot-how.css), each screenshot carries its text equivalent, and the
-	sample note says the Demo data is invented. The four figures under the steps close the section.
+	The walkthrough (ADR 0053, as amended 2026-12-11): three steps, each its number and title over the
+	app's own screenshot, with one sentence under it — the scan buttons, the records logged and sorted,
+	and the month's summary. Each band is cut on a border of the app's UI in the generator, shown whole
+	at its natural height (so the titles align and no picture is cropped twice), each carries its text
+	equivalent, and the sample note says the Demo data is invented.
 */}
 <section id="how" class="section-muted bg-muted" aria-labelledby="openjot-how-heading">
 	<div class="section-inner">
@@ -38,8 +38,14 @@ const crops = ["how-shot-scan", "how-shot-records", "how-shot-summary"] as const
 					const shot = shots[index]
 					return (
 						<li class="openjot-how-step">
+							<p class="openjot-how-step-title text-foreground">
+								<span class="how-step-num" aria-hidden="true">
+									{String(index + 1).padStart(2, "0")}
+								</span>{" "}
+								<span class="how-step-name">{title}</span>
+							</p>
 							{shot !== undefined && (
-								<figure class:list={["how-shot", crops[index]]} data-how-shot>
+								<figure class="how-shot" data-how-shot>
 									<img
 										class="how-shot-img"
 										src={shot.src}
@@ -51,12 +57,6 @@ const crops = ["how-shot-scan", "how-shot-records", "how-shot-summary"] as const
 									/>
 								</figure>
 							)}
-							<p class="openjot-how-step-title text-foreground">
-								<span class="how-step-num" aria-hidden="true">
-									{String(index + 1).padStart(2, "0")}
-								</span>{" "}
-								<span class="how-step-name">{title}</span>
-							</p>
 							<p class="openjot-how-step-copy text-muted-foreground">{dictionary.howStepCopies[index]}</p>
 						</li>
 					)
@@ -66,15 +66,5 @@ const crops = ["how-shot-scan", "how-shot-records", "how-shot-summary"] as const
 
 		<p class="openjot-how-note text-muted-foreground">{dictionary.howSampleNote}</p>
 
-		<ul class="openjot-how-stats">
-			{
-				dictionary.howStatValues.map((value, index) => (
-					<li class="how-stat">
-						<span class="how-stat-value text-foreground">{value}</span>
-						<span class="how-stat-label text-muted-foreground">{dictionary.howStatLabels[index]}</span>
-					</li>
-				))
-			}
-		</ul>
 	</div>
 </section>

@@ -56,9 +56,6 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly howStepTitles: readonly string[]
 	/** One sentence per step, in the same order. */
 	readonly howStepCopies: readonly string[]
-	/** The four figures under the walkthrough: their values and labels, in order. */
-	readonly howStatValues: readonly string[]
-	readonly howStatLabels: readonly string[]
 	/** The line under the steps: the screenshots use sample data. */
 	readonly howSampleNote: string
 	/** The three pictures' text equivalents, for a reader who cannot see them, in step order. */
@@ -71,9 +68,9 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly capabilityTitles: readonly string[]
 	/** One sentence per capability, in the same order. */
 	readonly capabilityCopies: readonly string[]
-	/** The two wide screenshot cards' alt text, in the order the cards appear: slip scan, then budgets. */
+	/** The wide budget card's screenshot alt text (the one capability card that carries a screenshot). */
 	readonly capabilityShotAlts: readonly string[]
-	/** The line under each wide card's screenshot: the app, with sample data. */
+	/** The line under the wide card's screenshot: the Demo, with sample data. */
 	readonly capabilityShotNote: string
 	readonly reviewEyebrow: string
 	readonly reviewHeading: string

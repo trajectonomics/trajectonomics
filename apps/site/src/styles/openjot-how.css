@@ -1,8 +1,7 @@
 /*
  * The OpenJot walkthrough (ADR 0053, as amended 2026-12-11): three steps on the muted surface, each the
- * app's own screenshot in a phone frame and one sentence under it. The full screen ships and the frame
- * crops it (object-position, per step below); the figures under the steps live in openjot-how-stats.css.
- * Every colour is a Semantic Token Role.
+ * app's own screenshot in a phone frame and one sentence under it, cut on a border of the app's own
+ * UI. Every colour is a Semantic Token Role.
  */
 .openjot-how-steps {
 	display: grid;
@@ -56,11 +55,10 @@
 	letter-spacing: 0.04em;
 }
 
-/* The screenshot: the full phone screen, cropped by the frame to the band that tells the step. */
+/* The screenshot: a band cut from the app's own screen on one of its borders, shown whole. */
 .how-shot {
 	margin: 0;
 	overflow: hidden;
-	aspect-ratio: 4 / 5;
 	border: 1px solid var(--ds-color-border);
 	border-radius: 12px;
 	background: var(--ds-color-muted);
@@ -69,18 +67,5 @@
 .how-shot-img {
 	display: block;
 	width: 100%;
-	height: 100%;
-	object-fit: cover;
-}
-
-.how-shot-scan .how-shot-img {
-	object-position: center top;
-}
-
-.how-shot-records .how-shot-img {
-	object-position: center 95%;
-}
-
-.how-shot-summary .how-shot-img {
-	object-position: center top;
+	height: auto;
 }

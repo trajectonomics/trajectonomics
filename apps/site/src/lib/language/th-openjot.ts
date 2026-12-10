@@ -23,9 +23,9 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	demoFrameTitle: "OpenJot ด้วยข้อมูลตัวอย่าง",
 	phoneAlt: "หน้าแรก: รายจ่ายของวันเรียงตามเวลา แต่ละรายการมีหมวด",
 	featureTitles: Object.freeze([
-		"อ่านสลิปจาก 20 แอป",
+		"สลิปกลายเป็นรายการ",
 		"แยกหมวดให้เอง",
-		"อยู่ในมือถือคุณ",
+		"อยู่ในมือถือเป็นค่าเริ่มต้น",
 		"ฟรี ไม่มีโฆษณา",
 	] as const),
 	supportedAppsLabel: "ใช้ได้กับ",

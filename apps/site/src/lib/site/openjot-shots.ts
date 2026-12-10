@@ -10,34 +10,31 @@ export interface OpenJotShot {
 	readonly height: number
 }
 
-/** Every screenshot is the Demo phone at 412 × 915, doubled: the size `scripts/openjot-shots.ts` writes. */
-const WIDTH = 824,
-	HEIGHT = 1830
-
-function shot(screen: string, language: Language): OpenJotShot {
-	return Object.freeze({ src: `/openjot/${screen}-${language}.webp`, width: WIDTH, height: HEIGHT })
+function shot(screen: string, language: Language, width: number, height: number): OpenJotShot {
+	return Object.freeze({ src: `/openjot/${screen}-${language}.webp`, width, height })
 }
 
 /**
  * The walkthrough's three screenshots, in step order (ADR 0053, as amended 2026-12-11): the Info screen
- * with its scan buttons, the home records, and the summary. `scripts/openjot-shots.ts` makes them from
- * the hosted Demo, one file per Language, and the alt text is in the Dictionary.
+ * from its scan buttons to the Bank Slips row, today's records whole, and the summary total with its
+ * whole treemap and first category rows. `scripts/openjot-shots.ts` cuts each band from the Demo build
+ * on a border of the app's own UI, one file per Language; the sizes here are the files' pixel sizes.
  */
 export function openJotHowShots(language: Language): readonly OpenJotShot[] {
 	return Object.freeze([
-		shot("scan", language),
-		shot("records", language),
-		shot("summary", language),
+		shot("scan", language, 824, language === "th" ? 1105 : 1073),
+		shot("records", language, 796, 475),
+		shot("summary", language, 824, 950),
 	])
 }
 
 /**
- * The screenshot a capability card carries, if it carries one, by the card's index: the first card (reading
- * slips) shows the scan buttons and the fourth (budgets) the budget rings, as the home's wide cards show
- * the desktop app (ADR 0023). The other cards carry none, so the grid stays quiet.
+ * The screenshot a capability card carries, if it carries one, by the card's index: only the fourth card
+ * (budgets) carries one — the total-budget card whole, ring, remaining and average-per-day row — as the
+ * home's wide cards show the desktop app (ADR 0023). Every other card carries none, so the grid stays
+ * quiet and no screen is shown twice.
  */
 export function openJotCapabilityShot(index: number, language: Language): OpenJotShot | undefined {
-	if (index === 0) return shot("scan", language)
-	if (index === 3) return shot("budget", language)
+	if (index === 3) return shot("budget", language, 824, 730)
 	return undefined
 }

@@ -88,9 +88,9 @@ test("the page is the hero, its trust strip, the sign-up, the walkthrough, the f
 }) => {
 	await openPage(page, ENGLISH_OPENJOT)
 	await expect(page.locator("[data-hero] .trust-item")).toHaveText([
-		"Reads slips from 20 apps",
+		"Slips become records",
 		"Sorts itself",
-		"Stays on your phone",
+		"On your phone by default",
 		"Free, no ads",
 	])
 	await expect(page.locator("#install #testers form")).toHaveCount(1)

@@ -51,14 +51,10 @@ describe("the OpenJot walkthrough section", () => {
 			).toEqual(shots.map((shot) => [String(shot.width), String(shot.height)]))
 		})
 
-		it(`says the screenshots use sample data, and shows the four figures in order (${language})`, async () => {
+		it(`says the screenshots use sample data (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
 			const note = withClass(page, "openjot-how-note")[0] as HtmlElement
 			expect(text(page, note)).toBe(dictionary.howSampleNote)
-			const values = withClass(page, "how-stat-value").map((element) => text(page, element))
-			const labels = withClass(page, "how-stat-label").map((element) => text(page, element))
-			expect(values).toEqual([...dictionary.howStatValues])
-			expect(labels).toEqual([...dictionary.howStatLabels])
 		})
 	}
 })

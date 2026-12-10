@@ -30,7 +30,7 @@ export type OpenJotTesterProgressWords = Pick<
 	"testerProgressEyebrow" | "testerProgressCount" | "testerProgressAria"
 >
 
-/** The illustrated walkthrough's words: three steps, their screenshots and the closing figures. */
+/** The illustrated walkthrough's words: three steps and their screenshots. */
 export type OpenJotHowWords = Pick<
 	OpenJotDictionary,
 	| "howEyebrow"
@@ -38,8 +38,6 @@ export type OpenJotHowWords = Pick<
 	| "howLede"
 	| "howStepTitles"
 	| "howStepCopies"
-	| "howStatValues"
-	| "howStatLabels"
 	| "howSampleNote"
 	| "howSlipAlt"
 	| "howRowsAlt"

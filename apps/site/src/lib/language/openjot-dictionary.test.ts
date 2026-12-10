@@ -50,27 +50,22 @@ describe("the OpenJot page's Dictionary", () => {
 			})
 			expect({ language, shotAlts: dictionary.capabilityShotAlts.length }).toEqual({
 				language,
-				shotAlts: 2,
-			})
-			expect({ language, stats: dictionary.howStatValues.length }).toEqual({ language, stats: 4 })
-			expect({ language, statLabels: dictionary.howStatLabels.length }).toEqual({
-				language,
-				statLabels: 4,
+				shotAlts: 1,
 			})
 		}
 	})
 
 	it("pins the four strip titles in each Language, in the order the icons take them", () => {
 		expect(openJotDictionaryFor("en").featureTitles).toEqual([
-			"Reads slips from 20 apps",
+			"Slips become records",
 			"Sorts itself",
-			"Stays on your phone",
+			"On your phone by default",
 			"Free, no ads",
 		])
 		expect(openJotDictionaryFor("th").featureTitles).toEqual([
-			"อ่านสลิปจาก 20 แอป",
+			"สลิปกลายเป็นรายการ",
 			"แยกหมวดให้เอง",
-			"อยู่ในมือถือคุณ",
+			"อยู่ในมือถือเป็นค่าเริ่มต้น",
 			"ฟรี ไม่มีโฆษณา",
 		])
 	})

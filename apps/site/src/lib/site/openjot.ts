@@ -6,7 +6,8 @@ export { OPENJOT_PATH }
 
 /**
  * The twenty banking and wallet apps whose slips the app reads, in the order the app lists them:
- * proper names, the same in every Language (the app's bank-icon manifest, ADR 0053).
+ * short display names trimmed from the app names in the app's bank-icon manifest, the same in every
+ * Language (ADR 0053).
  */
 export const OPENJOT_SUPPORTED_APPS: readonly string[] = Object.freeze([
 	"K PLUS",
