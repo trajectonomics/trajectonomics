@@ -131,7 +131,16 @@ describe("toMinorUnits", () => {
 	it("accepts negative amounts only when allowNegative is set", () => {
 		expect(toMinorUnits(-1.14, 2, "amount", { allowNegative: true })).toBe(-114)
 		expect(toMinorUnits(-1.005, 2, "amount", { allowNegative: true })).toBe(-101)
+		expect(toMinorUnits(-1.14, 2, { allowNegative: true })).toBe(-114)
+		expect(toMinorUnits(-1.14, 2, undefined, { allowNegative: true })).toBe(-114)
 		const error = errorOf(() => toMinorUnits(-1.14, 2))
+		expect(error.reason).toBe("Value cannot be negative")
+	})
+
+	it("prefers the fourth-argument options over an object third argument", () => {
+		expect(toMinorUnits(-1.14, 2, {}, { allowNegative: true })).toBe(-114)
+		const error = errorOf(() => toMinorUnits(-1.14, 2, { allowNegative: true }, {}))
+		expect(error.field).toBe("amount")
 		expect(error.reason).toBe("Value cannot be negative")
 	})
 
@@ -152,10 +161,14 @@ describe("toMinorUnits", () => {
 		expect(errorOf(() => toMinorUnits(1, -1)).reason).toContain("between 0 and 15")
 		expect(errorOf(() => toMinorUnits(1, 16)).reason).toContain("between 0 and 15")
 		expect(errorOf(() => toMinorUnits(1, Number.NaN)).reason).toContain("safe integer")
+		expect(errorOf(() => toMinorUnits(1, 99, "income")).field).toBe("digits")
 	})
 
 	it("reports the caller's diagnostic field", () => {
 		expect(errorOf(() => toMinorUnits(-1, 2, "netTaxPayable")).field).toBe("netTaxPayable")
+		const error = errorOf(() => toMinorUnits(-1, 2, {}))
+		expect(error.field).toBe("amount")
+		expect(error.message).not.toContain("[object Object]")
 	})
 })
 
@@ -175,7 +188,13 @@ describe("fromMinorUnits", () => {
 
 	it("accepts negative amounts only when allowNegative is set", () => {
 		expect(fromMinorUnits(-114, 2, "minorUnits", { allowNegative: true })).toBe(-1.14)
+		expect(fromMinorUnits(-114, 2, { allowNegative: true })).toBe(-1.14)
+		expect(fromMinorUnits(-114, 2, undefined, { allowNegative: true })).toBe(-1.14)
 		expect(() => fromMinorUnits(-114, 2)).toThrow(MoneyValidationError)
+		expect(errorOf(() => fromMinorUnits(-114, 2, {})).field).toBe("minorUnits")
+		expect(errorOf(() => fromMinorUnits(-114, 2, { allowNegative: true }, {})).field).toBe(
+			"minorUnits",
+		)
 	})
 
 	it("rejects a non-integer amount", () => {
@@ -186,6 +205,7 @@ describe("fromMinorUnits", () => {
 
 	it("rejects an out-of-range precision", () => {
 		expect(() => fromMinorUnits(114, 99)).toThrow(MoneyValidationError)
+		expect(errorOf(() => fromMinorUnits(114, 99, "income")).field).toBe("digits")
 	})
 })
 

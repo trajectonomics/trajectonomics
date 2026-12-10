@@ -51,20 +51,22 @@ function scaleToMinorUnits(abs: number, digits: number): number {
  * negative without `allowNegative`, or the result leaves the safe integer range.
  *
  * @param amount Amount in major units.
- * @param digits Fractional decimal digits of the currency (0 for JPY, 2 for USD, 3 for KWD).
- * @param field Diagnostic field name reported on failure.
- * @param options Validation options.
+ * @param digits Fractional decimal digits of the currency (0 for JPY, 2 for USD, 3 for KWD); a `digits` failure always reports field `digits`.
+ * @param fieldOrOptions Diagnostic field name, or validation options when passed an object here (the default field then applies).
+ * @param options Validation options; an explicit fourth argument wins over an object third argument.
  * @returns Amount as an integer number of Minor Units.
  * @example toMinorUnits(1.005, 2) // 101 (101 cents, not 100)
  */
 export function toMinorUnits(
 	amount: number,
 	digits: number,
-	field = "amount",
+	fieldOrOptions?: string | ValidateAmountOptions,
 	options?: ValidateAmountOptions,
 ): number {
+	const field = typeof fieldOrOptions === "string" ? fieldOrOptions : "amount"
+	const opts = options ?? (typeof fieldOrOptions === "string" ? undefined : fieldOrOptions)
 	validateDigits(digits)
-	validateMonetaryAmount(amount, field, options)
+	validateMonetaryAmount(amount, field, opts)
 	const sign = amount < 0 ? -1 : 1
 	const result = sign * scaleToMinorUnits(Math.abs(amount), digits) + 0
 	if (!Number.isSafeInteger(result)) {
@@ -89,20 +91,22 @@ export function toMinorUnits(
  * Throws: MoneyValidationError when `digits` is out of range, or the input is not a safe integer.
  *
  * @param minorUnits Integer Minor Units.
- * @param digits Fractional decimal digits of the currency.
- * @param field Diagnostic field name reported on failure.
- * @param options Validation options.
+ * @param digits Fractional decimal digits of the currency; a `digits` failure always reports field `digits`.
+ * @param fieldOrOptions Diagnostic field name, or validation options when passed an object here (the default field then applies).
+ * @param options Validation options; an explicit fourth argument wins over an object third argument.
  * @returns Amount in major units.
  * @example fromMinorUnits(1055, 2) // 10.55
  */
 export function fromMinorUnits(
 	minorUnits: number,
 	digits: number,
-	field = "minorUnits",
+	fieldOrOptions?: string | ValidateAmountOptions,
 	options?: ValidateAmountOptions,
 ): number {
+	const field = typeof fieldOrOptions === "string" ? fieldOrOptions : "minorUnits"
+	const opts = options ?? (typeof fieldOrOptions === "string" ? undefined : fieldOrOptions)
 	validateDigits(digits)
-	validateIntegerMinorUnits(minorUnits, field, options)
+	validateIntegerMinorUnits(minorUnits, field, opts)
 	const factor = 10 ** digits
 	const sign = minorUnits < 0 ? -1 : 1
 	const abs = Math.abs(minorUnits)
