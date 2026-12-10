@@ -7,6 +7,9 @@ use serde_json::Value;
 /// The two commands the bundled feedback page may call.
 const FEEDBACK_COMMANDS: [&str; 2] = ["allow-send-feedback", "allow-feedback-context"];
 
+/// The one command the bundled loading page may call.
+const RETRY_COMMAND: &str = "allow-retry-start";
+
 fn capabilities_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../src-tauri/capabilities")
 }
@@ -79,6 +82,42 @@ fn the_main_window_keeps_only_core_default() {
         .expect("default.json is missing");
     assert_eq!(strings(&main, "windows"), ["main"]);
     assert_eq!(strings(&main, "permissions"), ["core:default"]);
+}
+
+#[test]
+fn only_the_loading_capability_grants_the_retry_command() {
+    for (name, capability) in capabilities() {
+        for permission in strings(&capability, "permissions") {
+            if permission == RETRY_COMMAND {
+                assert_eq!(
+                    name, "loading.json",
+                    "{permission} is granted by {name}, not only by the loading page"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_loading_capability_belongs_to_the_main_window_without_a_remote_origin() {
+    let loading = capabilities()
+        .into_iter()
+        .find(|(name, _)| name == "loading.json")
+        .map(|(_, capability)| capability)
+        .expect("loading.json is missing");
+    assert_eq!(strings(&loading, "windows"), ["main"]);
+    assert!(
+        strings(&loading, "permissions")
+            .iter()
+            .any(|permission| permission == RETRY_COMMAND),
+        "loading.json does not grant {RETRY_COMMAND}"
+    );
+    // No remote origin: the loopback Dashboard page in this same window is remote, so it
+    // cannot call the retry command even though the window label matches.
+    assert!(
+        loading.get("remote").is_none(),
+        "loading.json names a remote origin"
+    );
 }
 
 #[test]

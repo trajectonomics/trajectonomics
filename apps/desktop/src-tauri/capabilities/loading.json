@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "loading",
+	"description": "The bundled loading page in the main window. Only its local origin may retry a failed start; this grants no remote origin, so the loopback Dashboard page cannot call it.",
+	"windows": ["main"],
+	"permissions": ["allow-retry-start"]
+}
