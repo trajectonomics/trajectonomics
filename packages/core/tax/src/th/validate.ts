@@ -1,6 +1,8 @@
 import { TaxValidationError } from "../core/money"
 import { ThFilingStatus, ThSpecialRegimeField, ThTaxField } from "./types"
 
+export type { ThFilingStatus } from "./types"
+
 /**
  * Validates a Thai corporate income tax rate used for the Section 47 bis gross-up.
  *
