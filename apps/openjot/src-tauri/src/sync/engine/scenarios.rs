@@ -13,8 +13,10 @@ use serde_json::{Map, Value, json};
 use super::convert::to_serde;
 use super::end_state::end_state;
 use super::harness::start_of;
+use super::state::EngineState;
 use super::{Env, Input, Output, step};
-use crate::sync::core::bytes::FixedRandom;
+use crate::sync::core::bytes::{FixedRandom, from_hex};
+use crate::sync::core::invite::{JoinCheck, check_join_request};
 use crate::sync::core::record_plaintext::from_serde;
 use crate::sync::core::vectors::{VECTORS, expand_inputs};
 
@@ -102,6 +104,34 @@ fn is_clock_step(step: &Value) -> bool {
     step.get("client").and_then(Value::as_str) == Some("time")
 }
 
+/// True for a `join-request` step: the relay delivers a join request for an open invite, checked by
+/// `check_join_request` (ADR 0010, decision 3) and not by the engine.
+fn is_join_request_step(step: &Value) -> bool {
+    step.get("relay").and_then(Value::as_str) == Some("join-request")
+}
+
+/// A join-request step's verdict, as the reference device's `joinRequestStep` gives it. A deleted space warns
+/// `space-deleted`, as every relay input does. A malformed secret is named, and a non-hex one decodes to no bytes
+/// so the check refuses it as `bad-shape` instead of erroring.
+fn join_request_outputs(state: &EngineState, step: &Value) -> Result<Vec<Output>, String> {
+    if state.deleted {
+        return Ok(vec![Output::warned("space-deleted")]);
+    }
+    let secret = step
+        .get("secret")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "a join-request step's secret is not text".to_string())?;
+    let secret_bytes = from_hex(secret).unwrap_or_default();
+    let request = step.get("request").map(from_serde);
+    Ok(
+        match check_join_request(&secret_bytes, &state.space_id, request.as_ref()) {
+            Ok(JoinCheck::Verified { .. }) => vec![Output::applied(None)],
+            Ok(JoinCheck::Refused(problem)) => vec![Output::refused(None, problem.as_str())],
+            Err(error) => vec![Output::refused(None, error.code.as_str())],
+        },
+    )
+}
+
 /// The clock a `time` step sets for the steps after it (the runner's environment, not an engine input).
 fn clock_of(step: &Value) -> Result<u64, String> {
     step.get("nowMs")
@@ -170,6 +200,9 @@ fn run_scenario(name: &str, file: &Value) -> Result<usize, String> {
             env.now_ms = clock_of(relay_step)
                 .map_err(|error| format!("{name}: step {index}: {error}"))?;
             Vec::new()
+        } else if is_join_request_step(relay_step) {
+            join_request_outputs(&state, relay_step)
+                .map_err(|error| format!("{name}: step {index}: {error}"))?
         } else {
             let input = input_of(relay_step)
                 .map_err(|error| format!("{name}: step {index}: {error}"))?;
@@ -277,6 +310,17 @@ fn a_malformed_step_is_named_and_not_run() {
     );
     assert!(is_clock_step(&json!({ "client": "time", "nowMs": 5 })));
     assert!(!is_clock_step(&json!({ "client": "recheck" })));
+    assert!(is_join_request_step(
+        &json!({ "relay": "join-request", "secret": "", "request": {} })
+    ));
+    let mut join = read_scenario("t10-clock-ahead-released.json");
+    join["steps"] = json!([{ "relay": "join-request", "request": {} }]);
+    join["expect"]["steps"] = json!([[]]);
+    let error = run_scenario("bad-join.json", &join).unwrap_err();
+    assert_eq!(
+        error,
+        "bad-join.json: step 0: a join-request step's secret is not text"
+    );
     let mut file = read_scenario("t10-clock-ahead-released.json");
     file["steps"] = json!([{ "client": "time", "nowMs": -1 }]);
     file["expect"]["steps"] = json!([[]]);

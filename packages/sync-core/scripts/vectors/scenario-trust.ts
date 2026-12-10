@@ -1,4 +1,5 @@
 import {
+	checkJoinRequest,
 	fromBase64url,
 	fromHex,
 	openEnvelope,
@@ -8,6 +9,28 @@ import {
 } from "../../src/index"
 import type { Device } from "./scenario-state"
 import type { Verdict } from "./scenario-types"
+
+/**
+ * A join request for an open invite: `checkJoinRequest` (ADR 0010, decision 3) checks its MAC and card against
+ * the secret and the space. A secret that is not hex decodes to no bytes, so the check refuses it as
+ * `bad-shape` instead of throwing.
+ */
+export function joinRequestStep(device: Device, secret: string, request: unknown): Verdict[] {
+	const result = checkJoinRequest({
+		secret: secretOf(secret),
+		spaceId: device.start.spaceId,
+		request,
+	})
+	return result.ok ? [{ verdict: "applied" }] : [{ verdict: "refused", problem: result.problem }]
+}
+
+function secretOf(secret: string): Uint8Array {
+	try {
+		return fromHex(secret)
+	} catch {
+		return new Uint8Array(0)
+	}
+}
 
 /** An envelope: its epoch's keys open only against the commitment the log signed for that epoch. */
 export async function envelope(device: Device, epoch: number, text: unknown): Promise<Verdict[]> {
