@@ -11,16 +11,26 @@ import {
  * zero.
  *
  * Math: The integer part of the scaled value is exact below 2^53, and the first digit beyond it
- * decides the round. `toMinorUnits` states the public guarantee this implements.
+ * decides the round. A scientific-notation text (`1.235e-7`) is expanded to plain decimal digits
+ * before the split, never multiplied as a double. `toMinorUnits` states the public guarantee.
  * Units: input in major units, output as rounded integer Minor Units.
  */
 function scaleToMinorUnits(abs: number, digits: number): number {
-	const factor = 10 ** digits
-	if (String(abs).includes("e")) {
-		return Math.round(abs * factor)
+	let text = String(abs)
+	if (text.includes("e")) {
+		const [mantissa = "", exponentText = "0"] = text.split("e")
+		const exponent = Number(exponentText)
+		const mantissaDigits = mantissa.replace(".", "")
+		const integerDigitCount = (mantissa.split(".")[0] ?? "").length
+		const point = integerDigitCount + exponent
+		const leftPadding = "0".repeat(Math.max(0, -point))
+		const rightPadding = "0".repeat(Math.max(0, point - mantissaDigits.length))
+		const padded = `${leftPadding}${mantissaDigits}${rightPadding}`
+		const splitAt = point + leftPadding.length
+		text = `${padded.slice(0, splitAt)}.${padded.slice(splitAt)}`
 	}
-	const parts = String(abs).split(".")
-	const intPart = parts[0] ?? "0"
+	const parts = text.split(".")
+	const intPart = parts[0] || "0"
 	const decPart = (parts[1] ?? "").padEnd(digits, "0")
 	const whole = intPart + decPart.slice(0, digits)
 	const firstDropped = decPart.at(digits)
@@ -34,7 +44,8 @@ function scaleToMinorUnits(abs: number, digits: number): number {
  * Purpose: Exact major-to-Minor conversion for any currency, with precision supplied by the caller.
  * Math: Expands the shortest decimal representation and rounds half away from zero on those
  * digits, so binary float multiplication (`1.005 * 100`) and a re-parsed double play no part in
- * a decimal amount's result. A scientific-notation amount is scaled directly.
+ * a decimal amount's result. A scientific-notation amount is expanded onto those same digits
+ * first, so it rounds the same way.
  * Units: input in major units, output as integer Minor Units.
  * Throws: MoneyValidationError when `digits` is out of range, the amount is `NaN`, infinite or
  * negative without `allowNegative`, or the result leaves the safe integer range.

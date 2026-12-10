@@ -29,7 +29,7 @@ fromMinorUnits(1055, 2) // 10.55
 fromMinorUnits(500, 0) // 500
 ```
 
-`toMinorUnits(amount, digits, field?, options?)` expands the amount's shortest decimal representation and rounds half away from zero, so the result never depends on binary floating-point multiplication. Scientific-notation input is scaled directly rather than mis-parsed.
+`toMinorUnits(amount, digits, field?, options?)` expands the amount's shortest decimal representation and rounds half away from zero, so the result never depends on binary floating-point multiplication. Scientific-notation input is expanded onto those same decimal digits and rounded the same way, rather than mis-parsed or scaled as a double.
 
 `fromMinorUnits(minorUnits, digits, field?, options?)` produces the major-unit form and normalises `-0` to `+0`. It converts back through `toMinorUnits` for every safe integer when `digits` is 0, and when the absolute Minor Units value is at most 10^15 for `digits` from 1 through 15. That range is the precision the caller may already pass (0 for `JPY`, 2 for `THB` and `USD`, 3 for `KWD`). A larger result is still a number, and it is not a Canonical Amount.
 
