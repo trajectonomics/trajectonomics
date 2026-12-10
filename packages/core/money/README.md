@@ -12,10 +12,50 @@ Zero dependencies, no I/O, no clock, no randomness. It ships no currency table a
 
 ## Install
 
-Not published. It ships inside the `traj` CLI through [`packages/core`](../README.md); inside this
-repository, depend on `@trajectonomics/core` with `workspace:*` and import `@trajectonomics/core/money`.
+Not published. It ships inside the `traj` CLI through [`packages/core`](../README.md). Inside this
+repository, following these steps in order reaches a working import:
+
+1. Add `"@trajectonomics/core": "workspace:*"` to the caller workspace package's `package.json`
+   dependencies.
+2. Run `bun install` from the repository root.
+3. Build `packages/core` once: `bun run build` in `packages/core` (from the root,
+   `cd packages/core && bun run build`). Until that `dist/` exists, importing
+   `@trajectonomics/core/money` fails with `Cannot find module`.
+4. Import from `@trajectonomics/core/money`, as in the example below.
+
+## Example
+
+Save this as `example.mjs` in a consumer package that depends on `@trajectonomics/core`, after the
+steps above, and run `bun example.mjs`:
+
+```js
+import { fromMinorUnits, toMinorUnits } from "@trajectonomics/core/money"
+
+console.log(toMinorUnits(1.005, 2))
+console.log(toMinorUnits(1234, 0))
+console.log(toMinorUnits(1.234, 3))
+console.log(toMinorUnits(-1.14, 2, "netTaxPayable", { allowNegative: true }))
+console.log(fromMinorUnits(1055, 2))
+console.log(fromMinorUnits(500, 0))
+```
+
+Output:
+
+```text
+101
+1234
+1234
+-114
+10.55
+500
+```
 
 ## API
+
+The fence below imports `@trajectonomics/money`: that is the packed-tarball surface
+`scripts/check-dist.ts` (run by `bun run check`) verifies under Node, not a name to import in this
+repository — here, use `@trajectonomics/core/money` as in [Install](#install) and
+[Example](#example) above.
 
 ```ts
 import { fromMinorUnits, MoneyValidationError, toMinorUnits } from "@trajectonomics/money"
@@ -29,9 +69,24 @@ fromMinorUnits(1055, 2) // 10.55
 fromMinorUnits(500, 0) // 500
 ```
 
+Evaluate the fence line by line in a REPL or editor — its bare expressions print nothing when pasted
+into a file as-is, so wrap each in `console.log(...)` to run it (see [Example](#example)).
+
 `toMinorUnits(amount, digits, field?, options?)` expands the amount's shortest decimal representation and rounds half away from zero, so the result never depends on binary floating-point multiplication. Scientific-notation input is expanded onto those same decimal digits and rounded the same way, rather than mis-parsed or scaled as a double.
 
+| Before: float multiplication | After: `toMinorUnits` |
+|---|---|
+| `1.005 * 100` is `100.49999999999999` | expands the shortest decimal `1.005` and rounds half away from zero |
+| `Math.round(1.005 * 100)` → `100` | `toMinorUnits(1.005, 2)` → `101` |
+| one cent short, silently | `101` cents |
+
 `fromMinorUnits(minorUnits, digits, field?, options?)` produces the major-unit form and normalises `-0` to `+0`. It converts back through `toMinorUnits` for every safe integer when `digits` is 0, and when the absolute Minor Units value is at most 10^15 for `digits` from 1 through 15. That range is the precision the caller may already pass (0 for `JPY`, 2 for `THB` and `USD`, 3 for `KWD`). A larger result is still a number, and it is not a Canonical Amount.
+
+| `digits` | A `fromMinorUnits` result converts back to the same Minor Units when |
+|---|---|
+| `0` | it is any safe integer |
+| `1`–`15` | the absolute Minor Units value is at most 10^15 |
+| Above that bound (`1`–`15`) | still a number, but not a Canonical Amount — carry the integer Minor Units |
 
 Both throw `MoneyValidationError` - carrying `field`, `value` and `reason` - when the precision is not a safe integer in `0..15`, the amount is `NaN` or infinite, a negative amount arrives without `allowNegative`, an amount is not an integer where one is required, or a result leaves the safe integer range.
 
