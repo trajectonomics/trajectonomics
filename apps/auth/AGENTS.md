@@ -29,11 +29,12 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
    later manifest change ships as a new numbered migration from its own explicit lists, never by
    regenerating `0003`: `bun run clients:openjot` writes `0007_openjot_client.sql` for the account
    audience and the `openjot` client, `bun run clients:canary` writes `0011_sync_canary_client.sql`
-   for the `traj-sync-canary` client (ADR 0010), and the same test proves every manifest entry is
-   covered by exactly one of the three files. The generator only inserts rows, so a change to a row
+   for the `traj-sync-canary` client (ADR 0010), `bun run clients:mcp` writes `0013_mcp_client.sql`
+   for the `traj-mcp` client (ADR 0012), and the same test proves every manifest entry is
+   covered by exactly one of the four files. The generator only inserts rows, so a change to a row
    already seeded is one hand-written `update` in a new file, the only hand-written `update` migrations:
-   `0009_relay_audience.sql` (the relay's new identifier) and `0010_sync_canary_scope.sql` (the
-   relay's `sync:canary` scope). `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
+   `0009_relay_audience.sql` (the relay's new identifier), `0010_sync_canary_scope.sql` (the
+   relay's `sync:canary` scope) and `0012_mcp_scope.sql` (the relay's `sync:mcp` scope). `0004_marketing_consent.sql` and `0005_pending_deletion.sql` are
    generated the same way from the two account plugins. `0006_marketing_consent_language.sql` is the
    one additive statement a later column needs: the generator only prints `create table` for a fresh
    database, so a column added to a table an earlier migration created is one `alter table` in a new
@@ -95,6 +96,12 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     `sync:canary` on the relay audience. Its private key is the `relay-canary` Worker's secret
     `CANARY_CLIENT_KEY`; this repository holds only the public key, in `src/core/clients.ts` and
     `migrations/0011_sync_canary_client.sql`, never the private one.
+14. The MCP reader is the second confidential client, `traj-mcp` (ADR 0012): the hosted OpenJot MCP
+    server signs in as itself with `client_credentials` and a `private_key_jwt` assertion, its only
+    scope is `sync:mcp` on the relay audience, and its token's `sub` is the account it joins spaces
+    as. Its private key is the MCP Worker's secret `MCP_CLIENT_KEY_HEX`; this repository holds only
+    the public key, in `src/core/clients.ts` and `migrations/0013_mcp_client.sql`, never the private
+    one. `0012_mcp_scope.sql` is the hand-written scope widening, as `0010` was for the canary.
 
 ## The pages
 

@@ -13,6 +13,8 @@ export const SEEDED_AT = "2026-11-27T00:00:00.000Z"
 export const OPENJOT_SEEDED_AT = "2026-12-03T00:00:00.000Z"
 /** The seed time of the sync canary's scope (`0010`) and client (`0011`), added on 2026-12-08. */
 export const CANARY_SEEDED_AT = "2026-12-08T00:00:00.000Z"
+/** The seed time of the MCP reader's scope (`0012`) and client (`0013`), added on 2026-12-10. */
+export const MCP_SEEDED_AT = "2026-12-10T00:00:00.000Z"
 
 /**
  * What `0003_oauth_clients.sql` contained when it was generated: the two data clients and their two
@@ -47,6 +49,15 @@ export const CLIENTS_0011: readonly OAuthClientDefinition[] = Object.freeze([
 	fromManifest(OAUTH_CLIENTS, (client) => client.clientId, "traj-sync-canary", "client"),
 ])
 export const RESOURCES_0011: readonly OAuthResourceDefinition[] = Object.freeze([])
+
+/**
+ * The `0013` entry: the MCP reader, the second confidential client. It inserts no resource,
+ * because its relay resource is `0003`'s, renamed by `0009` and widened by `0010` and `0012`.
+ */
+export const CLIENTS_0013: readonly OAuthClientDefinition[] = Object.freeze([
+	fromManifest(OAUTH_CLIENTS, (client) => client.clientId, "traj-mcp", "client"),
+])
+export const RESOURCES_0013: readonly OAuthResourceDefinition[] = Object.freeze([])
 
 function fromManifest<T>(
 	items: readonly T[],

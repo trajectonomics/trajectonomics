@@ -24,6 +24,7 @@
 		"clients:sql": "bun run scripts/generate-clients.ts",
 		"clients:openjot": "bun run scripts/generate-clients.ts 0007",
 		"clients:canary": "bun run scripts/generate-clients.ts 0011",
+		"clients:mcp": "bun run scripts/generate-clients.ts 0013",
 		"spike": "bun run scripts/spike.ts"
 	},
 	"dependencies": {

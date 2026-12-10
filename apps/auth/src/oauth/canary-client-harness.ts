@@ -34,14 +34,14 @@ export type TokenBody = {
 }
 
 /** A fresh Ed25519 pair: the private half signs, the public half is what the platform stores. */
-export async function freshKey(): Promise<{ privateKey: PrivateKey; jwk: JWK }> {
+export async function freshKey(kid: string = KID): Promise<{ privateKey: PrivateKey; jwk: JWK }> {
 	const { publicKey, privateKey } = await generateKeyPair("EdDSA", {
 		crv: "Ed25519",
 		extractable: true,
 	})
 	return {
 		privateKey,
-		jwk: { ...(await exportJWK(publicKey)), kid: KID, alg: "EdDSA", use: "sig" },
+		jwk: { ...(await exportJWK(publicKey)), kid, alg: "EdDSA", use: "sig" },
 	}
 }
 

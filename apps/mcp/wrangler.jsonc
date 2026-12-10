@@ -1,6 +1,6 @@
 {
-	// The hosted OpenJot MCP server at mcp.trajectonomics.com (mcp ADR 0001). Not deployed yet:
-	// the first deploy sets the secrets below with `wrangler secret put` (docs/runbooks/deploy.md).
+	// The hosted OpenJot MCP server at mcp.trajectonomics.com (mcp ADR 0001, auth ADR 0012).
+	// The first deploy set the secrets below with `wrangler secret put` (docs/runbooks/deploy.md).
 	"name": "mcp",
 	"main": "src/cloudflare/worker/index.ts",
 	"compatibility_date": "2026-11-01",
@@ -13,9 +13,12 @@
 	"vars": {
 		"MCP_RELAY_URL": "https://sync.trajectonomics.com",
 		"MCP_RELAY_AUTH": "platform",
-		"MCP_ACCOUNT_ID": "traj-mcp"
-		// Secrets, set with `wrangler secret put`: `MCP_RELAY_TOKEN` (the MCP account's platform token),
-		// `MCP_IDENTITY_X25519_HEX` and `MCP_IDENTITY_ED25519_SEED_HEX` (the MCP reader identity),
-		// and `MCP_TOKENS` (`accountId=token,...`, one bearer token per person whose spaces it may read).
+		"MCP_ACCOUNT_ID": "traj-mcp",
+		"MCP_CLIENT_KID": "mcp-reader-1"
+		// Secrets, set with `wrangler secret put`: `MCP_CLIENT_KEY_HEX` (the Ed25519 seed this
+		// server signs its token requests with, auth ADR 0012; a static `MCP_RELAY_TOKEN` would
+		// die in fifteen minutes), `MCP_IDENTITY_X25519_HEX` and `MCP_IDENTITY_ED25519_SEED_HEX`
+		// (the MCP reader identity), and `MCP_TOKENS` (`accountId=token,...`, one bearer token
+		// per person whose spaces it may read).
 	}
 }
