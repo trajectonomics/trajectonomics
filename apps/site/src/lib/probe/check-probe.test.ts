@@ -53,13 +53,13 @@ const CHOICE_THAI = 11
 const CHOICE_UNKNOWN = 13
 const MOVED_PREFIX = 14
 const MOVED_DEEP_PREFIX = 16
-const ENGLISH_MISS = 21
-const RESERVED_PRELOAD = 22
-const RESERVED_DOCS = 23
-const RESERVED_BLOG = 24
-const RESERVED_DATA = 25
-const SITEMAP = 26
-const ROBOTS = 27
+const ENGLISH_MISS = 19
+const RESERVED_PRELOAD = 20
+const RESERVED_DOCS = 21
+const RESERVED_BLOG = 22
+const RESERVED_DATA = 23
+const SITEMAP = 24
+const ROBOTS = 25
 
 /** The clean answers with the answer at `index` replaced by `answer`. */
 function withAnswer(index: number, answer: Partial<ProbeResponse>): readonly ProbeResponse[] {
