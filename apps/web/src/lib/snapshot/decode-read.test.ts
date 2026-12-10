@@ -56,6 +56,38 @@ describe("decoding a successful call", () => {
 		})
 	})
 
+	test("a stderr envelope wins over schema-valid stdout at a non-zero exit (`doctor` shape)", () => {
+		const envelope = {
+			error: { code: "ledger_missing", exitCode: 1, message: "No ledger." },
+		}
+		const read = decodeRead(
+			["doctor", "--json"],
+			{
+				code: 1,
+				stdout: '{"asOf":"2026-10-31","rows":[1]}',
+				stderr: JSON.stringify(envelope),
+			},
+			schema,
+		)
+		expect(read).toEqual({ argv: ["doctor", "--json"], ok: false, error: envelope.error })
+	})
+
+	test("a stderr envelope wins over schema-valid stdout at a non-zero exit (any other command)", () => {
+		const envelope = {
+			error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
+		}
+		const read = decodeRead(
+			argv,
+			{
+				code: 4,
+				stdout: '{"asOf":"2026-10-31","rows":[1]}',
+				stderr: JSON.stringify(envelope),
+			},
+			schema,
+		)
+		expect(read).toEqual({ argv, ok: false, error: envelope.error })
+	})
+
 	test("a non-zero exit whose stdout is not the schema stays the stderr failure", () => {
 		const envelope = {
 			error: { code: "ledger_missing", exitCode: 4, message: "No ledger." },
