@@ -229,7 +229,10 @@ fn run_worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>) {
                     // The page never opened: stop the Dashboard and clear the slot, so
                     // "Try again" can start it again instead of refusing as already open.
                     let _ = supervisor.stop(Duration::from_secs(5));
-                    *shared.loopback.lock().unwrap_or_else(|error| error.into_inner()) = None;
+                    *shared
+                        .loopback
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner()) = None;
                     report(
                         &shared,
                         &window,
