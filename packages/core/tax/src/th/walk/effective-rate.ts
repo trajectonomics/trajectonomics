@@ -12,7 +12,7 @@ const BPS = 10_000n
  * Units: **Integer satang in** (basis points out, 1250 is 12.5%): `dueSatang` and
  * `assessableSatang` are satang, not the THB major-unit figures a Tax Result returns; convert
  * first (`toMinorUnits(amount, "THB")`). The ratio itself is unchanged by the conversion.
- * Throws: TaxValidationError if either amount is not a safe integer, or assessable is negative.
+ * Throws: TaxValidationError if either amount is not a safe integer, or assessableSatang is negative.
  *
  * @param dueSatang The tax due before Prepayment, in satang.
  * @param assessableSatang The assessable income, in satang.
