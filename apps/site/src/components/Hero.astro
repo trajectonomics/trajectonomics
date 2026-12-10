@@ -31,6 +31,9 @@ const { dictionary } = Astro.props
 	copyId="install"
 >
 	<div slot="visual" id="demo">
-		<LiveWindow dictionary={dictionary} />
+		<LiveWindow
+			dictionary={dictionary}
+			poster={{ src: "/features/fi.webp", width: 1040, height: 707 }}
+		/>
 	</div>
 </PageHero>

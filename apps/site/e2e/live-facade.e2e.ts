@@ -56,6 +56,26 @@ test("Enter on the facade hands the focus to the Dashboard, under reduced motion
 	expect(page.url()).toBe(new URL(HOME.path, page.url()).href)
 })
 
+test("while the Dashboard stalls, the facade says it is loading and a second click goes to it", async ({
+	page,
+}) => {
+	// The Demo's frame never answers, so the window stalls: it must say it is loading (#950), and a
+	// second click on the facade must go to the Demo itself rather than be swallowed. Only the page's
+	// own navigation is answered, with a stub, so the landing can be asserted.
+	await page.route("**/demo/**", async (route) => {
+		if (route.request().frame().parentFrame() === null)
+			await route.fulfill({ contentType: "text/html", body: "<p>demo</p>" })
+	})
+	await openPage(page, HOME)
+	const facade = page.locator("[data-live-start]")
+	await facade.click()
+	await expect(page.locator("iframe[data-live-frame]")).toHaveCount(1)
+	await expect(page.locator("[data-live-viewport]")).toHaveAttribute("aria-busy", "true")
+	await expect(page.locator("[data-live-label]")).toHaveText("Loading…")
+	await facade.click()
+	await page.waitForURL((url) => url.pathname === DEMO_PATH)
+})
+
 test("a modified click on the facade opens the Dashboard in a new tab", async ({ page }) => {
 	await openPage(page, HOME)
 	const opened = page.context().waitForEvent("page")
