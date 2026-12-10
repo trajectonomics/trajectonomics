@@ -65,7 +65,7 @@ bun run start           # serves on MCP_HOST:MCP_PORT (default 127.0.0.1:8788)
 | `MCP_RELAY_URL` | required | The relay to read from: `https://sync.trajectonomics.com`, or your own relay's origin. |
 | `MCP_RELAY_AUTH` | `platform` | `platform` or `none`, as the relay's mode (auth ADR 0001). |
 | `MCP_RELAY_TOKEN` | required in platform mode with no client key | A static platform token for the MCP account; it dies in fifteen minutes, so it serves only a short session. A server that runs longer mints its own (next rows). |
-| `MCP_CLIENT_KEY_HEX`, `MCP_CLIENT_KID` | required in platform mode with no static token | The machine client's Ed25519 seed (secret) and key id: the server signs a client assertion with it and mints fifteen-minute relay tokens itself (auth ADR 0011). |
+| `MCP_CLIENT_KEY_HEX`, `MCP_CLIENT_KID` | required in platform mode with no static token | The machine client's Ed25519 seed (secret) and key id: the server signs a client assertion with it and mints fifteen-minute relay tokens itself (auth ADR 0012). |
 | `MCP_TOKEN_ENDPOINT` | `https://platform.trajectonomics.com/api/auth/oauth2/token` | Where the machine client mints its relay tokens. |
 | `MCP_ACCOUNT_ID` | required | This server's own account id — the one people invite as a reader. |
 | `MCP_IDENTITY_X25519_HEX`, `MCP_IDENTITY_ED25519_SEED_HEX` | required | The reader identity keys (`bun run keygen`). |

@@ -1,6 +1,6 @@
 import { type Random, sign, toBase64url, toHex } from "@trajectonomics/sync-core"
 
-/** The one scope the MCP reader's machine client may ask for (auth ADR 0011). */
+/** The one scope the MCP reader's machine client may ask for (auth ADR 0012). */
 export const MCP_SCOPE = "sync:mcp"
 
 /** The form content type the token endpoint expects, and the assertion type it answers to. */
@@ -28,7 +28,7 @@ export type MachineTokenInput = {
 }
 
 /**
- * The relay bearer token, minted through the platform's client-credentials grant (auth ADR 0011):
+ * The relay bearer token, minted through the platform's client-credentials grant (auth ADR 0012):
  * a `private_key_jwt` assertion signed with this client's Ed25519 seed, one named resource, one
  * scope. Tokens live fifteen minutes, so the source caches one per client and mints again when it
  * is about to expire. Failures name the endpoint's status, never its body or the seed.

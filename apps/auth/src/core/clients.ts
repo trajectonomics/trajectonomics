@@ -6,7 +6,7 @@
  *
  * Every client is linked to exactly one resource (gate 1 and gate 5). Client ids are public and
  * stable. Every client is public (`tokenEndpointAuthMethod: "none"`, so it holds no secret) except
- * the machine clients — the sync canary (ADR 0010) and the MCP reader (ADR 0011) — which are
+ * the machine clients — the sync canary (ADR 0010) and the MCP reader (ADR 0012) — which are
  * confidential: they prove themselves with a private-key JWT, so this manifest holds their public
  * keys and never a secret or a private key.
  */

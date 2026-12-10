@@ -1,5 +1,5 @@
 /**
- * The MCP reader against the real Better Auth instance (mcp ADR 0011, auth ADR 0011): a
+ * The MCP reader against the real Better Auth instance (mcp ADR 0001, auth ADR 0012): a
  * client-credentials grant authenticated by a private-key JWT, with no person behind it. Its token
  * is what lets the hosted MCP server pull a space's envelopes from the relay as `traj-mcp`.
  *

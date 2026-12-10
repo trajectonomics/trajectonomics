@@ -4,12 +4,12 @@ import { keyOf } from "./config-scalars"
 
 type Env = Readonly<Record<string, string | undefined>>
 
-/** The platform token endpoint the hosted reader mints its relay tokens at (auth ADR 0011). */
+/** The platform token endpoint the hosted reader mints its relay tokens at (auth ADR 0012). */
 export const DEFAULT_TOKEN_ENDPOINT = "https://platform.trajectonomics.com/api/auth/oauth2/token"
 const KID_SHAPE = /^[A-Za-z0-9._-]{1,64}$/
 
 /**
- * The machine client the server signs in as (auth ADR 0011), when it is configured with a client
+ * The machine client the server signs in as (auth ADR 0012), when it is configured with a client
  * key instead of a static relay token. Platform mode wants exactly one of the two: a static token
  * dies in fifteen minutes, so a server that runs for longer mints its own. None mode has no token
  * endpoint, so a client key there is a misconfiguration, not a setting.

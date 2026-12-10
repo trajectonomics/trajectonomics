@@ -1,5 +1,5 @@
 /**
- * The two confidential machine clients (auth ADR 0010 and ADR 0011): the sync canary and the MCP
+ * The two confidential machine clients (auth ADR 0010 and ADR 0012): the sync canary and the MCP
  * reader. Each signs in as itself with `client_credentials` and a `private_key_jwt` Ed25519
  * assertion, so the platform keeps only the public keys below. The private halves are Worker
  * secrets (`CANARY_CLIENT_KEY`, `MCP_CLIENT_KEY_HEX`) and never live in this repository.
@@ -42,7 +42,7 @@ export const MACHINE_CLIENTS: readonly OAuthClientDefinition[] = [
 		},
 	},
 	{
-		// The MCP reader (mcp ADR 0011): the OpenJot MCP server signs in as itself, with no person,
+		// The MCP reader (mcp ADR 0001): the OpenJot MCP server signs in as itself, with no person,
 		// so it can pull the envelopes of the spaces people invited it into. It proves its identity
 		// with an Ed25519 client assertion, so the platform keeps only the public key below. The
 		// private half is the MCP server's secret `MCP_CLIENT_KEY_HEX`, which never lives in this

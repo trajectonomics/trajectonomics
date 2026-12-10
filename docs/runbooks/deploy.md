@@ -302,7 +302,7 @@ The hosted OpenJot MCP server (`apps/mcp`, worker `mcp`) serves `mcp.trajectonom
 Custom Domain (`routes` in `apps/mcp/wrangler.jsonc`), with one Durable Object per person. It has
 no D1 and no migrations: the workflow deploys it when `apps/mcp` or `packages/sync-core` changes.
 
-It signs in to the relay as itself (auth ADR 0011): the platform's confidential client `traj-mcp`
+It signs in to the relay as itself (auth ADR 0012): the platform's confidential client `traj-mcp`
 mints its fifteen-minute relay tokens from a client assertion the server signs with the Ed25519
 seed in `MCP_CLIENT_KEY_HEX`, whose public half (`kid` `mcp-reader-1`) is committed in
 `apps/auth/src/core/clients.ts` and seeded by migration `0013`. The auth deploy must land first, or

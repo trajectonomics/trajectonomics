@@ -5,7 +5,7 @@
  * `aud` names one server and that server can reject a token minted for another. `allowedScopes`
  * is the per-resource allowlist: `data:ingest` exists only on the data audience, so it can never
  * be issued for the relay. `sync:canary` and `sync:mcp` exist only on the relay, and only a client that holds
- * nothing but the `client_credentials` grant may list them (`MACHINE_SCOPES`, ADR 0010 and ADR 0011).
+ * nothing but the `client_credentials` grant may list them (`MACHINE_SCOPES`, ADR 0010 and ADR 0012).
  *
  * This module is pure: no I/O, no clock, no environment. `src/auth.ts` turns it into plugin
  * options, and `scripts/generate-clients.ts` turns it into the committed migration.

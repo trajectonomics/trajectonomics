@@ -15,7 +15,7 @@ export type McpIdentity = {
 }
 
 /**
- * The machine client this server signs in as (auth ADR 0011): it mints its own relay tokens with a
+ * The machine client this server signs in as (auth ADR 0012): it mints its own relay tokens with a
  * private-key JWT assertion, so no fifteen-minute token is ever configured by hand. The seed is a
  * secret; the kid names the public key the platform holds for this client.
  */

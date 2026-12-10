@@ -1,4 +1,4 @@
-# ADR 0011: A client-credentials client for the MCP reader
+# ADR 0012: A client-credentials client for the MCP reader
 
 ## Status
 
