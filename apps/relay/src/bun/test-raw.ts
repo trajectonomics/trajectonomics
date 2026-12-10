@@ -35,7 +35,9 @@ export function upgradeHeaders(token?: string): Record<string, string> {
 
 /**
  * Sends raw bytes over TCP and reads the whole answer, which the relay ends with `Connection: close`.
- * Bytes the relay never reads (after a refusal) may fail to send; the answer read so far still counts.
+ * Bytes the relay never reads (after a refusal) may fail to send; a write callback takes that failure, so
+ * it cannot race ahead of the answer. The answer is decided at `close`, not at the first `error`: on a busy
+ * runner the error can be delivered before the answer data already queued, and the head is read by then.
  */
 export function rawExchange(
 	port: number,
@@ -44,16 +46,13 @@ export function rawExchange(
 	return new Promise((resolve, reject) => {
 		let text = ""
 		const socket = connect({ host: "127.0.0.1", port }, () => {
-			for (const chunk of chunks) socket.write(chunk)
+			for (const chunk of chunks) socket.write(chunk, () => {})
 		})
 		socket.setEncoding("utf8")
 		socket.on("data", (chunk: string) => {
 			text += chunk
 		})
-		socket.on("error", () => {
-			if (text.includes(HEAD_END)) resolve(parseAnswer(text))
-			else reject(new Error("the relay closed before answering"))
-		})
+		socket.on("error", () => {})
 		socket.on("close", () => {
 			if (text.includes(HEAD_END)) resolve(parseAnswer(text))
 			else reject(new Error("the relay closed before answering"))

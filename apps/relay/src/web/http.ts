@@ -17,14 +17,27 @@ export function serverError(error: unknown): Response {
 	return jsonResponse(500, { error: "internal" })
 }
 
+export type CoreRequestOptions = {
+	/**
+	 * Read and discard the rest of a body that runs past the limit, instead of cancelling at the limit.
+	 * The Bun adapter sets this: answering `413` while the rest of the body is still unread makes it close
+	 * the socket over unread bytes, and that reset can reach the client before it has read the `413`.
+	 * Draining a finite body first lets the answer go out and the socket close cleanly after it.
+	 */
+	readonly drainBodyPastLimit?: boolean
+}
+
 /**
  * Turns a request into the core's, or into the answer the adapter gives first: `413` for a body over
  * the limit (by `content-length`, or by the bytes read), and `400 bad-json` for a body that doesn't parse.
  */
-export async function coreRequestOf(request: Request): Promise<CoreRequest | Response> {
+export async function coreRequestOf(
+	request: Request,
+	options: CoreRequestOptions = {},
+): Promise<CoreRequest | Response> {
 	const declared = request.headers.get("content-length")
 	if (declared !== null && Number(declared) > MAX_BODY_BYTES) return tooLarge()
-	const text = await readText(request)
+	const text = await readText(request, options.drainBodyPastLimit ?? false)
 	if (text === undefined) return tooLarge()
 	const url = new URL(request.url)
 	const body = text === "" ? undefined : parsedOrUndefined(text)
@@ -59,22 +72,34 @@ function parsedOrUndefined(text: string): unknown {
 	}
 }
 
-/** The body as text, or `undefined` once it passes the limit (the reader stops there). */
-async function readText(request: Request): Promise<string | undefined> {
+/**
+ * The body as text, or `undefined` once it passes the limit. By default the reader stops there; draining
+ * reads and discards the rest of the stream first, so no byte the client sent is left unread.
+ */
+async function readText(
+	request: Request,
+	drainBodyPastLimit: boolean,
+): Promise<string | undefined> {
 	if (request.body === null) return ""
 	const reader = request.body.getReader()
 	const chunks: Uint8Array[] = []
 	let total = 0
+	let pastLimit = false
 	let chunk = await reader.read()
 	while (!chunk.done) {
 		total += chunk.value.byteLength
 		if (total > MAX_BODY_BYTES) {
-			await reader.cancel()
-			return undefined
+			if (!drainBodyPastLimit) {
+				await reader.cancel()
+				return undefined
+			}
+			pastLimit = true
+			chunks.length = 0
 		}
-		chunks.push(chunk.value)
+		if (!pastLimit) chunks.push(chunk.value)
 		chunk = await reader.read()
 	}
+	if (pastLimit) return undefined
 	return new TextDecoder().decode(await new Blob(chunks).arrayBuffer())
 }
 
