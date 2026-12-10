@@ -3,7 +3,8 @@
 The Site (`apps/site`, worker `site`), the Docs Portal (`apps/docs`, worker `docs`), the blog
 (`apps/blog`, worker `blog`), the data Worker (`apps/data`, worker `data`), the auth Worker
 (`apps/auth`, worker `auth`), the intake Worker (`apps/intake`, worker `intake`), the hosted sync
-relay (`apps/relay`, worker `relay`) and OpenJot's download and comparison Worker
+relay (`apps/relay`, worker `relay`), the OpenJot MCP server (`apps/mcp`, worker `mcp`) and
+OpenJot's download and comparison Worker
 (`apps/openjot/site`, worker `moojot-site`) deploy to Cloudflare Workers from this repository's CI:
 `.github/workflows/deploy.yml`. Cloudflare's own Git integration (Workers Builds) is not used, so the
 whole deploy is configured and reviewed here. There is no router: every static site is served under
@@ -27,12 +28,13 @@ installed apps.
   `true`.
 - **Push to main.** Each app deploys when its folder changed, or a shared input did:
   `packages/brand`, `packages/site-header`, `tooling/config`, `bun.lock`, the root `package.json` or
-  `turbo.json`. The relay also deploys when `packages/sync-core` changed, because it bundles it. The
+  `turbo.json`. The relay and the MCP server also deploy when `packages/sync-core` changed, because
+  they bundle it. The
   landing site is the exception: it has no build and no workspace imports, so only
   `apps/openjot/site` counts.
 - **By hand.** From main, deploy one app or all of them:
   ```sh
-  gh workflow run deploy.yml --ref main -f app=all    # or site, docs, blog, data, auth, openjot
+  gh workflow run deploy.yml --ref main -f app=all    # or site, docs, blog, data, auth, openjot, mcp
   ```
 - **Build.** `bunx turbo run build --filter=@trajectonomics/<app>`, which builds `packages/brand`
   first (every app imports its `dist/current/`), then `bunx wrangler deploy` in the app folder. For
@@ -293,6 +295,32 @@ bunx wrangler d1 execute openjot-testers --remote --command "DELETE FROM testers
 ```
 
 Rows are deleted when the closed test ends, or sooner on request at privacy@trajectonomics.com.
+
+## The MCP server's first deploy
+
+The hosted OpenJot MCP server (`apps/mcp`, worker `mcp`) serves `mcp.trajectonomics.com` on its
+Custom Domain (`routes` in `apps/mcp/wrangler.jsonc`), with one Durable Object per person. It has
+no D1 and no migrations: the workflow deploys it when `apps/mcp` or `packages/sync-core` changes.
+
+It signs in to the relay as itself (auth ADR 0011): the platform's confidential client `traj-mcp`
+mints its fifteen-minute relay tokens from a client assertion the server signs with the Ed25519
+seed in `MCP_CLIENT_KEY_HEX`, whose public half (`kid` `mcp-reader-1`) is committed in
+`apps/auth/src/core/clients.ts` and seeded by migration `0013`. The auth deploy must land first, or
+the token endpoint refuses the assertion. Set the secrets once, from `apps/mcp`:
+
+```sh
+bun run keygen   # prints MCP_IDENTITY_* env lines; keep them secret, never commit them
+bunx wrangler secret put MCP_CLIENT_KEY_HEX      # the client seed, 64 lowercase hex
+bunx wrangler secret put MCP_IDENTITY_X25519_HEX
+bunx wrangler secret put MCP_IDENTITY_ED25519_SEED_HEX
+bunx wrangler secret put MCP_TOKENS              # accountId=token,... one bearer per person, 32+ chars
+```
+
+`MCP_TOKENS` is the server's own bearer list — what a chat app presents to `POST /mcp` and
+`POST /setup/invite` — not a platform token, and the Account page does not issue it. Each secret
+replaces the whole list/value. Then deploy (`gh workflow run deploy.yml --ref main -f app=mcp`) and
+check as the workflow does: `/healthz` answers, and an unauthenticated `POST /mcp` is 401 (which
+only happens once the Worker's settings, secrets included, parse).
 
 ## White-label deploys
 

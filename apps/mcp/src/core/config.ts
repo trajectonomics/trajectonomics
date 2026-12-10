@@ -1,4 +1,5 @@
 import { grantsOf, tokensOf } from "./config-lists"
+import { machineClientOf } from "./config-machine"
 import { accountOf, identityOf, relayAuthOf, relayTokenOf, relayUrlOf } from "./config-scalars"
 
 export { MIN_TOKEN_CHARS } from "./config-lists"
@@ -13,11 +14,23 @@ export type McpIdentity = {
 	readonly publicKeys: { readonly x25519: string; readonly ed25519: string }
 }
 
+/**
+ * The machine client this server signs in as (auth ADR 0011): it mints its own relay tokens with a
+ * private-key JWT assertion, so no fifteen-minute token is ever configured by hand. The seed is a
+ * secret; the kid names the public key the platform holds for this client.
+ */
+export type MachineClient = {
+	readonly seed: Uint8Array
+	readonly kid: string
+	readonly tokenEndpoint: string
+}
+
 /** The server's whole setting, parsed once from the environment by either adapter. */
 export type McpConfig = {
 	readonly relayUrl: string
 	readonly relayAuth: RelayAuth
 	readonly relayToken?: string
+	readonly machineClient?: MachineClient
 	readonly accountId: string
 	readonly identity: McpIdentity
 	/** One bearer token per person, keyed by the account it acts for. */
@@ -38,6 +51,7 @@ export function configFrom(env: Env): ConfigResult {
 	const relayUrl = relayUrlOf(env, errors)
 	const relayAuth = relayAuthOf(env, errors)
 	const relayToken = relayTokenOf(env, relayAuth, errors)
+	const machineClient = machineClientOf(env, relayAuth, relayToken, errors)
 	const accountId = accountOf(env, errors)
 	const identity = identityOf(env, errors)
 	const tokens = tokensOf(env, errors)
@@ -49,6 +63,7 @@ export function configFrom(env: Env): ConfigResult {
 			relayUrl: relayUrl as string,
 			relayAuth,
 			...(relayToken === undefined ? {} : { relayToken }),
+			...(machineClient === undefined ? {} : { machineClient }),
 			accountId: accountId as string,
 			identity: identity as McpIdentity,
 			tokens,
