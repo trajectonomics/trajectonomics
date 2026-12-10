@@ -32,8 +32,8 @@ describe("the strings the Dictionary states for its reader", () => {
 	})
 
 	it("keeps the hero download labels the owner approved, in every Language", () => {
-		expect(dictionaryFor("en").heroDownload).toBe("Download for Linux")
-		expect(dictionaryFor("th").heroDownload).toBe("ดาวน์โหลดสำหรับ Linux")
+		expect(dictionaryFor("en").heroDownload).toBe("Download OpenRetire")
+		expect(dictionaryFor("th").heroDownload).toBe("ดาวน์โหลด OpenRetire")
 	})
 
 	it("makes no claim about a result that the app's own output does not carry", () => {

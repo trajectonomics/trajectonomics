@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { elementsByTag, textOf } from "../lib/build/html"
 import { LANGUAGES, languageEntry } from "../lib/language/languages"
-import { DEMO_PATH, DESKTOP_DOWNLOAD_URL } from "../lib/site"
+import { DEMO_PATH } from "../lib/site"
 import Hero from "./Hero.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -42,18 +42,18 @@ describe("the OpenRetire hero in every Language, in the home's format (ADR 0051)
 			expect(textOf(page, lede)).toBe(dictionary.heroSubline)
 		})
 
-		it(`leads with a link to the Linux desktop download (${language})`, async () => {
+		it(`leads with a link to the download section (${language})`, async () => {
 			const page = scanComponent(await renderComponent(Hero, { dictionary }))
 			const [primary] = withAttribute(page, "data-hero-primary")
 			if (primary === undefined) throw new Error("the hero rendered no primary action")
 			expect(primary.tag).toBe("a")
-			expect(primary.attributes["href"]).toBe(DESKTOP_DOWNLOAD_URL)
+			expect(primary.attributes["href"]).toBe("#download")
 			expect(textOf(page, primary)).toBe(dictionary.heroDownload)
 			expect(primary.attributes["class"]).toContain("bg-primary")
 			expect(withAttribute(page, "data-desktop-coming-soon")).toEqual([])
 			expect(
 				elementsByTag(page, "a").filter((anchor) => anchor.attributes["href"]?.startsWith("#")),
-			).toEqual([])
+			).toEqual([primary])
 		})
 
 		it(`carries one text link to the hosted Demo, under the download link (${language})`, async () => {

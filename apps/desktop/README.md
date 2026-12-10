@@ -2,7 +2,7 @@
 
 A Tauri 2 desktop app that opens one window over `openretire dashboard`. The Dashboard pages, figures and Edits are the ones `openretire` already serves: this app ships no second copy of `apps/web`, and no Tauri commands wrap `openretire` reads. It finds the `openretire` command on the person's machine, starts it on a free loopback port, and points the window at the URL the child prints when it is ready. Closing the window stops the child.
 
-This is a Linux-only spike (trajectonomics#67). Windows and macOS come later.
+Linux, Windows and macOS builds exist (trajectonomics#67). None is code-signed (see Signing below): Windows SmartScreen and macOS Gatekeeper warn on first launch.
 
 ## How it works
 
@@ -31,7 +31,7 @@ bunx turbo run build --filter=@trajectonomics/cli --concurrency=2
 TRAJ_BIN="$PWD/../cli/dist/traj" cargo test -p traj-desktop-supervisor -- --include-ignored
 ```
 
-Prepare the bundled `traj` sidecar before `tauri dev` or `tauri build`. A build without it fails, because `tauri.conf.json` lists it under `bundle.externalBin`. Build the CLI first, then copy its binary in under the host triple (from `rustc -vV`) and make it executable:
+Prepare the bundled `traj` sidecar before `tauri dev` or `tauri build`. A build without it fails, because `tauri.conf.json` lists it under `bundle.externalBin`. Build the CLI first, then copy its binary in under the host triple (from `rustc -vV`) and make it executable. On Windows the CLI build writes `../cli/dist/traj.exe` (Bun appends the extension) and the sidecar file takes a `.exe` suffix as well; no `chmod` is needed there:
 
 ```sh
 bunx turbo run build --filter=@trajectonomics/cli --concurrency=2
@@ -39,7 +39,20 @@ mkdir -p src-tauri/binaries && cp ../cli/dist/traj src-tauri/binaries/traj-x86_6
 chmod +x src-tauri/binaries/traj-x86_64-unknown-linux-gnu
 ```
 
-Replace `x86_64-unknown-linux-gnu` with your host triple (`rustc -vV` prints it as `host:`). The prepared binaries are git-ignored.
+```sh
+# Windows (Git Bash), from apps/desktop:
+mkdir -p src-tauri/binaries && cp ../cli/dist/traj.exe src-tauri/binaries/traj-x86_64-pc-windows-msvc.exe
+```
+
+Replace `x86_64-unknown-linux-gnu` with your host triple (`rustc -vV` prints it as `host:`): `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` or `x86_64-apple-darwin`. The prepared binaries are git-ignored. The same Windows spelling applies to `TRAJ_BIN` in the test command above: `../cli/dist/traj.exe`.
+
+Build a bundle with the bundles for your platform:
+
+```sh
+bunx tauri build --bundles deb,appimage # Linux
+bunx tauri build --bundles nsis,msi    # Windows
+bunx tauri build --bundles dmg         # macOS
+```
 
 For the whole app, run the Tauri dev server:
 
@@ -67,4 +80,8 @@ Building needs the WebKitGTK and app-indicator development libraries:
 sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
 ```
 
-`xvfb-run` supplies a display for the smoke test on a headless runner. Signed packages are not decided yet; CI publishes an unsigned `.deb`.
+`xvfb-run` supplies a display for the smoke test on a headless runner.
+
+## Signing
+
+Builds are unsigned: no signing certificates exist yet, so CI publishes unsigned `.deb`, AppImage, NSIS/MSI and DMG bundles. macOS builds carry an ad-hoc signature (`bundle.macOS.signingIdentity: "-"` in `tauri.conf.json`) so they launch on Apple Silicon at all; that is not notarization. Expect a Windows SmartScreen prompt ("Windows protected your PC") and a macOS Gatekeeper warning on first launch, and tell users so on the landing page.

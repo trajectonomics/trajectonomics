@@ -37,7 +37,7 @@ export const THAI: LanguageEntry = Object.freeze({
 		heroHeadingPrefix: "วางแผนเกษียณ",
 		heroHeadingAccent: "ฟรี บนคอมพิวเตอร์",
 		heroSubline: "ใส่เงินเก็บกับรายจ่าย แล้วรู้ว่าหยุดทำงานได้เมื่อไหร่ ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัคร",
-		heroDownload: "ดาวน์โหลดสำหรับ Linux",
+		heroDownload: "ดาวน์โหลด OpenRetire",
 		heroEyebrow: "แอปเดสก์ท็อป",
 		heroDemoLink: "ลองเดโม",
 		heroTrust: Object.freeze(["ฟรี โอเพนซอร์ส", "ข้อมูลอยู่ในเครื่องคุณ", "คิดภาษีไทยให้"] as const),

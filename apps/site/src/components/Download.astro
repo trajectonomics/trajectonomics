@@ -1,0 +1,112 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Dictionary } from "../lib/language/dictionary"
+import { DESKTOP_ASSET_URLS, DESKTOP_DOWNLOAD_URL } from "../lib/site"
+
+interface Props {
+	readonly dictionary: Dictionary
+}
+
+const { dictionary } = Astro.props
+---
+
+{/*
+ * The download section, right below the hero its button names: one card per platform, each with its
+ * direct downloads and one short note on what installing it asks. The builds are unsigned, so each
+ * note says the bypass the platform will ask for. A tiny script marks the visitor's own platform
+ * (`data-recommended`, styled in download.css); with no script every link still works.
+ */}
+<section id="download" class="section-muted bg-muted" data-download>
+	<div class="section-inner">
+		<div class="section-head org-section-head">
+			<p class="eyebrow">{dictionary.downloadEyebrow}</p>
+			<h2 class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+				{dictionary.downloadHeading}
+			</h2>
+			<p class="section-lede text-muted-foreground">{dictionary.downloadLede}</p>
+		</div>
+
+		<ul class="download-platforms">
+			<li class="download-platform bg-background text-foreground" data-platform="linux">
+				<div class="download-platform-head">
+					<span class="download-platform-name">{dictionary.downloadPlatformLinux}</span>
+					<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
+				</div>
+				<p class="download-note text-muted-foreground">{dictionary.downloadLinuxNote}</p>
+				<div class="download-actions">
+					<a
+						class="closing-primary bg-primary text-primary-foreground"
+						data-bevel
+						href={DESKTOP_ASSET_URLS.linuxDeb}>{dictionary.downloadLinuxDeb}</a
+					>
+					<a class="window-exit" data-bevel href={DESKTOP_ASSET_URLS.linuxAppImage}
+						>{dictionary.downloadLinuxAppImage}</a
+					>
+				</div>
+			</li>
+			<li class="download-platform bg-background text-foreground" data-platform="windows">
+				<div class="download-platform-head">
+					<span class="download-platform-name">{dictionary.downloadPlatformWindows}</span>
+					<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
+				</div>
+				<p class="download-note text-muted-foreground">{dictionary.downloadWindowsNote}</p>
+				<div class="download-actions">
+					<a
+						class="closing-primary bg-primary text-primary-foreground"
+						data-bevel
+						href={DESKTOP_ASSET_URLS.windowsSetup}>{dictionary.downloadWindowsSetup}</a
+					>
+					<a class="window-exit" data-bevel href={DESKTOP_ASSET_URLS.windowsMsi}
+						>{dictionary.downloadWindowsMsi}</a
+					>
+				</div>
+			</li>
+			<li class="download-platform bg-background text-foreground" data-platform="macos">
+				<div class="download-platform-head">
+					<span class="download-platform-name">{dictionary.downloadPlatformMacos}</span>
+					<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
+				</div>
+				<p class="download-note text-muted-foreground">{dictionary.downloadMacNote}</p>
+				<div class="download-actions">
+					<a
+						class="closing-primary bg-primary text-primary-foreground"
+						data-bevel
+						href={DESKTOP_ASSET_URLS.macAppleSilicon}>{dictionary.downloadMacAppleSilicon}</a
+					>
+					<a class="window-exit" data-bevel href={DESKTOP_ASSET_URLS.macIntel}
+						>{dictionary.downloadMacIntel}</a
+					>
+				</div>
+			</li>
+		</ul>
+
+		<p class="download-verify text-foreground">
+			<a href={DESKTOP_DOWNLOAD_URL}>{dictionary.downloadAllDownloads}</a>{" — "}
+			{dictionary.downloadVerify}{" "}
+			<code>{dictionary.downloadVerifyCommand}</code>.
+		</p>
+	</div>
+</section>
+
+<script is:inline>
+	;(() => {
+		try {
+			const raw = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || ""
+			const platform = String(raw).toLowerCase()
+			if (platform.includes("android")) return
+			const key =
+				platform.includes("mac") || platform.includes("darwin")
+					? "macos"
+					: platform.includes("win")
+						? "windows"
+						: platform.includes("linux")
+							? "linux"
+							: ""
+			if (!key) return
+			document.querySelector(`[data-platform="${key}"]`)?.setAttribute("data-recommended", "")
+		} catch {
+			// No highlight is better than a broken page: every download link still works above.
+		}
+	})()
+</script>

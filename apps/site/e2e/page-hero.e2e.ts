@@ -57,10 +57,13 @@ test.describe("the inbound anchors land on their blocks", () => {
 		await page.goto("/openretire/#install")
 		await expect(page.locator("#install")).toBeInViewport()
 		await expect(page.locator("#install a[data-hero-primary]")).toBeVisible()
-		await expect(page.locator("#install a[data-hero-primary]")).toHaveAttribute(
-			"href",
-			"https://github.com/trajectonomics/trajectonomics/releases/tag/desktop-v0.1.0",
-		)
+		await expect(page.locator("#install a[data-hero-primary]")).toHaveAttribute("href", "#download")
+	})
+
+	test("#download on OpenRetire lands on the download section", async ({ page }) => {
+		await page.goto("/openretire/#download")
+		await expect(page.locator("#download")).toBeInViewport()
+		await expect(page.locator('#download a[href$="OpenRetire_0.1.0_amd64.deb"]')).toBeVisible()
 	})
 
 	test("#install on OpenJot lands on the sign-up section", async ({ page }) => {

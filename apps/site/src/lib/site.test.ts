@@ -5,8 +5,10 @@ import {
 	BLOG_SITEMAP_URL,
 	blogPathFor,
 	DATA_PATH,
+	DESKTOP_ASSET_URLS,
 	DESKTOP_DOWNLOAD_URL,
 	DESKTOP_RELEASE_TAG,
+	DESKTOP_VERSION,
 	DOCS_CLI_INSTALL_PATH,
 	DOCS_CLI_INSTALL_URL,
 	DOCS_CLI_PATH,
@@ -74,7 +76,20 @@ describe("the Site's own constants", () => {
 
 	it("pins the desktop download link at the desktop-v0.1.0 release page", () => {
 		expect(DESKTOP_RELEASE_TAG).toBe("desktop-v0.1.0")
+		expect(DESKTOP_VERSION).toBe("0.1.0")
 		expect(DESKTOP_DOWNLOAD_URL).toBe(`${GITHUB_REPO_URL}/releases/tag/desktop-v0.1.0`)
+	})
+
+	it("names the six direct downloads of the pinned release, one per platform and package", () => {
+		const base = `${GITHUB_REPO_URL}/releases/download/desktop-v0.1.0`
+		expect(DESKTOP_ASSET_URLS).toEqual({
+			linuxDeb: `${base}/OpenRetire_0.1.0_amd64.deb`,
+			linuxAppImage: `${base}/OpenRetire_0.1.0_amd64.AppImage`,
+			windowsSetup: `${base}/OpenRetire_0.1.0_x64-setup.exe`,
+			windowsMsi: `${base}/OpenRetire_0.1.0_x64_en-US.msi`,
+			macAppleSilicon: `${base}/OpenRetire_0.1.0_aarch64.dmg`,
+			macIntel: `${base}/OpenRetire_0.1.0_x64.dmg`,
+		})
 	})
 
 	it("links the blog's front page in the reader's Language Tree", () => {

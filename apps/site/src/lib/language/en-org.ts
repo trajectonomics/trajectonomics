@@ -31,7 +31,7 @@ export const ENGLISH_ORG: OrgDictionary = Object.freeze({
 	openRetireLine:
 		"A retirement planner for your desktop: it shows when you can stop working, and works out your Thai income tax too.",
 	openRetirePlatforms: "Desktop",
-	openRetireStatus: "Download for Linux",
+	openRetireStatus: "Download for Linux, Windows and macOS",
 	openRetireLink: "See OpenRetire",
 	openRetireDemoLink: "Try the app",
 	openJotName: "OpenJot",

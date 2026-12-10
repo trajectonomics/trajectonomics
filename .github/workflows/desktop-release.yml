@@ -1,8 +1,10 @@
 name: Desktop release
 
-# One desktop release's Linux bundles (.deb and AppImage, each with the traj CLI bundled as a
-# sidecar), smoke-tested before upload and attached to the desktop-v<version> release. A push of
-# a desktop-vX.Y.Z tag starts it; a manual dispatch with that tag repairs a release whose assets
+# One desktop release's bundles (Linux .deb and AppImage, Windows NSIS and MSI installers, and
+# macOS DMGs for Apple Silicon and Intel; each with the traj CLI bundled as a sidecar), smoke-tested
+# before upload and attached to the desktop-v<version> release. The builds are unsigned: no signing
+# certificates exist, so Windows SmartScreen and macOS Gatekeeper warn on first launch. A push of a
+# desktop-vX.Y.Z tag starts it; a manual dispatch with that tag repairs a release whose assets
 # failed. Nothing here publishes to npm: this attaches assets to a GitHub release only.
 on:
   push:
@@ -20,7 +22,7 @@ permissions:
 
 jobs:
   resolve:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
@@ -57,7 +59,26 @@ jobs:
 
   build:
     needs: resolve
-    runs-on: ubuntu-latest
+    name: Build ${{ matrix.suffix }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-24.04 is pinned, not ubuntu-latest: the label moved to 26.04, which would raise
+        # the glibc/WebKitGTK floor the published .deb and AppImage need on older systems.
+        include:
+          - os: ubuntu-24.04
+            suffix: linux-x86_64
+            bundles: deb,appimage
+          - os: windows-latest
+            suffix: windows-x86_64
+            bundles: nsis,msi
+          - os: macos-latest
+            suffix: macos-aarch64
+            bundles: dmg
+          - os: macos-15-intel
+            suffix: macos-x86_64
+            bundles: dmg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,75 +93,137 @@ jobs:
       - name: Stamp the version the tag names, before building the app
         # tauri.conf.json and Cargo.toml both carry 0.0.0 in the tree: a bundle built unstamped
         # would report 0.0.0 whatever the tag says, so this step runs before `tauri build`.
+        shell: bash
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
           jq --arg version "$VERSION" '.version = $version' apps/desktop/src-tauri/tauri.conf.json > apps/desktop/src-tauri/tauri.conf.json.tmp
           mv apps/desktop/src-tauri/tauri.conf.json.tmp apps/desktop/src-tauri/tauri.conf.json
-          python3 - "$VERSION" apps/desktop/src-tauri/Cargo.toml <<'PY'
-          import sys
+          # Bun, not python3: setup-bun already ran on every row, while python3 is not
+          # guaranteed under Git Bash on the Windows runner.
+          cat > .stamp-version.tmp.mjs <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
 
-          version, path = sys.argv[1], sys.argv[2]
-          lines = open(path, encoding="utf-8").read().splitlines(keepends=True)
-          in_package = False
-          for index, line in enumerate(lines):
-              stripped = line.strip()
-              if stripped.startswith("[") and stripped.endswith("]"):
-                  in_package = stripped == "[package]"
-                  continue
-              if in_package and line.startswith("version = "):
-                  lines[index] = f'version = "{version}"\n'
-                  break
-          else:
-              raise SystemExit(f"no version line under [package] in {path}")
-          open(path, "w", encoding="utf-8").write("".join(lines))
-          PY
+          const [version, path] = process.argv.slice(2);
+          const lines = readFileSync(path, "utf8").split(/(?<=\n)/);
+          let inPackage = false;
+          let stamped = false;
+          for (let index = 0; index < lines.length; index += 1) {
+          	const stripped = lines[index].trim();
+          	if (stripped.startsWith("[") && stripped.endsWith("]")) {
+          		inPackage = stripped === "[package]";
+          		continue;
+          	}
+          	if (inPackage && lines[index].startsWith("version = ")) {
+          		lines[index] = `version = "${version}"\n`;
+          		stamped = true;
+          		break;
+          	}
+          }
+          if (!stamped) throw new Error(`no version line under [package] in ${path}`);
+          writeFileSync(path, lines.join(""));
+          JS
+          bun .stamp-version.tmp.mjs "$VERSION" apps/desktop/src-tauri/Cargo.toml
+          rm .stamp-version.tmp.mjs
           if [ "$(jq -r .version apps/desktop/package.json)" != "$VERSION" ]; then
             (cd apps/desktop && npm pkg set version="$VERSION") # npm version rejects the workspace: devDependencies
           fi
       - name: Linux libraries for Tauri
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
       - name: Rust toolchain
-        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy
+        run: rustup toolchain install stable --profile minimal
       - name: Prepare the bundled traj sidecar
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p apps/desktop/src-tauri/binaries
-          cp apps/cli/dist/traj apps/desktop/src-tauri/binaries/traj-$(rustc -vV | sed -n 's/^host: //p')
-          chmod +x apps/desktop/src-tauri/binaries/traj-*
+          # The CLI build writes dist/traj, or dist/traj.exe where Bun appends the extension
+          # (Windows): take whichever the build left.
+          src=""
+          for candidate in apps/cli/dist/traj apps/cli/dist/traj.exe; do
+            if [ -f "$candidate" ]; then
+              src="$candidate"
+              break
+            fi
+          done
+          [ -n "$src" ] || { echo "::error::the CLI build left no binary in apps/cli/dist."; exit 1; }
+          ext=""
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ext=".exe"
+          fi
+          dest="apps/desktop/src-tauri/binaries/traj-$(rustc -vV | sed -n 's/^host: //p')$ext"
+          cp "$src" "$dest"
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            chmod +x "$dest"
+          fi
       - name: Build the app bundles
         working-directory: apps/desktop
-        run: bunx tauri build --bundles deb,appimage
+        run: bunx tauri build --bundles ${{ matrix.bundles }}
       - name: Smoke test the built app
         # No TRAJ_DESKTOP_TRAJ override here: the built app must find its bundled sidecar beside
         # its own executable, exactly as an installed app does. A failure stops the upload.
+        shell: bash
         run: |
           set -o pipefail
           d=$(mktemp -d)
           trap 'rm -rf "$d"' EXIT
-          TRAJ_HOME="$d" DO_NOT_TRACK=1 apps/cli/dist/traj init
-          TRAJ_HOME="$d" DO_NOT_TRACK=1 TRAJ_DESKTOP_SMOKE=1 xvfb-run -a apps/desktop/target/release/trajectonomics 2>&1 | tee "$d/smoke.log"
+          # Git Bash's mktemp prints a POSIX path a native Windows binary cannot use as
+          # TRAJ_HOME; cygpath turns it into one. It is absent off Windows, where $d stands.
+          if command -v cygpath >/dev/null 2>&1; then
+            d=$(cygpath -m "$d")
+          fi
+          cli=""
+          for candidate in apps/cli/dist/traj apps/cli/dist/traj.exe; do
+            if [ -f "$candidate" ]; then
+              cli="$candidate"
+              break
+            fi
+          done
+          [ -n "$cli" ] || { echo "::error::the CLI build left no binary in apps/cli/dist."; exit 1; }
+          TRAJ_HOME="$d" DO_NOT_TRACK=1 "$cli" init
+          app="apps/desktop/target/release/trajectonomics"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            app="$app.exe"
+          fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            TRAJ_HOME="$d" DO_NOT_TRACK=1 TRAJ_DESKTOP_SMOKE=1 xvfb-run -a "$app" 2>&1 | tee "$d/smoke.log"
+          else
+            TRAJ_HOME="$d" DO_NOT_TRACK=1 TRAJ_DESKTOP_SMOKE=1 "$app" 2>&1 | tee "$d/smoke.log"
+          fi
           grep -q "smoke: loaded http://127.0.0.1:" "$d/smoke.log"
-      - name: Stage the bundles and write the checksums in sorted order
+      - name: Stage this row's bundles
+        shell: bash
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+          BUNDLES: ${{ matrix.bundles }}
         run: |
           set -euo pipefail
-          mkdir -p assets
-          cp apps/desktop/target/release/bundle/deb/*.deb assets/
-          cp apps/desktop/target/release/bundle/appimage/*.AppImage assets/
-          cd assets
-          sha256sum *.AppImage *.deb | LC_ALL=C sort -k 2 > checksums.txt
-          cat checksums.txt
+          shopt -s nullglob
+          mkdir -p "assets-$SUFFIX"
+          IFS=',' read -ra bundle_list <<< "$BUNDLES"
+          copied=0
+          for bundle in "${bundle_list[@]}"; do
+            for pattern in '*.deb' '*.AppImage' '*.dmg' '*.exe' '*.msi'; do
+              for file in "apps/desktop/target/release/bundle/$bundle"/$pattern; do
+                cp "$file" "assets-$SUFFIX/"
+                copied=$((copied + 1))
+              done
+            done
+          done
+          [ "$copied" -gt 0 ] || { echo "::error::no bundle files were staged for $SUFFIX."; exit 1; }
+          ls "assets-$SUFFIX"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-assets
-          path: assets/
+          name: desktop-assets-${{ matrix.suffix }}
+          path: assets-${{ matrix.suffix }}/
           if-no-files-found: error
           retention-days: 7
 
   attach:
     needs: [resolve, build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write # creates the release and uploads its assets
       id-token: write # signs the build provenance of the bundles
@@ -152,8 +235,18 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: desktop-assets
+          pattern: desktop-assets-*
           path: assets
+          merge-multiple: true
+      - name: Write the checksums in sorted order
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          cd assets
+          files=(*.AppImage *.deb *.dmg *.exe *.msi)
+          [ "${#files[@]}" -gt 0 ] || { echo "::error::no bundles to checksum."; exit 1; }
+          sha256sum "${files[@]}" | LC_ALL=C sort -k 2 > checksums.txt
+          cat checksums.txt
       - name: Attest the build provenance of the bundles
         # Before any upload, so the attestation covers exactly the bytes that were smoked. Users check it
         # with `gh attestation verify <bundle> --repo trajectonomics/trajectonomics`.
@@ -162,6 +255,9 @@ jobs:
           subject-path: |
             assets/*.deb
             assets/*.AppImage
+            assets/*.dmg
+            assets/*.exe
+            assets/*.msi
       - name: Create the release if it does not exist yet
         env:
           GH_TOKEN: ${{ github.token }}
@@ -178,7 +274,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.resolve.outputs.tag }}
-        run: gh release upload "$TAG" assets/*.deb assets/*.AppImage --clobber
+        run: |
+          set -euo pipefail
+          # nullglob: a pattern with no match expands to nothing instead of a literal path
+          # gh would fail on; the bundles array holds only files this run actually staged.
+          shopt -s nullglob
+          bundles=(assets/*.deb assets/*.AppImage assets/*.dmg assets/*.exe assets/*.msi)
+          [ "${#bundles[@]}" -gt 0 ] || { echo "::error::no bundles to attach."; exit 1; }
+          gh release upload "$TAG" "${bundles[@]}" --clobber
       - name: Attach the checksums last
         # A separate command, because one upload with several files runs concurrently:
         # an interrupted upload must never leave checksums that describe a half-uploaded set.

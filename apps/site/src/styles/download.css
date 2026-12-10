@@ -1,0 +1,105 @@
+/*
+ * The download section (below the hero): one bordered card per platform on the muted surface, each
+ * with a plain-text name (no heading deeper than h2, ADR 0012), one note and its direct downloads.
+ * The primary download takes the hero's filled link and the second the outlined one. The visitor's
+ * own platform group, marked `data-recommended` by the section's script, gains an accent border and
+ * its badge; with no script the badge stays hidden and every link still works.
+ */
+
+.download-platforms {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1px;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 12px;
+	background: var(--ds-color-border);
+	list-style: none;
+}
+
+@media (min-width: 48rem) {
+	.download-platforms {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.download-platform {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 24px;
+}
+
+.download-platform[data-recommended] {
+	box-shadow: inset 0 0 0 1px var(--ds-color-accent);
+}
+
+.download-platform-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.download-platform-name {
+	font-size: 18px;
+	font-weight: 500;
+}
+
+.download-badge {
+	display: none;
+	align-items: center;
+	padding: 2px 8px;
+	border: 1px solid var(--ds-color-accent);
+	border-radius: 999px;
+	color: var(--ds-color-foreground);
+	font-family: var(--font-meta);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.download-platform[data-recommended] .download-badge {
+	display: inline-flex;
+}
+
+.download-note {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+.download-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: auto;
+	padding-top: 8px;
+}
+
+.download-verify {
+	max-width: 40rem;
+	margin: 24px 0 0;
+	font-size: 14px;
+	line-height: 1.7;
+	text-wrap: pretty;
+}
+
+.download-verify a {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.download-verify a:focus-visible {
+	outline: 2px solid var(--ds-color-ring);
+	outline-offset: 4px;
+}
+
+/* The hero's link lands on this section, below the fixed header (closing.css). */
+#download {
+	scroll-margin-top: 80px;
+}

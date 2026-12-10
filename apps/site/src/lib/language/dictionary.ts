@@ -19,7 +19,7 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	/** The words of the headline the accent colour highlights, last in the line. The headline does not move. */
 	readonly heroHeadingAccent: string
 	readonly heroSubline: string
-	/** Hero primary link label: the desktop app's Linux download. */
+	/** Hero primary link label: the words that take the visitor to the download section. */
 	readonly heroDownload: string
 	/** The small label above the hero's headline: the kind of product the page is about. */
 	readonly heroEyebrow: string
@@ -67,6 +67,35 @@ export interface Dictionary extends LiveDemoWords, ShareWords {
 	readonly featureShotNote: string
 	/** The alt text of the two screenshots, in the wide cards' order: the FI date view, then the Tax view. */
 	readonly featureShotAlts: readonly [string, string]
+	/** The small label above the download section's heading. */
+	readonly downloadEyebrow: string
+	/** The download section's `h2`. */
+	readonly downloadHeading: string
+	/** One line under the download heading: the builds are free, and unsigned. */
+	readonly downloadLede: string
+	/** The badge on the platform group the visitor's system matches, shown only by the highlight script. */
+	readonly downloadForYourSystem: string
+	/** The three platform groups' names, in the order Linux, Windows, macOS. */
+	readonly downloadPlatformLinux: string
+	readonly downloadPlatformWindows: string
+	readonly downloadPlatformMacos: string
+	/** One short note under each platform's name, in the same order: what to expect installing it. */
+	readonly downloadLinuxNote: string
+	readonly downloadWindowsNote: string
+	readonly downloadMacNote: string
+	/** The six download buttons' labels, in asset order: Linux `.deb`, AppImage; Windows setup, `.msi`; macOS Apple Silicon, Intel. */
+	readonly downloadLinuxDeb: string
+	readonly downloadLinuxAppImage: string
+	readonly downloadWindowsSetup: string
+	readonly downloadWindowsMsi: string
+	readonly downloadMacAppleSilicon: string
+	readonly downloadMacIntel: string
+	/** The verify line's words before its command: where the checksums are. */
+	readonly downloadVerify: string
+	/** The verify line's command, shown as code. */
+	readonly downloadVerifyCommand: string
+	/** The verify line's link to the release page: every download, with checksums. */
+	readonly downloadAllDownloads: string
 	/** The small label above the FAQ heading. */
 	readonly faqEyebrow: string
 	/** The FAQ section's `h2`. */

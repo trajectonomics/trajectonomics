@@ -24,6 +24,28 @@ export const THAI_SECTIONS = Object.freeze({
 		"หน้าวันที่หยุดทำงานได้ในแอป: วันที่คุณหยุดทำงานได้ กราฟความมั่งคั่งสุทธิ และวันที่ของข้อมูลกับเวอร์ชันที่ใช้คำนวณ",
 		"หน้าภาษีในแอป: ขั้นภาษีของคุณบนกราฟขั้นภาษี และค่าลดหย่อนที่ช่วยลดภาษี",
 	] as const),
+	downloadEyebrow: "ดาวน์โหลด",
+	downloadHeading: "ดาวน์โหลด OpenRetire",
+	downloadLede:
+		"ดาวน์โหลดฟรีสำหรับ Linux, Windows และ macOS ไฟล์ยังไม่ได้เซ็นชื่อ (unsigned) เพราะยังไม่มีใบรับรอง ระบบของคุณอาจเตือนก่อนเปิดแอป การ์ดแต่ละใบระบุสิ่งที่ต้องเจอไว้ให้",
+	downloadForYourSystem: "สำหรับระบบของคุณ",
+	downloadPlatformLinux: "Linux",
+	downloadPlatformWindows: "Windows",
+	downloadPlatformMacos: "macOS",
+	downloadLinuxNote: ".deb สำหรับ Debian และ Ubuntu ส่วน AppImage พกพาได้ ใช้โดยไม่ต้องติดตั้ง",
+	downloadWindowsNote:
+		"ยังไม่ได้เซ็นชื่อ SmartScreen อาจเตือนก่อนเปิดแอป ให้เลือก “More info” แล้วเลือก “Run anyway”",
+	downloadMacNote:
+		"ยังไม่ได้เซ็นชื่อ macOS อาจเตือนในครั้งแรก ให้ Control-click (คลิกขวา) ที่แอปแล้วเลือก Open ไม่แน่ใจว่าเป็น Apple Silicon หรือ Intel ให้ดูใน “About This Mac”",
+	downloadLinuxDeb: "ดาวน์โหลด .deb",
+	downloadLinuxAppImage: "ดาวน์โหลด AppImage",
+	downloadWindowsSetup: "ดาวน์โหลดตัวติดตั้ง (.exe)",
+	downloadWindowsMsi: "ดาวน์โหลด .msi",
+	downloadMacAppleSilicon: "Apple Silicon (.dmg)",
+	downloadMacIntel: "Intel (.dmg)",
+	downloadVerify: "ตรวจไฟล์ที่ดาวน์โหลดกับ checksums.txt ในหน้ารีลีส หรือตรวจสอบ attestation ด้วย",
+	downloadVerifyCommand: "gh attestation verify",
+	downloadAllDownloads: "ดาวน์โหลดและ checksum ทั้งหมด",
 	faqEyebrow: "คำถาม",
 	faqHeading: "คำถามที่พบบ่อย",
 	faqQuestions: Object.freeze([
@@ -36,7 +58,7 @@ export const THAI_SECTIONS = Object.freeze({
 		"คำตอบจะเปลี่ยนไปมาไหม",
 	] as const),
 	faqAnswers: Object.freeze([
-		"ดาวน์โหลดได้แล้วสำหรับ Linux (ไฟล์ .deb หรือ AppImage รวม traj CLI ไว้แล้ว) จากปุ่มด้านบนของหน้านี้ หรือทดลองใช้แอปกับข้อมูลตัวอย่างได้ที่นั่น ไม่ต้องสมัคร",
+		"ดาวน์โหลดได้แล้วสำหรับ Linux, Windows และ macOS (.deb หรือ AppImage บน Linux ไฟล์ติดตั้ง .exe หรือ .msi บน Windows และ .dmg บน macOS รวม traj CLI ไว้แล้ว) จากส่วนดาวน์โหลดในหน้านี้ หรือทดลองใช้แอปกับข้อมูลตัวอย่างได้ด้านบน ไม่ต้องสมัคร",
 		"ฟรี ไม่ต้องสมัคร และเป็นโอเพนซอร์สภายใต้สัญญาอนุญาต AGPL-3.0",
 		"ไม่ออก ข้อมูลการเงินทั้งหมดเก็บเป็นไฟล์เดียวในคอมพิวเตอร์ของคุณ และแอปคำนวณทุกอย่างในเครื่อง",
 		"เวอร์ชันแรกๆ ทำมาสำหรับคนไทย ใช้เงินบาท และคำนวณภาษีเงินได้บุคคลธรรมดาของไทยเมื่อคุณเปิดใช้ ยังไม่รองรับสกุลเงินอื่น",

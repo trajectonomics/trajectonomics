@@ -26,8 +26,10 @@ impl fmt::Display for LocateError {
 impl std::error::Error for LocateError {}
 
 /// The program names this app looks for, newest first: `openretire`, then the `traj` an earlier
-/// install left in place.
-const NAMES: [&str; 2] = ["openretire", "traj"];
+/// install left in place, then both again with the `.exe` a Windows install or bundled sidecar
+/// carries. The `.exe` names never match on Unix (no such file sits beside the executable), so
+/// Unix preference is unchanged.
+const NAMES: [&str; 4] = ["openretire", "traj", "openretire.exe", "traj.exe"];
 
 /// Find `openretire` (or the `traj` alias) in the override, then on `PATH`, then beside the
 /// running executable (`exe_dir`, the bundled sidecar), then in `~/.local/bin`.
@@ -261,6 +263,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(found, PathBuf::from("/app/openretire"));
+    }
+
+    #[test]
+    fn exe_dir_finds_a_windows_traj_exe() {
+        let found = locate_traj(
+            None,
+            Some(OsString::from("/usr/bin")),
+            Some(PathBuf::from("/app")),
+            None,
+            &executable_in(&["/app/traj.exe"]),
+        )
+        .unwrap();
+        assert_eq!(found, PathBuf::from("/app/traj.exe"));
     }
 
     #[test]
