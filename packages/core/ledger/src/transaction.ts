@@ -13,7 +13,7 @@ export interface TransactionInput {
 	readonly id: string
 	readonly date: string
 	readonly postings: readonly PostingInput[]
-	/** The transaction this one reverses or amends (append-only audit chain). */
+	/** The transaction this one reverses or amends (append-only audit chain). `linkedTo` is carried verbatim and NOT verified at this layer; audit-chain checks live in the ledger scan / caller. */
 	readonly linkedTo?: string
 }
 

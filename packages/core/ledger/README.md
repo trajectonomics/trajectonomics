@@ -4,7 +4,7 @@ Pure double-entry ledger domain: accounts, balanced postings, balances, statemen
 
 ## Agent Skills
 
-Configured with [Matt Pocock's skills](https://github.com/mattpocock/skills) for AI engineering workflows. See [AGENTS.md](./AGENTS.md) and [`docs/agents/`](./docs/agents/).
+Configured with [Matt Pocock's skills](https://github.com/mattpocock/skills) for AI engineering workflows. See [AGENTS.md](./AGENTS.md).
 
 ## Commands
 
@@ -17,6 +17,37 @@ bun run lint        # Biome, zero warnings
 bun run format      # Biome format + import order, writes files
 bun run check       # lint + typecheck + test + build + lint:package
 ```
+
+Build `../money` first (`bun run --cwd ../money build` from this package, or `bunx turbo run build --filter=@trajectonomics/ledger --concurrency=2` from the root): the ledger `dist/` imports `@trajectonomics/money`, so building ledger alone leaves a `dist/` that fails to import.
+
+## Example
+
+Amounts are Minor Units: `amount: 10000` is 100.00 THB, not 10,000.00 THB — passing major units is a 100x error. Save this as `example.mjs` in a consumer package that depends on `@trajectonomics/ledger`, after the build above, and run `bun example.mjs`:
+
+```js
+import { balances, createChartOfAccounts, simple, trialBalance } from "@trajectonomics/ledger"
+
+const chart = createChartOfAccounts([
+	{ id: "cash", type: "asset", currency: "THB" },
+	{ id: "food", type: "expense", currency: "THB" },
+])
+// amount is MINOR units: 10000 = 100.00 THB, not 10,000.00 THB.
+const tx = simple(
+	{ id: "t1", date: "2026-01-01", debit: "food", credit: "cash", amount: 10000 },
+	chart,
+)
+console.log(JSON.stringify(balances([tx], "2026-01-31", chart)))
+console.log(JSON.stringify(trialBalance([tx], "2026-01-31", chart).totals))
+```
+
+Output:
+
+```text
+[{"entityId":"default","accountId":"cash","currency":"THB","amount":-10000},{"entityId":"default","accountId":"food","currency":"THB","amount":10000}]
+[{"entityId":"default","currency":"THB","debit":10000,"credit":10000}]
+```
+
+`linkedTo` is carried verbatim and NOT verified at this layer; audit-chain checks live in the ledger scan / caller.
 
 ## Error codes
 
