@@ -38,20 +38,15 @@ const tieText = (seed: number, digits: number, tail: string): string => {
 const BAND_MINOR_UNITS = [2 ** 48, 2 ** 49, 2 ** 50, 2 ** 51, 2 ** 52, 2 ** 53]
 /** Both sides of the Canonical Amount bound: the guarantee holds below it and is pinned above it. */
 const BOUND_MINOR_UNITS = [CANONICAL_BOUND - 1, CANONICAL_BOUND, CANONICAL_BOUND + 1]
-/** The exclusion may drop the 18 Canonical Amount boundary rows below 1e-6 and little more. */
-const MAX_EXPONENT_DROPS = 32
-/** `String` writes `e` below 1e-6 and at or above 1e21. */
-const writesWithExponent = (amount: number): boolean =>
-	Math.abs(amount) < 1e-6 || Math.abs(amount) >= 1e21
 /** Seed offsets, arbitrary but fixed, so each family walks its own sequence. */
 const LONG_DECIMAL_SEED = 0x1000
 const CANONICAL_SEED = 0x2000
 const TIE_SEED = 0x3000
 
-type Family = "tie" | "nearTie" | "edge" | "bound" | "long" | "canonical"
+type Family = "tie" | "nearTie" | "edge" | "bound" | "long" | "canonical" | "exponent"
 // `minorUnits` is populated in the `fromMinorUnits` direction only.
 type Candidate = { readonly text: string; readonly family: Family; readonly minorUnits?: number }
-type Drop = "exponent" | "inexact" | "out-of-range"
+type Drop = "inexact" | "out-of-range"
 
 // Rows each family must compare at every precision, and every family has one: a single total floor
 // cannot see a family go quiet. Padded decimals once hid the exact Canonical Amount bound from
@@ -64,6 +59,7 @@ const MIN_FAMILY_ROWS: Record<Family, number> = {
 	bound: 6,
 	long: 70,
 	canonical: 250,
+	exponent: 8,
 }
 
 // Fixed-seed linear congruential generator, as in `minor-units.test.ts`, so nothing is random. A
@@ -80,13 +76,19 @@ const createSampler = (seed: number) => {
 	}
 }
 
-/** Parses a plain decimal into a signed BigInt mantissa and its fraction length; null if it is not. */
+/**
+ * Parses a plain or scientific-notation decimal into a signed BigInt mantissa and its effective
+ * fraction length (negative when the exponent moves the point right of every mantissa digit);
+ * null if it is neither.
+ */
 const parseDecimal = (text: string): { mantissa: bigint; fractionDigits: number } | null => {
-	const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text)
+	const match = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(text)
 	if (match === null) return null
 	const fraction = match[3] ?? ""
+	const exponent = match[4] === undefined ? 0 : Number(match[4])
 	const magnitude = BigInt((match[2] ?? "") + fraction)
-	return { mantissa: match[1] === "-" ? -magnitude : magnitude, fractionDigits: fraction.length }
+	const mantissa = match[1] === "-" ? -magnitude : magnitude
+	return { mantissa, fractionDigits: fraction.length - exponent }
 }
 
 /**
@@ -112,12 +114,10 @@ const referenceMinorUnits = (amount: number, digits: number): bigint | null => {
 // Returns the reference value for a row, or why it cannot be compared. A row is compared only when
 // `Number` reproduces its decimal text and the reference's magnitude after rounding is a safe
 // integer; the check is after rounding, since a magnitude below the limit can round one past it.
-// TODO(#11): an `e`-notation amount is dropped here, because the shipped code scales it with
-// `Math.round(abs * factor)` and #11 is open. One site covers both directions, since a Canonical
-// Amount of 1 at precision 7 is `1e-7`.
+// Scientific-notation rows are compared like any other since #114: the reference parses the
+// exponent, and the shipped code expands it onto the same decimal digits.
 const comparable = (text: string, digits: number): bigint | Drop => {
 	const asDouble = String(Number(text))
-	if (asDouble.includes("e")) return "exponent"
 	if (asDouble !== text) return "inexact"
 	const expected = referenceMinorUnits(Number(text), digits)
 	if (expected === null) return "inexact"
@@ -184,9 +184,18 @@ const longDecimalCases = (digits: number, sample: (max: number) => number): Cand
 	return cases
 }
 
+/**
+ * Scientific-notation amounts, both signs: a fixed list at every precision, plus a tie and its
+ * near-ties at digits 8 through 15, where `1.5e-digits` is still written with an exponent.
+ */
+const exponentCases = (digits: number): Candidate[] => {
+	const texts = ["1.235e-7", "1.2345e-7", "1.4999e-8", "9.999e-7"]
+	if (digits >= 8) texts.push(`1.5e-${digits}`, `1.4999e-${digits}`, `1.5001e-${digits}`)
+	return texts.flatMap((text) => bothSigns(text, "exponent"))
+}
+
 type Sweep = {
 	readonly compared: ReadonlyMap<Family, number>
-	readonly exponentDropped: string[]
 }
 
 const runSweep = (
@@ -195,17 +204,13 @@ const runSweep = (
 	compare: (candidate: Candidate, expected: bigint) => void,
 ): Sweep => {
 	const compared = new Map<Family, number>()
-	const exponentDropped: string[] = []
 	for (const candidate of cases) {
 		const checked = comparable(candidate.text, digits)
-		if (typeof checked !== "bigint") {
-			if (checked === "exponent") exponentDropped.push(candidate.text)
-			continue
-		}
+		if (typeof checked !== "bigint") continue
 		compare(candidate, checked)
 		compared.set(candidate.family, (compared.get(candidate.family) ?? 0) + 1)
 	}
-	return { compared, exponentDropped }
+	return { compared }
 }
 
 /** Fails when a family compares fewer rows than its floor, not when the other families pad the total. */
@@ -224,6 +229,7 @@ const sweepToMinorUnits = (digits: number): Sweep => {
 		...nearTieCases(digits),
 		...edgeCases(digits),
 		...longDecimalCases(digits, createSampler(LONG_DECIMAL_SEED + digits)),
+		...exponentCases(digits),
 	]
 	return runSweep(cases, digits, ({ text }, expected) => {
 		const actual = toMinorUnits(Number(text), digits, "amount", { allowNegative: true })
@@ -258,13 +264,16 @@ describe("exact decimal reference", () => {
 		expect(referenceMinorUnits(-2.5, 0)).toBe(-3n)
 		expect(referenceMinorUnits(0.1 + 0.2, 2)).toBe(30n)
 		expect(referenceMinorUnits(1.005, 2)).toBe(101n)
+		expect(referenceMinorUnits(1.235e-7, 9)).toBe(124n)
+		expect(referenceMinorUnits(1.5e-8, 8)).toBe(2n)
+		expect(referenceMinorUnits(-1.5e-8, 8)).toBe(-2n)
+		expect(referenceMinorUnits(1e-7, 2)).toBe(0n)
 	})
 
 	it("holds toMinorUnits to it at every precision, ties included", () => {
 		for (let digits = 0; digits <= 15; digits += 1) {
 			const sweep = sweepToMinorUnits(digits)
-			expectFamilyFloors(sweep, digits, ["tie", "nearTie", "edge", "bound", "long"])
-			expect(sweep.exponentDropped, `e rows at ${digits}`).toEqual([])
+			expectFamilyFloors(sweep, digits, ["tie", "nearTie", "edge", "bound", "long", "exponent"])
 		}
 	})
 
@@ -272,14 +281,9 @@ describe("exact decimal reference", () => {
 		for (let digits = 0; digits <= 15; digits += 1) {
 			const sweep = sweepFromMinorUnits(digits)
 			// No tie floor: a Canonical Amount is an exact multiple of its Minor Unit, so this
-			// direction never rounds and a tie is impossible. The dropped rows are checked against the
-			// documented `String` thresholds, not the guard's own predicate.
+			// direction never rounds and a tie is impossible. Scientific-notation rows (a Canonical
+			// Amount of 1 at precision 7 is `1e-7`) are compared too, since the reference parses `e`.
 			expectFamilyFloors(sweep, digits, ["canonical"])
-			expect(sweep.exponentDropped.length, `e rows at ${digits}`).toBeLessThanOrEqual(
-				MAX_EXPONENT_DROPS,
-			)
-			for (const dropped of sweep.exponentDropped)
-				expect(writesWithExponent(Number(dropped)), `${dropped} at ${digits}`).toBe(true)
 		}
 	})
 })

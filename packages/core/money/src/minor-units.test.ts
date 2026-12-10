@@ -95,6 +95,35 @@ describe("toMinorUnits", () => {
 		expect(Number.isNaN(toMinorUnits(1e-7, 2))).toBe(false)
 	})
 
+	it("rounds scientific-notation ties on their decimal digits", () => {
+		expect(toMinorUnits(1.235e-7, 9)).toBe(124)
+		expect(toMinorUnits(1.5e-8, 8)).toBe(2)
+		expect(toMinorUnits(-1.235e-7, 9, "amount", { allowNegative: true })).toBe(-124)
+		expect(toMinorUnits(-1.5e-8, 8, "amount", { allowNegative: true })).toBe(-2)
+	})
+
+	it("rounds scientific-notation near-ties by the first dropped digit", () => {
+		expect(toMinorUnits(1.2345e-7, 9)).toBe(123)
+		expect(toMinorUnits(1.2355e-7, 9)).toBe(124)
+		expect(toMinorUnits(1.49e-8, 8)).toBe(1)
+		expect(toMinorUnits(1.51e-8, 8)).toBe(2)
+		expect(toMinorUnits(9.999e-7, 8)).toBe(100)
+		expect(toMinorUnits(5e-324, 15)).toBe(0)
+	})
+
+	it("rounds scientific-notation ties at digits 8 through 15", () => {
+		for (let digits = 8; digits <= 15; digits += 1) {
+			expect(toMinorUnits(Number(`1.5e-${digits}`), digits)).toBe(2)
+			expect(toMinorUnits(Number(`1.4999e-${digits}`), digits)).toBe(1)
+			expect(toMinorUnits(Number(`1.5001e-${digits}`), digits)).toBe(2)
+			expect(
+				toMinorUnits(Number(`-1.5e-${digits}`), digits, "amount", {
+					allowNegative: true,
+				}),
+			).toBe(-2)
+		}
+	})
+
 	it("normalises -0 to positive 0", () => {
 		expect(Object.is(toMinorUnits(-0, 2), 0)).toBe(true)
 	})
@@ -115,6 +144,7 @@ describe("toMinorUnits", () => {
 	it("rejects results outside the safe integer range", () => {
 		expect(() => toMinorUnits(1e16, 2)).toThrow(MoneyValidationError)
 		expect(() => toMinorUnits(1e21, 2)).toThrow(MoneyValidationError)
+		expect(() => toMinorUnits(1.23e21, 2)).toThrow(MoneyValidationError)
 	})
 
 	it("rejects an out-of-range precision", () => {
