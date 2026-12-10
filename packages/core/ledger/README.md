@@ -47,7 +47,7 @@ Output:
 [{"entityId":"default","currency":"THB","debit":10000,"credit":10000}]
 ```
 
-`linkedTo` is carried verbatim and NOT verified at this layer; audit-chain checks live in the ledger scan / caller.
+`linkedTo` is carried verbatim and NOT verified at this layer; audit-chain checks belong to the reversal/amendment helpers and the caller.
 
 ## Error codes
 
