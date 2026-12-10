@@ -7,7 +7,7 @@ use std::time::Duration;
 use chrono::{Datelike, Local};
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
-use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindow};
+use tauri::{RunEvent, Url, WebviewUrl, WebviewWindow};
 use traj_desktop_supervisor::navigate::{self, Navigation};
 use traj_desktop_supervisor::{
     LocateError, StartError, StartPageError, Supervisor, dashboard_args,
