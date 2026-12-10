@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { thb } from "../../core/money"
 import { calculateThTax } from "../calculate"
 import type { ThTaxInput } from "../types"
 import { toTaxInput } from "./invariants-input"
@@ -35,9 +36,12 @@ function fullyDeductible(x: number, fraction: number): ThTaxInput {
 	}
 }
 
-// Seeded points are only intermediate monotonic probes between the gates: both switches are
-// covered exactly because SWITCH_POINTS (±0.01 baht around 120,000 and 1,000,000) are appended
-// to every case's sweep. 20 per case (60 cases, ~1,200 probes) keeps that coverage while
+// Seeded points are only intermediate monotonic probes between the gates: SWITCH_POINTS
+// (±0.01 baht around 120,000 and 1,000,000) are appended to every case's sweep, so the
+// boundary itself is sampled for monotonicity. At 1,000,000 the 0.5% calculation is exactly
+// 5,000 (and at 1,000,000.01 it still rounds to 5,000.00 in satang), so those points never
+// engage the minimum-tax branch; engagement just above 1,000,000 is pinned deterministically
+// by the probes below. 20 per case (60 cases, ~1,200 probes) keeps that coverage while
 // cutting calculateThTax calls ~8x, well under bun's 5 s test timeout on slow CI runners.
 function sweepPoints(rng: SeededRandom): readonly number[] {
 	const seeded = Array.from({ length: 20 }, () => rng.int(0, 2_000_000 * 100) / 100)
@@ -60,6 +64,35 @@ describe("Thai PIT invariant: the minimum-tax switch never makes tax fall", () =
 		}
 		// Guard against a vacuous pass: the sweep must actually reach the minimum-tax branch.
 		expect(appliedPoints).toBeGreaterThan(0)
+	})
+
+	it("applies the minimum tax just above 1,000,000 for fully and 90%-deductible 40(8) income", () => {
+		// 0.5% of gross, rounded half-up to the satang, must exceed the 5,000 floor:
+		// 1,000,001 -> 5,000.005 -> 5,000.01; 1,000,250 -> 5,001.25; 1,000,500 -> 5,002.50.
+		// Progressive tax is 0 at both fractions (taxable 0 at fraction 1; ~40,000 at 0.9,
+		// inside the 0% bracket up to 150,000), so an applied minimum tax is the total tax.
+		const probes: readonly (readonly [number, number])[] = [
+			[1_000_001, 5_000.01],
+			[1_000_250, 5_001.25],
+			[1_000_500, 5_002.5],
+		]
+		for (const fraction of [1, 0.9]) {
+			for (const [x, expected] of probes) {
+				const result = calculateThTax(fullyDeductible(x, fraction))
+				expect(result.breakdown.minimumGrossTax.calculatedTax).toBe(expected)
+				expect(result.breakdown.minimumGrossTax.wasApplied).toBe(true)
+				expect(result.totalTax).toBe(thb(expected))
+			}
+			// At 1,000,000 the 0.5% calculation is exactly 5,000, and at 1,000,000.01 it is
+			// 5,000.00005, which rounds to 5,000.00 in satang: not over the floor, so the
+			// minimum tax does not apply and the (zero) progressive tax governs.
+			for (const x of [1_000_000, 1_000_000.01]) {
+				const result = calculateThTax(fullyDeductible(x, fraction))
+				expect(result.breakdown.minimumGrossTax.calculatedTax).toBe(5_000)
+				expect(result.breakdown.minimumGrossTax.wasApplied).toBe(false)
+				expect(result.totalTax).toBe(thb(0))
+			}
+		}
 	})
 
 	it("keeps total tax non-decreasing across the switch for seeded taxpayers, in 3-baht steps", () => {
