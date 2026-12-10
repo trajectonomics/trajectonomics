@@ -10,7 +10,7 @@ import {
 	type SharedProps,
 	useSearch,
 } from "fumadocs-ui/components/dialog/search"
-import { SEARCH_INDEX_PATH } from "../lib/tabs"
+import { DOCS_BASE_PATH, SEARCH_INDEX_PATH } from "../lib/tabs"
 import { Icon } from "./Icon"
 
 /** The dialog's magnifier: Fumadocs' own, redrawn from the brand (ADR 0007). */
@@ -21,6 +21,19 @@ function BrandSearchIcon() {
 			name="search"
 			className={`size-5 text-fd-muted-foreground${isLoading ? " animate-pulse duration-400" : ""}`}
 		/>
+	)
+}
+
+/** No search results: say what to try next, with the Quickstart one click away. */
+function SearchEmpty() {
+	return (
+		<div role="status" className="py-12 text-center text-sm text-fd-muted-foreground">
+			No results found. Try “install”, or browse the{" "}
+			<a className="text-fd-foreground underline" href={`${DOCS_BASE_PATH}/cli/`}>
+				Quickstart
+			</a>
+			.
+		</div>
 	)
 }
 
@@ -42,7 +55,7 @@ export default function DocsSearchDialog(props: SharedProps) {
 						</span>
 					</SearchDialogClose>
 				</SearchDialogHeader>
-				<SearchDialogList />
+				<SearchDialogList Empty={SearchEmpty} />
 			</SearchDialogContent>
 		</SearchDialog>
 	)
