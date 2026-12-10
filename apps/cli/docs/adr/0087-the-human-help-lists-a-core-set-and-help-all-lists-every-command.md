@@ -22,14 +22,19 @@ tx, tx add, tx list, tx import, tx void
 balance
 scenario, scenario list, scenario show, scenario apply
 projection, projection run
+fi
 report, report networth, report pnl
 dashboard, backup, restore
 telemetry, telemetry status, telemetry off, telemetry on
-help, version
+schema, help, version
 ```
 
 `telemetry` stays visible on purpose: the usage notice tells people to run it to turn counting off
 (cli ADR-0045), and a short help that hid the off switch would strand them.
+
+`fi` and `schema` joined the core set after the 2026-12-11 stranger walk (#1637): `fi` is the headline
+promise ("when can I stop working?"), and `schema` is the agent entry point, so both are discoverable
+from plain `--help` without knowing the `--all` incantation. The split itself is unchanged.
 
 This changes discoverability only. `--json`, `TRAJ_FORMAT=json`, `traj schema`, every exit code, every
 error and every command's behaviour are unchanged: an agent reading JSON sees every command, as does
