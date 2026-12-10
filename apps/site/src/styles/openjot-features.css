@@ -23,4 +23,12 @@
 	.openjot-features .feature-wide-last {
 		grid-column: span 2;
 	}
+
+	.openjot-features .feature-wide .feature-title {
+		margin-top: 14px;
+	}
+
+	.openjot-features .feature:nth-child(3) {
+		justify-content: center;
+	}
 }

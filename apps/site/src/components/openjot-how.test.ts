@@ -46,9 +46,21 @@ describe("the OpenJot walkthrough section", () => {
 				dictionary.howRowsAlt,
 				dictionary.howSummaryAlt,
 			])
+			const sizes: string[][] =
+				language === "th"
+					? [
+							["824", "1105"],
+							["806", "465"],
+							["824", "973"],
+						]
+					: [
+							["824", "1089"],
+							["806", "465"],
+							["824", "973"],
+						]
 			expect(
 				images.map((image) => [image.attributes["width"], image.attributes["height"]]),
-			).toEqual(shots.map((shot) => [String(shot.width), String(shot.height)]))
+			).toEqual([...sizes])
 		})
 
 		it(`says the screenshots use sample data (${language})`, async () => {

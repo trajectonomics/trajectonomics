@@ -4,7 +4,6 @@ import { unescapeText } from "../lib/build/html-tag"
 import type { Language } from "../lib/language/language"
 import { LANGUAGES } from "../lib/language/languages"
 import { openJotDictionaryFor } from "../lib/language/openjot-dictionary"
-import { openJotCapabilityShot } from "../lib/site/openjot-shots"
 import OpenJotFeatures from "./openjot/OpenJotFeatures.astro"
 import { renderComponent } from "./testing/render"
 import { headings, scanComponent, withAttribute, withClass } from "./testing/scan"
@@ -73,11 +72,9 @@ describe("the OpenJot feature list section", () => {
 			expect(images.map((image) => unescapeText(image.attributes["alt"] ?? ""))).toEqual([
 				...dictionary.capabilityShotAlts,
 			])
-			const shot = openJotCapabilityShot(3, language)
-			expect(shot).toBeDefined()
 			expect(
 				images.map((image) => [image.attributes["width"], image.attributes["height"]]),
-			).toEqual([[String(shot?.width), String(shot?.height)]])
+			).toEqual([["824", "758"]])
 			expect(withClass(page, "feature-shot-note").map((note) => text(page, note))).toEqual([
 				dictionary.capabilityShotNote,
 			])

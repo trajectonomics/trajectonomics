@@ -22,8 +22,8 @@ function shot(screen: string, language: Language, width: number, height: number)
  */
 export function openJotHowShots(language: Language): readonly OpenJotShot[] {
 	return Object.freeze([
-		shot("scan", language, 824, language === "th" ? 1121 : 1089),
-		shot("records", language, 824, 465),
+		shot("scan", language, 824, language === "th" ? 1105 : 1089),
+		shot("records", language, 806, 465),
 		shot("summary", language, 824, 973),
 	])
 }
@@ -35,6 +35,6 @@ export function openJotHowShots(language: Language): readonly OpenJotShot[] {
  * quiet and no screen is shown twice.
  */
 export function openJotCapabilityShot(index: number, language: Language): OpenJotShot | undefined {
-	if (index === 3) return shot("budget", language, 824, 786)
+	if (index === 3) return shot("budget", language, 824, 758)
 	return undefined
 }

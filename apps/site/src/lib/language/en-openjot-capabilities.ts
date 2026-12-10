@@ -23,7 +23,7 @@ export const ENGLISH_OPENJOT_CAPABILITIES: OpenJotCapabilitiesWords = Object.fre
 		"Export, widget, app lock and themes",
 	] as const),
 	capabilityCopies: Object.freeze([
-		"On-device slip reading, no typing. Choose the 1-year scan when offered; automatic scans cover the last 3 months, slips still in your album.",
+		"On-device slip reading, no typing. Choose the 1-year scan when offered; automatic scans reach back up to 3 months, slips still in your album.",
 		"279 built-in merchant rules, from 7-Eleven to BTS. Fix a category once; OpenJot remembers.",
 		"Your own transfers aren't spending. OpenJot spots ones it recognises — your name on both sides, or a taught account.",
 		"What's left per day, and 6 months compared including this month.",
@@ -37,7 +37,7 @@ export const ENGLISH_OPENJOT_CAPABILITIES: OpenJotCapabilitiesWords = Object.fre
 		"CSV or JSON export (the JSON file is your backup), a widget, fingerprint lock and themes.",
 	] as const),
 	capabilityShotAlts: Object.freeze([
-		"The Budgets screen: Summary, Compare and Budgets tabs with Budgets selected, and the Total spending card with its spent ring, what's remaining, and both average-per-day figures",
+		"The Budgets screen: Summary, Compare and Budgets tabs with Budgets selected, and the Total spending card with its spent gauge, what's remaining, and both average-per-day figures",
 	] as const),
 	capabilityShotNote: "Demo screenshot, with sample data.",
 })

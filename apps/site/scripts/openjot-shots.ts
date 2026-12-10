@@ -26,10 +26,10 @@ function band(s: string, b: B, x: N, a: N, z: N, p?: N, q?: N): View {
 	return Object.freeze({ screen: s, button: b, x0: x, y0: a, y1: z, y0th: p, y1th: q })
 }
 const VIEWS: readonly View[] = Object.freeze([
-	band("scan", "info", 0, 315, 1404, 285, 1406),
-	band("records", undefined, 0, 1040, 1505),
+	band("scan", "info", 0, 315, 1404, 285, 1390),
+	band("records", undefined, 18, 1040, 1505),
 	band("summary", "summary", 0, 575, 1548),
-	band("budget", "budget", 0, 450, 1236),
+	band("budget", "budget", 0, 450, 1208),
 ])
 
 function serve() {

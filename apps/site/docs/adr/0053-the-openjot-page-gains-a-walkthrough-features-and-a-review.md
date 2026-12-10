@@ -92,6 +92,6 @@ no false claim) amends the pictures and their words:
   automatic scans cover the last 3 months, and the slip photo must still be in the album.
 - **Capability 4's copy matches its gauge picture** (left per day, 6 months compared including this
   month); the treemap claim stays where its picture is (walkthrough step 3).
-- Step copies pin to a common baseline at desktop widths (`margin-top: auto`); the how-step
+- Step titles share a baseline at desktop widths and each copy sits under its picture; the how-step
   screenshot wrapper is a `<div>`, not a captionless `<figure>`; feature indices are `aria-hidden`;
   the review's source link takes its own line so no separator orphans at a wrap.
