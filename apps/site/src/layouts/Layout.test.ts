@@ -116,6 +116,17 @@ describe("the Layout every page renders", () => {
 			expect(blocks(rendered.html)).toEqual([])
 		})
 
+		it(`ships not one script when a page opts out of every script (${language})`, async () => {
+			const html = await renderComponent(Layout, {
+				language,
+				title: dictionaryFor(language).documentTitle,
+				indexed: false,
+				scripts: false,
+			})
+			expect(scriptElements(html)).toEqual([])
+			expect(elementsByTag(scanComponent(html), "script")).toEqual([])
+		})
+
 		it(`does not claim a search engine's verification while the owner supplies no token (${language})`, async () => {
 			const rendered = await home(language)
 			expect(metaNames(rendered.page)).not.toContain("google-site-verification")

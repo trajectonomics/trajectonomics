@@ -117,6 +117,12 @@ export const SYNC_PATH = "/sync/"
 export const PLATFORM_PATH = "/platform/"
 
 /**
+ * The Join page's one address on the Site: where a sync invite link lands, and the page under it only
+ * says how to open the link where the secret after `#` stays (#1518). It is indexed nowhere.
+ */
+export const JOIN_PATH = "/join/"
+
+/**
  * The blog's mount path on the Site's host, served by the `blog` Worker's zone route (ADR 0033).
  * `apps/blog` builds it.
  */
