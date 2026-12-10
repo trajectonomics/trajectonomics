@@ -74,8 +74,8 @@ Accounts without one keep their `rate` and are left out of the model, and `bucke
 from 16 to 1024. `chanceOfSuccess` draws seeded Market paths from that model — `seed` is exactly
 16 lower-case hex digits and `paths` is 1 to 10,000 — and reports the share with no Shortfall.
 `financialIndependence` with `method: "probabilityThreshold"` takes the same model and answers
-"when can I stop working?": the earliest month at which at least `thresholdBps` of the paths pass
-the FI test, stopping earned income and still having no Shortfall through the horizon. (The
+"when can I stop working?": the earliest month at which the FI survival share reaches at least
+`thresholdBps`, stopping earned income and still having no Shortfall through the horizon. (The
 `survival` method answers the same question on the one deterministic projection, with no model.)
 
 ```ts
