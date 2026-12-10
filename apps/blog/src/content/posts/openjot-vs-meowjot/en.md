@@ -4,7 +4,7 @@ description: "OpenJot and MeowJot both read slips from 20 Thai banking apps. How
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28
-updatedOn: 2026-12-07
+updatedOn: 2026-12-11
 cover:
   src: /blog/posts/openjot-vs-meowjot/cover.webp
   alt: "Two Android phone screens side by side on a dark background — MeowJot on the left and OpenJot highlighted in orange on the right — under the title OpenJot vs MeowJot and kicker COMPARE · OPENJOT"
@@ -45,7 +45,7 @@ Both read slips from **20 Thai banking and wallet apps**. The difference is the 
 | **Credit card statements** | Free (PDF e-statements from 8 Thai issuers) | Gold |
 | **Data export** | CSV and JSON, free | CSV on Gold |
 | **Themes** | Trajectonomics dark, pink, or black & orange — free | Gold |
-| **Platforms** | Android 7.0+ (64-bit APK; Google Play planned) | [iOS](https://apps.apple.com/th/app/meowjot-auto-track-expenses/id6457365306) and [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
+| **Platforms** | Android 7.0+ (closed test on Google Play) | [iOS](https://apps.apple.com/th/app/meowjot-auto-track-expenses/id6457365306) and [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
 | **Open source** | Yes ([AGPL-3.0-only](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/LICENSE)) | No |
 | **Made by** | Trajectonomics | KASIKORN X (KBTG group) |
 
@@ -80,7 +80,7 @@ On MeowJot's [in-app plan screen](https://www.meowjot.com/pricing) (checked 24 N
 - want budgets, tags, credit card e-statements, and CSV/JSON export without a subscription;
 - prefer not to register a phone number or store your spending ledger on a company server;
 - want to scan up to 1 year of existing bank slips in one go;
-- use Android and are comfortable [installing an APK](/blog/guides/install-openjot-on-android/) until the Google Play listing lands.
+- use Android and are comfortable [joining a Google Play closed test](/blog/guides/install-openjot-on-android/) to install it.
 
 **Pick MeowJot if you…**
 

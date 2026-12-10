@@ -7,7 +7,7 @@ publishedOn: 2026-11-23
 updatedOn: 2026-12-11
 cover:
   src: /blog/posts/install-openjot-on-android/cover.webp
-  alt: OpenJot บน Android พร้อมรูปหมูข้างหน้าจอมือถือที่แสดงยอดใช้จ่ายรายเดือนแยกตามหมวดหมู่
+  alt: 'OpenJot บน Android พร้อมรูปหมูข้างหน้าจอมือถือที่แสดงยอดใช้จ่ายรายเดือนแยกตามหมวดหมู่ ปกเขียนว่า "MooJot", "โอนปุ๊บ มูจดให้ปั๊บ", "Free Android app · reads Thai bank slips"'
   width: 1200
   height: 630
 ---
@@ -18,12 +18,12 @@ cover:
 
 <figure>
   <img src="/blog/posts/install-openjot-on-android/steps.webp" alt="ภาพหน้าจอมือถือ 3 หน้า: หน้าจอ Chrome ที่ถามว่าจะดาวน์โหลดไฟล์ moojot-android-arm64.apk ต่อไปหรือไม่ (ไฟล์นี้เปลี่ยนชื่อเป็น openjot-android-arm64.apk แล้ว), หน้าจอ Android ที่ถามว่าจะติดตั้ง moojot หรือไม่ และหน้าแรกของ MooJot ที่มีรูปหมูกับยอดรวมประจำเดือน โดยเบลอรายการธุรกรรมจริงไว้" width="1440" height="1070" loading="lazy" />
-  <figcaption>กด Download anyway (ดาวน์โหลดต่อไป), กด Install (ติดตั้ง) แล้วมูก็จะอ่านสลิปให้เลย ภาพหน้าจอเหล่านี้มาจากแอปตอนยังชื่อ MooJot และรายการธุรกรรมจริงถูกเบลอไว้</figcaption>
+  <figcaption>ภาพหน้าจอจากสมัยที่แอปยังชื่อ MooJot: การดาวน์โหลดไฟล์และการติดตั้ง แล้วหน้าจอที่สามคือหน้าจอที่มูแสดงในปัจจุบัน รายการธุรกรรมจริงถูกเบลอไว้</figcaption>
 </figure>
 
 ## สิ่งที่ต้องมี
 
-มือถือที่ใช้ [Android 7.0 ขึ้นไป แบบ 64-bit](https://trajectonomics.com/th/openjot/) ตอนนี้ยังไม่มีเวอร์ชันสำหรับ iPhone ถ้าอยากติดตั้งจาก Google Play คุณสามารถ[สมัครเป็นผู้ทดสอบในหน้า OpenJot](https://trajectonomics.com/th/openjot/#testers) ได้ ผู้ทดสอบจะติดตั้ง OpenJot จาก Google Play หลังเข้ากลุ่มทดสอบแล้ว
+มือถือที่ใช้ [Android 7.0 ขึ้นไป แบบ 64-bit](https://trajectonomics.com/th/openjot/) ตอนนี้ยังไม่มีเวอร์ชันสำหรับ iPhone คุณติดตั้ง OpenJot จาก Google Play ได้โดย[สมัครเป็นผู้ทดสอบในหน้า OpenJot](https://trajectonomics.com/th/openjot/#testers) ผู้ทดสอบจะติดตั้ง OpenJot จาก Google Play หลังเข้ากลุ่มทดสอบแล้ว
 
 ## 1. เข้าร่วมการทดสอบแบบปิด
 

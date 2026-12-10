@@ -4,7 +4,7 @@ description: "OpenJot กับเหมียวจด (MeowJot) อ่าน�
 type: compare
 products: [openjot]
 publishedOn: 2026-11-28
-updatedOn: 2026-12-07
+updatedOn: 2026-12-11
 cover:
   src: /blog/posts/openjot-vs-meowjot/cover.webp
   alt: "หน้าจอมือถือ Android สองเครื่องวางเทียบกันบนพื้นหลังสีเข้ม ซ้ายคือเหมียวจด ขวาคือ OpenJot ในกรอบสีส้ม ใต้หัวข้อ OpenJot vs MeowJot และป้าย COMPARE · OPENJOT"
@@ -45,7 +45,7 @@ cover:
 | **นำเข้าบิลบัตรเครดิต** | ฟรี (e-Statement PDF จาก 8 ผู้ออกบัตรไทย) | Gold |
 | **ส่งออกข้อมูล** | CSV และ JSON ฟรี | CSV ใน Gold |
 | **ธีม** | ธีม Trajectonomics โทนมืด, ชมพู หรือ ดำส้ม ฟรี | Gold |
-| **แพลตฟอร์ม** | Android 7.0+ (64 บิต ไฟล์ APK; Google Play อยู่ในแผน) | [iOS](https://apps.apple.com/th/app/meowjot-auto-track-expenses/id6457365306) และ [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
+| **แพลตฟอร์ม** | Android 7.0+ (ทดสอบแบบปิดบน Google Play) | [iOS](https://apps.apple.com/th/app/meowjot-auto-track-expenses/id6457365306) และ [Android](https://play.google.com/store/apps/details?id=tech.kbtg.meowjot) |
 | **โอเพนซอร์ส** | ใช่ ([AGPL-3.0-only](https://github.com/trajectonomics/trajectonomics/blob/main/apps/openjot/LICENSE)) | ไม่ใช่ |
 | **ผู้พัฒนา** | Trajectonomics | KASIKORN X (กลุ่ม KBTG) |
 
@@ -80,7 +80,7 @@ cover:
 - อยากได้งบประมาณ แท็ก นำเข้าบิลบัตรเครดิต และส่งออก CSV/JSON โดยไม่ต้องจ่ายรายปี
 - ไม่อยากผูกเบอร์มือถือหรือเก็บบัญชีรายรับรายจ่ายไว้บนเซิร์ฟเวอร์ของบริษัท
 - อยากสแกนสลิปเก่าในอัลบั้มธนาคารย้อนหลังได้สูงสุด 1 ปีในครั้งเดียว
-- ใช้ Android และสะดวก [ติดตั้งผ่านไฟล์ APK](/th/blog/guides/install-openjot-on-android/) ระหว่างรอขึ้น Google Play
+- ใช้ Android และสะดวก [เข้าร่วมการทดสอบแบบปิดบน Google Play](/th/blog/guides/install-openjot-on-android/) เพื่อติดตั้งแอป
 
 **เลือกเหมียวจด ถ้าคุณ…**
 

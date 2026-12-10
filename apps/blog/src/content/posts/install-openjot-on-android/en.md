@@ -7,7 +7,7 @@ publishedOn: 2026-11-23
 updatedOn: 2026-12-11
 cover:
   src: /blog/posts/install-openjot-on-android/cover.webp
-  alt: OpenJot on Android, with the pig mascot beside a phone showing a month's spending by category.
+  alt: 'OpenJot on Android, with the pig mascot beside a phone showing a month''s spending by category. The cover reads: "MooJot", "โอนปุ๊บ มูจดให้ปั๊บ", "Free Android app · reads Thai bank slips".'
   width: 1200
   height: 630
 ---
@@ -18,12 +18,12 @@ It isn't open to everyone on Google Play yet, so you join its closed test first.
 
 <figure>
   <img src="/blog/posts/install-openjot-on-android/steps.webp" alt="Three phone screens: Chrome asking whether to download moojot-android-arm64.apk anyway (the file has since been renamed to openjot-android-arm64.apk), Android asking whether to install moojot, and MooJot's home screen with the pig and the month's total, with the list of transactions blurred." width="1440" height="1070" loading="lazy" />
-  <figcaption>Download anyway, Install, then Moo reads your slips. These screenshots are from MooJot, the app's name before OpenJot, and the real transactions are blurred.</figcaption>
+  <figcaption>Screens from when the app was called MooJot: downloading the file and installing it; the third screen is what Moo shows today. The real transactions are blurred.</figcaption>
 </figure>
 
 ## What you need
 
-An Android phone on [Android 7.0 or newer, 64-bit](https://trajectonomics.com/openjot/). There is no iPhone version yet. If you would rather install from Google Play, you can [join the closed test on the OpenJot page](https://trajectonomics.com/openjot/#testers): testers install OpenJot from Google Play once they join the test group.
+An Android phone on [Android 7.0 or newer, 64-bit](https://trajectonomics.com/openjot/). There is no iPhone version yet. You [join the closed test on the OpenJot page](https://trajectonomics.com/openjot/#testers) to install it: testers install OpenJot from Google Play once they join the test group.
 
 ## 1. Join the closed test
 
