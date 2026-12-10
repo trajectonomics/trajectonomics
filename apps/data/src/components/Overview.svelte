@@ -20,10 +20,11 @@ import { isSelected, knownSelection, planVisible } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
 import { readAsOf } from "../lib/query"
 import { selectorOptions } from "../lib/selector-options"
-import { DATA_PATH, METHOD_PATH, SOURCE_URL } from "../lib/site"
+import { DATA_PATH, METHOD_PATH } from "../lib/site"
 import { tierBars } from "../lib/tier-variants"
 import { cachePoints, valuePoints } from "../lib/value-points"
 import { weeklyFigures } from "../lib/weekly"
+import CollectorNote from "./CollectorNote.svelte"
 import FilterBar from "./FilterBar.svelte"
 import FreshnessLine from "./FreshnessLine.svelte"
 import InfoTip from "./InfoTip.svelte"
@@ -31,9 +32,6 @@ import PlanSection from "./PlanSection.svelte"
 import SectionNav from "./SectionNav.svelte"
 import TokensSection from "./TokensSection.svelte"
 import ValueSection from "./ValueSection.svelte"
-
-/** The collector's sign-in and hourly-timer steps, in the monorepo that holds this site. */
-const COLLECTOR_README_URL = `${SOURCE_URL}/blob/main/apps/data/collector/README.md`
 
 const overview = new OverviewState()
 const filters = new FilterState(typeof window === "undefined" ? "" : window.location.search)
@@ -65,32 +63,21 @@ const chartDays = $derived(
 	days === null ? [] : daysFromCollection(overview.health?.collectingSince, days.days),
 )
 const chartFrom = $derived(chartDays[0] ?? days?.from ?? "")
-const weekBars = $derived(
+/** One window's tier bars: the window's own paid rows scaled by that window's mix. */
+const barsFor = (window: "sevenDays" | "thirtyDays") =>
 	days === null
 		? []
 		: tierBars(
 				planBars(
 					peaks,
-					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "sevenDays" },
+					{ day: days.to, planSince: overview.health?.planSince ?? {}, window },
 					paidRows,
 				),
-				"sevenDays",
-				weekRows,
-			),
-)
-const monthBars = $derived(
-	days === null
-		? []
-		: tierBars(
-				planBars(
-					peaks,
-					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "thirtyDays" },
-					paidRows,
-				),
-				"thirtyDays",
-				monthRows,
-			),
-)
+				window,
+				window === "sevenDays" ? weekRows : monthRows,
+			)
+const weekBars = $derived(barsFor("sevenDays"))
+const monthBars = $derived(barsFor("thirtyDays"))
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
@@ -129,11 +116,7 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 		<p>
 			My real daily usage, not a lab benchmark — one person, totals only leaving the machine.
 		</p>
-		<p>
-			The collector sends totals only — a hashed machine label, plan, model, UTC bucket and numbers. <a
-				href={COLLECTOR_README_URL}>See the sign-in and hourly timer steps</a
-			> to add your own numbers.
-		</p>
+		<CollectorNote />
 	</header>
 
 	<FreshnessLine

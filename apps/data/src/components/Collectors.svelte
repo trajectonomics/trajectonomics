@@ -3,12 +3,10 @@
 // biome-ignore-all lint/correctness/noUnusedVariables: Biome does not read a Svelte template, so it cannot see these.
 import { CollectorsState } from "../client/collectors.svelte"
 import { collectorsGeometry, exactMinute } from "../lib/collectors"
-import { SIGN_IN_PATH, SIGN_OUT_PATH, SOURCE_URL } from "../lib/site"
+import { SIGN_IN_PATH, SIGN_OUT_PATH } from "../lib/site"
+import CollectorNote from "./CollectorNote.svelte"
 import CollectorsChart from "./CollectorsChart.svelte"
 import MeterList from "./MeterList.svelte"
-
-/** The collector's sign-in and hourly-timer steps, in the monorepo that holds this site. */
-const COLLECTOR_README_URL = `${SOURCE_URL}/blob/main/apps/data/collector/README.md`
 
 const state = new CollectorsState()
 
@@ -41,11 +39,7 @@ const geometry = $derived(
 		{#if state.signInFailed}
 			<p class="collectors-note">Sign-in did not finish. Try again.</p>
 		{/if}
-		<p class="collectors-note">
-			The collector sends totals only — a hashed machine label, plan, model, UTC bucket and numbers. <a
-				href={COLLECTOR_README_URL}>See the sign-in and hourly timer steps</a
-			> to add your own numbers.
-		</p>
+		<CollectorNote class="collectors-note" />
 		<a class="collectors-action" href={SIGN_IN_PATH}>Sign in</a>
 	{:else if state.status === "error"}
 		<p class="collectors-note">Could not load your collectors.</p>
