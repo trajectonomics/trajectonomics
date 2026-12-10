@@ -61,7 +61,6 @@ export type {
 	ThExpenseDeductionsBreakdown,
 	ThExpenseElectableIncome,
 	ThExpenseElection,
-	ThFilingStatus,
 	ThFinalWithholdingBreakdown,
 	ThFinalWithholdingSourceBreakdown,
 	ThMinimumGrossTaxBreakdown,
@@ -80,6 +79,7 @@ export type {
 	ThTaxInput,
 } from "./types"
 export {
+	ThFilingStatus,
 	ThFinalWithholdingElection,
 	ThRealEstateAcquisitionType,
 	ThRealEstateExpenseBasis,

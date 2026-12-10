@@ -2,6 +2,16 @@ import { describe, expect, it } from "bun:test"
 import { TaxValidationError, thb } from "../../core/money"
 import { calculateThTax } from "../calculate"
 import { th } from "../system"
+import { type ThFilingStatus, ThTaxField } from "../types"
+
+function fieldOf(run: () => unknown): string | undefined {
+	try {
+		run()
+	} catch (error) {
+		return error instanceof TaxValidationError ? error.field : String(error)
+	}
+	return undefined
+}
 
 describe("Thailand PIT Pipeline Integration (ภ.ง.ด.90/91)", () => {
 	it("processes default empty input smoothly", () => {
@@ -83,6 +93,28 @@ describe("Thailand PIT Pipeline Integration (ภ.ง.ด.90/91)", () => {
 				taxYear: 2025,
 			}),
 		).toThrow(TaxValidationError)
+	})
+
+	it("refuses an unknown filingStatus instead of reading it as single", () => {
+		for (const filingStatus of ["married", "SINGLE", ""] as const) {
+			const field = fieldOf(() =>
+				calculateThTax({ filingStatus: filingStatus as unknown as ThFilingStatus }),
+			)
+			expect(field).toBe(ThTaxField.FilingStatus)
+		}
+	})
+
+	it("accepts every valid filingStatus unchanged", () => {
+		const valid: ThFilingStatus[] = [
+			"single",
+			"married_no_income_spouse",
+			"married_separate",
+			"married_joint",
+			"married_separate_40_1_joint_rest",
+		]
+		for (const filingStatus of valid) {
+			expect(() => calculateThTax({ filingStatus })).not.toThrow()
+		}
 	})
 
 	it("conforms to TaxSystem interface under th", () => {
