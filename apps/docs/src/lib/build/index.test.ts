@@ -1,12 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { indexReference } from "../agent/index-reference"
-import {
-	pageShare,
-	SHARE_IMAGE_HEIGHT,
-	SHARE_IMAGE_TYPE,
-	SHARE_IMAGE_URL,
-	SHARE_IMAGE_WIDTH,
-} from "../head-tags"
+import { pageShare, SHARE_IMAGE_HEIGHT, SHARE_IMAGE_TYPE, SHARE_IMAGE_WIDTH } from "../head-tags"
 import { PORTAL_ORIGIN, SITE_ORIGIN } from "../site"
 import { DOCS_BASE_PATH } from "../tabs"
 import type { BuiltFile } from "./built-files"
@@ -30,17 +24,25 @@ function shareTags(path: string, title: string): string {
 	const share = pageShare(path, title, undefined)
 	return [
 		`<link rel="canonical" href="${share.url}">`,
-		`<meta property="og:title" content="${title}">`,
+		...share.alternates.map(
+			(alternate) =>
+				`<link rel="alternate" hreflang="${alternate.hreflang}" href="${alternate.href}">`,
+		),
+		`<meta property="og:title" content="${share.title}">`,
 		`<meta property="og:description" content="${share.description}">`,
 		`<meta property="og:url" content="${share.url}">`,
 		'<meta property="og:type" content="website">',
 		'<meta property="og:site_name" content="Trajectonomics Docs">',
-		`<meta property="og:image" content="${SHARE_IMAGE_URL}">`,
+		`<meta property="og:locale" content="${share.locale}">`,
+		share.alternateLocale === undefined
+			? ""
+			: `<meta property="og:locale:alternate" content="${share.alternateLocale}">`,
+		`<meta property="og:image" content="${share.image}">`,
 		`<meta property="og:image:width" content="${SHARE_IMAGE_WIDTH}">`,
 		`<meta property="og:image:height" content="${SHARE_IMAGE_HEIGHT}">`,
 		`<meta property="og:image:type" content="${SHARE_IMAGE_TYPE}">`,
 		'<meta name="twitter:card" content="summary_large_image">',
-		`<meta name="twitter:image" content="${SHARE_IMAGE_URL}">`,
+		`<meta name="twitter:image" content="${share.image}">`,
 	].join("")
 }
 
@@ -51,7 +53,7 @@ function alternate(twin: string): string {
 
 const OPERATOR_TAB_PAGE = [
 	'<html data-theme="light"><head>',
-	`<title>CLI &amp; Quickstart</title>`,
+	`<title>CLI &amp; Quickstart · Trajectonomics Docs</title>`,
 	shareTags(`${DOCS_BASE_PATH}/cli/`, "CLI &amp; Quickstart"),
 	alternate(`${DOCS_BASE_PATH}/cli.md`),
 	"</head><body>",
@@ -148,7 +150,7 @@ const COMPLETE_BUILD: readonly BuiltFile[] = [
 		"cli/commands/tx/index.html",
 		[
 			'<html data-theme="light"><head>',
-			"<title>tx</title>",
+			"<title>tx · Trajectonomics Docs</title>",
 			shareTags(`${DOCS_BASE_PATH}/cli/commands/tx/`, "tx"),
 			alternate(`${DOCS_BASE_PATH}/cli/commands/tx.md`),
 			"</head><body>",

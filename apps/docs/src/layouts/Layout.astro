@@ -8,6 +8,7 @@ import icon512 from "@trajectonomics/brand/current/favicon/icon-512.png?url"
 import lightCss from "@trajectonomics/brand/current/light.css?raw"
 import AgentLine from "../components/AgentLine.astro"
 import {
+	documentTitle,
 	OG_TYPE,
 	pageShare,
 	SHARE_IMAGE_HEIGHT,
@@ -37,7 +38,7 @@ interface Props {
 }
 
 const { title, description, markdownTwin, path, lang = "en" } = Astro.props
-const share = path === undefined ? undefined : pageShare(path, title, description)
+const share = path === undefined ? undefined : pageShare(path, title, description, lang)
 // The Docs Portal ships the light Theme only (ADR 0020). The browser's bar takes the Theme's `background`
 // as the brand's published CSS states it, so no colour literal is written here.
 const paint = themeBackground(lightCss)
@@ -50,17 +51,20 @@ const paint = themeBackground(lightCss)
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		{paint === undefined ? null : <meta name="theme-color" content={paint} />}
-		<title>{title}</title>
+		<title>{documentTitle(title)}</title>
 		{description && <meta name="description" content={description} />}
 		{
 			share && (
 				<>
 					<link rel="canonical" href={share.url} />
+					{share.alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
 					<meta property="og:title" content={share.title} />
 					<meta property="og:description" content={share.description} />
 					<meta property="og:url" content={share.url} />
 					<meta property="og:type" content={OG_TYPE} />
 					<meta property="og:site_name" content={SITE_NAME} />
+					<meta property="og:locale" content={share.locale} />
+					{share.alternateLocale && <meta property="og:locale:alternate" content={share.alternateLocale} />}
 					<meta property="og:image" content={share.image} />
 					<meta property="og:image:width" content={String(SHARE_IMAGE_WIDTH)} />
 					<meta property="og:image:height" content={String(SHARE_IMAGE_HEIGHT)} />
