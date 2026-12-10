@@ -1,8 +1,14 @@
-# sim-core
+# @trajectonomics/core/sim
 
 Pure, deterministic personal-finance projection engine.
 
 ## Quickstart
+
+This package is not published to npm: it is private, and consumers reach it bundled inside
+`traj` through `@trajectonomics/core`. On a fresh clone, build `packages/core` first
+(`bun install && bun run build` there) so its `dist/` provides the `@trajectonomics/core/sim`
+import — building this package alone does not — and run snippets from a package that depends
+on `@trajectonomics/core: workspace:*`.
 
 Money is integer minor units and rates are integer basis points. This projects a year of one
 income, one expense and a monthly saving into a 3% Account.
@@ -60,10 +66,101 @@ It prints the empty problem list and the year's closing net worth in minor units
 47170237
 ```
 
+## Chance of success and financial independence
+
+`planReturnModel(scenario, { buckets })` builds a Return model from the Scenario itself: each
+asset Account with a `volatility` above 0 (basis points a year) moves around its `rate` as the mean,
+Accounts without one keep their `rate` and are left out of the model, and `buckets` is a power of two
+from 16 to 1024. `chanceOfSuccess` draws seeded Market paths from that model — `seed` is exactly
+16 lower-case hex digits and `paths` is 1 to 10,000 — and reports the share with no Shortfall.
+`financialIndependence` with `method: "probabilityThreshold"` takes the same model and answers
+"when can I stop working?": the earliest month at which the FI survival share reaches at least
+`thresholdBps`, stopping earned income and still having no Shortfall through the horizon. (The
+`survival` method answers the same question on the one deterministic projection, with no model.)
+
+```ts
+import {
+	type Baseline,
+	chanceOfSuccess,
+	financialIndependence,
+	planReturnModel,
+	type Scenario,
+	type Timeline,
+} from "@trajectonomics/core/sim"
+
+const baseline = {
+	schemaVersion: 1,
+	balances: [
+		{ account: "cash", amount: 0 },
+		{ account: "funds", amount: 10_000_000 },
+	],
+} satisfies Baseline
+
+const scenario = {
+	schemaVersion: 4,
+	currency: "THB",
+	economy: { inflation: 0 },
+	accounts: [
+		{ id: "cash", kind: "asset", rate: 0 },
+		{ id: "funds", kind: "asset", rate: 700, volatility: 1500 },
+	],
+	flows: [
+		{ id: "salary", kind: "income", earned: true, amount: 6_000_000, frequency: "monthly", start: "2026-01-25", growth: { bps: 0 } },
+		{ id: "living", kind: "expense", amount: 2_500_000, frequency: "monthly", start: "2026-01-01", growth: { bps: 0 } },
+		{ id: "save", kind: "contribution", target: "funds", amount: 1_000_000, frequency: "monthly", start: "2026-01-25", growth: { bps: 0 } },
+	],
+	cashflow: { contribute: ["funds"], surplus: [{ account: "cash" }], withdraw: ["funds", "cash"] },
+} satisfies Scenario
+
+const timeline = {
+	start: "2026-01-01",
+	horizon: "2027-12-31",
+	resolution: "month",
+} satisfies Timeline
+
+const built = planReturnModel(scenario, { buckets: 64 })
+if (built.ok) {
+	console.log(built.model.id, built.model.accounts.join(","), built.model.buckets.length)
+
+	const chance = chanceOfSuccess(baseline, scenario, timeline, {
+		model: built.model,
+		seed: "0123456789abcdef",
+		paths: 200,
+	})
+	if (chance.ok) console.log(chance.chance.successBps, `${chance.chance.succeeded}/${chance.chance.paths}`)
+
+	const fi = financialIndependence(
+		baseline,
+		scenario,
+		timeline,
+		{
+			method: "probabilityThreshold",
+			thresholdBps: 9000,
+			seed: "0123456789abcdef",
+			paths: 200,
+		},
+		built.model,
+	)
+	if (fi.ok && fi.financialIndependence.reachable) {
+		console.log(fi.financialIndependence.month, fi.financialIndependence.fiSurvivalBps)
+	}
+}
+```
+
+It prints the built model's id, the Accounts it moves and its bucket count, then the success
+probability in basis points with the paths behind it, then the FI month and its survival share
+in basis points:
+
+```text
+plan-64 funds 64
+10000 200/200
+2026-10-01 10000
+```
+
 ## Overview
 
-`sim-core` models personal-finance projection as it works in the real world:
-- **Pure and deterministic**: Given a baseline financial state and an event scenario, it produces a projection timeline. The as-of date is an input; there is no unseeded randomness and no internal wall clock.
+`@trajectonomics/core/sim` models personal-finance projection as it works in the real world:
+- **Pure and deterministic**: Given a baseline financial state and a scenario, it produces a projection timeline. The as-of date is an input; there is no unseeded randomness and no internal wall clock.
 - **Closed-world**: No callbacks or external plugin hooks; all behavior emerges from validated, structured data.
 - **Strict environment**: Built with strict TypeScript with zero DOM, Node, or Bun ambient types in the core engine.
 
