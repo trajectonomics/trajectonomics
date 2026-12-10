@@ -102,7 +102,7 @@ OpenJot does not import files from other apps yet, but you often will not need t
 No. OpenJot is an independent open-source project by Trajectonomics and is not affiliated with or endorsed by MeowJot, KASIKORN X, KBTG, or any bank.
 
 **Where can I download OpenJot?**
-Visit [trajectonomics.com/openjot](https://trajectonomics.com/openjot/) to download the latest signed Android APK and verify its `SHA256SUMS`.
+OpenJot is in a closed test on Google Play. Join it from [trajectonomics.com/openjot/#testers](https://trajectonomics.com/openjot/#testers): join the tester group, then become a tester on Google Play, using the same Google account you use on your phone, and install OpenJot from Google Play.
 
 ## Sources
 

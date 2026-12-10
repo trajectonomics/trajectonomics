@@ -102,7 +102,7 @@ OpenJot ยังนำเข้าไฟล์จากแอปอื่นไ
 ไม่ใช่ OpenJot เป็นโปรเจกต์โอเพนซอร์สอิสระของ Trajectonomics ไม่ได้เกี่ยวข้องหรือได้รับการรับรองจากเหมียวจด KASIKORN X, KBTG หรือธนาคารใด
 
 **ดาวน์โหลด OpenJot ได้ที่ไหน?**
-ดาวน์โหลดไฟล์ Android APK พร้อมไฟล์ตรวจ `SHA256SUMS` ได้ที่ [trajectonomics.com/th/openjot](https://trajectonomics.com/th/openjot/)
+OpenJot ยังอยู่ในช่วงทดสอบแบบปิดบน Google Play สมัครได้ที่ [trajectonomics.com/th/openjot/#testers](https://trajectonomics.com/th/openjot/#testers): เข้ากลุ่มผู้ทดสอบ แล้วเป็นผู้ทดสอบใน Google Play ด้วยบัญชี Google เดียวกับที่ใช้ในมือถือของคุณ จากนั้นติดตั้ง OpenJot จาก Google Play
 
 ## แหล่งที่มา
 
