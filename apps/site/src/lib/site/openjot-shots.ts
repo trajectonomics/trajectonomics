@@ -22,7 +22,7 @@ function shot(screen: string, language: Language, width: number, height: number)
  */
 export function openJotHowShots(language: Language): readonly OpenJotShot[] {
 	return Object.freeze([
-		shot("scan", language, 824, language === "th" ? 1105 : 1089),
+		shot("scan", language, 824, language === "th" ? 1079 : 1089),
 		shot("records", language, 806, 465),
 		shot("summary", language, 824, 973),
 	])
@@ -30,7 +30,7 @@ export function openJotHowShots(language: Language): readonly OpenJotShot[] {
 
 /**
  * The screenshot a capability card carries, if it carries one, by the card's index: only the fourth card
- * (budgets) carries one — the total-budget card whole, ring, remaining and average-per-day row — as the
+ * (budgets) carries one — the total-budget card whole, gauge, remaining and both average-per-day figures — as the
  * home's wide cards show the desktop app (ADR 0023). Every other card carries none, so the grid stays
  * quiet and no screen is shown twice.
  */

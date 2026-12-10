@@ -49,7 +49,7 @@ describe("the OpenJot walkthrough section", () => {
 			const sizes: string[][] =
 				language === "th"
 					? [
-							["824", "1105"],
+							["824", "1079"],
 							["806", "465"],
 							["824", "973"],
 						]
