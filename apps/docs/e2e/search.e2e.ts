@@ -28,6 +28,20 @@ test("searching for a Tab's term finds its page and opens it", async ({ page }) 
 	await expect.poll(() => openPageTitle(page)).not.toBe(startTitle)
 })
 
+test("search with no results offers the next step", async ({ page }) => {
+	await page.goto(tabUrl(otherTab(operatorTab)))
+	await openSearch(page)
+	await page.getByRole("combobox", { name: "Search" }).fill("zzqqxx-no-such-term")
+
+	const empty = page.getByRole("status").filter({ hasText: "No results found" })
+	await expect(empty).toBeVisible()
+	await expect(empty).toContainText("Try “install”")
+	const quickstart = empty.getByRole("link", { name: "Quickstart" })
+	await expect(quickstart).toHaveAttribute("href", tabUrl(operatorTab))
+	await quickstart.click()
+	await expect(page).toHaveURL(tabUrl(operatorTab))
+})
+
 /** Wait until the dialog's own transitions have finished, so axe reads the colours it settles on. */
 async function waitForDialogToSettle(page: Page): Promise<void> {
 	await page.waitForFunction(() => {

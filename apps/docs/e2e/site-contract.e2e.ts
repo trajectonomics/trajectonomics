@@ -21,5 +21,13 @@ test("an unknown path shows the Docs Portal 404 page with a way back", async ({ 
 		"href",
 		LANDING_PATH,
 	)
+	await expect(page.getByRole("link", { name: "Quickstart" })).toHaveAttribute(
+		"href",
+		`${DOCS_BASE_PATH}/cli/`,
+	)
+	await expect(page.getByRole("link", { name: "Installation" })).toHaveAttribute(
+		"href",
+		`${DOCS_BASE_PATH}/cli/installation/`,
+	)
 	await expect(page.getByRole("button", { name: /search/i }).first()).toBeVisible()
 })
