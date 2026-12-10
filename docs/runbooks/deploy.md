@@ -305,7 +305,7 @@ no D1 and no migrations: the workflow deploys it when `apps/mcp` or `packages/sy
 It signs in to the relay as itself (auth ADR 0012): the platform's confidential client `traj-mcp`
 mints its fifteen-minute relay tokens from a client assertion the server signs with the Ed25519
 seed in `MCP_CLIENT_KEY_HEX`, whose public half (`kid` `mcp-reader-1`) is committed in
-`apps/auth/src/core/clients.ts` and seeded by migration `0013`. The auth deploy must land first, or
+`apps/auth/src/core/clients-machine.ts` and seeded by migration `0013`. The auth deploy must land first, or
 the token endpoint refuses the assertion. Set the secrets once, from `apps/mcp`:
 
 ```sh
@@ -321,6 +321,12 @@ bunx wrangler secret put MCP_TOKENS              # accountId=token,... one beare
 replaces the whole list/value. Then deploy (`gh workflow run deploy.yml --ref main -f app=mcp`) and
 check as the workflow does: `/healthz` answers, and an unauthenticated `POST /mcp` is 401 (which
 only happens once the Worker's settings, secrets included, parse).
+
+The relay's allow-list is the other half: while `RELAY_STAGE` is `allow-list`, `traj-mcp` must be in
+the production relay Worker's `RELAY_ALLOWED_ACCOUNTS` secret (keeping `traj-sync-canary`), or the
+relay refuses its pulls with `403 closed-beta` even though its tokens are valid. Minting a token was
+proved on 2026-12-10 by calling `GET /v1/me` on the relay with one: `200` and no spaces, before any
+space invites `traj-mcp` as a reader.
 
 ## White-label deploys
 
