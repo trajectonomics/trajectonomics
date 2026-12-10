@@ -31,10 +31,30 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the four strip items and the six banking apps, in each Language", () => {
+	it("keeps the four strip items, the twenty banking apps and the twelve capabilities, in each Language", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
 			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 4 })
-			expect({ language, apps: dictionary.supportedApps.length }).toEqual({ language, apps: 6 })
+			expect({ language, apps: dictionary.supportedApps.length }).toEqual({ language, apps: 20 })
+			expect({ language, capabilities: dictionary.capabilityTitles.length }).toEqual({
+				language,
+				capabilities: 12,
+			})
+			expect({ language, capabilityCopies: dictionary.capabilityCopies.length }).toEqual({
+				language,
+				capabilityCopies: 12,
+			})
+			expect({ language, steps: dictionary.howStepTitles.length }).toEqual({ language, steps: 3 })
+			expect({ language, stepCopies: dictionary.howStepCopies.length }).toEqual({
+				language,
+				stepCopies: 3,
+			})
+			expect({ language, rows: dictionary.howRowNames.length }).toEqual({ language, rows: 3 })
+			expect({ language, bars: dictionary.howBarLabels.length }).toEqual({ language, bars: 3 })
+			expect({ language, stats: dictionary.howStatValues.length }).toEqual({ language, stats: 4 })
+			expect({ language, statLabels: dictionary.howStatLabels.length }).toEqual({
+				language,
+				statLabels: 4,
+			})
 		}
 	})
 

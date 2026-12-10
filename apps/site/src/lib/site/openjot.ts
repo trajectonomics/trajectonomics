@@ -4,15 +4,35 @@ import { blogPathFor, OPENJOT_PATH } from "../site"
 /** The Site's OpenJot address, and the app facts the page shares across Languages (ADR 0032). */
 export { OPENJOT_PATH }
 
-/** The banking apps whose slips the app reads: proper names, the same in every Language. */
+/**
+ * The twenty banking and wallet apps whose slips the app reads, in the order the app lists them:
+ * proper names, the same in every Language (the app's bank-icon manifest, ADR 0053).
+ */
 export const OPENJOT_SUPPORTED_APPS: readonly string[] = Object.freeze([
 	"K PLUS",
 	"SCB EASY",
 	"Krungthai NEXT",
-	"MAKE",
+	"Bangkok Bank",
+	"ttb touch",
+	"MyMo",
+	"krungsri",
 	"TrueMoney",
+	"MAKE",
+	"Paotang",
+	"CIMB THAI",
+	"UOB TMRW",
+	"CLICX",
+	"Kept",
 	"Dime!",
+	"KKP Better",
+	"GHB ALL GEN",
+	"BAAC Mobile",
+	"TISCO My Wealth",
+	"LHB You",
 ])
+
+/** The founder's public post on X that the page quotes as its review: the out-of-budget feature (ADR 0053). */
+export const OPENJOT_REVIEW_URL = "https://x.com/fromsukong/status/2129971461876265463"
 
 /** That address on the Site's own origin: every canonical, `og:url` and Sitemap entry names it. */
 export const ABSOLUTE_OPENJOT_URL = `https://trajectonomics.com${OPENJOT_PATH}`

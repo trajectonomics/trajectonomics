@@ -1,0 +1,15 @@
+/*
+ * The OpenJot feature list (ADR 0053): the home's bordered grid, with three small cards per row on a wide
+ * screen and no wide cards. Every colour is a Semantic Token Role; the cards' mascots are placed by
+ * mascot-places.css.
+ */
+
+@media (min-width: 64rem) {
+	.features.openjot-features {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.openjot-features .feature {
+		grid-column: auto;
+	}
+}

@@ -1,0 +1,126 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import Icon from "../icons/Icon.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+}
+
+const { dictionary } = Astro.props
+---
+
+{/*
+	The walkthrough (ADR 0053): three steps, each a picture first and one sentence under it — the sample
+	slip, the records the app made of it, and the month's summary as bars. Every picture is drawn in text
+	and carries a text equivalent for a reader who cannot see it (DESIGN_PRINCIPLES 9); the sample note
+	says the data is invented. The four figures under the steps close the section.
+*/}
+<section id="how" class="section-muted bg-muted" aria-labelledby="openjot-how-heading">
+	<div class="section-inner">
+		<div class="section-head">
+			<p class="eyebrow">{dictionary.howEyebrow}</p>
+			<h2 id="openjot-how-heading" class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+				{dictionary.howHeading}
+			</h2>
+			<p class="section-lede text-muted-foreground">{dictionary.howLede}</p>
+		</div>
+
+		<ol class="openjot-how-steps">
+			<li class="openjot-how-step">
+				<figure class="how-mock" role="img" aria-label={dictionary.howSlipAlt}>
+					<div class="how-slip" aria-hidden="true">
+						<p class="how-slip-verdict">
+							<Icon name="circle-check" class="how-slip-icon" />
+							<span>{dictionary.howSlipTitle}</span>
+						</p>
+						<p class="how-slip-amount" lang="th">{dictionary.howSlipAmount}</p>
+						<p class="how-slip-to">{dictionary.howSlipTo}</p>
+						<p class="how-slip-meta text-muted-foreground">{dictionary.howSlipMeta}</p>
+					</div>
+				</figure>
+				<p class="openjot-how-step-title text-foreground">
+					<span class="how-step-num" aria-hidden="true">
+						{String(1).padStart(2, "0")}
+					</span>{" "}
+					<span class="how-step-name">{dictionary.howStepTitles[0]}</span>
+				</p>
+				<p class="openjot-how-step-copy text-muted-foreground">{dictionary.howStepCopies[0]}</p>
+			</li>
+
+			<li class="openjot-how-step">
+				<figure class="how-mock" role="img" aria-label={dictionary.howRowsAlt}>
+					<ul class="how-rows" aria-hidden="true">
+						{
+							dictionary.howRowNames.map((name, index) => (
+								<li class="how-row">
+									<span class="how-row-main">
+										<span class="how-row-name text-foreground">{name}</span>
+										<span class="how-row-category text-muted-foreground">
+											{dictionary.howRowCategories[index]}
+										</span>
+									</span>
+									<span class="how-row-amount text-foreground" lang="th">{dictionary.howRowAmounts[index]}</span>
+								</li>
+							))
+						}
+					</ul>
+				</figure>
+				<p class="openjot-how-step-title text-foreground">
+					<span class="how-step-num" aria-hidden="true">
+						{String(2).padStart(2, "0")}
+					</span>{" "}
+					<span class="how-step-name">{dictionary.howStepTitles[1]}</span>
+				</p>
+				<p class="openjot-how-step-copy text-muted-foreground">{dictionary.howStepCopies[1]}</p>
+			</li>
+
+			<li class="openjot-how-step">
+				<figure class="how-mock" role="img" aria-label={dictionary.howSummaryAlt}>
+					<div class="how-summary" aria-hidden="true">
+						<p class="how-summary-head">
+							<span class="text-muted-foreground">{dictionary.howSummaryTitle}</span>
+							<span class="how-summary-total text-foreground" lang="th">{dictionary.howSummaryTotal}</span>
+						</p>
+						<ul class="how-bars">
+							{
+								dictionary.howBarLabels.map((label, index) => (
+									<li>
+										<span class="how-bar-head">
+											<span class="text-foreground">{label}</span>
+											<span class="text-muted-foreground">{dictionary.howBarValues[index]}</span>
+										</span>
+										<span class="how-bar-track">
+											<span class="how-bar-fill" />
+										</span>
+									</li>
+								))
+							}
+						</ul>
+					</div>
+				</figure>
+				<p class="openjot-how-step-title text-foreground">
+					<span class="how-step-num" aria-hidden="true">
+						{String(3).padStart(2, "0")}
+					</span>{" "}
+					<span class="how-step-name">{dictionary.howStepTitles[2]}</span>
+				</p>
+				<p class="openjot-how-step-copy text-muted-foreground">{dictionary.howStepCopies[2]}</p>
+			</li>
+		</ol>
+
+		<p class="openjot-how-note text-muted-foreground">{dictionary.howSampleNote}</p>
+
+		<ul class="openjot-how-stats">
+			{
+				dictionary.howStatValues.map((value, index) => (
+					<li class="how-stat">
+						<span class="how-stat-value text-foreground">{value}</span>
+						<span class="how-stat-label text-muted-foreground">{dictionary.howStatLabels[index]}</span>
+					</li>
+				))
+			}
+		</ul>
+	</div>
+</section>

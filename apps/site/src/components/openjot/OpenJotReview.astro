@@ -1,0 +1,45 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { OPENJOT_REVIEW_URL } from "../../lib/site/openjot"
+import ArrowUpRight from "../icons/ArrowUpRight.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+}
+
+const { dictionary } = Astro.props
+---
+
+{/*
+	The review (ADR 0053): the founder's public post on X about keeping expenses out of budget, quoted
+	as the section's one focal point and linked to its source, so a reader can check the words where
+	they were posted. The English page carries the same post in translation.
+*/}
+<section id="review" class="section-muted bg-muted" aria-labelledby="openjot-review-heading">
+	<div class="section-inner">
+		<div class="section-head">
+			<p class="eyebrow">{dictionary.reviewEyebrow}</p>
+			<h2 id="openjot-review-heading" class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+				{dictionary.reviewHeading}
+			</h2>
+		</div>
+
+		<figure class="openjot-review">
+			<blockquote class="openjot-review-quote text-foreground">
+				<p>
+					<span aria-hidden="true">“</span>
+					{dictionary.reviewQuote}
+					<span aria-hidden="true">”</span>
+				</p>
+			</blockquote>
+			<figcaption class="openjot-review-meta text-muted-foreground">
+				<span>{dictionary.reviewAuthor}</span>
+				<span aria-hidden="true"> · </span>
+				<a class="openjot-link" href={OPENJOT_REVIEW_URL}>{dictionary.reviewLinkLabel}</a>
+				<ArrowUpRight class="openjot-review-arrow" />
+			</figcaption>
+		</figure>
+	</div>
+</section>

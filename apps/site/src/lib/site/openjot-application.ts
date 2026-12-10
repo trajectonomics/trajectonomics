@@ -60,7 +60,7 @@ export function openJotApplication(language: Language): MobileApplicationNode {
 		url: localizedUrl(language, OPENJOT_PATH),
 		downloadUrl: DOWNLOAD_URL,
 		screenshot: SCREENSHOT_URL,
-		featureList: Object.freeze([...dictionary.featureTitles]),
+		featureList: Object.freeze([...dictionary.featureTitles, ...dictionary.capabilityTitles]),
 		description: dictionary.description,
 		inLanguage: language,
 		license: OPENJOT_LICENCE_URL,

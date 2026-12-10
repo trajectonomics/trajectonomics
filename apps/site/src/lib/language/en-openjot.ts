@@ -1,4 +1,7 @@
 import { OPENJOT_SUPPORTED_APPS } from "../site/openjot"
+import { ENGLISH_OPENJOT_CAPABILITIES } from "./en-openjot-capabilities"
+import { ENGLISH_OPENJOT_HOW } from "./en-openjot-how"
+import { ENGLISH_OPENJOT_REVIEW } from "./en-openjot-review"
 import { ENGLISH_OPENJOT_TESTER_PROGRESS, ENGLISH_OPENJOT_TESTERS } from "./en-openjot-testers"
 import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictionary"
 
@@ -32,6 +35,9 @@ const ENGLISH_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	guidesLink: "OpenJot guides",
 	...ENGLISH_OPENJOT_TESTERS,
 	...ENGLISH_OPENJOT_TESTER_PROGRESS,
+	...ENGLISH_OPENJOT_HOW,
+	...ENGLISH_OPENJOT_CAPABILITIES,
+	...ENGLISH_OPENJOT_REVIEW,
 })
 
 /** English's OpenJot page: the root language's build path under `openjot/`. */

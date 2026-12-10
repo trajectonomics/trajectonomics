@@ -1,0 +1,78 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import Mascot from "../Mascot.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+}
+
+const { dictionary } = Astro.props
+/**
+ * The Mascot each early card carries, by the card's index: the pose that acts out its feature, and the corner it takes,
+ * as the home's small cards place them (ADR 0028, ADR 0029). The later cards carry none, so the grid stays quiet.
+ */
+const CARD_MASCOTS = [
+	undefined,
+	undefined,
+	{ pose: "same", place: "top-right" },
+	{ pose: "local", place: "bottom-right" },
+	{ pose: "open", place: "bottom-left" },
+	{ pose: "tax", place: "top-left" },
+	undefined,
+	undefined,
+	undefined,
+	undefined,
+	undefined,
+	undefined,
+] as const
+---
+
+{/*
+	The feature list (ADR 0053): twelve capabilities in the home's bordered grid, three cards per row on a
+	wide screen (openjot-features.css). A capability title is plain text, not a heading (ADR 0012); the
+	chart mascot stands over the grid as it does on the home.
+*/}
+<section
+	id="openjot-capabilities"
+	class="section-surface bg-background"
+	aria-labelledby="openjot-capabilities-heading"
+>
+	<div class="section-inner">
+		<div class="section-head-row">
+			<div class="section-head">
+				<p class="eyebrow">{dictionary.capabilitiesEyebrow}</p>
+				<h2
+					id="openjot-capabilities-heading"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.capabilitiesHeading}
+				</h2>
+			</div>
+			<Mascot pose="chart" class="mascot-features" />
+		</div>
+		<ul class="features openjot-features">
+			{
+				dictionary.capabilityTitles.map((title, index) => {
+					const mascot = CARD_MASCOTS[index]
+					const robot = mascot && <Mascot pose={mascot.pose} class="mascot-card" />
+					const isTop = mascot?.place.startsWith("top") === true
+					return (
+						<li class="feature bg-background text-foreground" data-mascot-place={mascot?.place}>
+							{isTop && robot}
+							<span class="feature-index text-muted-foreground tabular-nums">
+								{String(index + 1).padStart(2, "0")}
+							</span>
+							<span class="feature-title">{title}</span>
+							<span class="feature-copy text-muted-foreground">
+								{dictionary.capabilityCopies[index]}
+							</span>
+							{!isTop && robot}
+						</li>
+					)
+				})
+			}
+		</ul>
+	</div>
+</section>

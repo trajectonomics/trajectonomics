@@ -1,0 +1,111 @@
+/*
+ * The OpenJot walkthrough (ADR 0053): three steps on the muted surface, each a text-drawn picture and
+ * one sentence under it. This file lays out the steps and draws the sample slip; the records and the
+ * summary pictures live in openjot-how-records.css and openjot-how-summary.css. Every colour is a
+ * Semantic Token Role.
+ */
+.openjot-how-steps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 28px;
+	margin: 40px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 48rem) {
+	.openjot-how-steps {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 24px;
+		margin-top: 48px;
+	}
+}
+
+.openjot-how-step {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+}
+
+.openjot-how-step-title {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.how-step-num {
+	font-family: var(--font-meta);
+	font-size: 13px;
+	font-weight: 400;
+	letter-spacing: 0.06em;
+}
+
+.openjot-how-step-copy {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+.openjot-how-note {
+	margin: 14px 0 0;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.04em;
+}
+
+.how-mock {
+	display: flex;
+	align-items: center;
+	min-height: 10.5rem;
+	margin: 0;
+	padding: 20px;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 12px;
+	background: var(--ds-color-background);
+	color: var(--ds-color-foreground);
+}
+
+.how-mock > * {
+	width: 100%;
+}
+
+/* The sample slip: a verdict, the amount, who was paid and the meta line. */
+.how-slip-verdict {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.04em;
+}
+
+.how-slip-icon {
+	width: 20px;
+	height: 20px;
+	color: var(--ds-color-accent);
+}
+
+.how-slip-amount {
+	margin: 10px 0 0;
+	font-size: 30px;
+	font-weight: 650;
+	line-height: 1.15;
+	font-variant-numeric: tabular-nums;
+}
+
+.how-slip-to {
+	margin: 6px 0 0;
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.how-slip-meta {
+	margin: 4px 0 0;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	line-height: 1.5;
+}
