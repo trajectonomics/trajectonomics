@@ -1,0 +1,32 @@
+[
+	{
+		"check": "biome-extends",
+		"directory": "apps/docs",
+		"reason": "apps/docs/biome.json duplicates the shared base inline with no extends; switching it to extends is separate follow-up work."
+	},
+	{
+		"check": "biome-extends",
+		"directory": "packages/core",
+		"reason": "packages/core has a Biome lint script but no biome.json, so it runs on Biome defaults; adding one is separate follow-up work."
+	},
+	{
+		"check": "biome-extends",
+		"directory": "skills/customer",
+		"reason": "skills/customer/biome.json duplicates the shared base inline with no extends; switching it to extends is separate follow-up work."
+	},
+	{
+		"check": "tsconfig-extends",
+		"directory": "apps/docs",
+		"reason": "apps/docs/tsconfig.base.json restates the shared base inline instead of extending tooling/config/tsconfig/base.json."
+	},
+	{
+		"check": "tsconfig-extends",
+		"directory": "apps/openjot",
+		"reason": "apps/openjot/tsconfig.json extends the generated ./.svelte-kit/tsconfig.json, and the app has no lint script or Biome yet (apps/openjot/AGENTS.md)."
+	},
+	{
+		"check": "tsconfig-extends",
+		"directory": "skills/customer",
+		"reason": "skills/customer/tsconfig.base.json restates the shared base inline instead of extending tooling/config/tsconfig/base.json."
+	}
+]
