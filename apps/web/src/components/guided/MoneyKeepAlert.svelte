@@ -9,10 +9,10 @@ interface Props {
 	/** Whether Next found a problem: the sentence shows only then. */
 	showProblems: boolean
 	/** How many Next presses have found a problem: each press moves focus, though the problems already show. */
-	nextPresses?: number
+	nextPresses: number
 }
 
-let { rows, showProblems, nextPresses = 0 }: Props = $props()
+let { rows, showProblems, nextPresses }: Props = $props()
 const text = $derived(showProblems ? keepProblem(rows) : null)
 let sentence = $state<HTMLParagraphElement>()
 

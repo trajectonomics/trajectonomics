@@ -12,13 +12,13 @@ interface Props {
 	/** Whether Next found a problem, so every field shows its own. */
 	showProblems: boolean
 	/** How many Next presses have found a problem, so the keep sentence takes focus on each one. */
-	nextPresses?: number
+	nextPresses: number
 	/** The step's heading, which the page focuses when the step changes. */
 	heading?: HTMLHeadingElement | undefined
 	onRow: (id: string, change: Partial<RowDraft>) => void
 }
 
-let { money, rows, showProblems, nextPresses = 0, heading = $bindable(), onRow }: Props = $props()
+let { money, rows, showProblems, nextPresses, heading = $bindable(), onRow }: Props = $props()
 /** True once a row is dropped or answered differently, so the totals say what they are before the change. */
 const changed = $derived(
 	money.rows.some((row) => {

@@ -29,21 +29,21 @@ afterEach(() => {
 })
 
 describe("the notice a saved income shows", () => {
-	test("keeps a status mounted empty, with the sentence beside it", () => {
+	test("keeps a status region mounted holding the sentence — one copy to read and to announce", () => {
 		setTestUrl("http://127.0.0.1/income/?scenario=base&terms=today")
 		taxLabelNotice.offer(offer)
 		const rendered = body()
-		expect(rendered).toContain('<p role="status" class="sr-only" aria-hidden="true"></p>')
+		expect(rendered).toContain('<div role="status">')
 		expect(rendered).toContain("Give this income a label in")
 		expect(rendered).toContain('href="/settings/tax/?scenario=base&amp;terms=today"')
 		expect(rendered).toContain("focus-visible:outline-2")
 	})
 
-	test("mounts the status region empty, so the sentence is announced once the region is on the page", () => {
+	test("keeps the guided sentence inside the mounted status region", () => {
 		setTestUrl("http://127.0.0.1/?scenario=base&demo=1")
 		taxLabelNotice.offer({ ...offer, origin: "guided" })
 		const rendered = body({ source: "guided", next: true })
-		expect(rendered).toContain('<p role="status" class="sr-only" aria-hidden="true"></p>')
+		expect(rendered).toContain('<div role="status">')
 		expect(rendered).toContain("Next: give your income its tax labels in")
 	})
 

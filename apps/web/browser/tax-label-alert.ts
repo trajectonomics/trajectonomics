@@ -26,16 +26,13 @@ export async function taxLabelAlert(page: Page): Promise<void> {
 
 	// The page the drawer closes to offers the Tax labels page for the income just saved, its plan named once and
 	// the rest of the page's query kept.
-	// The sentence shows once as a paragraph, the one copy a screen reader reads; its screen-reader duplicate
-	// beside it stays mounted outside the accessibility tree, so browse mode does not read it twice (#889).
+	// The sentence shows once, as a paragraph inside the notice's live region: one copy to read, and the region
+	// was mounted empty before the save closed, so the arrival is announced (#889).
 	const sentence = "Give this income a label in Tax labels."
 	await expect(page.getByRole("paragraph").filter({ hasText: sentence })).toBeVisible({
 		timeout: SLOW,
 	})
-	await expect(page.getByRole("status").filter({ hasText: sentence })).toHaveCount(0)
-	await expect(
-		page.locator('p[role="status"][aria-hidden="true"]').filter({ hasText: sentence }),
-	).toHaveCount(1)
+	await expect(page.getByRole("status").filter({ hasText: sentence })).toHaveCount(1)
 	const link = page.getByRole("link", { name: "Tax labels", exact: true })
 	await expect(link).toHaveAttribute("href", `/settings/tax/?scenario=${plan}&terms=today`)
 	await link.click()
