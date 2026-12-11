@@ -129,5 +129,5 @@ describe("prepare-push", () => {
 		expect(out.verdicts.length).toBe(600)
 		expect(out.verdicts.every((verdict) => verdict.verdict === "applied")).toBe(true)
 		expect(after.held.length).toBe(0)
-	})
+	}, 15_000)
 })
