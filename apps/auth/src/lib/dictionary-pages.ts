@@ -67,6 +67,8 @@ export interface PageWords {
 	readonly unsubscribeWorking: string
 	readonly unsubscribeAccount: string
 
+	/** A person with JavaScript off, so a page that needs it says what to do next. */
+	readonly noScript: string
 	/** A signed flow handed to this page has expired, so the page cannot continue it. */
 	readonly flowExpired: string
 	/** A page's data did not load, and the page offers one retry. */

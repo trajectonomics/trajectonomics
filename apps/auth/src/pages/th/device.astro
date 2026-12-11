@@ -16,4 +16,5 @@ const words = dictionaryFor(language)
 	description={words.deviceDescription}
 >
 	<Device client:load language={language} />
+	<noscript><p class="form-message">{words.noScript}</p></noscript>
 </Layout>

@@ -80,6 +80,7 @@ export const THAI_PAGES = {
 	unsubscribeWorking: "กำลังยกเลิก…",
 	unsubscribeAccount: "ไปที่บัญชี",
 
+	noScript: "หน้านี้ต้องใช้ JavaScript โปรดเปิดแล้วโหลดหน้านี้ใหม่",
 	flowExpired: "การเข้าสู่ระบบนี้ใช้เวลานานเกินไป กลับไปที่แอปแล้วเริ่มใหม่",
 	loadError: "โหลดไม่สำเร็จ",
 	loadRetry: "ลองอีกครั้ง",
