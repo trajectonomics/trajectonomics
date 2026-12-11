@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test"
-import { read, WEBSITE_COMMAND } from "./skills-test-support"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { read, repoRoot, WEBSITE_COMMAND } from "./skills-test-support"
 
 /** `engines.node` of the command line the Skill installs. */
 const CLI_NODE_FLOOR = "Node 20"
@@ -39,6 +41,12 @@ describe("the README the website links to", () => {
 		expect(block).toContain("read the `traj-onboarding` skill and follow it")
 		const developmentAt = readme.indexOf("## Development")
 		for (const line of lines) expect(readme.indexOf(line)).toBeLessThan(developmentAt)
+	})
+
+	it("links CODING_STANDARDS.md at the repository root, where the file is", () => {
+		const target = /\[CODING_STANDARDS\.md\]\(([^)]+)\)/.exec(readme)?.[1]
+		expect(target).toBe("../../CODING_STANDARDS.md")
+		expect(existsSync(join(repoRoot, target ?? ""))).toBe(true)
 	})
 
 	it("names the no-shell limit of that block, rather than hiding it", () => {

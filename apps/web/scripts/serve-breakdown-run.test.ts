@@ -1,6 +1,7 @@
 // One Reporting year through POST /reread against the workspace openretire (web ADR 0036, §3): a year's months come back,
-// the year tables depend on the year start, the served Snapshot does not move, and an edited plan is never answered as
-// a breakdown of the figures on screen. The ledger is a scratch copy with DO_NOT_TRACK set.
+// the year tables depend on the year start, the served Snapshot does not move, and an edited plan or a value recorded
+// since the Snapshot is never answered as a breakdown of the figures on screen. The ledger is a scratch copy with
+// DO_NOT_TRACK set.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { breakdownAnswer } from "../src/lib/snapshot/breakdown"
 import {
@@ -51,6 +52,29 @@ function changePlanInTerminal(): void {
 	if (run.exitCode !== 0) throw new Error(run.stderr.toString())
 }
 
+/** An account value recorded from a terminal at the As-of, after the Snapshot was read (#1017). */
+function recordValueInTerminal(): void {
+	const run = Bun.spawnSync(
+		[
+			BINARY,
+			"account",
+			"value",
+			"Bank",
+			"--value",
+			"999999.00",
+			"--date",
+			"2026-10-31",
+			"--against",
+			"Fund Return",
+			"--json",
+		],
+		{
+			env: { ...process.env, TRAJ_HOME: ledgerHome(), DO_NOT_TRACK: "1" },
+		},
+	)
+	if (run.exitCode !== 0) throw new Error(run.stderr.toString())
+}
+
 describe("a Reporting year read through POST /reread", () => {
 	test(
 		"brings back one year's months and nothing from another year",
@@ -90,6 +114,26 @@ describe("a Reporting year read through POST /reread", () => {
 			const read = await readBreakdown({ plan: PLAN, yearStart: 1, year: 2030 })
 			expect(read.answer.ok && read.answer.breakdown.ok).toBe(true)
 			expect(editor.body).toBe(before)
+		},
+		SLOW_MS,
+	)
+
+	test(
+		"answers breakdown_of_another_plan after a value was recorded in a terminal, the plan unchanged",
+		async () => {
+			const before = ledgerShow(PLAN, true).scenario.contentHash
+			recordValueInTerminal()
+			expect(ledgerShow(PLAN, true).scenario.contentHash).toBe(before)
+			const { status, answer } = await readBreakdown({ plan: PLAN, yearStart: 1, year: 2030 })
+			expect(status).toBe(200)
+			expect(answer).toEqual({
+				ok: false,
+				error: {
+					code: "breakdown_of_another_plan",
+					exitCode: 1,
+					message: "The plan changed since these figures were read. Reload the Dashboard.",
+				},
+			})
 		},
 		SLOW_MS,
 	)

@@ -4,7 +4,9 @@ import HostedFence from "../components/hosted/HostedFence.svelte"
 import HostedNotice from "../components/hosted/HostedNotice.svelte"
 import Layout from "../routes/+layout.svelte"
 
-// The hosted build's root layout: the notice above the page, and the loopback layout with the fence around the whole.
+// The hosted build's root layout: the loopback layout with the fence around the whole, and the notice
+// handed to the shell, which draws it after the top bar in the page order (#1659) — Tab starts in the
+// navigation, and the notice keeps itself visually on top.
 let { children }: { children: Snippet } = $props()
 </script>
 
@@ -12,7 +14,10 @@ let { children }: { children: Snippet } = $props()
 	{@render children()}
 {/snippet}
 
-<HostedFence>
+{#snippet demoNotice()}
 	<HostedNotice />
-	<Layout children={page} />
+{/snippet}
+
+<HostedFence>
+	<Layout children={page} notice={demoNotice} />
 </HostedFence>

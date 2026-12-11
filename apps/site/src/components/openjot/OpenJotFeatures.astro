@@ -1,0 +1,88 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { openJotCapabilityShot } from "../../lib/site/openjot-shots"
+import Mascot from "../Mascot.astro"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+	readonly language: Language
+}
+
+const { dictionary, language } = Astro.props
+/**
+ * No card carries a mascot: the chart robot beside the heading is the section's one, and the wide
+ * budget card's screenshot is the grid's one picture (a 2026-12-11 review round: four robots in one
+ * grid outshouted the titles they supported). The home's small cards keep theirs.
+ */
+---
+
+{/*
+	The feature list (ADR 0053, as amended 2026-12-11): twelve capabilities in the home's bordered grid.
+	The first card is wide text-only, the fourth is wide with the app's budget screenshot (as the home's
+	wide cards show the desktop app, after its copy so on one column it cannot be read as the card above's), and the
+	last is wide without one, so the three-column rows close
+	exactly: wide + one, one + wide, three, three, one + wide (openjot-features.css). A capability title
+	is plain text, not a heading (ADR 0012); the chart mascot stands over the grid.
+*/}
+<section
+	id="openjot-capabilities"
+	class="section-surface bg-background"
+	aria-labelledby="openjot-capabilities-heading"
+>
+	<div class="section-inner">
+		<div class="section-head-row">
+			<div class="section-head">
+				<p class="eyebrow">{dictionary.capabilitiesEyebrow}</p>
+				<h2
+					id="openjot-capabilities-heading"
+					class="section-heading text-3xl text-balance text-foreground sm:text-4xl"
+				>
+					{dictionary.capabilitiesHeading}
+				</h2>
+			</div>
+			<Mascot pose="chart" class="mascot-features" />
+		</div>
+		<ul class="features openjot-features">
+			{
+				dictionary.capabilityTitles.map((title, index) => {
+					const shot = openJotCapabilityShot(index, language)
+					return (
+						<li
+							class:list={[
+								"feature bg-background text-foreground",
+								{
+									"feature-wide": shot !== undefined || index === 0,
+									"feature-wide-last": index === 11,
+								},
+							]}
+						>
+							<span class="feature-index text-muted-foreground tabular-nums" aria-hidden="true">
+								{String(index + 1).padStart(2, "0")}
+							</span>
+							<span class="feature-title">{title}</span>
+							<span class="feature-copy text-muted-foreground">
+								{dictionary.capabilityCopies[index]}
+							</span>
+							{shot !== undefined && (
+								<figure class="feature-shot" data-capability-shot="budget">
+									<img
+										src={shot.src}
+										width={shot.width}
+										height={shot.height}
+										alt={dictionary.capabilityShotAlts[0] ?? ""}
+										loading="lazy"
+										decoding="async"
+									/>
+									<figcaption class="feature-shot-note">{dictionary.capabilityShotNote}</figcaption>
+								</figure>
+							)}
+						</li>
+					)
+				})
+			}
+		</ul>
+	</div>
+</section>

@@ -31,24 +31,41 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("keeps the four strip items and the six banking apps, in each Language", () => {
+	it("keeps the four strip items, the twenty banking apps and the twelve capabilities, in each Language", () => {
 		for (const { language, dictionary } of OPENJOT_LANGUAGES) {
 			expect({ language, titles: dictionary.featureTitles.length }).toEqual({ language, titles: 4 })
-			expect({ language, apps: dictionary.supportedApps.length }).toEqual({ language, apps: 6 })
+			expect({ language, apps: dictionary.supportedApps.length }).toEqual({ language, apps: 20 })
+			expect({ language, capabilities: dictionary.capabilityTitles.length }).toEqual({
+				language,
+				capabilities: 12,
+			})
+			expect({ language, capabilityCopies: dictionary.capabilityCopies.length }).toEqual({
+				language,
+				capabilityCopies: 12,
+			})
+			expect({ language, steps: dictionary.howStepTitles.length }).toEqual({ language, steps: 3 })
+			expect({ language, stepCopies: dictionary.howStepCopies.length }).toEqual({
+				language,
+				stepCopies: 3,
+			})
+			expect({ language, shotAlts: dictionary.capabilityShotAlts.length }).toEqual({
+				language,
+				shotAlts: 1,
+			})
 		}
 	})
 
 	it("pins the four strip titles in each Language, in the order the icons take them", () => {
 		expect(openJotDictionaryFor("en").featureTitles).toEqual([
-			"Reads slips from 20 apps",
+			"Slips become records",
 			"Sorts itself",
-			"Stays on your phone",
+			"On your phone by default",
 			"Free, no ads",
 		])
 		expect(openJotDictionaryFor("th").featureTitles).toEqual([
-			"อ่านสลิปจาก 20 แอป",
+			"สลิปกลายเป็นรายการ",
 			"แยกหมวดให้เอง",
-			"อยู่ในมือถือคุณ",
+			"อยู่ในมือถือเป็นค่าเริ่มต้น",
 			"ฟรี ไม่มีโฆษณา",
 		])
 	})
@@ -64,6 +81,27 @@ describe("the OpenJot page's Dictionary", () => {
 				description: true,
 			})
 		}
+	})
+
+	it("pins the salient words of each screenshot's alt text, so a recrop cannot drift from its words silently", () => {
+		const en = openJotDictionaryFor("en")
+		const th = openJotDictionaryFor("th")
+		expect(en.howSlipAlt).toContain("Bank Slips & Auto-Scan")
+		expect(en.howSummaryAlt).toContain("treemap")
+		expect(en.howSummaryAlt).not.toContain("Month")
+		expect(en.howSlipAlt).toContain("Calendar Settings")
+		expect(en.howSummaryAlt).toContain("By Category")
+		expect(en.howSummaryAlt).toContain("By Tag")
+		expect(en.capabilityShotAlts[0] ?? "").toContain("average-per-day")
+		expect(en.capabilityShotAlts[0] ?? "").toContain("gauge")
+		expect(th.howSlipAlt).toContain("สแกนสลิปและธนาคาร")
+		expect(th.howSummaryAlt).toContain("แผนภาพ")
+		expect(th.howSummaryAlt).not.toContain("เดือนนี้")
+		expect(th.howSlipAlt).toContain("ตั้งค่าปฏิทิน")
+		expect(th.howSummaryAlt).toContain("ตามหมวดหมู่")
+		expect(th.howSummaryAlt).toContain("ตามป้ายกำกับ")
+		expect(th.capabilityShotAlts[0] ?? "").toContain("ส่วนโค้ง")
+		expect(th.capabilityShotAlts[0] ?? "").toContain("เหลือใช้")
 	})
 
 	it("writes the root Language at openjot/, and Thai at th/openjot/", () => {

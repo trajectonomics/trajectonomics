@@ -75,14 +75,24 @@ export function breakdownRead(
 }
 
 /** The run a breakdown is of, as `projection run` echoes it. */
-export type ProjectionRunOf = Pick<ProjectionRun, "scenario" | "asOf" | "horizon">
+export type ProjectionRunOf = Pick<ProjectionRun, "scenario" | "asOf" | "horizon" | "tables">
 
-/** Whether a read is still of the run the Snapshot holds: the same plan content and dates. */
+/** The annual table a run states, when it states one. */
+function annualOf(run: ProjectionRunOf) {
+	return run.tables.find((table) => table.name === "annual")
+}
+
+/**
+ * Whether a read is still of the run the Snapshot holds: the same plan content and dates, and the same annual
+ * table as stated. A ledger value recorded since the Snapshot moves the annual rows while leaving the plan hash
+ * untouched (#1017), so the hash alone would mix two ledgers' figures on one screen.
+ */
 export function sameProjection(held: ProjectionRunOf, fresh: ProjectionRunOf): boolean {
 	return (
 		held.scenario.effectiveContentHash === fresh.scenario.effectiveContentHash &&
 		held.asOf === fresh.asOf &&
-		held.horizon === fresh.horizon
+		held.horizon === fresh.horizon &&
+		JSON.stringify(annualOf(held)) === JSON.stringify(annualOf(fresh))
 	)
 }
 

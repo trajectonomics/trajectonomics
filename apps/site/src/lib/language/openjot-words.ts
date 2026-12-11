@@ -29,3 +29,34 @@ export type OpenJotTesterProgressWords = Pick<
 	OpenJotDictionary,
 	"testerProgressEyebrow" | "testerProgressCount" | "testerProgressAria"
 >
+
+/** The illustrated walkthrough's words: three steps and their screenshots. */
+export type OpenJotHowWords = Pick<
+	OpenJotDictionary,
+	| "howEyebrow"
+	| "howHeading"
+	| "howLede"
+	| "howStepTitles"
+	| "howStepCopies"
+	| "howSampleNote"
+	| "howSlipAlt"
+	| "howRowsAlt"
+	| "howSummaryAlt"
+>
+
+/** The feature list's words: twelve capabilities, in the order the grid shows them. */
+export type OpenJotCapabilitiesWords = Pick<
+	OpenJotDictionary,
+	| "capabilitiesEyebrow"
+	| "capabilitiesHeading"
+	| "capabilityTitles"
+	| "capabilityCopies"
+	| "capabilityShotAlts"
+	| "capabilityShotNote"
+>
+
+/** The founder review's words: one public post, quoted with its source link. */
+export type OpenJotReviewWords = Pick<
+	OpenJotDictionary,
+	"reviewEyebrow" | "reviewHeading" | "reviewQuote" | "reviewAuthor" | "reviewLinkLabel"
+>

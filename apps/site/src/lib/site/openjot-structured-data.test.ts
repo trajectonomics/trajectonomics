@@ -63,7 +63,10 @@ describe("the Structured data the OpenJot page carries, in each Language", () =>
 			const application = nodeOf(language, "MobileApplication")
 			expect(application).toHaveProperty("featureList")
 			expect(application).toMatchObject({
-				featureList: openJotDictionaryFor(language).featureTitles,
+				featureList: [
+					...openJotDictionaryFor(language).featureTitles,
+					...openJotDictionaryFor(language).capabilityTitles,
+				],
 			})
 		}
 		expect(nodeOf("en", "MobileApplication")).not.toEqual(nodeOf("th", "MobileApplication"))

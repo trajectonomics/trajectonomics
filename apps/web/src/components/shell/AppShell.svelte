@@ -29,9 +29,11 @@ import StartGate from "./StartGate.svelte"
 
 interface Props {
 	children: Snippet
+	/** A strip drawn after the top bar in the page order but above it on screen (the hosted Demo's notice); the loopback shell passes none. */
+	notice?: Snippet | undefined
 }
 
-let { children }: Props = $props()
+let { children, notice }: Props = $props()
 const artwork = brandArtwork(mark)
 // What the Snapshot says of each plan, for the plan switcher and the page list in the navigation.
 const nav = $derived(
@@ -78,6 +80,7 @@ const printed = $derived(
 		{viewing}
 		{spanControl}
 	/>
+	{#if notice}{@render notice()}{/if}
 	<WhatIfBar />
 	<main class="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 print:px-0">
 		<PrintHeader heading={printed} />

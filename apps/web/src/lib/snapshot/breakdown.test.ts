@@ -125,12 +125,40 @@ describe("sameProjection", () => {
 		expect(sameProjection(base, base)).toBe(true)
 	})
 
+	test("holds for an equal run read again, annual table included", () => {
+		const again: ProjectionRun = {
+			...base,
+			tables: base.tables.map((table) =>
+				table.name === "annual" ? { ...table, rows: table.rows.map((row) => ({ ...row })) } : table,
+			),
+		}
+		expect(sameProjection(base, again)).toBe(true)
+	})
+
 	test.each([
 		["plan content", { scenario: { ...base.scenario, effectiveContentHash: "jcs1:sha256:z" } }],
 		["As-of", { asOf: "2026-11-30" }],
 		["horizon", { horizon: "2030-12-31" }],
 	])("fails when the %s differs", (_name, patch) => {
 		expect(sameProjection(base, { ...base, ...patch })).toBe(false)
+	})
+
+	// #1017: account values recorded since the Snapshot leave the plan hash untouched but move the annual rows.
+	test("fails when the annual table differs, though hash and dates match", () => {
+		const changed: ProjectionRun = {
+			...base,
+			tables: base.tables.map((table) =>
+				table.name === "annual"
+					? {
+							...table,
+							rows: table.rows.map((row, index) =>
+								index === 1 ? { ...row, openingNetWorth: "1.00" } : row,
+							),
+						}
+					: table,
+			),
+		}
+		expect(sameProjection(base, changed)).toBe(false)
 	})
 })
 

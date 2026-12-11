@@ -1,0 +1,71 @@
+/*
+ * The OpenJot walkthrough (ADR 0053, as amended 2026-12-11): three steps on the muted surface, each the
+ * app's own screenshot in a phone frame and one sentence under it, cut on a border of the app's own
+ * UI. Every colour is a Semantic Token Role.
+ */
+.openjot-how-steps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 28px;
+	margin: 40px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 48rem) {
+	.openjot-how-steps {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 24px;
+		margin-top: 48px;
+	}
+}
+
+.openjot-how-step {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+}
+
+.openjot-how-step-title {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.how-step-num {
+	font-family: var(--font-meta);
+	font-size: 13px;
+	font-weight: 400;
+	letter-spacing: 0.06em;
+}
+
+.openjot-how-step-copy {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+.openjot-how-note {
+	margin: 32px 0 0;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.04em;
+}
+
+/* The screenshot: a band cut from the app's own screen on one of its borders, shown whole. */
+.how-shot {
+	margin: 0;
+	overflow: hidden;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 12px;
+	background: var(--ds-color-muted);
+}
+
+.how-shot-img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
