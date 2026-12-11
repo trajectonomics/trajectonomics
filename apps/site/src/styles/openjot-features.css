@@ -1,0 +1,34 @@
+/*
+ * The OpenJot feature list (ADR 0053, as amended 2026-12-11): the home's bordered grid, three cards per
+ * row on a wide screen. The first card is wide text-only, the fourth is wide with the budget screenshot,
+ * and the last is wide without one, so the rows close exactly: wide + one, one + wide, three, three,
+ * one + wide-last. Every colour is a Semantic Token Role.
+ */
+@media (min-width: 40rem) {
+	.openjot-features .feature-wide-last {
+		grid-column: span 2;
+	}
+}
+
+@media (min-width: 64rem) {
+	.features.openjot-features {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.openjot-features .feature {
+		grid-column: auto;
+	}
+
+	.openjot-features .feature-wide,
+	.openjot-features .feature-wide-last {
+		grid-column: span 2;
+	}
+
+	.openjot-features .feature-wide .feature-title {
+		margin-top: 14px;
+	}
+
+	.openjot-features .feature:nth-child(3) {
+		justify-content: center;
+	}
+}

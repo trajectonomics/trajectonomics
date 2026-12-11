@@ -1,0 +1,70 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Language } from "../../lib/language/language"
+import type { OpenJotDictionary } from "../../lib/language/openjot-dictionary"
+import { openJotHowShots } from "../../lib/site/openjot-shots"
+
+interface Props {
+	readonly dictionary: OpenJotDictionary
+	readonly language: Language
+}
+
+const { dictionary, language } = Astro.props
+const shots = openJotHowShots(language)
+const alts = [dictionary.howSlipAlt, dictionary.howRowsAlt, dictionary.howSummaryAlt] as const
+---
+
+{/*
+	The walkthrough (ADR 0053, as amended 2026-12-11): three steps, each its number and title over the
+	app's own screenshot, with one sentence under it — the scan buttons, the records logged and sorted,
+	and the month's summary. Each band is cut on a border of the app's UI in the generator, shown whole
+	at its natural height (so the titles align and no picture is cropped twice), each carries its text
+	equivalent, and the sample note says the Demo data is invented.
+*/}
+<section id="how" class="section-muted bg-muted" aria-labelledby="openjot-how-heading">
+	<div class="section-inner">
+		<div class="section-head">
+			<p class="eyebrow">{dictionary.howEyebrow}</p>
+			<h2 id="openjot-how-heading" class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+				{dictionary.howHeading}
+			</h2>
+			<p class="section-lede text-muted-foreground">{dictionary.howLede}</p>
+		</div>
+
+		<ol class="openjot-how-steps">
+			{
+				dictionary.howStepTitles.map((title, index) => {
+					const shot = shots[index]
+					return (
+						<li class="openjot-how-step">
+							<p class="openjot-how-step-title text-foreground">
+								<span class="how-step-num" aria-hidden="true">
+									{String(index + 1).padStart(2, "0")}
+								</span>{" "}
+								<span class="how-step-name">{title}</span>
+							</p>
+							{shot !== undefined && (
+								<div class="how-shot" data-how-shot>
+									<img
+										class="how-shot-img"
+										src={shot.src}
+										width={shot.width}
+										height={shot.height}
+										alt={alts[index]}
+										loading="lazy"
+										decoding="async"
+									/>
+								</div>
+							)}
+							<p class="openjot-how-step-copy text-muted-foreground">{dictionary.howStepCopies[index]}</p>
+						</li>
+					)
+				})
+			}
+		</ol>
+
+		<p class="openjot-how-note text-muted-foreground">{dictionary.howSampleNote}</p>
+
+	</div>
+</section>

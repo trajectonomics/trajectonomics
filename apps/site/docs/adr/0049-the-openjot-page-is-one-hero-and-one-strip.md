@@ -51,3 +51,4 @@ was more words than the page needed.
   `apps/site/AGENTS.md` describes.
 
 > Amended by ADR 0051 (2026-12-08): the strip became the sign-up section under the hero, and its four items are the hero's trust strip.
+> Amended by ADR 0053 (2026-12-11): the owner asked for the worked sections back — a walkthrough, a feature list and a review now follow the sign-up. The FAQ and the privacy detail stay off the page.
