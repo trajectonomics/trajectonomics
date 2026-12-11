@@ -15,6 +15,9 @@
 @import "./account.css";
 @import "./your-data.css";
 @import "./sync.css";
+@import "./console.css";
+@import "./mcp.css";
+@import "./activity.css";
 @import "./confirm.css";
 @import "./switch.css";
 @import "./danger.css";

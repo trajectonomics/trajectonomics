@@ -7,9 +7,15 @@
 	"workers_dev": false,
 	"routes": [{ "pattern": "mcp.trajectonomics.com", "custom_domain": true }],
 	"durable_objects": {
-		"bindings": [{ "name": "ACCOUNTS", "class_name": "McpObject" }]
+		"bindings": [
+			{ "name": "ACCOUNTS", "class_name": "McpObject" },
+			{ "name": "TOKENS", "class_name": "TokenIndexObject" }
+		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["McpObject"] }],
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["McpObject"] },
+		{ "tag": "v2", "new_sqlite_classes": ["TokenIndexObject"] }
+	],
 	"vars": {
 		"MCP_RELAY_URL": "https://sync.trajectonomics.com",
 		"MCP_RELAY_AUTH": "platform",
@@ -18,7 +24,8 @@
 		// Secrets, set with `wrangler secret put`: `MCP_CLIENT_KEY_HEX` (the Ed25519 seed this
 		// server signs its token requests with, auth ADR 0012; a static `MCP_RELAY_TOKEN` would
 		// die in fifteen minutes), `MCP_IDENTITY_X25519_HEX` and `MCP_IDENTITY_ED25519_SEED_HEX`
-		// (the MCP reader identity), and `MCP_TOKENS` (`accountId=token,...`, one bearer token
-		// per person whose spaces it may read).
+		// (the MCP reader identity), `MCP_TOKENS` (`accountId=token,...`, one bearer token
+		// per person whose spaces it may read), and `MCP_ADMIN_SECRET` (the shared secret the
+		// platform presents to issue tokens; the same value as the auth Worker's secret).
 	}
 }

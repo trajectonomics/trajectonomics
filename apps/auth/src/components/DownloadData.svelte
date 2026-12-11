@@ -22,7 +22,7 @@ async function save(): Promise<void> {
 }
 </script>
 
-<section class="account-section" aria-labelledby="download-heading">
+<section class="account-section" id="download" tabindex="-1" aria-labelledby="download-heading">
 	<h2 class="section-title" id="download-heading">{words.accountDownload}</h2>
 	<button class="button button-secondary" type="button" onclick={save} disabled={busy}>
 		{words.accountDownloadButton}

@@ -76,7 +76,7 @@ async function remove(id: string): Promise<void> {
 }
 </script>
 
-<section class="account-section" aria-labelledby="passkeys-heading">
+<section class="account-section" id="passkeys" tabindex="-1" aria-labelledby="passkeys-heading">
 	<div class="section-head">
 		<h2 class="section-title" id="passkeys-heading" tabindex="-1" bind:this={heading}>
 			{words.accountPasskeys}

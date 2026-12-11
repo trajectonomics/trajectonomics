@@ -77,7 +77,7 @@ async function stay(reason: string): Promise<void> {
 }
 </script>
 
-<section class="danger-zone" aria-labelledby="delete-heading">
+<section class="danger-zone" id="delete" tabindex="-1" aria-labelledby="delete-heading">
 	<h2 class="section-title" id="delete-heading">{words.accountDeleteHeading}</h2>
 	<p>{words.accountDeleteWarning}</p>
 	<form class="form" onsubmit={remove}>

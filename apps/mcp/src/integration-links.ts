@@ -25,10 +25,15 @@ export async function inviteLink(
 	})
 }
 
-export async function toolCall(origin: string, name: string, args: unknown): Promise<unknown> {
+export async function toolCall(
+	origin: string,
+	name: string,
+	args: unknown,
+	token: string = PERSON_TOKEN,
+): Promise<unknown> {
 	const reply = await fetch(`${origin}/mcp`, {
 		method: "POST",
-		headers: { authorization: `Bearer ${PERSON_TOKEN}`, "content-type": "application/json" },
+		headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
 		body: JSON.stringify({
 			jsonrpc: "2.0",
 			id: 1,

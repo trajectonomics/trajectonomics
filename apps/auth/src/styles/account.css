@@ -1,11 +1,5 @@
-/* The account page: the person first, then each thing they can change. */
-
-.account {
-	display: grid;
-	width: 100%;
-	max-width: 44rem;
-	gap: var(--ds-space-8);
-}
+/* The account page: the person first, then each thing they can change. The console frame
+   (sidebar and column) lives in console.css. */
 
 .identity {
 	display: flex;

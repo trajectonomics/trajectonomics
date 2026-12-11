@@ -7,7 +7,10 @@ import { getConsent, signOut } from "../client/auth"
 import { ensureConsent, ensureSignedIn } from "../client/guard"
 import type { Grant, MarketingConsent, Passkey, SessionUser, SignInMethod } from "../lib/api-types"
 import { dictionaryFor, type Language, pagePath } from "../lib/language"
+import AccountEnded from "./AccountEnded.svelte"
 import AccountIdentity from "./AccountIdentity.svelte"
+import AccountNav from "./AccountNav.svelte"
+import ActivityLog from "./ActivityLog.svelte"
 import ConsentHistory from "./ConsentHistory.svelte"
 import DeleteAccount from "./DeleteAccount.svelte"
 import DownloadData from "./DownloadData.svelte"
@@ -15,6 +18,7 @@ import EmailUpdates from "./EmailUpdates.svelte"
 import Grants from "./Grants.svelte"
 import LoadFailure from "./LoadFailure.svelte"
 import Loading from "./Loading.svelte"
+import McpPanel from "./McpPanel.svelte"
 import Passkeys from "./Passkeys.svelte"
 import SignInMethods from "./SignInMethods.svelte"
 import SyncPanel from "./SyncPanel.svelte"
@@ -31,7 +35,6 @@ let view = $state<"loading" | "ready" | "failed">("loading")
 let signOutError = $state("")
 /** Set when a failed deletion leaves nothing the account controls could truthfully do. */
 let ended = $state<"signed-out" | "unconfirmed" | null>(null)
-let endedAlert: HTMLParagraphElement | undefined = $state()
 
 onMount(() => {
 	void load()
@@ -115,59 +118,53 @@ async function out(): Promise<void> {
 /** The session ended, or the outcome is unknown: only the message and one way on are shown. */
 function deleteFailed(outcome: "signed-out" | "unconfirmed"): void {
 	ended = outcome
-	void tick().then(() => endedAlert?.focus())
-}
-
-function reload(): void {
-	window.location.reload()
 }
 </script>
 
 {#if view === "failed"}
 	<LoadFailure message={words.accountLoadError} retryLabel={words.loadRetry} onretry={load} />
 {:else if ended !== null}
-	<div class="panel">
-		<h1 class="page-title">{words.accountTitle}</h1>
-		<p class="form-message" role="alert" tabindex="-1" bind:this={endedAlert}>
-			{ended === "signed-out" ? words.accountDeleteSignedOut : words.accountDeleteUnconfirmed}
-		</p>
-		{#if ended === "signed-out"}
-			<p class="legal-links"><a href={pagePath(language, "sign-in")}>{words.signInTitle}</a></p>
-		{:else}
-			<button class="button button-secondary" type="button" onclick={reload}>
-				{words.accountDeleteReload}
-			</button>
-		{/if}
-	</div>
+	<AccountEnded {language} outcome={ended} onreload={() => window.location.reload()} />
 {:else if view === "loading" || user === null}
 	<Loading title={words.accountTitle} text={words.loading} />
 {:else}
-	<div class="account">
-		<AccountIdentity {user} />
-		<SignInMethods {language} methods={signInMethods} />
-		<Passkeys {language} initial={passkeys} />
-		<Grants {language} initial={grants} />
-		<EmailUpdates {language} initial={consent} onsaved={refreshHistory} />
-		<ConsentHistory {language} history={history} />
-		<section class="account-section" aria-labelledby="ai-usage-heading">
-			<h2 class="section-title" id="ai-usage-heading">{words.accountAiUsage}</h2>
-			<p class="account-link-row">
-				<a class="account-link" href="https://trajectonomics.com/data/me">
-					{words.accountAiUsageLink}
-				</a>
-			</p>
-		</section>
-		<section class="account-section" id="sync" tabindex="-1" aria-labelledby="sync-heading">
-			<h2 class="section-title" id="sync-heading">{words.accountSync}</h2>
-			<SyncPanel {language} userId={user.id} />
-		</section>
-		<DownloadData {language} />
-		<div class="account-section">
-			<button class="button button-secondary" type="button" onclick={out}>{words.accountSignOut}</button>
-			{#if signOutError !== ""}
-				<p class="form-message" role="alert">{signOutError}</p>
-			{/if}
+	<div class="console">
+		<AccountNav {language} />
+		<div class="console-main">
+			<AccountIdentity {user} />
+			<SignInMethods {language} methods={signInMethods} />
+			<Passkeys {language} initial={passkeys} />
+			<Grants {language} initial={grants} />
+			<EmailUpdates {language} initial={consent} onsaved={refreshHistory} />
+			<ConsentHistory {language} history={history} />
+			<section class="account-section" id="ai" tabindex="-1" aria-labelledby="ai-usage-heading">
+				<h2 class="section-title" id="ai-usage-heading">{words.accountAiUsage}</h2>
+				<p class="account-link-row">
+					<a class="account-link" href="https://trajectonomics.com/data/me">
+						{words.accountAiUsageLink}
+					</a>
+				</p>
+			</section>
+			<section class="account-section" id="sync" tabindex="-1" aria-labelledby="sync-heading">
+				<h2 class="section-title" id="sync-heading">{words.accountSync}</h2>
+				<SyncPanel {language} userId={user.id} />
+			</section>
+			<section class="account-section" id="mcp" tabindex="-1" aria-labelledby="mcp-heading">
+				<h2 class="section-title" id="mcp-heading">{words.accountMcp}</h2>
+				<McpPanel {language} />
+			</section>
+			<section class="account-section" id="activity" tabindex="-1" aria-labelledby="activity-heading">
+				<h2 class="section-title" id="activity-heading">{words.accountActivity}</h2>
+				<ActivityLog {language} />
+			</section>
+			<DownloadData {language} />
+			<div class="account-section">
+				<button class="button button-secondary" type="button" onclick={out}>{words.accountSignOut}</button>
+				{#if signOutError !== ""}
+					<p class="form-message" role="alert">{signOutError}</p>
+				{/if}
+			</div>
+			<DeleteAccount {language} email={user.email} onfailed={deleteFailed} />
 		</div>
-		<DeleteAccount {language} email={user.email} onfailed={deleteFailed} />
 	</div>
 {/if}

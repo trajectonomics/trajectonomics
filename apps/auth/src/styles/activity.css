@@ -1,0 +1,63 @@
+/* The Activity log: a dot per kind, the label the words, the date the muted edge. */
+
+.activity-list {
+	display: grid;
+	gap: var(--ds-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.activity-row {
+	display: flex;
+	align-items: center;
+	gap: var(--ds-space-3);
+	padding: var(--ds-space-2) var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+}
+
+.activity-dot {
+	flex: none;
+	inline-size: 0.65rem;
+	block-size: 0.65rem;
+	border-radius: 50%;
+	background: var(--ds-color-muted-foreground);
+}
+
+.activity-kind-sign-in {
+	background: var(--ds-color-primary);
+}
+
+.activity-kind-grant {
+	background: var(--ds-color-accent);
+}
+
+.activity-kind-mcp {
+	background: var(--ds-color-primary);
+}
+
+.activity-main {
+	flex: 1;
+	min-width: 0;
+}
+
+.activity-label,
+.activity-detail {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.activity-label {
+	font-weight: 600;
+}
+
+.activity-detail,
+.activity-date {
+	font-size: var(--ds-font-size-sm);
+	color: var(--ds-color-muted-foreground);
+}
+
+.activity-date {
+	flex: none;
+}

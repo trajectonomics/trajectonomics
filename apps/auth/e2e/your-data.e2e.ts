@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { expect, test } from "@playwright/test"
 import { answerConsent, signUp } from "./people"
 
-/** The headings Your data v1 puts on the page, in ADR 0008's order. */
+/** The section headings the console puts on the page, in ADR 0008's order with ADR 0013's MCP and Activity after Sync. */
 const ENGLISH_HEADINGS = [
 	"Sign-in methods",
 	"Passkeys",
@@ -11,6 +11,8 @@ const ENGLISH_HEADINGS = [
 	"Consent history",
 	"AI-usage contributions",
 	"Sync",
+	"MCP",
+	"Activity",
 	"Download everything",
 	"Delete account",
 ] as const
@@ -23,6 +25,8 @@ const THAI_HEADINGS = [
 	"ประวัติความยินยอม",
 	"ข้อมูลการใช้ AI ที่คุณแบ่งปัน",
 	"ซิงค์",
+	"MCP",
+	"กิจกรรม",
 	"ดาวน์โหลดข้อมูลทั้งหมด",
 	"ลบบัญชี",
 ] as const
@@ -32,7 +36,7 @@ test("the account page is Your data v1, in the decided order", async ({ page }) 
 	await answerConsent(page)
 	await page.goto("/account/")
 	await expect(page.locator("h1")).toHaveText("E2E Person")
-	await expect(page.locator(".account h2")).toHaveText([...ENGLISH_HEADINGS])
+	await expect(page.locator(".console-main h2")).toHaveText([...ENGLISH_HEADINGS])
 })
 
 test("the Thai account page has the same sections, in the same order", async ({ page }) => {
@@ -40,7 +44,7 @@ test("the Thai account page has the same sections, in the same order", async ({ 
 	await answerConsent(page, false, "th")
 	await page.goto("/th/account/")
 	await expect(page.locator("h1")).toHaveText("E2E Person")
-	await expect(page.locator(".account h2")).toHaveText([...THAI_HEADINGS])
+	await expect(page.locator(".console-main h2")).toHaveText([...THAI_HEADINGS])
 })
 
 test("consent history shows the first answer and gains a row when the switch saves", async ({

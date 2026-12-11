@@ -4,7 +4,7 @@
 import { onMount } from "svelte"
 import { fetchSyncSpaces } from "../client/account"
 import type { SyncAnswer } from "../lib/api-types"
-import { dictionaryFor, type Language } from "../lib/language"
+import { dictionaryFor, type Language, pagePath } from "../lib/language"
 import { roleWordOf, shortSyncId } from "../lib/sync-labels"
 
 /** The signed-in person's id, which marks their own row in each space ("You"). */
@@ -33,6 +33,26 @@ async function load(): Promise<void> {
 </script>
 
 <div class="sync-panel">
+	<div class="sync-identity">
+		<div>
+			<p class="sync-label">{words.syncAccountId}</p>
+			<p class="sync-id" title={userId}>{shortSyncId(userId)}</p>
+			<p class="sync-label">
+				{words.syncRelay}: <span class="sync-id">sync.trajectonomics.com</span>
+			</p>
+			<p class="sync-connect">
+				<a href={pagePath(language, "device")}>{words.syncConnectDevice}</a>
+			</p>
+		</div>
+		<button
+			class="button button-secondary button-small"
+			type="button"
+			onclick={load}
+			disabled={view === "loading"}
+		>
+			{words.syncRefresh}
+		</button>
+	</div>
 	{#if view === "loading"}
 		<p class="muted" aria-live="polite">{words.loading}</p>
 	{:else if unavailable}

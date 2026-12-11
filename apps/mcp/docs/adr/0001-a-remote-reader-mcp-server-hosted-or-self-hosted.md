@@ -87,3 +87,14 @@ well, or an MCP alone suffices.
   no background poller), so a removed server that is never called again keeps its last
   cache until it is called or its object is deleted. Accepted for v1; a periodic sweep is
   the follow-up if it matters.
+
+## Addendum, 2026-12-12: the platform account page issues the tokens
+
+The follow-up recorded above ("the MCP account page on the platform is a follow-up") landed as
+auth ADR 0013. The account page's MCP panel issues a person's token by registering only its
+SHA-256 hash at this server's `/admin/mcp-token`, gated by the shared `MCP_ADMIN_SECRET` held by
+both Workers. Registration revokes the person's previous token, every issued token expires, and
+the index keeps the issuance events the panel's Activity log shows. Operator-provisioned
+`MCP_TOKENS` remain, checked first. This closes the manual-secret step for hosted users; it
+changes nothing about key custody above — the reader identity pair is still shared per server,
+and per-person identity keys still want their own ADR.

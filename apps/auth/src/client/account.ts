@@ -1,9 +1,38 @@
-import type { ConsentHistory, GrantList, Passkey, SignInMethod, SyncAnswer } from "../lib/api-types"
+import type {
+	ActivityAnswer,
+	ConsentHistory,
+	GrantList,
+	McpAccountAnswer,
+	McpIssueAnswer,
+	Passkey,
+	SignInMethod,
+	SyncAnswer,
+} from "../lib/api-types"
 import { request } from "./auth"
 
 /** The Sync panel's read: the relay's spaces for the signed-in person, or `available: false`. */
 export async function fetchSyncSpaces(): Promise<SyncAnswer> {
 	return request<SyncAnswer>("/account/sync")
+}
+
+/** The MCP panel's read: issued tokens and issuance events, or `available: false` (ADR 0013). */
+export async function fetchMcpAccount(): Promise<McpAccountAnswer> {
+	return request<McpAccountAnswer>("/account/mcp")
+}
+
+/** Issues a fresh MCP token, revoking the one it replaces; the token is in this answer, once. */
+export async function issueMcpToken(): Promise<McpIssueAnswer> {
+	return request<McpIssueAnswer>("/account/mcp", { method: "POST", body: {} })
+}
+
+/** Revokes the person's active MCP token and answers with the status after. */
+export async function revokeMcpToken(): Promise<McpAccountAnswer> {
+	return request<McpAccountAnswer>("/account/mcp", { method: "DELETE" })
+}
+
+/** The Activity log: sign-ins, approvals, consent answers and MCP events, newest first. */
+export async function fetchActivity(): Promise<ActivityAnswer> {
+	return request<ActivityAnswer>("/account/activity")
 }
 
 export async function listGrants(): Promise<GrantList> {

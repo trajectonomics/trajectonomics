@@ -102,6 +102,15 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     as. Its private key is the MCP Worker's secret `MCP_CLIENT_KEY_HEX`; this repository holds only
     the public key, in `src/core/clients.ts` and `migrations/0013_mcp_client.sql`, never the private
     one. `0012_mcp_scope.sql` is the hand-written scope widening, as `0010` was for the canary.
+15. MCP issuance (ADR 0013): the account page's MCP panel issues through the optional `MCP` service
+    binding and the shared `MCP_ADMIN_SECRET` (the same value as the MCP Worker's secret). The
+    endpoints are session-scoped (`/account/mcp` GET/POST/DELETE): only the token's SHA-256 hash
+    crosses to the MCP server, the plaintext answers once with `no-store`, and this Worker stores
+    neither. Without the binding or a secret of at least 32 characters every answer is
+    `available: false` and nothing is issued. The Activity log (`/account/activity`) merges
+    sign-ins, grants, consent answers and MCP events with the pure rule in `src/core/activity.ts`;
+    a source that cannot be read contributes nothing. Neither endpoint is on the account audience:
+    no bearer token reaches them, and no cookie session reaches the account audience.
 
 ## The pages
 
@@ -166,4 +175,8 @@ auth.trajectonomics.com still answers the API endpoints older clients call) and 
     answers `available: false` with no spaces when the binding is absent or the relay fails. A
     `closed-beta` refusal is `available: true` with no spaces, since sync is not set up for that
     account yet. The pure rules live in `src/core/sync-*.ts`: a log that does not replay shows its
-    space as unreadable, never as a guess.
+    space as unreadable, never as a guess. The Sync card also names the issued sync identity (the
+    person's account id, the relay, the device page). The page itself is a console (ADR 0013): a
+    sidebar of the sections beside the column, one wrapping row on a phone, every section keeping
+    its anchor id. After Sync, the MCP card (`id="mcp"`, rule 15) issues the person's hosted MCP
+    token and the Activity card (`id="activity"`) shows the merged log.

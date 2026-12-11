@@ -104,6 +104,18 @@ describe("configFrom", () => {
 		}
 	})
 
+	test("the admin secret is optional, but a short one is a problem", () => {
+		const plain = configFrom(env({}))
+		if (!plain.ok) throw new Error(plain.errors.join(", "))
+		expect(plain.config.adminSecret).toBeUndefined()
+		const short = configFrom(env({ MCP_ADMIN_SECRET: "too-short" }))
+		expect(short.ok).toBe(false)
+		if (!short.ok) expect(short.errors.join("\n")).toContain("MCP_ADMIN_SECRET")
+		const good = configFrom(env({ MCP_ADMIN_SECRET: "s".repeat(40) }))
+		if (!good.ok) throw new Error(good.errors.join(", "))
+		expect(good.config.adminSecret).toBe("s".repeat(40))
+	})
+
 	test("a grant for an account with no token is a problem", () => {
 		const result = configFrom(env({ MCP_GRANTS: `acc-other=${"a".repeat(32)}` }))
 		expect(result.ok).toBe(false)

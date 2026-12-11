@@ -36,6 +36,10 @@ the phone's last sync.
 
 ## Setup (the person's side)
 
+0. **Issue your token.** On the platform account page (platform.trajectonomics.com/account/#mcp),
+   the MCP panel issues one the moment you ask: it registers only the token's hash with this
+   server, and shows you the token once to copy into your chat app. Replacing and revoking are
+   the same panel. (The operator path below — `MCP_TOKENS` — still works and is checked first.)
 1. In OpenJot, create a reader invite for the space that holds your records (full history).
 2. Give the invite link to this server: `POST /setup/invite` with your MCP bearer token and
    `{ "link": "..." }`. The response returns the card name and safety code to expect.
@@ -71,6 +75,7 @@ bun run start           # serves on MCP_HOST:MCP_PORT (default 127.0.0.1:8788)
 | `MCP_IDENTITY_X25519_HEX`, `MCP_IDENTITY_ED25519_SEED_HEX` | required | The reader identity keys (`bun run keygen`). |
 | `MCP_TOKENS` | required | `accountId=token,...` — one bearer token per person, at least 32 characters each. |
 | `MCP_GRANTS` | empty | `accountId=spaceId,...;...` — grants provisioned by the operator instead of the setup endpoint. |
+| `MCP_ADMIN_SECRET` | unset | The shared secret the platform presents to `/admin/mcp-token` (register/revoke/status for issued tokens, auth ADR 0013). At least 32 characters; the same value as the auth Worker's secret. Unset refuses the admin routes; issued tokens then cannot be registered. |
 | `MCP_DATA` | `./data` | Bun adapter only: where grants and cached states live (`mcp.sqlite`). |
 | `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8788` | Bun adapter only: where to listen. `0` picks a free port. |
 

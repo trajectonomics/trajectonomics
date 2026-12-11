@@ -11,7 +11,7 @@ const words = $derived(dictionaryFor(language))
 </script>
 
 {#if methods.length > 0}
-	<section class="account-section" aria-labelledby="sign-in-methods-heading">
+	<section class="account-section" id="sign-in-methods" tabindex="-1" aria-labelledby="sign-in-methods-heading">
 		<h2 class="section-title" id="sign-in-methods-heading">{words.accountSignInMethods}</h2>
 		<ul class="sign-in-list">
 			{#each methods as method (method.id)}

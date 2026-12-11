@@ -20,6 +20,13 @@ export type Env = {
 	 * it the panel reports sync unavailable, and nothing else changes.
 	 */
 	RELAY?: Fetcher
+	/**
+	 * The hosted MCP server, which the Account page's MCP panel issues tokens through (ADR 0013).
+	 * Optional: without it the panel reports MCP unavailable, and nothing else changes.
+	 */
+	MCP?: Fetcher
+	/** The shared secret the platform presents to the MCP server's admin endpoint. A Worker secret. */
+	MCP_ADMIN_SECRET?: string
 	BETTER_AUTH_SECRET: string
 	BETTER_AUTH_URL: string
 	/**

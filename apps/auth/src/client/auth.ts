@@ -32,7 +32,7 @@ function auth(): AuthClient {
 export async function request<T>(
 	path: string,
 	options: {
-		method?: "GET" | "POST"
+		method?: "GET" | "POST" | "DELETE"
 		body?: Record<string, unknown>
 		query?: Record<string, string>
 	} = {},
