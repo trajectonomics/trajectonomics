@@ -5,7 +5,7 @@ import type {
 	LogEntry,
 	RecordState,
 } from "@trajectonomics/sync-core"
-import type { Candidate, KeyHex, QuarantinedChange, RecordKey } from "./types"
+import type { Candidate, KeyHex, QuarantinedChange, RecordKey, RecordOrigin } from "./types"
 
 /** What a device starts from. `signer` and `deviceId` are optional, so a reader-only start needs neither. */
 export type EngineStart = {
@@ -30,6 +30,8 @@ export type EngineStart = {
 	readonly relaySeqs?: Readonly<Record<string, number>>
 	readonly dirty?: readonly RecordKey[]
 	readonly held?: readonly Candidate[]
+	/** The origin of each record's last applied change, as a start's snapshot holds it. Absent means none. */
+	readonly origins?: Readonly<Record<string, RecordOrigin>>
 	readonly quarantined?: readonly QuarantinedChange[]
 	readonly lastAppliedSeq?: number
 	readonly cleanSincePush?: boolean

@@ -6,7 +6,7 @@ import {
 	type RecordState,
 } from "@trajectonomics/sync-core"
 import type { EngineState } from "../engine"
-import { waitingJson } from "../engine/snapshot"
+import { waitingJson } from "../engine/snapshot-waiting"
 import { keyOf } from "../store/mapping"
 import type { PendingChange } from "../store/tables-queue"
 import { deleteRecord, type StoredRecord, writeRecords } from "../store/tables-records"

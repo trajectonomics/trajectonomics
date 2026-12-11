@@ -10,9 +10,10 @@ import { prepare } from "./push"
 import { pushAccepted, pushStale } from "./push-result"
 import { approve, recheck } from "./recheck"
 import { adoptLog, deletion } from "./remote"
-import { type EngineState, type Working, workingOf } from "./state"
+import type { EngineState, Working } from "./state"
 import { bundleStep, envelopeStep } from "./trust"
 import type { Deps } from "./types"
+import { workingOf } from "./working"
 
 /**
  * One step: a state and one thing that happened, giving the state after it and what the caller must

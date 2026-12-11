@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { fromHex, signDeletionNotice } from "@trajectonomics/sync-core"
 import { isAppError } from "../../errors"
 import { snapshotOf, startFromSnapshot } from "../engine"
+import { keyOf } from "../engine/keys"
 import type { Candidate } from "../engine/types"
 import { readDevice, readSpace } from "../store/tables"
 import { feed, newFeed } from "./feed"
@@ -89,6 +90,18 @@ describe("persist round trip", () => {
 			response: { changes: [], cursor: 0, more: false },
 		})
 		expect(pull.verdicts).toEqual([{ verdict: "warned", problem: "space-deleted" }])
+	})
+
+	test("the origin of each applied record survives a persist and a load", async () => {
+		const { session, loaded } = await deviceAndLoad()
+		const key = keyOf("transaction", "t1")
+		const origin = { author: "acc-bo", headN: 1 }
+		const origins = new Map([[key, origin]])
+		await saveEngine(session.db, { ...loaded.state, origins }, loaded, {})
+		const again = await loadEngine(session.db, session.keys, depsOf(session))
+		if (isAppError(again)) throw new Error(JSON.stringify(again.body))
+		expect(again.state.origins).toEqual(origins)
+		expect(snapshotOf(again.state).origins).toEqual({ [key]: origin })
 	})
 
 	test("a persist never runs while a push is in flight", async () => {

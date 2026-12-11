@@ -385,7 +385,8 @@ fn classify_skips_a_change_whose_seq_this_device_holds_pending() {
             fields: BTreeMap::new(),
         },
         blind: to_hex(&change.blind_id),
-        restore: false,
+        cause: None,
+        head_n: None,
     });
     assert_eq!(
         classify(&pending_state, &created.keyring, &round, &change),

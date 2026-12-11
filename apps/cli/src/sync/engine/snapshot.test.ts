@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { type Clock, ed25519PublicKey, type RecordState, toHex } from "@trajectonomics/sync-core"
 import { endStateOf } from "./end"
 import type { EngineStart } from "./input"
+import { keyOf } from "./keys"
 import { type EngineSecrets, startFromSnapshot } from "./restore"
 import { signedChange } from "./signed"
 import { type EngineSnapshot, snapshotOf } from "./snapshot"
@@ -100,6 +101,23 @@ describe("snapshot round trip", () => {
 			bundle: { accountId: ANA, trustedSigningKey },
 		})
 		expect(endStateOf(restored).bundleVersion).toBe(3)
+	})
+
+	test("the origin of each applied record round-trips through a snapshot, and an older snapshot loads with none", () => {
+		const base = baseStart()
+		const key = keyOf("transaction", "t1")
+		const start = startEngine({ ...base, origins: { [key]: { author: ANA, headN: 1 } } })
+		const snapshot = JSON.parse(JSON.stringify(snapshotOf(start))) as EngineSnapshot
+		expect(snapshot.origins).toEqual({ [key]: { author: ANA, headN: 1 } })
+		const restored = startFromSnapshot(snapshot, secretsOf(base))
+		expect(restored.origins).toEqual(new Map([[key, { author: ANA, headN: 1 }]]))
+		expect(snapshotOf(restored)).toEqual(snapshotOf(start))
+
+		const old = JSON.parse(JSON.stringify(snapshot)) as Record<string, unknown>
+		delete old["origins"]
+		expect(startFromSnapshot(old as unknown as EngineSnapshot, secretsOf(base)).origins.size).toBe(
+			0,
+		)
 	})
 
 	test("a held or quarantined change keeps its cause through a snapshot, and an older snapshot without one still loads", () => {

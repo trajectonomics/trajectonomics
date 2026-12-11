@@ -3,8 +3,10 @@ import { causeScenarios } from "./scenarios-step2-cause"
 import { afterDeletionScenarios } from "./scenarios-step2-deletion"
 import { lateEnvelopeScenarios } from "./scenarios-step2-envelope"
 import { holdPageScenarios } from "./scenarios-step2-hold"
+import { noopOriginScenarios } from "./scenarios-step2-noop-origin"
 import { pageScenarios } from "./scenarios-step2-pages"
 import { releaseScenarios } from "./scenarios-step2-release"
+import { resignScenarios } from "./scenarios-step2-resign"
 import { restoreScenarios } from "./scenarios-step2-restore"
 import { settleScenarios } from "./scenarios-step2-settle"
 
@@ -22,6 +24,8 @@ export async function stepTwoScenarios(): Promise<Definition[]> {
 		...holdPageScenarios(),
 		...settleScenarios(),
 		...causeScenarios(),
+		...resignScenarios(),
+		...noopOriginScenarios(),
 		...(await afterDeletionScenarios()),
 	]
 }

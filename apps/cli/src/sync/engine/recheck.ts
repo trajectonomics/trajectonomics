@@ -92,7 +92,17 @@ function acceptsAll(d: Working, ctx: Deps, { record }: QuarantinedChange): boole
 	)
 }
 
-function candidateOf(d: Working, { seq, author, record, cause }: QuarantinedChange): Candidate {
+function candidateOf(
+	d: Working,
+	{ seq, author, record, cause, headN }: QuarantinedChange,
+): Candidate {
 	const kind = kindOf(d.records.get(keyOf(record.type, record.id)), record.fields)
-	return { seq, author, kind, record, ...(cause === undefined ? {} : { cause }) }
+	return {
+		seq,
+		author,
+		kind,
+		record,
+		...(cause === undefined ? {} : { cause }),
+		...(headN === undefined ? {} : { headN }),
+	}
 }

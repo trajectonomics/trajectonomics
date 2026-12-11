@@ -70,6 +70,8 @@ function checkedOf(d: Working, ctx: Deps, change: PulledChange): Checked {
 function inspect(d: Working, ctx: Deps, change: PulledChange, plaintext: RecordPlaintext): Checked {
 	const { seq, author } = change
 	const cause = change.cause === undefined ? {} : { cause: change.cause }
+	const headIdx = d.knownHeads.indexOf(toHex(change.log_head))
+	const headN = headIdx >= 0 ? { headN: headIdx } : {}
 	const fields = fieldsOf(plaintext.fields)
 	if (fields === undefined) return { seq, refused: "invalid-input" }
 	const record = { type: plaintext.type, id: plaintext.id, fields }
@@ -78,9 +80,9 @@ function inspect(d: Working, ctx: Deps, change: PulledChange, plaintext: RecordP
 		([, clock]) => receive(d.clock, clock, ctx.nowMs).accepted,
 	)
 	if (!accepted) {
-		const quarantine = { seq, author, blind: toHex(change.blind_id), record, ...cause }
+		const quarantine = { seq, author, blind: toHex(change.blind_id), record, ...cause, ...headN }
 		return { seq, key, refused: "clock-ahead", quarantine }
 	}
 	const kind = kindOf(d.records.get(key), fields)
-	return { seq, key, candidate: { seq, author, kind, record, ...cause } }
+	return { seq, key, candidate: { seq, author, kind, record, ...cause, ...headN } }
 }

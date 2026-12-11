@@ -1,5 +1,12 @@
 import type { Clock, LogEntry, LogState, RecordState, Remembered } from "@trajectonomics/sync-core"
-import type { BatchItem, Candidate, QuarantinedChange, RecordKey, WaitingChange } from "./types"
+import type {
+	BatchItem,
+	Candidate,
+	QuarantinedChange,
+	RecordKey,
+	RecordOrigin,
+	WaitingChange,
+} from "./types"
 
 /** One epoch's keys as bytes. They are opened from the envelopes, never snapshotted. */
 export type Keys = { readonly spaceKey: Uint8Array; readonly indexKey: Uint8Array }
@@ -30,6 +37,8 @@ export type EngineState = {
 	readonly knownHeads: readonly string[]
 	readonly keys: ReadonlyMap<number, Keys>
 	readonly records: ReadonlyMap<string, RecordState>
+	/** The origin of each record's last applied change, keyed as `records` is. */
+	readonly origins: ReadonlyMap<string, RecordOrigin>
 	readonly clock: Clock
 	readonly highestSeq: number
 	readonly firstPull: boolean
@@ -62,6 +71,7 @@ export type Working = {
 	knownHeads: string[]
 	keys: Map<number, Keys>
 	records: Map<string, RecordState>
+	origins: Map<string, RecordOrigin>
 	clock: Clock
 	highestSeq: number
 	firstPull: boolean
@@ -78,37 +88,4 @@ export type Working = {
 	lastAppliedSeq: number
 	generation: string | null
 	restore: Set<string> | undefined
-}
-
-/** A mutable copy of `state` for one step. Records are immutable values, so copying the maps is enough. */
-export function workingOf(state: EngineState): Working {
-	return {
-		me: state.me,
-		x25519: state.x25519,
-		spaceId: state.spaceId,
-		deviceId: state.deviceId,
-		signer: state.signer,
-		logState: state.logState,
-		entries: [...state.entries],
-		remembered: state.remembered,
-		knownHeads: [...state.knownHeads],
-		keys: new Map(state.keys),
-		records: new Map(state.records),
-		clock: state.clock,
-		highestSeq: state.highestSeq,
-		firstPull: state.firstPull,
-		deleted: state.deleted,
-		bundle: state.bundle,
-		held: [...state.held],
-		quarantined: [...state.quarantined],
-		waiting: [...state.waiting],
-		sync: [...state.sync],
-		relaySeqs: new Map(state.relaySeqs),
-		dirty: new Map(state.dirty),
-		batch: state.batch === undefined ? undefined : [...state.batch],
-		cleanSincePush: state.cleanSincePush,
-		lastAppliedSeq: state.lastAppliedSeq,
-		generation: state.generation,
-		restore: state.restore === undefined ? undefined : new Set(state.restore),
-	}
 }

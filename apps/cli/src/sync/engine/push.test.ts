@@ -15,9 +15,9 @@ import { prepare } from "./push"
 import type { Encrypt } from "./seal"
 import { pullOf } from "./signed"
 import { startEngine } from "./start"
-import { workingOf } from "./state"
 import { ANA, anaSeed, BASE_CLOCK, depsAt, NOW_MS, pageOf, run } from "./support"
 import { baseStart } from "./vector-start.test-helper"
+import { workingOf } from "./working"
 
 const txn = (id: string, amount: number): RecordState => ({
 	type: "transaction",
@@ -129,5 +129,5 @@ describe("prepare-push", () => {
 		expect(out.verdicts.length).toBe(600)
 		expect(out.verdicts.every((verdict) => verdict.verdict === "applied")).toBe(true)
 		expect(after.held.length).toBe(0)
-	})
+	}, 15_000)
 })

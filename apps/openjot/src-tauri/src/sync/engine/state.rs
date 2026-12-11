@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use super::convert::to_serde;
 use crate::sync::core::base64url::{from_base64url, to_base64url};
+use crate::sync::core::change::Cause;
 use crate::sync::core::bytes::{from_hex, to_hex};
 use crate::sync::core::clock::is_clock;
 use crate::sync::core::jcs::JsonValue;
@@ -69,9 +70,31 @@ pub struct Candidate {
     pub record: RecordState,
     /// The record's blind id in hex. A state saved before it was kept has `""`, which no change matches.
     pub blind: String,
-    /// True when the change's cause is `restore`, as the author sent it (root ADR 0002, decision 4). Whether the hold
-    /// exempts it is decided when the candidate is settled, from the author's role at the log's head then (F4).
-    pub restore: bool,
+    /// The change's cause as the author sent it: a restore, or a log entry number (root ADR 0002, decision 4). Whether
+    /// the hold exempts it is decided when the candidate is settled: a restore from the author's role at the log's head
+    /// then (F4), a numbered cause against the record's last applied origin.
+    pub cause: Option<Cause>,
+    /// The index of the change's log head among the device's known heads, when it names one.
+    pub head_n: Option<i64>,
+}
+
+/// The author and log head number of the change a device last applied to a record. A numbered cause is checked
+/// against it, so a re-sign names the entry that removed the record's previous author (root ADR 0002, decision 5).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordOrigin {
+    pub author: String,
+    pub head_n: i64,
+}
+
+/// A record origin as JSON: its record's type and id, and the author and head number of its last applied change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OriginWire {
+    #[serde(rename = "type")]
+    pub record_type: String,
+    pub id: String,
+    pub author: String,
+    pub head_n: i64,
 }
 
 /// A record's identity: its type and its id. Dirty records and the in-flight batch are keyed by it, and
@@ -191,6 +214,8 @@ pub struct StateParts {
     pub sync_seqs: BTreeMap<String, Option<i64>>,
     /// The device's point when the open sync began, so an aborted sync puts it back. `None` when no sync is open.
     pub sync_point: Option<i64>,
+    /// The origin of each record's last applied change, which a numbered cause is checked against.
+    pub origins: BTreeMap<RecordKey, RecordOrigin>,
 }
 
 /// The device's state. Its records are kept sorted by type, then id, in UTF-8 order, so a record's
@@ -233,6 +258,8 @@ pub struct EngineState {
     pub push_marks: BTreeMap<RecordKey, PushMark>,
     pub sync_seqs: BTreeMap<String, Option<i64>>,
     pub sync_point: Option<i64>,
+    /// The origin of each record's last applied change, keyed as `records` is.
+    pub origins: BTreeMap<RecordKey, RecordOrigin>,
 }
 
 impl EngineState {
@@ -369,6 +396,7 @@ impl EngineState {
             log_due: parts.log_due,
             sync_from: parts.sync_from,
             push_marks: parts.push_marks,
+            origins: parts.origins,
             sync_seqs: parts.sync_seqs,
             sync_point: parts.sync_point,
         })
@@ -523,6 +551,12 @@ pub struct CandidateWire {
     /// Whether the change is a verified restore. A state saved before it was kept has `false`.
     #[serde(default)]
     pub restore: bool,
+    /// The log entry number the change's cause names, when it names one. A state saved before it was kept has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause_entry: Option<i64>,
+    /// The index of the change's log head among the device's known heads, when it names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_n: Option<i64>,
 }
 
 /// A push mark: the record's key, its base seq (when set) and whether the push is a restore.
@@ -662,6 +696,9 @@ pub struct EngineStateWire {
     pub sync_seqs: BTreeMap<String, Option<i64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_point: Option<i64>,
+    /// The origins of the records' last applied changes, one per record. A state saved before they existed has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub origins: Vec<OriginWire>,
 }
 
 impl From<EngineState> for EngineStateWire {
@@ -738,6 +775,16 @@ impl From<EngineState> for EngineStateWire {
             clean_since_push: state.clean_since_push,
             log_due: state.log_due,
             sync_from: state.sync_from,
+            origins: state
+                .origins
+                .iter()
+                .map(|(key, origin)| OriginWire {
+                    record_type: key.record_type.clone(),
+                    id: key.id.clone(),
+                    author: origin.author.clone(),
+                    head_n: origin.head_n,
+                })
+                .collect(),
             push_marks: state
                 .push_marks
                 .iter()
@@ -773,6 +820,25 @@ fn dirty_of(items: Vec<DirtyWire>) -> Result<BTreeMap<RecordKey, u64>, String> {
         return Err("a record is dirty twice".to_string());
     }
     Ok(dirty)
+}
+
+/// The origins of a state's JSON form, one per record: a record with two origins is refused.
+fn origins_of(items: Vec<OriginWire>) -> Result<BTreeMap<RecordKey, RecordOrigin>, String> {
+    let mut origins = BTreeMap::new();
+    for item in items {
+        let key = RecordKey {
+            record_type: item.record_type,
+            id: item.id,
+        };
+        let origin = RecordOrigin {
+            author: item.author,
+            head_n: item.head_n,
+        };
+        if origins.insert(key, origin).is_some() {
+            return Err("a record has two origins".to_string());
+        }
+    }
+    Ok(origins)
 }
 
 /// The push marks of a state's JSON form, one per record: a record with two marks is refused.
@@ -826,6 +892,7 @@ impl TryFrom<EngineStateWire> for EngineState {
             }
         }
         let push_marks = push_marks_of(wire.push_marks)?;
+        let origins = origins_of(wire.origins)?;
         let stored_heads = wire.known_heads;
         let state = EngineState::from_parts(StateParts {
             me: wire.me,
@@ -879,6 +946,7 @@ impl TryFrom<EngineStateWire> for EngineState {
             log_due: wire.log_due,
             sync_from: wire.sync_from,
             push_marks,
+            origins,
             sync_seqs: wire.sync_seqs,
             sync_point: wire.sync_point,
         })?;
@@ -912,7 +980,12 @@ impl CandidateWire {
             kind: candidate.kind,
             record: RecordWire::of(&candidate.record),
             blind: candidate.blind.clone(),
-            restore: candidate.restore,
+            restore: candidate.cause == Some(Cause::Restore),
+            cause_entry: match candidate.cause {
+                Some(Cause::Entry(entry)) => Some(entry),
+                _ => None,
+            },
+            head_n: candidate.head_n,
         }
     }
 }
@@ -924,7 +997,12 @@ fn candidate_of(candidate: CandidateWire) -> Candidate {
         kind: candidate.kind,
         record: candidate.record.into_record(),
         blind: candidate.blind,
-        restore: candidate.restore,
+        cause: if candidate.restore {
+            Some(Cause::Restore)
+        } else {
+            candidate.cause_entry.map(Cause::Entry)
+        },
+        head_n: candidate.head_n,
     }
 }
 
