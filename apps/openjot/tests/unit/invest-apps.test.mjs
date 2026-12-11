@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { INVEST_APPS, investAppClasses, isInvestApp } from "../../src/lib/investApps.ts";
-import { USE_BANK_ICONS, investIconSrc } from "../../src/lib/bankIcons.ts";
+import { BANK_ICON_IDS, USE_BANK_ICONS, investIconSrc } from "../../src/lib/bankIcons.ts";
 import { ASSET_CLASS_ICON } from "../../src/lib/holdings.ts";
 
 const REGISTRY = fileURLToPath(new URL("../../src-tauri/src/invest_apps.rs", import.meta.url));
@@ -18,9 +18,9 @@ function registryApps() {
   return [...source.matchAll(/^\s*id:\s*"([^"]+)"/gm)].map((match) => match[1]);
 }
 
-test("the TypeScript list names exactly the 58 registry ids, in the same order", () => {
+test("the TypeScript list names exactly the 59 registry ids, in the same order", () => {
   const ids = INVEST_APPS.map((app) => app.id);
-  assert.equal(ids.length, 58);
+  assert.equal(ids.length, 59);
   assert.deepEqual(ids, registryApps());
 });
 
@@ -60,6 +60,17 @@ test("an investment app's icon loads from static/invest-icons, under the same sw
   }
   assert.equal(investIconSrc("kbank"), null, "a bank id is not an investment app");
   assert.equal(investIconSrc("nope"), null);
+});
+
+test("Dime! is both a bank wallet for its cash and an investment app for its stock and fund holdings", () => {
+  const dime = INVEST_APPS.find((app) => app.id === "dimeinvest");
+  assert.ok(dime, "dimeinvest is in the list");
+  assert.equal(dime.nameEn, "DIME");
+  assert.equal(dime.color, "#F04E98");
+  assert.deepEqual([...dime.classes], ["stock", "fund"]);
+  assert.ok(BANK_ICON_IDS.includes("dime"), "the dime bank entry stays");
+  assert.equal(isInvestApp("dime"), false, "dime itself stays the bank wallet");
+  assert.equal(investIconSrc("dimeinvest"), "/invest-icons/dimeinvest.webp");
 });
 
 test("the app list answers lookups without a bank or cash id", () => {

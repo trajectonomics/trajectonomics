@@ -1014,7 +1014,7 @@ fn seed_defaults(conn: &Connection) -> Result<(), String> {
     )
     .map_err(|e| format!("seed cash: {e}"))?;
 
-    // The 58 investment apps are Wallets too, but disabled: they must not crowd the record
+    // The 59 investment apps are Wallets too, but disabled: they must not crowd the record
     // wallet picker, the record filter or the slip-scanning bank list until the person adds
     // one (ADR 0014). `add_holding` enables the app it writes to.
     for app in ALL_INVEST_APPS {

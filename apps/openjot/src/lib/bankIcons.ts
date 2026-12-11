@@ -44,7 +44,7 @@ export function bankIconSrc(id: string): string | null {
 }
 
 /**
- * The bundled icon path for one of the 58 investment apps, or null to draw its asset-class
+ * The bundled icon path for one of the 59 investment apps, or null to draw its asset-class
  * icon instead. The icons live in `static/invest-icons/` and follow the same switch (ADR 0014).
  */
 export function investIconSrc(id: string): string | null {

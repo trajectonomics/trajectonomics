@@ -98,7 +98,7 @@ test("every asset class has its own icon and badge colour", () => {
 test("the Demo seeds two investments and leaves the other apps disabled", () => {
   const state = demoState();
   const investAccounts = state.accounts.filter((account) => account.kind === "invest");
-  assert.equal(investAccounts.length, 58);
+  assert.equal(investAccounts.length, 59);
   assert.deepEqual(
     investAccounts.filter((account) => account.enabled).map((account) => account.id),
     ["bitkub", "finnomena"],
