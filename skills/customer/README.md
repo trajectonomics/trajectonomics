@@ -73,7 +73,7 @@ bun run lint
 
 - [GLOSSARY.md](./GLOSSARY.md): Ubiquitous domain terminology.
 - [AGENTS.md](./AGENTS.md): Guidelines and rules for autonomous AI coding agents.
-- [CODING_STANDARDS.md](./CODING_STANDARDS.md): Architecture, purity, and review invariants.
+- [CODING_STANDARDS.md](../../CODING_STANDARDS.md): Architecture, purity, and review invariants.
 - [docs/adr/](./docs/adr/): Architecture Decision Records.
 
 ---
