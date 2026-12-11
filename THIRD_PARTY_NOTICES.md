@@ -287,6 +287,7 @@ The icons in `apps/openjot/static/invest-icons/` are the real Google Play icon o
 - `gold2go.webp`: GOLD2go by InterGOLD, InterGOLD
 - `goldinvest.webp`: GOLD INVEST by GCAP GOLD, GCAP Co.,Ltd.
 - `thongtae.webp`: ทองแท้ by Shining Gold, Shining Gold
+- `dimeinvest.webp`: Dime! - เงินฝาก หุ้น กองทุน, KKP Dime
 
 ## Crypto coin logos
 
