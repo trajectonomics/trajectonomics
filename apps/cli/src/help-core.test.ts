@@ -28,7 +28,7 @@ function childrenOf(path: string[]): string[] {
 }
 
 const CORE_TOP = CORE_COMMANDS.filter((entry) => !entry.includes(" ")).sort()
-const HIDDEN_TOP = ["baseline", "data", "doctor", "export", "fi", "inspect", "schema"]
+const HIDDEN_TOP = ["baseline", "data", "doctor", "export", "inspect"]
 
 describe("the core help set", () => {
 	it("never prints a group page that lists no command", async () => {
@@ -76,6 +76,9 @@ describe("the core help set", () => {
 			const res = await capture(argv)
 			expect(res.code).toBe(0)
 			expect(listedCommands(res.out)).toEqual(CORE_TOP)
+			// #1637: the headline FI question and the agent entry point are core, not behind --all.
+			expect(listedCommands(res.out)).toContain("fi")
+			expect(listedCommands(res.out)).toContain("schema")
 			for (const hidden of HIDDEN_TOP) expect(listedCommands(res.out)).not.toContain(hidden)
 			expect(res.out).toContain("More commands: openretire help --all")
 		}
