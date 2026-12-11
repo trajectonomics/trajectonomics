@@ -86,7 +86,7 @@ argv = ["projection", "run", scenarioFlag(plan), ...projectionFlags(params),
         `--breakdown-months=${year}`, `--year-start=${yearStart}`, "--json"]
 ```
 
-It runs with `runPlanned(traj, planned, projectionRun, records)`. A successful run is then compared with the held projection (`sameProjection`): `scenario.effectiveContentHash`, `asOf` and `horizon` must be equal.
+It runs with `runPlanned(traj, planned, projectionRun, records)`. A successful run is then compared with the held projection (`sameProjection`): `scenario.effectiveContentHash`, `asOf` and `horizon` must be equal, and (amended 2026-12-11, #1017) the `annual` table must be equal as stated, so account values recorded since the Snapshot — which leave the plan hash untouched — answer `breakdown_of_another_plan` instead of mixing two ledgers' figures.
 
 - **Bodies.**
 
@@ -278,7 +278,7 @@ The components move to the 3a functions, and the old ones go: `yearLabel`, `cash
 ### 5. The server answers it
 
 - `apps/web/src/lib/edit/reread.ts`, `apps/web/src/lib/edit/failure.ts`, `apps/web/scripts/serve-breakdown.ts`, `apps/web/scripts/serve-edit.ts`. Schema and branch ship together: a schema alone would turn a breakdown into a full reread.
-- Tests: `apps/web/src/lib/edit/reread.test.ts` (sent alone); `apps/web/scripts/serve-breakdown.test.ts` (each refusal, in order; a bad token; 409 while busy); `apps/web/scripts/serve-breakdown-run.test.ts` on the workspace `traj` (one year's months, years stated for start 4 only, the served Snapshot unchanged, an edited plan answers `breakdown_of_another_plan`); `apps/web/scripts/server-codes.test.ts` passes.
+- Tests: `apps/web/src/lib/edit/reread.test.ts` (sent alone); `apps/web/scripts/serve-breakdown.test.ts` (each refusal, in order; a bad token; 409 while busy); `apps/web/scripts/serve-breakdown-run.test.ts` on the workspace `traj` (one year's months, years stated for start 4 only, the served Snapshot unchanged, an edited plan or a value recorded since the Snapshot answers `breakdown_of_another_plan`); `apps/web/scripts/server-codes.test.ts` passes.
 
 ### 6. The Demo files
 
@@ -343,5 +343,5 @@ The full file list and tests of 10a and 10b together:
 - Past months show the plan's first span, not what was recorded: no read states a past cash flow in these sections.
 - The new key ships in the `traj dashboard` binary ([cli ADR 0046](../../../cli/docs/adr/0046-traj-dashboard-edits-scenarios-on-loopback.md)). While a breakdown reads, an Edit waits its turn as a 409.
 - A checkout dashboard needs a `traj` that knows the new flags.
-- A ledger change made in a terminal that leaves the plan as it is can show in an on-demand year before the Snapshot is reloaded; the hash check catches only a changed plan.
+- A ledger change made in a terminal that leaves the plan as it is is caught here (amended 2026-12-11, #1017): a value recorded since the Snapshot moves the annual rows and answers `breakdown_of_another_plan` (§3); a change that moves neither plan nor annual rows can still show in an on-demand year before the Snapshot is reloaded.
 - This supersedes ADR 0033's Cash flow row, its roll-up and Cash flow side sentences, and its last consequence. The rest of ADR 0033 stands.
