@@ -61,6 +61,9 @@ test("the Home slip card promises masked names and account numbers, not anonymit
   assert.ok(t("en", "slipFeedbackBodyOne").includes("with names and account numbers masked"));
   assert.ok(t("en", "slipFeedbackBody").includes("with names and account numbers masked"));
   assert.ok(t("en", "slipFeedbackThanks").includes("with names and account numbers masked"));
+  for (const key of ["slipFeedbackBodyOne", "slipFeedbackBody"]) {
+    assert.ok(t("th", key).includes("ปิดชื่อและเลขบัญชี"), `${key} (th) promises masked names and account numbers`);
+  }
 });
 
 test("both success lines signpost where a sent item is deleted", () => {
