@@ -14,7 +14,7 @@ test("every summary card is one link, and its Details sits outside that link", a
 	await openDemo(page, "/", {})
 	const cards = page.locator("[data-summary-grid] > section")
 	const count = await cards.count()
-	expect(count, "the summary's cards").toBe(ONE_PLAN_MVP ? 4 : 8)
+	expect(count, "the summary's cards").toBe(ONE_PLAN_MVP ? 3 : 7)
 	for (let index = 0; index < count; index++) {
 		const shape = await cards.nth(index).evaluate((element) => ({
 			links: element.querySelectorAll("a").length,
@@ -81,7 +81,7 @@ test("Hide amounts leaves the chart, the ring and the bars, and masks every card
 
 	const cards = page.locator("[data-summary-grid] > section")
 	const count = await cards.count()
-	expect(count, "the summary's cards").toBe(8)
+	expect(count, "the summary's cards").toBe(ONE_PLAN_MVP ? 3 : 7)
 	for (let index = 0; index < count; index++) {
 		const text = await visibleTextOf(cards.nth(index))
 		const withoutRates = text.replace(/\d+\.\d+%/g, "")
