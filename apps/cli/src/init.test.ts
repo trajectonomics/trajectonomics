@@ -141,6 +141,7 @@ describe("init", () => {
 		expect(detail.output.properties.directory.description).toContain("0700")
 		expect(detail.output.properties.database.description).toContain("0600")
 		expect(detail.output.properties.hint.description).toContain("first account")
+		expect(detail.output.properties.hint.description).toContain("opening")
 	})
 
 	it("names a TRAJ_HOME that is a file as not a directory", async () => {
