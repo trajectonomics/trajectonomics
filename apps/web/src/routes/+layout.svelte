@@ -16,7 +16,7 @@ import {
 } from "../lib/view/routes"
 import { isDemo } from "../lib/view/snapshot-url"
 
-let { children }: { children: Snippet } = $props()
+let { children, notice }: { children: Snippet; notice?: Snippet } = $props()
 // The tab's title: the page's heading, or the error's own, then the product's name.
 const title = $derived(
 	documentTitle(page.error ? errorTitle(page.status) : pageTitle(page.url.pathname)),
@@ -39,6 +39,7 @@ $effect(() => {
 
 {#if fullPage}
 	<main class="min-h-dvh">
+		{#if notice}{@render notice()}{/if}
 		<!-- A Welcome write that landed but could not be re-read says so here too, not only under the shell. -->
 		{#if editSession.savedUnread}
 			<div class="px-4 pt-4 sm:px-6 print:hidden"><StaleNotice shows="landed" /></div>
@@ -46,5 +47,5 @@ $effect(() => {
 		<StartGate>{@render children()}</StartGate>
 	</main>
 {:else}
-	<AppShell>{@render children()}</AppShell>
+	<AppShell {notice}>{@render children()}</AppShell>
 {/if}
