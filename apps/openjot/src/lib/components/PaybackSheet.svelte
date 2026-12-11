@@ -7,6 +7,7 @@
   import { api } from "$lib/api";
   import { track } from "$lib/analytics";
   import { messageFor } from "$lib/debtErrors";
+  import { applyGroupedDecimalInput, sanitizeDecimalInput } from "$lib/decimalInput";
   import { formatBaht, todayYmd } from "$lib/format";
   import { pocketLabel, pocketOrdinals } from "$lib/pocketName";
   import { enabledSlot, lastPaybackSlot, rememberPaybackSlot, usableSlot } from "$lib/rememberedSlots";
@@ -95,7 +96,7 @@
   /** An amount of satang as the baht text the input starts with. */
   function bahtText(satang: number): string {
     const baht = satang / 100;
-    return Number.isInteger(baht) ? String(baht) : baht.toFixed(2);
+    return sanitizeDecimalInput(Number.isInteger(baht) ? String(baht) : baht.toFixed(2), 2);
   }
 
   function setAll() {
@@ -131,16 +132,9 @@
       : `${name} · ${pocketLabel(pocket.name, pocketNumbers.get(pocket.id), lang)}`;
   });
 
-  /** Keep at most two decimals, and let only digits and one dot through. */
+  /** Keep at most two decimals, grouped in thousands as the person types. */
   function onAmountInput(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    let next = input.value.replace(/[^0-9.]/g, "");
-    const dot = next.indexOf(".");
-    if (dot !== -1) {
-      next = next.slice(0, dot + 1) + next.slice(dot + 1).replace(/\./g, "").slice(0, 2);
-    }
-    expr = next;
-    input.value = next;
+    expr = applyGroupedDecimalInput(event.currentTarget as HTMLInputElement, 2);
   }
 
   async function submit() {
