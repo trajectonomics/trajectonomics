@@ -4,12 +4,21 @@ Pure, deterministic statutory tax calculation engine with subpaths for Thailand 
 
 ## Install
 
-Not published. It ships inside the `traj` CLI through [`packages/core`](../README.md); inside this
-repository, depend on `@trajectonomics/core` with `workspace:*` and import its `tax` subpaths.
+Not published and not on npm — there is nothing to `bun add`. Users reach this package inside the
+`traj` CLI through [`packages/core`](../README.md). Inside this repository, depend on
+`@trajectonomics/core` with `workspace:*` and import `@trajectonomics/core/tax/th` (or
+`@trajectonomics/core/tax/us`).
+
+The fences below import this package by its own name instead — `@trajectonomics/tax/th` and
+`@trajectonomics/tax/us`. That is the same code: `@trajectonomics/tax/th` is this package inside
+`packages/core`, and `@trajectonomics/core/tax/th` is how the rest of this repository reaches it.
+The fences use the package's own name because this README's examples are checked against this
+package's own built declarations and runtime (see Commands).
 
 ## Quick start
 
-Thailand, from `@trajectonomics/core/tax/th`:
+Thailand, in this repo via `@trajectonomics/core/tax/th` — the fence uses this package's own name,
+`@trajectonomics/tax/th`:
 
 ```ts
 import { calculateThTax } from "@trajectonomics/tax/th"
@@ -45,6 +54,8 @@ console.log(thBracketWalk(toMinorUnits(r.taxableIncome, "THB")).progressiveTax)
 ```
 
 The United States, from `@trajectonomics/core/tax/us`, with the optional state layer:
+The United States, in this repo via `@trajectonomics/core/tax/us` (the fence uses this package's
+own name, `@trajectonomics/tax/us`), with the optional state layer:
 
 ```ts
 import { calculateUsTax } from "@trajectonomics/tax/us"
@@ -66,6 +77,8 @@ Each call returns a Tax Result; its `breakdown` carries the itemized audit trail
 
 `calculateThTax` also returns `assumptions`: the statutory figures the computation used whose source is not yet confirmed (`reported` when only a secondary source states the figure, `unsourced` when none was read), each as `{ path, value, status, note }`. It is empty when every figure used is confirmed, and it never changes a tax figure. `thLevyAssumptions` reads the same list from an emitted Levy and one period's Measure values.
 
+`taxYear` on the `th` system means the latest sourced year, not whichever year a caller asks for. Today that is 2026: `th.taxYear` and `TH_2026_PARAMETERS.taxYear` both say so, and a requested year is compared against `th.taxYear` before it is relied on. `calculateThTax` accepts only 2026 (its type is `taxYear?: 2026`) and throws `Unsupported tax year; only 2026 is currently supported` for any other year at runtime; `emitThLevy` takes no `taxYear` field at all and always freezes the 2026 parameters into its Levy, so nothing in its profile rejects or records a later requested year — how a later year's result will say it used the latest sourced year's rules is a separate, undecided step (ADR 0011). Amounts are THB major units rounded to satang: sub-satang input is silently rounded, half away from zero (800000.005 becomes 800000.01).
+
 ## United States State Tax
 
 `calculateUsTax` accepts an optional `state` code (`AL` through `WY` plus `DC`). When present, the result includes `breakdown.state` with state taxable income, bracket slices, personal/dependent credits, state withholding, and net state tax, and the state liability is folded into the top-level `totalTax` and `netTaxPayable`.
@@ -78,7 +91,7 @@ Each call returns a Tax Result; its `breakdown` carries the itemized audit trail
 
 ## Thailand Levy for sim-core
 
-`@trajectonomics/core/tax/th` exports `emitThLevy(profile)`, which freezes one TH 2026 taxpayer profile into a [sim-core](https://github.com/trajectonomics/trajectonomics/tree/main/packages/core/sim) `Levy`. The emitted graph uses only `const`, `tally`, `add`, `sub`, `min`, `max`, `scale`, and `pick`, so sim-core evaluates it in exact integer satang without importing this package. The dependency points this way only: the package takes a dev-dependency on `@trajectonomics/sim` for its golden corpus. That dependency pins `0.2.0-alpha.4`, the first published version that exports `evaluateMeasures` (the stable `0.1.0` predates it); nothing in the built package imports it.
+`@trajectonomics/core/tax/th` — this package's own name is `@trajectonomics/tax/th`, used in the fence below — exports `emitThLevy(profile)`, which freezes one TH 2026 taxpayer profile into a [sim-core](https://github.com/trajectonomics/trajectonomics/tree/main/packages/core/sim) `Levy`. Its profile has no `taxYear` field: the Levy always carries the latest sourced year's (2026) parameters, whatever year the caller is planning for, so the caller compares its requested year against `th.taxYear` itself. The emitted graph uses only `const`, `tally`, `add`, `sub`, `min`, `max`, `scale`, and `pick`, so sim-core evaluates it in exact integer satang without importing this package. The dependency points this way only: the package takes a dev-dependency on `@trajectonomics/sim` for its golden corpus. That dependency pins `0.2.0-alpha.4`, the first published version that exports `evaluateMeasures` (the stable `0.1.0` predates it); nothing in the built package imports it.
 
 The profile fixes the filing status, the fixed allowances (personal, spouse, children, parents, disabled care, social security, life/health insurance, parent health insurance, spouse life insurance, mortgage interest, and donation requests), the standard-versus-actual expense elections, the Section 40(4) final-withholding elections with the Section 47 bis corporate rate, and the Levy identity (`id` defaults to `th-2026-pit`, period to 1 January, settlement to 31 March). Income, expense, and contribution amounts are not in the profile: they arrive as Flow tallies under the labels below.
 
@@ -139,10 +152,10 @@ The golden corpus in `src/th/tests/levy-golden.test.ts` generates over 3,000 det
 
 ## Commands
 
-- `bun run check`: Complete verification suite (`lint`, `check:th-sources`, `typecheck`, `test` with 100% coverage, `build`, `check:readme`, `lint:package`).
+- `bun run check`: Complete verification suite (`lint`, `check:th-sources`, `typecheck`, `test` with 100% coverage, `build`, `check:readme`, `lint:package`). Run directly inside this package on a fresh tree it needs the workspace dependencies built first — `bun run --cwd ../money build && bun run --cwd ../sim build` — or run `bunx turbo run check --filter=@trajectonomics/tax` from the repository root, which builds them through turbo's `^build` dependency. Without that, the Levy tests cannot resolve `@trajectonomics/sim` (`Cannot find module '@trajectonomics/sim'`); turbo in CI hides this because it builds dependencies first.
 - `bun run check:readme`: Check this README against the built package. Every `ts` fence is a complete module: it is typechecked against the built declarations, run against the built runtime, and, when a `text` fence follows it, its stdout must equal that fence exactly. Every backticked name shaped like the public API must be exported by an entry point.
 - `bun run build`: Build ESM and CJS bundles via `tsdown`.
-- `bun test`: Run test suite with 100% coverage enforcement.
+- `bun test`: Run test suite with 100% coverage enforcement. The `Line coverage: 100.00%` line is the gate (`scripts/check-coverage.ts` counts only `src/`); Bun's own text table (`All files`) can read below 100% because it also counts `../sim/dist/index.mjs`, which the Levy tests import — the two numbers are not measuring the same set, so do not subtract one from the other.
 - `bun run typecheck`: Run strict TypeScript compiler checks.
 - `bun run lint`: Lint with Biome (zero warnings allowed).
 - `bun run format`: Auto-format and organize imports with Biome.
