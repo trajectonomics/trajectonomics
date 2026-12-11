@@ -1,6 +1,7 @@
 import { OPENJOT_SUPPORTED_APPS } from "../site/openjot"
 import type { OpenJotDictionary, OpenJotLanguageEntry } from "./openjot-dictionary"
 import { THAI_OPENJOT_CAPABILITIES } from "./th-openjot-capabilities"
+import { THAI_OPENJOT_GALLERY } from "./th-openjot-gallery"
 import { THAI_OPENJOT_HOW } from "./th-openjot-how"
 import { THAI_OPENJOT_REVIEW } from "./th-openjot-review"
 import { THAI_OPENJOT_TESTER_PROGRESS, THAI_OPENJOT_TESTERS } from "./th-openjot-testers"
@@ -36,6 +37,7 @@ const THAI_OPENJOT_DICTIONARY: OpenJotDictionary = Object.freeze({
 	...THAI_OPENJOT_TESTERS,
 	...THAI_OPENJOT_TESTER_PROGRESS,
 	...THAI_OPENJOT_HOW,
+	...THAI_OPENJOT_GALLERY,
 	...THAI_OPENJOT_CAPABILITIES,
 	...THAI_OPENJOT_REVIEW,
 })

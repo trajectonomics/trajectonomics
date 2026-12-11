@@ -35,7 +35,7 @@ describe("the OpenJot feature list section", () => {
 			expect(copies).toEqual([...dictionary.capabilityCopies])
 		})
 
-		it(`puts the budget screenshot on the fourth card only, runs wide at both ends, and carries no card mascot (${language})`, async () => {
+		it(`puts a screenshot on each wide card only, runs wide at both ends, and carries no card mascot (${language})`, async () => {
 			const { page, dictionary } = await rendered(language)
 			const cells = withClass(page, "feature")
 			const wide = cells.map((cell) =>
@@ -53,7 +53,7 @@ describe("the OpenJot feature list section", () => {
 				false,
 				false,
 				false,
-				false,
+				true,
 			])
 			const last = cells.map((cell) =>
 				(cell.attributes["class"] ?? "").split(" ").includes("feature-wide-last"),
@@ -62,20 +62,33 @@ describe("the OpenJot feature list section", () => {
 			expect(last[11]).toBe(true)
 			expect(cells.some((cell) => cell.attributes["data-mascot-place"] !== undefined)).toBe(false)
 			const figures = withAttribute(page, "data-capability-shot")
-			expect(figures.map((figure) => figure.attributes["data-capability-shot"])).toEqual(["budget"])
+			expect(figures.map((figure) => figure.attributes["data-capability-shot"])).toEqual([
+				"bankslips",
+				"budget",
+				"applock",
+			])
 			const images = elementsByTag(page, "img").filter((image) =>
 				(image.attributes["src"] ?? "").startsWith("/openjot/"),
 			)
 			expect(images.map((image) => image.attributes["src"])).toEqual([
+				`/openjot/bankslips-${language}.webp`,
 				`/openjot/budget-${language}.webp`,
+				`/openjot/applock-${language}.webp`,
 			])
 			expect(images.map((image) => unescapeText(image.attributes["alt"] ?? ""))).toEqual([
 				...dictionary.capabilityShotAlts,
 			])
+			const applockHeight = language === "th" ? "690" : "750"
 			expect(
 				images.map((image) => [image.attributes["width"], image.attributes["height"]]),
-			).toEqual([["824", "758"]])
+			).toEqual([
+				["824", "730"],
+				["824", "758"],
+				["824", applockHeight],
+			])
 			expect(withClass(page, "feature-shot-note").map((note) => text(page, note))).toEqual([
+				dictionary.capabilityShotNote,
+				dictionary.capabilityShotNote,
 				dictionary.capabilityShotNote,
 			])
 		})

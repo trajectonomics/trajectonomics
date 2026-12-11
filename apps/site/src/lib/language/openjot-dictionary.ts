@@ -62,13 +62,23 @@ export interface OpenJotDictionary extends OpenJotTestersWords {
 	readonly howSlipAlt: string
 	readonly howRowsAlt: string
 	readonly howSummaryAlt: string
+	readonly galleryEyebrow: string
+	readonly galleryHeading: string
+	/** One short sentence under the heading: the rest of the app, in six screens. */
+	readonly galleryLede: string
+	/** Six screen titles, in the strip's order; each is plain text, not a heading (ADR 0053). */
+	readonly galleryTitles: readonly string[]
+	/** One sentence per screen, in the same order. */
+	readonly galleryCopies: readonly string[]
+	/** The six pictures' text equivalents, for a reader who cannot see them, in strip order. */
+	readonly galleryShotAlts: readonly string[]
 	readonly capabilitiesEyebrow: string
 	readonly capabilitiesHeading: string
 	/** Twelve capability titles, in order; each is plain text, not a heading (ADR 0012, ADR 0053). */
 	readonly capabilityTitles: readonly string[]
 	/** One sentence per capability, in the same order. */
 	readonly capabilityCopies: readonly string[]
-	/** The wide budget card's screenshot alt text (the one capability card that carries a screenshot). */
+	/** The three wide cards' screenshot alt texts, in card order: slips, budgets, then app lock. */
 	readonly capabilityShotAlts: readonly string[]
 	/** The line under the wide card's screenshot: the Demo, with sample data. */
 	readonly capabilityShotNote: string
@@ -121,6 +131,7 @@ export function openJotAssetPath(language: Language): string {
 
 export type {
 	OpenJotCapabilitiesWords,
+	OpenJotGalleryWords,
 	OpenJotHowWords,
 	OpenJotReviewWords,
 	OpenJotTestersWords,

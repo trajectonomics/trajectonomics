@@ -5,32 +5,8 @@ const DIST = join(import.meta.dir, "..", "dist")
 const OUT = join(import.meta.dir, "..", "public", "openjot")
 const WIDTH = 824,
 	MAX_BYTES = 90_000
-const LABELS = {
-	th: { summary: "สรุป", budget: "งบประมาณ", info: "ข้อมูล" },
-	en: { summary: "Summary", budget: "Budget", info: "Info" },
-} as const
-type Language = keyof typeof LABELS
-type Button = keyof (typeof LABELS)["th"]
-type N = number
-type B = Button | undefined
-interface View {
-	readonly screen: string
-	readonly button: B
-	readonly x0: N
-	readonly y0: N
-	readonly y0th: N | undefined
-	readonly y1: N
-	readonly y1th: N | undefined
-}
-function band(s: string, b: B, x: N, a: N, z: N, p?: N, q?: N): View {
-	return Object.freeze({ screen: s, button: b, x0: x, y0: a, y1: z, y0th: p, y1th: q })
-}
-const VIEWS: readonly View[] = Object.freeze([
-	band("scan", "info", 0, 315, 1404, 285, 1364),
-	band("records", undefined, 18, 1040, 1505),
-	band("summary", "summary", 0, 575, 1548),
-	band("budget", "budget", 0, 450, 1208),
-])
+
+import { LABELS, type ShotLanguage, type Step, VIEWS, type View } from "./openjot-shot-views"
 
 function serve() {
 	const server = Bun.serve({
@@ -69,7 +45,21 @@ async function shotOf(page: Page, x0: number, y0: number, y1: number) {
 	)
 }
 
-async function capture(browser: Browser, origin: string, language: Language, view: View) {
+async function runStep(page: Page, language: ShotLanguage, step: Step) {
+	if ("button" in step) {
+		const name = LABELS[language][step.button]
+		await page
+			.getByRole("button", { name, exact: step.exact ?? true })
+			.first()
+			.click()
+	} else if ("quick" in step) {
+		await page.locator(`[data-quick-action="${step.quick}"]`).click()
+	} else {
+		await page.mouse.wheel(0, step.wheel)
+	}
+}
+
+async function capture(browser: Browser, origin: string, language: ShotLanguage, view: View) {
 	const context = await browser.newContext({
 		viewport: { width: 412, height: 915 },
 		deviceScaleFactor: 2,
@@ -78,10 +68,9 @@ async function capture(browser: Browser, origin: string, language: Language, vie
 	const page = await context.newPage()
 	await page.goto(`${origin}/openjot/demo/?lang=${language}`, { waitUntil: "networkidle" })
 	await page.waitForTimeout(1400)
-	if (view.button !== undefined) {
-		const name = LABELS[language][view.button]
-		await page.getByRole("button", { name, exact: true }).first().click()
-		await page.waitForTimeout(1000)
+	for (const step of view.steps) {
+		await runStep(page, language, step)
+		await page.waitForTimeout(900)
 	}
 	const y0 = language === "th" && view.y0th !== undefined ? view.y0th : view.y0
 	const y1 = language === "th" && view.y1th !== undefined ? view.y1th : view.y1

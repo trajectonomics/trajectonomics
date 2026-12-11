@@ -44,6 +44,17 @@ export type OpenJotHowWords = Pick<
 	| "howSummaryAlt"
 >
 
+/** The screen gallery's words: six more screens whole, in the order the strip shows them. */
+export type OpenJotGalleryWords = Pick<
+	OpenJotDictionary,
+	| "galleryEyebrow"
+	| "galleryHeading"
+	| "galleryLede"
+	| "galleryTitles"
+	| "galleryCopies"
+	| "galleryShotAlts"
+>
+
 /** The feature list's words: twelve capabilities, in the order the grid shows them. */
 export type OpenJotCapabilitiesWords = Pick<
 	OpenJotDictionary,

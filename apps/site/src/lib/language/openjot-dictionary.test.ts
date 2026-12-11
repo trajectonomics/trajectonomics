@@ -50,7 +50,19 @@ describe("the OpenJot page's Dictionary", () => {
 			})
 			expect({ language, shotAlts: dictionary.capabilityShotAlts.length }).toEqual({
 				language,
-				shotAlts: 1,
+				shotAlts: 3,
+			})
+			expect({ language, gallery: dictionary.galleryTitles.length }).toEqual({
+				language,
+				gallery: 6,
+			})
+			expect({ language, galleryCopies: dictionary.galleryCopies.length }).toEqual({
+				language,
+				galleryCopies: 6,
+			})
+			expect({ language, galleryShotAlts: dictionary.galleryShotAlts.length }).toEqual({
+				language,
+				galleryShotAlts: 6,
 			})
 		}
 	})
@@ -83,25 +95,35 @@ describe("the OpenJot page's Dictionary", () => {
 		}
 	})
 
-	it("pins the salient words of each screenshot's alt text, so a recrop cannot drift from its words silently", () => {
+	it("pins the salient words of each screenshot's alt text in English, so a recrop cannot drift from its words silently", () => {
 		const en = openJotDictionaryFor("en")
-		const th = openJotDictionaryFor("th")
 		expect(en.howSlipAlt).toContain("Bank Slips & Auto-Scan")
 		expect(en.howSummaryAlt).toContain("treemap")
 		expect(en.howSummaryAlt).not.toContain("Month")
 		expect(en.howSlipAlt).toContain("Calendar Settings")
 		expect(en.howSummaryAlt).toContain("By Category")
 		expect(en.howSummaryAlt).toContain("By Tag")
-		expect(en.capabilityShotAlts[0] ?? "").toContain("average-per-day")
-		expect(en.capabilityShotAlts[0] ?? "").toContain("gauge")
+		expect(en.capabilityShotAlts[0] ?? "").toContain("20 Thai banks")
+		expect(en.capabilityShotAlts[1] ?? "").toContain("average-per-day")
+		expect(en.capabilityShotAlts[1] ?? "").toContain("gauge")
+		expect(en.capabilityShotAlts[2] ?? "").toContain("App lock")
+		expect(en.galleryShotAlts[0] ?? "").toContain("Finnomena")
+		expect(en.galleryShotAlts[3] ?? "").toContain("December")
+	})
+
+	it("pins the salient words of each screenshot's alt text in Thai, so a recrop cannot drift from its words silently", () => {
+		const th = openJotDictionaryFor("th")
 		expect(th.howSlipAlt).toContain("สแกนสลิปและธนาคาร")
 		expect(th.howSummaryAlt).toContain("แผนภาพ")
 		expect(th.howSummaryAlt).not.toContain("เดือนนี้")
 		expect(th.howSlipAlt).toContain("ตั้งค่าปฏิทิน")
 		expect(th.howSummaryAlt).toContain("ตามหมวดหมู่")
 		expect(th.howSummaryAlt).toContain("ตามป้ายกำกับ")
-		expect(th.capabilityShotAlts[0] ?? "").toContain("ส่วนโค้ง")
-		expect(th.capabilityShotAlts[0] ?? "").toContain("เหลือใช้")
+		expect(th.capabilityShotAlts[0] ?? "").toContain("20 แห่ง (3/20)")
+		expect(th.capabilityShotAlts[1] ?? "").toContain("ส่วนโค้ง")
+		expect(th.capabilityShotAlts[1] ?? "").toContain("เหลือใช้")
+		expect(th.capabilityShotAlts[2] ?? "").toContain("ล็อกแอป")
+		expect(th.galleryShotAlts[0] ?? "").toContain("Finnomena")
 	})
 
 	it("writes the root Language at openjot/, and Thai at th/openjot/", () => {
