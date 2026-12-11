@@ -7,8 +7,15 @@ import { PROGRAM_NAME } from "./program-name" /**
 /** The account command the account sentence quotes: the first example `traj help account add` prints. */
 const ACCOUNT_COMMAND = `${PROGRAM_NAME} account add Cash --type asset --currency THB`
 
-/** A Result's sentence while the Ledger holds no Account. */
-export const ACCOUNT_HINT: string = `Run "${ACCOUNT_COMMAND}" to create your first account.`
+/** The equity account an opening balance is recorded against, named as the README sequence names it. */
+const OPENING_COMMAND = `${PROGRAM_NAME} account add Opening --type equity --currency THB`
+
+/**
+ * A Result's sentence while the Ledger holds no Account. It names the opening step beside the
+ * first account, so the first balance a stranger reads is the money already held less what was
+ * spent, never an unexplained negative.
+ */
+export const ACCOUNT_HINT: string = `Run "${ACCOUNT_COMMAND}" to create your first account, then "${OPENING_COMMAND}" and "${PROGRAM_NAME} tx add --opening --from Opening --to Cash --amount <amount> --date <YYYY-MM-DD>" to record what you already held before spending from Cash.`
 
 /** A Result's sentence while the Ledger holds an Account and no Transaction. */
 export const TRANSACTION_HINT: string = `Run "${PROGRAM_NAME} tx add" to record your first transaction; it takes --date, --from, --to and --amount.`
