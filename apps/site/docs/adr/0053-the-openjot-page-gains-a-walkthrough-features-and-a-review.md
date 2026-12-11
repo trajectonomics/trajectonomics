@@ -113,3 +113,12 @@ between the walkthrough and the feature list carries the rest:
   screen on the first, the budget card on the fourth (unchanged), and the App lock rows on the last.
   The grid closes as before (wide + one, one + wide, three, three, one + wide); the small cards stay
   text-only and mascot-free.
+
+## Amendment 5: feature copies shortened to one breath (2026-12-12)
+
+The owner found the feature cards still text-heavy. Following Mobbin's finance-app feature sections
+(Monarch, Origin), each capability copy is now one short sentence of about fifteen words at most,
+benefit first. No fact was dropped to get there: capability 1 keeps its Amendment 3 conditions
+(1-year scan when offered, 3-month automatic scans, slip still in the album), capability 4 keeps
+this month in its compared six, and every figure (279 rules, six months, the eight statement
+issuers) stays.
