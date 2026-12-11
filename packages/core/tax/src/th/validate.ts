@@ -1,5 +1,7 @@
 import { TaxValidationError } from "../core/money"
-import { ThSpecialRegimeField } from "./types"
+import { ThFilingStatus, ThSpecialRegimeField, ThTaxField } from "./types"
+
+export type { ThFilingStatus } from "./types"
 
 /**
  * Validates a Thai corporate income tax rate used for the Section 47 bis gross-up.
@@ -41,7 +43,7 @@ export function resolveChoice<T extends string>(
 	value: string | undefined,
 	choices: Readonly<Record<string, T>>,
 	fallback: T,
-	field: ThSpecialRegimeField,
+	field: ThSpecialRegimeField | ThTaxField,
 ): T {
 	if (value === undefined) return fallback
 	const match = Object.values(choices).find((choice) => choice === value)
@@ -49,4 +51,22 @@ export function resolveChoice<T extends string>(
 		throw new TaxValidationError(field, value, "Value is not a supported choice")
 	}
 	return match
+}
+
+/**
+ * Resolves an optional filing status at runtime, refusing unknown values.
+ *
+ * Purpose: TypeScript unions are erased at runtime, so a JSON/schema-driven caller could
+ * otherwise pass an unknown `filingStatus` and silently get the `"single"` behaviour.
+ * Math: Returns `ThFilingStatus.Single` when `value` is `undefined`; otherwise requires
+ * membership in {@link ThFilingStatus}.
+ * Units: Dimensionless string enum.
+ * Throws: TaxValidationError at {@link ThTaxField.FilingStatus} if `value` is not a
+ * supported filing status.
+ *
+ * @param value Caller-supplied filing status, possibly outside the declared union.
+ * @statute Thailand Revenue Code Section 57.
+ */
+export function resolveThFilingStatus(value: string | undefined): ThFilingStatus {
+	return resolveChoice(value, ThFilingStatus, ThFilingStatus.Single, ThTaxField.FilingStatus)
 }

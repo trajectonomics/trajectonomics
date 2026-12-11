@@ -72,20 +72,29 @@ format.
 
 ## Your first commands
 
-The ledger is one record, and the first run builds it in order:
+The ledger is one record, and the first run builds it in order. Record what you already held
+before you spend anything, so the first balance reconciles instead of going negative:
 
 ```bash
 openretire init
+openretire account add Opening --type equity --currency THB
 openretire account add Cash --type asset --currency THB
+openretire tx add --opening --from Opening --to Cash --amount 1000.00 --date 2026-01-01
 openretire account add Food --type expense --currency THB
 openretire tx add --from Cash --to Food --amount 120.50 --date 2026-03-01
 openretire balance --as-of 2026-03-31
 openretire report networth --as-of 2026-03-31
 ```
 
-`init` creates the data directory and an empty ledger. An account is a place money sits or
-comes from, and a transaction moves an amount from one to another. Every read states its own
-date and never reads the clock, so the same command always answers the same question.
+`init` creates the data directory and an empty ledger. The `--opening` transaction records
+1000.00 already held in Cash on 2026-01-01 against the Opening equity account, so after the
+120.50 purchase Cash and net worth both read 879.50, and the trial balance (`balance
+--trial-balance`) totals 1000.00 on both sides. State your own opening amount and the date you
+held it in place of those two values. To open several accounts and their first values in one
+write instead, `openretire account add --template` prints a document to fill in. An account is a
+place money sits or comes from, and a transaction moves an amount from one to another. Every
+read states its own date and never reads the clock, so the same command always answers the same
+question.
 
 To chart net worth over time, state every month-end of a period in one read instead of one
 call per month:
@@ -580,9 +589,9 @@ Without a fee or a payout the output is unchanged.
 
 Four commands keep the ledger recoverable. `openretire doctor` checks the data directory, the
 database and every stored transaction and says what is wrong without changing anything;
-`--as-of` adds the trial balance at a date. It exits 0 when its checks ran, with `"ok": false`
-when one found a problem, because the finding is the answer; a non-zero exit is for what the
-command could not do at all.
+`--as-of` adds the trial balance at a date. It prints every check's finding either way, with
+`"ok": false` when one failed, and exits 1 then — a skipped check is not a failure — so a script
+gating on the exit code sees an unhealthy ledger. Only a bad `--as-of` is an error envelope.
 
 `openretire backup --out backup` writes `traj.jsonl`, the canonical dump, into a directory that must
 not exist yet, and `openretire restore backup` writes it into an empty data directory byte for byte.

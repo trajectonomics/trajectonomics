@@ -85,10 +85,11 @@ export enum ThBracketField {
 }
 
 /**
- * Field identifiers for Thailand tax result and withholding tax.
+ * Field identifiers for Thailand tax input fields, result, and withholding tax.
  */
 export enum ThTaxField {
 	TaxYear = "taxYear",
+	FilingStatus = "filingStatus",
 	WithholdingTax = "withholdingTax",
 	TotalTax = "totalTax",
 	NetTaxPayable = "netTaxPayable",

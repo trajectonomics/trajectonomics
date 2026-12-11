@@ -4,6 +4,7 @@
 import { CollectorsState } from "../client/collectors.svelte"
 import { collectorsGeometry, exactMinute } from "../lib/collectors"
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from "../lib/site"
+import CollectorNote from "./CollectorNote.svelte"
 import CollectorsChart from "./CollectorsChart.svelte"
 import MeterList from "./MeterList.svelte"
 
@@ -38,6 +39,7 @@ const geometry = $derived(
 		{#if state.signInFailed}
 			<p class="collectors-note">Sign-in did not finish. Try again.</p>
 		{/if}
+		<CollectorNote class="collectors-note" />
 		<a class="collectors-action" href={SIGN_IN_PATH}>Sign in</a>
 	{:else if state.status === "error"}
 		<p class="collectors-note">Could not load your collectors.</p>

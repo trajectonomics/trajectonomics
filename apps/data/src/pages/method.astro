@@ -191,7 +191,8 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 		<p>
 			We measure one tier per plan. Another tier is estimated from a tier we measured times the
 			multiplier its vendor states, and 30 days use the weekly multiplier. An estimate is a lower
-			bound, not the plan's limit; a tier whose multiplier the vendor does not state shows “–”.
+			bound, not the plan's limit; a tier whose multiplier the vendor does not state shows “–”,
+			except OpenCode Go Plus below, scaled from Go by our own usage mix.
 			The reasoning is in <a href={ESTIMATE_ADR_URL}>ADR 0008</a>.
 		</p>
 		<p>
@@ -203,8 +204,9 @@ const modelPriceRows = Object.entries(MODEL_PRICES).map(([model, price]) => ({
 		<p>
 			OpenCode states a monthly limit per model for each tier rather than one multiplier, so Go
 			Plus is scaled from Go by our own usage mix: each model's share of the two tiers'
-			allowances. Tokens from a free model draw on no allowance, yet the factor scales them too,
-			so a mix heavy in free models overstates Go Plus; ours is almost all paid.
+			allowances. Tokens from a free model draw on no allowance, and they are excluded before the
+			mix is worked out: the week and month rows behind the factor come from the paid rows only,
+			so the factor never scales a free token.
 		</p>
 
 		<h2 id="value">Value</h2>

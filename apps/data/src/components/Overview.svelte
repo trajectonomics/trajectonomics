@@ -20,10 +20,11 @@ import { isSelected, knownSelection, planVisible } from "../lib/plan-selection"
 import { planTotals } from "../lib/plan-totals"
 import { readAsOf } from "../lib/query"
 import { selectorOptions } from "../lib/selector-options"
-import { DATA_PATH } from "../lib/site"
+import { DATA_PATH, METHOD_PATH } from "../lib/site"
 import { tierBars } from "../lib/tier-variants"
 import { cachePoints, valuePoints } from "../lib/value-points"
 import { weeklyFigures } from "../lib/weekly"
+import CollectorNote from "./CollectorNote.svelte"
 import FilterBar from "./FilterBar.svelte"
 import FreshnessLine from "./FreshnessLine.svelte"
 import InfoTip from "./InfoTip.svelte"
@@ -46,6 +47,14 @@ const usageRows = $derived(
 // Limits, Value and the model filter never see free-model rows, tick on or off: their figures
 // answer to the peaks API, which excludes free routes. Only the usage totals and cache rows do.
 const paidRows = $derived(withoutFreeModels(overview.usage?.rows ?? []))
+// Each bar's mix comes from its own window: the last seven of the thirty shown days for the week.
+const weekFrom = $derived(days === null ? "" : (days.days.at(-7) ?? days.from))
+const weekRows = $derived(
+	days === null ? paidRows : paidRows.filter((row) => row.day >= weekFrom && row.day <= days.to),
+)
+const monthRows = $derived(
+	days === null ? paidRows : paidRows.filter((row) => row.day >= days.from && row.day <= days.to),
+)
 const peaks = $derived(overview.peaks?.plans ?? [])
 const totals = $derived(
 	overview.usage === null || days === null ? [] : planTotals(paidRows, days.to),
@@ -54,32 +63,21 @@ const chartDays = $derived(
 	days === null ? [] : daysFromCollection(overview.health?.collectingSince, days.days),
 )
 const chartFrom = $derived(chartDays[0] ?? days?.from ?? "")
-const weekBars = $derived(
+/** One window's tier bars: the window's own paid rows scaled by that window's mix. */
+const barsFor = (window: "sevenDays" | "thirtyDays") =>
 	days === null
 		? []
 		: tierBars(
 				planBars(
 					peaks,
-					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "sevenDays" },
+					{ day: days.to, planSince: overview.health?.planSince ?? {}, window },
 					paidRows,
 				),
-				"sevenDays",
-				paidRows,
-			),
-)
-const monthBars = $derived(
-	days === null
-		? []
-		: tierBars(
-				planBars(
-					peaks,
-					{ day: days.to, planSince: overview.health?.planSince ?? {}, window: "thirtyDays" },
-					paidRows,
-				),
-				"thirtyDays",
-				paidRows,
-			),
-)
+				window,
+				window === "sevenDays" ? weekRows : monthRows,
+			)
+const weekBars = $derived(barsFor("sevenDays"))
+const monthBars = $derived(barsFor("thirtyDays"))
 const week = $derived(weeklyFigures(weekBars, monthBars))
 const selectorGroups = $derived(selectorOptions(weekBars))
 const shown = $derived(knownSelection(filters.plans, selectorGroups))
@@ -108,7 +106,6 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 		<div class="masthead-badge-row">
 			<h1 id="overview-title" class="measured-badge">Measured by Trajectonomics</h1>
 			<InfoTip label="About this data">
-				<p><strong>My real daily usage, not a lab benchmark.</strong></p>
 				<p>
 					Every number here comes from my real coding sessions across these subscriptions.
 					Limits defaults to what you can get using <strong>one model alone</strong>; switch to
@@ -116,6 +113,10 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 				</p>
 			</InfoTip>
 		</div>
+		<p>
+			My real daily usage, not a lab benchmark — one person, totals only leaving the machine.
+		</p>
+		<CollectorNote />
 	</header>
 
 	<FreshnessLine
@@ -137,7 +138,12 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 		</div>
 	{:else if overview.usage !== null && overview.usage.rows.length === 0}
 		<div class="state-panel">
-			<p>No data yet</p>
+			<p>
+				No data yet{#if days !== null} for {days.from} to {days.to}{/if}{#if overview.requestedAsOf !== null}
+					· as of {overview.requestedAsOf}{/if}. <a href={DATA_PATH}>Live view</a> · <a
+					href={METHOD_PATH}>Method</a
+				>
+			</p>
 			<button class="retry-button" type="button" onclick={() => void overview.load()}>Retry</button>
 		</div>
 	{:else if days !== null}
@@ -168,6 +174,8 @@ const cacheDots = $derived(cachePoints(valueDots, cacheRows))
 					selection={shown}
 					modelSelection={shownModels}
 					rows={paidRows}
+					weekRows={weekRows}
+					monthRows={monthRows}
 					onbarcount={filters.setBarCount}
 				/>
 				<ValueSection week={visibleWeek} rows={paidRows} />

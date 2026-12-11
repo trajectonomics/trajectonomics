@@ -1,4 +1,6 @@
 import type { CatalogTier, PlanCatalog } from "@trajectonomics/data-collector/tier-catalog"
+import { mixFactor } from "./model-mix"
+import type { TableRow } from "./table"
 import type { TierCell } from "./tier-cells"
 import type { MeasuredTier, PeakWindowKey } from "./types"
 
@@ -22,18 +24,28 @@ function sourceMultiplier(
 	return tier === null ? null : multiplierOf(tier, key)
 }
 
+/** Whether a mix can scale to `picked`: both tiers state a per-model limit for this entry. */
+function mixCapable(entry: MeasuredTier, catalog: PlanCatalog, picked: CatalogTier): boolean {
+	if (entry.tier === null || picked.modelLimits === undefined) return false
+	return catalogTier(catalog, entry.tier)?.modelLimits !== undefined
+}
+
 /**
- * The measured tier an estimate scales from: the plan's current tier when it states a multiplier
- * for the window, else the measured tier with the largest seven-day peak that does.
+ * The measured tier an estimate scales from: the plan's current tier when it can scale to the
+ * picked tier in this window, else the measured tier with the largest seven-day peak that can.
  */
 export function sourceTier(
 	current: string | null,
 	measured: readonly MeasuredTier[],
 	catalog: PlanCatalog,
 	key: PeakWindowKey,
+	picked?: CatalogTier,
 ): MeasuredTier | null {
 	const usable = measured.filter(
-		(entry) => entry[key] !== null && sourceMultiplier(entry, catalog, key) !== null,
+		(entry) =>
+			entry[key] !== null &&
+			(sourceMultiplier(entry, catalog, key) !== null ||
+				(picked !== undefined && mixCapable(entry, catalog, picked))),
 	)
 	const preferred = usable.find((entry) => entry.tier === current)
 	if (preferred !== undefined) return preferred
@@ -46,10 +58,26 @@ export function sourceTier(
 	return best
 }
 
+/** The ratio from one tier to another: both stated multipliers, else our usage mix in `rows`. */
+function scaledFactor(
+	fromTier: CatalogTier,
+	picked: CatalogTier,
+	key: PeakWindowKey,
+	rows: readonly TableRow[],
+): number | null {
+	const fromMultiplier = multiplierOf(fromTier, key)
+	const multiplier = multiplierOf(picked, key)
+	if (fromMultiplier !== null && fromMultiplier > 0 && multiplier !== null && multiplier > 0) {
+		return multiplier / fromMultiplier
+	}
+	const mix = mixFactor(rows, fromTier, picked).factor
+	return mix === null || mix <= 0 || mix === 1 ? null : mix
+}
+
 /**
  * One estimated cell. A measured figure is a lower bound on that tier's limit, and the vendor
  * states limit(picked) = limit(from) × ratio, so measured × ratio is a lower bound on the picked
- * tier's limit. Both figures are lower bounds, never a claim about the exact limit.
+ * tier's limit. Where no multiplier is stated, our usage mix in `rows` gives the ratio instead.
  */
 export function estimateCell(
 	picked: CatalogTier,
@@ -57,19 +85,19 @@ export function estimateCell(
 	measured: readonly MeasuredTier[],
 	catalog: PlanCatalog,
 	key: PeakWindowKey,
+	rows: readonly TableRow[] = [],
 ): TierCell {
-	const ratio = multiplierOf(picked, key)
-	if (ratio === null) return { kind: "not-stated" }
-	const from = sourceTier(current, measured, catalog, key)
+	const from = sourceTier(current, measured, catalog, key, picked)
 	if (from === null || from.tier === null) return { kind: "not-stated" }
-	const fromRatio = sourceMultiplier(from, catalog, key)
-	if (fromRatio === null) return { kind: "not-stated" }
+	const fromTier = catalogTier(catalog, from.tier)
+	if (fromTier === null) return { kind: "not-stated" }
 	const peak = from[key]
 	if (peak === null) return { kind: "not-measured" }
-	const factor = ratio / fromRatio
+	const factor = scaledFactor(fromTier, picked, key, rows)
+	if (factor === null) return { kind: "not-stated" }
 	return {
 		kind: "estimated",
-		tokens: Math.floor((peak.tokens * ratio) / fromRatio),
+		tokens: Math.floor(peak.tokens * factor),
 		factor,
 		fromTier: from.tier,
 	}

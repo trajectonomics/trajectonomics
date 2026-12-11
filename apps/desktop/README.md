@@ -11,7 +11,7 @@ This is a Linux-only spike (trajectonomics#67). Windows and macOS come later.
 3. Read the ready line from the child's stderr and navigate the window to its loopback URL.
 4. On exit, send SIGTERM to the whole process group, then SIGKILL if it does not stop within five seconds. Quit, window close, every smoke exit path, and SIGTERM, SIGINT or SIGHUP to the app all take that path; killing the group also stops a launcher's own child.
 
-The loading page has no Tauri IPC, and the app grants the loopback origin none. Navigation allows `tauri://localhost`, on Windows `http://tauri.localhost` with no explicit port, and the exact loopback origin the ready line named; every other `http` or `https` URL opens in the system browser, including `target=_blank` and `window.open` requests (denied as new windows), and every other scheme is blocked.
+The loading page may call one Tauri command, `retry_start`, granted by `capabilities/loading.json` to the `main` window with no remote origin, so only its bundled local page can retry a failed start; the app grants the loopback origin no IPC at all. A failed start shows one sentence saying what to do next, a link to the install docs where installing or updating is the step, the raw failure behind Details, and a Try again button. Navigation allows `tauri://localhost`, on Windows `http://tauri.localhost` with no explicit port, and the exact loopback origin the ready line named; every other `http` or `https` URL opens in the system browser, including `target=_blank` and `window.open` requests (denied as new windows), and every other scheme is blocked.
 
 ## Development
 

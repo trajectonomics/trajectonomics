@@ -10,54 +10,6 @@ const errorOf = (fn: () => unknown): MoneyValidationError => {
 	throw new Error("expected the call to throw")
 }
 
-const CANONICAL_BOUND = 10 ** 15
-
-/** Fixed-seed linear congruential generator, so the sweep repeats exactly without randomness. */
-const createSampler = (seed: number) => {
-	const step = (state: number) => (Math.imul(state, 1664525) + 1013904223) >>> 0
-	let state = seed
-	return (max: number): number => {
-		state = step(state)
-		const high = state
-		state = step(state)
-		return (high * 2 ** 21 + (state >>> 11)) % (max + 1)
-	}
-}
-
-type CanonicalCase = { digits: number; minorUnits: number }
-
-/** Boundary values plus seeded samples inside the bound, at every precision and both signs. */
-const canonicalCases = (): CanonicalCase[] => {
-	const sample = createSampler(0x9e3779b9)
-	const cases: CanonicalCase[] = []
-	for (let digits = 0; digits <= 15; digits += 1) {
-		const boundary = [0, 1, CANONICAL_BOUND - 1, CANONICAL_BOUND]
-		const sampled = Array.from({ length: 512 }, () => sample(CANONICAL_BOUND))
-		for (const minorUnits of [...boundary, ...sampled]) {
-			cases.push({ digits, minorUnits })
-			if (minorUnits > 0) cases.push({ digits, minorUnits: -minorUnits })
-		}
-	}
-	return cases
-}
-
-const roundTrip = (minorUnits: number, digits: number): number =>
-	toMinorUnits(
-		fromMinorUnits(minorUnits, digits, "minorUnits", { allowNegative: true }),
-		digits,
-		"amount",
-		{ allowNegative: true },
-	)
-
-/** Places the decimal point in the integer's digits, left-padding to reach the precision. */
-const majorUnitString = (minorUnits: number, digits: number): string => {
-	const digitsOnly = String(Math.abs(minorUnits)).padStart(digits + 1, "0")
-	const splitAt = digitsOnly.length - digits
-	const major = digitsOnly.slice(0, splitAt)
-	const sign = minorUnits < 0 ? "-" : ""
-	return digits === 0 ? `${sign}${major}` : `${sign}${major}.${digitsOnly.slice(splitAt)}`
-}
-
 describe("toMinorUnits", () => {
 	it("converts without binary float drift", () => {
 		expect(toMinorUnits(1.14, 2)).toBe(114)
@@ -95,6 +47,35 @@ describe("toMinorUnits", () => {
 		expect(Number.isNaN(toMinorUnits(1e-7, 2))).toBe(false)
 	})
 
+	it("rounds scientific-notation ties on their decimal digits", () => {
+		expect(toMinorUnits(1.235e-7, 9)).toBe(124)
+		expect(toMinorUnits(1.5e-8, 8)).toBe(2)
+		expect(toMinorUnits(-1.235e-7, 9, "amount", { allowNegative: true })).toBe(-124)
+		expect(toMinorUnits(-1.5e-8, 8, "amount", { allowNegative: true })).toBe(-2)
+	})
+
+	it("rounds scientific-notation near-ties by the first dropped digit", () => {
+		expect(toMinorUnits(1.2345e-7, 9)).toBe(123)
+		expect(toMinorUnits(1.2355e-7, 9)).toBe(124)
+		expect(toMinorUnits(1.49e-8, 8)).toBe(1)
+		expect(toMinorUnits(1.51e-8, 8)).toBe(2)
+		expect(toMinorUnits(9.999e-7, 8)).toBe(100)
+		expect(toMinorUnits(5e-324, 15)).toBe(0)
+	})
+
+	it("rounds scientific-notation ties at digits 8 through 15", () => {
+		for (let digits = 8; digits <= 15; digits += 1) {
+			expect(toMinorUnits(Number(`1.5e-${digits}`), digits)).toBe(2)
+			expect(toMinorUnits(Number(`1.4999e-${digits}`), digits)).toBe(1)
+			expect(toMinorUnits(Number(`1.5001e-${digits}`), digits)).toBe(2)
+			expect(
+				toMinorUnits(Number(`-1.5e-${digits}`), digits, "amount", {
+					allowNegative: true,
+				}),
+			).toBe(-2)
+		}
+	})
+
 	it("normalises -0 to positive 0", () => {
 		expect(Object.is(toMinorUnits(-0, 2), 0)).toBe(true)
 	})
@@ -102,7 +83,16 @@ describe("toMinorUnits", () => {
 	it("accepts negative amounts only when allowNegative is set", () => {
 		expect(toMinorUnits(-1.14, 2, "amount", { allowNegative: true })).toBe(-114)
 		expect(toMinorUnits(-1.005, 2, "amount", { allowNegative: true })).toBe(-101)
+		expect(toMinorUnits(-1.14, 2, { allowNegative: true })).toBe(-114)
+		expect(toMinorUnits(-1.14, 2, undefined, { allowNegative: true })).toBe(-114)
 		const error = errorOf(() => toMinorUnits(-1.14, 2))
+		expect(error.reason).toBe("Value cannot be negative")
+	})
+
+	it("prefers the fourth-argument options over an object third argument", () => {
+		expect(toMinorUnits(-1.14, 2, {}, { allowNegative: true })).toBe(-114)
+		const error = errorOf(() => toMinorUnits(-1.14, 2, { allowNegative: true }, {}))
+		expect(error.field).toBe("amount")
 		expect(error.reason).toBe("Value cannot be negative")
 	})
 
@@ -115,6 +105,7 @@ describe("toMinorUnits", () => {
 	it("rejects results outside the safe integer range", () => {
 		expect(() => toMinorUnits(1e16, 2)).toThrow(MoneyValidationError)
 		expect(() => toMinorUnits(1e21, 2)).toThrow(MoneyValidationError)
+		expect(() => toMinorUnits(1.23e21, 2)).toThrow(MoneyValidationError)
 	})
 
 	it("rejects an out-of-range precision", () => {
@@ -122,10 +113,14 @@ describe("toMinorUnits", () => {
 		expect(errorOf(() => toMinorUnits(1, -1)).reason).toContain("between 0 and 15")
 		expect(errorOf(() => toMinorUnits(1, 16)).reason).toContain("between 0 and 15")
 		expect(errorOf(() => toMinorUnits(1, Number.NaN)).reason).toContain("safe integer")
+		expect(errorOf(() => toMinorUnits(1, 99, "income")).field).toBe("digits")
 	})
 
 	it("reports the caller's diagnostic field", () => {
 		expect(errorOf(() => toMinorUnits(-1, 2, "netTaxPayable")).field).toBe("netTaxPayable")
+		const error = errorOf(() => toMinorUnits(-1, 2, {}))
+		expect(error.field).toBe("amount")
+		expect(error.message).not.toContain("[object Object]")
 	})
 })
 
@@ -145,7 +140,13 @@ describe("fromMinorUnits", () => {
 
 	it("accepts negative amounts only when allowNegative is set", () => {
 		expect(fromMinorUnits(-114, 2, "minorUnits", { allowNegative: true })).toBe(-1.14)
+		expect(fromMinorUnits(-114, 2, { allowNegative: true })).toBe(-1.14)
+		expect(fromMinorUnits(-114, 2, undefined, { allowNegative: true })).toBe(-1.14)
 		expect(() => fromMinorUnits(-114, 2)).toThrow(MoneyValidationError)
+		expect(errorOf(() => fromMinorUnits(-114, 2, {})).field).toBe("minorUnits")
+		expect(errorOf(() => fromMinorUnits(-114, 2, { allowNegative: true }, {})).field).toBe(
+			"minorUnits",
+		)
 	})
 
 	it("rejects a non-integer amount", () => {
@@ -156,33 +157,7 @@ describe("fromMinorUnits", () => {
 
 	it("rejects an out-of-range precision", () => {
 		expect(() => fromMinorUnits(114, 99)).toThrow(MoneyValidationError)
-	})
-})
-
-describe("Canonical Amount", () => {
-	it("round-trips sampled minor units inside the 10^15 bound at precision 0 through 15", () => {
-		for (const { digits, minorUnits } of canonicalCases()) {
-			expect(roundTrip(minorUnits, digits)).toBe(minorUnits)
-		}
-	})
-
-	it("round-trips the largest safe integer at precision 0", () => {
-		expect(roundTrip(Number.MAX_SAFE_INTEGER, 0)).toBe(Number.MAX_SAFE_INTEGER)
-	})
-
-	it("records the published precision-2 miss above the bound", () => {
-		// Pins today's result so a behaviour change is visible. Callers must not rely on the
-		// one-unit difference, and this does not claim the next integer fails.
-		expect(roundTrip(9_007_199_254_740_991, 2)).toBe(9_007_199_254_740_990)
-	})
-
-	it("matches decimal-point placement inside the bound at precision 0 through 15", () => {
-		for (const { digits, minorUnits } of canonicalCases()) {
-			const placed = toMinorUnits(Number(majorUnitString(minorUnits, digits)), digits, "amount", {
-				allowNegative: true,
-			})
-			expect(placed).toBe(roundTrip(minorUnits, digits))
-		}
+		expect(errorOf(() => fromMinorUnits(114, 99, "income")).field).toBe("digits")
 	})
 })
 

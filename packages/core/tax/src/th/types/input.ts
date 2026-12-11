@@ -7,7 +7,10 @@ import type { ThRealEstateTransferInput, ThSeparateSheetInput } from "./special-
  * Top-level input schema for Thailand Personal Income Tax calculation.
  */
 export interface ThTaxInput {
-	/** Tax year governing this calculation (defaults to 2026). */
+	/**
+	 * Tax year governing this calculation (defaults to 2026). Only 2026 — the
+	 * latest sourced year (`th.taxYear`) — is accepted; any other year throws.
+	 */
 	readonly taxYear?: 2026
 	/** Filing status governing personal/family allowances (defaults to "single"). */
 	readonly filingStatus?: ThFilingStatus

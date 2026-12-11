@@ -1,3 +1,4 @@
+import { resolveThFilingStatus } from "../validate"
 import { addDonationAllowances } from "./allowances-donations"
 import { addFilerRetirementAllowances } from "./allowances-filers"
 import { addFixedAllowances } from "./allowances-fixed"
@@ -53,9 +54,14 @@ export function addAllowanceMeasures(
 	filers: readonly ThLevyFilerReads[] = [{ tallies, assessable }],
 ): ThAllowanceMeasures {
 	const shared = profile.sharedMortgage
-	const fixed = addFixedAllowances(graph, profile.allowances, profile.filingStatus ?? "single", {
-		mortgageInterest: shared === undefined,
-	})
+	const fixed = addFixedAllowances(
+		graph,
+		profile.allowances,
+		resolveThFilingStatus(profile.filingStatus),
+		{
+			mortgageInterest: shared === undefined,
+		},
+	)
 	const mortgage =
 		shared === undefined ? [] : [addSharedMortgageAllowance(graph, profile, tallies, shared)]
 	const retirement = addFilerRetirementAllowances(graph, filers)

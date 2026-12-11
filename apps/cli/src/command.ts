@@ -1,7 +1,7 @@
 import type { z } from "zod"
 import { checkDocument, type FlagDocument } from "./document"
 import type { DocumentSpec } from "./document-spec"
-import type { AppError, ErrorCode } from "./errors"
+import type { AppError, ErrorCode, ExitCode } from "./errors"
 import { checkPositionals, deriveFlags, type FlagSpec } from "./flags"
 import type { Format } from "./render"
 import type { RenderHint } from "./table"
@@ -10,11 +10,20 @@ export type { DocumentSpec, RequiredDocumentField } from "./document-spec"
 
 export type Env = Readonly<Record<string, string | undefined>>
 
-/** What a command returns on success: structure only. The envelope layer renders it. */
-export type Result<T = unknown> = { readonly ok: true; readonly data: T }
+/**
+ * What a command returns on success: structure only. The envelope layer renders it. `exitCode` is
+ * the process status for a result that is itself the answer yet unhealthy (`doctor` with a failed
+ * check): the payload still prints, but a caller gating on the exit code sees the finding. Absent
+ * means 0.
+ */
+export type Result<T = unknown> = {
+	readonly ok: true
+	readonly data: T
+	readonly exitCode?: ExitCode | undefined
+}
 
-export function ok<T>(data: T): Result<T> {
-	return { ok: true, data }
+export function ok<T>(data: T, exitCode?: ExitCode): Result<T> {
+	return exitCode === undefined ? { ok: true, data } : { ok: true, data, exitCode }
 }
 
 export type Example = { command: string; description: string }

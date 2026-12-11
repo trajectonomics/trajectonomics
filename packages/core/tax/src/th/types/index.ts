@@ -20,7 +20,7 @@ export {
 	ThExpenseField,
 	ThTaxField,
 } from "./fields"
-export type { ThFilingStatus } from "./filing-status"
+export { ThFilingStatus } from "./filing-status"
 export type {
 	ThAssessableIncomeInput,
 	ThExpenseElectableIncome,

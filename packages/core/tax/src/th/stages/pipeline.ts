@@ -5,6 +5,7 @@ import { TH_2026_PARAMETERS } from "../parameters"
 import type { ThTaxResult } from "../result"
 import { ThBracketField, type ThBreakdown, ThTaxField, type ThTaxInput } from "../types"
 import { sumThAmounts } from "../units"
+import { resolveThFilingStatus } from "../validate"
 import { calculateAllowances } from "./allowances"
 import { calculateAssessableIncome } from "./assessable"
 import { evaluateThBrackets } from "./bracket-eval"
@@ -30,7 +31,7 @@ function validateYear(year?: number): void {
  */
 export function runThTaxPipeline(input: ThTaxInput = {}): ThTaxResult {
 	validateYear(input.taxYear)
-	const filingStatus = input.filingStatus ?? "single"
+	const filingStatus = resolveThFilingStatus(input.filingStatus)
 	const withholding = input.withholdingTax ?? 0
 	validateMonetaryAmount(withholding, ThTaxField.WithholdingTax)
 

@@ -47,6 +47,28 @@ describe("the hero's live window in every Language", () => {
 			expect(start.ancestors.includes(viewport)).toBe(true)
 		})
 
+		it(`shows the poster behind the start label, and carries the loading label on the facade (${language})`, async () => {
+			const page = scanComponent(
+				await renderComponent(LiveWindow, {
+					dictionary,
+					poster: { src: "/features/fi.webp", width: 1040, height: 707 },
+				}),
+			)
+			const [poster] = withClass(page, "live-poster")
+			if (poster === undefined) throw new Error("the window rendered no poster")
+			expect(poster.tag).toBe("img")
+			expect(poster.attributes["src"]).toBe("/features/fi.webp")
+			expect(poster.attributes["width"]).toBe("1040")
+			expect(poster.attributes["height"]).toBe("707")
+			expect(poster.attributes["alt"]).toBe("")
+			const start = one(page, "data-live-start")
+			expect(start.attributes["data-live-loading-label"]).toBe(dictionary.liveDemoLoading)
+			const [label] = withAttribute(page, "data-live-label")
+			if (label === undefined) throw new Error("the facade rendered no label")
+			expect(textOf(page, label)).toBe(dictionary.liveDemoStart)
+			expect(textOf(page, start)).toBe(dictionary.liveDemoStart)
+		})
+
 		it(`embeds the hosted Demo only in <noscript>, titled and lazy, for a visitor with no script (${language})`, async () => {
 			const page = await render()
 			const frames = elementsByTag(page, "iframe")
@@ -117,6 +139,18 @@ describe("the hero's live window in every Language", () => {
 			// <noscript> iframe and no start link.
 			expect(html).toContain('setAttribute("data-live-ready", "")')
 			expect(html).toContain('setAttribute("data-live-loading", "")')
+			// While the frame loads, the window says so (#950): aria-busy on the viewport, the loading
+			// label carried on the facade and swapped in by the script, and cleared again on load.
+			expect(html).toContain('setAttribute("aria-busy", "true")')
+			expect(html).toContain('removeAttribute("aria-busy")')
+			expect(html).toContain(`data-live-loading-label="${dictionary.liveDemoLoading}"`)
+			expect(html).toContain("data-live-label")
+			expect(html).toContain("start.dataset.liveLoadingLabel")
+			// A genuine second click after the start goes to the Demo instead of being swallowed: the
+			// handled click is tracked apart from `started`, because a pointerdown starts the window
+			// before its own click fires.
+			expect(html).toContain("let clicked = false")
+			expect(html).toContain("if (started && clicked) return")
 			expect(html).toContain('["pointerdown", "keydown", "touchstart", "wheel", "scroll"]')
 			expect(html).toContain("requestAnimationFrame")
 			// A timer would start the Dashboard inside Lighthouse's measurement, which is the cost the

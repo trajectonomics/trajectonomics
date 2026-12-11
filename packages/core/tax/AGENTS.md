@@ -6,6 +6,7 @@ Read the root [AGENTS.md](../../../AGENTS.md) first. This file holds only what i
 
 1. Pure package: no network, DOM, framework imports, or locale/timezone logic. The tax year is a constant per system, never derived from `Date`. `tsconfig.json` compiles `src` with no DOM, Node, or Bun types, so `fetch`/`process`/`document` fail typecheck; do not add `types` or `lib` entries to get around it.
 2. Done means `bun run check` passes in `packages/core/tax`:
+   - Prerequisite for a direct in-package `bun run check` on a fresh tree: build the workspace dependencies first (`bun run --cwd ../money build && bun run --cwd ../sim build`), or run `bunx turbo run check --filter=@trajectonomics/tax` from the repository root. After only `bun install` and this package's build, the Levy tests fail with `Cannot find module '@trajectonomics/sim'`; turbo's `dependsOn` on `^build` builds the dependencies first and hides this in CI.
    - Biome lint with zero warnings.
    - File length limits: max 100 lines per source file, max 200 lines per test file (enforced by Biome).
    - Cognitive complexity: max 10 per function (enforced by Biome).

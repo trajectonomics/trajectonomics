@@ -6,6 +6,7 @@ import { emitThLevy } from "../levy/emit"
 import { ThLevyIncomeLabel } from "../levy/labels"
 import { ThLevyMeasureId } from "../levy/measure-ids"
 import type { ThLevyProfile } from "../levy/profile-types"
+import { type ThFilingStatus, ThTaxField } from "../types"
 import { toSatang } from "../units"
 import { levyValues, simTallies } from "./levy-sim"
 
@@ -48,6 +49,15 @@ function scenario(levy: Levy): Scenario {
 			},
 		],
 	}
+}
+
+function fieldOf(run: () => unknown): string | undefined {
+	try {
+		run()
+	} catch (error) {
+		return error instanceof TaxValidationError ? error.field : String(error)
+	}
+	return undefined
 }
 
 function dueOf(profile: ThLevyProfile, income: Array<[string, number]>): number {
@@ -120,6 +130,15 @@ describe("emitThLevy", () => {
 		expect(values.get(ThLevyMeasureId.TotalTax)).toBe(toSatang(36_500))
 		expect(values.get(ThLevyMeasureId.NetTaxPayable)).toBe(toSatang(21_500))
 		expect(values.get(ThLevyMeasureId.RegularTax)).toBe(toSatang(21_500))
+	})
+
+	it("refuses an unknown filingStatus instead of reading it as single", () => {
+		for (const filingStatus of ["bogus", "SINGLE", ""] as const) {
+			const field = fieldOf(() =>
+				emitThLevy({ filingStatus: filingStatus as unknown as ThFilingStatus }),
+			)
+			expect(field).toBe(ThTaxField.FilingStatus)
+		}
 	})
 
 	it("propagates profile validation failures at emit time", () => {

@@ -82,6 +82,7 @@ async function draftEntry(
 	if (isAppError(pulled)) return pulled
 	const loaded = await loadSpace(session.db, spaceId, session.keys, depsOf(session))
 	if (isAppError(loaded)) return loaded
+	if (loaded.state.deleted) return fail("sync_space_deleted")
 	const state = loaded.state.logState
 	if (!wanted(state)) return "skipped"
 	const draft = checkDraft(state, { author: session.keys.accountId, kind, body })

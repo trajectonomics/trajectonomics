@@ -28,9 +28,15 @@ interface Props {
 	/** The short label the summary shows for the reading Language ("EN", "ไทย"). */
 	readonly currentLabel: string
 	readonly choices: readonly Choice[]
+	/**
+	 * Whether the disclosure carries the menu script below. Off keeps the native disclosure and ships
+	 * nothing, for a page that must run no script at all: the Site's Join page, whose address carries an
+	 * invite secret (#1518). Every other page keeps the script.
+	 */
+	readonly script?: boolean
 }
 
-const { summaryLabel, currentLabel, choices } = Astro.props
+const { summaryLabel, currentLabel, choices, script = true } = Astro.props
 ---
 
 <details class="header-menu" data-header-menu>
@@ -65,8 +71,10 @@ const { summaryLabel, currentLabel, choices } = Astro.props
 	hover holds the menu open never toggles it shut; tabbing out closes it, so no visitor is left
 	behind a panel; and a touch screen, which has no pointerleave, is dismissed by an outside tap.
 */}
-<script is:inline>
-	;(() => {
+{
+	script ? (
+		<script is:inline>
+			;(() => {
 		const menus = [...document.querySelectorAll("details[data-header-menu]")]
 		if (menus.length === 0) return
 
@@ -139,5 +147,7 @@ const { summaryLabel, currentLabel, choices } = Astro.props
 				hoverOpened = false
 			})
 		}
-	})()
-</script>
+			})()
+		</script>
+	) : null
+}
