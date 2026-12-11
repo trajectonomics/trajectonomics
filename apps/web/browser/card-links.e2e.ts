@@ -3,7 +3,7 @@ import { openDemo } from "./demo"
 
 // A card's heading link stretches over the card. A keyboard focus must show its ring around the card,
 // and the card's own figures are part of that link: clicking a compact amount follows it (#826). The exact
-// figure stays reachable in the amount's title and screen-reader text, and in the card's Details.
+// figure stays reachable in Details and in the screen-reader text.
 
 test("a keyboard-focused card link draws its ring around the card", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
