@@ -33,6 +33,61 @@ describe("configFrom", () => {
 		expect(result.ok).toBe(true)
 	})
 
+	test("a machine client replaces the static relay token in platform mode", () => {
+		const result = configFrom(
+			env({
+				MCP_RELAY_TOKEN: "",
+				MCP_CLIENT_KEY_HEX: "ef".repeat(32),
+				MCP_CLIENT_KID: "mcp-reader-1",
+			}),
+		)
+		expect(result.ok).toBe(true)
+		if (result.ok) {
+			expect(result.config.relayToken).toBeUndefined()
+			expect(result.config.machineClient?.kid).toBe("mcp-reader-1")
+			expect(result.config.machineClient?.tokenEndpoint).toBe(
+				"https://platform.trajectonomics.com/api/auth/oauth2/token",
+			)
+			expect(result.config.machineClient?.seed).toHaveLength(32)
+		}
+	})
+
+	test("a static token and a client key together are a problem, as is a key in none mode", () => {
+		const both = configFrom(
+			env({ MCP_CLIENT_KEY_HEX: "ef".repeat(32), MCP_CLIENT_KID: "mcp-reader-1" }),
+		)
+		expect(both.ok).toBe(false)
+		if (!both.ok) expect(both.errors.join("\n")).toContain("not both")
+
+		const none = configFrom(
+			env({
+				MCP_RELAY_AUTH: "none",
+				MCP_RELAY_TOKEN: "",
+				MCP_CLIENT_KEY_HEX: "ef".repeat(32),
+				MCP_CLIENT_KID: "mcp-reader-1",
+			}),
+		)
+		expect(none.ok).toBe(false)
+		if (!none.ok) expect(none.errors.join("\n")).toContain("platform mode")
+	})
+
+	test("a client key without its kid, or with a plain-http endpoint, is a problem", () => {
+		const noKid = configFrom(env({ MCP_RELAY_TOKEN: "", MCP_CLIENT_KEY_HEX: "ef".repeat(32) }))
+		expect(noKid.ok).toBe(false)
+		if (!noKid.ok) expect(noKid.errors.join("\n")).toContain("MCP_CLIENT_KID")
+
+		const plain = configFrom(
+			env({
+				MCP_RELAY_TOKEN: "",
+				MCP_CLIENT_KEY_HEX: "ef".repeat(32),
+				MCP_CLIENT_KID: "mcp-reader-1",
+				MCP_TOKEN_ENDPOINT: "http://example.com/token",
+			}),
+		)
+		expect(plain.ok).toBe(false)
+		if (!plain.ok) expect(plain.errors.join("\n")).toContain("MCP_TOKEN_ENDPOINT")
+	})
+
 	test("every problem is reported at once, and no secret value leaks into one", () => {
 		const result = configFrom({
 			MCP_RELAY_URL: "http://example.com",

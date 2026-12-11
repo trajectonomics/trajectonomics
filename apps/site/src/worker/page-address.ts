@@ -35,10 +35,6 @@ export const PAGE_ADDRESSES: readonly PageAddress[] = Object.freeze([
 /** The prefix the Site answered at before it had one address: English moved to the root (ADR 0020). */
 const OLD_ENGLISH_PREFIX = `/${ROOT_LANGUAGE}`
 
-/** The Thai blog's address on the Site, and the blog's own address for the same front page (blog ADR 0003). */
-const THAI_BLOG_ADDRESS = "/th/blog"
-const BLOG_THAI_ADDRESS = "/blog/th/"
-
 /** The status an old prefix, or an address without its slash, answers with. */
 const MOVED_STATUS = 301
 
@@ -77,26 +73,6 @@ export function movedToAddress(url: URL): Response {
 	const location =
 		pageAt(address)?.language === ROOT_LANGUAGE ? `${address}${url.search}` : CLEAN_URL
 	return new Response(null, { status: MOVED_STATUS, headers: { Location: location } })
-}
-
-/** Whether a path is the Thai blog's old `/th/blog` address, which the blog serves under `/blog/th/`. */
-export function isThaiBlogAddress(pathname: string): boolean {
-	return pathname === THAI_BLOG_ADDRESS || pathname.startsWith(`${THAI_BLOG_ADDRESS}/`)
-}
-
-/**
- * The temporary 302 the Thai blog's `/th/blog` address answers until `apps/blog` mounts `/th/blog*`,
- * with `no-store` so browsers never cache a redirect that would loop once the blog Worker takes over.
- */
-export function movedToBlog(url: URL): Response {
-	const rest = url.pathname.slice(THAI_BLOG_ADDRESS.length).replace(/^\//, "")
-	return new Response(null, {
-		status: CHOICE_STATUS,
-		headers: {
-			Location: `${BLOG_THAI_ADDRESS}${rest}${url.search}`,
-			"Cache-Control": CHOICE_CACHE_CONTROL,
-		},
-	})
 }
 
 /** A page address without its slash reaches the address the Worker answers, in the same Language. */

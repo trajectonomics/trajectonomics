@@ -1,4 +1,5 @@
 import type { PlanCatalog } from "@trajectonomics/data-collector/tier-catalog"
+import type { TableRow } from "./table"
 import { estimateFactor, type TierCell, type TierFigures } from "./tier-cells"
 import { catalogTier, estimateCell, measuredCells } from "./tier-scale"
 import type { MeasuredTier, PeakWindowKey } from "./types"
@@ -14,12 +15,15 @@ const WINDOWS: readonly PeakWindowKey[] = ["fiveHours", "sevenDays", "thirtyDays
 /**
  * The three figures a picked tier shows: its measured figures when we have them, otherwise
  * estimates scaled from a measured tier, otherwise nothing when the vendor states no multiplier.
+ * `rowsByWindow` carries this plan's table rows for each window, so a tier scaled by our usage
+ * mix uses that window's own mix; a window with no rows keeps the "not stated" behaviour.
  */
 export function tierFigures(
 	plan: FigurePlan,
 	picked: string | null,
 	measured: readonly MeasuredTier[],
 	catalog: PlanCatalog | null | undefined,
+	rowsByWindow: Partial<Record<PeakWindowKey, readonly TableRow[]>> = {},
 ): TierFigures {
 	const exact = measured.find((entry) => entry.tier === picked)
 	const pickedTier = catalog ? catalogTier(catalog, picked) : null
@@ -29,7 +33,7 @@ export function tierFigures(
 			: { kind: "measured", tier: picked, cells: measuredCells(exact) }
 	}
 	const estimate = (key: PeakWindowKey): TierCell =>
-		estimateCell(pickedTier, plan.tier, measured, catalog, key)
+		estimateCell(pickedTier, plan.tier, measured, catalog, key, rowsByWindow[key] ?? [])
 	const cells =
 		exact === undefined
 			? {

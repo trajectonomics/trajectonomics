@@ -10,6 +10,7 @@ export const ENGLISH_LIVE_DEMO = Object.freeze({
 	liveDemoZoomIn: "Zoom in",
 	liveDemoZoomReset: "reset zoom",
 	liveDemoStart: "Try the app",
+	liveDemoLoading: "Loading…",
 	liveDemoOpen: "Open full screen",
 	liveDemoFrameTitle: "OpenRetire with sample data",
 })

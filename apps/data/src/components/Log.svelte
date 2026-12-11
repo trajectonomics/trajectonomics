@@ -16,7 +16,7 @@ import {
 	resolveBucket,
 } from "../lib/period"
 import { logViewSearch, readAsOf, readLogView } from "../lib/query"
-import { LOG_PATH } from "../lib/site"
+import { LOG_PATH, METHOD_PATH } from "../lib/site"
 import { usageTable } from "../lib/table"
 import { utcDay } from "../lib/window"
 import FreshnessLine from "./FreshnessLine.svelte"
@@ -151,7 +151,11 @@ function chooseBucket(bucket: BucketKind): void {
 		</div>
 	{:else if state.usage !== null && usageRows.length === 0}
 		<div class="state-panel">
-			<p>No usage in this period yet</p>
+			<p>
+				No usage in this period yet{#if days !== null} ({periodEntry(state.period).label}: {days.from}
+					to {days.to}){/if}{#if state.requestedAsOf !== null} · as of {state.requestedAsOf}{/if}.
+				<a href={liveHref}>Live view</a> · <a href={METHOD_PATH}>Method</a>
+			</p>
 			<button class="retry-button" type="button" onclick={() => void state.load()}>Retry</button>
 		</div>
 	{:else if days !== null}

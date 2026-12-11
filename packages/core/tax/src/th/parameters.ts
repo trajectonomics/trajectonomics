@@ -9,6 +9,10 @@ import type { ThParameters } from "./parameters-types"
 /**
  * Thailand Statutory Tax Parameters for Tax Year 2026 (Revenue Code ภ.ง.ด.90/91).
  *
+ * `taxYear` (2026) is the latest sourced year for `th`: a requested year is
+ * compared against it (see `th.taxYear`), and no later year has sourced
+ * parameters yet (ADR 0011).
+ *
  * @statute Thailand Revenue Code Sections 40, 42 bis, 47, 47 bis, 48(1)–(5); Royal Decree No. 11;
  * Act No. 44 (B.E. 2560) s.12 and Royal Decree No. 470 s.4 for the bracket schedule.
  */

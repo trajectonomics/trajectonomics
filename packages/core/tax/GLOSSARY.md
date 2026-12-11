@@ -21,11 +21,11 @@ A self-contained statutory ruleset for a specific Jurisdiction across supported 
 _Avoid_: Calculator, plugin, engine instance
 
 **Tax Year**:
-The statutory calendar period (e.g., `2026`) whose brackets, caps, exemptions, and rates govern a filing.
+The statutory calendar period (e.g., `2026`) whose brackets, caps, exemptions, and rates govern a filing. On the `th` system, `taxYear` names the latest sourced year — 2026 today, said by `th.taxYear` and `TH_2026_PARAMETERS.taxYear` — so a requested year is compared against that value before it is relied on. `calculateThTax` accepts only that year; in a projection (ADR 0011), a year with no sourced parameters of its own uses the latest sourced year's rules.
 _Avoid_: Fiscal year, current year
 
 **Minor Unit**:
-The smallest indivisible integer subunit of an ISO 4217 currency (such as `satang` for `THB` or `cent` for `USD`) in which all internal monetary arithmetic is performed.
+The smallest indivisible integer subunit of an ISO 4217 currency (such as `satang` for `THB` or `cent` for `USD`) in which all internal monetary arithmetic is performed. Amounts enter in major units and are rounded to the nearest minor unit, half away from zero, so sub-satang (or sub-cent) input is silently rounded rather than rejected.
 _Avoid_: Float, decimal amount
 
 **Statutory Cap**:
@@ -37,7 +37,7 @@ The standardized output envelope produced by any Tax System, containing top-leve
 _Avoid_: Tax response, calculation summary
 
 **Bracket Walk**:
-Where a Thai net taxable income sits in the Section 48(1) schedule (`thBracketWalk`): one slice per bracket with the income inside it and its tax, the marginal rate and the income left before the next bracket. Its marginal rate is the rate of the bracket the last satang of the income falls in, so an income exactly on a bracket's upper edge is in the bracket the edge closes, with nothing left. This differs from the marginal rate of a Tax Result, which is the rate of the next unit (income plus one) and so is the next bracket's rate on an edge.
+Where a Thai net taxable income sits in the Section 48(1) schedule (`thBracketWalk`): one slice per bracket with the income inside it and its tax, the marginal rate and the income left before the next bracket. Units: satang in, satang out, so convert a Tax Result's major-unit figures first. Its marginal rate is the rate of the bracket the last satang of the income falls in, so an income exactly on a bracket's upper edge is in the bracket the edge closes, with nothing left. This differs from the marginal rate of a Tax Result, which is the rate of the next unit (income plus one) and so is the next bracket's rate on an edge.
 _Avoid_: Marginal rate, bracket evaluation
 
 **Breakdown**:

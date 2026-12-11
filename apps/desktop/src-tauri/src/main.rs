@@ -10,19 +10,24 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::{RunEvent, Url, WebviewUrl, WebviewWindow};
 use traj_desktop_supervisor::navigate::{self, Navigation};
 use traj_desktop_supervisor::{
-    LocateError, StartError, Supervisor, dashboard_args, dashboard_args_without_household,
-    is_dashboard_title, locate_traj, retry_without_household,
+    LocateError, StartError, StartPageError, Supervisor, dashboard_args,
+    dashboard_args_without_household, is_dashboard_title, locate_error, locate_traj, message_error,
+    retry_without_household, start_error,
 };
 
 mod feedback;
+mod retry;
 
 struct Shared {
     supervisor: Mutex<Option<Supervisor>>,
     shutting_down: AtomicBool,
-    pending_error: Mutex<Option<String>>,
+    /// Whether a start worker is running, so "Try again" cannot start a second one.
+    starting: AtomicBool,
+    pending_error: Mutex<Option<StartPageError>>,
     loopback: Mutex<Option<Url>>,
     /// The `traj` the worker located; feedback runs the same binary the Dashboard does.
     traj: Mutex<Option<PathBuf>>,
+    smoke: bool,
 }
 
 fn is_executable(path: &Path) -> bool {
@@ -36,33 +41,6 @@ fn is_executable(path: &Path) -> bool {
     #[cfg(not(unix))]
     {
         path.is_file()
-    }
-}
-
-/// The help page the splash links to when the Dashboard cannot open.
-const DOCS_URL: &str = "https://trajectonomics.com/docs";
-
-/// The one plain sentence the splash shows for a locate failure: no paths, flags or detail.
-/// The detail itself goes to stderr (see the call sites), where only a developer reads it.
-fn plain_locate_error(error: &LocateError) -> &'static str {
-    match error {
-        LocateError::NotFound => {
-            "OpenRetire could not find its bundled engine. Reinstall OpenRetire."
-        }
-        LocateError::OverrideNotExecutable(_) => {
-            "OpenRetire found its engine but could not run it."
-        }
-    }
-}
-
-/// The one plain sentence the splash shows for a start failure, by kind: no exit codes,
-/// stderr dumps or paths.
-fn plain_start_error(error: &StartError) -> &'static str {
-    match error {
-        StartError::Spawn(_) => "OpenRetire could not start on this computer.",
-        StartError::Exited { .. } => "OpenRetire closed before the Dashboard was ready.",
-        StartError::Timeout { .. } => "OpenRetire took too long to start.",
-        StartError::Stopped => "OpenRetire was stopped before the Dashboard was ready.",
     }
 }
 
@@ -93,21 +71,28 @@ fn shutdown(shared: &Shared) {
     }
 }
 
-fn error_script(message: &str) -> String {
-    let message = serde_json::to_string(message)
-        .unwrap_or_else(|_| "\"OpenRetire could not start on this computer.\"".to_owned());
-    let docs = serde_json::to_string(DOCS_URL)
-        .unwrap_or_else(|_| "\"https://trajectonomics.com/docs\"".to_owned());
-    // The sentence, the help link and the next step are built with DOM APIs and textContent
-    // only: nothing interpolated is ever parsed as markup.
+/// Hand one failed start to the loading page (`ui/index.js`): the next step, the detail
+/// behind Details, and the install link where there is one. Serialised as JSON, so no part
+/// of the failure can break out of the script.
+fn error_script(page_error: &StartPageError) -> String {
+    let payload = serde_json::json!({
+        "message": page_error.next_step,
+        "detail": page_error.detail,
+        "linkUrl": page_error.link_url,
+        "linkLabel": page_error.link_label,
+    })
+    .to_string();
     format!(
-        r##"(() => {{ const apply = () => {{ const heading = document.getElementById('heading'); if (heading) heading.textContent = "OpenRetire couldn't open"; const e = document.getElementById('error'); if (e) {{ e.textContent = ''; const sentence = document.createElement('p'); sentence.textContent = {message}; e.appendChild(sentence); const help = document.createElement('p'); const link = document.createElement('a'); link.href = {docs}; link.textContent = 'OpenRetire help'; help.appendChild(link); e.appendChild(help); const again = document.createElement('p'); again.textContent = 'Close this window and open OpenRetire again.'; e.appendChild(again); }} if (document.body) document.body.classList.add('failed'); }}; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', apply) : apply(); }})()"##
+        "(() => {{ const payload = {payload}; const apply = () => {{ if (window.__openRetireStartError) {{ window.__openRetireStartError(payload); }} else {{ const e = document.getElementById('error-next'); if (e) e.textContent = payload.message; const box = document.getElementById('error'); if (box) box.hidden = false; document.body && document.body.classList.add('failed'); }} }}; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', apply, {{ once: true }}) : apply(); }})()"
     )
 }
 
-fn report(shared: &Shared, window: &WebviewWindow<tauri::Wry>, smoke: bool, message: &str) {
-    if smoke {
-        eprintln!("smoke: failed {message}");
+fn report(shared: &Shared, window: &WebviewWindow<tauri::Wry>, page_error: StartPageError) {
+    if shared.smoke {
+        eprintln!("smoke: failed {}", page_error.next_step);
+        if let Some(detail) = &page_error.detail {
+            eprintln!("{detail}");
+        }
         let _ = io::stderr().flush();
         shutdown(shared);
         std::process::exit(2);
@@ -115,8 +100,8 @@ fn report(shared: &Shared, window: &WebviewWindow<tauri::Wry>, smoke: bool, mess
     *shared
         .pending_error
         .lock()
-        .unwrap_or_else(|error| error.into_inner()) = Some(message.to_owned());
-    let _ = window.eval(error_script(message));
+        .unwrap_or_else(|error| error.into_inner()) = Some(page_error.clone());
+    let _ = window.eval(error_script(&page_error));
 }
 
 fn is_app_origin(url: &Url) -> bool {
@@ -178,15 +163,15 @@ fn watch_signals(shared: Arc<Shared>) {
     });
 }
 
-fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
+fn run_worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>) {
     if shared.shutting_down.load(Ordering::SeqCst) {
         return;
     }
     let traj = match locate_app_traj() {
         Ok(path) => path,
         Err(error) => {
-            eprintln!("openretire locate failed: {error}");
-            return report(&shared, &window, smoke, plain_locate_error(&error));
+            report(&shared, &window, locate_error(&error));
+            return;
         }
     };
     *shared
@@ -220,8 +205,8 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
     let mut supervisor = match spawn(&dashboard_args(today)) {
         Some(Ok(supervisor)) => supervisor,
         Some(Err(error)) => {
-            eprintln!("openretire spawn failed: {error}");
-            return report(&shared, &window, smoke, plain_start_error(&error));
+            report(&shared, &window, start_error(&error));
+            return;
         }
         None => return,
     };
@@ -233,13 +218,12 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                 let url = match Url::parse(&ready) {
                     Ok(url) => url,
                     Err(error) => {
-                        eprintln!("openretire ready line gave an invalid URL: {error}");
-                        return report(
+                        report(
                             &shared,
                             &window,
-                            smoke,
-                            "OpenRetire could not open the Dashboard.",
+                            message_error(&format!("The Dashboard gave an invalid URL: {error}")),
                         );
+                        return;
                     }
                 };
                 *shared
@@ -247,12 +231,17 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                     .lock()
                     .unwrap_or_else(|error| error.into_inner()) = Some(url.clone());
                 if let Err(error) = window.navigate(url) {
-                    eprintln!("could not open the Dashboard: {error}");
+                    // The page never opened: stop the Dashboard and clear the slot, so
+                    // "Try again" can start it again instead of refusing as already open.
+                    let _ = supervisor.stop(Duration::from_secs(5));
+                    *shared
+                        .loopback
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner()) = None;
                     report(
                         &shared,
                         &window,
-                        smoke,
-                        "OpenRetire could not open the Dashboard.",
+                        message_error(&format!("Could not open the Dashboard: {error}")),
                     );
                 }
                 return;
@@ -270,37 +259,53 @@ fn worker(window: WebviewWindow<tauri::Wry>, shared: Arc<Shared>, smoke: bool) {
                     supervisor = match spawn(&dashboard_args_without_household(today)) {
                         Some(Ok(supervisor)) => supervisor,
                         Some(Err(error)) => {
-                            eprintln!("openretire spawn failed: {error}");
-                            return report(&shared, &window, smoke, plain_start_error(&error));
+                            report(&shared, &window, start_error(&error));
+                            return;
                         }
                         None => return,
                     };
                     continue;
                 }
-                eprintln!("openretire did not start: {error}");
-                let message = match &error {
-                    StartError::Exited { stderr, .. } if stderr.contains("ledger_missing") => {
-                        "There is no ledger yet. The help page shows how to create one."
-                    }
-                    _ => return report(&shared, &window, smoke, plain_start_error(&error)),
-                };
-                report(&shared, &window, smoke, message);
+                report(&shared, &window, start_error(&error));
                 return;
             }
         }
     }
 }
 
+/// Run the start worker once, unless one is already running. The first launch and
+/// "Try again" share this one gate, so no path can start two workers at once.
+fn spawn_worker(shared: Arc<Shared>, window: WebviewWindow<tauri::Wry>) -> bool {
+    if shared
+        .starting
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return false;
+    }
+    *shared
+        .pending_error
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) = None;
+    std::thread::spawn(move || {
+        run_worker(window, Arc::clone(&shared));
+        shared.starting.store(false, Ordering::SeqCst);
+    });
+    true
+}
+
 fn main() {
+    let smoke =
+        std::env::var_os("TRAJ_DESKTOP_SMOKE").as_deref() == Some(std::ffi::OsStr::new("1"));
     let shared = Arc::new(Shared {
         supervisor: Mutex::new(None),
         shutting_down: AtomicBool::new(false),
+        starting: AtomicBool::new(false),
         pending_error: Mutex::new(None),
         loopback: Mutex::new(None),
         traj: Mutex::new(None),
+        smoke,
     });
-    let smoke =
-        std::env::var_os("TRAJ_DESKTOP_SMOKE").as_deref() == Some(std::ffi::OsStr::new("1"));
 
     #[cfg(unix)]
     watch_signals(Arc::clone(&shared));
@@ -321,7 +326,8 @@ fn main() {
         .manage(Arc::clone(&shared))
         .invoke_handler(tauri::generate_handler![
             feedback::send_feedback,
-            feedback::feedback_context
+            feedback::feedback_context,
+            retry::retry_start
         ])
         .on_menu_event(|app, event| {
             if event.id() == "send-feedback" {
@@ -411,7 +417,7 @@ fn main() {
                         .build()?;
 
                 app.handle().set_menu(send_feedback_menu(app.handle())?)?;
-                std::thread::spawn(move || worker(window, worker_shared, smoke));
+                let _ = spawn_worker(worker_shared, window);
                 Ok(())
             }
         })

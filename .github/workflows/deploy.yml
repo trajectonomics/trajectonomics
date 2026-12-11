@@ -43,7 +43,7 @@ on:
       app:
         description: Which worker to deploy.
         type: choice
-        options: [all, site, docs, blog, data, auth, intake, relay, openjot]
+        options: [all, site, docs, blog, data, auth, intake, relay, openjot, mcp]
         default: all
 
 permissions:
@@ -77,7 +77,7 @@ jobs:
               exit 1
             fi
             case "$APP" in
-            all) apps='["site","docs","blog","data","auth","intake","relay","openjot"]' ;;
+            all) apps='["site","docs","blog","data","auth","intake","relay","openjot","mcp"]' ;;
             *) apps="[\"$APP\"]" ;;
             esac
           else
@@ -94,11 +94,11 @@ jobs:
             # own folder is unchanged.
             site_shared=(apps/web apps/cli/src packages/core apps/openjot/src apps/openjot/static apps/openjot/docs apps/openjot/package.json apps/openjot/svelte.config.js apps/openjot/vite.config.js apps/openjot/turbo.json apps/openjot/scripts)
             apps='[]'
-            for app in site docs blog data auth intake relay; do
+            for app in site docs blog data auth intake relay mcp; do
               paths=("apps/$app" "${shared[@]}")
               if [ "$app" = "site" ]; then paths+=("${site_shared[@]}"); fi
-              # The relay bundles packages/sync-core, so a change there redeploys it too.
-              if [ "$app" = "relay" ]; then paths+=(packages/sync-core); fi
+              # The relay and the MCP server bundle packages/sync-core, so a change there redeploys them too.
+              if [ "$app" = "relay" ] || [ "$app" = "mcp" ]; then paths+=(packages/sync-core); fi
               if [ -n "$(git diff --name-only "$base" "$SHA" -- "${paths[@]}")" ]; then
                 apps=$(jq -c --arg app "$app" '. + [$app]' <<<"$apps")
               fi
@@ -244,3 +244,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler deploy
+
+      # /healthz answers before the config is read; an unauthenticated POST /mcp answers 401 only
+      # once the Worker's settings parse, so a missing MCP secret stops here too.
+      - name: Check the MCP server answers
+        if: matrix.app == 'mcp'
+        run: |
+          curl -fsS --max-time 10 --retry 24 --retry-delay 10 --retry-all-errors https://mcp.trajectonomics.com/healthz
+          status=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST https://mcp.trajectonomics.com/mcp)
+          test "$status" = 401 || { echo "::error::POST /mcp answered $status, not 401"; exit 1; }

@@ -5,6 +5,7 @@
  *   bun run clients:sql      # migrations/0003_oauth_clients.sql (history, frozen)
  *   bun run clients:openjot  # migrations/0007_openjot_client.sql
  *   bun run clients:canary   # migrations/0011_sync_canary_client.sql
+ *   bun run clients:mcp      # migrations/0013_mcp_client.sql
  *
  * Production keeps `clientPrivileges` closed, so the first-party clients cannot be registered over
  * HTTP. A committed migration is history; a later manifest change ships as a new numbered file with
@@ -19,10 +20,13 @@ import {
 	CLIENTS_0003,
 	CLIENTS_0007,
 	CLIENTS_0011,
+	CLIENTS_0013,
+	MCP_SEEDED_AT,
 	OPENJOT_SEEDED_AT,
 	RESOURCES_0003,
 	RESOURCES_0007,
 	RESOURCES_0011,
+	RESOURCES_0013,
 	SEEDED_AT,
 } from "./clients-sql"
 
@@ -52,6 +56,16 @@ const TARGETS: Readonly<Record<string, Target>> = {
 				resources: RESOURCES_0011,
 				createdAt: CANARY_SEEDED_AT,
 				command: "bun run clients:canary",
+			}),
+	},
+	"0013": {
+		out: "migrations/0013_mcp_client.sql",
+		sql: () =>
+			clientsSql({
+				clients: CLIENTS_0013,
+				resources: RESOURCES_0013,
+				createdAt: MCP_SEEDED_AT,
+				command: "bun run clients:mcp",
 			}),
 	},
 }

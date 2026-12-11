@@ -21,6 +21,7 @@ export type RelayClient = {
 export function relayClientOf(input: {
 	readonly origin: string
 	readonly token?: string
+	readonly tokenSource?: () => Promise<string>
 	readonly fetchFn?: typeof fetch
 }): RelayClient {
 	const fetchFn = input.fetchFn ?? fetch
@@ -31,7 +32,11 @@ export function relayClientOf(input: {
 	}
 }
 
-type Wire = { readonly origin: string; readonly token?: string }
+type Wire = {
+	readonly origin: string
+	readonly token?: string
+	readonly tokenSource?: () => Promise<string>
+}
 
 async function readLog(
 	fetchFn: typeof fetch,
@@ -88,7 +93,8 @@ async function call(
 	body?: unknown,
 ): Promise<unknown> {
 	const headers: Record<string, string> = { accept: "application/json" }
-	if (wire.token !== undefined) headers["authorization"] = `Bearer ${wire.token}`
+	const token = wire.tokenSource !== undefined ? await wire.tokenSource() : wire.token
+	if (token !== undefined) headers["authorization"] = `Bearer ${token}`
 	if (body !== undefined) headers["content-type"] = "application/json"
 	const init: RequestInit = {
 		method,

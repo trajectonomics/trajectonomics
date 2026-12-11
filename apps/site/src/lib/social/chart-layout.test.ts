@@ -78,10 +78,10 @@ describe("the category line above the home card", () => {
 
 describe("the date the home card writes on the curve", () => {
 	it("puts the knee at the FI date's own share of the demo's time axis", () => {
-		const knee = daysBetween([2026, 2, 31], [2041, 7, 1])
+		const knee = daysBetween([2026, 2, 31], [2055, 3, 1])
 		const axis = daysBetween([2026, 2, 31], [2066, 2, 31])
 		expect(KNEE_FRACTION).toBeCloseTo(knee / axis, 12)
-		expect(KNEE_FRACTION).toBeCloseTo(0.38, 2)
+		expect(KNEE_FRACTION).toBeCloseTo(0.725, 3)
 	})
 
 	it("maps the axis's two ends to zero and one", () => {
@@ -91,8 +91,8 @@ describe("the date the home card writes on the curve", () => {
 	})
 
 	it("names the month in the Language's own short names, with the Gregorian year", () => {
-		expect(shortMonthYear("2041-08-01", dictionaryFor("en").shareMonths)).toBe("Aug 2041")
-		expect(shortMonthYear("2041-08-01", dictionaryFor("th").shareMonths)).toBe("ส.ค. 2041")
+		expect(shortMonthYear("2055-04-01", dictionaryFor("en").shareMonths)).toBe("Apr 2055")
+		expect(shortMonthYear("2055-04-01", dictionaryFor("th").shareMonths)).toBe("เม.ย. 2055")
 	})
 
 	it("writes every month from January to December with its own name", () => {

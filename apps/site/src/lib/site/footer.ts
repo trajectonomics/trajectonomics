@@ -58,6 +58,7 @@ export function organisationFooterColumns(
 		{
 			label: dictionary.footerMoreLabel,
 			links: [
+				{ text: dictionary.footerPlatformLink, href: localizedPath(language, PLATFORM_PATH) },
 				{ text: dictionary.footerDocsLink, href: DOCS_PATH },
 				{ text: dictionary.footerBlogLink, href: blogPathFor(language) },
 				{ text: dictionary.footerDataLink, href: DATA_PATH },

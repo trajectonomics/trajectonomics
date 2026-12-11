@@ -172,6 +172,78 @@ fn the_log_step_stops_the_run_only_when_the_log_is_unreachable() {
 /// The note B writes in the household, which the relay must never hold as text.
 const B_NOTE: &str = "bob-needle-1357";
 
+/// The note a second phone of the same account writes in the personal space.
+const PERSONAL_NOTE: &str = "personal note the relay must not read";
+
+#[test]
+fn a_phones_run_reads_its_personal_log_like_the_cli() {
+    let root = Root::new();
+    let net = share_net();
+    let a = root.phone("a");
+    turn_on_account(&net, &a, TOKEN_A);
+    ok0(&net, &a, "sync");
+    let personal_id = ok0(&net, &a, "spaces")["spaces"][0]["spaceId"]
+        .as_str()
+        .expect("the personal space first")
+        .to_string();
+
+    // A second phone of the same account joins the personal space and writes a record there.
+    let a2 = root.phone("a2");
+    ok(
+        &net,
+        &a2,
+        "add-phone",
+        &json!({"relayUrl": ORIGIN, "token": TOKEN_A, "password": PASSWORD}),
+    );
+    ok0(&net, &a2, "sync");
+    sql(
+        &net,
+        &a2,
+        &format!(
+            "INSERT INTO accounts (id, name_en, name_th, kind, bank_code, color, uses_shared_album, enabled)
+               VALUES ('bank_test', 'Test Bank', 'x', 'bank', '999', '#111111', 1, 1);
+             INSERT INTO categories (id, name_en, name_th, kind, icon, color, is_system, sort_order, archived)
+               VALUES ('cat_test', 'Test cat', 'x', 'spending', 'x', '#222222', 0, 3, 0);
+             INSERT INTO records (id, kind, amount_satang, currency, local_date, local_time, account_id, category_id,
+                  payee_raw, payee_normalized, note, source, parse_status, is_reviewed, category_confirmed, created_at, updated_at)
+               VALUES ('rec_p1', 'spending', 4321, 'THB', '2026-01-04', '08:30', 'bank_test', 'cat_test', 'Cafe', 'cafe',
+                  '{PERSONAL_NOTE}', 'manual', 'ok', 1, 1, '2026-01-04T01:30:00.000Z', '2026-01-04T01:30:00.000Z');"
+        ),
+    );
+    ok0(&net, &a2, "sync");
+    ok0(&net, &a, "sync");
+
+    // A's next run reads the personal space's whole log in its log step, as the CLI reads every
+    // live space's log each cycle (#1520). Before the fix the personal pass skipped the log step.
+    net.clear_read_logs();
+    ok0(&net, &a, "sync");
+    assert!(
+        !net.read_logs_for(&[personal_id.clone()]).is_empty(),
+        "A's run read the personal log"
+    );
+    assert!(
+        snapshot(&a).contains(&format!("record|rec_p1|{PERSONAL_NOTE}|4321")),
+        "the second phone's record reached A: {:?}",
+        snapshot(&a)
+    );
+
+    // An unreachable personal log stops the run, like a shared space's; the next run recovers.
+    net.set_log_down(&personal_id, true);
+    let stopped = ok0(&net, &a, "sync");
+    assert_eq!(
+        stopped["status"]["problem"], "relay-unreachable",
+        "{}",
+        stopped["status"]
+    );
+    net.set_log_down(&personal_id, false);
+    let again = ok0(&net, &a, "sync");
+    assert_ne!(again["status"]["state"], "problem", "{}", again["status"]);
+    assert!(
+        !contains(&net.stored_bytes(), PERSONAL_NOTE),
+        "the relay holds the personal note as text"
+    );
+}
+
 /// A household with B admitted as a writer and settled in it, as A's phone holds it.
 fn household_with_b(root: &Root, net: &Net) -> (PathBuf, PathBuf, String) {
     let (a, b, household_id, invite_id, _link, b_safety, a_code) =

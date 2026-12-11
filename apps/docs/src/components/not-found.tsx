@@ -22,6 +22,17 @@ export function NotFound(props: ProviderProps) {
 						<a className="text-fd-foreground underline" href={`${DOCS_BASE_PATH}/`}>
 							Docs Portal
 						</a>
+						, start with the{" "}
+						<a className="text-fd-foreground underline" href={`${DOCS_BASE_PATH}/cli/`}>
+							Quickstart
+						</a>
+						, or read{" "}
+						<a
+							className="text-fd-foreground underline"
+							href={`${DOCS_BASE_PATH}/cli/installation/`}
+						>
+							Installation
+						</a>
 						.
 					</p>
 				</div>

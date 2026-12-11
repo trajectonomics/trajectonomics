@@ -43,7 +43,11 @@ export function ringVisible(page: Page): Promise<boolean> {
 	})
 }
 
-/** The control the focused element is, by tag, href and accessible name; `none` when nothing is. */
+/**
+ * The control the focused element is, by tag, href, accessible name and landmark; `none` when
+ * nothing is. The landmark matters: the header and the footer can link the same page under the
+ * same name (Platform), and those are two controls a keyboard visitor reaches separately.
+ */
 export function focusedControl(page: Page): Promise<string> {
 	return page.evaluate(() => {
 		const focused = document.activeElement
@@ -51,7 +55,8 @@ export function focusedControl(page: Page): Promise<string> {
 		const href = focused.getAttribute("href") ?? ""
 		// The accessible name, not the text: two controls with the same text can have different names.
 		const name = focused.getAttribute("aria-label") ?? focused.textContent ?? ""
-		return `${focused.tagName}:${href}:${name.trim()}`
+		const landmark = focused.closest("header, footer, main")?.tagName ?? ""
+		return `${focused.tagName}:${href}:${name.trim()}:${landmark}`
 	})
 }
 

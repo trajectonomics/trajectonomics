@@ -103,6 +103,18 @@
 	visibility: hidden;
 }
 
+/*
+ * While the frame loads, the still recedes behind the facade's loading label (#950): the label changes
+ * in the script, and this dims the picture around it, with no animation to settle under reduced motion.
+ */
+.live-viewport[data-live-loading] .live-poster {
+	opacity: 0.65;
+}
+
+.live-viewport[data-live-loading] .live-start {
+	opacity: 0.75;
+}
+
 /* The frame takes the focus from the facade, so it shows the ring the facade had, inside the clipped box. */
 .live-viewport iframe:focus-visible {
 	outline: 2px solid var(--ds-color-ring);

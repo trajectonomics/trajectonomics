@@ -7,10 +7,13 @@ import {
 	CLIENTS_0003,
 	CLIENTS_0007,
 	CLIENTS_0011,
+	CLIENTS_0013,
+	MCP_SEEDED_AT,
 	OPENJOT_SEEDED_AT,
 	RESOURCES_0003,
 	RESOURCES_0007,
 	RESOURCES_0011,
+	RESOURCES_0013,
 	SEEDED_AT,
 } from "../../scripts/clients-sql"
 import { RELAY_IDENTIFIER_0003 } from "../../scripts/frozen-relay-0003"
@@ -62,16 +65,34 @@ describe("0011_sync_canary_client.sql", () => {
 	})
 })
 
+describe("0013_mcp_client.sql", () => {
+	it("matches what `bun run clients:mcp` generates for the MCP reader, byte for byte", () => {
+		expect(committed("0013_mcp_client.sql")).toBe(
+			clientsSql({
+				clients: CLIENTS_0013,
+				resources: RESOURCES_0013,
+				createdAt: MCP_SEEDED_AT,
+				command: "bun run clients:mcp",
+			}),
+		)
+	})
+})
+
 describe("the client migrations", () => {
 	it("cover every manifest entry exactly once", () => {
-		const clientIds = [...CLIENTS_0003, ...CLIENTS_0007, ...CLIENTS_0011].map(
+		const clientIds = [...CLIENTS_0003, ...CLIENTS_0007, ...CLIENTS_0011, ...CLIENTS_0013].map(
 			(client) => client.clientId,
 		)
 		expect(new Set(clientIds).size).toBe(clientIds.length)
 		expect([...clientIds].sort()).toEqual(OAUTH_CLIENTS.map((client) => client.clientId).sort())
 
 		// 0009 renames the relay that 0003 inserted, so its manifest identifier is the renamed one.
-		const identifiers = [...RESOURCES_0003, ...RESOURCES_0007, ...RESOURCES_0011].map((resource) =>
+		const identifiers = [
+			...RESOURCES_0003,
+			...RESOURCES_0007,
+			...RESOURCES_0011,
+			...RESOURCES_0013,
+		].map((resource) =>
 			resource.identifier === RELAY_IDENTIFIER_0003 ? RELAY_AUDIENCE : resource.identifier,
 		)
 		expect(new Set(identifiers).size).toBe(identifiers.length)
@@ -124,5 +145,6 @@ describe("0010_sync_canary_scope.sql", () => {
 		expect(relay).toBeDefined()
 		expect(JSON.parse(row.allowedScopes)).toEqual([...(relay?.allowedScopes ?? [])])
 		expect(JSON.parse(row.allowedScopes)).toContain("sync:canary")
+		expect(JSON.parse(row.allowedScopes)).toContain("sync:mcp")
 	})
 })

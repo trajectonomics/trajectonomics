@@ -22,6 +22,7 @@ export const CORE_COMMANDS: readonly string[] = [
 	"scenario apply",
 	"projection",
 	"projection run",
+	"fi",
 	"report",
 	"report networth",
 	"report pnl",
@@ -32,6 +33,7 @@ export const CORE_COMMANDS: readonly string[] = [
 	"telemetry status",
 	"telemetry off",
 	"telemetry on",
+	"schema",
 	"help",
 	"version",
 ]

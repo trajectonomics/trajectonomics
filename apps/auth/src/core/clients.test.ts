@@ -51,8 +51,9 @@ describe("OAUTH_CLIENTS", () => {
 		expect(openjot?.skipConsent).toBe(false)
 	})
 
-	it("keeps every client other than the canary public, with no key set and no machine scope", () => {
-		for (const client of OAUTH_CLIENTS.filter((entry) => entry.clientId !== "traj-sync-canary")) {
+	it("keeps every client other than the two machine clients public, with no key set and no machine scope", () => {
+		const machine = new Set(["traj-sync-canary", "traj-mcp"])
+		for (const client of OAUTH_CLIENTS.filter((entry) => !machine.has(entry.clientId))) {
 			expect(client.tokenEndpointAuthMethod).toBe("none")
 			expect(client.jwks).toBeUndefined()
 			expect(client.clientCredentialsScopes).toBeUndefined()

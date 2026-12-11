@@ -36,14 +36,9 @@ export function relayAuthOf(env: Env, errors: string[]): RelayAuth {
 	return "platform"
 }
 
-export function relayTokenOf(env: Env, auth: RelayAuth, errors: string[]): string | undefined {
+export function relayTokenOf(env: Env, _auth: RelayAuth, _errors: string[]): string | undefined {
 	const value = env["MCP_RELAY_TOKEN"]
 	if (value !== undefined && value !== "") return value
-	if (auth === "platform")
-		problem(
-			errors,
-			"MCP_RELAY_TOKEN is required in platform mode: the MCP account's platform token",
-		)
 	return undefined
 }
 
@@ -68,7 +63,11 @@ export function identityOf(env: Env, errors: string[]): McpIdentity | undefined 
 	}
 }
 
-function keyOf(value: string | undefined, name: string, errors: string[]): Uint8Array | undefined {
+export function keyOf(
+	value: string | undefined,
+	name: string,
+	errors: string[],
+): Uint8Array | undefined {
 	if (value === undefined || !HEX64.test(value))
 		return problem(
 			errors,

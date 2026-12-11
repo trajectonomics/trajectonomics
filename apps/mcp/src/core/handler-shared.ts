@@ -1,3 +1,4 @@
+import { machineTokenSource } from "../sync/machine-token"
 import type { ReaderDeps } from "../sync/reader"
 import { type RelayClient, relayClientOf } from "../sync/relay-calls"
 import type { HandlerDeps } from "./handler"
@@ -12,6 +13,20 @@ export const clientOf = (deps: HandlerDeps): RelayClient =>
 	relayClientOf({
 		origin: deps.config.relayUrl,
 		...(deps.config.relayToken === undefined ? {} : { token: deps.config.relayToken }),
+		...(deps.config.machineClient === undefined
+			? {}
+			: {
+					tokenSource: machineTokenSource({
+						tokenEndpoint: deps.config.machineClient.tokenEndpoint,
+						clientId: deps.config.accountId,
+						kid: deps.config.machineClient.kid,
+						seed: deps.config.machineClient.seed,
+						resource: deps.config.relayUrl,
+						...(deps.fetchFn === undefined ? {} : { fetchFn: deps.fetchFn }),
+						now: deps.now,
+						random: deps.random,
+					}),
+				}),
 		...(deps.fetchFn === undefined ? {} : { fetchFn: deps.fetchFn }),
 	})
 

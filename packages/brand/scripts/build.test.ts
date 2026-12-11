@@ -61,7 +61,15 @@ describe("brand build", () => {
 			expect(await readFile(join(dist, "tailwind.css"), "utf8")).toBe(
 				await readFile(join(PACKAGE_ROOT, "tailwind.css"), "utf8"),
 			)
+			expect(await readFile(join(dist, "header.css"), "utf8")).toBe(
+				await readFile(join(PACKAGE_ROOT, "header.css"), "utf8"),
+			)
+			expect(await readFile(join(dist, "header-menu.css"), "utf8")).toBe(
+				await readFile(join(PACKAGE_ROOT, "header-menu.css"), "utf8"),
+			)
 			expect(await Bun.file(join(dist, "typography.css")).exists()).toBe(true)
+			expect(await Bun.file(join(dist, "header.css")).exists()).toBe(true)
+			expect(await Bun.file(join(dist, "header-menu.css")).exists()).toBe(true)
 			expect(await Bun.file(join(dist, "icons.css")).exists()).toBe(true)
 			expect(await Bun.file(join(dist, "avatars.css")).exists()).toBe(true)
 			expect(await Bun.file(join(dist, "current", "avatars", "child.svg")).exists()).toBe(true)

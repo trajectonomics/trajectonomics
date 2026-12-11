@@ -15,7 +15,7 @@ import {
 	ThLevyIncomeLabel,
 } from "../levy/labels"
 import type { ThLevyProfile } from "../levy/profile-types"
-import type { ThFilingStatus } from "../types"
+import { type ThFilingStatus, ThTaxField } from "../types"
 
 function fieldOf(run: () => unknown): string | undefined {
 	try {
@@ -105,6 +105,12 @@ describe("thLevyTalliesFor", () => {
 		expect(call(["a", "b"], "single")).toBe(ThLevyFilerField.Count)
 		expect(call([TH_LEVY_SHARED_FILER], "married_joint")).toBe(ThLevyFilerField.Shared)
 		expect(call(["a", "a"], "married_joint")).toBe(ThLevyFilerField.Duplicate)
+	})
+
+	it("refuses an unknown filing status instead of reading it as single", () => {
+		const bogus = "bogus" as unknown as ThFilingStatus
+		expect(fieldOf(() => thLevyTalliesFor(["me"], bogus))).toBe(ThTaxField.FilingStatus)
+		expect(fieldOf(() => thLevyTalliesFor([], bogus))).toBe(ThTaxField.FilingStatus)
 	})
 
 	it("reads the bare labels with no Filer", () => {

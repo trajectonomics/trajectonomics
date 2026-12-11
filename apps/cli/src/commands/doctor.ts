@@ -29,7 +29,9 @@ export const doctor: Leaf = defineCommand({
 			description: "Add the Trial Balance and describe every check.",
 		},
 	],
-	// A check's finding is a result, not a failure (ADR-0038); only a bad --as-of is an input error.
+	// A check's findings are the result payload, printed whole (ADR-0038) — but the run exits 1
+	// when any check failed so a caller gating on the exit code sees it (#1636); skipped checks
+	// stay non-fatal. Only a bad --as-of is an input error envelope.
 	errorCodes: ["AMOUNT_OVERFLOW", "default_home_refused", "INVALID_DATE"],
 	render: {
 		display: totalDisplay({
@@ -47,6 +49,6 @@ export const doctor: Leaf = defineCommand({
 			if (isAppError(asOf)) return asOf
 		}
 		const result = doctorOf(ctx, input.asOf)
-		return isAppError(result) ? result : ok(result)
+		return isAppError(result) ? result : ok(result, result.ok ? 0 : 1)
 	},
 })

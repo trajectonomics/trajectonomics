@@ -11,6 +11,7 @@ export interface LiveDemoWords {
 	readonly liveDemoZoomIn: string
 	readonly liveDemoZoomReset: string
 	readonly liveDemoStart: string
+	readonly liveDemoLoading: string
 	readonly liveDemoOpen: string
 	readonly liveDemoFrameTitle: string
 }

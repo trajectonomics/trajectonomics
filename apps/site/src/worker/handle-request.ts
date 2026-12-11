@@ -11,10 +11,8 @@ import {
 import {
 	choiceResponse,
 	isOldAddress,
-	isThaiBlogAddress,
 	languageRedirect,
 	movedToAddress,
-	movedToBlog,
 	type PageMatch,
 	pageAt,
 	trailingSlashResponse,
@@ -90,7 +88,6 @@ export function handleRequest(
 ): Promise<Response> {
 	const url = new URL(request.url)
 	if (isOldAddress(url.pathname)) return Promise.resolve(movedToAddress(url))
-	if (isThaiBlogAddress(url.pathname)) return Promise.resolve(movedToBlog(url))
 	const match = pageAt(url.pathname)
 	if (match === undefined) {
 		const slashed = pageAt(`${url.pathname}/`)

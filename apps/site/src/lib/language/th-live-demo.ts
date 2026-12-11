@@ -10,6 +10,7 @@ export const THAI_LIVE_DEMO = Object.freeze({
 	liveDemoZoomIn: "ซูมเข้า",
 	liveDemoZoomReset: "ขนาดปกติ",
 	liveDemoStart: "ลองใช้แอป",
+	liveDemoLoading: "กำลังโหลด…",
 	liveDemoOpen: "เปิดเต็มจอ",
 	liveDemoFrameTitle: "OpenRetire ด้วยข้อมูลตัวอย่าง",
 })

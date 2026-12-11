@@ -19,7 +19,7 @@ export const init: Leaf = defineCommand({
 			.string()
 			.optional()
 			.describe(
-				"The command that creates the first account, present only when this run created the ledger.",
+				"The commands that create the first account and record its opening balance, present only when this run created the ledger.",
 			),
 	}),
 	examples: [

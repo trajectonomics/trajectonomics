@@ -6,10 +6,12 @@
  *
  * Every client is linked to exactly one resource (gate 1 and gate 5). Client ids are public and
  * stable. Every client is public (`tokenEndpointAuthMethod: "none"`, so it holds no secret) except
- * the sync canary, which is confidential (ADR 0010): it proves itself with a private-key JWT, so
- * this manifest holds its public key and never a secret or a private key.
+ * the machine clients — the sync canary (ADR 0010) and the MCP reader (ADR 0012) — which are
+ * confidential: they prove themselves with a private-key JWT, so this manifest holds their public
+ * keys and never a secret or a private key.
  */
-import { ACCOUNT_AUDIENCE, DATA_AUDIENCE, type OAuthScope, RELAY_AUDIENCE } from "./resources"
+import { MACHINE_CLIENTS } from "./clients-machine"
+import { ACCOUNT_AUDIENCE, DATA_AUDIENCE, type OAuthScope } from "./resources"
 
 export const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 export const CLIENT_CREDENTIALS_GRANT = "client_credentials"
@@ -97,36 +99,5 @@ export const OAUTH_CLIENTS: readonly OAuthClientDefinition[] = [
 		skipConsent: false,
 		tokenEndpointAuthMethod: "none",
 	},
-	{
-		// The sync canary (ADR 0010): the relay's scheduled Worker signs in as itself, with no person.
-		// It proves its identity with an Ed25519 client assertion, so the platform keeps only the
-		// public key below. The private half is the relay-canary Worker's secret `CANARY_CLIENT_KEY`,
-		// which never lives in this repository.
-		clientId: "traj-sync-canary",
-		name: "Sync canary",
-		// `web` is RFC 7591's application type for a server-side client, and the canary is a Worker.
-		// Better Auth reads the type only to check redirect URIs, and this client has none.
-		applicationType: "web",
-		grantTypes: [CLIENT_CREDENTIALS_GRANT],
-		responseTypes: [],
-		scopes: ["sync:canary"],
-		clientCredentialsScopes: ["sync:canary"],
-		redirectUris: [],
-		requirePkce: false,
-		resource: RELAY_AUDIENCE,
-		skipConsent: false,
-		tokenEndpointAuthMethod: "private_key_jwt",
-		jwks: {
-			keys: [
-				{
-					crv: "Ed25519",
-					x: "dOfkTsL4fYSlUC_6VwDuMXE9fLpei7KZhgF_FI9Osag",
-					kty: "OKP",
-					kid: "relay-canary-1",
-					alg: "EdDSA",
-					use: "sig",
-				},
-			],
-		},
-	},
+	...MACHINE_CLIENTS,
 ]

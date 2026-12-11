@@ -22,7 +22,9 @@ describe("hint", () => {
 		const created = await capture(["init", "--json"], { TRAJ_HOME: home })
 		const { hint } = JSON.parse(created.out) as { hint: string }
 		// The sentence quotes no argument containing a space, so splitting on them is exact.
-		const quoted = hint.match(/^Run "(.+)" to create your first account\.$/)?.[1] ?? ""
+		const quoted = hint.match(/^Run "([^"]+)" to create your first account,/)?.[1] ?? ""
+		expect(hint).toContain("account add Opening --type equity --currency THB")
+		expect(hint).toContain("tx add --opening --from Opening --to Cash")
 		const argv = quoted.split(" ")
 		expect(argv[0]).toBe("openretire")
 		expect((await capture([...argv.slice(1), "--json"], { TRAJ_HOME: home })).code).toBe(0)
