@@ -13,7 +13,7 @@
   import { track } from "$lib/analytics";
   import { registerBackClaim } from "$lib/backClaims";
   import { canPickContact, pickContact } from "$lib/contacts";
-  import { sanitizeDecimalInput } from "$lib/decimalInput";
+  import { applyGroupedDecimalInput, sanitizeDecimalInput } from "$lib/decimalInput";
   import { messageFor } from "$lib/debtErrors";
   import { equalShareSatang } from "$lib/debtSplit";
   import { evalCalcExpression, formatBaht, formatShortDate, todayYmd } from "$lib/format";
@@ -176,7 +176,7 @@
     spendingSlot = untrack(() => ({ accountId, pocketId }));
     applyPayFrom(initialHolding);
   }
-  let unitsText = $state<string>(seed?.units ?? "");
+  let unitsText = $state<string>(sanitizeDecimalInput(seed?.units ?? ""));
   const seedFlags = copiedFlags(seed);
   let countsAsIncome = $state<boolean>(seedFlags.countsAsIncome);
   /** Set by hand on a spending record: wholly outside the budget (ADR 0019). */
@@ -233,7 +233,7 @@
 
   function bahtText(satang: number): string {
     const baht = satang / 100;
-    return Number.isInteger(baht) ? String(baht) : baht.toFixed(2);
+    return sanitizeDecimalInput(Number.isInteger(baht) ? String(baht) : baht.toFixed(2), 2);
   }
 
   function makeDebtRow(partial: Partial<DebtRow> = {}): DebtRow {
@@ -705,14 +705,7 @@
   }
 
   function onBahtInput(event: Event): string {
-    const input = event.currentTarget as HTMLInputElement;
-    let next = input.value.replace(/[^0-9.]/g, "");
-    const dot = next.indexOf(".");
-    if (dot !== -1) {
-      next = next.slice(0, dot + 1) + next.slice(dot + 1).replace(/\./g, "").slice(0, 2);
-    }
-    input.value = next;
-    return next;
+    return applyGroupedDecimalInput(event.currentTarget as HTMLInputElement, 2);
   }
 
   function addDebtRow() {
@@ -1573,9 +1566,7 @@
           autocomplete="off"
           value={unitsText}
           oninput={(event) => {
-            const next = sanitizeDecimalInput(event.currentTarget.value);
-            event.currentTarget.value = next;
-            unitsText = next;
+            unitsText = applyGroupedDecimalInput(event.currentTarget);
           }}
           onfocus={() => (showNumpad = false)}
           placeholder="0"

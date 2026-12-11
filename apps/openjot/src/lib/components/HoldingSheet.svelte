@@ -9,7 +9,7 @@
   import ThumbSheet from "./ThumbSheet.svelte";
   import WalletBadge from "./WalletBadge.svelte";
   import { api } from "$lib/api";
-  import { sanitizeDecimalInput } from "$lib/decimalInput";
+  import { applyGroupedDecimalInput, sanitizeDecimalInput } from "$lib/decimalInput";
   import { ASSET_CLASSES, parseBahtInput, parseUnitsInput } from "$lib/holdings";
   import { investAppClasses } from "$lib/investApps";
   import { t } from "$lib/i18n";
@@ -57,16 +57,18 @@
   let assetClass = $state<AssetClass>(startClass);
   let market = $state<"th" | "us">(startMarket);
   let name = $state<string>(untrack(() => holding?.name ?? ""));
-  let units = $state<string>(untrack(() => holding?.units ?? ""));
+  let units = $state<string>(untrack(() => sanitizeDecimalInput(holding?.units ?? "")));
   // The edit form shows the value the holding has now. Saving it untouched sends no value,
   // so a value derived from the buy, a price or units keeps deriving (holdings.rs skips a
   // check with no value) instead of being frozen into a fresh check.
   const startValueText = untrack(() =>
-    holding?.valueSatang == null ? "" : (holding.valueSatang / 100).toFixed(2)
+    holding?.valueSatang == null ? "" : sanitizeDecimalInput((holding.valueSatang / 100).toFixed(2))
   );
   let valueText = $state<string>(startValueText);
   let costText = $state<string>(
-    untrack(() => (holding?.costSatang == null ? "" : (holding.costSatang / 100).toFixed(2)))
+    untrack(() =>
+      holding?.costSatang == null ? "" : sanitizeDecimalInput((holding.costSatang / 100).toFixed(2)),
+    )
   );
   let busy = $state<boolean>(false);
   let error = $state<string | null>(null);
@@ -300,9 +302,7 @@
           onfocus={(event) => event.currentTarget.select()}
           value={units}
           oninput={(event) => {
-            const next = sanitizeDecimalInput(event.currentTarget.value);
-            event.currentTarget.value = next;
-            units = next;
+            units = applyGroupedDecimalInput(event.currentTarget);
           }}
           class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
         />
@@ -321,9 +321,7 @@
             onfocus={(event) => event.currentTarget.select()}
             value={valueText}
             oninput={(event) => {
-              const next = sanitizeDecimalInput(event.currentTarget.value);
-              event.currentTarget.value = next;
-              valueText = next;
+              valueText = applyGroupedDecimalInput(event.currentTarget, 2);
             }}
             placeholder=""
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
@@ -349,9 +347,7 @@
             onfocus={(event) => event.currentTarget.select()}
             value={costText}
             oninput={(event) => {
-              const next = sanitizeDecimalInput(event.currentTarget.value);
-              event.currentTarget.value = next;
-              costText = next;
+              costText = applyGroupedDecimalInput(event.currentTarget, 2);
             }}
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
           />

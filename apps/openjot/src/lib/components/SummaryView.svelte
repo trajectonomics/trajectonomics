@@ -7,6 +7,7 @@
   import { untrack } from "svelte";
   import { asset } from "$lib/assets";
   import type { CategoryRecordsFilter, NonBudgetKey } from "$lib/categoryRecords";
+  import { applyGroupedDecimalInput } from "$lib/decimalInput";
   import { includesNonBudget as viewIncludesNonBudget, type BudgetView } from "$lib/budgetView";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
@@ -281,7 +282,7 @@
   );
 
   async function submitBudget() {
-    const num = Number.parseFloat(budgetLimitInput);
+    const num = Number.parseFloat(budgetLimitInput.replace(/,/g, ""));
     if (!Number.isFinite(num) || num <= 0) return;
     await onAddBudget({
       scopeType: budgetScopeType,
@@ -813,8 +814,13 @@
           {/if}
 
           <input
-            type="number"
-            bind:value={budgetLimitInput}
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            value={budgetLimitInput}
+            oninput={(event) => {
+              budgetLimitInput = applyGroupedDecimalInput(event.currentTarget, 2);
+            }}
             onfocus={(event) => event.currentTarget.select()}
             placeholder="5000"
             class="w-full rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none"
