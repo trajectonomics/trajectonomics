@@ -34,6 +34,8 @@ const lifeExpectancy = $derived(peopleOf(draft.people).holderLifeExpectancy)
 const step = $derived(guidedSession.step)
 /** The step's heading, focused whenever the step changes so a reader hears where they are. */
 let heading = $state<HTMLHeadingElement | undefined>()
+/** How many Next presses have found a problem: a press that finds one again still counts, though the problems already show. */
+let nextPresses = $state(0)
 let lastStep: Step | null = null
 $effect(() => {
 	const current = step
@@ -50,6 +52,7 @@ $effect(() => {
 function advance(): void {
 	if (problems.length > 0) {
 		guidedSession.showProblems = true
+		nextPresses += 1
 		return
 	}
 	guidedSession.advance()
@@ -69,7 +72,7 @@ function advance(): void {
 			onAdd={(role) => guidedSession.addPerson(seed.people, role)}
 			onRemove={(index) => guidedSession.removePerson(seed.people, index)} />
 	{:else if step === "money" && seed.money.path === "history"}
-		<MoneyStep money={seed.money} rows={draft.rows} showProblems={guidedSession.showProblems} bind:heading
+		<MoneyStep money={seed.money} rows={draft.rows} showProblems={guidedSession.showProblems} {nextPresses} bind:heading
 			onRow={(id, change) => guidedSession.changeRow(seed.rows, id, change)} />
 	{:else if step === "money"}
 		<TotalsStep totals={draft.totals} showProblems={guidedSession.showProblems} bind:heading

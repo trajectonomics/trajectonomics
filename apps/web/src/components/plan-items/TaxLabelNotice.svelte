@@ -40,22 +40,16 @@ const LINK =
 function follow(): void {
 	if (!next) taxLabelNotice.clear()
 }
-let said = $state("")
-
-// The status region mounts empty and takes the sentence after mount: one that arrives already holding its words is
-// often skipped, as the tax step on Home was after a save. The sentence itself stays where people read it.
-$effect(() => {
-	said = sentence === null ? "" : `${sentence.lead}${sentence.link}${sentence.tail}`
-})
 </script>
 
-<!-- A saved income in a taxed plan has no label yet, and the tax rules read only labelled income. The status stays
-     mounted for a screen reader, and fills once the region is on the page. -->
-<div>
+<!-- A saved income in a taxed plan has no label yet, and the tax rules read only labelled income. The visible
+     sentence is the one live region: the wrapper stays mounted (empty while there is no sentence) so a sentence
+     arriving after a drawer save is announced, and browse mode reads the same single copy. A region that arrives
+     already holding its words can be skipped on a fresh page load, which Home accepts. -->
+<div role="status">
 	{#if sentence !== null}
 		<p class="text-sm text-muted-foreground">
 			{sentence.lead}{#if href !== null}<a {href} onclick={follow} class={LINK}>{sentence.link}</a>{/if}{sentence.tail}
 		</p>
 	{/if}
 </div>
-<p role="status" class="sr-only">{said}</p>

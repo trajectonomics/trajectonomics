@@ -162,7 +162,7 @@ describe("with no session, a page is its content and nothing more", () => {
 			jumps: pickerJumps(DEMO, "")?.reached ?? [],
 			chips: chartChips(pickerJumps(DEMO, "")?.reached ?? [], focus, run?.horizon ?? null, range),
 		}
-		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div></div><p role="status" class="sr-only"></p>${bodyOf(AssumedCard, { checklist: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
+		const content = `<div class="space-y-6">${bodyOf(OverviewFocus, { focus, line: focusLine(DEMO, plan, run), run, people, marker })}<div role="status"></div>${bodyOf(AssumedCard, { checklist: card })}${bodyOf(OverviewGrid, { view: overviewView(DEMO, "") })}</div>`
 		const page = bodyOf(OverviewPage, { scenario: "" })
 		expect(shown(page)).toBe(framed(greetingOf(DEMO), content, bodyOf(OverviewGreeting, {})))
 	})

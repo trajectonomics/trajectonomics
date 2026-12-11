@@ -34,6 +34,7 @@ function moneyStep(): string {
 			money: MONEY,
 			rows: draftsOf(MONEY.rows),
 			showProblems: false,
+			nextPresses: 0,
 			onRow: () => undefined,
 		},
 	}).body
@@ -52,12 +53,24 @@ describe("the money step", () => {
 			MONEY.rows.map((row) => [row.id, { keep: false, amount: "", earned: true }]),
 		)
 		const quiet = render(MoneyStep, {
-			props: { money: MONEY, rows: dropped, showProblems: false, onRow: () => undefined },
+			props: {
+				money: MONEY,
+				rows: dropped,
+				showProblems: false,
+				nextPresses: 0,
+				onRow: () => undefined,
+			},
 		}).body
 		expect(quiet).not.toContain("Keep at least one row.")
 
 		const found = render(MoneyStep, {
-			props: { money: MONEY, rows: dropped, showProblems: true, onRow: () => undefined },
+			props: {
+				money: MONEY,
+				rows: dropped,
+				showProblems: true,
+				nextPresses: 0,
+				onRow: () => undefined,
+			},
 		}).body
 		expect(found).toContain('role="alert"')
 		expect(found).toContain("Keep at least one row.")
