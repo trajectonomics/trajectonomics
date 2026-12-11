@@ -125,7 +125,11 @@ mod tests {
         move |path| paths.iter().any(|candidate| Path::new(candidate) == path)
     }
 
-    // String arguments instead of four positional `Option`s at every call site.
+    // String arguments instead of four positional `Option`s at every call site. Pins the Unix
+    // spellings on every host (`locate_traj` would pick the `.exe` names when the test binary
+    // runs on Windows); the Windows spellings have their own `locate_traj_on(true, ...)` tests.
+    // `split_paths` still follows the host separator, so multi-directory PATHs are built with
+    // `join_paths` at the call site.
     fn find(
         override_path: Option<&str>,
         path: Option<&str>,
@@ -134,7 +138,8 @@ mod tests {
         executables: &[&str],
     ) -> Result<PathBuf, LocateError> {
         let is_executable = executable_in(executables);
-        locate_traj(
+        locate_traj_on(
+            false,
             override_path.map(OsString::from),
             path.map(OsString::from),
             exe_dir.map(PathBuf::from),
@@ -174,9 +179,10 @@ mod tests {
 
     #[test]
     fn the_first_executable_directory_on_path_wins() {
+        let path = std::env::join_paths(["/first", "/second", "/third"]).unwrap();
         let found = find(
             None,
-            Some("/first:/second:/third"),
+            Some(&path.to_string_lossy()),
             None,
             Some("/home/someone"),
             &["/second/openretire", "/third/openretire"],
@@ -187,9 +193,10 @@ mod tests {
 
     #[test]
     fn openretire_on_path_wins_over_a_traj_earlier_on_it() {
+        let path = std::env::join_paths(["/old", "/new"]).unwrap();
         let found = find(
             None,
-            Some("/old:/new"),
+            Some(&path.to_string_lossy()),
             None,
             None,
             &["/old/traj", "/new/openretire"],
@@ -206,7 +213,15 @@ mod tests {
 
     #[test]
     fn an_empty_path_directory_is_the_current_directory() {
-        let found = find(None, Some(":/usr/bin"), None, None, &["openretire"]).unwrap();
+        let path = std::env::join_paths(["", "/usr/bin"]).unwrap();
+        let found = find(
+            None,
+            Some(&path.to_string_lossy()),
+            None,
+            None,
+            &["openretire"],
+        )
+        .unwrap();
         assert_eq!(found, PathBuf::from("openretire"));
     }
 
@@ -250,7 +265,7 @@ mod tests {
 
     #[test]
     fn openretire_exe_on_path_wins_over_a_traj_exe_earlier_on_it() {
-        let path = OsString::from("/old:/new");
+        let path = std::env::join_paths(["/old", "/new"]).unwrap();
         let found = locate_traj_on(
             true,
             None,
