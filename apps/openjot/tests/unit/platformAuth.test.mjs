@@ -76,6 +76,14 @@ test("reading a stored token never makes a key, and a Keystore fault keeps the s
     /AEADBadTagException/,
     "a ciphertext sealed with another key is no longer a permanent unreadable",
   );
+  assert.match(decrypt, /KeyPermanentlyInvalidatedException/, "an invalidated key is no longer kept forever");
+  assert.match(decrypt, /IllegalArgumentException/, "malformed base64 is no longer kept as a fault");
+  assert.match(decrypt, /GCM_IV_BYTES/, "an IV of the wrong length is no longer kept as a fault");
+  assert.ok(
+    decrypt.indexOf("existingKey()") < decrypt.indexOf("Cipher.getInstance"),
+    "existingKey is no longer read outside the cipher try, so its fault cannot be dropped as unreadable",
+  );
+  assert.match(functionBody("secretKey"), /existingKey\(\)\?\.let/, "secretKey no longer reuses the existing key");
 
   const stored = functionBody("storedRefreshToken");
   assert.match(

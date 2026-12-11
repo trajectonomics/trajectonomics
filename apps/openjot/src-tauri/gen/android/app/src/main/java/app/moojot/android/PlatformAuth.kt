@@ -68,6 +68,7 @@ object PlatformAuth {
 
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "openjot_platform_auth"
+    private const val GCM_IV_BYTES = 12
 
     private const val TIMEOUT_MS = 15_000
     private const val PROFILE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
@@ -832,13 +833,20 @@ object PlatformAuth {
      * [storedRefreshToken] keeps the session through a passing fault.
      */
     private fun decrypt(cipherText: String, iv: String): String? {
+        val ivBytes = try {
+            Base64.decode(iv, Base64.NO_WRAP)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        // GCM's IV is 12 bytes. Any other length is a damaged value, not a fault.
+        if (ivBytes.size != GCM_IV_BYTES) return null
         val key = existingKey() ?: return null
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(
                 Cipher.DECRYPT_MODE,
                 key,
-                GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)),
+                GCMParameterSpec(128, ivBytes),
             )
             String(
                 cipher.doFinal(Base64.decode(cipherText, Base64.NO_WRAP)),
