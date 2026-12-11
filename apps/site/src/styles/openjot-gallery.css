@@ -1,0 +1,70 @@
+/*
+ * The screen gallery (ADR 0053, as amended 2026-12-12): six whole screens in a sideways strip between
+ * the walkthrough and the feature list, in the app-preview shape Mobbin's app pages use — one phone
+ * frame after another, each with its title and one sentence under it. The strip scrolls and snaps;
+ * every colour is a Semantic Token Role.
+ */
+.openjot-gallery-scroll {
+	margin-top: 40px;
+	overflow-x: auto;
+	padding-bottom: 4px;
+	scroll-snap-type: x proximity;
+}
+
+@media (min-width: 48rem) {
+	.openjot-gallery-scroll {
+		margin-top: 48px;
+	}
+}
+
+.openjot-gallery {
+	display: flex;
+	gap: 24px;
+	margin: 0;
+	padding: 4px 4px 12px;
+	list-style: none;
+}
+
+.openjot-gallery-item {
+	display: flex;
+	flex: 0 0 min(240px, 72vw);
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+	scroll-snap-align: start;
+}
+
+/* The screenshot: a whole screen in a phone frame, shown whole at its natural height. */
+.gallery-shot {
+	overflow: hidden;
+	border: 1px solid var(--ds-color-border);
+	border-radius: 12px;
+	background: var(--ds-color-muted);
+}
+
+.gallery-shot-img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.openjot-gallery-title {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.openjot-gallery-copy {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+.openjot-gallery-note {
+	margin: 20px 0 0;
+	font-family: var(--font-meta);
+	font-size: 12px;
+	letter-spacing: 0.04em;
+}

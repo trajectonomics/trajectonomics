@@ -95,3 +95,21 @@ no false claim) amends the pictures and their words:
 - Step titles share a baseline at desktop widths and each copy sits under its picture; the how-step
   screenshot wrapper is a `<div>`, not a captionless `<figure>`; feature indices are `aria-hidden`;
   the review's source link takes its own line so no separator orphans at a wrap.
+
+## Amendment 4: a screen gallery and pictures on the wide cards (2026-12-12)
+
+On 2026-12-12 the owner asked for more pictures on the page, in Mobbin's app-preview shape (a strip
+of whole phone screens), with the Mobbin MCP server registered for the reference. Amendment 2's
+"one picture in the grid" is lifted for the grid's three wide cards only, and a gallery section
+between the walkthrough and the feature list carries the rest:
+
+- **The gallery shows six whole screens** (wallet, debts, summary by tag and compared, and the
+  record sheet by hand and edited), each whole at its natural size in a scrolling, snapping strip
+  reachable by keyboard, with its title, one sentence and text equivalent. None repeats a
+  walkthrough or feature-card screen, so no screen is shown twice. The pictures are the app Demo's
+  own screens, cut by `scripts/openjot-shots.ts` from `scripts/openjot-shot-views.ts`'s views; no
+  Mobbin screenshot ships — Mobbin is the reference for the strip's shape only.
+- **The three wide feature cards carry screenshots** after their copy: the Bank Slips & Auto-Scan
+  screen on the first, the budget card on the fourth (unchanged), and the App lock rows on the last.
+  The grid closes as before (wide + one, one + wide, three, three, one + wide); the small cards stay
+  text-only and mascot-free.

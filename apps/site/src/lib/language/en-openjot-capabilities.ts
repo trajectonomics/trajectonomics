@@ -37,7 +37,9 @@ export const ENGLISH_OPENJOT_CAPABILITIES: OpenJotCapabilitiesWords = Object.fre
 		"CSV or JSON export (the JSON file is your backup), a widget, fingerprint lock and themes.",
 	] as const),
 	capabilityShotAlts: Object.freeze([
+		"The Bank Slips & Auto-Scan screen: Re-parse & Attach Existing Slips and Import card statement buttons, Allow Shared Album, the Owner Names field for the self-transfer matcher, and Configure all 20 Thai banks (3/20)",
 		"The Budgets screen: Summary, Compare and Budgets tabs with Budgets selected, and the Total spending card with its spent gauge, what's remaining, and both average-per-day figures",
+		"The Info screen's Privacy & Reminders rows: App lock first, then Daily reminder, Share anonymous usage stats and Update investment prices, each with its switch",
 	] as const),
 	capabilityShotNote: "Demo screenshot, with sample data.",
 })

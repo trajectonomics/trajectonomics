@@ -13,19 +13,29 @@ interface Props {
 
 const { dictionary, language } = Astro.props
 /**
- * No card carries a mascot: the chart robot beside the heading is the section's one, and the wide
- * budget card's screenshot is the grid's one picture (a 2026-12-11 review round: four robots in one
- * grid outshouted the titles they supported). The home's small cards keep theirs.
+ * No card carries a mascot: the chart robot beside the heading is the section's one, and the three
+ * wide cards' screenshots are the grid's pictures (a 2026-12-11 review round: four robots in one
+ * grid outshouted the titles they supported). The home's small cards keep theirs. Each wide card's
+ * screenshot alt follows the wide cards in card order.
  */
+const shotAlts = new Map<number, string>()
+let shotAltIndex = 0
+for (const [index] of dictionary.capabilityTitles.entries()) {
+	if (openJotCapabilityShot(index, language) !== undefined) {
+		shotAlts.set(index, dictionary.capabilityShotAlts[shotAltIndex] ?? "")
+		shotAltIndex += 1
+	}
+}
 ---
 
 {/*
-	The feature list (ADR 0053, as amended 2026-12-11): twelve capabilities in the home's bordered grid.
-	The first card is wide text-only, the fourth is wide with the app's budget screenshot (as the home's
-	wide cards show the desktop app, after its copy so on one column it cannot be read as the card above's), and the
-	last is wide without one, so the three-column rows close
-	exactly: wide + one, one + wide, three, three, one + wide (openjot-features.css). A capability title
-	is plain text, not a heading (ADR 0012); the chart mascot stands over the grid.
+	The feature list (ADR 0053, as amended 2026-12-12): twelve capabilities in the home's bordered grid.
+	The three wide cards carry the app's own screenshots after their copy (as the home's wide cards show
+	the desktop app, so on one column no picture can be read as the card above's): the Bank Slips screen
+	on the first, the budget screenshot on the fourth, and the App lock rows on the last, so the
+	three-column rows close exactly: wide + one, one + wide, three, three, one + wide
+	(openjot-features.css). A capability title is plain text, not a heading (ADR 0012); the chart mascot
+	stands over the grid.
 */}
 <section
 	id="openjot-capabilities"
@@ -67,12 +77,12 @@ const { dictionary, language } = Astro.props
 								{dictionary.capabilityCopies[index]}
 							</span>
 							{shot !== undefined && (
-								<figure class="feature-shot" data-capability-shot="budget">
+								<figure class="feature-shot" data-capability-shot={shot.name}>
 									<img
 										src={shot.src}
 										width={shot.width}
 										height={shot.height}
-										alt={dictionary.capabilityShotAlts[0] ?? ""}
+										alt={shotAlts.get(index) ?? ""}
 										loading="lazy"
 										decoding="async"
 									/>
