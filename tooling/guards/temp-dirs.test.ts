@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { lstatSync } from "node:fs"
 import { join } from "node:path"
-import { isChecked, unremovedTempDirs } from "./temp-dirs"
+import { ALLOWED, isChecked, reasonNamesExistingPath, unremovedTempDirs } from "./temp-dirs"
 
 const ROOT = join(import.meta.dir, "..", "..")
 
@@ -108,11 +108,72 @@ describe("temporary directories made by a source file", () => {
 		expect(unremovedTempDirs(files)).toEqual(["a.ts", "b.ts"])
 	})
 
+	it("flags a file that makes more directories than it removes, and passes one that removes as many", () => {
+		const files = [
+			{
+				path: "a.ts",
+				text: "const a = mkdtempSync(p)\nconst b = mkdtempSync(p)\nconst c = mkdtempSync(p)\nrmSync(a, { recursive: true })",
+			},
+			{
+				path: "b.ts",
+				text: "const a = mkdtempSync(p)\nconst b = mkdtempSync(p)\nrmSync(a, { recursive: true })\nrm(b, { recursive: true })",
+			},
+			{
+				path: "c.ts",
+				text: "const a = mkdtempSync(p)\nrmSync(a, { recursive: true })\nrmSync(a, { recursive: true })",
+			},
+		]
+		expect(unremovedTempDirs(files)).toEqual(["a.ts"])
+	})
+
+	it("does not count a commented-out rm toward the removals", () => {
+		const files = [
+			{
+				path: "a.ts",
+				text: "const a = mkdtempSync(p)\nconst b = mkdtempSync(p)\nrmSync(a, { recursive: true }) // then rmSync(b) in the caller\n",
+			},
+		]
+		expect(unremovedTempDirs(files)).toEqual(["a.ts"])
+	})
+
+	it("still flags a removal through an alias or a spawned rm, as before", () => {
+		const files = [
+			{
+				path: "a.ts",
+				text: "const d = mkdtempSync(p)\nconst remove = rmSync\nremove(d, { recursive: true })",
+			},
+			{ path: "b.ts", text: 'const d = mkdtempSync(p)\nspawn("rm", ["-rf", d])' },
+		]
+		expect(unremovedTempDirs(files)).toEqual(["a.ts", "b.ts"])
+	})
+
 	it("exempts a file whose helper removes the directory, and only with a reason", () => {
 		const files = [{ path: "a.ts", text: "const d = mkdtempSync(p)" }]
-		const allowed = new Map([["a.ts", "the sweep in temp-dir.ts removes it"]])
+		const allowed = new Map([
+			[
+				"a.ts",
+				"Its rmSync(sandbox, { recursive: true }) in skills/customer/scripts/skills-lock.test.ts removes the outer sandbox and every directory made inside it.",
+			],
+		])
 		expect(unremovedTempDirs(files, allowed)).toEqual([])
 		expect(unremovedTempDirs(files, new Map([["b.ts", "another file"]]))).toEqual(["a.ts"])
+	})
+
+	it("accepts a reason naming an existing repo path and rejects one naming none", () => {
+		expect(
+			reasonNamesExistingPath(
+				"removed by the sweep in tooling/guards/temp-dirs.ts when the run ends",
+				trackedFiles,
+			),
+		).toBe(true)
+		expect(reasonNamesExistingPath("the sweep in temp-dir.ts removes it", trackedFiles)).toBe(false)
+	})
+
+	it("gives every ALLOWED reason an existing repo-relative path", () => {
+		const unnamed = [...ALLOWED]
+			.filter(([, reason]) => !reasonNamesExistingPath(reason, trackedFiles))
+			.map(([path]) => path)
+		expect(unnamed).toEqual([])
 	})
 
 	it("reads source code outside build output and vendored skills", () => {

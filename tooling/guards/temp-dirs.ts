@@ -18,7 +18,24 @@ const REMOVES = ["rm", "rmSync"] as const
  * `rmSync` appears in the file itself. Each entry pairs the path with the removal it relies on, so
  * an allow-listed file says why it is exempt rather than only that it is (#544).
  */
-export const ALLOWED: ReadonlyMap<string, string> = new Map<string, string>([])
+export const ALLOWED: ReadonlyMap<string, string> = new Map<string, string>([
+	[
+		"skills/customer/scripts/skills-lock.test.ts",
+		"Its rmSync(sandbox, { recursive: true }) in skills/customer/scripts/skills-lock.test.ts removes the outer sandbox and every directory made inside it, so the counts under-read the removals.",
+	],
+])
+
+/**
+ * Whether an allowance reason names a repository path that exists, so an exemption says which real
+ * removal it relies on rather than any free text. The simplest robust check: the reason contains an
+ * existing repo-relative path string.
+ */
+export function reasonNamesExistingPath(reason: string, existingPaths: Iterable<string>): boolean {
+	for (const path of existingPaths) {
+		if (path.length > 0 && reason.includes(path)) return true
+	}
+	return false
+}
 
 /**
  * Whether the guard reads this tracked path: source code outside build output and vendored skills.
@@ -44,11 +61,11 @@ function calleeName(expression: ts.Expression): string | undefined {
 }
 
 /**
- * The names every call in the file goes through, taken from its syntax tree. Comments, string
- * contents, template text and regex literals cannot produce a call, so an `rm` in prose or in a path
- * is not a removal, and a quote in a regex literal cannot open a fake string (#609).
+ * How often every call in the file goes through each name, taken from its syntax tree. Comments,
+ * string contents, template text and regex literals cannot produce a call, so an `rm` in prose or
+ * in a path is not a removal, and a quote in a regex literal cannot open a fake string (#609).
  */
-function calledNames(file: SourceFile): ReadonlySet<string> {
+function callCounts(file: SourceFile): ReadonlyMap<string, number> {
 	const source = ts.createSourceFile(
 		file.path,
 		file.text,
@@ -56,24 +73,27 @@ function calledNames(file: SourceFile): ReadonlySet<string> {
 		true,
 		scriptKind(file.path),
 	)
-	const names = new Set<string>()
+	const counts = new Map<string, number>()
 	const visit = (node: ts.Node): void => {
 		if (ts.isCallExpression(node)) {
 			const name = calleeName(node.expression)
-			if (name !== undefined) names.add(name)
+			if (name !== undefined) counts.set(name, (counts.get(name) ?? 0) + 1)
 		}
 		ts.forEachChild(node, visit)
 	}
 	visit(source)
-	return names
+	return counts
 }
 
 /**
- * The files that make a temporary directory with `mkdtemp` or `mkdtempSync` and never call `rm` or
- * `rmSync`, so a run leaves the directory behind (#544). Only a file whose text mentions `mkdtemp` is
- * parsed, which keeps the repo-wide run fast. A file named in `allowed` is exempt, and
- * only a call in code counts: one in a line comment, a block comment, a string, a template or a regex
- * does not. Svelte components are not checked, as `isChecked` reads only JS and TS files.
+ * The files that call `mkdtemp` or `mkdtempSync` more often than they call `rm` or `rmSync`, so a
+ * run leaves a directory behind (#544). The check stays syntactic: a removal through an alias or a
+ * spawned `rm` is not counted and still flags, and one recursive `rmSync` of a parent directory
+ * reads as under-removal, so such a file is named in `allowed` with the removal it relies on. Only
+ * a file whose text mentions `mkdtemp` is parsed, which keeps the repo-wide run fast. A file named
+ * in `allowed` is exempt, and only a call in code counts: one in a line comment, a block comment,
+ * a string, a template or a regex does not. Svelte components are not checked, as `isChecked` reads
+ * only JS and TS files.
  */
 export function unremovedTempDirs(
 	files: readonly SourceFile[],
@@ -82,10 +102,10 @@ export function unremovedTempDirs(
 	return files
 		.filter((file) => file.text.includes("mkdtemp"))
 		.filter((file) => {
-			const called = calledNames(file)
-			const makes = MAKES.some((name) => called.has(name))
-			const removes = REMOVES.some((name) => called.has(name))
-			return makes && !removes
+			const counts = callCounts(file)
+			const makes = MAKES.reduce((total, name) => total + (counts.get(name) ?? 0), 0)
+			const removes = REMOVES.reduce((total, name) => total + (counts.get(name) ?? 0), 0)
+			return makes > removes
 		})
 		.map((file) => file.path)
 		.filter((path) => !allowed.has(path))

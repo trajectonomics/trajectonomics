@@ -5,7 +5,7 @@
  * the package folder since that tag, and alphas count up from what is already
  * on npm.
  *
- *   bun scripts/version.ts --package-folder packages/core --tag-prefix core-v --channel alpha
+ *   bun tooling/release/version.ts --package-folder packages/core --tag-prefix core-v --channel alpha
  *   bun tooling/release/version.ts --package-folder packages/core --tag-prefix core-v --channel stable --bump major
  *
  * A package with no stable tag yet passes --first-version (e.g. 0.3.0): its first stable is that

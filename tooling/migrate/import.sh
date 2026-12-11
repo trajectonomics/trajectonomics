@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+# MIGRATION DONE 2026-11-21 — DO NOT RE-RUN.
+# This script imported the org repos into this monorepo. Four of its destinations
+# have since moved: packages/money -> packages/core/money, packages/ledger ->
+# packages/core/ledger, packages/tax -> packages/core/tax, packages/sim ->
+# packages/core/sim, so its idempotency claim below no longer holds for those four.
+# It exits 1 unless MIGRATE_RERUN=1 is set; set that only to inspect the old
+# import, never to re-run it against this tree.
+#
 # Import org repos into this monorepo with their full git history.
 # docs/monorepo-migration.md §1 ("How history is kept") explains the approach.
 #
@@ -21,6 +29,11 @@
 #
 # Usage: tooling/migrate/import.sh        (from a clean working tree)
 set -euo pipefail
+
+if [ "${MIGRATE_RERUN:-}" != "1" ]; then
+	echo "import.sh: the monorepo migration is done (2026-11-21); do not re-run. Set MIGRATE_RERUN=1 only to inspect the old import." >&2
+	exit 1
+fi
 
 ORG=trajectonomics
 TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -51,7 +64,7 @@ die() { echo "import.sh: $*" >&2; exit 1; }
 command -v uvx >/dev/null || die "uvx is required (it runs git-filter-repo)"
 git symbolic-ref -q HEAD >/dev/null || die "HEAD is detached; check out a branch"
 
-WORK=$(mktemp -d)
+WORK=$(mktemp -d -p ~/.cache)
 cleanup() {
 	rm -rf "$WORK"
 	git for-each-ref --format='%(refname)' refs/migrate/ refs/migrate-tags/ |
