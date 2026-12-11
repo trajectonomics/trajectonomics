@@ -30,8 +30,9 @@ type Posted = AppendedEntry | "retry" | AppError
 
 /**
  * Posts a drafted entry (cli ADR-0095 §10): records any re-sign it owes before the post, posts it, then pulls
- * and keeps its envelopes with its log row. A post the relay refused with a 4xx drops the duty again; a `409
- * not-head` asks for one retry when `mayRetry` holds.
+ * and keeps its envelopes with its log row. An entry posted again at the same `n` first drops the re-sign an
+ * earlier post left owed, so the new cutoff replaces the stale one. A post the relay refused with a 4xx drops
+ * the duty again; a `409 not-head` asks for one retry when `mayRetry` holds.
  */
 export async function postEntry(
 	session: Session,
@@ -41,6 +42,7 @@ export async function postEntry(
 ): Promise<Posted> {
 	const { entry, envelopes } = drafted.authored
 	if (drafted.targets.length > 0) {
+		dropResignOwed(session.db, spaceId, entry.n)
 		addResignOwed(session.db, spaceId, { n: entry.n, cutoff: drafted.loaded.state.highestSeq })
 	}
 	const reply = await session.relay.appendLog(spaceId, entry, envelopes)

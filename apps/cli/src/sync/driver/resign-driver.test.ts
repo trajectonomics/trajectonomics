@@ -1,12 +1,16 @@
 import { describe, expect, test } from "bun:test"
+import { type JsonObject, type LogState, type Role, toHex } from "@trajectonomics/sync-core"
 import { isAppError } from "../../errors"
 import { addResignOwed, readResignOwed } from "../store/resign-owed"
+import { readSpace, writeSpace } from "../store/tables"
 import { runDuties } from "./duties"
+import { appendEntry } from "./member-entry"
 import { bobChangeOf, epochOneOf, householdWithBob, must } from "./member-fixtures.test-support"
 import { type RelayPack, relayPack } from "./member-relay.test-support"
 import { type Removed, removeMember } from "./member-remove"
 import { pushLeaf } from "./push"
 import { resignEntry } from "./resign"
+import type { Session } from "./session"
 import { editSpace } from "./shared"
 
 /** How many changes carrying a cause the pack's relay has accepted, across every batch. */
@@ -31,6 +35,23 @@ async function seedBob(pack: RelayPack, fixture: Fixture, count: number): Promis
 		}).seq
 	}
 	return last
+}
+
+/** Rewrites the stored log state so this account holds `role` in the space, as a pull that demoted it would leave. */
+function setStoredRole(session: Session, spaceId: string, role: Role): void {
+	const stored = readSpace(session.db, spaceId)
+	if (stored === null) throw new Error("the fixture space holds no stored state")
+	const logState = stored.meta.logState as unknown as LogState
+	const demoted: LogState = {
+		...logState,
+		members: logState.members.map((member) =>
+			member.account_id === session.keys.accountId ? { ...member, role } : member,
+		),
+	}
+	writeSpace(session.db, {
+		...stored,
+		meta: { ...stored.meta, logState: demoted as unknown as JsonObject },
+	})
 }
 
 describe("the re-sign duty, through the driver", () => {
@@ -125,6 +146,60 @@ describe("the re-sign duty, through the driver", () => {
 		addResignOwed(session.db, spaceId, { n: 99, cutoff: 0 })
 		const duties = must(await runDuties(session))
 		expect(duties).toEqual({ rotated: [], resigned: [], summaries: [] })
+		expect(readResignOwed(session.db, spaceId)).toEqual([])
+	}, 60_000)
+
+	test("cause-refused counts the rest unreadable once this account no longer administers", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		const { session, spaceId } = fixture
+		await seedBob(pack, fixture, 2)
+		must(await appendEntry(session, spaceId, "remove", { account_id: "bob" }))
+		setStoredRole(session, spaceId, "writer")
+		pack.mode.causeRefusedFirst = true
+		const item = readResignOwed(session.db, spaceId)[0]
+		if (item === undefined) throw new Error("the remove owed no re-sign")
+		const summary = must(await resignEntry(session, spaceId, item))
+		expect(summary).toEqual({ entry: 2, resigned: 0, skipped: 0, unreadable: 2 })
+	}, 60_000)
+
+	test("a remove posted again at the same n refreshes the cutoff, so a change between the cutoffs is re-signed", async () => {
+		const pack = relayPack()
+		const fixture = await householdWithBob(pack)
+		await seedBob(pack, fixture, 1)
+		const post = pack.relay.appendLog.bind(pack.relay)
+		let dropNextRemove = true
+		Object.assign(pack.relay, {
+			appendLog: async (...args: Parameters<typeof post>) => {
+				if (dropNextRemove && args[1].kind === "remove") {
+					dropNextRemove = false
+					return { ok: false, code: "sync_relay_unreachable" } as const
+				}
+				return post(...args)
+			},
+		})
+		const { session, spaceId } = fixture
+		const first = await appendEntry(session, spaceId, "remove", { account_id: "bob" })
+		expect(isAppError(first) ? first.body.code : undefined).toBe("sync_relay_unreachable")
+		const owedFirst = readResignOwed(session.db, spaceId)
+		expect(owedFirst).toEqual([{ n: 2, cutoff: expect.any(Number) }])
+		const firstCutoff = owedFirst[0]?.cutoff
+		if (firstCutoff === undefined) throw new Error("the first post owed no re-sign")
+		const { keys, head } = await epochOneOf(session, spaceId)
+		const between = bobChangeOf({ pack, spaceId, keys, head, bob: fixture.bob, id: "r-between" })
+		expect(between.seq).toBeGreaterThan(firstCutoff)
+		const posted = must(await appendEntry(session, spaceId, "remove", { account_id: "bob" }))
+		expect(posted.n).toBe(2)
+		const owedSecond = readResignOwed(session.db, spaceId)
+		expect(owedSecond[0]?.cutoff).toBeGreaterThanOrEqual(between.seq)
+		const pushed = must(await pushLeaf(session))
+		expect(pushed.duties.resigned).toEqual([
+			{ spaceId, entry: 2, resigned: 2, skipped: 0, unreadable: 0 },
+		])
+		const held = pack.store.get(toHex(between.blind_id))
+		expect(held?.author).toBe(session.keys.accountId)
+		expect(held?.cause).toBe(2)
+		expect([...pack.store.values()].filter((change) => change.author === "bob")).toEqual([])
 		expect(readResignOwed(session.db, spaceId)).toEqual([])
 	}, 60_000)
 

@@ -70,7 +70,6 @@ function armDeletion(
 	})
 	return after
 }
-
 describe("sync remove refusals", () => {
 	test("not set up", async () => {
 		const session = sessionOn(freshHome(), await makeKeys("local"), emptyRelay(), NOW)
