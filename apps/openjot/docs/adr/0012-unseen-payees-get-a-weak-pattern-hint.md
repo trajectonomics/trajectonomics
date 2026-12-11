@@ -4,6 +4,11 @@ status: accepted
 
 # Every uncategorised record gets a guess
 
+> The cold-start fallback below (most-used category, else `cat_food`, at
+> `confidence = 0.0`) is superseded by the #1488 decision of 2026-12-08: a record
+> no tier ranks gets no suggestion, and Home draws no guess on it. The ranked
+> pattern tier, its removed gates and the hollow dot still apply.
+
 OpenJot suggests a category for an uncategorized spending record from the person's own
 confirmed history (`src-tauri/src/suggest.rs`). The first two tiers need something to carry
 them: a dictionary or user rule, or a brand word the winning class has already seen. Amount,
