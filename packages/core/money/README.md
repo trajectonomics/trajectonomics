@@ -64,6 +64,7 @@ toMinorUnits(1.005, 2) // 101 - 101 cents, not 100: float noise never decides
 toMinorUnits(1234, 0) // 1234 - JPY has no fractional digits
 toMinorUnits(1.234, 3) // 1234 - KWD has three
 toMinorUnits(-1.14, 2, "netTaxPayable", { allowNegative: true }) // -114
+toMinorUnits(-1.14, 2, { allowNegative: true }) // -114
 
 fromMinorUnits(1055, 2) // 10.55
 fromMinorUnits(500, 0) // 500
@@ -72,7 +73,7 @@ fromMinorUnits(500, 0) // 500
 Evaluate the fence line by line in a REPL or editor — its bare expressions print nothing when pasted
 into a file as-is, so wrap each in `console.log(...)` to run it (see [Example](#example)).
 
-`toMinorUnits(amount, digits, field?, options?)` expands the amount's shortest decimal representation and rounds half away from zero, so the result never depends on binary floating-point multiplication. Scientific-notation input is expanded onto those same decimal digits and rounded the same way, rather than mis-parsed or scaled as a double.
+`toMinorUnits(amount, digits, fieldOrOptions?, options?)` expands the amount's shortest decimal representation and rounds half away from zero, so the result never depends on binary floating-point multiplication. Scientific-notation input is expanded onto those same decimal digits and rounded the same way, rather than mis-parsed or scaled as a double. The third argument is either the diagnostic field name or, when it is a plain object, the validation options under the default field (`amount`); an explicit fourth argument then wins over an object in the third position.
 
 | Before: float multiplication | After: `toMinorUnits` |
 |---|---|
@@ -80,7 +81,7 @@ into a file as-is, so wrap each in `console.log(...)` to run it (see [Example](#
 | `Math.round(1.005 * 100)` → `100` | `toMinorUnits(1.005, 2)` → `101` |
 | one cent short, silently | `101` cents |
 
-`fromMinorUnits(minorUnits, digits, field?, options?)` produces the major-unit form and normalises `-0` to `+0`. It converts back through `toMinorUnits` for every safe integer when `digits` is 0, and when the absolute Minor Units value is at most 10^15 for `digits` from 1 through 15. That range is the precision the caller may already pass (0 for `JPY`, 2 for `THB` and `USD`, 3 for `KWD`). A larger result is still a number, and it is not a Canonical Amount.
+`fromMinorUnits(minorUnits, digits, fieldOrOptions?, options?)` produces the major-unit form and normalises `-0` to `+0`, with the same third-argument rule under its default field (`minorUnits`). It converts back through `toMinorUnits` for every safe integer when `digits` is 0, and when the absolute Minor Units value is at most 10^15 for `digits` from 1 through 15. That range is the precision the caller may already pass (0 for `JPY`, 2 for `THB` and `USD`, 3 for `KWD`). A larger result is still a number, and it is not a Canonical Amount.
 
 | `digits` | A `fromMinorUnits` result converts back to the same Minor Units when |
 |---|---|
@@ -88,7 +89,7 @@ into a file as-is, so wrap each in `console.log(...)` to run it (see [Example](#
 | `1`–`15` | the absolute Minor Units value is at most 10^15 |
 | Above that bound (`1`–`15`) | still a number, but not a Canonical Amount — carry the integer Minor Units |
 
-Both throw `MoneyValidationError` - carrying `field`, `value` and `reason` - when the precision is not a safe integer in `0..15`, the amount is `NaN` or infinite, a negative amount arrives without `allowNegative`, an amount is not an integer where one is required, or a result leaves the safe integer range.
+Both throw `MoneyValidationError` - carrying `field`, `value` and `reason` - when the precision is not a safe integer in `0..15`, the amount is `NaN` or infinite, a negative amount arrives without `allowNegative`, an amount is not an integer where one is required, or a result leaves the safe integer range. A precision (`digits`) failure always reports field `digits`, whatever diagnostic field the caller supplied for the amount.
 
 The package's `import` and `require` entry points expose the same `MoneyValidationError` class object, so `instanceof` holds whichever condition a process loaded, even a process that loads both.
 
