@@ -343,5 +343,5 @@ The full file list and tests of 10a and 10b together:
 - Past months show the plan's first span, not what was recorded: no read states a past cash flow in these sections.
 - The new key ships in the `traj dashboard` binary ([cli ADR 0046](../../../cli/docs/adr/0046-traj-dashboard-edits-scenarios-on-loopback.md)). While a breakdown reads, an Edit waits its turn as a 409.
 - A checkout dashboard needs a `traj` that knows the new flags.
-- A ledger change made in a terminal that leaves the plan as it is can show in an on-demand year before the Snapshot is reloaded; the hash check catches only a changed plan.
+- A ledger change made in a terminal that leaves the plan as it is is caught here (amended 2026-12-11, #1017): a value recorded since the Snapshot moves the annual rows and answers `breakdown_of_another_plan` (§3); a change that moves neither plan nor annual rows can still show in an on-demand year before the Snapshot is reloaded.
 - This supersedes ADR 0033's Cash flow row, its roll-up and Cash flow side sentences, and its last consequence. The rest of ADR 0033 stands.
