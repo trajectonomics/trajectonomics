@@ -3,6 +3,7 @@ import { skillFrontmatter } from "./skill-frontmatter"
 import {
 	codeSpans,
 	ONBOARDING_SKILL_PATH,
+	OPERATING_SKILL_PATH,
 	read,
 	SKILL_VERSION,
 	SKILLS_SOURCE,
@@ -16,6 +17,9 @@ import {
  */
 const CLI_REPOSITORY = "https://github.com/trajectonomics/trajectonomics/tree/main/apps/cli"
 const CLI_PACKAGE = "@trajectonomics/cli"
+/** The raw-content manifest template at a pinned commit, in both Skills: the blob page is HTML. */
+const RAW_MANIFEST_URL =
+	"https://raw.githubusercontent.com/trajectonomics/trajectonomics/<commit>/skills/customer/skills.manifest.json"
 /**
  * The Ledger File: the one path that says the ledger has been opened on this machine. `TRAJ_HOME` is
  * the command line's own override, so the Skill tests the same file the CLI would open. The `${` is
@@ -108,13 +112,46 @@ describe("the traj-onboarding Skill", () => {
 		expect(ledgerAt).toBeLessThan(check.indexOf("**Scope and operating skill**"))
 	})
 
-	it("names only init and the version of its own, so the rest comes from traj schema", () => {
+	it("names only the version and schema of its own, so the rest comes from traj schema", () => {
 		const commands = codeSpans(body).filter((span) => span.startsWith("traj "))
-		expect([...new Set(commands)].sort()).toEqual([
-			"traj --version",
-			"traj init --json",
-			"traj schema",
-		])
+		expect([...new Set(commands)].sort()).toEqual(["traj --version", "traj schema"])
+	})
+
+	it("defines the resolved form once in Step 1 and uses it for init and doctor in Step 2", () => {
+		const stepOne = section(body, "Step 1: Install the command line")
+		expect(stepOne).toContain("**The resolved form.**")
+		expect(stepOne).toContain(
+			"bare `traj` if Step 1 found it on PATH, else the same pinned npx spec that passed Step 1",
+		)
+		expect(stepOne).toContain("`npx -y @trajectonomics/cli@<version>`")
+		expect(body.indexOf("**The resolved form.**")).toBeLessThan(
+			body.indexOf("## Step 2: Create the ledger"),
+		)
+		const stepTwo = section(body, "Step 2: Create the ledger")
+		expect(stepTwo).toContain("<resolved form> init --json")
+		expect(stepTwo).toContain("<resolved form> doctor --json")
+		expect(stepTwo).toContain("run the resolved form from Step 1")
+		expect(stepTwo).toContain("Run the doctor in the resolved form")
+		expect(stepTwo).not.toContain("traj init --json")
+		expect(stepTwo).not.toContain("traj doctor --json")
+	})
+
+	it("gates on the skills CLI's Node floor before any download, separate from the CLI's", () => {
+		const gates = section(body, "Before anything downloads")
+		expect(gates).toContain("`skills@1.9.0` needs Node 22.20 or later")
+		expect(gates).toContain("separate from the command line's Node 20 floor")
+		expect(gates).toContain("Say so before the version checks")
+		expect(body.indexOf("## Before anything downloads")).toBeLessThan(
+			body.indexOf("## Check what is already done"),
+		)
+	})
+
+	it("gives the raw manifest URL at the pin in both Skills, never the blob page", () => {
+		expect(body).toContain(RAW_MANIFEST_URL)
+		expect(body).not.toContain("blob/<commit>/skills/customer/skills.manifest.json")
+		const operating = read(OPERATING_SKILL_PATH)
+		expect(operating).toContain(RAW_MANIFEST_URL)
+		expect(operating).not.toContain("blob/<commit>/skills/customer/skills.manifest.json")
 	})
 
 	it("opens Step 4 from what the Ledger File check found, in five fixed lead-ins", () => {
@@ -159,11 +196,11 @@ describe("the traj-onboarding Skill", () => {
 		expect(body.indexOf("## Step 1: Install the command line")).toBeLessThan(
 			body.indexOf("## Step 2: Create the ledger"),
 		)
-		expect(stepTwo).toContain("`traj init --json`")
+		expect(stepTwo).toContain("<resolved form> init --json")
 		expect(stepTwo).toContain('"created":false')
 		expect(stepTwo).toContain("Read `database` from the output")
 		expect(stepTwo).toContain("Never remove, overwrite or re-create a ledger a person already has")
-		expect(stepTwo).toContain("traj doctor --json")
+		expect(stepTwo).toContain("<resolved form> doctor --json")
 		expect(stepTwo).toContain("the `exists` field of the `database` object is true")
 		expect(stepTwo).toContain("record their first account or transaction in this same session")
 		expect(stepTwo).toContain("the doctor's `database` object has `exists` set to true")

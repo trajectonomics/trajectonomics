@@ -37,7 +37,7 @@ file is not there, skip the picture silently. When the news is bad, show no pict
 
 Show a picture only at these two moments, and nowhere else:
 
-- **The start of setup**, after the currency and download-size gates are said and the global list has
+- **The start of setup**, after the currency, download-size and Node gates are said and the global list has
   given you this Skill's `path`: `hello`,
   ![Traji saying hello](<that path>/assets/hello.webp)
 - **The handover**: `wave`, once,
@@ -45,7 +45,7 @@ Show a picture only at these two moments, and nowhere else:
 
 ## Before anything downloads
 
-Say these two things before the first command runs, because that command is the download:
+Say these three things before the first command runs, because that command is the download:
 
 - **Currency.** This version of `traj` is THB only. If their money is in another currency, say
   plainly that `traj` cannot hold it yet, and start no download: nothing is installed, nothing is
@@ -53,6 +53,9 @@ Say these two things before the first command runs, because that command is the 
   download is not the moment to find out.
 - **Size.** The first run of the command line downloads about 100 MB of binary. Say so, so a person
   on a metered connection chooses when to run it.
+- **Node.** `skills@1.9.0` needs Node 22.20 or later, separate from the command line's Node 20 floor
+  in Step 1. Say so before the version checks, so a Node too old for the skills installer is not
+  mistaken for a missing command line when Step 3 stops there.
 
 ## Check what is already done
 
@@ -96,6 +99,13 @@ bunx @trajectonomics/cli@latest
 The command line needs Node 20 or later. The unscoped `traj` on npm is a different, unrelated
 package.
 
+**The resolved form.** From here on use one resolved form for every command line call: bare `traj`
+if Step 1 found it on PATH, else the same pinned npx spec that passed Step 1 —
+`npx -y @trajectonomics/cli@<version>`, with `<version>` the version that printed, or the
+`bunx @trajectonomics/cli@<version>` form if `bunx` printed it. Steps 2 and 4 and everything after
+use that resolved form — `<resolved form> init --json`, `<resolved form> doctor --json`,
+`<resolved form> schema --json` — never a bare `traj` that Step 1 did not find on PATH.
+
 **On PATH.** When the person wants to type `traj` on its own, read the Install section of
 https://github.com/trajectonomics/trajectonomics/tree/main/apps/cli, give them the one-line command for their platform, and let
 them run it. Running a remote script is their decision to make, not yours. If that page cannot be
@@ -122,30 +132,30 @@ before the skill is installed and before any interview: a person who has run `tr
 ledger has nowhere to put an account.
 
 When the Ledger File check found a file, skip this step: the ledger already exists. Never remove,
-overwrite or re-create a ledger a person already has. When it found none, run:
+overwrite or re-create a ledger a person already has. When it found none, run the resolved form from Step 1:
 
 ```bash
-traj init --json
+<resolved form> init --json
 ```
 
-The command `traj init --json` is idempotent. In a scratch home the first run printed
+That command is idempotent. In a scratch home the first run printed
 `{"directory":"…","database":"…/traj.db","created":true,"hint":"Run \"traj account add Cash --type asset --currency THB\" to create your first account."}`
 and the second printed `{"directory":"…","database":"…/traj.db","created":false}`: the second run
 found the ledger and changed nothing. Read `database` from the output and tell the person that is
 where their ledger lives. Take that path from the output, never from memory: `TRAJ_HOME` moves it.
 When `created` is `false`, say the ledger was already there and do nothing more here.
 
-**Check it.** Run the doctor:
+**Check it.** Run the doctor in the resolved form:
 
 ```bash
-traj doctor --json
+<resolved form> doctor --json
 ```
 
 On the empty scratch ledger it printed
 `{"ok":true,"database":{"path":"…/traj.db","exists":true},"rows":{"entity":1,"account":0,"tx":0,"posting":0,"scenario":0},"checks":[{"name":"database","status":"pass"}]}`:
 the `exists` field of the `database` object is true and no account, transaction or posting is recorded
-yet. Take every command and field from `traj schema`. When the doctor reports a problem, report what
-it said in its own words and treat this as a failed step.
+yet. Take every command and field from the resolved form's `schema` command. When the doctor reports a
+problem, report what it said in its own words and treat this as a failed step.
 
 Then hand over to the `traj` skill to record their first account or transaction in this same session:
 step 3 installs that skill when it is not already there, and step 4 makes the handover.
@@ -191,8 +201,10 @@ one sentence that `npx -y skills@1.9.0 remove <name>` in that project removes it
 should remove a project `traj` so every session in that folder reads the pinned global one.
 
 **Read the set at that commit.** Fetch `skills.manifest.json` from `skills/customer` in `trajectonomics/trajectonomics` at the
-pinned commit. It lists every published skill, its directory and the CLI Range it expects, in install
-order. Install each row into the global scope with `-g` and an explicit `--skill` per row, from the
+pinned commit, from
+`https://raw.githubusercontent.com/trajectonomics/trajectonomics/<commit>/skills/customer/skills.manifest.json`.
+It lists every published skill, its directory and the CLI Range it expects, in install order. Install each row
+into the global scope with `-g` and an explicit `--skill` per row, from the
 pin. Every `skills` call this skill makes is `npx -y skills@1.9.0 …`: a `skills` that
 resolves to 1.7.6 writes no `commit`, so the row has no pin.
 

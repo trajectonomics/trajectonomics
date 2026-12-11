@@ -131,7 +131,7 @@ taxable.
 
 This is the contract, not a recipe, and it is not a router either: a Skill the agent has to hop through is one an unattended run skips.
 
-When the user's request is a job with a Recipe — a bank import, a periodic review, a plan — the [Skill Manifest](https://github.com/trajectonomics/trajectonomics/blob/<commit>/skills/customer/skills.manifest.json), at the commit this Skill's scope pinned, names the Skill that carries it. Install that row in this Skill's own scope by its explicit name, then follow it. Three reads come before any install.
+When the user's request is a job with a Recipe — a bank import, a periodic review, a plan — the [Skill Manifest](https://raw.githubusercontent.com/trajectonomics/trajectonomics/<commit>/skills/customer/skills.manifest.json), at the commit this Skill's scope pinned, names the Skill that carries it. Install that row in this Skill's own scope by its explicit name, then follow it. Three reads come before any install.
 
 1. **The scope.** Run `npx -y skills@1.9.0 list --json` and `npx -y skills@1.9.0 list -g --json`. A project list that names `traj` is this session's copy; when it does not, a global list that does is. A `traj` in the other scope belongs to another setup.
 2. **The pin.** Read the `commit` the resolved scope's lock records for `traj`. A project lock is `./skills-lock.json`; a global lock is `${XDG_STATE_HOME}/skills/.skill-lock.json` when `XDG_STATE_HOME` is set, and `~/.agents/.skill-lock.json` when it is not. The list reports no commit, so the lock is the only place it is read. Never install from `main`: a branch moves, and a person's setup must not; an `update` is the one sanctioned way the pin moves forward.
