@@ -19,7 +19,8 @@ export type DoctorCheck = { name: DoctorCheckName; status: DoctorStatus; detail:
 
 /**
  * `traj doctor`'s result. `ok` is true only when no check failed; a skipped check is one the
- * caller did not ask for (the trial balance needs `--as-of`), so it is not a failure.
+ * caller did not ask for (the trial balance needs `--as-of`), so it is not a failure. The process
+ * exits non-zero exactly when `ok` is false (#1636); this payload is printed either way.
  */
 export type DoctorResult = {
 	ok: boolean

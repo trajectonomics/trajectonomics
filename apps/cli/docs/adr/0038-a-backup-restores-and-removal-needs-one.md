@@ -94,3 +94,16 @@ output schema and no new code.
 
 The README section that names these four commands carries the release marker
 `> **Ships in 0.3.0.**` until that release is on npm (ADR-0034).
+
+## Addendum: doctor exits 1 when a check fails (2026-12-11, #1636)
+
+The paragraph above said the process still exits 0 because a damaged ledger is the answer.
+That hid an unhealthy ledger from any script or agent gating on the exit code, which read
+exit 0 as healthy before `init`. The report is unchanged — every check still runs and the
+whole payload still prints on stdout in both formats, so a caller asking what is wrong loses
+nothing — but the run now exits 1 whenever any check's status is `fail`. A `skipped` check
+stays non-fatal (the trial balance without `--as-of`, or the checks a missing database
+blocked), and a bad `--as-of` is still `INVALID_DATE` at exit 3 in the error envelope, not a
+finding. No new registry code: the exit class is carried by the `Result` itself, since the
+payload, not an error envelope, is the answer. The Dashboard's read decoding accepts the
+doctor payload at exit 1, so its Health page still shows the failed checks.
