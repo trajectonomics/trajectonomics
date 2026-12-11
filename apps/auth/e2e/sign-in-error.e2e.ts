@@ -9,6 +9,7 @@ import {
 	FAILED,
 	pressGoogle,
 	signedOutPerson,
+	stopCancellingAtGoogle,
 } from "./social"
 
 test("a real state mismatch lands on the styled sign-in page", async ({ page }) => {
@@ -47,6 +48,7 @@ test("a cancelled social sign-in keeps the signed query, and a retry reaches con
 	await expectFailedSignInPage(page)
 
 	const resumed = await devSignIn(page, user, retry.oauth_query)
+	await stopCancellingAtGoogle(page)
 	await page.goto(resumed)
 	await page.waitForURL(/\/consent\//)
 	await expect(page.getByRole("heading", { name: /Trajectonomics data site/ })).toBeVisible()
@@ -70,6 +72,7 @@ test("a cancelled social sign-in keeps ?next=, and a retry reaches the device pa
 	await expectFailedSignInPage(page)
 
 	await devSignIn(page, user)
+	await stopCancellingAtGoogle(page)
 	await page.goto(retry.callbackURL ?? "")
 	await page.waitForURL(/\/device\//)
 	await expect(page.locator(".device-code")).toHaveText(

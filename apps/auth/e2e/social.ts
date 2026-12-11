@@ -29,6 +29,17 @@ export async function cancelAtGoogle(page: Page): Promise<void> {
 	})
 }
 
+/**
+ * Lets a redirect to the Google stand-in that is already in flight finish, back on the sign-in
+ * page, then removes the stand-in so no late redirect can interrupt the next navigation. Waiting
+ * first matters: removing the route first would let a pending redirect reach the real
+ * accounts.google.com instead of the stand-in.
+ */
+export async function stopCancellingAtGoogle(page: Page): Promise<void> {
+	await page.waitForLoadState("load")
+	await page.unroute("https://accounts.google.com/**")
+}
+
 export type SocialBody = { callbackURL?: string; errorCallbackURL?: string; oauth_query?: string }
 
 /** Presses the Google button and gives back what the page's own client sent. */
