@@ -33,7 +33,7 @@ let {
 		bind:value={figure}
 		aria-invalid={problem ? "true" : undefined}
 		aria-describedby={problem ? `${id}-figure-problem` : undefined}
-		class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
 		{#each FIGURE_CHOICES as choice (choice.value)}
 			<option value={choice.value}>{choice.label}</option>

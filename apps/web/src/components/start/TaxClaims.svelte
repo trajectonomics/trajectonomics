@@ -50,7 +50,7 @@ const childrenLine = $derived(
 		<button
 			type="button"
 			disabled={!editable}
-			class="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+			class="rounded-md border border-input px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 			onclick={() => onClaim("socialSecurity", SOCIAL_SECURITY_CHIP)}
 			>{TAX_WORDS.taxSocialChip}</button
 		>

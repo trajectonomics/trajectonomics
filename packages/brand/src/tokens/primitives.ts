@@ -19,6 +19,7 @@ export interface PrimitiveTokenPalette {
 	readonly cream200: PrimitiveToken
 	readonly red400: PrimitiveToken
 	readonly red600: PrimitiveToken
+	readonly red700: PrimitiveToken
 	readonly orange50: PrimitiveToken
 	readonly orange600: PrimitiveToken
 	readonly orange700: PrimitiveToken
@@ -86,6 +87,7 @@ export const primitiveTokens: PrimitiveTokenPalette = Object.freeze({
 	cream200: createPrimitiveToken({ name: "color.cream.200", type: "color", value: "#e4dccb" }),
 	red400: createPrimitiveToken({ name: "color.red.400", type: "color", value: "#ff6467" }),
 	red600: createPrimitiveToken({ name: "color.red.600", type: "color", value: "#e7000b" }),
+	red700: createPrimitiveToken({ name: "color.red.700", type: "color", value: "#b91c1c" }),
 	orange50: createPrimitiveToken({ name: "color.orange.50", type: "color", value: "#fff7ed" }),
 	orange600: createPrimitiveToken({ name: "color.orange.600", type: "color", value: "#ea580c" }),
 	orange700: createPrimitiveToken({ name: "color.orange.700", type: "color", value: "#c2410c" }),

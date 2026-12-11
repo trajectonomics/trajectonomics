@@ -8,6 +8,7 @@ import { OPENRETIRE_PATH } from "../../lib/site/openretire"
 import { openRetireStructuredDataJson } from "../../lib/site/openretire-structured-data"
 import { absoluteShareImageUrl, shareImageAlt } from "../../lib/social/share-advert"
 import Consent from "../Consent.astro"
+import Download from "../Download.astro"
 import Faq from "../Faq.astro"
 import Features from "../Features.astro"
 import Hero from "../Hero.astro"
@@ -35,6 +36,7 @@ const dictionary = dictionaryFor(language)
 	current="openretire"
 >
 	<Hero dictionary={dictionary} />
+	<Download dictionary={dictionary} />
 	<Features dictionary={dictionary} />
 	<Faq dictionary={dictionary} />
 	{/* The disclaimer is the product's one line of fine print: after the FAQ, before the footer (ADR 0052). */}

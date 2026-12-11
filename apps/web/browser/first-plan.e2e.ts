@@ -47,7 +47,6 @@ test("Home with no plan on the scratch ledger keeps its cards at 360px", async (
 	const action = page.locator("[data-primary-action]")
 	await expect(action).toHaveText("Set up a first plan")
 	await expect(action).toHaveAttribute("href", "/start/you/")
-	await expect(page.getByRole("heading", { name: "Net worth" })).toBeVisible()
 	await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible()
 	await expectNoSideScroll(page)
 	await page.screenshot({ path: "screenshots/first-plan/360/scratch-home.png", fullPage: true })

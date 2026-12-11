@@ -44,7 +44,7 @@ function stay(): void {
 			{#if whatIfSession.asking !== null}
 				<div bind:this={question} role="alert" tabindex="-1" class="scroll-mt-20 flex flex-wrap items-center gap-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
 					<span>Switching to {whatIfSession.asking} drops the changes on {whatIfSession.whatIf.plan}.</span>
-					<button type="button" onclick={switchNow} disabled={whatIfSession.saving} class="underline disabled:opacity-50">Revert and switch</button>
+					<button type="button" onclick={switchNow} disabled={whatIfSession.saving} class="underline disabled:opacity-60">Revert and switch</button>
 					<button type="button" onclick={stay} class="underline">
 						Stay on {whatIfSession.whatIf.plan}
 					</button>

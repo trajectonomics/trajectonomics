@@ -60,7 +60,7 @@ for (const width of [360, 1280] as const) {
 		await follow(page, "Net worth")
 		await expect(page).toHaveURL(/\/net-worth\//)
 		await changeRoot(page, 24)
-		await follow(page, "Estate")
+		await follow(page, "What heirs receive")
 		await expect(page).toHaveURL(/\/estate\//)
 		expect(await settleFit(page)).toEqual([])
 	})

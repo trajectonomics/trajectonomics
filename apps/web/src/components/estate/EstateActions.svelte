@@ -19,7 +19,7 @@ const title = $derived(has ? "Change your estate lines" : "Set your estate lines
 
 <!-- The button opens the right-side drawer: one form, one Edit, or a try in the What-if session. -->
 <div>
-	<button type="button" disabled={editSession.busy} onclick={() => (open = true)} class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50">{title}</button>
+	<button type="button" disabled={editSession.busy} onclick={() => (open = true)} class="rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60">{title}</button>
 </div>
 <Drawer {open} {title} onClose={() => (open = false)}>
 	<StaleNotice />

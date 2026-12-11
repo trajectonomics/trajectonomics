@@ -1,0 +1,97 @@
+---
+// biome-ignore-all lint/correctness/noUnusedImports: Biome cannot read an Astro template, so it cannot see these.
+// biome-ignore-all lint/correctness/noUnusedVariables: Biome cannot read an Astro template, so it cannot see these.
+import type { Dictionary } from "../lib/language/dictionary"
+import { DESKTOP_ASSET_URLS, DESKTOP_DOWNLOAD_URL } from "../lib/site"
+
+interface Props {
+	readonly dictionary: Dictionary
+}
+
+const { dictionary } = Astro.props
+
+const PLATFORMS = [
+	{
+		key: "linux",
+		name: dictionary.downloadPlatformLinux,
+		note: dictionary.downloadLinuxNote,
+		primary: { label: dictionary.downloadLinuxDeb, href: DESKTOP_ASSET_URLS.linuxDeb },
+		secondary: { label: dictionary.downloadLinuxAppImage, href: DESKTOP_ASSET_URLS.linuxAppImage },
+	},
+	{
+		key: "windows",
+		name: dictionary.downloadPlatformWindows,
+		note: dictionary.downloadWindowsNote,
+		primary: { label: dictionary.downloadWindowsSetup, href: DESKTOP_ASSET_URLS.windowsSetup },
+		secondary: { label: dictionary.downloadWindowsMsi, href: DESKTOP_ASSET_URLS.windowsMsi },
+	},
+	{
+		key: "macos",
+		name: dictionary.downloadPlatformMacos,
+		note: dictionary.downloadMacNote,
+		primary: {
+			label: dictionary.downloadMacAppleSilicon,
+			href: DESKTOP_ASSET_URLS.macAppleSilicon,
+		},
+		secondary: { label: dictionary.downloadMacIntel, href: DESKTOP_ASSET_URLS.macIntel },
+	},
+] as const
+---
+
+{/*
+ * One card per platform, each with its direct downloads and one short note. A tiny script marks the
+ * visitor's own platform (`data-recommended`), which alone gets the filled button; with no script
+ * every link still works and no button in the section is filled.
+*/}
+<section id="download" class="section-muted bg-muted" data-download>
+	<div class="section-inner">
+		<div class="section-head org-section-head">
+			<p class="eyebrow">{dictionary.downloadEyebrow}</p>
+			<h2 class="section-heading text-3xl text-balance text-foreground sm:text-4xl">
+				{dictionary.downloadHeading}
+			</h2>
+			<p class="section-lede text-muted-foreground">{dictionary.downloadLede}</p>
+		</div>
+		<ul class="download-platforms">
+			{PLATFORMS.map((platform) => (
+				<li class="download-platform bg-background text-foreground" data-platform={platform.key}>
+					<div class="download-platform-head">
+						<span class="download-platform-name">{platform.name}</span>
+						<span class="download-badge" data-download-badge>{dictionary.downloadForYourSystem}</span>
+					</div>
+					<p class="download-note text-muted-foreground">{platform.note}</p>
+					<div class="download-actions">
+						<a class="closing-primary window-exit" data-bevel href={platform.primary.href}>{platform.primary.label}</a>
+						<a class="window-exit" data-bevel href={platform.secondary.href}>{platform.secondary.label}</a>
+					</div>
+				</li>
+			))}
+		</ul>
+		<p class="download-verify text-foreground">
+			<a href={DESKTOP_DOWNLOAD_URL}>{dictionary.downloadAllDownloads}</a>{" — "}
+			{dictionary.downloadVerify}
+		</p>
+	</div>
+</section>
+
+<script is:inline>
+	;(() => {
+		try {
+			const raw = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || ""
+			const platform = String(raw).toLowerCase()
+			if (platform.includes("android")) return
+			const key =
+				platform.includes("mac") || platform.includes("darwin")
+					? "macos"
+					: platform.includes("win")
+						? "windows"
+						: platform.includes("linux")
+							? "linux"
+							: ""
+			if (!key) return
+			document.querySelector(`[data-platform="${key}"]`)?.setAttribute("data-recommended", "")
+		} catch {
+			// No highlight is better than a broken page: every download link still works above.
+		}
+	})()
+</script>

@@ -54,7 +54,7 @@ function projectionOf(name: string): ProjectionRun | null {
 					/>
 				{/if}
 				{#if lens}<FiWhatIf {lens} />{/if}
-				<ReadView {read} label={`FI date of ${name}`}>
+				<ReadView {read} label={`Stop date of ${name}`}>
 					{#snippet children(answer)}
 						<FiResult fi={answer} argv={read.argv} {lead} />
 					{/snippet}

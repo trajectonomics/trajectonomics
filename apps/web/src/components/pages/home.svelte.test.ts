@@ -36,9 +36,9 @@ function saved(): Snapshot {
 }
 
 describe("Home with no plan", () => {
-	test("keeps the Net worth and Accounts cards, and offers the guided first plan as its one action", () => {
+	test("keeps the Accounts card and no Net worth card, and offers the guided first plan as its one action", () => {
 		const body = page()
-		expect(body).toContain('href="/net-worth/?demo=1"')
+		expect(body).not.toContain('href="/net-worth/?demo=1"')
 		expect(body).toContain('href="/assets-and-debts/?demo=1"')
 		expect(body).toContain("data-primary-action")
 		expect(body).toContain('href="/start/you/?demo=1"')

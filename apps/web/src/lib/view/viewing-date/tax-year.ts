@@ -52,18 +52,18 @@ export function taxYearChoices(
 }
 
 /**
- * The closed input's text: the year's period words, with "this year" when the page shows it at the As-of too. The
- * Tax page's own heading says it is tax, so the words stay short enough for a phone's top bar.
+ * The closed input's text: "Tax year" with the year's period words, such as "Tax year 2026". The Tax page's own
+ * heading says it is tax, so the words stay short enough for a phone's top bar.
  */
 export function taxYearClosed(
 	years: readonly TaxYear[],
 	month: string,
-	asOfMonth: string,
+	_asOfMonth: string,
 	asOf: string | null = null,
 ): string {
 	const at = periodFor(years, month, null, asOf)
 	if (at === null) return ""
-	return `${periodOf(at.period)}${at.period === shownFor(years, asOfMonth, asOf) ? " · this year" : ""}`
+	return `Tax year ${periodOf(at.period)}`
 }
 
 /**

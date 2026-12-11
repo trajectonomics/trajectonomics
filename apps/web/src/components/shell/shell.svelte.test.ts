@@ -28,10 +28,10 @@ describe("SiteNavLinks", () => {
 			expect(body).toContain('<nav aria-label="Pages"')
 			const order = [
 				"Overview",
-				"Check in",
+				"Record today",
 				"Net worth",
 				"Plan",
-				"Milestones",
+				"Life dates",
 				"Cash flow",
 				"Tax",
 				"Settings",
@@ -50,7 +50,7 @@ describe("SiteNavLinks", () => {
 				"Optimize",
 				"Records",
 				"Withdrawals",
-				"Estate",
+				"What heirs receive",
 				"Ledger",
 				"Health",
 			])
@@ -159,7 +159,7 @@ describe("PreferenceControls", () => {
 		const { body } = render(PreferenceControls, {})
 		expect(body).toContain("Show openretire commands")
 		expect(body).not.toContain("Hide amounts")
-		expect(body).not.toContain("Dark theme")
+		expect(body).not.toContain("Light theme")
 		expect(body).toContain('aria-pressed="false"')
 	})
 

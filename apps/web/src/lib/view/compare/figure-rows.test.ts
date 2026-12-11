@@ -24,7 +24,7 @@ describe("figure rows: the difference is the CLI's delta", () => {
 	test("a delta the CLI did not state is a dash, with the reason the data gives", () => {
 		const fi = row(defaults, "fi").difference
 		expect(fi.value).toEqual({ kind: "text", text: NO_DELTA })
-		expect(fi.note).toBe("One FI date is not reachable")
+		expect(fi.note).toBe("One plan never reaches its stop date")
 		expect(row(defaults, "final-nominal").difference.note).toBe(END_REASON)
 		expect(row(defaults, "run-out").difference.note).toBe("Only one Projection runs out")
 		expect(row(defaults, "age-60-nominal").difference.note).toBe(AGE_REASON)

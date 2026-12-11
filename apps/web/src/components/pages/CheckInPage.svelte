@@ -18,7 +18,7 @@ const MAIN_PLAN = ""
 </script>
 
 <!-- Check in: where you stand today, before you look at what your plan assumes. Read only in this slice. -->
-<PageShell title="Check in">
+<PageShell title="Record today">
 	{#snippet children(snapshot)}
 		{@const view = checkInView(snapshot, MAIN_PLAN, preferences.hidden)}
 		{@const canRecord = editsShown(editSession.token, currentSearch()) && editSession.token !== null}

@@ -35,7 +35,7 @@ const name = $derived(card.row.name)
 			{#if card.milestones.length > 0}
 				<!-- The chart shortens a rule's label to the room it has, or leaves it out, and a phone has no hover,
 				so the card names each Milestone it draws in full. -->
-				<ul aria-label="Milestones reached" class="space-y-1 text-xs text-muted-foreground">
+				<ul aria-label="Life dates reached" class="space-y-1 text-xs text-muted-foreground">
 					{#each card.milestones as milestone (milestone.label.id)}
 						<li>
 							<ItemWords label={milestone.label} />: reached on <time

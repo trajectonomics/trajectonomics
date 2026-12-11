@@ -38,7 +38,7 @@ export function figureTriples(data: ProjectionCompare): readonly Triple[] {
 	return [
 		{
 			key: "fi",
-			label: "FI date",
+			label: "When you can stop",
 			whatIf: fiCell(b.fi),
 			baseline: fiCell(a.fi),
 			change: countChange(deltas.fiMonths, "month", EARLIER_LATER, fiReason(data)),

@@ -5,16 +5,19 @@ const form = document.getElementById("feedback-form");
 const message = document.getElementById("message");
 const replyEmail = document.getElementById("reply-email");
 const count = document.getElementById("count");
-const messagePreview = document.getElementById("message-preview");
-const replyPreview = document.getElementById("reply-preview");
 const clientPreview = document.getElementById("client-preview");
 const button = document.getElementById("send");
 const status = document.getElementById("status");
 
-// "Nothing was sent" is the point of this line: openretire refused to post when it could not save
-// the receipt, so sending again would only repeat the same refusal.
-const RECEIPT_FAILED =
-  "Nothing was sent: openretire could not save the receipt in its data folder. Run `openretire feedback list` in a terminal to see why.";
+// "Nothing was sent" is the point of this line: OpenRetire refused to post when it could not
+// save a note about the message, so sending again would only repeat the same refusal.
+const NOTE_SAVE_FAILED =
+  "Nothing was sent: OpenRetire could not save a note about your message on this computer. Update or reinstall OpenRetire, then try again.";
+
+// The language names shown in the "What we send" line; a code with no name here is left out.
+const LANGUAGE_NAMES = {
+  en: "English",
+};
 
 const LINES = {
   feedback_empty: "Type a message first.",
@@ -25,22 +28,23 @@ const LINES = {
   intake_offline:
     "The feedback service could not be reached. Your message may still have arrived, so check your connection before you send it again.",
   traj_timeout:
-    "Sending took too long. Your message may still have arrived. To see what was sent, run `openretire feedback list` in a terminal.",
+    "Sending took too long. Your message may still have arrived. Wait a moment before you try again in this window.",
   receipt_unsaved:
-    "Your message was sent, but its receipt could not be saved on this computer. Don't send it again.",
-  receipts_corrupt: RECEIPT_FAILED,
-  permission_denied: RECEIPT_FAILED,
-  disk_full: RECEIPT_FAILED,
-  not_a_directory: RECEIPT_FAILED,
-  traj_not_found: "Nothing was sent: OpenRetire could not find openretire on this computer.",
+    "Your message was sent, but a note about it could not be saved on this computer. Don't send it again.",
+  receipts_corrupt: NOTE_SAVE_FAILED,
+  permission_denied: NOTE_SAVE_FAILED,
+  disk_full: NOTE_SAVE_FAILED,
+  not_a_directory: NOTE_SAVE_FAILED,
+  traj_not_found:
+    "Nothing was sent: OpenRetire could not find its bundled engine. Reinstall OpenRetire.",
   intake_rate_limited:
     "Too many messages were sent from this machine. Wait a while, then try again.",
   intake_busy: "The feedback service is busy right now. Try again in a moment.",
   traj_too_old:
-    "This openretire is too old to send feedback. Update it from https://trajectonomics.com/docs, then try again.",
+    "This version of OpenRetire is too old to send feedback. Update OpenRetire, then try again.",
 };
 const OTHER =
-  "The message could not be sent. Run `openretire feedback send` in a terminal to see why.";
+  "The message could not be sent. Update or reinstall OpenRetire, then try again.";
 
 // The field a code blames, so the person is taken to the thing to fix.
 const FIELDS = {
@@ -103,19 +107,16 @@ function paint() {
   const length = message.value.length;
   count.textContent = `${length} / ${MAX}`;
   count.parentElement.classList.toggle("full", length >= MAX);
-  const text = message.value.trim();
-  messagePreview.textContent = text === "" ? "Nothing yet" : text;
-  const email = replyEmail.value.trim();
-  replyPreview.textContent = email === "" ? "No reply email" : email;
 }
 
 async function loadContext() {
   if (!internals) return;
   try {
     const context = await internals.invoke("feedback_context", {});
-    const parts = [`${context.app} ${context.appVersion}`];
+    const parts = [`Sent as ${context.app} ${context.appVersion}`];
     if (context.platform) parts.push(context.platform);
-    parts.push(context.lang);
+    const language = LANGUAGE_NAMES[context.lang];
+    if (language) parts.push(language);
     clientPreview.textContent = parts.join(" · ");
   } catch {
     // Keep the neutral fallback line; the send itself is unaffected.
@@ -156,7 +157,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     const code = codeOf(error);
     if (code === "receipt_unsaved") {
-      // The message did arrive; only its receipt is missing. Treat it as sent.
+      // The message did arrive; only its note is missing. Treat it as sent.
       finishSent();
       setStatus("sent", LINES.receipt_unsaved);
       status.scrollIntoView({ block: "nearest" });

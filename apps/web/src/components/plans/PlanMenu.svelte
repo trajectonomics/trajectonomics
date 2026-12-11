@@ -27,7 +27,7 @@ async function choose(action: PlanAction): Promise<void> {
 <details bind:this={menu} class="relative">
 	<summary
 		aria-label={`Actions for ${row.name}`}
-		class="cursor-pointer list-none rounded-md border border-border bg-card px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+		class="cursor-pointer list-none rounded-md border border-input bg-card px-2.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
 	>
 		Actions
 	</summary>

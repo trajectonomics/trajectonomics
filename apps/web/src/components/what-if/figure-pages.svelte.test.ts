@@ -161,7 +161,7 @@ describe("the Overview's what-if", () => {
 	test("shows the headline figures, the chart with both lines and the year table's changes", () => {
 		const body = render(OverviewWhatIf, { props }).body
 		expect(body).toContain("What-if on base")
-		expect(body).toContain("FI date")
+		expect(body).toContain("When you can stop")
 		expect(body).toContain("−3 months, earlier")
 		expect(body).toContain("+2 years, later")
 		expect(body).toContain("Closing net worth")

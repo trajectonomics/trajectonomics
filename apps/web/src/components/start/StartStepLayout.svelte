@@ -73,6 +73,11 @@ const previous = $derived(previousStep(step))
 						>{W.back}</SiteLink
 					>
 				{/if}
+				<SiteLink
+					href="/"
+					class="text-sm text-muted-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>Overview -&gt;</SiteLink
+				>
 				{#if primary !== null}
 					{#if primary}
 						{@render primary()}

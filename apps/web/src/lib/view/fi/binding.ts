@@ -8,8 +8,7 @@ export type UnreachableBinding = Extract<FiResult, { reachable: false }>["bindin
  * (packages/core/sim ADR 0004). Keyed by the binding, so a new binding is a type error until it is said.
  */
 const SENTENCES: Record<UnreachableBinding, string> = {
-	noCandidateMonth:
-		"The horizon falls in the month a stop would start, so there is no month left to test.",
+	noCandidateMonth: "Your plan ends in the month you would stop, so no stop month is left to try.",
 	shortfallBeforeStop:
 		"The money runs out before the first month earned income could stop, so no stop month can pass.",
 	undrawableMoney:

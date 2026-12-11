@@ -33,7 +33,7 @@ const SETTINGS_GROUP: NavGroup = {
 }
 
 /**
- * The navigation in order: the pages that belong to no group first (Overview, Check in, Net worth, Cash flow,
+ * The navigation in order: the pages that belong to no group first (Overview, Record today, Net worth, Cash flow,
  * Chance of success and Tax), then the Plan group, the Optimize group, and the Records and Settings groups. The
  * pages that are opened from another page but are not listed here are still routable; `CHILD_PAGES` in
  * `routes.ts` marks the entry they belong to.
@@ -43,7 +43,7 @@ export const FULL_NAV_GROUPS: readonly NavGroup[] = [
 		heading: null,
 		routes: [
 			{ path: "/", label: "Overview", page: "OverviewPage", icon: "house" },
-			{ path: "/check-in/", label: "Check in", page: "CheckInPage", icon: "calendar" },
+			{ path: "/check-in/", label: "Record today", page: "CheckInPage", icon: "calendar" },
 			{ path: "/net-worth/", label: "Net worth", page: "NetWorthPage", icon: "wallet" },
 		],
 	},
@@ -56,7 +56,7 @@ export const FULL_NAV_GROUPS: readonly NavGroup[] = [
 			{ path: "/projection/", label: "Plan", page: "ProjectionPage", icon: "chart-line" },
 			{
 				path: "/milestones/",
-				label: "Milestones",
+				label: "Life dates",
 				page: "MilestonesPage",
 				icon: "milestone",
 				needsMilestones: true,

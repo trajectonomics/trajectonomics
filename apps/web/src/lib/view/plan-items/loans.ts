@@ -39,7 +39,7 @@ function datesOf(flow: ScenarioFlow): LoanRow[] {
 	if (isOnce(flow)) return [{ label: "On", value: formatDate(flow.start) }]
 	return [
 		{ label: "Starts", value: formatDate(flow.start) },
-		{ label: "Ends", value: flow.end === undefined ? "To the horizon" : formatDate(flow.end) },
+		{ label: "Ends", value: flow.end === undefined ? "To the plan end" : formatDate(flow.end) },
 	]
 }
 

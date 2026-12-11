@@ -5,7 +5,7 @@ import PageShell from "../ui/PageShell.svelte"
 
 <!-- The FI date: the survival date per Scenario, or what binds it, and the definition it is read against. -->
 <PageShell
-	title="FI date"
+	title="When you can stop"
 >
 	{#snippet children(snapshot)}
 		<FiSections {snapshot} />

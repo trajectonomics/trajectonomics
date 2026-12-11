@@ -16,7 +16,7 @@ const facts = $derived(snapshotFacts(snapshot))
 <ReportSection
 	id="this-snapshot"
 	title="This plan's figures"
-	intro="The As-of, horizon and choices these figures were planned from, and the versions that wrote them."
+	intro="The As-of, the plan end and the choices these figures were planned from, and the versions that wrote them."
 >
 	<FactList {facts} />
 </ReportSection>

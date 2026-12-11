@@ -15,7 +15,7 @@ let { scenario, terms, onTerms, at, onAt }: Props = $props()
 </script>
 
 <PageShell
-	title="Estate"
+	title="What heirs receive"
 >
 	{#snippet children(snapshot)}
 		<EstateBody {snapshot} {scenario} {terms} {onTerms} {at} {onAt} />

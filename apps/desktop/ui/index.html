@@ -6,13 +6,13 @@
     <title>Opening OpenRetire</title>
     <style>
       :root {
-        color-scheme: dark;
-        --bg: #0a0a0a;
-        --ink: #f3f1ed;
-        --muted: #b1aea7;
-        --accent: #b692ff;
-        --error-bg: #341b1a;
-        --error-ink: #ffb4a9;
+        color-scheme: light;
+        --bg: #faf7f0;
+        --ink: #1c1917;
+        --muted: #57534e;
+        --accent: #c2410c;
+        --error-bg: #fdecec;
+        --error-ink: #b42318;
       }
       * { box-sizing: border-box; }
       html, body { height: 100%; margin: 0; }
@@ -40,7 +40,7 @@
         height: 4px;
         margin: 24px auto 0;
         border-radius: 2px;
-        background: #2a2a2a;
+        background: #e9e2d0;
         overflow: hidden;
       }
       #progress span {
@@ -59,6 +59,7 @@
         #progress span { animation: none; }
       }
       body.failed #progress { display: none; }
+      body.failed #status { display: none; }
       #error {
         background: var(--error-bg);
         color: var(--error-ink);
@@ -87,7 +88,7 @@
         border: 0;
         border-radius: 8px;
         background: var(--accent);
-        color: #16101f;
+        color: #ffffff;
         font: inherit;
         font-weight: 600;
         cursor: pointer;

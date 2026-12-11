@@ -34,7 +34,7 @@ test("the tabs move by keyboard, and the address follows them", async ({ page })
 
 	const income = page.getByRole("tab", { name: /^Income/ })
 	const expenses = page.getByRole("tab", { name: /^Expenses/ })
-	const milestones = page.getByRole("tab", { name: /^Milestones/ })
+	const milestones = page.getByRole("tab", { name: /^Life dates/ })
 	const tax = page.getByRole("tab", { name: /^Tax/ })
 
 	await income.focus()

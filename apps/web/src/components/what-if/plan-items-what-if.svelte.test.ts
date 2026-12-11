@@ -98,7 +98,7 @@ describe("the planner pages while a What-if session is open", () => {
 	test("a page on another plan shows no mark: the session belongs to its own plan", () => {
 		whatIfSession.setOff("base", HASH, "flows.rent", true)
 		const body = list("expense", "retire-early")
-		expect(body).not.toContain("opacity-60")
+		expect(body).not.toContain("p-4 opacity-60")
 		expect(body).not.toContain("Off in this what-if")
 	})
 })

@@ -9,7 +9,7 @@ interface Props {
 /** The count of the futures the table shows, and the buttons to the page before and after. */
 let { shown, onPage }: Props = $props()
 const button =
-	"rounded-md border border-border px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+	"rounded-md border border-input px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60"
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3 text-sm">

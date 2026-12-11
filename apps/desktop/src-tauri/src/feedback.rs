@@ -18,8 +18,10 @@ use crate::{Shared, is_app_origin, locate_app_traj};
 const SEND_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the preview behind "What we send" may take.
 const PREVIEW_TIMEOUT: Duration = Duration::from_secs(10);
-/// How long the sent state stays visible before the window closes.
-const CLOSE_AFTER: Duration = Duration::from_secs(3);
+/// How long the sent state stays visible before the window closes. The feedback capability
+/// grants no window-close permission, so the shell closes the window itself, after giving the
+/// person time to read the kept-until line.
+const CLOSE_AFTER: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -142,6 +144,7 @@ pub fn open(app: &tauri::AppHandle) {
         tauri::WebviewUrl::App("feedback.html".into()),
     )
     .title("Send feedback")
+    .theme(Some(tauri::Theme::Light))
     .inner_size(480.0, 600.0)
     .min_inner_size(360.0, 480.0)
     // The bundled page is the only thing this window may load, and it gets no loopback origin.

@@ -50,7 +50,7 @@ for (const [name, dates] of CASES) {
 		await expect(card.locator("[data-marker-label]").first()).toBeVisible()
 		// Every Milestone is named under the chart, whether or not its rule has room for words.
 		await expect(
-			card.getByRole("list", { name: "Milestones reached" }).getByRole("listitem"),
+			card.getByRole("list", { name: "Life dates reached" }).getByRole("listitem"),
 		).toHaveCount(dates.length)
 		expect(await measureMarkers(page)).toEqual([])
 	})

@@ -29,7 +29,7 @@ let {
 	onShape,
 }: Props = $props()
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 <section aria-label="Conditions" class="space-y-3">

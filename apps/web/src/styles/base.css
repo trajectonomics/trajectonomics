@@ -1,9 +1,9 @@
 @import "@trajectonomics/brand/avatars.css";
 
-/* The document's base rules: the dashboard is dark only, and paper is A4 landscape with the 12mm margins the
+/* The document's base rules: the dashboard is light only, and paper is A4 landscape with the 12mm margins the
  * browser checks and print-css.test.ts assume. */
-[data-theme="dark"] {
-	color-scheme: dark;
+[data-theme="light"] {
+	color-scheme: light;
 }
 
 /* At most one mascot per screen, and never beside bad news: the header's mascot steps aside for the body's own mascot or an alert (ADR 0049). */

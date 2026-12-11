@@ -29,7 +29,7 @@ describe("trying the estate block", () => {
 		expect(change).toEqual({
 			kind: "estate",
 			path: "estate",
-			label: "Estate lines tried as edited",
+			label: "Costs and gifts tried as edited",
 		})
 		if (change === undefined) throw new Error("a change")
 		expect(withoutChange(session, change).sets).toEqual([])

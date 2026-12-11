@@ -7,22 +7,19 @@ import TrustStrip from "./TrustStrip.astro"
 /**
  * The hero every page takes (ADR 0051), the organisation home's format: the eyebrow, the headline with
  * its accent, the lede and the actions on the left; the page's picture (the `visual` slot) on the right;
- * the trust facts under both. A primary with no `href` is a status, not a link: the bevel span that says
- * the desktop app is coming soon.
+ * the trust facts under both. A primary with an `href` is a link, bevelled like the closing actions.
  */
 interface Props {
 	readonly eyebrow: string
 	readonly headingPrefix: string
 	readonly headingAccent: string
 	readonly lede: string
-	readonly primary:
-		| {
-				readonly label: string
-				readonly href: string
-				/** Attributes the link carries beyond its href, such as a script's hook or a referrer policy. */
-				readonly attrs?: Readonly<Record<string, string>>
-		  }
-		| { readonly label: string; readonly href?: undefined }
+	readonly primary: {
+		readonly label: string
+		readonly href: string
+		/** Attributes the link carries beyond its href, such as a script's hook or a referrer policy. */
+		readonly attrs?: Readonly<Record<string, string>>
+	}
 	readonly secondary?: { readonly label: string; readonly href: string }
 	/** One small muted line under the actions, for a fact the trust strip does not carry. */
 	readonly note?: string
@@ -57,28 +54,15 @@ const {
 			</h1>
 			<p data-hero-lede class="page-hero-lede text-muted-foreground">{lede}</p>
 			<div class="page-hero-actions">
-				{
-					primary.href === undefined ? (
-						<span
-							class="desktop-soon bg-primary text-primary-foreground"
-							data-bevel
-							data-hero-primary
-							data-desktop-coming-soon
-						>
-							{primary.label}
-						</span>
-					) : (
-						<a
-							class="closing-primary bg-primary text-primary-foreground"
-							data-bevel
-							data-hero-primary
-							href={primary.href}
-							{...primary.attrs ?? {}}
-						>
-							{primary.label}
-						</a>
-					)
-				}
+				<a
+					class="closing-primary bg-primary text-primary-foreground"
+					data-bevel
+					data-hero-primary
+					href={primary.href}
+					{...primary.attrs ?? {}}
+				>
+					{primary.label}
+				</a>
 				{
 					secondary && (
 						<a class="page-hero-secondary text-foreground" href={secondary.href}>

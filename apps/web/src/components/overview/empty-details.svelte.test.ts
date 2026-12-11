@@ -11,7 +11,6 @@ import type { TaxView } from "../../lib/view/overview/tax"
 import AccountsCard from "./AccountsCard.svelte"
 import AllowancesCard from "./AllowancesCard.svelte"
 import ChanceCard from "./ChanceCard.svelte"
-import NetWorthCard from "./NetWorthCard.svelte"
 import ProjectionCard from "./ProjectionCard.svelte"
 import TaxCard from "./TaxCard.svelte"
 
@@ -32,10 +31,6 @@ function failed<T>(argv: string[]): ScenarioView<T> {
 function failedCards(): { readonly command: string; readonly body: string }[] {
 	const netWorthRead = failedRead<NetWorthView>(NW_ARGV)
 	return [
-		{
-			command: "openretire report networth --as-of 2026-10-31 --json",
-			body: render(NetWorthCard, { props: { netWorth: netWorthRead } }).body,
-		},
 		{
 			command: "openretire report networth --as-of 2026-10-31 --json",
 			body: render(AccountsCard, { props: { netWorth: netWorthRead } }).body,
@@ -96,7 +91,7 @@ describe("a failed Read draws no empty Details", () => {
 		const totals = [{ currency: "THB", amount: "600.00" }]
 		const rows = [row("Bank", "asset", "600.00")]
 		const read = okRead(NW_ARGV, netWorthView(netWorth("2026-10-31", rows, totals)))
-		const details = detailsOf(render(NetWorthCard, { props: { netWorth: read } }).body)
+		const details = detailsOf(render(AccountsCard, { props: { netWorth: read } }).body)
 		expect(details).toContain("<details")
 		expect(details).toContain("600.00")
 		expect(details).not.toContain("openretire ")

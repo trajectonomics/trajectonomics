@@ -13,8 +13,8 @@ for (const [size, width] of [
 		await page.setViewportSize(width)
 		await openDemo(page, "/check-in/")
 
-		await expect(page).toHaveTitle("Check in · OpenRetire")
-		await expect(page.getByRole("heading", { level: 1, name: "Check in" })).toBeVisible()
+		await expect(page).toHaveTitle("Record today · OpenRetire")
+		await expect(page.getByRole("heading", { level: 1, name: "Record today" })).toBeVisible()
 		await expect(page.getByText("Where you stand as of 31 Oct 2026")).toBeVisible()
 		await expect(page.locator("[data-focus-visual]")).toBeVisible()
 		const line = page.locator("[data-check-in-line]")
@@ -43,15 +43,15 @@ for (const [size, width] of [
 	})
 }
 
-test("Check in sits second in the navigation, right after Overview", async ({ page }) => {
+test("Record today sits second in the navigation, right after Overview", async ({ page }) => {
 	await page.setViewportSize(WIDE_PX)
 	await openDemo(page, "/check-in/")
 	const nav = page.getByRole("navigation", { name: "Pages" })
 	const links = await nav
 		.getByRole("link")
 		.evaluateAll((nodes) => nodes.map((node) => (node.textContent ?? "").trim()))
-	expect(links.slice(0, 3)).toEqual(["Overview", "Check in", "Net worth"])
-	await expect(nav.getByRole("link", { name: "Check in", exact: true })).toHaveAttribute(
+	expect(links.slice(0, 3)).toEqual(["Overview", "Record today", "Net worth"])
+	await expect(nav.getByRole("link", { name: "Record today", exact: true })).toHaveAttribute(
 		"aria-current",
 		"page",
 	)

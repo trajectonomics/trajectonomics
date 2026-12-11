@@ -29,7 +29,15 @@ describe("spendingFill", () => {
 		const fills = [0, 1, 2, 3, 4, 5].map(spendingFill)
 		expect(new Set(fills).size).toBe(6)
 		for (const fill of fills) expect(fill).not.toContain("chart-5")
-		expect(fills.slice(0, 3)).toEqual(["fill-chart-1", "fill-chart-3", "fill-chart-1/65"])
+		expect(fills.slice(0, 3)).toEqual(["fill-chart-1", "fill-chart-3", "fill-chart-1/85"])
+		// No diluted step drops under the strength that still clears 3:1 on cream for its hue.
+		const floors: Readonly<Record<string, number>> = { "fill-chart-1": 75, "fill-chart-3": 70 }
+		for (const fill of fills) {
+			const match = /^(fill-chart-\d)(?:\/(\d+))?$/.exec(fill)
+			const step = match?.[2] === undefined ? 100 : Number(match[2])
+			const hue = match?.[1] ?? ""
+			expect(step).toBeGreaterThanOrEqual(floors[hue] ?? 100)
+		}
 	})
 
 	test("a negative place reads as the first", () => {

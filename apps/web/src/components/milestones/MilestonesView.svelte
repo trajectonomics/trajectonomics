@@ -49,7 +49,7 @@ const plan = $derived(
 	{@const lens = whatIfSession.lensFor(name)}
 	<WhatIfAbove open={lens !== null}>
 		{#snippet whatIf()}{#if lens}<MilestonesWhatIf {lens} />{/if}{/snippet}
-		<ReadView {read} label={`Milestones of ${name}`}>
+		<ReadView {read} label={`Life dates of ${name}`}>
 			{#snippet children(run)}
 				<div class="space-y-8">
 					<MilestoneFocus {run} {asOf} chance={chance?.ok === true ? chance.data : null} />

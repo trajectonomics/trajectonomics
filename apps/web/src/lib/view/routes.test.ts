@@ -37,10 +37,10 @@ describe("the navigation's routes", () => {
 		expect(layout).toContain('export const trailingSlash = "always"')
 	})
 
-	test("the ten top-level entries are Overview, Check in, Net worth, Cash flow, Chance of success, Tax, Plan, Optimize, Records and Settings", () => {
+	test("the ten top-level entries are Overview, Record today, Net worth, Cash flow, Chance of success, Tax, Plan, Optimize, Records and Settings", () => {
 		expect(topLevelEntries()).toEqual([
 			"Overview",
-			"Check in",
+			"Record today",
 			"Net worth",
 			"Cash flow",
 			"Chance of success",
@@ -79,10 +79,10 @@ describe("the navigation's routes", () => {
 		expect(
 			FULL_NAV_GROUPS.map((group) => [group.heading, group.routes.map((r) => r.label)]),
 		).toEqual([
-			[null, ["Overview", "Check in", "Net worth"]],
+			[null, ["Overview", "Record today", "Net worth"]],
 			[null, ["Cash flow", "Chance of success", "Tax"]],
-			["Plan", ["Plan", "Milestones", "Compare plans", "Reports"]],
-			["Optimize", ["Withdrawals", "Estate"]],
+			["Plan", ["Plan", "Life dates", "Compare plans", "Reports"]],
+			["Optimize", ["Withdrawals", "What heirs receive"]],
 			["Records", ["Ledger", "Health"]],
 			["Settings", ["Tax profile", "Assumptions", "Display"]],
 		])
@@ -102,13 +102,13 @@ describe("the navigation's routes", () => {
 
 	test("a route is found by its path, and an unknown path is none", () => {
 		expect(routeAt("/projection/")?.label).toBe("Plan")
-		expect(routeAt("/check-in/")?.label).toBe("Check in")
+		expect(routeAt("/check-in/")?.label).toBe("Record today")
 		expect(routeAt("/nowhere/")).toBeUndefined()
 	})
 
-	test("the Check in page is second in its group and titled by its nav label", () => {
+	test("the Record today page is second in its group and titled by its nav label", () => {
 		expect(FULL_NAV_GROUPS[0]?.routes[1]?.path).toBe("/check-in/")
-		expect(pageTitle("/check-in/")).toBe("Check in")
+		expect(pageTitle("/check-in/")).toBe("Record today")
 	})
 
 	test("a group's list has an id its heading button controls", () => {
@@ -149,7 +149,7 @@ describe("the navigation's routes", () => {
 		expect(pageTitle("/optimize/allowances/")).toBe("Tax allowances")
 		expect(routesShown(optimize, true).map((route) => route.label)).toEqual([
 			"Withdrawals",
-			"Estate",
+			"What heirs receive",
 		])
 	})
 
@@ -167,10 +167,10 @@ describe("the navigation's routes", () => {
 describe("the Estate page", () => {
 	test("is listed last in Optimize when the selected plan has a document, and not without one", () => {
 		const optimize = groupAt("Optimize")
-		expect(routeAt("/estate/")?.label).toBe("Estate")
+		expect(routeAt("/estate/")?.label).toBe("What heirs receive")
 		expect(routesShown(optimize, true).map((route) => route.label)).toEqual([
 			"Withdrawals",
-			"Estate",
+			"What heirs receive",
 		])
 		expect(routesShown(optimize, false)).toEqual([])
 	})

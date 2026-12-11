@@ -90,7 +90,7 @@ function onFocusOut(event: FocusEvent): void {
 				align === "end" ? "sm:right-0" : "sm:left-0",
 			)}
 		>
-			<div class="max-h-[60vh] overflow-y-auto rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md sm:max-h-none">
+			<div class="max-h-[60vh] overflow-y-auto rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-sm sm:max-h-none">
 				{@render children()}
 			</div>
 		</div>

@@ -28,7 +28,7 @@ export function figureRows(data: ProjectionCompare): readonly FigureRow[] {
 	return [
 		{
 			key: "fi",
-			label: "FI date",
+			label: "When you can stop",
 			a: fiCell(a.fi),
 			difference: countDifference(deltas.fiMonths, "month", fiReason(data)),
 			b: fiCell(b.fi),

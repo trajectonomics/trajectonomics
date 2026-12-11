@@ -22,6 +22,7 @@ import {
 import type { Span } from "../lib/view/viewing-date/span"
 import { taxYearChoices, taxYearClosed, taxYearMatches } from "../lib/view/viewing-date/tax-year"
 import { taxYearsFor, usesTaxYearMode } from "../lib/view/viewing-date/tax-year-source"
+import { todayOption, withToday } from "../lib/view/viewing-date/today"
 import { queryParam, setQueryParam } from "./query-param.svelte.js"
 
 /** Sets the viewing month in the address: the As-of month writes nothing, so `at` leaves it. */
@@ -58,14 +59,18 @@ export function viewingMenuFor(
 	const onPick = (picked: string) => setViewingDate(picked, range)
 	const mode = viewingModeOf(route, span)
 	const years = taxYearsFor(state.snapshot, selected, queryParam("return", ""))
+	// The reset back to today is offered only while the selected date is not today.
+	const showToday = month !== range.asOf
+	const today = todayOption(range)
 	if (usesTaxYearMode(route, years)) {
 		const asOf = state.snapshot.params.asOf
 		const choices = taxYearChoices(years, range, range.asOf, asOf)
 		return {
 			month,
 			closed: taxYearClosed(years, month, range.asOf, asOf),
-			options: choices,
-			matches: (text) => taxYearMatches(text, choices, years, range, asOf),
+			options: showToday ? [today, ...choices] : choices,
+			matches: (text) =>
+				withToday(text, taxYearMatches(text, choices, years, range, asOf), showToday, today),
 			range,
 			onPick,
 		}
@@ -75,17 +80,19 @@ export function viewingMenuFor(
 		return {
 			month,
 			closed: reportingYearClosed(month, range, yearStart),
-			options: choices,
-			matches: (text) => reportingYearMatches(text, choices, range, yearStart),
+			options: showToday ? [today, ...choices] : choices,
+			matches: (text) =>
+				withToday(text, reportingYearMatches(text, choices, range, yearStart), showToday, today),
 			range,
 			onPick,
 		}
 	}
 	// The named jumps stay at the top; every month in the range follows so a person can scroll to any of them.
-	const options = [...jumpOptions(state.snapshot, selected, range), ...monthChoices(range)]
+	const listed = [...jumpOptions(state.snapshot, selected, range), ...monthChoices(range)]
+	const options = showToday ? listed : listed.filter((one) => one.kind !== "today")
 	return {
 		month,
-		closed: `${formatMonth(month)}${month === range.asOf ? " · today" : ""}`,
+		closed: formatMonth(month),
 		options,
 		matches: (text) => jumpMatches(text, options, range),
 		range,

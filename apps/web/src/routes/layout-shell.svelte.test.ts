@@ -138,3 +138,20 @@ describe("the layout's title", () => {
 		expect(head).toContain("<title>Page not found · OpenRetire</title>")
 	})
 })
+
+describe("the MVP's hidden pages at the layout", () => {
+	mvpOnly(
+		"still answer a hidden path with its page (web ADR 0051: hidden routes still answer by URL)",
+		() => {
+			setTestUrl("http://127.0.0.1/compare/?demo=1")
+			const body = renderLayout()
+			expect(body).toContain("<p>the page</p>")
+			expect(body).not.toContain("This page isn't here. Overview has your plan.")
+		},
+	)
+
+	mvpOnly("still draw a visible page", () => {
+		setTestUrl("http://127.0.0.1/net-worth/")
+		expect(renderLayout()).toContain("<p>the page</p>")
+	})
+})

@@ -8,16 +8,19 @@ interface Props {
 
 let { chart }: Props = $props()
 
-/** The bracket bands, lowest first: one warm step of the accent per bracket, grey on paper. */
+/**
+ * The bracket bands, lowest first: one warm step of the accent per bracket, grey on paper. On screen every
+ * step clears 3:1 on cream (#faf7f0), from /75 up; the print steps stay the paper greys they are.
+ */
 const FILLS = [
-	"fill-accent/20 print:fill-foreground/20",
-	"fill-accent/40 print:fill-foreground/40",
-	"fill-accent/60 print:fill-foreground/60",
-	"fill-accent/80 print:fill-foreground/80",
+	"fill-accent/75 print:fill-foreground/40",
+	"fill-accent/80 print:fill-foreground/40",
+	"fill-accent/85 print:fill-foreground/60",
+	"fill-accent/90 print:fill-foreground/80",
 ]
 const fills = $derived(
 	chart.series.map(
-		(_, index) => FILLS[index % FILLS.length] ?? "fill-accent/80 print:fill-foreground/80",
+		(_, index) => FILLS[index % FILLS.length] ?? "fill-accent/90 print:fill-foreground/80",
 	),
 )
 </script>

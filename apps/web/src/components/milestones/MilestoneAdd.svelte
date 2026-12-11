@@ -8,7 +8,7 @@ interface Props {
 /** "New milestone": the one control that starts a Milestone from nothing, on the Milestones page and the Plan's tab. */
 let { editable, onAdd }: Props = $props()
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 {#if editable}

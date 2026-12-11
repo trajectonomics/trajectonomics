@@ -33,7 +33,7 @@ let {
 const prefix = $derived(`criteria.${index}`)
 const problem = $derived(shown.at(`${prefix}.kind`))
 const button =
-	"rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"rounded-md border border-input bg-card px-2 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 <fieldset class="space-y-3 rounded-lg border border-border p-3">
@@ -45,7 +45,7 @@ const button =
 			bind:value={criterion.kind}
 			aria-invalid={problem ? "true" : undefined}
 			aria-describedby={problem ? `${prefix}-kind-problem` : undefined}
-			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>
 			{#each kinds as kind (kind.value)}
 				<option value={kind.value} disabled={!hasPeople && kind.value === "age"}>{kind.label}</option>

@@ -60,7 +60,7 @@ describe("the pages rendered under the hosted base path", () => {
 	test("Home's no-plan action is the guided page under /demo", () => {
 		const body = render(OverviewPage, { props: {} }).body
 		expect(body).toContain('href="/demo/start/you/?demo=1"')
-		expect(body).toContain('href="/demo/net-worth/?demo=1"')
+		expect(body).not.toContain('href="/demo/net-worth/?demo=1"')
 	})
 
 	test("Home's guided tax step keeps /demo and names the plan", () => {

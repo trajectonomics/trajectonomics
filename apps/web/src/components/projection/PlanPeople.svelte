@@ -15,7 +15,7 @@ interface Props {
 /** The household as one line of chips: each person's name and age, then the way to the household page. */
 let { people, hasHousehold, editable }: Props = $props()
 const chip =
-	"inline-flex items-center gap-1 rounded-full border border-border bg-transparent px-3 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"inline-flex items-center gap-1 rounded-full border border-input bg-transparent px-3 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 {#if hasHousehold || editable}

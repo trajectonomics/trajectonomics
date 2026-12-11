@@ -33,7 +33,7 @@ let message = $state<string | null>(null)
 const choices = $derived(milestoneFormOf(plan, entry, currentItemText))
 const shown = $derived(milestoneShown(problems, failure, message, sent))
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 
 /** A refusal and the form's own problems are keyed to a condition's place, which adding or removing one changes. */
 function forget(): void {

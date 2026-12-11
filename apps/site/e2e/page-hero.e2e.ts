@@ -53,12 +53,17 @@ for (const underTest of HERO_PAGES) {
 test.describe("the inbound anchors land on their blocks", () => {
 	test.use({ viewport: { width: 1280, height: 800 } })
 
-	test("#install on OpenRetire lands on the copy, where the download status is", async ({
-		page,
-	}) => {
+	test("#install on OpenRetire lands on the copy, where the download link is", async ({ page }) => {
 		await page.goto("/openretire/#install")
 		await expect(page.locator("#install")).toBeInViewport()
-		await expect(page.locator("#install [data-desktop-coming-soon]")).toBeVisible()
+		await expect(page.locator("#install a[data-hero-primary]")).toBeVisible()
+		await expect(page.locator("#install a[data-hero-primary]")).toHaveAttribute("href", "#download")
+	})
+
+	test("#download on OpenRetire lands on the download section", async ({ page }) => {
+		await page.goto("/openretire/#download")
+		await expect(page.locator("#download")).toBeInViewport()
+		await expect(page.locator('#download a[href$="_amd64.deb"]')).toBeVisible()
 	})
 
 	test("#install on OpenJot lands on the sign-up section", async ({ page }) => {

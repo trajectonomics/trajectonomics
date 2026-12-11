@@ -13,7 +13,7 @@ export const OTHER_TITLES: Readonly<Record<string, string>> = {
 	"/income/": "Income",
 	"/expenses/": "Expenses",
 	"/assets-and-debts/": "Assets and debts",
-	"/fi/": "FI date",
+	"/fi/": "When you can stop",
 	"/projection/years/": "Year by year",
 	"/household/": "Household",
 	"/routing/": "Where money goes",

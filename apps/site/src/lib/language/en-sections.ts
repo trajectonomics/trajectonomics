@@ -24,6 +24,28 @@ export const ENGLISH_SECTIONS = Object.freeze({
 		"The desktop app's FI date view: the date you can stop working, the net worth chart behind it, and the as-of date and app version that produced it.",
 		"The desktop app's Tax view: your top rate on a bracket chart, and the deductions that would lower your tax.",
 	] as const),
+	downloadEyebrow: "Download",
+	downloadHeading: "Get OpenRetire for your computer",
+	downloadLede:
+		"Free for Linux, Windows and macOS. The builds are unsigned — there is no certificate yet — so your system may warn you first. Each card says what to expect.",
+	downloadForYourSystem: "For your system",
+	downloadPlatformLinux: "Linux",
+	downloadPlatformWindows: "Windows",
+	downloadPlatformMacos: "macOS",
+	downloadLinuxNote:
+		"The .deb installs like other apps; the AppImage runs on its own, with nothing to install.",
+	downloadWindowsNote: "Choose More info, then Run anyway.",
+	downloadMacNote:
+		"Control-click (right-click) Open on first launch. Apple Silicon or Intel? Check About This Mac.",
+	downloadLinuxDeb: "Download for Debian or Ubuntu (.deb)",
+	downloadLinuxAppImage: "Download — runs without installing (AppImage)",
+	downloadWindowsSetup: "Download for Windows (setup .exe)",
+	downloadWindowsMsi: "Download the MSI installer (.msi)",
+	downloadMacAppleSilicon: "Download for Apple Silicon (.dmg)",
+	downloadMacIntel: "Download for Intel (.dmg)",
+	downloadVerify:
+		"Not sure a download arrived undamaged? Compare it with the checksums on the release page.",
+	downloadAllDownloads: "All downloads & checksums",
 	faqEyebrow: "FAQ",
 	faqHeading: "Questions, answered",
 	faqQuestions: Object.freeze([
@@ -36,7 +58,7 @@ export const ENGLISH_SECTIONS = Object.freeze({
 		"Will the answer change if I ask again?",
 	] as const),
 	faqAnswers: Object.freeze([
-		"Soon. Until then, try the app with sample data at the top of this page, with no sign-up.",
+		"Now, for Linux, Windows and macOS — on the download cards above, with the traj CLI bundled inside. Or try the sample data at the top. No sign-up.",
 		"Yes. There is nothing to sign up for, and it is open source under AGPL-3.0.",
 		"No. All your financial data is kept in one file on your computer, and the app does every calculation there.",
 		"The first releases model Thailand: amounts in Thai baht, and Thai personal income tax when you turn it on. Other currencies are not supported yet.",

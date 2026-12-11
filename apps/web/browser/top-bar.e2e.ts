@@ -80,20 +80,20 @@ test("the openretire commands switch draws a focus ring to a keyboard", async ({
 	expect(await outlineStyle(commands), "the openretire commands switch's focus ring").toBe("solid")
 })
 
-test("the Dashboard is dark only, whatever the system asks and whatever was stored", async ({
+test("the Dashboard is light only, whatever the system asks and whatever was stored", async ({
 	page,
 }) => {
-	// A light system preference and a stored light theme: the page still states the dark Theme at first paint.
-	await page.emulateMedia({ colorScheme: "light" })
-	await page.addInitScript(() => localStorage.setItem("traj.theme", "light"))
+	// A dark system preference and a stored dark theme: the page still states the light Theme at first paint.
+	await page.emulateMedia({ colorScheme: "dark" })
+	await page.addInitScript(() => localStorage.setItem("traj.theme", "dark"))
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/settings/display/")
-	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+	await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 	expect(
 		await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
 		"the page's background",
-	).toBe("rgb(10, 10, 10)")
-	await expect(page.getByRole("button", { name: "Dark theme" })).toHaveCount(0)
+	).toBe("rgb(250, 247, 240)")
+	await expect(page.getByRole("button", { name: "Light theme" })).toHaveCount(0)
 })
 
 test("a stored Hide amounts is ignored", async ({ page }) => {

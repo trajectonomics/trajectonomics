@@ -26,7 +26,7 @@ const replacedMessage = $derived(
 )
 
 const button =
-	"rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+	"rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 </script>
 
 <!-- Shown after a plan write dropped household anchors or Owners, or replaced a plan made while it ran (cli ADR-0048, ADR-0076). -->

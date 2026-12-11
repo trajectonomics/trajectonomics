@@ -36,7 +36,7 @@ describe("a page opened from a page in the navigation", () => {
 		expect(pageTitle("/income/")).toBe("Income")
 		expect(pageTitle("/expenses/")).toBe("Expenses")
 		expect(pageTitle("/assets-and-debts/")).toBe("Assets and debts")
-		expect(pageTitle("/fi/")).toBe("FI date")
+		expect(pageTitle("/fi/")).toBe("When you can stop")
 		expect(pageTitle("/projection/years/")).toBe("Year by year")
 		expect(pageTitle("/household/")).toBe("Household")
 		expect(pageTitle("/routing/")).toBe("Where money goes")

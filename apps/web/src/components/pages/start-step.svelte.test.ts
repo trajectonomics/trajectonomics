@@ -43,14 +43,18 @@ describe("a setup step", () => {
 		expect(body).toContain("You · 1 of 6")
 		expect(body).toContain("Next: work")
 		expect(body).toContain('href="/start/work/"')
+		expect(body).toContain("Overview")
+		expect(body).toContain('href="/"')
 		expect(body).not.toContain(">Back<")
 		expect(body).not.toContain("Saving is off")
 	})
 
-	test("puts Back on every step after You", () => {
+	test("puts Back on every step after You, beside the way back to Overview", () => {
 		const body = stepPage("work")
 		expect(body).toContain(">Back<")
 		expect(body).toContain('href="/start/you/"')
+		expect(body).toContain("Overview")
+		expect(body).toContain('href="/"')
 		expect(body).toContain("Next: spending")
 	})
 

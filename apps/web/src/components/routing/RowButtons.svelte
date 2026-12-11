@@ -15,7 +15,7 @@ interface Props {
 let { label, busy, locked = false, onEdit, onTry, onRemove, onTryRemove }: Props = $props()
 let confirming = $state(false)
 const button =
-	"rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+	"rounded-md border border-input bg-card px-2 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 
 /** A removal that ran disarms the row, which may stay on the page until a Reload; a refused one stays armed. */
 async function remove(): Promise<void> {

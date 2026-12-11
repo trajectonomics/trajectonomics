@@ -62,7 +62,7 @@ describe("FiSections", () => {
 			base: failed,
 			other: { argv: ARGV, ok: true, data: fiFixture(REACHABLE) },
 		})
-		expect(body).toContain("FI date of base could not be read")
+		expect(body).toContain("Stop date of base could not be read")
 		expect(body).toContain("The As-of is not a date.")
 		expect(body).toContain("Mar 2041")
 	})

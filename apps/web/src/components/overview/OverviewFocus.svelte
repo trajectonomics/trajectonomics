@@ -47,7 +47,7 @@ const shortfall = $derived(
 	<FocusChart {focus} {line} {run} {people} {marker} />
 	<div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
 		{#if focus.counts}
-			<ChanceGrid counts={focus.counts} />
+			<ChanceGrid counts={focus.counts} endYear={focus.horizonYear} />
 		{/if}
 		{#if focus.button !== null}
 			<FocusButtons button={focus.button} />

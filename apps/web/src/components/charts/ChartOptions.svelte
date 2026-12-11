@@ -63,14 +63,14 @@ $effect(() => {
 		aria-expanded={open}
 		aria-controls={panelId}
 		onclick={() => (open = !open)}
-		class="relative inline-flex rounded-md border border-border bg-transparent p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="relative inline-flex rounded-md border border-input bg-transparent p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
 		<Icon name="chart-line" class="size-4.5 shrink-0" />
 	</button>
 	{#if open}
 		<div
 			id={panelId}
-			class="absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border border-border bg-card p-3 shadow-lg"
+			class="absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border border-border bg-card p-3 shadow-sm"
 		>
 			<ChartPicker
 				id={`${panelId}-chart`}

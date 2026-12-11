@@ -34,7 +34,7 @@ export function datesOfCard(
 		startLabel: once ? "On" : "Starts",
 		// A Milestone date wins: `start` is then only where recurrence counts from (sim ADR 0012), not when the Flow begins.
 		start: dateWords(flow.startAt, flow.start, names),
-		end: once ? null : dateWords(flow.endAt, flow.end ?? "To the horizon", names),
+		end: once ? null : dateWords(flow.endAt, flow.end ?? "To the plan end", names),
 		...labels,
 	}
 }

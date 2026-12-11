@@ -40,9 +40,9 @@ describe("FiResult: reachable", () => {
 		preferences.showCommands = false
 	})
 
-	test("shows the FI month as the main figure, under the label FI date", () => {
+	test("shows the FI month as the main figure, under the label When you can stop", () => {
 		const body = renderFi(fiFixture(REACHABLE))
-		expect(body).toContain(">FI date<")
+		expect(body).toContain(">When you can stop<")
 		expect(body).not.toContain("Survival method")
 		expect(body).toContain("Mar 2041")
 		expect(body).toContain("The earliest month earned income could stop: 1 Mar 2041")
@@ -107,7 +107,7 @@ describe("FiResult: reachable", () => {
 			fi: { ...reachable.fi, ages: [{ person: "me", age: 51 }] },
 		}
 		const body = render(FiResult, { props: { fi, argv: ARGV, lead: true } }).body
-		expect(body).not.toContain(">FI date<")
+		expect(body).not.toContain(">When you can stop<")
 		expect(body).toContain("The earliest month earned income could stop: 1 Mar 2041")
 		expect(body).toContain("Ages on that date: me 51.")
 		expect(body).toContain('class="sr-only"')
@@ -168,11 +168,13 @@ describe("FiResult: unreachable", () => {
 })
 
 describe("FiResult: the Tax page pointer of a reachable answer", () => {
-	test("says the Tax page does not stop work at the FI date, and underlines the link", () => {
+	test("says the Tax page does not stop work at the date you can stop, and underlines the link", () => {
 		const fi = fiFixture(REACHABLE, { taxYears: [TAX_YEAR] })
 		const body = renderFi(fi)
 		expect(body).toContain(`href="/tax/?scenario=${encodeURIComponent(fi.scenario.name)}"`)
-		expect(body).toContain("shows the plan as written, without stopping work at the FI date.")
+		expect(body).toContain(
+			"shows the plan as written, without stopping work at the date you can stop.",
+		)
 		// The class list holds `underline` itself, not only `underline-offset-4` or `hover:underline`.
 		const classes = /class="([^"]*)"[^>]*>(?:<!---->)?Tax page</.exec(body)?.[1]?.split(/\s+/)
 		expect(classes).toContain("underline")

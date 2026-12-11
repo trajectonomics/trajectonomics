@@ -34,7 +34,7 @@ function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
 		id="{id}-select"
 		{value}
 		onchange={choose}
-		class="w-full min-w-0 max-w-full truncate rounded-md border border-border bg-card px-2 py-1 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+		class="w-full min-w-0 max-w-full truncate rounded-md border border-input bg-card px-2 py-1 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 	>
 		<option value="">Net worth by year</option>
 		{#if charts.length > 0}

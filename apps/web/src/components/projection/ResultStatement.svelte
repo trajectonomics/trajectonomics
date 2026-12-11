@@ -32,7 +32,7 @@ const headingId = $props.id()
 	</div>
 	<dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
 		<Fact label="As of">{statement.asOf}</Fact>
-		<Fact label="Horizon">{statement.horizon}</Fact>
+		<Fact label="Plan ends">{statement.horizon}</Fact>
 		<Fact label="Engine">{statement.engine}</Fact>
 		<Fact label="Plan">{statement.scenario}</Fact>
 	</dl>

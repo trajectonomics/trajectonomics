@@ -26,7 +26,7 @@ const problem = $derived(actualsSession.problems.rows[row.id])
 		autocomplete="off"
 		aria-invalid={problem ? "true" : undefined}
 		aria-describedby={problem ? `actual-${row.id}-problem` : undefined}
-		class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	/>
 	{#if problem}
 		<p id="actual-{row.id}-problem" role="alert" class="text-sm text-destructive">{problem}</p>

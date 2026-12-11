@@ -1,6 +1,6 @@
 /**
  * The target a row keeps, from the run's `routing` echo (cli ADR 0070): the amount as the document writes it, how it grows, and
- * the engine's own `resolved` amount at the horizon (what the target is worth on the last day of the plan). Nothing is computed
+ * the engine's own `resolved` amount (what the target is worth on the last day of the plan). Nothing is computed
  * here: a run that states no `resolved` says only "at the start, grown by inflation".
  */
 import type { ProjectionRun } from "../../contract"
@@ -21,6 +21,8 @@ export function targetNote(
 			? "grown by inflation"
 			: `grown by ${formatBps(target.growth.bps)}% a year`
 	const horizon: Part[] =
-		echo.resolved === undefined ? [] : [": ", { amount: echo.resolved.horizon }, " at the horizon"]
+		echo.resolved === undefined
+			? []
+			: [": ", { amount: echo.resolved.horizon }, " on the last day of the plan"]
 	return ["At the start ", { amount: target.amount }, `, ${grown}`, ...horizon, "."]
 }

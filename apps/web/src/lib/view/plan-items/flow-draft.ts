@@ -20,7 +20,10 @@ function problemsOf(draft: FlowDraft, isNew: boolean): Map<string, string> {
 	const end = draft.end.trim()
 	// A once Flow shows no Ends field, so it has no end text to check.
 	if (draft.frequency !== "once" && end !== "" && !isDateText(end)) {
-		problems.set("end", "Enter the end as YYYY-MM-DD, or leave it empty to run to the horizon.")
+		problems.set(
+			"end",
+			"Enter the end as YYYY-MM-DD, or leave it empty to run to the end of the plan.",
+		)
 	}
 	if (draft.growth !== "inflation" && parseBps(draft.rate) === null) {
 		problems.set("rate", "Enter a percent with at most two places, such as 3 or 3.50.")

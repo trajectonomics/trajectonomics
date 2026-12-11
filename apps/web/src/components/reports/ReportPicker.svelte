@@ -24,7 +24,7 @@ let { tables, selected, columns, hidden, onPick, onToggle }: Props = $props()
 			name="table"
 			value={selected}
 			onchange={(event) => onPick(event.currentTarget.value)}
-			class="w-full max-w-xl rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+			class="w-full max-w-xl rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 		>
 			{#each tables as table (table.name)}
 				<option value={table.name}>{table.label}</option>

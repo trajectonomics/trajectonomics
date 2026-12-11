@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded in part by [ADR 0055](0055-the-dashboard-is-light-only.md) (the dark-only Theme)
 ---
 
 # The Dashboard is full width and dark only

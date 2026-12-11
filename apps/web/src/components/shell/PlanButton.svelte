@@ -72,7 +72,7 @@ $effect(() => {
 		title="Change plan"
 		onclick={() => (open ? hide() : (open = true))}
 		onkeydown={onButtonKey}
-		class="flex h-[34px] max-w-full min-w-0 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+		class="flex h-[34px] max-w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 	>
 		<span class="shrink-0 text-xs text-muted-foreground">Plan</span>
 		{#if selected !== ""}

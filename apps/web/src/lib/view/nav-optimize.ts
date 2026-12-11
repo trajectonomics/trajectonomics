@@ -15,7 +15,7 @@ export const OPTIMIZE_GROUP: NavGroup = {
 		},
 		{
 			path: "/estate/",
-			label: "Estate",
+			label: "What heirs receive",
 			page: "EstatePage",
 			icon: "landmark",
 			needsDocument: true,

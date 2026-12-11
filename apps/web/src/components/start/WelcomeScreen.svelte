@@ -1,8 +1,10 @@
 <script lang="ts">
 import type { Refusal } from "../../lib/view/start/refusal"
+import { stepPath } from "../../lib/view/start/steps"
 import { START_WORDS as W } from "../../lib/view/start/words"
 import { PRIMARY } from "../guided/styles"
 import Mascot from "../ui/Mascot.svelte"
+import SiteLink from "../ui/SiteLink.svelte"
 import RefusalNote from "./RefusalNote.svelte"
 import SavingOff from "./SavingOff.svelte"
 
@@ -33,6 +35,13 @@ let { path, editable, busy, refusal, onStart }: Props = $props()
 		<button type="button" class={PRIMARY} disabled={!editable || busy} onclick={onStart}
 			>{W.start}</button
 		>
+		{#if !editable}
+			<SiteLink
+				href={stepPath("you")}
+				class="text-sm text-muted-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				>See the steps</SiteLink
+			>
+		{/if}
 		{#if busy}<p role="status" class="text-sm text-muted-foreground">{W.settingUp}</p>{/if}
 	</div>
 	{#if !editable}<SavingOff />{/if}

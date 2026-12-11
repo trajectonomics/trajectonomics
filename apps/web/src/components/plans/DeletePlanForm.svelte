@@ -25,7 +25,7 @@ async function remove(): Promise<void> {
 		<p class="text-sm text-foreground">
 			{row.name} is your main plan. Make another plan the main one first, then delete this one.
 		</p>
-		<button type="button" onclick={onDone} class="rounded-md border border-border bg-card px-3 py-1.5 text-sm">
+		<button type="button" onclick={onDone} class="rounded-md border border-input bg-card px-3 py-1.5 text-sm">
 			Close
 		</button>
 	</div>

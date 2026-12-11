@@ -111,7 +111,7 @@ describe("with no session, a page is its content and nothing more", () => {
 		const inner = createRawSnippet(() => ({
 			render: () => `<div class="space-y-8">${focus}${body}</div>`,
 		}))
-		const reference = bodyOf(ReadView, { read, label: "Milestones of base", children: inner })
+		const reference = bodyOf(ReadView, { read, label: "Life dates of base", children: inner })
 		const page = bodyOf(MilestonesView, milestonePageProps("base"))
 		expect(shown(page)).toBe(shown(reference))
 	})

@@ -102,10 +102,10 @@ describe("a once try whose end the household pins", () => {
 	test("gives the once Ends field a hint that fits it", () => {
 		const body = fields(true)
 		expect(body).toContain("A once Flow ends when it starts.")
-		expect(body).not.toContain("or empty to run to the horizon")
+		expect(body).not.toContain("or leave empty to run to the end of the plan")
 	})
 
-	test("keeps the horizon hint on a recurring Flow", () => {
+	test("keeps the end-of-plan hint on a recurring Flow", () => {
 		const body = render(FlowFields, {
 			props: {
 				draft: flowDraftOf(salary),
@@ -116,6 +116,6 @@ describe("a once try whose end the household pins", () => {
 				anchors: { start: null, end: null },
 			},
 		}).body
-		expect(body).toContain("or empty to run to the horizon")
+		expect(body).toContain("or leave empty to run to the end of the plan")
 	})
 })

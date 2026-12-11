@@ -68,18 +68,6 @@ describe("the hero every page takes (ADR 0051)", () => {
 		expect(action.attributes["class"]).toContain("bg-primary")
 	})
 
-	it("renders a primary with no href as the bevel status span, and no link", async () => {
-		const page = scanComponent(
-			await renderComponent(PageHero, { ...base, primary: { label: "Download coming soon" } }),
-		)
-		const [status] = withAttribute(page, "data-desktop-coming-soon")
-		if (status === undefined) throw new Error("the hero rendered no status")
-		expect(status.tag).toBe("span")
-		expect(status.attributes["class"]).toContain("desktop-soon")
-		expect(status.attributes["class"]).toContain("bg-primary")
-		expect(elementsByTag(page, "a")).toEqual([])
-	})
-
 	it("adds the secondary text link with its arrow only when it is given", async () => {
 		const without = scanComponent(
 			await renderComponent(PageHero, { ...base, primary: { label: "Go", href: "/go" } }),

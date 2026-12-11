@@ -2,7 +2,7 @@
  * The Reporting years the Cash flow menu offers in Year view (web ADR 0047): the As-of's year first, then the
  * horizon's, each holding the month it writes into `?at=`. Pure: the CLI's dates as text, no `Date`, no clock.
  */
-import { formatMonth } from "../../format/date"
+import { formatMonth, fullMonthName } from "../../format/date"
 import { reportingYearOf } from "../../snapshot/breakdown"
 import type { JumpOption } from "./jump"
 import { type ViewingRange, viewingMonth } from "./range"
@@ -57,11 +57,19 @@ export function reportingYearChoices(range: ViewingRange, yearStart: number): Ju
 	return choices
 }
 
-/** The closed input's text: the year's words, with " · this year" when it holds the As-of month. */
-export function reportingYearClosed(month: string, range: ViewingRange, yearStart: number): string {
+/**
+ * The closed input's text: "Reporting year" with the year's words and its basis, such as "Reporting year 2026" for a
+ * January start and "Reporting year 2026–27 · from April" for an April one. The range is kept for callers that pass it.
+ */
+export function reportingYearClosed(
+	month: string,
+	_range: ViewingRange,
+	yearStart: number,
+): string {
 	const year = reportingYearOf(month, yearStart)
 	const words = reportingYearWords(year, yearStart)
-	return year === reportingYearOf(range.asOf, yearStart) ? `${words} · this year` : words
+	const basis = yearStart === 1 ? "" : ` · from ${fullMonthName(yearStart)}`
+	return `Reporting year ${words}${basis}`
 }
 
 /** The choices for typed text: a named year first, then the years whose words or months hold the text. */

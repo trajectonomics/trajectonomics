@@ -1,11 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { render } from "svelte/server"
-import { preferences } from "../../client/preferences.svelte.js"
 import type { NetWorth, Read } from "../../lib/contract"
 import { type NetWorthView, netWorthView } from "../../lib/view/net-worth/view"
 import { failedRead, netWorth, okRead, row } from "../../lib/view/overview/fixtures.test-support"
 import AccountsCard from "./AccountsCard.svelte"
-import NetWorthCard from "./NetWorthCard.svelte"
 
 const NW_ARGV = ["report", "networth", "--as-of", "2026-10-31", "--json"]
 const THB = (amount: string) => [{ currency: "THB", amount }]
@@ -15,49 +13,6 @@ function readOf(
 ): Read<NetWorthView> {
 	return okRead(NW_ARGV, netWorthView(netWorth("2026-10-31", rows, THB("400.00"))))
 }
-
-describe("NetWorthCard", () => {
-	// The commands under Details are a Display setting, off by default.
-	beforeEach(() => {
-		preferences.showCommands = true
-	})
-	afterEach(() => {
-		preferences.showCommands = false
-	})
-
-	test("shows the compact total, its As-of, a link to its page and its command", () => {
-		const { body } = render(NetWorthCard, { props: { netWorth: readOf() } })
-		expect(body).toContain("400.00")
-		expect(body).toContain("As of 31 Oct 2026")
-		expect(body).toContain('href="/net-worth/"')
-		expect(body).toContain("openretire report networth --as-of 2026-10-31 --json")
-	})
-
-	test("shortens a large total on the card and keeps the exact figure in its title", () => {
-		const data = netWorth("2026-10-31", [], THB("1214900.00"))
-		const { body } = render(NetWorthCard, {
-			props: { netWorth: okRead(NW_ARGV, netWorthView(data)) },
-		})
-		expect(body).toContain("1.21M")
-		expect(body).toContain('title="1,214,900.00"')
-	})
-
-	test("says plainly when the As-of is before the first transaction", () => {
-		const data = netWorth("2024-10-31", [], THB("0.00"), "2024-11-01", true)
-		const read = okRead(NW_ARGV, netWorthView(data))
-		expect(render(NetWorthCard, { props: { netWorth: read } }).body).toContain("not a real reading")
-	})
-
-	test("shows only its own error when its Read failed, and links nowhere", () => {
-		const read = failedRead<NetWorthView>(NW_ARGV)
-		const { body } = render(NetWorthCard, { props: { netWorth: read } })
-		expect(body).toContain('role="alert"')
-		expect(body).toContain("Net worth could not be read")
-		expect(body).toContain("LEDGER_EMPTY message")
-		expect(body).toContain(">Net worth<")
-		expect(body).not.toContain('href="/net-worth/"')
-	})
-})
 
 describe("AccountsCard", () => {
 	test("says when there are no asset or liability accounts", () => {

@@ -42,7 +42,7 @@ const href = $derived(withSearch("/milestones/", currentSearch()))
 		<li class="min-w-0">
 			<a
 				href="{href}#{card.id}"
-				class="block h-full w-full rounded-lg border border-border bg-card p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {mark.off ? 'opacity-60' : ''}"
+				class="block h-full w-full rounded-lg border border-input bg-card p-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {mark.off ? 'opacity-60' : ''}"
 			>
 				<span class="flex items-start justify-between gap-2">
 					<span class="min-w-0 font-medium wrap-anywhere"><ItemName kind="milestone" id={card.id} /></span>

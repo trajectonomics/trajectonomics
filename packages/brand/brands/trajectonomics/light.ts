@@ -5,7 +5,7 @@ import { nonColorRolePrimitives } from "./non-color-roles"
 const { white, neutral50, neutral500, neutral900 } = primitiveTokens
 const { cream50, cream100, cream200, stone600, stone900 } = primitiveTokens
 const {
-	red600,
+	red700,
 	orange50,
 	orange700,
 	green50,
@@ -36,7 +36,7 @@ const rolePrimitives: RolePrimitives = {
 	"color.muted.foreground": stone600,
 	"color.accent": orange700,
 	"color.accent.foreground": white,
-	"color.destructive": red600,
+	"color.destructive": red700,
 	"color.destructive.foreground": white,
 	"color.border": cream200,
 	"color.input": neutral500,

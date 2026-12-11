@@ -24,7 +24,7 @@ interface Props {
 
 let { people, mode, pot, problems, refusal, editable, onMode, onAmount }: Props = $props()
 const CHIP =
-	"rounded-md border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+	"rounded-md border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 const adults = $derived(people.filter((person) => person.role !== "dependent"))
 
 /** The rows the separate pot shows, one per adult, named as their block is. */
@@ -37,7 +37,7 @@ const rows = $derived(
 )
 
 function chipClass(selected: boolean): string {
-	return `${CHIP} ${selected ? "border-primary font-medium text-primary" : "border-border text-muted-foreground hover:text-foreground"}`
+	return `${CHIP} ${selected ? "border-primary font-medium text-primary" : "border-input text-muted-foreground hover:text-foreground"}`
 }
 </script>
 

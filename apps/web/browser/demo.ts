@@ -65,9 +65,9 @@ export async function chooseBeforeLoad(page: Page, choices: Choices = {}): Promi
 	)
 }
 
-/** Waits until the page has read the Demo snapshot and drawn it, in the pinned font and the dark Theme. */
+/** Waits until the page has read the Demo snapshot and drawn it, in the pinned font and the light Theme. */
 export async function settle(page: Page): Promise<void> {
-	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+	await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 	await page.addStyleTag({ content: `html, body { font-family: "${PINNED_FONT}" !important }` })
 	await page.waitForLoadState("networkidle")
 	// The status line says "Loading…" until the Demo snapshot has been read, and "No figures are

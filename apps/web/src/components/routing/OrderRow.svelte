@@ -34,7 +34,7 @@ async function press(by: -1 | 1): Promise<void> {
 	else keepFocus(down, up)
 }
 const button =
-	"rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+	"rounded-md border border-input bg-card px-2 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
 </script>
 
 <!-- A row of an ordered list. Dragging is for a pointer; the up and down buttons are for a keyboard and a phone. -->

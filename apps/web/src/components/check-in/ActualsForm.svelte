@@ -35,7 +35,7 @@ const options = $derived([
 			onchange={(event) => (actualsSession.against = event.currentTarget.value)}
 			aria-invalid={actualsSession.problems.against ? "true" : undefined}
 			aria-describedby={actualsSession.problems.against ? "actuals-against-problem" : undefined}
-			class="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			class="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>
 			{#each options as option (option.value)}
 				<option value={option.value}>{option.label}</option>
@@ -62,7 +62,7 @@ const options = $derived([
 		<button
 			type="submit"
 			disabled={editSession.busy}
-			class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+			class="rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 		>
 			{editSession.busy ? "Checking…" : "Check before saving"}
 		</button>

@@ -32,7 +32,7 @@ describe("flowCards", () => {
 		})
 		expect(cards[1]?.earned).toBe("Passive")
 		expect(cards[1]?.growth).toBe("0.00% a year")
-		expect(cards[1]?.end?.text).toBe("To the horizon")
+		expect(cards[1]?.end?.text).toBe("To the plan end")
 	})
 
 	test("lists the expenses without an income marker, with a fixed percent a year", () => {
@@ -157,7 +157,7 @@ describe("flowCards with a Milestone date", () => {
 		}
 		const [card] = flowCards([rule as ScenarioFlow], "expense")
 		expect(card?.start.text).toBe("When retire fires")
-		expect(card?.end?.text).toBe("To the horizon")
+		expect(card?.end?.text).toBe("To the plan end")
 	})
 
 	test("a Milestone date reads the name the plan states for it, or its id when it states none", () => {
@@ -180,7 +180,7 @@ describe("flowCards with a Milestone date", () => {
 		expect(flowCards([rule], "expense")[0]?.start.text).toBe("When retire fires")
 	})
 
-	test("an expense stopped at a Milestone reads when it fires, not 'To the horizon'", () => {
+	test("an expense stopped at a Milestone reads when it fires, not 'To the plan end'", () => {
 		const rent = {
 			id: "rent",
 			kind: "expense",
