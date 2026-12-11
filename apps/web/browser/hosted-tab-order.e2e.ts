@@ -44,7 +44,7 @@ for (const width of [360, 1280] as const) {
 			})
 			if (stop === null) continue
 			stops.push(stop)
-			if (stop.label === "Get OpenRetire") noticeRing = stop.outline
+			if (stop.label.startsWith("Get OpenRetire")) noticeRing = stop.outline
 		}
 		expect(
 			stops[0]?.inNavigation,
