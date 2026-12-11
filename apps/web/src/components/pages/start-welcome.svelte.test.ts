@@ -74,11 +74,11 @@ describe("the Welcome screen with no ledger", () => {
 })
 
 describe("the Welcome screen where a page cannot write", () => {
-	test("offers See the steps in place of Start, says saving is off, and draws no ledger path", () => {
+	test("draws Start switched off beside See the steps, says saving is off, and draws no ledger path", () => {
 		replaceSnapshot(emptyLedger())
 		editSession.token = null
 		const body = page()
-		expect(body).not.toMatch(/<button[^>]*>Start<\/button>/)
+		expect(body).toMatch(/<button[^>]*\sdisabled[^>]*>Start<\/button>/)
 		expect(body).toContain("See the steps")
 		expect(body).toContain('href="/start/you/"')
 		expect(body).toContain("Saving is off here. To save, run")
