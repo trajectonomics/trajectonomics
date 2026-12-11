@@ -1,37 +1,31 @@
 /*
- * The screen gallery (ADR 0053, as amended 2026-12-12): six whole screens in a sideways strip between
+ * The screen gallery (ADR 0053, as amended 2026-12-12): six whole screens in a wrapping grid between
  * the walkthrough and the feature list, in the app-preview shape Mobbin's app pages use — one phone
- * frame after another, each with its title and one sentence under it. The strip scrolls and snaps;
- * every colour is a Semantic Token Role.
+ * frame after another, each with its title and one sentence under it. The grid wraps rather than
+ * scrolling sideways, so every title and sentence is on the page to be judged (axe cannot judge
+ * contrast inside a clipped scroller). Every colour is a Semantic Token Role.
  */
-.openjot-gallery-scroll {
-	margin-top: 40px;
-	overflow-x: auto;
-	padding-bottom: 4px;
-	scroll-snap-type: x proximity;
+.openjot-gallery {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 28px 24px;
+	margin: 40px 0 0;
+	padding: 0;
+	list-style: none;
 }
 
 @media (min-width: 48rem) {
-	.openjot-gallery-scroll {
+	.openjot-gallery {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		margin-top: 48px;
 	}
 }
 
-.openjot-gallery {
-	display: flex;
-	gap: 24px;
-	margin: 0;
-	padding: 4px 4px 12px;
-	list-style: none;
-}
-
 .openjot-gallery-item {
 	display: flex;
-	flex: 0 0 min(240px, 72vw);
 	flex-direction: column;
 	gap: 12px;
 	margin: 0;
-	scroll-snap-align: start;
 }
 
 /* The screenshot: a whole screen in a phone frame, shown whole at its natural height. */

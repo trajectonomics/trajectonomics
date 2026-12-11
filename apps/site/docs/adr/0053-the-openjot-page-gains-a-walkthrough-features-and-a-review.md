@@ -104,11 +104,14 @@ of whole phone screens), with the Mobbin MCP server registered for the reference
 between the walkthrough and the feature list carries the rest:
 
 - **The gallery shows six whole screens** (wallet, debts, summary by tag and compared, and the
-  record sheet by hand and edited), each whole at its natural size in a scrolling, snapping strip
-  reachable by keyboard, with its title, one sentence and text equivalent. None repeats a
-  walkthrough or feature-card screen, so no screen is shown twice. The pictures are the app Demo's
-  own screens, cut by `scripts/openjot-shots.ts` from `scripts/openjot-shot-views.ts`'s views; no
-  Mobbin screenshot ships — Mobbin is the reference for the strip's shape only.
+  record sheet by hand and edited), each whole at its natural size in a wrapping grid, with its
+  title, one sentence and text equivalent. None repeats a walkthrough or feature-card screen, so no
+  screen is shown twice. The grid wraps rather than scrolling sideways: the first build's sideways
+  strip left its clipped titles and sentences unjudgeable by axe (`color-contrast` incomplete on
+  every off-screen item), and a wrapping grid keeps every word inside the checks. The pictures are
+  the app Demo's own screens, cut by `scripts/openjot-shots.ts` from
+  `scripts/openjot-shot-views.ts`'s views; no Mobbin screenshot ships — Mobbin is the reference for
+  the gallery's shape only.
 - **The three wide feature cards carry screenshots** after their copy: the Bank Slips & Auto-Scan
   screen on the first, the budget card on the fourth (unchanged), and the App lock rows on the last.
   The grid closes as before (wide + one, one + wide, three, three, one + wide); the small cards stay

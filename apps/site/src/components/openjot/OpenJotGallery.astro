@@ -15,11 +15,11 @@ const shots = openJotGalleryShots(language)
 ---
 
 {/*
-	The screen gallery (ADR 0053, as amended 2026-12-12): six more screens whole in a scrolling strip
+	The screen gallery (ADR 0053, as amended 2026-12-12): six more screens whole in a wrapping grid
 	after the walkthrough — the wallet, who owes whom, the summary by tag and compared, and the record
 	sheet by hand and edited — each in a phone frame with its title and one sentence, and each carrying
-	its text equivalent. None repeats a walkthrough or feature-card screen. The strip scrolls sideways
-	and is reachable by keyboard; the sample-data note is the walkthrough's own.
+	its text equivalent. None repeats a walkthrough or feature-card screen. The sample-data note is the
+	walkthrough's own.
 */}
 <section id="app" class="section-surface bg-background" aria-labelledby="openjot-gallery-heading">
 	<div class="section-inner">
@@ -31,34 +31,32 @@ const shots = openJotGalleryShots(language)
 			<p class="section-lede text-muted-foreground">{dictionary.galleryLede}</p>
 		</div>
 
-		<div class="openjot-gallery-scroll" tabindex="0" aria-label={dictionary.galleryEyebrow}>
-			<ul class="openjot-gallery">
-				{
-					dictionary.galleryTitles.map((title, index) => {
-						const shot = shots[index]
-						return (
-							<li class="openjot-gallery-item">
-								{shot !== undefined && (
-									<div class="gallery-shot">
-										<img
-											class="gallery-shot-img"
-											src={shot.src}
-											width={shot.width}
-											height={shot.height}
-											alt={dictionary.galleryShotAlts[index]}
-											loading="lazy"
-											decoding="async"
-										/>
-									</div>
-								)}
-								<p class="openjot-gallery-title text-foreground">{title}</p>
-								<p class="openjot-gallery-copy text-muted-foreground">{dictionary.galleryCopies[index]}</p>
-							</li>
-						)
-					})
-				}
-			</ul>
-		</div>
+		<ul class="openjot-gallery">
+			{
+				dictionary.galleryTitles.map((title, index) => {
+					const shot = shots[index]
+					return (
+						<li class="openjot-gallery-item">
+							{shot !== undefined && (
+								<div class="gallery-shot">
+									<img
+										class="gallery-shot-img"
+										src={shot.src}
+										width={shot.width}
+										height={shot.height}
+										alt={dictionary.galleryShotAlts[index]}
+										loading="lazy"
+										decoding="async"
+									/>
+								</div>
+							)}
+							<p class="openjot-gallery-title text-foreground">{title}</p>
+							<p class="openjot-gallery-copy text-muted-foreground">{dictionary.galleryCopies[index]}</p>
+						</li>
+					)
+				})
+			}
+		</ul>
 
 		<p class="openjot-gallery-note text-muted-foreground">{dictionary.howSampleNote}</p>
 	</div>
