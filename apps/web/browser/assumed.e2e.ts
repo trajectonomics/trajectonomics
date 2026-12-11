@@ -73,9 +73,10 @@ test("pressing Keep on a template default removes it for good on a scratch ledge
 			"show",
 			"My plan",
 		])) as { scenario: { assumed?: { path: string }[] } }
-		expect(before.scenario.assumed?.map((item) => item.path), "before Keep").toContain(
-			"economy.inflation",
-		)
+		expect(
+			before.scenario.assumed?.map((item) => item.path),
+			"before Keep",
+		).toContain("economy.inflation")
 		await keep.click()
 		await expect(list.getByRole("button", { name: /^Keep Inflation/ }), "after Keep").toHaveCount(
 			0,
