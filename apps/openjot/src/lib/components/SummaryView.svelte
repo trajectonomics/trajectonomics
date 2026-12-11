@@ -8,6 +8,7 @@
   import { asset } from "$lib/assets";
   import type { CategoryRecordsFilter, NonBudgetKey } from "$lib/categoryRecords";
   import { applyGroupedDecimalInput } from "$lib/decimalInput";
+  import { includesNonBudget as viewIncludesNonBudget, type BudgetView } from "$lib/budgetView";
   import { formatBaht } from "$lib/format";
   import { t } from "$lib/i18n";
   import { prefersReducedMotion } from "$lib/mascotTricks";
@@ -45,9 +46,9 @@
     periodLabel,
     hand,
     drilldownBack,
-    includeNonBudget,
+    budgetView,
     onChangeKind,
-    onToggleNonBudget,
+    onToggleBudgetView,
     onPrevPeriod,
     onNextPeriod,
     onBack,
@@ -73,10 +74,11 @@
     periodLabel: string;
     hand: HandMode;
     drilldownBack: { current: (() => boolean) | null };
-    /** The Summary pill: money owed back and paybacks join the totals (ADR 0013). */
-    includeNonBudget: boolean;
+    /** The shared budget switch (#1490): Budget view leaves money outside the
+        budget out of the totals; All spending counts it (ADR 0013). */
+    budgetView: BudgetView;
     onChangeKind: (k: RecordKind) => void;
-    onToggleNonBudget: (next: boolean) => void;
+    onToggleBudgetView: () => void;
     onPrevPeriod: () => void;
     onNextPeriod: () => void;
     onBack: () => void;
@@ -92,6 +94,9 @@
     onAddRecord: () => void;
     initialView?: "overview" | "budgets";
   } = $props();
+
+  /** The backend calls and the category/tag lists count non-budget amounts in All spending. */
+  const includeNonBudget = $derived(viewIncludesNonBudget(budgetView));
 
   let subView = $state<"overview" | "compare" | "budgets">(untrack(() => initialView));
   let groupTab = $state<"category" | "tag">("category");
@@ -318,7 +323,7 @@
             type: "category",
             categoryId,
             kind: activeKind,
-            // With the tick on the row counts full amounts, so its list does too (ADR 0019).
+            // In All spending the row counts full amounts, so its list does too (ADR 0019).
             includeNonBudget,
           },
       title: name,
@@ -329,7 +334,7 @@
 
   function openTagRecords(tagId: string, name: string, tagColor: string) {
     drilldown = {
-      // With the tick on, a tag row counts full amounts and paybacks, so its list does too.
+      // In All spending, a tag row counts full amounts and paybacks, so its list does too.
       filter: { type: "tag", tagId, kind: activeKind, includeNonBudget },
       title: `#${name}`,
       icon: "hash",
@@ -416,22 +421,22 @@
     <button
       type="button"
       data-non-budget-toggle
-      aria-pressed={includeNonBudget ? "true" : "false"}
-      aria-label={t(lang, "includeNonBudget")}
-      onclick={() => onToggleNonBudget(!includeNonBudget)}
+      aria-pressed={budgetView === "budget" ? "true" : "false"}
+      aria-label={budgetView === "budget" ? t(lang, "budgetView") : t(lang, "allSpending")}
+      onclick={() => onToggleBudgetView()}
       class="justify-self-end inline-flex min-h-11 items-center"
     >
       <span
-        class="h-8 rounded-full px-1.5 inline-flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap {includeNonBudget
+        class="h-8 rounded-full px-1.5 inline-flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap {budgetView === 'budget'
           ? 'bg-white text-zinc-900 border border-white'
           : 'bg-black/30 border border-white/60 text-white'}"
       >
-        {#if includeNonBudget}
+        {#if budgetView === "budget"}
           <Icon name="circle-check" class="size-3.5 shrink-0" />
         {:else}
           <span class="size-3.5 shrink-0 rounded-full border-2 border-current" aria-hidden="true"></span>
         {/if}
-        <span>{t(lang, "nonBudgetShort")}</span>
+        <span>{budgetView === "budget" ? t(lang, "budgetView") : t(lang, "allSpending")}</span>
       </span>
     </button>
   </header>

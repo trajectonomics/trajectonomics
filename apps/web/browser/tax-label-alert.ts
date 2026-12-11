@@ -26,7 +26,8 @@ export async function taxLabelAlert(page: Page): Promise<void> {
 
 	// The page the drawer closes to offers the Tax labels page for the income just saved, its plan named once and
 	// the rest of the page's query kept.
-	// The sentence shows once as a paragraph; its screen-reader copy is the status region beside it.
+	// The sentence shows once, as a paragraph inside the notice's live region: one copy to read, and the region
+	// was mounted empty before the save closed, so the arrival is announced (#889).
 	const sentence = "Give this income a label in Tax labels."
 	await expect(page.getByRole("paragraph").filter({ hasText: sentence })).toBeVisible({
 		timeout: SLOW,

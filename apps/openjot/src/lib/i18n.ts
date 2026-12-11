@@ -207,8 +207,9 @@ const en = {
   leftToExplain: "{amount} left to explain",
   showAll: "Show all",
   paybackFailed: "That payback doesn't fit the difference. Check the amounts.",
-  includeNonBudget: "Include non-budget items",
-  nonBudgetShort: "Non-budget",
+  // The one switch Home and Summary share (#1490): the current view's name.
+  budgetView: "Budget view",
+  allSpending: "All spending",
   notInBudget: "Not in budget",
   nonBudgetPart: "{amount} not in budget",
   sortWallets: "Sort",
@@ -384,8 +385,7 @@ const en = {
   debtKindReimbursement: "Reimburse",
   owedBack: "Someone pays this back",
   owedBackSummary: "{owed} owed back · {mine} yours",
-  // A hand-set "not in budget" mark and Home's hide switch (ADR 0019).
-  hideNotInBudget: "Hide records not in budget",
+  // A hand-set "not in budget" mark (ADR 0019).
   notInBudgetFull: "Owed back in full",
   notInBudgetPartial: "{owed} owed back is already outside",
   notInBudgetAllHidden: "Everything here is out of budget.",
@@ -609,10 +609,11 @@ const en = {
   feedbackReplyEmailRow: "Reply email",
   feedbackNoReplyEmail: "No reply email",
   feedbackPrivacyLine:
-    "Sent to the OpenJot team by email and kept 180 days at most. Please don't include account numbers or slip photos.",
+    "The record is kept 180 days at most and you can delete it sooner. The email copy stays in our inbox until deleted — privacy@trajectonomics.com.",
   feedbackSend: "Send",
   feedbackSending: "Sending…",
-  feedbackSent: "Got it. Thank you.",
+  feedbackSent:
+    "Got it. Thank you. You can delete it sooner in Info → Backup & export → Shared with Trajectonomics.",
   feedbackProblemEmpty: "Write a message first.",
   feedbackProblemTooLong: "Too long. Shorten the message.",
   feedbackProblemBadEmail: "Check the email address.",
@@ -639,12 +640,13 @@ const en = {
   // Asking to share slips the person moved to another wallet
   slipFeedbackTitle: "Some slips landed in the wrong wallet",
   slipFeedbackBodyOne:
-    "You moved 1 slip to another wallet. Share it anonymously to help OpenJot read slips better?",
+    "You moved 1 slip to another wallet. Share it with names and account numbers masked to help OpenJot read slips better?",
   slipFeedbackBody:
-    "You moved {n} slips to another wallet. Share those slips anonymously to help OpenJot read slips better?",
-  slipFeedbackAction: "Share anonymously",
+    "You moved {n} slips to another wallet. Share those slips with names and account numbers masked to help OpenJot read slips better?",
+  slipFeedbackAction: "Share with names and account numbers masked",
   slipFeedbackDismiss: "Not now",
-  slipFeedbackThanks: "Thanks. OpenJot will send them anonymously in a later update.",
+  slipFeedbackThanks:
+    "Thanks. OpenJot will send them with names and account numbers masked in a later update.",
   // Sharing the slips one at a time (#1195), off until the intake Worker is live
   donationSheetTitle: "Share slips",
   donationProgress: "Slip {n} of {total}",
@@ -659,7 +661,8 @@ const en = {
   donationSendThis: "Send this slip",
   donationSending: "Sending…",
   donationSkip: "Skip",
-  donationShared: "Shared. Kept until {date}.",
+  donationShared:
+    "Shared. Kept until {date}. You can delete it sooner in Info → Backup & export → Shared with Trajectonomics.",
   donationSharedUnsaved:
     "Shared, but this phone couldn't keep its receipt, so it can't be deleted from here. It is deleted after 180 days.",
   donationEmpty: "Nothing to share right now.",
@@ -1223,8 +1226,9 @@ const th: Record<I18nKey, string> = {
   leftToExplain: "เหลือ {amount} ที่ต้องระบุ",
   showAll: "ดูทั้งหมด",
   paybackFailed: "ยอดคืนเงินไม่ตรงกับส่วนต่าง ลองตรวจยอดอีกครั้ง",
-  includeNonBudget: "รวมรายการนอกงบ",
-  nonBudgetShort: "นอกงบ",
+  // The one switch Home and Summary share (#1490): the current view's name.
+  budgetView: "มุมมองงบประมาณ",
+  allSpending: "รายจ่ายทั้งหมด",
   notInBudget: "นอกงบ",
   nonBudgetPart: "นอกงบ {amount}",
   sortWallets: "เรียงลำดับ",
@@ -1400,8 +1404,7 @@ const th: Record<I18nKey, string> = {
   debtKindReimbursement: "รอเบิก",
   owedBack: "มีคนต้องคืนเงินนี้",
   owedBackSummary: "รอคืน {owed} · ของคุณ {mine}",
-  // A hand-set "not in budget" mark and Home's hide switch (ADR 0019).
-  hideNotInBudget: "ซ่อนรายการนอกงบ",
+  // A hand-set "not in budget" mark (ADR 0019).
   notInBudgetFull: "มีคนคืนทั้งหมด",
   notInBudgetPartial: "ส่วนที่มีคนคืน {owed} ไม่นับในงบแล้ว",
   notInBudgetAllHidden: "ทั้งหมดนี้อยู่นอกงบ",
@@ -1623,10 +1626,11 @@ const th: Record<I18nKey, string> = {
   feedbackReplyEmailRow: "อีเมลตอบกลับ",
   feedbackNoReplyEmail: "ไม่ระบุอีเมล",
   feedbackPrivacyLine:
-    "ส่งให้ทีม OpenJot ทางอีเมลและเก็บไว้ไม่เกิน 180 วัน กรุณาอย่าใส่เลขบัญชีหรือรูปสลิป",
+    "รายการนี้เก็บไว้ไม่เกิน 180 วัน และลบได้ก่อนกำหนด สำเนาอีเมลจะอยู่ในกล่องจดหมายของเราจนกว่าจะถูกลบ — privacy@trajectonomics.com",
   feedbackSend: "ส่ง",
   feedbackSending: "กำลังส่ง…",
-  feedbackSent: "ได้รับแล้ว ขอบคุณ",
+  feedbackSent:
+    "ได้รับแล้ว ขอบคุณ ลบได้ก่อนกำหนดที่ ข้อมูล → สำรองและส่งออกข้อมูล → แชร์ให้ Trajectonomics แล้ว",
   feedbackProblemEmpty: "เขียนข้อความก่อนส่ง",
   feedbackProblemTooLong: "ข้อความยาวเกินไป ลองย่อดู",
   feedbackProblemBadEmail: "อีเมลยังไม่ถูกต้อง",
@@ -1653,12 +1657,12 @@ const th: Record<I18nKey, string> = {
   // Asking to share slips the person moved to another wallet
   slipFeedbackTitle: "มีบางสลิปถูกเก็บไว้ผิดกระเป๋า",
   slipFeedbackBodyOne:
-    "คุณย้ายสลิป 1 ใบไปกระเป๋าอื่น จะแชร์สลิปใบนี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
+    "คุณย้ายสลิป 1 ใบไปกระเป๋าอื่น จะแชร์สลิปใบนี้แบบปิดชื่อและเลขบัญชี เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
   slipFeedbackBody:
-    "คุณย้ายสลิป {n} ใบไปกระเป๋าอื่น จะแชร์สลิปเหล่านี้แบบไม่ระบุตัวตน เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
-  slipFeedbackAction: "แชร์แบบไม่ระบุตัวตน",
+    "คุณย้ายสลิป {n} ใบไปกระเป๋าอื่น จะแชร์สลิปเหล่านี้แบบปิดชื่อและเลขบัญชี เพื่อให้ OpenJot อ่านสลิปได้แม่นขึ้นไหม?",
+  slipFeedbackAction: "แชร์แบบปิดชื่อและเลขบัญชี",
   slipFeedbackDismiss: "ไว้ทีหลัง",
-  slipFeedbackThanks: "ขอบคุณ OpenJot จะส่งสลิปเหล่านี้แบบไม่ระบุตัวตนในการอัปเดตภายหลัง",
+  slipFeedbackThanks: "ขอบคุณ OpenJot จะส่งสลิปเหล่านี้แบบปิดชื่อและเลขบัญชีในการอัปเดตภายหลัง",
   // Sharing the slips one at a time (#1195), off until the intake Worker is live
   donationSheetTitle: "แชร์สลิป",
   donationProgress: "สลิป {n} จาก {total}",
@@ -1672,7 +1676,8 @@ const th: Record<I18nKey, string> = {
   donationSendThis: "ส่งสลิปนี้",
   donationSending: "กำลังส่ง…",
   donationSkip: "ข้าม",
-  donationShared: "แชร์แล้ว เก็บถึง {date}",
+  donationShared:
+    "แชร์แล้ว เก็บถึง {date} ลบได้ก่อนกำหนดที่ ข้อมูล → สำรองและส่งออกข้อมูล → แชร์ให้ Trajectonomics แล้ว",
   donationSharedUnsaved:
     "แชร์แล้ว แต่โทรศัพท์เครื่องนี้เก็บใบรับไว้ไม่ได้ จึงลบจากที่นี่ไม่ได้ ระบบจะลบให้หลัง 180 วัน",
   donationEmpty: "ตอนนี้ยังไม่มีอะไรให้แชร์",
