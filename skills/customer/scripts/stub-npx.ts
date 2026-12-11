@@ -5,9 +5,10 @@
  *
  * It stands in for `skills@1.9.0`: `--list` prints the published set, and an install copies the
  * Skill's `SKILL.md` into the two agent trees and records the [Skill Pin](../GLOSSARY.md) the CLI would
- * record, hash
- * included. The `STUB_*` variables are fixtures, not behaviour: each makes the CLI leave behind one
- * kind of wrong state for the check to catch.
+ * record, hash included. A `-g` install records its pin in the global lock instead — under
+ * `XDG_STATE_HOME` or `HOME`, with `skillFolderHash` where a project lock writes `computedHash`.
+ * The `STUB_*` variables are fixtures, not behaviour: each makes the CLI leave behind one kind of
+ * wrong state for the check to catch.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -35,10 +36,13 @@ function install(args: readonly string[]): void {
 	for (const tree of [".agents/skills", ".claude/skills"]) copySkill(tree, skill)
 	if (process.env["STUB_AGENT_DIR"]) copySkill("agent/skills", skill)
 	const source = valueAfter(args, "add")
-	const skills = { ...readLock().skills, [skill]: entry(source, skill) }
-	const extra = process.env["STUB_EXTRA_SKILL"]
-	writeFileSync("skills-lock.json", `${JSON.stringify({ version: 2, skills }, null, 2)}\n`)
-	if (extra !== undefined) installOutside(extra, source)
+	if (args.includes("-g")) writeGlobalLock(source, skill)
+	else {
+		const skills = { ...readLock().skills, [skill]: entry(source, skill) }
+		const extra = process.env["STUB_EXTRA_SKILL"]
+		writeFileSync("skills-lock.json", `${JSON.stringify({ version: 2, skills }, null, 2)}\n`)
+		if (extra !== undefined) installOutside(extra, source)
+	}
 	process.stdout.write(`installed ${skill}\n`)
 }
 
@@ -71,12 +75,23 @@ function entry(source: string, skill: string): Record<string, unknown> {
 	}
 }
 
+/** A global install's pin, in the global lock under `XDG_STATE_HOME` or `HOME`: `skillFolderHash` for `computedHash`. */
+function writeGlobalLock(source: string, skill: string): void {
+	const stateHome = process.env["XDG_STATE_HOME"]
+	const dir = stateHome ? join(stateHome, "skills") : join(required("HOME"), ".agents")
+	mkdirSync(dir, { recursive: true })
+	const lockPath = join(dir, ".skill-lock.json")
+	const { computedHash, ...rest } = entry(source, skill)
+	const globalEntry = { skillFolderHash: computedHash, ...rest }
+	const skills = { ...readLock(lockPath).skills, [skill]: globalEntry }
+	writeFileSync(lockPath, `${JSON.stringify({ version: 2, skills }, null, 2)}\n`)
+}
+
 /** The lock so far, or the empty one the CLI starts from. */
-function readLock(): { skills: Record<string, Record<string, unknown>> } {
-	if (!existsSync("skills-lock.json")) return { skills: {} }
-	const parsed: { skills?: Record<string, Record<string, unknown>> } = JSON.parse(
-		readFileSync("skills-lock.json", "utf8"),
-	)
+function readLock(path = "skills-lock.json"): { skills: Record<string, Record<string, unknown>> } {
+	if (!existsSync(path)) return { skills: {} }
+	const text = readFileSync(path, "utf8")
+	const parsed = JSON.parse(text) as { skills?: Record<string, Record<string, unknown>> }
 	return { skills: parsed.skills ?? {} }
 }
 

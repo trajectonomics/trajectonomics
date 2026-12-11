@@ -12,6 +12,8 @@ export type SkillPin = {
 	sourceType?: string
 	skillPath?: string
 	computedHash?: string
+	/** The same folder hash as the global lock names it, where a project lock writes `computedHash`. */
+	skillFolderHash?: string
 }
 
 /** `skills-lock.json`: every Skill Pin a scratch project holds after installing the published set. */

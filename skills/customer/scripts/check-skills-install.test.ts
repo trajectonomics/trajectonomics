@@ -33,11 +33,12 @@ describe("the install check", () => {
 		const { exitCode, output, calls, cacheLeftovers } = runInstallCheck({ source: "repo" })
 		expect(output).toContain("PASS:")
 		expect(exitCode).toBe(0)
-		expect(calls).toHaveLength(PUBLISHED_SKILLS.length + 1)
+		expect(calls).toHaveLength(PUBLISHED_SKILLS.length + 2)
 		expect(calls[0]).toMatch(new RegExp(`^\\S+ ${SKILLS_CLI} add \\S+#${PINNED_COMMIT} --list$`))
 		expect(calls.slice(1).every((call) => PINNED.test(call))).toBe(true)
 		expect(calls[1]).toMatch(/--skill traj-onboarding -a claude-code codex -y$/)
 		expect(calls[2]).toMatch(/--skill traj -a claude-code codex -y$/)
+		expect(calls[calls.length - 1]).toMatch(/--skill traj-onboarding -a claude-code codex -g -y$/)
 		expect(leftovers(cacheLeftovers)).toEqual([])
 	})
 
@@ -132,6 +133,15 @@ describe("the install check", () => {
 		})
 		expect(exitCode).not.toBe(0)
 		expect(output).toContain(`"traj" records commit "${"0".repeat(40)}"`)
+	})
+
+	it("fails when the global lock entry for traj-onboarding carries no skillFolderHash", () => {
+		const { exitCode, output } = runInstallCheck({
+			lockOverrides: { "traj-onboarding": { skillFolderHash: "" } },
+		})
+		expect(exitCode).not.toBe(0)
+		expect(output).toContain("records no skillFolderHash in the global lock")
+		expect(output).toContain("the global lock does not carry traj-onboarding's pin")
 	})
 
 	it("fails a Skill Pin whose hash the installed files do not produce", () => {
