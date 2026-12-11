@@ -86,7 +86,7 @@ argv = ["projection", "run", scenarioFlag(plan), ...projectionFlags(params),
         `--breakdown-months=${year}`, `--year-start=${yearStart}`, "--json"]
 ```
 
-It runs with `runPlanned(traj, planned, projectionRun, records)`. A successful run is then compared with the held projection (`sameProjection`): `scenario.effectiveContentHash`, `asOf` and `horizon` must be equal.
+It runs with `runPlanned(traj, planned, projectionRun, records)`. A successful run is then compared with the held projection (`sameProjection`): `scenario.effectiveContentHash`, `asOf` and `horizon` must be equal, and (amended 2026-12-11, #1017) the `annual` table must be equal as stated, so account values recorded since the Snapshot — which leave the plan hash untouched — answer `breakdown_of_another_plan` instead of mixing two ledgers' figures.
 
 - **Bodies.**
 
@@ -278,7 +278,7 @@ The components move to the 3a functions, and the old ones go: `yearLabel`, `cash
 ### 5. The server answers it
 
 - `apps/web/src/lib/edit/reread.ts`, `apps/web/src/lib/edit/failure.ts`, `apps/web/scripts/serve-breakdown.ts`, `apps/web/scripts/serve-edit.ts`. Schema and branch ship together: a schema alone would turn a breakdown into a full reread.
-- Tests: `apps/web/src/lib/edit/reread.test.ts` (sent alone); `apps/web/scripts/serve-breakdown.test.ts` (each refusal, in order; a bad token; 409 while busy); `apps/web/scripts/serve-breakdown-run.test.ts` on the workspace `traj` (one year's months, years stated for start 4 only, the served Snapshot unchanged, an edited plan answers `breakdown_of_another_plan`); `apps/web/scripts/server-codes.test.ts` passes.
+- Tests: `apps/web/src/lib/edit/reread.test.ts` (sent alone); `apps/web/scripts/serve-breakdown.test.ts` (each refusal, in order; a bad token; 409 while busy); `apps/web/scripts/serve-breakdown-run.test.ts` on the workspace `traj` (one year's months, years stated for start 4 only, the served Snapshot unchanged, an edited plan or a value recorded since the Snapshot answers `breakdown_of_another_plan`); `apps/web/scripts/server-codes.test.ts` passes.
 
 ### 6. The Demo files
 
