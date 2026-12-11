@@ -30,8 +30,10 @@ export function sanitizeDecimalInput(text: string, maxFractionDigits?: number): 
     }
   }
   const dot = kept.indexOf(".");
-  const integerPart = dot === -1 ? kept : kept.slice(0, dot);
+  const rawInteger = dot === -1 ? kept : kept.slice(0, dot);
   const fractionPart = dot === -1 ? undefined : kept.slice(dot + 1);
+  // Leading zeros group into garbage ("0005" -> "0,005"); keep one digit, drop the rest.
+  const integerPart = rawInteger.replace(/^0+(?=\d)/, "");
   const grouped = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   if (fractionPart === undefined) return grouped;
   const fraction =

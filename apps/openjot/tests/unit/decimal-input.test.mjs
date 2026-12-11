@@ -33,6 +33,9 @@ test("an empty field stays empty", () => {
 });
 
 test("thousands are grouped as the person types, the fraction untouched", () => {
+  assert.equal(sanitizeDecimalInput("0005"), "5");
+  assert.equal(sanitizeDecimalInput("000.5"), "0.5");
+  assert.equal(sanitizeDecimalInput("0"), "0");
   assert.equal(sanitizeDecimalInput("120000"), "120,000");
   assert.equal(sanitizeDecimalInput("1234567.89"), "1,234,567.89");
   assert.equal(sanitizeDecimalInput("999"), "999");

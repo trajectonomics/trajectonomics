@@ -321,7 +321,7 @@
             onfocus={(event) => event.currentTarget.select()}
             value={valueText}
             oninput={(event) => {
-              valueText = applyGroupedDecimalInput(event.currentTarget);
+              valueText = applyGroupedDecimalInput(event.currentTarget, 2);
             }}
             placeholder=""
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
@@ -347,7 +347,7 @@
             onfocus={(event) => event.currentTarget.select()}
             value={costText}
             oninput={(event) => {
-              costText = applyGroupedDecimalInput(event.currentTarget);
+              costText = applyGroupedDecimalInput(event.currentTarget, 2);
             }}
             class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand)]"
           />
