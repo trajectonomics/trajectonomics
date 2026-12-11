@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
@@ -21,6 +22,7 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.Executors
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -697,7 +699,14 @@ object PlatformAuth {
     /** Encrypts the token and decrypts the ciphertext straight back; null when either step fails. */
     private fun sealRefreshToken(refresh: String): Pair<String, String>? {
         val sealed = encrypt(refresh) ?: return null
-        if (decrypt(sealed.second, sealed.first) != refresh) {
+        // decrypt throws on a passing Keystore fault (see existingKey): here that is only a
+        // seal that did not round trip, so writeRefreshToken retries it with a fresh key.
+        val opened = try {
+            decrypt(sealed.second, sealed.first)
+        } catch (_: Throwable) {
+            null
+        }
+        if (opened != refresh) {
             Log.w(TAG, "refresh token round trip failed")
             return null
         }
@@ -708,7 +717,16 @@ object PlatformAuth {
         val preferences = prefs(context)
         val cipherText = preferences.getString(KEY_REFRESH_CIPHER, null) ?: return null
         val iv = preferences.getString(KEY_REFRESH_IV, null) ?: return null
-        val token = decrypt(cipherText, iv)
+        val token = try {
+            decrypt(cipherText, iv)
+        } catch (t: Throwable) {
+            // A passing Keystore fault, not a lost key: keep the ciphertext and the profile,
+            // and answer signed-out for this read only. The next read, once the fault has
+            // passed, finds the same session again, instead of the person having been
+            // signed out for good over a fault that lasted a moment.
+            Log.w(TAG, "stored refresh token kept: the Keystore faulted: ${t.javaClass.name}: ${t.message}")
+            return null
+        }
         if (token.isNullOrBlank()) {
             // A ciphertext from another phone (a restored backup) can never decrypt here:
             // it means signed out, so drop what is left of it.
@@ -732,11 +750,30 @@ object PlatformAuth {
 
     // ------------------------------------------------------------ keystore ---
 
+    /**
+     * The key in the Keystore, or null when its alias is gone. It is never made here, so
+     * reading a stored token back through it cannot mint a replacement key over that token.
+     *
+     * `getKey`, not `getEntry`: from Android 12, `getEntry` answers null for any Keystore failure,
+     * so a passing fault would read as a lost key — minting a fresh key on the sealing path and
+     * dropping the session on the reading path, because the old ciphertext cannot open under the
+     * new key. `getKey` answers null only when the key is not found and throws otherwise, which
+     * [storedRefreshToken] reports as a kept session and [encrypt] as a seal that did not land.
+     * Before Android 12 a failed daemon call can still look like a missing key. `getKey` also
+     * reports an invalidated key as `UnrecoverableKeyException`; this key needs no user
+     * authentication, so that comes through as a fault here, and a fresh sign-in (which seals
+     * through [secretKey], and [resetKey] when that fails) is the way back.
+     */
+    @Synchronized
+    private fun existingKey(): SecretKey? {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        return store.getKey(KEY_ALIAS, null) as? SecretKey
+    }
+
+    /** The key sealed tokens are written with: [existingKey] when its alias is there, made otherwise. */
     @Synchronized
     private fun secretKey(): SecretKey {
-        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        val existing = store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
-        if (existing != null) return existing.secretKey
+        existingKey()?.let { return it }
         return try {
             val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
             generator.init(
@@ -751,7 +788,7 @@ object PlatformAuth {
             )
             generator.generateKey()
         } catch (t: Throwable) {
-            // Logged here as well: encrypt and decrypt only report the failure it causes,
+            // Logged here as well: encrypt only reports the failure it causes,
             // not that the key itself could not be made.
             Log.w(TAG, "keystore key generation failed: ${t.javaClass.name}: ${t.message}")
             throw t
@@ -787,20 +824,35 @@ object PlatformAuth {
         }
     }
 
+    /**
+     * The plaintext of one stored token, opened with [existingKey] and never a made key: a
+     * ciphertext whose key is gone cannot open under a fresh one either. Null when it can
+     * never open under this key — the alias is gone, the stored value is not base64, or the
+     * tag says it was sealed with another key. Any other failure throws, so
+     * [storedRefreshToken] keeps the session through a passing fault.
+     */
     private fun decrypt(cipherText: String, iv: String): String? {
+        val key = existingKey() ?: return null
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(
                 Cipher.DECRYPT_MODE,
-                secretKey(),
+                key,
                 GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)),
             )
             String(
                 cipher.doFinal(Base64.decode(cipherText, Base64.NO_WRAP)),
                 Charsets.UTF_8,
             )
-        } catch (t: Throwable) {
-            Log.w(TAG, "decrypt failed: ${t.javaClass.name}: ${t.message}")
+        } catch (_: AEADBadTagException) {
+            Log.w(TAG, "decrypt failed: the ciphertext does not open under this key")
+            null
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            Log.w(TAG, "decrypt failed: the key was permanently invalidated")
+            null
+        } catch (_: IllegalArgumentException) {
+            // Not base64: a stored value that is damaged, not a fault.
+            Log.w(TAG, "decrypt failed: the stored value is malformed")
             null
         }
     }

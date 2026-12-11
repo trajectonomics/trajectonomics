@@ -58,6 +58,41 @@ test("a ciphertext that cannot be read is logged before it is dropped", () => {
   );
 });
 
+test("the key is read with getKey, so a passing Keystore fault is not a missing key", () => {
+  // From Android 12, getEntry answers null for any KeyStore failure (SyncKeystore.kt, #1511):
+  // secretKey then made a fresh key over the stored token, and the read dropped the session.
+  assert.doesNotMatch(source, /getEntry\(/, "the key is read with getEntry again");
+  const existing = functionBody("existingKey");
+  assert.match(existing, /getKey\(KEY_ALIAS, null\)/, "existingKey no longer reads with getKey");
+  assert.doesNotMatch(existing, /generateKey|secretKey\(\)/, "existingKey makes a key again");
+});
+
+test("reading a stored token never makes a key, and a Keystore fault keeps the session", () => {
+  const decrypt = functionBody("decrypt");
+  assert.match(decrypt, /existingKey\(\)/, "decrypt no longer opens with the existing key");
+  assert.doesNotMatch(decrypt, /secretKey\(\)/, "decrypt makes a key again");
+  assert.match(
+    decrypt,
+    /AEADBadTagException/,
+    "a ciphertext sealed with another key is no longer a permanent unreadable",
+  );
+
+  const stored = functionBody("storedRefreshToken");
+  assert.match(
+    stored,
+    /catch \(t: Throwable\)[\s\S]*?return null[\s\S]*?clearSession\(context, expired = false\)/,
+    "a Keystore fault no longer answers without the session kept",
+  );
+  assert.equal(
+    stored.match(/clearSession\(/g)?.length,
+    1,
+    "dropping the session is no longer only the unreadable-ciphertext path",
+  );
+
+  const seal = functionBody("sealRefreshToken");
+  assert.match(seal, /catch \(_: Throwable\)/, "a faulted round trip is no longer a failed seal to retry");
+});
+
 test("the ciphertext and the IV are stored under their own keys, not swapped", () => {
   // encrypt returns (iv, ciphertext). The swap shipped in the first Account commit made every
   // stored token undecryptable, so each sign-in finished and then looked signed out.
