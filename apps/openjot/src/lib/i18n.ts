@@ -207,8 +207,9 @@ const en = {
   leftToExplain: "{amount} left to explain",
   showAll: "Show all",
   paybackFailed: "That payback doesn't fit the difference. Check the amounts.",
-  includeNonBudget: "Include non-budget items",
-  nonBudgetShort: "Non-budget",
+  // The one switch Home and Summary share (#1490): the current view's name.
+  budgetView: "Budget view",
+  allSpending: "All spending",
   notInBudget: "Not in budget",
   nonBudgetPart: "{amount} not in budget",
   sortWallets: "Sort",
@@ -384,8 +385,7 @@ const en = {
   debtKindReimbursement: "Reimburse",
   owedBack: "Someone pays this back",
   owedBackSummary: "{owed} owed back · {mine} yours",
-  // A hand-set "not in budget" mark and Home's hide switch (ADR 0019).
-  hideNotInBudget: "Hide records not in budget",
+  // A hand-set "not in budget" mark (ADR 0019).
   notInBudgetFull: "Owed back in full",
   notInBudgetPartial: "{owed} owed back is already outside",
   notInBudgetAllHidden: "Everything here is out of budget.",
@@ -1223,8 +1223,9 @@ const th: Record<I18nKey, string> = {
   leftToExplain: "เหลือ {amount} ที่ต้องระบุ",
   showAll: "ดูทั้งหมด",
   paybackFailed: "ยอดคืนเงินไม่ตรงกับส่วนต่าง ลองตรวจยอดอีกครั้ง",
-  includeNonBudget: "รวมรายการนอกงบ",
-  nonBudgetShort: "นอกงบ",
+  // The one switch Home and Summary share (#1490): the current view's name.
+  budgetView: "มุมมองงบประมาณ",
+  allSpending: "รายจ่ายทั้งหมด",
   notInBudget: "นอกงบ",
   nonBudgetPart: "นอกงบ {amount}",
   sortWallets: "เรียงลำดับ",
@@ -1400,8 +1401,7 @@ const th: Record<I18nKey, string> = {
   debtKindReimbursement: "รอเบิก",
   owedBack: "มีคนต้องคืนเงินนี้",
   owedBackSummary: "รอคืน {owed} · ของคุณ {mine}",
-  // A hand-set "not in budget" mark and Home's hide switch (ADR 0019).
-  hideNotInBudget: "ซ่อนรายการนอกงบ",
+  // A hand-set "not in budget" mark (ADR 0019).
   notInBudgetFull: "มีคนคืนทั้งหมด",
   notInBudgetPartial: "ส่วนที่มีคนคืน {owed} ไม่นับในงบแล้ว",
   notInBudgetAllHidden: "ทั้งหมดนี้อยู่นอกงบ",

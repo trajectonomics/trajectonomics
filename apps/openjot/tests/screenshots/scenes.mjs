@@ -1331,35 +1331,37 @@ export const scenes = [
     },
   },
   {
-    // The debts data set with the tick off: the budget view, no non-budget tiles.
+    // The debts data set in Budget view: no non-budget tiles. The shared switch
+    // starts in All spending, so the scene flips it once (#1490).
     name: "summary-debts",
     fixture: { data: "debts" },
     run: async (page) => {
       await openSummary(page);
       await page.waitFor('[data-category-row="cat_food"]');
       await page.waitFor("[data-non-budget-toggle]");
+      await page.click("[data-non-budget-toggle]");
+      await page.waitFor('[data-non-budget-toggle][aria-pressed="true"]');
     },
   },
   {
-    // The tick on: Lent and To reimburse join Spending as their own hatched tiles.
+    // All spending (the shared switch's default, #1490): Lent and To reimburse
+    // join Spending as their own hatched tiles.
     name: "summary-non-budget",
     fixture: { data: "debts" },
     run: async (page) => {
       await openSummary(page);
       await page.waitFor("[data-non-budget-toggle]");
-      await page.click("[data-non-budget-toggle]");
       await page.waitFor("[data-treemap-nonbudget]");
       await page.waitFor("[data-non-budget-chip]");
     },
   },
   {
-    // The same tick on Income: the payback Ann sent is its own tile and row.
+    // The same All spending view on Income: the payback Ann sent is its own tile and row.
     name: "summary-non-budget-income",
     fixture: { data: "debts" },
     run: async (page) => {
       await openSummary(page);
       await page.waitFor("[data-non-budget-toggle]");
-      await page.click("[data-non-budget-toggle]");
       await page.click('[data-summary-tab="income"]');
       await page.waitFor('[data-treemap-category="nonbudget:payback"]');
       // Income is not Budgets: Compare stays, the Add budget button does not.
@@ -1374,7 +1376,6 @@ export const scenes = [
     run: async (page) => {
       await openSummary(page);
       await page.waitFor("[data-non-budget-toggle]");
-      await page.click("[data-non-budget-toggle]");
       await page.waitFor("[data-treemap-nonbudget]");
       await page.waitFor("[data-non-budget-chip]");
     },

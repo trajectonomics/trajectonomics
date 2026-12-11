@@ -76,6 +76,14 @@
     loadLastScanAt,
     saveLastScanAt,
   } from "$lib/autoScan";
+  import {
+    hidesNonBudget,
+    includesNonBudget,
+    loadBudgetView,
+    saveBudgetView,
+    toggledBudgetView,
+    type BudgetView,
+  } from "$lib/budgetView";
   import { formatBaht } from "$lib/format";
   import { homeGestureStart } from "$lib/homeGesture";
   import { localDateKey, reminderConfig } from "$lib/reminder";
@@ -564,43 +572,25 @@
   let settingsSubPage = $state<SettingsSubPage>(null);
   let periodOffset = $state<number>(0);
   let summaryKind = $state<RecordKind>("spending");
-  // The Summary tick (ADR 0013): money owed back and paybacks join the totals. Saved on
-  // this phone; every storage access is guarded so the page still works without it.
-  function loadIncludeNonBudget(): boolean {
-    try {
-      return window.localStorage.getItem("openjot_summary_non_budget") === "1";
-    } catch {
-      return false;
-    }
+  // The one budget switch Home and Summary share (#1490): "Budget view" leaves out
+  // records outside the budget, "All spending" counts them (ADR 0013, ADR 0019).
+  // Saved on this phone; loadBudgetView migrates the two old opposite-signed
+  // switches (Home's hide, Summary's include) into the new key once, and every
+  // storage access there is guarded so the page still works without it.
+  let budgetView = $state<BudgetView>(loadBudgetView());
+  /** Summary's totals include money outside the budget in All spending. */
+  const includeNonBudget = $derived(includesNonBudget(budgetView));
+  /** Home hides records outside the budget in Budget view. */
+  const homeHideNonBudget = $derived(hidesNonBudget(budgetView));
+  function setBudgetView(next: BudgetView) {
+    budgetView = next;
+    saveBudgetView(next);
+    // Home's rows follow the switch locally, but Summary's totals come from the
+    // backend, so both reload whichever screen flipped the switch.
+    void refreshPeriodData();
   }
-  function saveIncludeNonBudget(next: boolean) {
-    try {
-      window.localStorage.setItem("openjot_summary_non_budget", next ? "1" : "0");
-    } catch {
-      // Storage is unavailable; the choice still applies for this session.
-    }
-  }
-  let includeNonBudget = $state<boolean>(loadIncludeNonBudget());
-  // Home's "not in budget" hide switch (ADR 0019). Saved on this phone, reads and writes
-  // guarded so the page still works when storage is unavailable.
-  function loadHomeHideNonBudget(): boolean {
-    try {
-      return window.localStorage.getItem("openjot_home_hide_nonbudget") === "1";
-    } catch {
-      return false;
-    }
-  }
-  function saveHomeHideNonBudget(next: boolean) {
-    try {
-      window.localStorage.setItem("openjot_home_hide_nonbudget", next ? "1" : "0");
-    } catch {
-      // Storage is unavailable; the choice still applies for this session.
-    }
-  }
-  let homeHideNonBudget = $state<boolean>(loadHomeHideNonBudget());
-  function toggleHomeHideNonBudget() {
-    homeHideNonBudget = !homeHideNonBudget;
-    saveHomeHideNonBudget(homeHideNonBudget);
+  function toggleBudgetView() {
+    setBudgetView(toggledBudgetView(budgetView));
   }
   // The sub-view Summary opens on: the Home quick buttons set it, every other way resets it.
   let summaryStartView = $state<"overview" | "budgets">("overview");
@@ -2194,13 +2184,6 @@
     budgets = bdgs;
   }
 
-  // The Summary tick changes both totals and breakdowns; budgets never include the money.
-  function changeIncludeNonBudget(next: boolean) {
-    includeNonBudget = next;
-    saveIncludeNonBudget(next);
-    void refreshPeriodData();
-  }
-
   async function handleCandidates(candidates: SlipScanCandidate[], trigger: "photo" | "shared") {
     try {
       const report: SlipScanReport = await api.importSlipCandidates(candidates);
@@ -3370,8 +3353,8 @@
               class="relative flex size-8 shrink-0 items-center justify-center rounded-full"
               style="background-color: var(--hero-btn-bg); color: var(--hero-btn-text);"
               aria-pressed={homeHideNonBudget ? "true" : "false"}
-              aria-label={t(lang, "hideNotInBudget")}
-              onclick={toggleHomeHideNonBudget}
+              aria-label={budgetView === "budget" ? t(lang, "budgetView") : t(lang, "allSpending")}
+              onclick={toggleBudgetView}
             >
               <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-3.5" />
               {#if homeHideNonBudget}
@@ -3529,8 +3512,8 @@
                   data-home-hide-nonbudget
                   class="relative flex size-9 items-center justify-center rounded-full bg-white text-[#18181b] shadow-sm"
                   aria-pressed={homeHideNonBudget ? "true" : "false"}
-                  aria-label={t(lang, "hideNotInBudget")}
-                  onclick={toggleHomeHideNonBudget}
+                  aria-label={budgetView === "budget" ? t(lang, "budgetView") : t(lang, "allSpending")}
+                  onclick={toggleBudgetView}
                 >
                   <Icon name={homeHideNonBudget ? "eye-off" : "eye"} class="size-4" />
                   {#if homeHideNonBudget}
@@ -4397,8 +4380,8 @@
       periodLabel={monthLabel(periodOffset)}
       {hand}
       initialView={summaryStartView}
-      {includeNonBudget}
-      onToggleNonBudget={changeIncludeNonBudget}
+      {budgetView}
+      onToggleBudgetView={toggleBudgetView}
       onBack={() => (activeTab = "home")}
       onOpenRecord={(record) => {
         editingRecord = record;
