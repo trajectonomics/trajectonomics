@@ -3,7 +3,9 @@
 # from one 40-character commit, in manifest order, on skills@1.9.0, which records the commit; and the
 # check fails on a Skill outside the manifest, on a Skill Pin that disagrees (source, commit or hash
 # recomputed from the installed files), on a stray `agent/` skills tree, and on a published Skill
-# installed from another source.
+# installed from another source. It also installs the onboarding Skill globally into a scratch HOME
+# and fails when the global lock's entry for it carries no commit (for a repository source) or no
+# skillFolderHash, which is the pin traj-onboarding reads for a person.
 #
 # The Skills install from the `skills/customer` folder of the monorepo, the one source every install
 # command names, so a pinned run installs `trajectonomics/trajectonomics/skills/customer#<commit>`.
@@ -98,7 +100,7 @@ NAMES="$(printf '%s\n' "$ROWS" | cut -f1)"
 ROW_COUNT="$(printf '%s\n' "$NAMES" | wc -l | tr -d ' ')"
 FLOOR="$(cd "$REPO_ROOT" && bun scripts/skills-manifest-cli.ts "$MANIFEST_FILE" --floor)"
 printf '%s\n' "$NAMES" | grep -qx "$ONBOARDING_SKILL" ||
-	fail "the manifest does not list $ONBOARDING_SKILL, which the website command installs"
+	fail "the manifest does not list $ONBOARDING_SKILL, which the README command installs"
 echo "Manifest: $MANIFEST_FILE"
 echo "Commit:   $INSTALLED"
 echo "Skills:   $(printf '%s ' $NAMES)"
@@ -171,21 +173,21 @@ metadata_version() {
 	' "$1"
 }
 
-echo "Installing $ONBOARDING_SKILL into a scratch project, from the source the website command names..."
+echo "Installing $ONBOARDING_SKILL into a scratch project, from the source the README command names..."
 mkdir -p "$SCRATCH/project"
 (
 	cd "$SCRATCH/project"
 	git init -q
 	bounded 600 npx -y "$SKILLS_CLI" add "$INSTALL_SOURCE" --skill "$ONBOARDING_SKILL" -a "${AGENTS[@]}" -y \
-		>"$SCRATCH/add-website.log" 2>&1
+		>"$SCRATCH/add-readme.log" 2>&1
 ) || {
-	cat "$SCRATCH/add-website.log" >&2
+	cat "$SCRATCH/add-readme.log" >&2
 	fail "skills add --skill $ONBOARDING_SKILL exited non-zero"
 }
 
 # The one-Skill claim: the onboarding Skill and nothing else, in each directory the agent targets
 # write to.
-expect_installed "$SCRATCH/add-website.log" "$ONBOARDING_SKILL"
+expect_installed "$SCRATCH/add-readme.log" "$ONBOARDING_SKILL"
 
 [ -f "$SCRATCH/project/.agents/skills/$ONBOARDING_SKILL/SKILL.md" ] ||
 	fail "$ONBOARDING_SKILL/SKILL.md was not installed"
@@ -216,7 +218,7 @@ echo "Installing every manifest Skill by explicit --skill, in manifest order..."
 # stop the loop after the first row as soon as the manifest carried more than one non-onboarding row.
 while IFS=$'\t' read -r -u 3 name path range; do
 	[ -n "$name" ] || continue
-	# The website command above already installed this one, from the same commit and with the same
+	# The README command above already installed this one, from the same commit and with the same
 	# flags the manifest row asks for.
 	[ "$name" != "$ONBOARDING_SKILL" ] || continue
 	(
@@ -262,6 +264,56 @@ if ! (cd "$REPO_ROOT" && bun scripts/check-skills-lock.ts "$SCRATCH/project" "$S
 	fail "skills-lock.json does not match the set the manifest publishes"
 fi
 
-echo "PASS: the $ROW_COUNT Skills the manifest lists install from one commit, the website command installs exactly $ONBOARDING_SKILL, and every Skill Pin agrees with the installed files."
+# The global install traj-onboarding depends on: it reads its pin from the global lock, which no
+# project install writes. Install into a scratch HOME with a scratch XDG_STATE_HOME, so the global
+# lock lands at the path named below and never in the machine's own HOME, then hold that lock to
+# the pin: its traj-onboarding entry carries the commit a repository source installs and the
+# skillFolderHash recorded for the folder. A local source records no commit, there being no
+# repository pin to record, so there only the hash is held.
+echo "Installing $ONBOARDING_SKILL globally into a scratch HOME..."
+GLOBAL_HOME="$SCRATCH/global-home"
+GLOBAL_STATE_HOME="$GLOBAL_HOME/.local/state"
+mkdir -p "$SCRATCH/global" "$GLOBAL_HOME"
+(
+	cd "$SCRATCH/global"
+	export HOME="$GLOBAL_HOME" XDG_STATE_HOME="$GLOBAL_STATE_HOME"
+	bounded 600 npx -y "$SKILLS_CLI" add "$INSTALL_SOURCE" --skill "$ONBOARDING_SKILL" -a "${AGENTS[@]}" -g -y \
+		>"$SCRATCH/add-global.log" 2>&1
+) || {
+	cat "$SCRATCH/add-global.log" >&2
+	fail "skills add --skill $ONBOARDING_SKILL -g exited non-zero"
+}
+
+GLOBAL_LOCK="$GLOBAL_STATE_HOME/skills/.skill-lock.json"
+[ -f "$GLOBAL_LOCK" ] || fail "the global install left no global lock at $GLOBAL_LOCK"
+if ! bun -e '
+import { readFileSync } from "node:fs"
+const [lockPath, skill, commit] = process.argv.slice(1)
+let lock
+try {
+	lock = JSON.parse(readFileSync(lockPath, "utf8"))
+} catch {
+	console.error(`the global lock at ${lockPath} is not readable JSON`)
+	process.exit(1)
+}
+const entry = lock?.skills?.[skill]
+if (entry === undefined) {
+	console.error(`the global lock has no entry for "${skill}"`)
+	process.exit(1)
+}
+if (commit !== "-" && entry.commit !== commit) {
+	console.error(`"${skill}" records global commit "${entry.commit}", not "${commit}"`)
+	process.exit(1)
+}
+if (typeof entry.skillFolderHash !== "string" || entry.skillFolderHash === "") {
+	console.error(`"${skill}" records no skillFolderHash in the global lock`)
+	process.exit(1)
+}
+' "$GLOBAL_LOCK" "$ONBOARDING_SKILL" "$LOCK_COMMIT" >"$SCRATCH/global-lock.log" 2>&1; then
+	cat "$SCRATCH/global-lock.log" >&2
+	fail "the global lock does not carry $ONBOARDING_SKILL's pin (commit and skillFolderHash)"
+fi
+
+echo "PASS: the $ROW_COUNT Skills the manifest lists install from one commit, the README command installs exactly $ONBOARDING_SKILL, every Skill Pin agrees with the installed files, and the global lock carries $ONBOARDING_SKILL's skillFolderHash (and its commit, for a repository source)."
 echo "      Source: $INSTALL_SOURCE"
 echo "      Commit: $INSTALLED"

@@ -4,11 +4,11 @@ import {
 	codeSpans,
 	ONBOARDING_SKILL_PATH,
 	OPERATING_SKILL_PATH,
+	README_COMMAND,
 	read,
 	SKILL_VERSION,
 	SKILLS_SOURCE,
 	section,
-	WEBSITE_COMMAND,
 } from "./skills-test-support"
 
 /**
@@ -59,8 +59,8 @@ describe("the traj-onboarding Skill", () => {
 	})
 
 	it("names one install command, the one the README documents, with -y stated once", () => {
-		const installLines = body.split("\n").filter((line) => line.trim().startsWith(WEBSITE_COMMAND))
-		expect(installLines).toEqual([WEBSITE_COMMAND])
+		const installLines = body.split("\n").filter((line) => line.trim().startsWith(README_COMMAND))
+		expect(installLines).toEqual([README_COMMAND])
 		expect(body.split("an unattended run appends `-y`")).toHaveLength(2)
 	})
 
