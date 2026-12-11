@@ -71,6 +71,11 @@ test("problems shown keep focus on the checkbox when the last kept row is untick
 	// The keep sentence appears with the last untick, but it took no focus: only Next moves focus to it.
 	await expect(page.getByRole("alert")).toHaveText("Keep at least one row.")
 	await expect(keeps.nth(count - 1)).toBeFocused()
+	// Each Next press after that focuses the sentence, though the problems were already shown (#889).
+	await page.getByRole("button", { name: "Next" }).click()
+	await expect(page.getByRole("alert")).toBeFocused()
+	await page.getByRole("button", { name: "Next" }).click()
+	await expect(page.getByRole("alert")).toBeFocused()
 })
 
 test("a masked amount shows the CLI's figure on focus and the mask again on blur", async ({
