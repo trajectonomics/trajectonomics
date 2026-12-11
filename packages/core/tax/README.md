@@ -53,7 +53,6 @@ console.log(thBracketWalk(toMinorUnits(r.taxableIncome, "THB")).progressiveTax)
 4850000
 ```
 
-The United States, from `@trajectonomics/core/tax/us`, with the optional state layer:
 The United States, in this repo via `@trajectonomics/core/tax/us` (the fence uses this package's
 own name, `@trajectonomics/tax/us`), with the optional state layer:
 
@@ -91,7 +90,7 @@ Each call returns a Tax Result; its `breakdown` carries the itemized audit trail
 
 ## Thailand Levy for sim-core
 
-`@trajectonomics/core/tax/th` — this package's own name is `@trajectonomics/tax/th`, used in the fence below — exports `emitThLevy(profile)`, which freezes one TH 2026 taxpayer profile into a [sim-core](https://github.com/trajectonomics/trajectonomics/tree/main/packages/core/sim) `Levy`. Its profile has no `taxYear` field: the Levy always carries the latest sourced year's (2026) parameters, whatever year the caller is planning for, so the caller compares its requested year against `th.taxYear` itself. The emitted graph uses only `const`, `tally`, `add`, `sub`, `min`, `max`, `scale`, and `pick`, so sim-core evaluates it in exact integer satang without importing this package. The dependency points this way only: the package takes a dev-dependency on `@trajectonomics/sim` for its golden corpus. That dependency pins `0.2.0-alpha.4`, the first published version that exports `evaluateMeasures` (the stable `0.1.0` predates it); nothing in the built package imports it.
+`@trajectonomics/core/tax/th` — this package's own name is `@trajectonomics/tax/th`, used in the fence below — exports `emitThLevy(profile)`, which freezes one TH 2026 taxpayer profile into a [sim-core](https://github.com/trajectonomics/trajectonomics/tree/main/packages/core/sim) `Levy`. Its profile has no `taxYear` field: the Levy always carries the latest sourced year's (2026) parameters, whatever year the caller is planning for, so the caller compares its requested year against `th.taxYear` itself. The emitted graph uses only `const`, `tally`, `add`, `sub`, `min`, `max`, `scale`, and `pick`, so sim-core evaluates it in exact integer satang without importing this package. The dependency points this way only: the package takes a dev-dependency on `@trajectonomics/sim` for its golden corpus. That dev-dependency is `workspace:*`, so the golden corpus runs against this repo's sim source; nothing in the built package imports it.
 
 The profile fixes the filing status, the fixed allowances (personal, spouse, children, parents, disabled care, social security, life/health insurance, parent health insurance, spouse life insurance, mortgage interest, and donation requests), the standard-versus-actual expense elections, the Section 40(4) final-withholding elections with the Section 47 bis corporate rate, and the Levy identity (`id` defaults to `th-2026-pit`, period to 1 January, settlement to 31 March). Income, expense, and contribution amounts are not in the profile: they arrive as Flow tallies under the labels below.
 

@@ -21,7 +21,7 @@ A self-contained statutory ruleset for a specific Jurisdiction across supported 
 _Avoid_: Calculator, plugin, engine instance
 
 **Tax Year**:
-The statutory calendar period (e.g., `2026`) whose brackets, caps, exemptions, and rates govern a filing. On the `th` system, `taxYear` names the latest sourced year — 2026 today, said by `th.taxYear` and `TH_2026_PARAMETERS.taxYear` — so a requested year is compared against that value before it is relied on. `calculateThTax` accepts only that year; a year with no sourced parameters of its own has none yet and uses the latest sourced year's rules (ADR 0011).
+The statutory calendar period (e.g., `2026`) whose brackets, caps, exemptions, and rates govern a filing. On the `th` system, `taxYear` names the latest sourced year — 2026 today, said by `th.taxYear` and `TH_2026_PARAMETERS.taxYear` — so a requested year is compared against that value before it is relied on. `calculateThTax` accepts only that year; in a projection (ADR 0011), a year with no sourced parameters of its own uses the latest sourced year's rules.
 _Avoid_: Fiscal year, current year
 
 **Minor Unit**:
