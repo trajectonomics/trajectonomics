@@ -2,7 +2,7 @@
 //! Gold Now and the rest. Each app's Play listing, developer and icon source are in
 //! docs/design/invest-icons/manifest.json, which is this file's single source.
 //!
-//! They are seeded as disabled accounts (db.rs) so 58 apps never crowd the record wallet
+//! They are seeded as disabled accounts (db.rs) so 59 apps never crowd the record wallet
 //! picker, the record filter or the slip-scanning bank list. See
 //! docs/adr/0014-investments-are-holdings-valued-from-their-newest-price.md.
 
@@ -427,6 +427,18 @@ pub const ALL_INVEST_APPS: &[InvestAppDef] = &[
         color: "#540C24",
         asset_classes: &["gold"],
     },
+    // Dime! is also a bank wallet (`dime` in banks.rs) for the cash held there; this entry is
+    // the same app's investment side, with the bank entry's colour and Play icon. Its display
+    // name carries the Invest suffix (like orbixinvest/maybankinvest): ledger account names are
+    // unique across types, so a second "DIME" would be refused as account_name_taken on sync.
+    // Its id differs from the bank's because an account id is one wallet (see the collision test).
+    InvestAppDef {
+        id: "dimeinvest",
+        name_en: "DIME Invest",
+        name_th: "ไดม์ อินเวสต์",
+        color: "#F04E98",
+        asset_classes: &["stock", "fund"],
+    },
 ];
 
 /// Looks up an investment app by its slug (e.g. `"bitkub"`).
@@ -437,11 +449,25 @@ pub fn invest_app_by_id(id: &str) -> Option<&'static InvestAppDef> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::banks::ALL_BANKS;
+    use crate::banks::{bank_by_id, ALL_BANKS};
 
     #[test]
-    fn registry_has_fifty_eight_entries() {
-        assert_eq!(ALL_INVEST_APPS.len(), 58);
+    fn registry_has_fifty_nine_entries() {
+        assert_eq!(ALL_INVEST_APPS.len(), 59);
+    }
+
+    #[test]
+    fn dime_is_both_a_bank_wallet_for_its_cash_and_an_investment_app_for_its_holdings() {
+        let dime = invest_app_by_id("dimeinvest").expect("dimeinvest is in the registry");
+        assert_eq!(dime.name_en, "DIME Invest");
+        assert_eq!(dime.name_th, "ไดม์ อินเวสต์");
+        assert_eq!(dime.color, "#F04E98");
+        assert_eq!(dime.asset_classes, &["stock", "fund"]);
+        let bank = bank_by_id("dime").expect("the dime bank entry stays for cash");
+        assert_eq!(bank.name_en, "DIME");
+        assert_ne!(dime.name_en, bank.name_en, "two DIME accounts would collide on sync by name");
+        assert_eq!(bank.kind, "bank");
+        assert!(invest_app_by_id("dime").is_none(), "dime itself stays the bank wallet");
     }
 
     #[test]

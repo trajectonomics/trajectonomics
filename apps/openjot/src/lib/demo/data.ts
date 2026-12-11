@@ -280,7 +280,7 @@ const DEMO_CARDS: readonly { id: string; nameEn: string; nameTh: string; color: 
   { id: "card_aeon", nameEn: "AEON", nameTh: "อิออน", color: "#E60012" },
 ];
 
-/** The accounts the Demo shows: cash, two banks, an e-wallet, the eight cards, and the 58 apps. */
+/** The accounts the Demo shows: cash, two banks, an e-wallet, the eight cards, and the 59 apps. */
 function defaultAccounts(): Account[] {
   const accounts: Account[] = [
     { id: "cash", nameEn: "Cash", nameTh: "เงินสด", kind: "cash", bankCode: null, color: "#10b981", usesSharedAlbum: false, enabled: true },

@@ -25,6 +25,7 @@ INSERT INTO "accounts" VALUES('uob','UOB','ธนาคารยูโอบี'
 INSERT INTO "accounts" VALUES('clicx','CLICX','คลิกซ์','bank','088','#FF5A1F',0,1);
 INSERT INTO "accounts" VALUES('kept','Kept','คีพ','bank','025','#F7B500',0,1);
 INSERT INTO "accounts" VALUES('dime','DIME','ไดม์','bank','069','#F04E98',0,1);
+INSERT INTO "accounts" VALUES('dimeinvest','DIME Invest','ไดม์ อินเวสต์','invest',NULL,'#F04E98',0,0);
 INSERT INTO "accounts" VALUES('kkp','KKP','เกียรตินาคินภัทร','bank','069','#592C88',0,1);
 INSERT INTO "accounts" VALUES('ghb','GHB ALL','ธนาคารอาคารสงเคราะห์','bank','033','#E97826',0,1);
 INSERT INTO "accounts" VALUES('baac','BAAC','ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร','bank','034','#2E7D32',0,1);

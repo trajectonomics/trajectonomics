@@ -877,6 +877,22 @@
         "gold"
       ],
       "file": "thongtae.webp"
+    },
+    {
+      "id": "dimeinvest",
+      "nameEn": "DIME",
+      "nameTh": "ไดม์",
+      "appName": "Dime! - เงินฝาก หุ้น กองทุน",
+      "packageId": "com.dimekkp.dimeapp",
+      "developer": "KKP Dime",
+      "playUrl": "https://play.google.com/store/apps/details?id=com.dimekkp.dimeapp&hl=en&gl=TH",
+      "iconUrl": "https://play-lh.googleusercontent.com/YgXfVcAG45OSJhQLR17EShUrp1uGII6K80TiQBaxYLPGEk_piLs3Num3C24ZqHUdAMJJXBUX5ciF5GnihGE5dg=s512",
+      "color": "#F04E98",
+      "assetClasses": [
+        "stock",
+        "fund"
+      ],
+      "file": "dimeinvest.webp"
     }
   ]
 }

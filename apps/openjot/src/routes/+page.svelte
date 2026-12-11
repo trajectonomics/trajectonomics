@@ -691,7 +691,7 @@
   let lockMessage = $state<string | null>(null);
   let hiddenAt: number | null = null;
   let accounts = $state<Account[]>([]);
-  // The record filter hides an investment app the person has not added, so the 58 seeded
+  // The record filter hides an investment app the person has not added, so the 59 seeded
   // apps never crowd it (ADR 0014). Everything else keeps the full `accounts`, so a record
   // still names a Wallet that was removed later; WalletPicker hides disabled accounts itself.
   const visibleAccounts = $derived(

@@ -56,8 +56,8 @@ def main() -> int:
     force = "--force" in sys.argv[1:]
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     icons = manifest["icons"]
-    if len(icons) != 58:
-        print(f"manifest names {len(icons)} icons, expected 58", file=sys.stderr)
+    if len(icons) != 59:
+        print(f"manifest names {len(icons)} icons, expected 59", file=sys.stderr)
         return 1
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)

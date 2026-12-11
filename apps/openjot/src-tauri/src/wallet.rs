@@ -3712,14 +3712,14 @@ mod tests {
                 .wallets
                 .iter()
                 .any(|wallet| wallet.account.kind == "invest"),
-            "58 seeded apps must not crowd the wallet list"
+            "59 seeded apps must not crowd the wallet list"
         );
         let invest_accounts: Vec<&Account> = payload
             .available_accounts
             .iter()
             .filter(|account| account.kind == "invest")
             .collect();
-        assert_eq!(invest_accounts.len(), 58);
+        assert_eq!(invest_accounts.len(), 59);
         let bitkub = invest_accounts
             .iter()
             .find(|account| account.id == "bitkub")

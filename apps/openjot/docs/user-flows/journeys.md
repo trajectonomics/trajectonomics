@@ -115,7 +115,7 @@ With the copied-amount chip (#1341, `Numpad.svelte:177-188`) filling every numbe
 
 ## J4. First week
 
-Play Store taps are **unverified**. A new database enables all 20 banks and Cash (`db.rs:917-936`) and leaves the 58 investment apps disabled (`db.rs:941-943`). The Wallet tab lists an account only after a record, a balance, a pocket or a holding (`wallet.rs:878-902`). A fresh install shows an empty wallet list.
+Play Store taps are **unverified**. A new database enables all 20 banks and Cash (`db.rs:917-936`) and leaves the 59 investment apps disabled (`db.rs:1020-1035`). The Wallet tab lists an account only after a record, a balance, a pocket or a holding (`wallet.rs:878-902`). A fresh install shows an empty wallet list.
 
 1. ⇄ Open the new app (1).
 2. Eight-step tour (`Onboarding.svelte:84`): Next on welcome, private, scan, setup and habits (5); Not now on the stats step (1) (`Onboarding.svelte:873-878`); focus the name and type it (1 tap, 1 field); Allow photo access (1) (`Onboarding.svelte:824-829`); the system Allow (1); Let's go (1) (`Onboarding.svelte:855-862`). Theme and month-start can stay on their defaults.

@@ -19,12 +19,14 @@ platform only replaces one when it is newer.
 - **Investment app**: a Wallet whose `accounts.kind` is `invest`. The registry is
   `src-tauri/src/invest_apps.rs`; each app's Play listing, developer and icon source are in
   `docs/design/invest-icons/manifest.json`. They are seeded with `enabled = 0` and enabled when
-  the person adds one, so 58 apps never crowd the record wallet picker, the record filter or the
+  the person adds one, so 59 apps never crowd the record wallet picker, the record filter or the
   slip-scanning bank list.
 - **Holding**: one asset in one Wallet, of one **asset class**: `fund`, `stock`, `crypto` or
   `gold`. A stock also has a **market**, `th` (SET and mai) or `us`. Any Wallet of kind `bank`,
-  `wallet` or `invest` can hold holdings; `cash` cannot. Dime stays one Wallet (a bank) that also
-  holds stocks.
+  `wallet` or `invest` can hold holdings; `cash` cannot. Dime! is two Wallets sharing a colour
+  and icon: `dime` the bank for cash and slips, and `dimeinvest` ("DIME Invest") the investment
+  app for stock and fund holdings (#1483). The names differ because ledger account names are
+  unique across types.
 - **Holding check**: "at `<set_at>`, this holding was `<units>` units, the app said it was worth
   `<value>`, and it cost `<cost>` in total". Value and cost are optional. Checks are append-only,
   like Balance anchors.

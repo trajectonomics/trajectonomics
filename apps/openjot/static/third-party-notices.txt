@@ -41,7 +41,7 @@ CO.,Ltd.; TISCO Asset Management Company Limited.; MFC Asset Management Public C
 KRUNG THAI ASSET MANAGEMENT PUBLIC COMPANY LIMITED; Eastspring Asset Management (Thailand) Co.,Ltd.;
 One Asset Management Limited; LAND AND HOUSES FUND MANAGEMENT CO.,LTD.; MTS PROMPTSERV COMPANY
 LIMITED; Ausiris; ARR Gold Trading; YLG Bullion International; InterGOLD; GCAP Co.,Ltd.; Shining
-Gold. Sources: docs/design/invest-icons/manifest.json.
+Gold; KKP Dime. Sources: docs/design/invest-icons/manifest.json.
 
 Crypto coin logos (static/instrument-icons/crypto/): the 35 coin logos come from
 spothq/cryptocurrency-icons v0.18.1 (https://github.com/spothq/cryptocurrency-icons), released under
