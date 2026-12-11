@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test"
 import { measureOverflow } from "./fit"
 import { openHosted } from "./hosted"
 
-// The demo note (web #698) is one line on a desktop, at most two on a phone, and never widens the page.
+// The demo note (web #698) — sentence plus install-link row (#1655) — is one row on a desktop, at most
+// two on a phone, and never widens the page. Both rows count: measuring only the <p> would re-scope the
+// rule now that the link is its own flex item.
 const HEIGHT_PX = 800
 
 for (const [width, lines] of [
@@ -18,13 +20,21 @@ for (const [width, lines] of [
 		await expect(note).toBeVisible()
 		const measured = await note.evaluate((element) => {
 			const paragraph = element.querySelector("p")
-			if (paragraph === null) return 0
+			const link = element.querySelector("a")
+			if (paragraph === null || link === null) return 0
 			const range = document.createRange()
 			range.selectNodeContents(paragraph)
-			const tops = [...range.getClientRects()]
-				.filter((rect) => rect.height > 0)
-				.map((rect) => Math.round(rect.top))
-			return new Set(tops).size
+			const rects = [...range.getClientRects()].filter((rect) => rect.height > 0)
+			rects.push(link.getBoundingClientRect())
+			// Rows are vertical bands: flex centring offsets tops within one row, so cluster by overlap.
+			rects.sort((a, b) => a.top - b.top)
+			let rows = 0
+			let rowBottom = 0
+			for (const rect of rects) {
+				if (rect.top >= rowBottom) rows += 1
+				rowBottom = Math.max(rowBottom, rect.bottom)
+			}
+			return rows
 		})
 		expect(measured).toBeGreaterThan(0)
 		expect(measured).toBeLessThanOrEqual(lines)

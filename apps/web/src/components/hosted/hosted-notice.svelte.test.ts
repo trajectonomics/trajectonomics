@@ -42,8 +42,13 @@ describe("the hosted notice's feedback faces", () => {
 		expect(links).toHaveLength(1)
 		expect(links[0]?.[1]).toBe(INSTALL_URL)
 		expect(links[0]?.[0]).toContain("focus-visible:outline-2")
+		expect(links[0]?.[0]).toContain("focus-visible:outline-offset-2")
+		expect(links[0]?.[0]).toContain("focus-visible:outline-ring")
+		expect(links[0]?.[0]).not.toContain("outline-none")
 		// No pricing language beyond "free".
-		expect(body).not.toMatch(/price|subscription|paid plan/i)
+		expect(body).not.toMatch(
+			/\b(price|pricing|paid|pay|buy|purchase|cost|charge|fee|subscription|subscribe|premium|trial|tier)\b|\$|€|£|\/month/i,
+		)
 	})
 
 	test("name the face each link opens, and switch nothing on", () => {
