@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test"
 import { openDemo } from "./demo"
 
 // A card's heading link stretches over the card. A keyboard focus must show its ring around the card,
-// and the card's own figures (a compact amount carries the exact figure in its title) must stay above the link.
+// and the card's own figures are part of that link: clicking a compact amount follows it (#826). The exact
+// figure stays reachable in the amount's title and screen-reader text, and in the card's Details.
 
 test("a keyboard-focused card link draws its ring around the card", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
@@ -21,17 +22,15 @@ test("a keyboard-focused card link draws its ring around the card", async ({ pag
 	expect(ring.overlay).toBe("solid")
 })
 
-test("an Overview card's compact amount sits above the stretched link", async ({ page }) => {
+test("clicking an Overview card's compact amount follows its stretched link", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await openDemo(page, "/", {})
 
-	const amount = page.locator('main section [title]:not([role="slider"])').first()
+	const card = page.locator("main section[data-card='Net worth']")
+	const amount = card.locator("[title]").first()
 	await expect(amount).toHaveAttribute("title", /^\d{1,3}(?:,\d{3})*\.\d{2}$/)
 	await amount.scrollIntoViewIfNeeded()
-	const hit = await amount.evaluate((element) => {
-		const box = element.getBoundingClientRect()
-		const found = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-		return found !== null && (found === element || element.contains(found))
-	})
-	expect(hit, "the amount, not the card's link, is at its centre").toBe(true)
+	const box = (await amount.boundingBox())!
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+	await expect(page).toHaveURL(/\/net-worth\//)
 })

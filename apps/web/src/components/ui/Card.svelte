@@ -76,7 +76,7 @@ const linked = $derived(
 		<p data-card-at class="mt-1 text-xs text-muted-foreground">at {formatMonth(at)}</p>
 	{/if}
 	<div
-		class="mt-4 flex-1 [&_[role=alert]]:relative [&_[role=alert]]:z-10 [&_[title]]:relative [&_[title]]:z-10 [&_pre]:relative [&_pre]:z-10"
+		class="mt-4 flex-1 [&_[role=alert]]:relative [&_[role=alert]]:z-10 [&_pre]:relative [&_pre]:z-10"
 	>
 		{@render children()}
 	</div>
