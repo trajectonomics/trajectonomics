@@ -140,6 +140,16 @@ test("a storage that throws never breaks the view", () => {
   saveBudgetView("budget", throwing);
 });
 
+test("a store that refuses the migration write still answers the migrated view", () => {
+  const refusing = {
+    getItem: (key) => (key === LEGACY_HOME_HIDE_NONBUDGET_KEY ? "1" : null),
+    setItem: () => {
+      throw new Error("denied");
+    },
+  };
+  assert.equal(loadBudgetView(refusing), "budget");
+});
+
 test("no storage anywhere reads the default and writes nowhere", () => {
   assert.equal(loadBudgetView(null), "all");
   saveBudgetView("budget", null);

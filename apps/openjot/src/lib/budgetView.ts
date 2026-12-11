@@ -7,6 +7,7 @@
 // Pure except the storage helpers, which take a `Storage` in the tests so
 // tests/unit/budget-view.test.mjs drives the migration in plain Node.
 
+/** The one budget switch state Home and Summary share: budget-only, or all spending. */
 export type BudgetView = "budget" | "all";
 
 // A new identifier, so it uses `openjot` rather than the `moojot` localStorage
@@ -24,6 +25,7 @@ export const LEGACY_SUMMARY_NON_BUDGET_KEY = "openjot_summary_non_budget";
  */
 export const DEFAULT_BUDGET_VIEW: BudgetView = "all";
 
+/** Whether a stored string is a saved BudgetView. */
 export function isBudgetView(value: string | null | undefined): value is BudgetView {
   return value === "budget" || value === "all";
 }
@@ -86,6 +88,7 @@ export function loadBudgetView(storage?: Storage | null): BudgetView {
   }
 }
 
+/** Saves the shared budget view under the new key. */
 export function saveBudgetView(view: BudgetView, storage?: Storage | null): void {
   try {
     store(storage)?.setItem(BUDGET_VIEW_KEY, view);
