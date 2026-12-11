@@ -65,8 +65,8 @@ test("an investment app's icon loads from static/invest-icons, under the same sw
 test("Dime! is both a bank wallet for its cash and an investment app for its stock and fund holdings", () => {
   const dime = INVEST_APPS.find((app) => app.id === "dimeinvest");
   assert.ok(dime, "dimeinvest is in the list");
-  assert.equal(dime.nameEn, "DIME");
-  assert.equal(dime.nameTh, "ไดม์");
+  assert.equal(dime.nameEn, "DIME Invest");
+  assert.equal(dime.nameTh, "ไดม์ อินเวสต์");
   assert.equal(dime.color, "#F04E98");
   assert.deepEqual([...dime.classes], ["stock", "fund"]);
   assert.ok(BANK_ICON_IDS.includes("dime"), "the dime bank entry stays");

@@ -428,12 +428,14 @@ pub const ALL_INVEST_APPS: &[InvestAppDef] = &[
         asset_classes: &["gold"],
     },
     // Dime! is also a bank wallet (`dime` in banks.rs) for the cash held there; this entry is
-    // the same app's investment side, with the bank entry's name, colour and Play icon. Its id
-    // differs from the bank's because an account id is one wallet (see the collision test).
+    // the same app's investment side, with the bank entry's colour and Play icon. Its display
+    // name carries the Invest suffix (like orbixinvest/maybankinvest): ledger account names are
+    // unique across types, so a second "DIME" would be refused as account_name_taken on sync.
+    // Its id differs from the bank's because an account id is one wallet (see the collision test).
     InvestAppDef {
         id: "dimeinvest",
-        name_en: "DIME",
-        name_th: "ไดม์",
+        name_en: "DIME Invest",
+        name_th: "ไดม์ อินเวสต์",
         color: "#F04E98",
         asset_classes: &["stock", "fund"],
     },
@@ -457,12 +459,13 @@ mod tests {
     #[test]
     fn dime_is_both_a_bank_wallet_for_its_cash_and_an_investment_app_for_its_holdings() {
         let dime = invest_app_by_id("dimeinvest").expect("dimeinvest is in the registry");
-        assert_eq!(dime.name_en, "DIME");
-        assert_eq!(dime.name_th, "ไดม์");
+        assert_eq!(dime.name_en, "DIME Invest");
+        assert_eq!(dime.name_th, "ไดม์ อินเวสต์");
         assert_eq!(dime.color, "#F04E98");
         assert_eq!(dime.asset_classes, &["stock", "fund"]);
         let bank = bank_by_id("dime").expect("the dime bank entry stays for cash");
         assert_eq!(bank.name_en, "DIME");
+        assert_ne!(dime.name_en, bank.name_en, "two DIME accounts would collide on sync by name");
         assert_eq!(bank.kind, "bank");
         assert!(invest_app_by_id("dime").is_none(), "dime itself stays the bank wallet");
     }

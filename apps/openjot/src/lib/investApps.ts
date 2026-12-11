@@ -76,7 +76,7 @@ export const INVEST_APPS: readonly InvestApp[] = Object.freeze([
   { id: "gold2go", nameEn: "GOLD2go", nameTh: "โกลด์ทูโก อินเตอร์โกลด์", color: "#0C9CE4", classes: ["gold"] },
   { id: "goldinvest", nameEn: "GCAP Gold Invest", nameTh: "โกลด์ อินเวสต์ จีแคป", color: "#0C2454", classes: ["gold"] },
   { id: "thongtae", nameEn: "Thongtae", nameTh: "ทองแท้ ไชน์นิ่งโกลด์", color: "#540C24", classes: ["gold"] },
-  { id: "dimeinvest", nameEn: "DIME", nameTh: "ไดม์", color: "#F04E98", classes: ["stock", "fund"] },
+  { id: "dimeinvest", nameEn: "DIME Invest", nameTh: "ไดม์ อินเวสต์", color: "#F04E98", classes: ["stock", "fund"] },
 ]);
 
 const KNOWN = new Set<string>(INVEST_APPS.map((app) => app.id));
