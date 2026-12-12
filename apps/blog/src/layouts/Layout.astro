@@ -32,13 +32,15 @@ interface Props {
 	readonly indexed: boolean
 	/** The blog's front page marks the header's Blog link as the current page. */
 	readonly isFrontPage?: boolean
-	/** The image a share card shows: a Post's cover. */
-	readonly image?: {
-		readonly src: string
-		readonly alt: string
-		readonly width: number
-		readonly height: number
-	}
+	/** The image a share card shows: a Post's cover, or a listing page's newest Post's cover. */
+	readonly image?:
+		| {
+				readonly src: string
+				readonly alt: string
+				readonly width: number
+				readonly height: number
+		  }
+		| undefined
 	/** A Post's publication date, which makes the page an article to a share card. */
 	readonly article?: Date
 	/** A Post's last edit, when its frontmatter states one, for the article's modified time. */
@@ -123,6 +125,7 @@ const barColour = themeRole(lightTheme, "background")
 							<meta property="og:image:width" content={String(image.width)} />
 							<meta property="og:image:height" content={String(image.height)} />
 							<meta property="og:image:alt" content={image.alt} />
+							<meta name="twitter:image" content={fileUrl(image.src)} />
 						</>
 					)}
 					<meta name="twitter:card" content={image === undefined ? "summary" : "summary_large_image"} />
