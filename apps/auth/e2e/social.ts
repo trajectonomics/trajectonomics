@@ -29,6 +29,18 @@ export async function cancelAtGoogle(page: Page): Promise<void> {
 	})
 }
 
+/**
+ * Waits for the current document to reach `load`, then removes the Google stand-in so it cannot
+ * intercept a later navigation. This settles only the document already on screen: `load` can
+ * resolve at once on the sign-in page a cancelled retry started from, before its redirect
+ * commits. Callers first await the stand-in's commit and the return to the sign-in page, so by
+ * the time this runs that redirect has already finished.
+ */
+export async function stopCancellingAtGoogle(page: Page): Promise<void> {
+	await page.waitForLoadState("load")
+	await page.unroute("https://accounts.google.com/**")
+}
+
 export type SocialBody = { callbackURL?: string; errorCallbackURL?: string; oauth_query?: string }
 
 /** Presses the Google button and gives back what the page's own client sent. */
