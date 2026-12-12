@@ -124,7 +124,7 @@ function lastUsedOf(token: McpTokenView): string {
 			<p class="muted">{words.mcpNone}</p>
 		{:else}
 			<ul class="mcp-token-list">
-				{#each tokens as token, index (token.issuedAt + token.expiresAt + index)}
+				{#each tokens as token, index (`${token.issuedAt}:${token.expiresAt}:${index}`)}
 					<li class="mcp-token">
 						<div class="sync-tags">
 							<span class="sync-pill" class:mcp-pill-live={token.active}>{statusOf(token)}</span>
