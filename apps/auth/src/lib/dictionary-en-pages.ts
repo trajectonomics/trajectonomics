@@ -80,6 +80,7 @@ export const ENGLISH_PAGES = {
 	unsubscribeWorking: "Unsubscribing…",
 	unsubscribeAccount: "Go to your account",
 
+	noScript: "This page needs JavaScript. Turn it on and reload this page.",
 	flowExpired: "This sign-in took too long. Go back to the app and start again.",
 	loadError: "That did not load.",
 	loadRetry: "Try again",
