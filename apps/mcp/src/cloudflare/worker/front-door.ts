@@ -72,12 +72,18 @@ async function touchOf(env: Env, hash: string): Promise<void> {
 	)
 }
 
-/** The platform's issued-token routes: the admin secret gates, then the token object answers. */
+/**
+ * The platform's issued-token routes: the admin secret gates, then the token object answers.
+ * The object speaks POST for mutations (see `token-http.ts`), so a public DELETE forwards as
+ * POST /revoke; any other method is refused here, as the self-hosted handler refuses it.
+ */
 async function adminOf(request: Request, env: Env, config: McpConfig): Promise<Response> {
 	const secret = config.adminSecret
 	if (secret === undefined) return json(503, { error: "admin-unavailable" })
 	if (!secretMatches(request.headers.get("authorization"), secret))
 		return json(401, { error: "unauthorized" })
+	if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE")
+		return json(405, { error: "method-not-allowed" })
 	const url = new URL(request.url)
 	const target =
 		request.method === "GET"
@@ -87,7 +93,7 @@ async function adminOf(request: Request, env: Env, config: McpConfig): Promise<R
 	const stub = env.TOKENS.get(env.TOKENS.idFromName("tokens-v1"))
 	return stub.fetch(
 		new Request(target, {
-			method: request.method,
+			method: request.method === "GET" ? "GET" : "POST",
 			headers: { "content-type": "application/json" },
 			...(body === undefined ? {} : { body }),
 		}),

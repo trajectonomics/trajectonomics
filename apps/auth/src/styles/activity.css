@@ -37,6 +37,14 @@
 	background: var(--ds-color-primary);
 }
 
+.activity-kind-mcp-revoked {
+	background: var(--ds-color-muted-foreground);
+}
+
+.activity-kind-consent {
+	background: var(--ds-color-accent);
+}
+
 .activity-main {
 	flex: 1;
 	min-width: 0;

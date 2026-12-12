@@ -57,7 +57,7 @@ export class DoTokenStore implements TokenIndex {
 	issuedOf(accountId: string): Promise<readonly IssuedToken[]> {
 		const rows = [
 			...this.#sql.exec<Row>(
-				"select account_id, token_hash, issued_at, expires_at, revoked_at, last_used_at from tokens where account_id = ? order by issued_at desc, token_hash desc",
+				"select account_id, token_hash, issued_at, expires_at, revoked_at, last_used_at from tokens where account_id = ? order by issued_at desc, rowid desc",
 				accountId,
 			),
 		]

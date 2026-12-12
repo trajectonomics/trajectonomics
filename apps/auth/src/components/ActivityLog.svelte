@@ -68,7 +68,7 @@ function labelOf(kind: ActivityKind): string {
 	<p class="muted">{words.activityEmpty}</p>
 {:else}
 	<ul class="activity-list">
-		{#each events as event (event.at + event.kind + (event.detail ?? ""))}
+		{#each events as event, index (event.at + event.kind + (event.detail ?? "") + index)}
 			<li class="activity-row">
 				<span class={`activity-dot ${KIND_CLASS[event.kind]}`} aria-hidden="true"></span>
 				<div class="activity-main">

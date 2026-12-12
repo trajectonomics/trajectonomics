@@ -61,7 +61,7 @@ export function touchHash(db: Database, tokenHash: string, at: number): void {
 export function issuedOf(db: Database, accountId: string): readonly IssuedToken[] {
 	const rows = db
 		.query(
-			"select account_id, token_hash, issued_at, expires_at, revoked_at, last_used_at from tokens where account_id = ? order by issued_at desc, token_hash desc",
+			"select account_id, token_hash, issued_at, expires_at, revoked_at, last_used_at from tokens where account_id = ? order by issued_at desc, rowid desc",
 		)
 		.all(accountId) as Row[]
 	return rows.map(issuedOfRow)
