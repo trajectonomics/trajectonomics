@@ -2,7 +2,7 @@ import { type LegalContent, PRIVACY_CONTACT } from "./legal"
 
 /** The privacy page's English text: the official version. */
 export const PRIVACY_EN: LegalContent = Object.freeze({
-	updated: "5 December 2026",
+	updated: "11 December 2026",
 	sections: [
 		{
 			heading: "Who is responsible",
@@ -58,6 +58,11 @@ export const PRIVACY_EN: LegalContent = Object.freeze({
 			body: [
 				"Sign in, open the account page, and use Delete account. You type your email to confirm. The deletion is immediate.",
 			],
+		},
+		{
+			heading: "The platform page",
+			body: ["The platform page explains what each app sends and how to self-host."],
+			link: { text: "trajectonomics.com/platform/", href: "https://trajectonomics.com/platform/" },
 		},
 		{
 			heading: "Contact",
