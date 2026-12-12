@@ -42,6 +42,17 @@ export function relayTokenOf(env: Env, _auth: RelayAuth, _errors: string[]): str
 	return undefined
 }
 
+/**
+ * The shared secret the platform presents to register issued tokens (auth ADR 0013). Optional:
+ * without it the admin endpoint refuses, and operator-provisioned `MCP_TOKENS` still work.
+ */
+export function adminSecretOf(env: Env, errors: string[]): string | undefined {
+	const value = env["MCP_ADMIN_SECRET"]
+	if (value === undefined || value === "") return undefined
+	if (value.length < 32) return problem(errors, "MCP_ADMIN_SECRET is shorter than 32 characters")
+	return value
+}
+
 export function accountOf(env: Env, errors: string[]): string | undefined {
 	const value = env["MCP_ACCOUNT_ID"]
 	if (value === undefined || !isAccountId(value))

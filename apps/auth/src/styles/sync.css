@@ -49,6 +49,31 @@
 	color: var(--ds-color-muted-foreground);
 }
 
+/* The issued sync identity: the person's account id and relay, with the way to add a device. */
+.sync-identity {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--ds-space-3);
+	padding: var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+}
+
+.sync-identity p {
+	margin: 0;
+}
+
+.sync-connect a {
+	color: var(--ds-color-foreground);
+	text-underline-offset: 0.2em;
+}
+
+.sync-connect a:hover {
+	color: var(--ds-color-accent);
+}
+
 /* A role or a state, written as a word in a pill, so the word carries the meaning, not the colour. */
 .sync-pill {
 	display: inline-block;

@@ -1,6 +1,13 @@
 import { grantsOf, tokensOf } from "./config-lists"
 import { machineClientOf } from "./config-machine"
-import { accountOf, identityOf, relayAuthOf, relayTokenOf, relayUrlOf } from "./config-scalars"
+import {
+	accountOf,
+	adminSecretOf,
+	identityOf,
+	relayAuthOf,
+	relayTokenOf,
+	relayUrlOf,
+} from "./config-scalars"
 
 export { MIN_TOKEN_CHARS } from "./config-lists"
 
@@ -37,6 +44,8 @@ export type McpConfig = {
 	readonly tokens: ReadonlyMap<string, string>
 	/** The spaces each person granted at provisioning, keyed by their account. Setup grants join these in the store. */
 	readonly grants: ReadonlyMap<string, readonly string[]>
+	/** The platform's shared secret for the issued-token admin endpoint, when this server accepts one. */
+	readonly adminSecret?: string
 }
 
 export type ConfigResult =
@@ -56,6 +65,7 @@ export function configFrom(env: Env): ConfigResult {
 	const identity = identityOf(env, errors)
 	const tokens = tokensOf(env, errors)
 	const grants = grantsOf(env, tokens, errors)
+	const adminSecret = adminSecretOf(env, errors)
 	if (errors.length > 0) return { ok: false, errors }
 	return {
 		ok: true,
@@ -68,6 +78,7 @@ export function configFrom(env: Env): ConfigResult {
 			identity: identity as McpIdentity,
 			tokens,
 			grants,
+			...(adminSecret === undefined ? {} : { adminSecret }),
 		},
 	}
 }

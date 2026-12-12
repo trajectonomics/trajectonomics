@@ -17,3 +17,10 @@ export function bearerOf(header: string | null): string | undefined {
 	if (header === null) return undefined
 	return /^bearer\s+(\S+)$/i.exec(header)?.[1]
 }
+
+/** Whether a header's bearer token is the shared admin secret, compared as digests in constant time. */
+export function secretMatches(header: string | null, secret: string): boolean {
+	const given = bearerOf(header)
+	if (given === undefined) return false
+	return equalBytes(sha256(utf8(given)), sha256(utf8(secret)))
+}

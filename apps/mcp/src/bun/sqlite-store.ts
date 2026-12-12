@@ -2,9 +2,19 @@ import { Database } from "bun:sqlite"
 import { chmodSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import type { McpStore, SpaceState } from "../sync/store"
+import type { IssuedToken, TokenEvent, TokenIndex } from "../sync/token-index"
+import {
+	activeByHash,
+	ensureTokenTables,
+	eventsOf,
+	issuedOf,
+	registerIssued,
+	revokeIssued,
+	touchHash,
+} from "./sqlite-tokens"
 
-/** The self-hosted store: grants and cached space states in one SQLite file under the data directory. */
-export class SqliteStore implements McpStore {
+/** The self-hosted store: grants, cached space states and issued tokens in one SQLite file. */
+export class SqliteStore implements McpStore, TokenIndex {
 	readonly #db: Database
 	readonly #envGrants: ReadonlyMap<string, readonly string[]>
 
@@ -18,6 +28,33 @@ export class SqliteStore implements McpStore {
 			"create table if not exists grants (account_id text not null, space_id text not null, primary key (account_id, space_id));" +
 				"create table if not exists spaces (account_id text not null, space_id text not null, state text not null, primary key (account_id, space_id))",
 		)
+		ensureTokenTables(this.#db)
+	}
+
+	registerIssued(input: Parameters<TokenIndex["registerIssued"]>[0]): Promise<void> {
+		registerIssued(this.#db, input)
+		return Promise.resolve()
+	}
+
+	revokeIssued(accountId: string, at: number): Promise<boolean> {
+		return Promise.resolve(revokeIssued(this.#db, accountId, at))
+	}
+
+	activeByHash(tokenHash: string, now: number): Promise<IssuedToken | undefined> {
+		return Promise.resolve(activeByHash(this.#db, tokenHash, now))
+	}
+
+	touchHash(tokenHash: string, at: number): Promise<void> {
+		touchHash(this.#db, tokenHash, at)
+		return Promise.resolve()
+	}
+
+	issuedOf(accountId: string): Promise<readonly IssuedToken[]> {
+		return Promise.resolve(issuedOf(this.#db, accountId))
+	}
+
+	eventsOf(accountId: string): Promise<readonly TokenEvent[]> {
+		return Promise.resolve(eventsOf(this.#db, accountId))
 	}
 
 	grantsOf(accountId: string): Promise<readonly string[]> {

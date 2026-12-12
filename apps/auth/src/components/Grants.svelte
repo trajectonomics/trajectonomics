@@ -61,7 +61,7 @@ async function revoke(id: string): Promise<void> {
 }
 </script>
 
-<section class="account-section" aria-labelledby="devices-heading">
+<section class="account-section" id="apps" tabindex="-1" aria-labelledby="devices-heading">
 	<h2 class="section-title" id="devices-heading" tabindex="-1" bind:this={heading}>
 		{words.accountDevices}
 	</h2>

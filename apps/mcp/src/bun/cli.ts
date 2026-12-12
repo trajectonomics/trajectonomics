@@ -35,7 +35,13 @@ async function serve(env: Env): Promise<number> {
 	}
 	const { config, dataDir, host, port } = parsed.settings
 	const store = new SqliteStore(dataDir, config.grants)
-	const handler = createFetchHandler({ config, store, random: systemRandom, now: () => Date.now() })
+	const handler = createFetchHandler({
+		config,
+		store,
+		tokenIndex: store,
+		random: systemRandom,
+		now: () => Date.now(),
+	})
 	const server = Bun.serve({ hostname: host, port, fetch: handler })
 	console.log(`openjot-mcp listening on ${server.url} (relay ${config.relayUrl})`)
 	return untilSignal(server)

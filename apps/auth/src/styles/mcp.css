@@ -1,0 +1,71 @@
+/* The MCP panel (ADR 0013): token rows like the Sync panel's, the shown-once reveal, the steps. */
+
+.mcp-panel,
+.mcp-token-list,
+.mcp-unavailable,
+.mcp-steps {
+	display: grid;
+	gap: var(--ds-space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mcp-steps {
+	padding-inline-start: var(--ds-space-6);
+	list-style: decimal;
+}
+
+.mcp-steps li {
+	min-width: 0;
+}
+
+.mcp-token {
+	display: grid;
+	gap: var(--ds-space-2);
+	padding: var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+}
+
+.mcp-token-line {
+	margin: 0;
+	font-size: var(--ds-font-size-sm);
+	color: var(--ds-color-muted-foreground);
+}
+
+.mcp-pill-live {
+	background: var(--ds-color-primary);
+	color: var(--ds-color-primary-foreground);
+}
+
+.mcp-reveal {
+	display: grid;
+	gap: var(--ds-space-3);
+	padding: var(--ds-space-3);
+	border: 1px solid var(--ds-color-border);
+	border-inline-start: 3px solid var(--ds-color-accent);
+	border-radius: var(--ds-radius-md);
+}
+
+.mcp-reveal p {
+	margin: 0;
+	font-weight: 600;
+}
+
+.mcp-token-value {
+	overflow-wrap: anywhere;
+	font-family: var(--font-meta);
+}
+
+.code-block {
+	max-width: 100%;
+	margin: var(--ds-space-2) 0 0;
+	padding: var(--ds-space-3);
+	overflow-x: auto;
+	border: 1px solid var(--ds-color-border);
+	border-radius: var(--ds-radius-md);
+	background: var(--ds-color-secondary);
+	font-family: var(--font-meta);
+	font-size: var(--ds-font-size-sm);
+}

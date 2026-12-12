@@ -1,0 +1,64 @@
+/* The account console (ADR 0013): a sidebar of sections beside the column, one row on a phone. */
+
+.console {
+	display: grid;
+	width: 100%;
+	max-width: 72rem;
+	gap: var(--ds-space-6);
+}
+
+.console-main {
+	display: grid;
+	min-width: 0;
+	gap: var(--ds-space-8);
+}
+
+.console-nav {
+	min-width: 0;
+}
+
+.console-nav-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ds-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.console-nav-list a {
+	display: block;
+	padding: var(--ds-space-2) var(--ds-space-3);
+	border-radius: var(--ds-radius-md);
+	color: var(--ds-color-foreground);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.console-nav-list a:hover {
+	background: var(--ds-color-secondary);
+	color: var(--ds-color-accent);
+}
+
+/* A section the sidebar or a deep link names clears the sticky header when it lands. */
+.account-section[id],
+.identity[id],
+.danger-zone[id] {
+	scroll-margin-top: 5rem;
+}
+
+@media (min-width: 56rem) {
+	.console {
+		grid-template-columns: 15rem minmax(0, 1fr);
+		align-items: start;
+	}
+
+	.console-nav {
+		position: sticky;
+		top: 5rem;
+	}
+
+	.console-nav-list {
+		flex-direction: column;
+	}
+}

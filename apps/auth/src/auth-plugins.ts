@@ -5,6 +5,7 @@ import type { BetterAuthOptions } from "better-auth"
 import { jwt } from "better-auth/plugins"
 import { genericOAuth, line } from "better-auth/plugins/generic-oauth"
 import { accountApi } from "./account-api"
+import type { McpInput } from "./account-mcp-admin"
 import type { LineProvider } from "./auth-providers"
 import {
 	ACCESS_TOKEN_TTL_SECONDS,
@@ -36,6 +37,8 @@ export function buildPlugins(input: {
 	legacyIssuers?: string | undefined
 	/** The sync relay's binding, which the Sync panel reads through (ADR 0008 §7). */
 	relay?: Fetcher | undefined
+	/** The hosted MCP server's binding and shared secret, which the MCP panel issues through (ADR 0013). */
+	mcp?: McpInput | undefined
 }): NonNullable<BetterAuthOptions["plugins"]> {
 	const plugins: NonNullable<BetterAuthOptions["plugins"]> = [
 		jwt(jwtPluginOptions({ baseURL: input.baseURL })),
@@ -78,7 +81,12 @@ export function buildPlugins(input: {
 		// built address, so the person never goes through a redirect.
 		oauthDeviceAuthorization({ verificationUri: "/device/" }),
 		grantManagement({ database: input.database }),
-		accountApi({ baseURL: input.baseURL, legacyIssuers: input.legacyIssuers, relay: input.relay }),
+		accountApi({
+			baseURL: input.baseURL,
+			legacyIssuers: input.legacyIssuers,
+			relay: input.relay,
+			mcpInput: input.mcp,
+		}),
 		marketingConsent({ db: input.database }),
 		marketingSend(),
 		pendingDeletion(),

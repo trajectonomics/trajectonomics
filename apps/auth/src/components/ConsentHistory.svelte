@@ -17,7 +17,7 @@ function sourceLabel(source: MarketingConsent["source"]): string {
 </script>
 
 {#if history.length > 0}
-	<section class="account-section" aria-labelledby="consent-history-heading">
+	<section class="account-section" id="consent" tabindex="-1" aria-labelledby="consent-history-heading">
 		<h2 class="section-title" id="consent-history-heading">{words.accountConsentHistory}</h2>
 		<ul class="consent-list">
 			{#each history as entry}

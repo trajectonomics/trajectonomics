@@ -25,6 +25,8 @@ export class McpObject extends DurableObject<Env> {
 		const handler = createFetchHandler({
 			config: parsed.config,
 			store,
+			// The front door authenticated this caller, static token or issued, before routing here.
+			trustedAccountOf: (req) => req.headers.get("x-mcp-account") ?? undefined,
 			random: systemRandom,
 			now: () => Date.now(),
 		})

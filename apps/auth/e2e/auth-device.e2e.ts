@@ -32,7 +32,8 @@ test("the device page approves a code, and the CLI poll gets tokens and a revoca
 	expect(token.access_token.length).toBeGreaterThan(0)
 
 	await page.goto("/account/")
-	await expect(page.getByText("traj data collector")).toBeVisible()
+	// Scoped to Connected apps: the Activity log now names the same grant as a detail there too.
+	await expect(page.locator("#apps").getByText("traj data collector")).toBeVisible()
 	const opener = page.getByRole("button", { name: "Revoke: traj data collector" })
 	await opener.click()
 	// Revoking asks once, in the row, before it removes anything.

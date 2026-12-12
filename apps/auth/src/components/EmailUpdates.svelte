@@ -47,7 +47,7 @@ async function toggle(next: boolean): Promise<void> {
 }
 </script>
 
-<section class="account-section" aria-labelledby="email-heading">
+<section class="account-section" id="email" tabindex="-1" aria-labelledby="email-heading">
 	<h2 class="section-title" id="email-heading">{words.accountEmailUpdates}</h2>
 	<label class="switch">
 		<input

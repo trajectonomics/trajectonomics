@@ -1,7 +1,22 @@
 /** The shapes the auth endpoints return, as the islands read them. No behaviour lives here. */
 
+/** The Activity log's rows (ADR 0013). */
+export type { ActivityEvent, ActivityKind } from "../core/activity"
+
+/** The MCP panel's answers (ADR 0013); their types live beside the pure rules that build them. */
+export type { McpAccountAnswer, McpTokenEvent, McpTokenView } from "../core/mcp-account"
 /** The Sync panel's answer; its types live beside the pure rules that build them. */
 export type { SyncAnswer, SyncMember, SyncRole, SyncSpace } from "../core/sync-spaces"
+
+/** An issue answer: the status, plus the fresh token shown once. */
+export type McpIssueAnswer = import("../core/mcp-account").McpAccountAnswer & {
+	readonly token?: string
+}
+
+/** The Activity log's answer. */
+export type ActivityAnswer = {
+	readonly events: readonly import("../core/activity").ActivityEvent[]
+}
 
 export type SessionUser = {
 	readonly id: string

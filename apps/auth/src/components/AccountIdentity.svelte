@@ -7,7 +7,7 @@ let { user }: { user: SessionUser } = $props()
 const initial = $derived(user.name.trim().charAt(0).toUpperCase() || "?")
 </script>
 
-<section class="identity">
+<section class="identity" id="account" tabindex="-1">
 	{#if user.image}
 		<img
 			class="identity-avatar"
