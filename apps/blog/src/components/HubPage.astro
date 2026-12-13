@@ -24,7 +24,11 @@ const { product, language } = Astro.props
 const words = dictionaryFor(language)
 const view = hubView(product, language)
 // Every Post about the Product that is written in this Language, grouped by Post Type, newest first.
-const groups = groupByType(hubPostsOf(await readPosts(), product, language))
+const hubPosts = hubPostsOf(await readPosts(), product, language)
+const groups = groupByType(hubPosts)
+// The hub's share image is its newest Post's cover; the list keeps readPosts' newest-first order.
+const sharePost = hubPosts[0]
+const shareImage = sharePost === undefined ? undefined : shownTranslation(sharePost, language).cover
 const languagePaths = perLanguage((tree) => hubPath(product, tree))
 // The trail is the blog, then the hub. The FAQ states exactly the questions and answers the page shows.
 const jsonLd: readonly JsonLdNode[] = [
@@ -46,6 +50,7 @@ const jsonLd: readonly JsonLdNode[] = [
 	title={view.title}
 	description={view.description}
 	indexed={true}
+	image={shareImage}
 	jsonLd={jsonLd}
 >
 	<div class="masthead">
