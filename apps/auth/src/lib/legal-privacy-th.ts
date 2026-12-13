@@ -2,7 +2,7 @@ import { type LegalContent, PRIVACY_CONTACT } from "./legal"
 
 /** The privacy page's Thai text. The English page is the official version. */
 export const PRIVACY_TH: LegalContent = Object.freeze({
-	updated: "5 ธันวาคม 2569",
+	updated: "11 ธันวาคม 2569",
 	sections: [
 		{
 			heading: "ใครเป็นผู้รับผิดชอบ",
@@ -54,6 +54,11 @@ export const PRIVACY_TH: LegalContent = Object.freeze({
 		{
 			heading: "การลบบัญชี",
 			body: ["เข้าสู่ระบบ เปิดหน้าบัญชี แล้วเลือก “ลบบัญชี” พิมพ์อีเมลเพื่อยืนยัน การลบมีผลทันที"],
+		},
+		{
+			heading: "หน้าแพลตฟอร์ม",
+			body: ["หน้าแพลตฟอร์มอธิบายว่าแต่ละแอปส่งอะไร และโฮสต์เองได้อย่างไร"],
+			link: { text: "trajectonomics.com/platform/", href: "https://trajectonomics.com/platform/" },
 		},
 		{
 			heading: "ติดต่อ",
