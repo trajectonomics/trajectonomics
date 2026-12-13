@@ -9,6 +9,7 @@ import {
 	FAILED,
 	pressGoogle,
 	signedOutPerson,
+	stopCancellingAtGoogle,
 } from "./social"
 
 test("a real state mismatch lands on the styled sign-in page", async ({ page }) => {
@@ -40,13 +41,18 @@ test("a cancelled social sign-in keeps the signed query, and a retry reaches con
 	expect(back.searchParams.get("state")).toBe("e2e-cancel")
 
 	// The retry's own request still carries the signed flow, and one error marker, not a pile.
+	// Register before pressing: this page already matches the failed-sign-in check, so a
+	// wait registered after the press could pass on it before the redirect commits.
+	const atGoogle = page.waitForURL(/accounts\.google\.com\//, { waitUntil: "commit" })
 	const retry = await pressGoogle(page)
+	await atGoogle
 	const target = new URL(retry.errorCallbackURL ?? "", BASE_URL)
 	expect(target.searchParams.getAll("error")).toEqual(["1"])
 	expect(new URLSearchParams(retry.oauth_query).get("sig")).toBe(signature)
 	await expectFailedSignInPage(page)
 
 	const resumed = await devSignIn(page, user, retry.oauth_query)
+	await stopCancellingAtGoogle(page)
 	await page.goto(resumed)
 	await page.waitForURL(/\/consent\//)
 	await expect(page.getByRole("heading", { name: /Trajectonomics data site/ })).toBeVisible()
@@ -65,11 +71,15 @@ test("a cancelled social sign-in keeps ?next=, and a retry reaches the device pa
 	const back = await expectFailedSignInPage(page)
 	expect(back.searchParams.get("next")).toBe(next)
 
+	// As above, register before pressing so the failed-sign-in check cannot pass on this page.
+	const atGoogle = page.waitForURL(/accounts\.google\.com\//, { waitUntil: "commit" })
 	const retry = await pressGoogle(page)
+	await atGoogle
 	expect(retry.callbackURL).toBe(next)
 	await expectFailedSignInPage(page)
 
 	await devSignIn(page, user)
+	await stopCancellingAtGoogle(page)
 	await page.goto(retry.callbackURL ?? "")
 	await page.waitForURL(/\/device\//)
 	await expect(page.locator(".device-code")).toHaveText(
