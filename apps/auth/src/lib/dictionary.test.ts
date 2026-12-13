@@ -56,6 +56,13 @@ describe("the dictionary of every language", () => {
 		expect(thai.scopeIdentity).toBe("ดูชื่อ อีเมล และรูปโปรไฟล์ของคุณ")
 	})
 
+	it("tells a person with JavaScript off what to do next, in both languages", () => {
+		expect(dictionaryFor("en").noScript).toBe(
+			"This page needs JavaScript. Turn it on and reload this page.",
+		)
+		expect(dictionaryFor("th").noScript).toBe("หน้านี้ต้องใช้ JavaScript โปรดเปิดแล้วโหลดหน้านี้ใหม่")
+	})
+
 	it("offers the same retry in both languages", () => {
 		expect(dictionaryFor("en").loadRetry).toBe("Try again")
 		expect(dictionaryFor("th").loadRetry).toBe("ลองอีกครั้ง")
